@@ -14,6 +14,7 @@
 | [入口接入.mjs](入口接入.mjs) | 统一导出 `createTacticalInteraction(...)`、`enterAirStrikeTargeting(weaponSpec)`、`getAirStrikePreview()`、`commitPendingMultiDrop()` 与 `dispose()`，接管画布热区、固定翼全武器（`point_target`/`drag_line`/`multi_point`）与地面强制攻地（`K`）按住 `Shift` 连续加选排队/松开末点退出/右键 `Esc` 保留排队退出及实时 `shiftHeld` 同步、纯固定翼右键拖拽自定义盘旋半径、Q12-A `Space` 按住甩选/轻按单击/失焦安全取消与同源命令栏桥接、`I` 键详情卡、`B` 键部署面板与 `deploy`、`U` 键三态画幅循环，并挂载 `window.__SCV_INTERACTION__` |
 | [手柄控制.mjs](手柄控制.mjs) | Tier 1 通用标准手柄无冲突实战闭环控制器与纯仲裁规则导出（模态防抖、准星软磁吸、金色声呐刷选圈、R2 物理固定命令层与瞄准释放重装锁、覆盖层共享二维焦点导航、WebHID 震动静默仲裁） |
 | [DualSense驱动.mjs](DualSense驱动.mjs) | PS5 DualSense / Edge WebHID 双协议底层驱动（Sony `0x054C` / `0x0CE6` & `0x0DF2`，USB `0x02` 47B / 蓝牙 `0x05` 解锁 + `0x31` 77B + `0xA2` IEEE CRC-32、4 类武器+硬锁+清零自适应扳机、RGB 灯条、5 白灯含 6 号槽首尾双灯 `1+5`、双指触控板/6 轴陀螺仪/电量解析、Steam Input 启发式诊断、单一节流合帧下发管线与 `pagehide` 清零） |
+| [DualSense实战联动.mjs](DualSense实战联动.mjs) | `/play` 实战 WebHID 纯订阅硬件联动器（4 类空袭武器动态扳机与硬锁、居中 1:1 触控板跳镜/双指主镜头捏合/滑动>18px 静默按压与静止回滚三区路由、V2.2 语义灯条/5 白灯燃油与排弹/瞄准陀螺仪手腕微调及单一合帧马达脉冲） |
 | [DualSense试验台.html](DualSense试验台.html) | 挂载于 `127.0.0.1:8800/dev/dualsense-lab` 的真机协议调试与无硬件降级预览台 |
 
 ## 核心键鼠映射与零冲突约定

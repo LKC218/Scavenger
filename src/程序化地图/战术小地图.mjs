@@ -2063,6 +2063,39 @@ export class TacticalMinimapEngine {
   }
 
   /**
+   * 只读查询当前小地图渲染视口世界范围（供 DualSense 触控板 1:1 反投影消费）。
+   */
+  getViewportWorldBounds(state = null) {
+    const vp = this.lastViewport || computeMinimapViewport(
+      this.currentRangeM,
+      state?.center?.x ?? this.currentCenterX,
+      state?.center?.z ?? this.currentCenterZ,
+      this.bounds,
+    );
+    return {
+      minX: vp.minX,
+      maxX: vp.maxX,
+      minZ: vp.minZ,
+      maxZ: vp.maxZ,
+      viewRangeM: vp.viewRangeM,
+      zoomMode: vp.zoomMode,
+    };
+  }
+
+  /**
+   * 只读将归一化坐标 (nx, ny ∈ [0, 1]) 按当前小地图视口反投影至世界坐标 (x, z)。
+   */
+  normToWorld(nx, ny, state = null) {
+    const vp = this.getViewportWorldBounds(state);
+    const cx = clamp(Number.isFinite(nx) ? nx : 0.5, 0, 1);
+    const cy = clamp(Number.isFinite(ny) ? ny : 0.5, 0, 1);
+    return {
+      x: vp.minX + cx * vp.viewRangeM,
+      z: vp.minZ + cy * vp.viewRangeM,
+    };
+  }
+
+  /**
    * 每帧 144Hz 前景实时渲染（接入主 requestAnimationFrame，零 140ms 节流，支持无级阻尼缩放与 R1 矢量高清层）。
    */
   renderFrame({ canvas, state, combatSystem, host, nowMs = performance.now(), domRefs = null }) {

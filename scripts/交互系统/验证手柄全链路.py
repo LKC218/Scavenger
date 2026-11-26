@@ -687,6 +687,216 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
     })
 
 
+def verify_wave3(page, base_url: str, out_dir: Path, record) -> None:
+    # 1. 验证 SCAV-22：/play DualSense WebHID 硬件深度联动（动态 4 武器扳机、触控板死区/捏合/按压回滚三区、陀螺仪微调、静默标准震动）
+    page.goto(f"{base_url}/play?aspect=16:9", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_DUALSENSE_LINK__)", timeout=45000)
+    page.wait_for_timeout(200)
+
+    # 激活 Mock WebHID 蓝牙并连接（与虚拟手柄同时在线，验证 WebHID 接管时静默标准 vibrationActuator）
+    page.evaluate(
+        """async () => {
+            window.__MOCK_GP__.connect('ps5', false);
+            window.__MOCK_GP__.clearRumbleCalls();
+            window.__MOCK_HID__.enable('bluetooth', false);
+            await window.__SCV_DUALSENSE_LINK__.driver.requestConnect();
+            window.__SCV_INTERACTION__.inputModeCtrl.setDetectedMode('gamepad', 'ps5');
+            window.__SCV_INTERACTION__.emitHapticEvent({ type: 'air_explosion', gain: 0.9 });
+            window.__SCV_DUALSENSE_LINK__.syncNow();
+            await window.__SCV_DUALSENSE_LINK__.driver.flushNow();
+        }"""
+    )
+    page.wait_for_timeout(120)
+
+    # 切选 A-10C 并遍历测试 4 类武器动态扳机模式字节（cannon 0x06 / rocket 0x21 / missile 0x02 / bomb 0x02）
+    weapon_trigger_modes = page.evaluate(
+        """async () => {
+            const inter = window.__SCV_INTERACTION__;
+            const link = window.__SCV_DUALSENSE_LINK__;
+            const a10 = inter.adapter.getUnits().find(u => u.role === 'fixed_wing');
+            inter.setSelection([a10.id]);
+            const results = {};
+            const specs = [
+                { key: 'cannon', spec: { id: 'w_gun', name: 'GAU-8', kind: 'autocannon', actionCmd: 'strafe', inputMode: 'drag_line', minRangeM: 60, maxRangeM: 9000, ammo: 500, maxAmmo: 500 } },
+                { key: 'rocket', spec: { id: 'w_rkt', name: 'Hydra-70', kind: 'rocket', actionCmd: 'rocket', inputMode: 'drag_line', minRangeM: 60, maxRangeM: 9000, ammo: 14, maxAmmo: 14 } },
+                { key: 'missile', spec: { id: 'w_agm', name: 'AGM-65E2', kind: 'missile', actionCmd: 'missile', inputMode: 'point_target', minRangeM: 60, maxRangeM: 9000, ammo: 6, maxAmmo: 6 } },
+                { key: 'bomb', spec: { id: 'w_gbu', name: 'GBU-31', kind: 'bomb', actionCmd: 'bomb', inputMode: 'multi_point', minRangeM: 60, maxRangeM: 9000, ammo: 4, maxAmmo: 4 } },
+                { key: 'lock_empty', spec: { id: 'w_empty', name: 'Empty', kind: 'bomb', actionCmd: 'bomb', inputMode: 'multi_point', minRangeM: 60, maxRangeM: 9000, ammo: 0, maxAmmo: 4 } },
+            ];
+            for (const item of specs) {
+                inter.enterAirStrikeTargeting(item.spec);
+                link.syncNow();
+                await link.driver.flushNow();
+                const reps = window.__MOCK_HID__.getSentReports();
+                const last = reps[reps.length - 1];
+                results[item.key] = last ? last.bytes[1 + 10] : null;
+            }
+            // 在瞄准态测试陀螺仪手腕微调（注入 gyro 角速度 -> aimReticleOffsetPx 偏移）
+            inter.enterAirStrikeTargeting(specs[2].spec);
+            window.__MOCK_HID__.emitInput({ gyro: [520, -640, 0] });
+            const aimOff = inter.getState().gamepad.aimReticleOffsetPx;
+            inter.exitToPlay();
+            return { results, aimOff, webHidActive: inter.getState().gamepad.webHidActive, rumbleCalls: window.__MOCK_GP__.getRumbleCalls().length };
+        }"""
+    )
+
+    # 触控板 4 项验证：左掌缘死区无跳镜 / 居中滑动跳镜 + 滑动中按压静默 / 双指捏合缩放主3D视距 / 静止右按开详情卡 & 左按开部署抽屉
+    touchpad_res = page.evaluate(
+        """() => {
+            const inter = window.__SCV_INTERACTION__;
+            const link = window.__SCV_DUALSENSE_LINK__;
+            const span0 = inter.getState().view.target.span;
+            const c0 = { ...inter.getState().view.focus };
+
+            // (a) 左掌缘死区 x=160 滑动不应跳镜
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 1, x: 160, y: 400 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 1, x: 220, y: 430 }] });
+            window.__MOCK_HID__.emitInput({ touches: [] });
+            const jumpsAfterDeadzone = link.getStats().touchJumps;
+
+            // (b) 居中 1:1 区滑动 (>18px) 触发跳镜，随后按压微动必须被静默拦截
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 2, x: 960, y: 470 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 2, x: 1180, y: 520 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 2, x: 1185, y: 522 }], touchClick: true });
+            window.__MOCK_HID__.emitInput({ touches: [], touchClick: false });
+            const stAfterSlide = link.getStats();
+
+            // (c) 双指捏合直接驱动主 3D 视距 span（不受小地图 1000m 下限限制）
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 3, x: 800, y: 470 }, { active: true, id: 4, x: 1040, y: 470 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 3, x: 640, y: 470 }, { active: true, id: 4, x: 1200, y: 470 }] });
+            window.__MOCK_HID__.emitInput({ touches: [] });
+            const spanAfterPinch = inter.getState().view.target.span;
+
+            // (d) 静止右区按压 (x=1240) -> 展开详情卡；静止左区按压 (x=660) -> 展开部署抽屉
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 5, x: 1240, y: 470 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 5, x: 1240, y: 470 }], touchClick: true });
+            window.__MOCK_HID__.emitInput({ touches: [], touchClick: false });
+            const detailOpened = document.getElementById('unit-detail-card')?.hidden === false;
+
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 6, x: 660, y: 470 }] });
+            window.__MOCK_HID__.emitInput({ touches: [{ active: true, id: 6, x: 660, y: 470 }], touchClick: true });
+            window.__MOCK_HID__.emitInput({ touches: [], touchClick: false });
+            const deployOpened = document.getElementById('deploy-drawer')?.hidden === false;
+
+            return {
+                c0,
+                jumpsAfterDeadzone,
+                slideJumps: stAfterSlide.touchJumps,
+                suppressedClicks: stAfterSlide.touchClicksSuppressed,
+                span0,
+                spanAfterPinch,
+                pinches: link.getStats().touchPinches,
+                detailOpened,
+                deployOpened,
+                hapticsForwarded: link.getStats().hapticsForwarded,
+                gyroNudges: link.getStats().gyroNudges,
+            };
+        }"""
+    )
+    page.screenshot(path=str(out_dir / "scav22-play-dualsense-link.png"))
+    page.evaluate("window.__MOCK_HID__.disable(); window.__MOCK_GP__.disconnect()")
+
+    wm = weapon_trigger_modes["results"]
+    ok_s22 = (
+        weapon_trigger_modes["webHidActive"] is True
+        and weapon_trigger_modes["rumbleCalls"] == 0
+        and wm["cannon"] == 0x06
+        and wm["rocket"] == 0x21
+        and wm["missile"] == 0x02
+        and wm["bomb"] == 0x02
+        and wm["lock_empty"] == 0x01
+        and (abs(weapon_trigger_modes["aimOff"]["x"]) > 0.5 or abs(weapon_trigger_modes["aimOff"]["y"]) > 0.5)
+        and touchpad_res["jumpsAfterDeadzone"] == 0
+        and touchpad_res["slideJumps"] >= 1
+        and touchpad_res["suppressedClicks"] >= 1
+        and touchpad_res["pinches"] >= 1
+        and touchpad_res["spanAfterPinch"] < touchpad_res["span0"]
+        and touchpad_res["detailOpened"] is True
+        and touchpad_res["deployOpened"] is True
+        and touchpad_res["hapticsForwarded"] >= 1
+    )
+    record("SCAV-22: /play DualSense 动态4武器扳机、触控板防误触/捏合/三区路由与陀螺仪微调", ok_s22, {
+        "weapons": weapon_trigger_modes,
+        "touchpad": touchpad_res,
+    })
+
+    # 2. 验证 SCAV-23：/ 作战大厅与 /armory 129 车武器库手柄导航、RS 360° 环视缩放、R2 机械演示与陀螺仪微视差
+    page.goto(f"{base_url}/", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_function("window.__SCV_APP__?.ready === true", timeout=15000)
+    page.wait_for_timeout(120)
+
+    # 大厅接入虚拟手柄 + D-pad 下移焦点
+    page.evaluate("window.__MOCK_GP__.connect('ps5', false); window.__MOCK_GP__.setButton(13, true)")
+    page.wait_for_timeout(100)
+    page.evaluate("window.__MOCK_GP__.setButton(13, false)")
+    page.wait_for_timeout(120)
+    lobby_gp = page.evaluate(
+        """() => ({
+            shell: window.__SCV_APP__.getGamepadShellState(),
+            labCardPresent: Boolean(document.querySelector('a[href="/dev/dualsense-lab"]')),
+            navHintsVisible: getComputedStyle(document.getElementById('nav-gp-l1')).display !== 'none',
+        })"""
+    )
+    page.screenshot(path=str(out_dir / "scav23-lobby-gamepad.png"), full_page=True)
+
+    # 按 R1 (btn 5) 切换至 /armory 武器库
+    page.evaluate("window.__MOCK_GP__.setButton(5, true)")
+    page.wait_for_timeout(90)
+    page.evaluate("window.__MOCK_GP__.setButton(5, false)")
+    page.wait_for_function("window.__SCV_APP__.getView() === '/armory' && window.__SCV_APP__.getArmoryState().stage.meshCount > 0", timeout=30000)
+    page.wait_for_timeout(200)
+
+    # 测 RS-X 360° 旋转与 RS-Y 缩放
+    sph_before = page.evaluate("window.__SCV_APP__.getArmoryCameraSpherical()")
+    page.evaluate("window.__MOCK_GP__.setAxis(2, 0.85); window.__MOCK_GP__.setAxis(3, -0.75)")
+    page.wait_for_timeout(260)
+    page.evaluate("window.__MOCK_GP__.setAxis(2, 0); window.__MOCK_GP__.setAxis(3, 0)")
+    page.wait_for_timeout(120)
+    sph_after = page.evaluate("window.__SCV_APP__.getArmoryCameraSpherical()")
+
+    # 测 R2 开启机械演示（当前默认 US_M1A2 含炮塔/炮管活动件）
+    page.evaluate("window.__MOCK_GP__.setButton(7, true, 0.9)")
+    page.wait_for_timeout(100)
+    page.evaluate("window.__MOCK_GP__.setButton(7, false, 0)")
+    page.wait_for_timeout(120)
+    demo_after_r2 = page.evaluate("window.__SCV_APP__.getArmoryState().stage.demoEnabled")
+
+    # 测 Mock WebHID 陀螺仪微视差（武器库轻幅平滑倾斜）
+    page.evaluate(
+        """async () => {
+            window.__MOCK_HID__.enable('usb', false);
+            await window.__SCV_APP__.getDualSenseDriver().requestConnect();
+            for (let i = 0; i < 6; i += 1) {
+                window.__MOCK_HID__.emitInput({ gyro: [420, -680, 0] });
+            }
+        }"""
+    )
+    page.wait_for_timeout(140)
+    sph_gyro = page.evaluate("window.__SCV_APP__.getArmoryCameraSpherical()")
+    page.screenshot(path=str(out_dir / "scav23-armory-gamepad.png"))
+    page.evaluate("window.__MOCK_HID__.disable(); window.__MOCK_GP__.disconnect()")
+
+    ok_s23 = (
+        lobby_gp["shell"]["mode"] == "gamepad"
+        and lobby_gp["shell"]["focusActive"] is True
+        and lobby_gp["labCardPresent"] is True
+        and lobby_gp["navHintsVisible"] is True
+        and sph_before is not None
+        and sph_after is not None
+        and abs(sph_after["theta"] - sph_before["theta"]) > 0.12
+        and sph_after["radius"] < sph_before["radius"]
+        and demo_after_r2 is True
+        and abs(sph_gyro["gyroYaw"]) > 0.002
+    )
+    record("SCAV-23: / 大厅与 /armory 武器库手柄导航、RS 环视缩放、R2 机械演示与陀螺仪微视差", ok_s23, {
+        "lobby": lobby_gp,
+        "sph_before": sph_before,
+        "sph_after": sph_after,
+        "demo_after_r2": demo_after_r2,
+        "sph_gyro": sph_gyro,
+    })
+
+
 def run_browser(channel: str, stage: str, base_url: str, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     report = {
@@ -716,6 +926,8 @@ def run_browser(channel: str, stage: str, base_url: str, out_dir: Path) -> dict:
                 verify_wave1(page, base_url, out_dir, record)
             if stage in ("wave2", "all"):
                 verify_wave2(page, base_url, out_dir, record)
+            if stage in ("wave3", "all"):
+                verify_wave3(page, base_url, out_dir, record)
             record("控制台与页面零报错", len(report["errors"]) == 0, report["errors"])
             report["passed"] = True
         except Exception as exc:

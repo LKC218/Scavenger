@@ -24,6 +24,15 @@ import {
   detectSteamInputHeuristic,
   createDualSenseDriver,
 } from '../../src/交互系统/DualSense驱动.mjs';
+import {
+  TOUCHPAD_SQUARE_X_MIN,
+  TOUCHPAD_SQUARE_X_MAX,
+  mapTouchpadToCenteredSquare,
+  resolveTouchpadClickZone,
+  resolveCombatTriggerDecision,
+  resolveCombatLightbarAndLeds,
+  resolveHapticPulseSpec,
+} from '../../src/交互系统/DualSense实战联动.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -275,6 +284,68 @@ await testAsync('驱动蓝牙连接自动调用 Feature Report 0x05 且 pagehide
 
   drv.destroy();
   assert.equal(DUALSENSE_EDGE_PRODUCT_ID, 0x0df2);
+});
+
+test('SCAV-22 触控板 1920×943 居中 1:1 有效区、掌缘死区与静态按压三区路由', () => {
+  const leftDead = mapTouchpadToCenteredSquare(200, 471);
+  assert.equal(leftDead.inSquare, false);
+  assert.equal(leftDead.zone, 'left_deadzone');
+
+  const rightDead = mapTouchpadToCenteredSquare(1750, 471);
+  assert.equal(rightDead.inSquare, false);
+  assert.equal(rightDead.zone, 'right_deadzone');
+
+  const center = mapTouchpadToCenteredSquare(960, 471.5);
+  assert.equal(center.inSquare, true);
+  assert.ok(Math.abs(center.nx - 0.5) < 0.01 && Math.abs(center.ny - 0.5) < 0.01);
+  assert.ok(TOUCHPAD_SQUARE_X_MIN > 480 && TOUCHPAD_SQUARE_X_MAX < 1440);
+
+  assert.equal(resolveTouchpadClickZone(600), 'deploy');
+  assert.equal(resolveTouchpadClickZone(960), 'minimap');
+  assert.equal(resolveTouchpadClickZone(1200), 'detail');
+});
+
+test('SCAV-22 动态扳机 4 类空袭武器 + 硬锁映射，且不挂未实装地面主炮预设', () => {
+  const mkTele = (targeting) => ({
+    mode: targeting.active ? 'targeting' : 'play',
+    selectedCount: 1,
+    dominantChannel: 'plane',
+    targeting,
+  });
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'cannon', dragLengthNorm: 0.6, ammoRemain: 100, maxAmmo: 100 })).r2.preset, 'cannon');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'rocket', ammoRemain: 14, maxAmmo: 14 })).r2.preset, 'rocket');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'missile', ammoRemain: 6, maxAmmo: 6 })).r2.preset, 'missile');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'bomb', ammoRemain: 4, maxAmmo: 4 })).r2.preset, 'bomb');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'missile', rangeState: 'out_of_range', ammoRemain: 6, maxAmmo: 6 })).r2.preset, 'hard_lock');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'bomb', ammoRemain: 0, maxAmmo: 4 })).r2.preset, 'hard_lock');
+  // 地面强制攻地不接入未实装地面主炮 40Hz 预设
+  assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'ground_cannon', ammoRemain: 0, maxAmmo: 0, rejected: false })).r2.preset, 'off');
+  // 非瞄准态 R2 归零不阻碍命令层，L2 保持轻队列阻尼
+  const playDec = resolveCombatTriggerDecision(mkTele({ active: false }));
+  assert.equal(playDec.r2.preset, 'off');
+  assert.equal(playDec.l2.preset, 'light_queue');
+});
+
+test('SCAV-22 声光电灯条语义色、Bingo 闪烁与 5 白灯优先级映射', () => {
+  const pal = { ground: '#38e5c0', heli: '#68c8ff', plane: '#b197fc', select: '#f0d372', warn: '#ffb800', danger: '#ff5266' };
+  const grp6 = resolveCombatLightbarAndLeds({ dominantChannel: 'ground', activeGroupSlot: 6, targeting: { active: false }, fuel: { usesFuel: false } }, pal, 0);
+  assert.equal(grp6.lightbar, '#38e5c0');
+  assert.deepEqual(grp6.playerLeds, { mode: 'group', groupSlot: 6 });
+
+  const bingo0 = resolveCombatLightbarAndLeds({ dominantChannel: 'plane', targeting: { active: false }, fuel: { usesFuel: true, pct: 12, bingoState: 'bingo' } }, pal, 0);
+  const bingo1 = resolveCombatLightbarAndLeds({ dominantChannel: 'plane', targeting: { active: false }, fuel: { usesFuel: true, pct: 12, bingoState: 'bingo' } }, pal, 200);
+  assert.equal(bingo0.lightbar, '#ff5266');
+  assert.equal(bingo1.lightbar, '#ffb800');
+  assert.equal(bingo0.playerLeds.count, 1);
+  assert.notEqual(bingo0.playerLeds.blinkOn, bingo1.playerLeds.blinkOn);
+
+  const bombQ = resolveCombatLightbarAndLeds({ dominantChannel: 'plane', targeting: { active: true, releaseMode: 'multi_point', queuedCount: 3 }, fuel: { usesFuel: true, pct: 90, bingoState: 'nominal' } }, pal, 0);
+  assert.equal(bombQ.lightbar, '#ff5266');
+  assert.equal(bombQ.playerLeds.count, 3);
+
+  const pulse = resolveHapticPulseSpec({ type: 'air_explosion' }, 0.5);
+  assert.ok(pulse && pulse.motorLeft > 100 && pulse.durationMs >= 150);
+  assert.equal(resolveHapticPulseSpec({ type: 'air_explosion' }, 0), null);
 });
 
 console.log(`\nALL ${passed} DUALSENSE PROTOCOL TESTS PASSED.`);
