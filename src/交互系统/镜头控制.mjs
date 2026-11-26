@@ -5,6 +5,7 @@
 import { DEFAULT_MAP_BOUNDS } from './契约与仲裁.mjs';
 
 export const CAMERA_TILT_RAD = (48 * Math.PI) / 180;
+export const ZOOM_PRESET_TIERS = Object.freeze([115, 460, 9000]);
 
 export function shortestAngleDiff(fromAngle, toAngle) {
   let diff = (toAngle - fromAngle) % (Math.PI * 2);
@@ -101,6 +102,7 @@ export function createCameraController({
   let followUnitId = null;
   let followOffset = { x: 0, z: 0 };
   let getUnitAnchorFn = null;
+  let lastTouchJumpSnapshot = null;
 
   const isHostDomElement = Boolean(host && typeof Element === 'function' && host instanceof Element);
   let observedHostW = Math.max(1, Number(host?.clientWidth) || 1280);
@@ -420,6 +422,206 @@ export function createCameraController({
 
   function endPointerDrag() {
     dragKind = null;
+  }
+
+  /**
+   * 模拟摇杆比例平移：保留小于 1 的轻推幅值，持续跟随期间累加 followOffset 不退出跟随。
+   */
+  function panAnalog(nx, ny, dtSec) {
+    if (state.paused) return false;
+    const rawX = Number(nx) || 0;
+    const rawY = Number(ny) || 0;
+    const mag = Math.hypot(rawX, rawY);
+    if (mag < 1e-4) return false;
+    const scale = mag > 1 ? (1 / mag) : 1;
+    const r = rawX * scale;
+    const f = rawY * scale;
+    const dt = Math.min(0.05, Math.max(0.0005, Number(dtSec) || 0.016));
+    const { rightX, rightZ, forwardX, forwardZ } = computeCameraAxes(camTarget.angle);
+    const speed = Math.max(60.0, camTarget.span * 0.95) * dt;
+    const dWX = (r * rightX + f * forwardX) * speed;
+    const dWZ = (r * rightZ + f * forwardZ) * speed;
+
+    if (followUnitId) {
+      flyMode = false;
+      const anchor = getUnitAnchorFn?.(followUnitId);
+      if (anchor) {
+        const proj = projectAnchorToGround(anchor, camTarget.angle);
+        const clamped = clampCoords(
+          proj.x + followOffset.x + dWX,
+          proj.z + followOffset.z + dWZ,
+          camTarget.span,
+        );
+        followOffset.x = clamped.x - proj.x;
+        followOffset.z = clamped.z - proj.z;
+        camTarget.x = clamped.x;
+        camTarget.z = clamped.z;
+      } else {
+        followOffset.x += dWX;
+        followOffset.z += dWZ;
+        const clamped = clampCoords(camTarget.x + dWX, camTarget.z + dWZ, camTarget.span);
+        camTarget.x = clamped.x;
+        camTarget.z = clamped.z;
+      }
+      camStreamState.dirty = true;
+      return true;
+    }
+
+    if (flyMode) syncTargetToCurrent();
+    const clamped = clampCoords(camTarget.x + dWX, camTarget.z + dWZ, camTarget.span);
+    camTarget.x = clamped.x;
+    camTarget.z = clamped.z;
+    camStreamState.dirty = true;
+    return true;
+  }
+
+  function rotateAnalog(rate, dtSec) {
+    if (state.paused) return false;
+    const v = Math.max(-1, Math.min(1, Number(rate) || 0));
+    if (Math.abs(v) < 1e-4) return false;
+    const dt = Math.min(0.05, Math.max(0.0005, Number(dtSec) || 0.016));
+    camTarget.angle += v * 1.55 * dt;
+    return true;
+  }
+
+  /**
+   * 以当前屏幕中心为锚点的模拟连续缩放（65m ↔ 9000m），保持当前焦点与持续跟随状态。
+   */
+  function zoomAnalogCenter(rate, dtSec, { minSpan = 65, maxSpan = 9000 } = {}) {
+    if (state.paused) return false;
+    const v = Math.max(-1, Math.min(1, Number(rate) || 0));
+    if (Math.abs(v) < 1e-4) return false;
+    const dt = Math.min(0.05, Math.max(0.0005, Number(dtSec) || 0.016));
+    const factor = Math.exp(v * 1.45 * dt);
+    return zoomByFactor(factor, { minSpan, maxSpan });
+  }
+
+  /**
+   * 按倍率缩放当前主场景 3D 视距 span（用于触控板双指捏合 9000m ↔ 115m 与摇杆连续缩放）。
+   */
+  function zoomByFactor(factor, { minSpan = 65, maxSpan = 9000 } = {}) {
+    const f = Number(factor);
+    if (!Number.isFinite(f) || f <= 0) return false;
+    const lo = Math.max(65, Number(minSpan) || 65);
+    const hi = Math.min(9000, Number(maxSpan) || 9000);
+    const oldSpan = camTarget.span;
+    const nextSpan = Math.max(lo, Math.min(hi, oldSpan * f));
+    if (Math.abs(nextSpan - oldSpan) < 1e-4) return false;
+    flyMode = false;
+    let nextX = camTarget.x;
+    let nextZ = camTarget.z;
+    if (!followUnitId && nextSpan >= 6500) {
+      const pull = Math.min(1.0, (nextSpan - 6500) / 2500);
+      nextX = nextX + (75 - nextX) * pull * 0.45;
+      nextZ = nextZ + (350 - nextZ) * pull * 0.45;
+    }
+    const clamped = clampCoords(nextX, nextZ, nextSpan);
+    camTarget.x = clamped.x;
+    camTarget.z = clamped.z;
+    camTarget.span = clamped.span;
+    camTarget.logSpan = Math.log(clamped.span);
+    camStreamState.dirty = true;
+    return true;
+  }
+
+  /**
+   * 原地三档视距步进（115m ↔ 460m ↔ 9000m）：保留当前焦点与持续跟随状态，仅 9000m 总览级自动居中。
+   */
+  function stepZoomPresetInPlace(dir = 1) {
+    const cur = camTarget.span;
+    let targetTierIdx = -1;
+    if (dir > 0) {
+      targetTierIdx = ZOOM_PRESET_TIERS.findIndex(t => t > cur * 1.08);
+      if (targetTierIdx < 0) return { changed: false, fromSpan: cur, toSpan: cur, tierIndex: ZOOM_PRESET_TIERS.length - 1 };
+    } else {
+      for (let i = ZOOM_PRESET_TIERS.length - 1; i >= 0; i -= 1) {
+        if (ZOOM_PRESET_TIERS[i] < cur * 0.92) {
+          targetTierIdx = i;
+          break;
+        }
+      }
+      if (targetTierIdx < 0) return { changed: false, fromSpan: cur, toSpan: cur, tierIndex: 0 };
+    }
+    const nextSpan = ZOOM_PRESET_TIERS[targetTierIdx];
+    const targetX = (!followUnitId && nextSpan >= 8500) ? 75 : camTarget.x;
+    const targetZ = (!followUnitId && nextSpan >= 8500) ? 350 : camTarget.z;
+    const clamped = clampCoords(targetX, targetZ, nextSpan);
+    camTarget.x = clamped.x;
+    camTarget.z = clamped.z;
+    camTarget.span = clamped.span;
+    camTarget.logSpan = Math.log(clamped.span);
+    flyMode = true;
+    flyFocusFn = null;
+    camStreamState.dirty = true;
+    return { changed: true, fromSpan: cur, toSpan: clamped.span, tierIndex: targetTierIdx };
+  }
+
+  /**
+   * 将主镜头聚焦到指定世界坐标 (wx, wz)，支持可选记录跳镜前快照供触控板按压回滚。
+   */
+  function focusWorldPoint(wx, wz, { recordRollback = false, immediate = true } = {}) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return null;
+    if (recordRollback && !lastTouchJumpSnapshot) {
+      lastTouchJumpSnapshot = {
+        centerX: state.center.x,
+        centerZ: state.center.z,
+        targetX: camTarget.x,
+        targetZ: camTarget.z,
+        followUnitId,
+        followOffsetX: followOffset.x,
+        followOffsetZ: followOffset.z,
+      };
+    }
+    const clamped = clampCoords(wx, wz, camTarget.span);
+    if (followUnitId) {
+      const anchor = getUnitAnchorFn?.(followUnitId);
+      if (anchor) {
+        const proj = projectAnchorToGround(anchor, camTarget.angle);
+        followOffset.x = clamped.x - proj.x;
+        followOffset.z = clamped.z - proj.z;
+      } else {
+        followOffset.x += clamped.x - camTarget.x;
+        followOffset.z += clamped.z - camTarget.z;
+      }
+    }
+    camTarget.x = clamped.x;
+    camTarget.z = clamped.z;
+    if (immediate) {
+      state.center.x = clamped.x;
+      state.center.z = clamped.z;
+      const gy = support?.heightAt?.(clamped.x, clamped.z);
+      state.center.y = Number.isFinite(gy) ? gy : 0;
+      flyMode = false;
+      updateCameraAndSun();
+    } else {
+      flyMode = true;
+    }
+    camStreamState.dirty = true;
+    return { x: clamped.x, z: clamped.z };
+  }
+
+  function clearTouchJumpRollback() {
+    lastTouchJumpSnapshot = null;
+  }
+
+  function rollbackLastTouchJump() {
+    if (!lastTouchJumpSnapshot) return false;
+    const snap = lastTouchJumpSnapshot;
+    lastTouchJumpSnapshot = null;
+    if (followUnitId && snap.followUnitId === followUnitId) {
+      followOffset.x = snap.followOffsetX;
+      followOffset.z = snap.followOffsetZ;
+    }
+    camTarget.x = snap.targetX;
+    camTarget.z = snap.targetZ;
+    state.center.x = snap.centerX;
+    state.center.z = snap.centerZ;
+    const gy = support?.heightAt?.(state.center.x, state.center.z);
+    state.center.y = Number.isFinite(gy) ? gy : 0;
+    flyMode = false;
+    camStreamState.dirty = true;
+    updateCameraAndSun();
+    return true;
   }
 
   function zoomAtPointer(deltaY, deltaMode, clientX, clientY) {
@@ -771,9 +973,17 @@ export function createCameraController({
     flyTo,
     setView,
     panByPixels,
+    panAnalog,
     rotateByPixels,
+    rotateAnalog,
     endPointerDrag,
     zoomAtPointer,
+    zoomAnalogCenter,
+    zoomByFactor,
+    stepZoomPresetInPlace,
+    focusWorldPoint,
+    clearTouchJumpRollback,
+    rollbackLastTouchJump,
     step,
     setFollowUnit,
     resetFollowOffset,

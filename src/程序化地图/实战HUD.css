@@ -2698,6 +2698,50 @@ button, input {
   color: var(--ui-state-warn);
 }
 
+/* ====== SCAV-20：手柄模式 R2 战术命令层高亮与暂停页 DualSense 快捷条（无容器缩放） ====== */
+#hud-cmd-paged.is-r2-layer-active {
+  border-radius: var(--ui-r-control);
+  box-shadow: 0 0 0 1.5px var(--ui-state-select), 0 0 18px rgba(240, 211, 114, 0.24);
+}
+
+#hud-cmd-paged.is-r2-layer-active .ui-cmd-wep-card .c-kbd,
+#hud-cmd-paged.is-r2-layer-active .ui-cmd-util-btn .c-kbd {
+  background: rgba(240, 211, 114, 0.22);
+  border: 1px solid rgba(240, 211, 114, 0.72);
+  color: var(--ui-state-select);
+  min-width: 24px;
+  padding: 0 4px;
+}
+
+body[data-input-mode="gamepad"] .scv-deck-hover-card {
+  display: none !important;
+}
+
+.scv-pause-hid-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--ui-line-subtle);
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
+}
+
+.scv-pause-hid-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.scv-pause-hid-meta small {
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  color: var(--ui-text-muted);
+}
+
 .scv-mode-banner[data-tone="safe"] {
   border-color: var(--ui-state-safe);
   color: var(--ui-state-safe);

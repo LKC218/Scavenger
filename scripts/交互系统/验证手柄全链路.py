@@ -394,6 +394,299 @@ def verify_wave1(page, base_url: str, out_dir: Path, record) -> None:
     })
 
 
+def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
+    # 1. 验证 SCAV-21：/settings 五态诊断与 6 项冻结手柄偏好持久化
+    page.goto(f"{base_url}/settings", wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_function("window.__SCV_APP__?.ready === true && window.__SCV_APP__.getView() === '/settings'", timeout=15000)
+    page.locator("#settings-gamepad-pod").scroll_into_view_if_needed()
+    page.wait_for_timeout(120)
+
+    # 状态 1: none
+    st_none = page.evaluate("window.__SCV_APP__.refreshGamepadDiagnostics().state")
+    # 状态 2: tier1_pending_hid
+    page.evaluate("window.__MOCK_GP__.connect('ps5', false)")
+    st_t1 = page.evaluate("window.__SCV_APP__.refreshGamepadDiagnostics().state")
+    # 状态 3: steam_conflict（Sony + 虚拟 XInput 并发）
+    page.evaluate("window.__MOCK_GP__.connect('ps5', true)")
+    st_steam = page.evaluate("window.__SCV_APP__.refreshGamepadDiagnostics().state")
+    steam_guide_visible = page.locator("#set-ds-steam-guide").is_visible()
+    page.screenshot(path=str(out_dir / "scav21-settings-steam-conflict.png"), full_page=True)
+
+    # 状态 4: tier2_bt（Mock WebHID 蓝牙授权 + 电量解析）
+    page.evaluate("window.__MOCK_GP__.connect('ps5', false); window.__MOCK_HID__.enable('bluetooth', false)")
+    page.locator("#set-ds-auth").click()
+    page.wait_for_timeout(120)
+    page.evaluate("window.__MOCK_HID__.emitInput({ batteryPct: 80, charging: true })")
+    page.wait_for_timeout(80)
+    st_bt = page.evaluate("window.__SCV_APP__.refreshGamepadDiagnostics()")
+    page.screenshot(path=str(out_dir / "scav21-settings-tier2-bt.png"), full_page=True)
+
+    # 6 项偏好修改 + 刷新持久化验证 + 零原生 <select>
+    page.locator("#set-input-prompt-select .ui-select-trigger").click()
+    page.locator('#set-input-prompt-select .ui-select-option[data-val="ps5"]').click()
+    page.locator("#set-ps-swap-toggle").click()
+    page.locator("#set-ds-gyro-toggle").click()
+    page.locator("#set-ds-speaker-toggle").click()
+    page.evaluate(
+        """() => {
+            const setRange = (id, val) => {
+                const el = document.getElementById(id);
+                el.value = String(val);
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            };
+            setRange('set-ds-trigger-range', 65);
+            setRange('set-ds-haptic-range', 55);
+        }"""
+    )
+    page.wait_for_timeout(80)
+    page.reload(wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_function("window.__SCV_APP__?.ready === true", timeout=15000)
+    persisted = page.evaluate(
+        """() => ({
+            prefs: window.__SCV_APP__.getPrefs(),
+            rawSelectCount: document.querySelectorAll('select').length,
+            swapChecked: document.getElementById('set-ps-swap-toggle')?.getAttribute('aria-checked'),
+            gyroChecked: document.getElementById('set-ds-gyro-toggle')?.getAttribute('aria-checked'),
+            spkChecked: document.getElementById('set-ds-speaker-toggle')?.getAttribute('aria-checked'),
+            trigTxt: document.getElementById('set-ds-trigger-txt')?.textContent,
+            hapTxt: document.getElementById('set-ds-haptic-txt')?.textContent,
+        })"""
+    )
+    # 恢复默认设置，避免污染后续 /play 键位默认检查
+    page.locator("#set-reset-prefs").click()
+    page.wait_for_timeout(80)
+    reset_prefs = page.evaluate("window.__SCV_APP__.getPrefs()")
+    page.evaluate("window.__MOCK_HID__.disable(); window.__MOCK_GP__.disconnect()")
+
+    ok_s21 = (
+        st_none == "none"
+        and st_t1 == "tier1_pending_hid"
+        and st_steam == "steam_conflict"
+        and steam_guide_visible is True
+        and st_bt["state"] == "tier2_bt"
+        and st_bt["driverState"]["feature05Unlocked"] is True
+        and persisted["rawSelectCount"] == 0
+        and persisted["prefs"]["inputPromptMode"] == "ps5"
+        and persisted["prefs"]["psConfirmSwap"] is True
+        and abs(persisted["prefs"]["dualsenseTriggerIntensity"] - 0.65) < 0.02
+        and abs(persisted["prefs"]["dualsenseHapticIntensity"] - 0.55) < 0.02
+        and persisted["prefs"]["dualsenseGyroEnabled"] is False
+        and persisted["prefs"]["dualsenseSpeakerEnabled"] is True
+        and persisted["swapChecked"] == "true"
+        and persisted["gyroChecked"] == "false"
+        and persisted["trigTxt"] == "65%"
+        and persisted["hapTxt"] == "55%"
+        and reset_prefs["inputPromptMode"] == "auto"
+        and reset_prefs["psConfirmSwap"] is False
+        and reset_prefs["dualsenseGyroEnabled"] is True
+    )
+    record("SCAV-21: /settings 五态诊断切换、Steam冲突指引与 6 项冻结偏好持久化", ok_s21, {
+        "states": [st_none, st_t1, st_steam, st_bt["state"]],
+        "steam_guide_visible": steam_guide_visible,
+        "persisted": persisted,
+    })
+
+    # 2. 验证 SCAV-20：/play 16:9 与 21:9 Tier 1 通用手柄完整操作闭环
+    page.goto(f"{base_url}/play?aspect=16:9", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=45000)
+    page.wait_for_timeout(350)
+
+    # 2.1 键鼠默认态：准星隐藏，零报错
+    init_st = page.evaluate("window.__SCV_INTERACTION__.getState()")
+    # 2.2 接入虚拟 PS5 手柄并推 LS 平移 -> 切至 gamepad 模式、准星可见、相机平移
+    cam_before = init_st["view"]["focus"]
+    page.evaluate("window.__MOCK_GP__.connect('ps5', false); window.__MOCK_GP__.setAxis(0, 0.85)")
+    page.wait_for_timeout(240)
+    page.evaluate("window.__MOCK_GP__.setAxis(0, 0)")
+    page.wait_for_timeout(120)
+    after_pan = page.evaluate("window.__SCV_INTERACTION__.getState()")
+    pan_moved = abs(after_pan["view"]["focus"]["x"] - cam_before["x"]) > 1.5
+
+    # 2.3 鼠标大幅移动 (>12px) 回切 kbm 隐藏准星；再按一下方向键回切 gamepad
+    page.mouse.move(320, 320)
+    page.wait_for_timeout(50)
+    page.mouse.move(390, 340)
+    page.wait_for_timeout(120)
+    kbm_back = page.evaluate("window.__SCV_INTERACTION__.getState()")
+    page.evaluate("window.__MOCK_GP__.setAxis(0, -0.5)")
+    page.wait_for_timeout(120)
+    page.evaluate("window.__MOCK_GP__.setAxis(0, 0)")
+    page.wait_for_timeout(80)
+    gp_again = page.evaluate("window.__SCV_INTERACTION__.getState()")
+
+    # 2.4 D-pad Down 原地 3 档缩放（135 -> 460 -> 115）
+    page.evaluate("window.__MOCK_GP__.setButton(13, true)")
+    page.wait_for_timeout(90)
+    page.evaluate("window.__MOCK_GP__.setButton(13, false)")
+    page.wait_for_timeout(180)
+    span_mid = page.evaluate("window.__SCV_INTERACTION__.getState().view.target.span")
+    page.evaluate("window.__MOCK_GP__.setButton(12, true)")
+    page.wait_for_timeout(90)
+    page.evaluate("window.__MOCK_GP__.setButton(12, false)")
+    page.wait_for_timeout(180)
+    span_near = page.evaluate("window.__SCV_INTERACTION__.getState().view.target.span")
+
+    # 2.5 长按确认键 × (button 0) 420ms -> 金色声呐圈激活
+    page.evaluate("window.__MOCK_GP__.setButton(0, true)")
+    page.wait_for_timeout(420)
+    sonar_live = page.evaluate("window.__SCV_INTERACTION__.getState()")
+    page.evaluate("window.__MOCK_GP__.setButton(0, false)")
+    page.wait_for_timeout(120)
+
+    # 2.6 切选 A-10C 并按住 R2 点亮物理 2×2 指令层，按 R2+△ 进 GAU-8 扫射瞄准态并验证 R2 重装锁
+    page.evaluate(
+        """() => {
+            const units = window.__SCV_INTERACTION__.adapter.getUnits();
+            const a10 = units.find(u => u.role === 'fixed_wing');
+            if (a10) window.__SCV_INTERACTION__.setSelection([a10.id]);
+        }"""
+    )
+    page.wait_for_timeout(100)
+    page.evaluate("window.__MOCK_GP__.setButton(7, true, 0.92)")
+    page.wait_for_timeout(140)
+    r2_layer_info = page.evaluate(
+        """() => ({
+            r2Held: window.__SCV_INTERACTION__.getState().gamepad.r2LayerHeld,
+            shellActive: document.getElementById('hud-cmd-paged')?.classList.contains('is-r2-layer-active'),
+            glyphCount: document.querySelectorAll('#hud-cmd-grid .ui-gp-glyph').length,
+        })"""
+    )
+    page.screenshot(path=str(out_dir / "scav20-play-16x9-gamepad.png"))
+
+    # 按物理 △ (btn 3) 进入 GAU-8 扫射瞄准态，同时 R2 仍压住 -> 必须触发 R2 重装锁
+    page.evaluate("window.__MOCK_GP__.setButton(3, true)")
+    page.wait_for_timeout(100)
+    page.evaluate("window.__MOCK_GP__.setButton(3, false)")
+    page.wait_for_timeout(100)
+    lock_check_held = page.evaluate(
+        """() => ({
+            mode: window.__SCV_INTERACTION__.getState().mode,
+            locked: window.__SCV_INTERACTION__.getState().gamepad.r2ReloadLocked,
+            tele: window.__SCV_INTERACTION__.getTelemetrySnapshot(),
+        })"""
+    )
+    # 松开 R2 解锁
+    page.evaluate("window.__MOCK_GP__.setButton(7, false, 0)")
+    page.wait_for_timeout(100)
+    lock_check_released = page.evaluate("window.__SCV_INTERACTION__.getState().gamepad.r2ReloadLocked")
+    # 再按 ○ 退出瞄准态
+    page.evaluate("window.__MOCK_GP__.setButton(1, true)")
+    page.wait_for_timeout(90)
+    page.evaluate("window.__MOCK_GP__.setButton(1, false)")
+    page.wait_for_timeout(100)
+
+    # 2.7 长按 L1+R1 展开 8 槽战术轮盘，松开关闭
+    page.evaluate("window.__MOCK_GP__.setButton(4, true); window.__MOCK_GP__.setButton(5, true)")
+    page.wait_for_timeout(260)
+    wheel_open_state = page.evaluate("window.__SCV_INTERACTION__.getState().wheelOpen")
+    page.evaluate("window.__MOCK_GP__.setButton(4, false); window.__MOCK_GP__.setButton(5, false)")
+    page.wait_for_timeout(120)
+
+    # 2.8 PLAY 态连续按 ○：清选区，绝不弹暂停菜单
+    page.evaluate("window.__MOCK_GP__.setButton(1, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(1, false)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(1, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(1, false)")
+    page.wait_for_timeout(80)
+    circle_no_pause = page.evaluate(
+        """() => ({
+            selectedCount: window.__SCV_INTERACTION__.getState().selectedIds.length,
+            pauseHidden: document.getElementById('pause-overlay')?.hidden === true,
+        })"""
+    )
+
+    # 2.9 Create 打开部署抽屉 + 覆盖层焦点激活；Options 打开/关闭暂停菜单
+    page.evaluate("window.__MOCK_GP__.setButton(8, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(8, false)")
+    page.wait_for_timeout(160)
+    deploy_focus_ok = page.evaluate(
+        """() => ({
+            deployOpen: document.getElementById('deploy-drawer')?.hidden === false,
+            focusActive: window.__SCV_INTERACTION__.getState().gamepad.overlayFocusActive,
+        })"""
+    )
+    # ○ 关部署抽屉
+    page.evaluate("window.__MOCK_GP__.setButton(1, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(1, false)")
+    page.wait_for_timeout(120)
+    # Options 开关暂停菜单
+    page.evaluate("window.__MOCK_GP__.setButton(9, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(9, false)")
+    page.wait_for_timeout(120)
+    pause_opened = page.evaluate("document.getElementById('pause-overlay')?.hidden === false && Boolean(document.getElementById('pause-dualsense-auth'))")
+    page.evaluate("window.__MOCK_GP__.setButton(9, true)")
+    page.wait_for_timeout(80)
+    page.evaluate("window.__MOCK_GP__.setButton(9, false)")
+    page.wait_for_timeout(100)
+
+    # 2.10 验证冻结 Wave 2 -> Wave 3 硬件控制契约完整性
+    hw_keys_ok = page.evaluate(
+        """() => {
+            const api = window.__SCV_INTERACTION__.getHardwareControlApi();
+            const need = ['focusWorldPoint', 'rollbackLastTouchJump', 'zoomCameraByFactor', 'nudgeAimReticle', 'touchpadDrawBegin', 'touchpadDrawMove', 'touchpadDrawEnd', 'toggleDeployDrawer', 'toggleDetailCard', 'toggleMinimapExpand', 'setWebHidActive', 'getMinimapEngine'];
+            return need.every(k => typeof api[k] === 'function') && typeof window.__SCV_INTERACTION__.onHapticEvent === 'function';
+        }"""
+    )
+
+    # 2.11 21:9 画幅手柄唤醒验证与截图
+    page.goto(f"{base_url}/play?aspect=21:9", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=45000)
+    page.evaluate("window.__MOCK_GP__.connect('ps5', false); window.__MOCK_GP__.setAxis(0, 0.4)")
+    page.wait_for_timeout(160)
+    page.evaluate("window.__MOCK_GP__.setAxis(0, 0)")
+    page.wait_for_timeout(120)
+    st_21x9 = page.evaluate("window.__SCV_INTERACTION__.getState()")
+    page.screenshot(path=str(out_dir / "scav20-play-21x9-gamepad.png"))
+    page.evaluate("window.__MOCK_GP__.disconnect()")
+
+    ok_s20 = (
+        init_st["overlay"]["gamepadReticleVisible"] is False
+        and after_pan["inputMode"] == "gamepad"
+        and after_pan["overlay"]["gamepadReticleVisible"] is True
+        and pan_moved is True
+        and kbm_back["inputMode"] == "kbm"
+        and kbm_back["overlay"]["gamepadReticleVisible"] is False
+        and gp_again["inputMode"] == "gamepad"
+        and abs(span_mid - 460) < 5
+        and abs(span_near - 115) < 5
+        and sonar_live["overlay"]["sonarActive"] is True
+        and r2_layer_info["r2Held"] is True
+        and r2_layer_info["shellActive"] is True
+        and r2_layer_info["glyphCount"] >= 6
+        and lock_check_held["mode"] == "targeting"
+        and lock_check_held["locked"] is True
+        and lock_check_held["tele"]["targeting"]["active"] is True
+        and lock_check_released is False
+        and wheel_open_state is True
+        and circle_no_pause["selectedCount"] == 0
+        and circle_no_pause["pauseHidden"] is True
+        and deploy_focus_ok["deployOpen"] is True
+        and deploy_focus_ok["focusActive"] is True
+        and pause_opened is True
+        and hw_keys_ok is True
+        and st_21x9["inputMode"] == "gamepad"
+        and st_21x9["overlay"]["gamepadReticleVisible"] is True
+    )
+    record("SCAV-20: /play 16:9+21:9 通用手柄全闭环（声呐/缩放/R2重装锁/轮盘/焦点/○不暂停）", ok_s20, {
+        "pan_moved": pan_moved,
+        "spans": [span_mid, span_near],
+        "r2_layer": r2_layer_info,
+        "lock_held": lock_check_held["locked"],
+        "lock_released": lock_check_released,
+        "wheel_open": wheel_open_state,
+        "circle_no_pause": circle_no_pause,
+        "deploy_focus": deploy_focus_ok,
+        "pause_opened": pause_opened,
+        "hw_keys_ok": hw_keys_ok,
+    })
+
+
 def run_browser(channel: str, stage: str, base_url: str, out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     report = {
@@ -421,6 +714,8 @@ def run_browser(channel: str, stage: str, base_url: str, out_dir: Path) -> dict:
         try:
             if stage in ("wave1", "all"):
                 verify_wave1(page, base_url, out_dir, record)
+            if stage in ("wave2", "all"):
+                verify_wave2(page, base_url, out_dir, record)
             record("控制台与页面零报错", len(report["errors"]) == 0, report["errors"])
             report["passed"] = True
         except Exception as exc:

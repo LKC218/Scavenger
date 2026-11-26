@@ -851,6 +851,8 @@ export function createCommandAndOverlayLayer({
   const wheelState = {
     open: false,
     mode: 'tap_click', // 'hold_flick' | 'tap_click'
+    inputMode: 'kbm',
+    gamepadStyle: 'ps5',
     originPt: null,
     visualCenter: null,
     pointerPt: null,
@@ -891,7 +893,7 @@ export function createCommandAndOverlayLayer({
       s ? `${s.id}:${s.label}:${s.status}:${s.charge || ''}:${Math.round((Number(s.cooldownSec) || 0) * 10)}:${s.reason || ''}` : '_'
     )).join('|');
     const angBucket = wheelState.hasPointerAngle ? Math.round(wheelState.pointerAngleDeg / 3) : 'none';
-    return `${model?.eyebrow || ''}|${model?.eyebrowTone || ''}|${wheelState.mode}|${wheelState.hoveredIndex}|${angBucket}|${slotSig}`;
+    return `${model?.eyebrow || ''}|${model?.eyebrowTone || ''}|${wheelState.mode}|${wheelState.inputMode}|${wheelState.gamepadStyle}|${wheelState.hoveredIndex}|${angBucket}|${slotSig}`;
   }
 
   function refreshWheel(force = false) {
@@ -906,6 +908,8 @@ export function createCommandAndOverlayLayer({
         pointerAngleDeg: wheelState.pointerAngleDeg,
         hasPointerAngle: wheelState.hasPointerAngle,
         interactionMode: wheelState.mode,
+        inputMode: wheelState.inputMode,
+        gamepadStyle: wheelState.gamepadStyle,
         onSelect: (slot, idx) => {
           const check = canCommitWheelSlot(slot);
           if (check.ok) {
@@ -943,6 +947,18 @@ export function createCommandAndOverlayLayer({
   let airStrikePreview = null; // { spec, startPos, endPos, hoverPos }
   let pointerLocalPt = null;
   let shiftHeld = false;
+  let gamepadOverlay = {
+    visible: false,
+    reticlePt: null,
+    mode: 'play',
+    magnetUnitId: null,
+    magnetCluster: null,
+    sonarActive: false,
+    sonarRadiusPx: 0,
+    sonarHitIds: [],
+    rangeHighlight: null,
+    r2LayerHeld: false,
+  };
   let canvasW = 0;
   let canvasH = 0;
   let canvasDpr = 1;
@@ -1041,6 +1057,8 @@ export function createCommandAndOverlayLayer({
     });
     wheelState.open = true;
     wheelState.mode = options.mode === 'hold_flick' ? 'hold_flick' : 'tap_click';
+    wheelState.inputMode = options.inputMode === 'gamepad' ? 'gamepad' : 'kbm';
+    wheelState.gamepadStyle = options.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
     wheelState.originPt = originPt;
     wheelState.visualCenter = { x: clamped.x, y: clamped.y };
     wheelState.pointerPt = { ...originPt };
@@ -1106,6 +1124,78 @@ export function createCommandAndOverlayLayer({
     wheelState.hasPointerAngle = false;
     refreshWheel(true);
     return { handled: true, outcome: 'switched_to_click' };
+  }
+
+  /**
+   * 手柄右摇杆驱动 8 槽轮盘扇区高亮（dx, dy ∈ [-1, 1]）。
+   */
+  function updateWheelStick(dx, dy) {
+    if (!wheelState.open) return;
+    const refCenter = wheelState.visualCenter || wheelState.originPt;
+    if (!refCenter) return;
+    const sx = Number(dx) || 0;
+    const sy = Number(dy) || 0;
+    const mag = Math.hypot(sx, sy);
+    const scalePx = 96;
+    wheelState.pointerPt = { x: refCenter.x + sx * scalePx, y: refCenter.y + sy * scalePx };
+    if (mag < 0.28) {
+      wheelState.hoveredIndex = -1;
+      wheelState.hasPointerAngle = false;
+      refreshWheel(false);
+      return;
+    }
+    const hit = resolveWheelSectorFromVector(sx * scalePx, sy * scalePx, 24);
+    if (hit.index >= 0) wheelState.passedDeadzone = true;
+    wheelState.hoveredIndex = hit.index;
+    wheelState.pointerAngleDeg = hit.angleDeg;
+    wheelState.hasPointerAngle = !hit.inDeadzone;
+    refreshWheel(false);
+  }
+
+  /**
+   * 手柄松开 L1+R1 时提交当前右摇杆指向槽位；若在中心死区内则无副作用关闭。
+   */
+  function commitWheelGamepad() {
+    if (!wheelState.open) return { handled: false, outcome: 'ignored' };
+    const model = resolveCurrentWheelModel();
+    wheelState.lastModel = model;
+    const idx = wheelState.hoveredIndex;
+    closeWheel();
+    if (idx >= 0 && idx < 8) {
+      const slot = model?.slots?.[idx] || null;
+      const check = canCommitWheelSlot(slot);
+      if (check.ok) {
+        onWheelAction?.(slot, { trigger: 'flick', index: idx, check });
+        return { handled: true, outcome: 'executed', slot, index: idx };
+      }
+      if (check.status !== 'empty') {
+        onWheelAction?.(slot, { trigger: 'flick_blocked', index: idx, check });
+      }
+      return { handled: true, outcome: 'blocked', slot, index: idx, check };
+    }
+    return { handled: true, outcome: 'cancelled_deadzone' };
+  }
+
+  function setGamepadOverlay(patch = null) {
+    if (!patch) {
+      gamepadOverlay = {
+        visible: false,
+        reticlePt: null,
+        mode: 'play',
+        magnetUnitId: null,
+        magnetCluster: null,
+        sonarActive: false,
+        sonarRadiusPx: 0,
+        sonarHitIds: [],
+        rangeHighlight: null,
+        r2LayerHeld: false,
+      };
+      return;
+    }
+    gamepadOverlay = {
+      ...gamepadOverlay,
+      ...patch,
+    };
   }
 
   function closeWheel() {
@@ -2138,6 +2228,162 @@ export function createCommandAndOverlayLayer({
       }
     }
 
+    // 6. 手柄模式专属原生高清 2D 屏幕中心准星、软磁吸目标框、扩张声呐圈与 R2 半压射程高亮（零 CSS 滤镜）
+    let gamepadReticleVisible = false;
+    if (gamepadOverlay.visible && !wheelState.open) {
+      const rx = Number.isFinite(gamepadOverlay.reticlePt?.x) ? gamepadOverlay.reticlePt.x : canvasW * 0.5;
+      const ry = Number.isFinite(gamepadOverlay.reticlePt?.y) ? gamepadOverlay.reticlePt.y : canvasH * 0.5;
+      gamepadReticleVisible = true;
+
+      // 6.1 声呐扩张圈（长按确认键刷选编队）
+      if (gamepadOverlay.sonarActive && gamepadOverlay.sonarRadiusPx > 4) {
+        const sr = gamepadOverlay.sonarRadiusPx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rx, ry, sr, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(240, 211, 114, 0.10)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(9, 10, 15, 0.72)';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.strokeStyle = pal.select || '#f0d372';
+        ctx.lineWidth = 1.65;
+        ctx.stroke();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = 'rgba(240, 211, 114, 0.58)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(rx, ry, sr + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const hitIds = Array.isArray(gamepadOverlay.sonarHitIds) ? gamepadOverlay.sonarHitIds : [];
+        for (const hid of hitIds) {
+          const p = adapter.projectUnit?.(hid);
+          if (!p?.visible) continue;
+          ctx.strokeStyle = pal.select || '#f0d372';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        drawStrikeBadge(
+          ctx,
+          { x: rx, y: ry - sr },
+          `声呐刷选 · ${hitIds.length} 单位`,
+          pal.select || '#f0d372',
+          '#eef4fa',
+          'rgba(13, 14, 19, 0.92)',
+          -14,
+        );
+        ctx.restore();
+      }
+
+      // 6.2 准星软磁吸目标高亮（地面/旋翼/固定翼双投影同步反馈）
+      if (gamepadOverlay.magnetCluster?.screenPt) {
+        const cp = gamepadOverlay.magnetCluster.screenPt;
+        ctx.save();
+        ctx.strokeStyle = pal.select || '#f0d372';
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else if (gamepadOverlay.magnetUnitId) {
+        const mu = units.find(it => it.id === gamepadOverlay.magnetUnitId);
+        const mp = mu ? adapter.projectUnit?.(mu.id) : null;
+        if (mp?.visible) {
+          ctx.save();
+          const b = 15;
+          const arm = 5.5;
+          ctx.strokeStyle = 'rgba(9, 10, 15, 0.85)';
+          ctx.lineWidth = 3.2;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            ctx.beginPath();
+            ctx.moveTo(mp.x + sx * b, mp.y + sy * (b - arm));
+            ctx.lineTo(mp.x + sx * b, mp.y + sy * b);
+            ctx.lineTo(mp.x + sx * (b - arm), mp.y + sy * b);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = pal.select || '#f0d372';
+          ctx.lineWidth = 1.6;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            ctx.beginPath();
+            ctx.moveTo(mp.x + sx * b, mp.y + sy * (b - arm));
+            ctx.lineTo(mp.x + sx * b, mp.y + sy * b);
+            ctx.lineTo(mp.x + sx * (b - arm), mp.y + sy * b);
+            ctx.stroke();
+          }
+          if (mu.role === 'fixed_wing' || mu.role === 'helicopter') {
+            const pos = adapter.getUnitFocus(mu.id);
+            if (pos) {
+              const gy = groundHeightFn(pos.x, pos.z) + 0.16;
+              const foot = projectFn(pos.x, gy, pos.z);
+              if (foot?.visible) {
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.arc(foot.x, foot.y, 10, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // 6.3 屏幕中心动态准星（按交互态与射程高亮自动切色）
+      const isTargeting = mode === INTERACTION_MODES.TARGETING;
+      const isDeploy = mode === INTERACTION_MODES.DEPLOY;
+      const rh = gamepadOverlay.rangeHighlight;
+      const reticleColor = rh?.active
+        ? (rh.state === 'out_of_range' ? '#f0b84c' : (rh.state === 'too_close' ? '#ff6044' : '#ffe074'))
+        : isTargeting
+          ? (pal.danger || '#ff5266')
+          : isDeploy
+            ? (pal.ground || '#38e5c0')
+            : (gamepadOverlay.magnetUnitId || gamepadOverlay.magnetCluster ? (pal.select || '#f0d372') : 'rgba(238, 244, 252, 0.92)');
+      ctx.save();
+      ctx.lineCap = 'round';
+      const innerGap = isTargeting ? 6 : 5;
+      const outerLen = isTargeting ? 16 : 13;
+      // 暗边衬底确保白雪/浅地貌高对比度
+      ctx.strokeStyle = 'rgba(8, 10, 15, 0.86)';
+      ctx.lineWidth = 3.4;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(rx + dx * innerGap, ry + dy * innerGap);
+        ctx.lineTo(rx + dx * outerLen, ry + dy * outerLen);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = reticleColor;
+      ctx.lineWidth = 1.65;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(rx + dx * innerGap, ry + dy * innerGap);
+        ctx.lineTo(rx + dx * outerLen, ry + dy * outerLen);
+        ctx.stroke();
+      }
+      ctx.fillStyle = reticleColor;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (rh?.active) {
+        const lb = rh.state === 'in_range' ? 20 : 18;
+        const arm = 6;
+        ctx.strokeStyle = reticleColor;
+        ctx.lineWidth = 1.6;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          ctx.beginPath();
+          ctx.moveTo(rx + sx * lb, ry + sy * (lb - arm));
+          ctx.lineTo(rx + sx * lb, ry + sy * lb);
+          ctx.lineTo(rx + sx * (lb - arm), ry + sy * lb);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     lastOverlayMetrics = {
       tier,
       span: Number(currentSpan.toFixed(1)),
@@ -2149,6 +2395,8 @@ export function createCommandAndOverlayLayer({
       orbitTransitLineCount,
       queuedStrikeMarkerCount,
       approachCurveCount,
+      gamepadReticleVisible,
+      sonarActive: Boolean(gamepadOverlay.visible && gamepadOverlay.sonarActive),
       hasHighOrbitTrack: false,
       nodes: iconNodes.map(n => ({
         id: n.id,
@@ -2196,15 +2444,18 @@ export function createCommandAndOverlayLayer({
     getAirStrikePreview: () => airStrikePreview,
     setPointerLocal,
     setShiftHeld,
+    setGamepadOverlay,
     updateBanner,
     openWheel,
     closeWheel,
     updateWheelPointer,
+    updateWheelStick,
     handleWheelSpaceUp,
+    commitWheelGamepad,
     refreshWheel,
     getWheelState,
     isWheelOpen: () => wheelState.open && !wheelBackdrop.hidden,
-    hasLiveOverlay: () => Boolean(previewState || targetingWorldPt || airStrikePreview || wheelState.open),
+    hasLiveOverlay: () => Boolean(previewState || targetingWorldPt || airStrikePreview || wheelState.open || gamepadOverlay.visible),
     getMetrics: getMetricsSnapshot,
     getDebugState: getMetricsSnapshot,
     dispose,

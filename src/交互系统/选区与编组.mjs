@@ -37,6 +37,7 @@ export function createSelectionAndGroupController({
   let overlapIds = [];
   let lastClick = null; // { id, time }
   let lastSlotPress = null; // { slotIdx, time }
+  let lastGroupPress = null; // { slotKey, time }
   let lastHoverSampleMs = 0;
 
   // 左键框选矩形节点（挂载在画布容器内，z-index 严守全局层级）
@@ -226,6 +227,208 @@ export function createSelectionAndGroupController({
       onToast?.(`已框选 ${next.length} 辆载具`, '右键拖动设定编队队形与朝向', 'select');
     }
     return next;
+  }
+
+  /**
+   * 圆形声呐笔刷查询：返回距屏幕中心点 radiusPx 像素内的全部频道允许单位 ID。
+   */
+  function queryUnitsInCircle(centerLocalPt, radiusPx) {
+    if (!centerLocalPt || !Number.isFinite(radiusPx) || radiusPx <= 0) return [];
+    const r2 = radiusPx * radiusPx;
+    const picked = [];
+    for (const u of getAllowedUnits()) {
+      const p = adapter?.projectUnit?.(u.id);
+      if (p?.visible) {
+        const dx = p.x - centerLocalPt.x;
+        const dy = p.y - centerLocalPt.y;
+        if (dx * dx + dy * dy <= r2) {
+          picked.push(u.id);
+          continue;
+        }
+      }
+      // 空中单位补充检查贴地垂足，确保高空机群同样可被地面声呐笔刷捕捉
+      if (u.role === 'fixed_wing' || u.role === 'helicopter') {
+        const pos = adapter?.getUnitFocus?.(u.id);
+        if (pos && typeof adapter?.projectWorld === 'function') {
+          const gy = adapter?.queryGroundHeight?.(pos.x, pos.z) ?? 0;
+          const foot = adapter.projectWorld(pos.x, gy + 0.2, pos.z);
+          if (foot?.visible) {
+            const dx = foot.x - centerLocalPt.x;
+            const dy = foot.y - centerLocalPt.y;
+            if (dx * dx + dy * dy <= r2) {
+              picked.push(u.id);
+            }
+          }
+        }
+      }
+    }
+    return picked;
+  }
+
+  function selectInCircle(centerLocalPt, radiusPx, { append = false, silent = false } = {}) {
+    const picked = queryUnitsInCircle(centerLocalPt, radiusPx);
+    return commitSonarSelection(picked, { append, silent });
+  }
+
+  function commitSonarSelection(ids, { append = false, silent = false } = {}) {
+    const picked = Array.isArray(ids) ? ids : [];
+    overlapIds = picked.length > 1 ? [...picked] : [];
+    const next = append ? [...new Set([...selectedIds, ...picked])] : picked;
+    setSelection(next, { silent });
+    if (!silent && picked.length > 0) {
+      onToast?.(`声呐已刷选 ${next.length} 辆载具`, '按 □ 下令或长按设定朝向', 'select');
+    }
+    return next;
+  }
+
+  /**
+   * 准星软磁吸解析：优先匹配准星命中的 L2/L3 战术簇，其次直接命中或半径 radiusPx 内最近单位。
+   */
+  function resolveMagnetCandidate(centerLocalPt, radiusPx = 36) {
+    if (!centerLocalPt) return { cluster: null, unitId: null, distPx: Infinity };
+    const hitCluster = adapter?.pickClusterAt?.(centerLocalPt.x, centerLocalPt.y, channelFilter);
+    if (hitCluster?.isCluster && Array.isArray(hitCluster.unitIds) && hitCluster.unitIds.length > 0) {
+      return { cluster: hitCluster, unitId: hitCluster.unitIds[0], distPx: 0 };
+    }
+    const direct = adapter?.pickUnits?.(centerLocalPt.x, centerLocalPt.y, channelFilter) || [];
+    if (direct.length > 0) {
+      return { cluster: null, unitId: direct[0], distPx: 0, overlap: direct };
+    }
+    let bestId = null;
+    let bestDist = radiusPx;
+    for (const u of getAllowedUnits()) {
+      const p = adapter?.projectUnit?.(u.id);
+      if (p?.visible) {
+        const d = Math.hypot(p.x - centerLocalPt.x, p.y - centerLocalPt.y);
+        if (d <= bestDist) {
+          bestDist = d;
+          bestId = u.id;
+        }
+      }
+      if (u.role === 'fixed_wing' || u.role === 'helicopter') {
+        const pos = adapter?.getUnitFocus?.(u.id);
+        if (pos && typeof adapter?.projectWorld === 'function') {
+          const gy = adapter?.queryGroundHeight?.(pos.x, pos.z) ?? 0;
+          const foot = adapter.projectWorld(pos.x, gy + 0.2, pos.z);
+          if (foot?.visible) {
+            const d = Math.hypot(foot.x - centerLocalPt.x, foot.y - centerLocalPt.y);
+            if (d <= bestDist) {
+              bestDist = d;
+              bestId = u.id;
+            }
+          }
+        }
+      }
+    }
+    return { cluster: null, unitId: bestId, distPx: bestDist };
+  }
+
+  /**
+   * 手柄准星点选：支持 L2/L3 簇整选、软磁吸单选、双击同类全选与 L2 追加多选。
+   */
+  function selectClusterOrPointWithMagnet(centerLocalPt, radiusPx = 36, { append = false, nowMs = performance.now() } = {}) {
+    const mag = resolveMagnetCandidate(centerLocalPt, radiusPx);
+    if (mag.cluster) {
+      const clusterIds = mag.cluster.unitIds;
+      overlapIds = [...clusterIds];
+      if (append) {
+        const cur = new Set(selectedIds);
+        const allIn = clusterIds.every(id => cur.has(id));
+        if (allIn) {
+          for (const id of clusterIds) cur.delete(id);
+        } else {
+          for (const id of clusterIds) cur.add(id);
+        }
+        setSelection([...cur]);
+      } else {
+        setSelection(clusterIds);
+      }
+      onToast?.(`已选中密集战术簇 ${mag.cluster.count} 辆单位`, '按 △ 簇内单机循环 · 按 □ 统一调度', mag.cluster.channel || 'select');
+      return { hit: true, isCluster: true, unitIds: [...clusterIds], selectedIds: [...selectedIds] };
+    }
+    if (!mag.unitId) {
+      lastClick = null;
+      if (!append && selectedIds.size > 0) {
+        setSelection([]);
+      }
+      return { hit: false, isCluster: false, unitIds: [], selectedIds: [...selectedIds] };
+    }
+    const hitId = mag.unitId;
+    if (Array.isArray(mag.overlap) && mag.overlap.length > 1) {
+      overlapIds = [...mag.overlap];
+    }
+    const isDouble = Boolean(lastClick && lastClick.id === hitId && (nowMs - lastClick.time) < 350);
+    lastClick = { id: hitId, time: nowMs };
+    if (isDouble) {
+      const next = selectSameTypeInViewport(hitId, append);
+      return { hit: true, isCluster: false, isDouble: true, unitIds: next, selectedIds: [...selectedIds] };
+    }
+    toggleUnit(hitId, append);
+    return { hit: true, isCluster: false, isDouble: false, unitIds: [hitId], selectedIds: [...selectedIds] };
+  }
+
+  /**
+   * 手柄 △ 键：优先在最近命中的重叠堆/L2-L3 战术簇内循环单机；若无重叠则检索准星磁吸半径内单位循环。
+   */
+  function cycleClusterOrOverlap(centerLocalPt, radiusPx = 36, reverse = false) {
+    const direct = centerLocalPt ? (adapter?.pickUnits?.(centerLocalPt.x, centerLocalPt.y, channelFilter) || []) : [];
+    const cluster = centerLocalPt ? adapter?.pickClusterAt?.(centerLocalPt.x, centerLocalPt.y, channelFilter) : null;
+    let pool = [];
+    if (cluster?.isCluster && Array.isArray(cluster.unitIds) && cluster.unitIds.length > 1) {
+      pool = cluster.unitIds;
+    } else if (direct.length > 1) {
+      pool = direct;
+    } else if (overlapIds.length > 1 && (!primaryUnitId || overlapIds.includes(primaryUnitId))) {
+      const aliveSet = new Set(getAllowedUnits().map(u => u.id));
+      pool = overlapIds.filter(id => aliveSet.has(id));
+    } else if (centerLocalPt) {
+      pool = queryUnitsInCircle(centerLocalPt, radiusPx);
+    }
+    if (!pool.length) return null;
+    overlapIds = [...pool];
+    const nextItem = cycleOverlappingUnits(pool.map(id => ({ id })), primaryUnitId, reverse);
+    if (!nextItem) return null;
+    setSelection([nextItem.id]);
+    const idx = pool.indexOf(nextItem.id) + 1;
+    const unit = getAllowedUnits().find(u => u.id === nextItem.id);
+    onToast?.(`簇内/重叠切换 ${idx}/${pool.length}`, unit?.shortName || unit?.name || nextItem.id, 'select');
+    return nextItem.id;
+  }
+
+  function cycleDeckUnit(dir = 1) {
+    const allowed = getAllowedUnits();
+    if (!allowed.length) return null;
+    const curIdx = allowed.findIndex(u => u.id === primaryUnitId);
+    const nextIdx = curIdx < 0
+      ? (dir >= 0 ? 0 : allowed.length - 1)
+      : (curIdx + (dir >= 0 ? 1 : -1) + allowed.length) % allowed.length;
+    const target = allowed[nextIdx];
+    setSelection([target.id]);
+    return target.id;
+  }
+
+  function cycleChannelFilter(dir = 1) {
+    const order = ['all', 'ground', 'heli', 'plane'];
+    const curIdx = Math.max(0, order.indexOf(channelFilter));
+    const next = order[(curIdx + (dir >= 0 ? 1 : -1) + order.length) % order.length];
+    setChannelFilter(next);
+    const labels = { all: '全部频道', ground: '地面频道', heli: '旋翼频道', plane: '固定翼频道' };
+    onToast?.(`频道筛选：${labels[next] || next}`, '', next === 'all' ? 'select' : next);
+    return next;
+  }
+
+  function recallOrFocusGroupSlot(slotKey, { nowMs = performance.now() } = {}) {
+    const key = String(slotKey);
+    const aliveIds = getControlGroupAliveIds(key);
+    const isDouble = Boolean(lastGroupPress && lastGroupPress.slotKey === key && (nowMs - lastGroupPress.time) < 380);
+    lastGroupPress = { slotKey: key, time: nowMs };
+    if (aliveIds.length > 0) {
+      recallControlGroup(key);
+      if (isDouble) focusSelection();
+      return { source: 'group', slot: key, ids: aliveIds, focused: isDouble };
+    }
+    const id = selectRosterSlot(Number(key), { nowMs, focusCam: isDouble });
+    return { source: 'roster', slot: key, ids: id ? [id] : [], focused: isDouble };
   }
 
   function commitPointClick(localPt, { append = false, explicitUnitId = null, nowMs = performance.now() } = {}) {
@@ -457,6 +660,15 @@ export function createSelectionAndGroupController({
     updateDragBox,
     hideDragBox,
     commitBoxSelection,
+    queryUnitsInCircle,
+    selectInCircle,
+    commitSonarSelection,
+    resolveMagnetCandidate,
+    selectClusterOrPointWithMagnet,
+    cycleClusterOrOverlap,
+    cycleDeckUnit,
+    cycleChannelFilter,
+    recallOrFocusGroupSlot,
     commitPointClick,
     cycleOverlap,
     selectRosterSlot,

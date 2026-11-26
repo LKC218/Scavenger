@@ -11,6 +11,10 @@ import { createCameraController, shortestAngleDiff } from './镜头控制.mjs';
 import { createSelectionAndGroupController } from './选区与编组.mjs';
 import { createCommandAndOverlayLayer } from './指令与标绘层.mjs';
 import { createBattlefieldAdapter } from './战场适配器.mjs';
+import { createGamepadCombatController } from './手柄控制.mjs';
+import { createInputModeController } from '../界面规范/交互控件.mjs';
+import { resolveWeaponIconKind } from '../界面规范/图标与标绘.mjs';
+import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
 
 const HUD_BLOCK_SELECTOR = [
   '.ui-pod:not(.scv-mode-banner)',
@@ -155,8 +159,53 @@ export function createTacticalInteraction({
   let shiftHeld = false;
   let airStrikeQueuedInSession = false;
   let groundAgQueuedInSession = false;
+  let lastStrikeRejected = false;
+  let lastDragLengthNorm = 0;
+  let touchpadDrawState = null; // { startWorld, endWorld, spec }
+  let disposed = false;
+  let dualsenseCleanup = null;
   const pressedKeys = new Set();
+  const hapticListeners = new Set();
   const cleanups = [];
+
+  const emitHapticEvent = (evt) => {
+    if (!evt || !evt.type) return;
+    const payload = { atMs: performance.now(), ...evt };
+    for (const fn of hapticListeners) {
+      try {
+        fn(payload);
+      } catch {
+        // 单个触觉订阅者异常不得影响主交互链路
+      }
+    }
+  };
+
+  const onHapticEvent = (listener) => {
+    if (typeof listener !== 'function') return () => {};
+    hapticListeners.add(listener);
+    return () => hapticListeners.delete(listener);
+  };
+
+  const inputModeCtrl = createInputModeController({});
+  let lastMouseSwitchPt = null;
+  const unsubInputMode = inputModeCtrl.subscribe(info => {
+    if (info.mode === 'gamepad') {
+      selectionCtrl.setHoveredUnit(null);
+      lastMouseSwitchPt = null;
+    }
+    hudBridge.onInputModeChange?.({
+      mode: info.mode,
+      inputMode: info.mode,
+      gamepadStyle: info.style,
+      psConfirmSwap: info.psConfirmSwap,
+    });
+  });
+  cleanups.push(unsubInputMode);
+
+  const popCancelStack = () => {
+    if (!escStack?.closeTop) return null;
+    return escStack.closeTop();
+  };
 
   const syncShiftHeld = (next) => {
     const val = Boolean(next);
@@ -187,6 +236,9 @@ export function createTacticalInteraction({
         pendingHoverWorld = null;
         airStrikeQueuedInSession = false;
         groundAgQueuedInSession = false;
+        lastStrikeRejected = false;
+        lastDragLengthNorm = 0;
+        touchpadDrawState = null;
         overlayLayer?.setAirStrikePreview?.(null);
         overlayLayer?.setTargetingPoint?.(null);
       }
@@ -592,6 +644,8 @@ export function createTacticalInteraction({
     pendingDropQueue = false;
     airStrikeQueuedInSession = false;
     groundAgQueuedInSession = false;
+    lastStrikeRejected = false;
+    lastDragLengthNorm = 0;
     overlayLayer.setAirStrikePreview?.({
       spec: activeAirStrikeSpec,
       startPos: null,
@@ -608,6 +662,229 @@ export function createTacticalInteraction({
     toast(`精准打击瞄准：${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}`, hint, 'plane');
     return true;
   }
+
+  function pushMultiDropPoint(worldPt, { queue = false } = {}) {
+    if (!activeAirStrikeSpec || activeAirStrikeSpec.inputMode !== 'multi_point' || !worldPt) return false;
+    const maxDrops = Math.max(1, Number(activeAirStrikeSpec.ammo) || 1);
+    if (queue) pendingDropQueue = true;
+    pendingDropPoints.push({ ...worldPt });
+    pendingHoverWorld = { ...worldPt };
+    overlayLayer.setAirStrikePreview?.({
+      spec: activeAirStrikeSpec,
+      startPos: null,
+      endPos: null,
+      hoverPos: pendingHoverWorld,
+      dropPoints: pendingDropPoints.map(p => ({ ...p })),
+    });
+    if (pendingDropPoints.length >= maxDrops) {
+      commitPendingMultiDrop(Boolean(queue || pendingDropQueue || airStrikeQueuedInSession), Boolean(queue));
+    }
+    return true;
+  }
+
+  function issueAirPointStrikeAt(specRef, worldPt, { keepMode = false } = {}) {
+    if (!specRef || !worldPt) return null;
+    const shouldQueue = Boolean(keepMode || airStrikeQueuedInSession);
+    const res = hudBridge.issueFixedWingStrike?.({
+      spec: specRef,
+      targetPos: worldPt,
+      queue: shouldQueue,
+    });
+    lastStrikeRejected = Boolean(res && res.ok === false);
+    if (res?.ammoExhausted) {
+      toast('导弹排队已达余弹上限', res.reason || '已排满当前挂载余弹，按右键或 Esc 退出瞄准', 'warn');
+      hudBridge.syncCombatHud?.();
+      return res;
+    }
+    if (keepMode) {
+      airStrikeQueuedInSession = true;
+    } else {
+      arbiter.exitToPlay();
+    }
+    hudBridge.syncCombatHud?.();
+    return res;
+  }
+
+  function issueAirDragLineStrike(specRef, startWorld, endWorld, { keepMode = false, queue = false } = {}) {
+    if (!specRef || !startWorld) return null;
+    const endPos = endWorld || startWorld;
+    const shouldQueue = Boolean(keepMode || queue || airStrikeQueuedInSession);
+    if (!keepMode) {
+      arbiter.exitToPlay();
+    } else {
+      airStrikeQueuedInSession = true;
+      overlayLayer.setAirStrikePreview?.({
+        spec: specRef,
+        startPos: null,
+        endPos: null,
+        hoverPos: endPos,
+        dropPoints: [],
+      });
+    }
+    const dxD = endPos.x - startWorld.x;
+    const dzD = endPos.z - startWorld.z;
+    const distDrag = Math.hypot(dxD, dzD);
+    let finalStart = distDrag >= 8 ? { ...startWorld } : null;
+    let finalEnd = distDrag >= 8 ? { ...endPos } : null;
+    if (finalStart && finalEnd) {
+      const minL = Number(specRef?.strafeLenMinM) || 0;
+      const maxL = Number(specRef?.strafeLenMaxM) || 0;
+      if (minL > 0 && distDrag < minL) {
+        const s = minL / distDrag;
+        finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
+      } else if (maxL > 0 && distDrag > maxL) {
+        const s = maxL / distDrag;
+        finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
+      }
+    }
+    const res = hudBridge.issueFixedWingStrike?.({
+      spec: specRef,
+      startPos: finalStart,
+      endPos: finalEnd,
+      targetPos: finalStart && finalEnd
+        ? { x: (finalStart.x + finalEnd.x) * 0.5, z: (finalStart.z + finalEnd.z) * 0.5 }
+        : startWorld,
+      queue: shouldQueue,
+    });
+    lastStrikeRejected = Boolean(res && res.ok === false);
+    hudBridge.syncCombatHud?.();
+    return res;
+  }
+
+  function issueGroundAttackAt(worldPt, { keepMode = false } = {}) {
+    if (!worldPt) return null;
+    const ids = selectionCtrl.getSelectedIds();
+    const shouldAppend = Boolean(keepMode || groundAgQueuedInSession);
+    const res = adapter.dispatchCommand(ids, { type: 'attackGround', point: worldPt }, shouldAppend);
+    if (keepMode) {
+      groundAgQueuedInSession = true;
+      const primaryU = adapter.getUnits().find(it => ids.includes(it.id) && it.role === 'ground');
+      const qCount = Array.isArray(primaryU?.attackGroundQueue) ? primaryU.attackGroundQueue.length : 1;
+      toast(
+        `已追加强制攻地点 (#${qCount})`,
+        `目标 (${worldPt.x.toFixed(0)}, ${worldPt.z.toFixed(0)}) · 继续 Shift+左键连点或松开 Shift 点末点`,
+        'danger',
+      );
+    } else {
+      arbiter.exitToPlay();
+      toast(
+        '强制攻地意图已登记',
+        `目标 (${worldPt.x.toFixed(0)}, ${worldPt.z.toFixed(0)}) · 待 G04 战斗引擎结算`,
+        'danger',
+      );
+    }
+    hudBridge.syncCombatHud?.();
+    return res;
+  }
+
+  function deployAtWorld(worldPt, { keepMode = false } = {}) {
+    if (!worldPt) return false;
+    const slug = arbiter.getDeploySlug() || 'US_M1A2';
+    if (!keepMode) {
+      arbiter.exitToPlay();
+    }
+    Promise.resolve(hudBridge.deployVehicleAt?.(slug, worldPt, { keepMode }));
+    return true;
+  }
+
+  function touchpadNormToLocalPt(nx, ny) {
+    const w = Math.max(1, Number(host?.clientWidth) || 1208);
+    const h = Math.max(1, Number(host?.clientHeight) || 680);
+    const cx = Math.max(0, Math.min(1, Number(nx) || 0.5));
+    const cy = Math.max(0, Math.min(1, Number(ny) || 0.5));
+    return {
+      x: w * (0.14 + cx * 0.72),
+      y: h * (0.14 + cy * 0.72),
+    };
+  }
+
+  function touchpadDrawBegin(nx, ny) {
+    if (arbiter.getMode() !== INTERACTION_MODES.TARGETING || !activeAirStrikeSpec) return false;
+    const pt = touchpadNormToLocalPt(nx, ny);
+    const ground = adapter.queryGroundAt(pt.x, pt.y);
+    if (!ground?.point) return false;
+    if (activeAirStrikeSpec.inputMode === 'multi_point') {
+      return pushMultiDropPoint(ground.point, { queue: shiftHeld });
+    }
+    if (activeAirStrikeSpec.inputMode === 'drag_line') {
+      touchpadDrawState = {
+        spec: activeAirStrikeSpec,
+        startWorld: { ...ground.point },
+        endWorld: { ...ground.point },
+      };
+      lastDragLengthNorm = 0;
+      overlayLayer.setAirStrikePreview?.({
+        spec: activeAirStrikeSpec,
+        startPos: touchpadDrawState.startWorld,
+        endPos: touchpadDrawState.endWorld,
+        hoverPos: touchpadDrawState.endWorld,
+        dropPoints: [],
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function touchpadDrawMove(nx, ny) {
+    if (!touchpadDrawState || arbiter.getMode() !== INTERACTION_MODES.TARGETING) return false;
+    const pt = touchpadNormToLocalPt(nx, ny);
+    const ground = adapter.queryGroundAt(pt.x, pt.y);
+    if (!ground?.point) return false;
+    let endPt = { ...ground.point };
+    const maxL = Number(touchpadDrawState.spec?.strafeLenMaxM) || 240;
+    const ddx = endPt.x - touchpadDrawState.startWorld.x;
+    const ddz = endPt.z - touchpadDrawState.startWorld.z;
+    const len = Math.hypot(ddx, ddz);
+    if (maxL > 0 && len > maxL) {
+      const s = maxL / len;
+      endPt = { x: touchpadDrawState.startWorld.x + ddx * s, y: endPt.y, z: touchpadDrawState.startWorld.z + ddz * s };
+    }
+    lastDragLengthNorm = maxL > 0 ? Math.max(0, Math.min(1, len / maxL)) : 0;
+    touchpadDrawState.endWorld = endPt;
+    overlayLayer.setAirStrikePreview?.({
+      spec: touchpadDrawState.spec,
+      startPos: touchpadDrawState.startWorld,
+      endPos: touchpadDrawState.endWorld,
+      hoverPos: touchpadDrawState.endWorld,
+      dropPoints: [],
+    });
+    return true;
+  }
+
+  function touchpadDrawEnd() {
+    if (!touchpadDrawState) return false;
+    const st = touchpadDrawState;
+    touchpadDrawState = null;
+    lastDragLengthNorm = 0;
+    issueAirDragLineStrike(st.spec, st.startWorld, st.endWorld, { keepMode: shiftHeld, queue: shiftHeld });
+    return true;
+  }
+
+  const gamepadCtrl = createGamepadCombatController({
+    host,
+    state,
+    adapter,
+    cameraCtrl,
+    selectionCtrl,
+    overlayLayer,
+    arbiter,
+    inputModeCtrl,
+    hudBridge,
+    popCancelStack,
+    commitMoveCommand,
+    cancelSelectedUnits,
+    commitPendingMultiDrop,
+    syncShiftHeld,
+    getActiveAirStrikeSpec: () => activeAirStrikeSpec,
+    getPendingDropPoints: () => pendingDropPoints.map(p => ({ ...p })),
+    pushMultiDropPoint,
+    issueGroundAttackAt,
+    issueAirPointStrikeAt,
+    issueAirDragLineStrike,
+    deployAtWorld,
+    emitHapticEvent,
+    onFirstGamepadGesture: () => hudBridge.onFirstGamepadGesture?.(),
+  });
 
   // --- 事件绑定 ---
   const on = (target, type, handler, opts) => {
@@ -647,6 +924,9 @@ export function createTacticalInteraction({
   }
 
   on(host, 'pointerdown', e => {
+    if (inputModeCtrl.getState().mode === 'gamepad') {
+      inputModeCtrl.setDetectedMode('kbm');
+    }
     syncShiftHeld(e.shiftKey);
     if (state.paused || isHudBlockingTarget(e.target, e.button)) return;
     if (arbiter.getMode() === INTERACTION_MODES.WHEEL) {
@@ -879,6 +1159,17 @@ export function createTacticalInteraction({
     }
 
     if (!drag) {
+      if (inputModeCtrl.getState().mode === 'gamepad') {
+        if (!lastMouseSwitchPt) {
+          lastMouseSwitchPt = { x: e.clientX, y: e.clientY };
+          return;
+        }
+        if (Math.hypot(e.clientX - lastMouseSwitchPt.x, e.clientY - lastMouseSwitchPt.y) <= 12) {
+          return;
+        }
+        lastMouseSwitchPt = null;
+        inputModeCtrl.setDetectedMode('kbm');
+      }
       if (inside && local && !isHudBlockingTarget(e.target, -1)) {
         overlayLayer.setPointerLocal?.(local);
         const curMode = arbiter.getMode();
@@ -1257,6 +1548,7 @@ export function createTacticalInteraction({
 
   function step(dtMs, nowMs) {
     cameraCtrl.step(dtMs, nowMs, pressedKeys);
+    gamepadCtrl.step(dtMs, nowMs);
   }
 
   function renderOverlay() {
@@ -1267,7 +1559,125 @@ export function createTacticalInteraction({
     });
   }
 
+  function getTelemetrySnapshot() {
+    const ids = selectionCtrl.getSelectedIds();
+    const units = adapter.getUnits();
+    const selUnits = units.filter(u => ids.includes(u.id));
+    const roles = new Set(selUnits.map(u => u.role));
+    let dominantChannel = 'none';
+    if (selUnits.length > 0) {
+      if (roles.size > 1) dominantChannel = 'mixed';
+      else if (roles.has('fixed_wing')) dominantChannel = 'plane';
+      else if (roles.has('helicopter')) dominantChannel = 'heli';
+      else dominantChannel = 'ground';
+    }
+    const primary = selUnits[0] || null;
+    const mode = arbiter.getMode();
+    const spec = activeAirStrikeSpec;
+    const isTargeting = mode === INTERACTION_MODES.TARGETING;
+    const weaponIconKind = spec ? resolveWeaponIconKind(spec.kind) : (isTargeting ? 'ground_cannon' : null);
+    const curInputState = inputModeCtrl.getState();
+    const curInputMode = curInputState.mode;
+    const curGamepadStyle = curInputState.style;
+    let rangeState = 'none';
+    let cooldownSec = 0;
+    if (isTargeting && spec && primary && primary.role === 'fixed_wing') {
+      const reticlePt = curInputMode === 'gamepad'
+        ? gamepadCtrl.getReticleLocalPt()
+        : (lastPointerLocal || gamepadCtrl.getReticleLocalPt());
+      const g = adapter.queryGroundAt(reticlePt.x, reticlePt.y);
+      const pos = adapter.getUnitFocus(primary.id);
+      if (g?.point && pos) {
+        const d = Math.hypot(g.point.x - pos.x, g.point.z - pos.z);
+        rangeState = evaluateRangeState(d, Number(spec.minRangeM) || 0, Number(spec.maxRangeM) || 420).state;
+      }
+      cooldownSec = Number(hudBridge.getWeaponCooldown?.(primary, spec)) || 0;
+    } else if (isTargeting && !spec && primary && primary.role === 'ground') {
+      const reticlePt = curInputMode === 'gamepad'
+        ? gamepadCtrl.getReticleLocalPt()
+        : (lastPointerLocal || gamepadCtrl.getReticleLocalPt());
+      const g = adapter.queryGroundAt(reticlePt.x, reticlePt.y);
+      const pos = adapter.getUnitFocus(primary.id);
+      if (g?.point && pos) {
+        const d = Math.hypot(g.point.x - pos.x, g.point.z - pos.z);
+        rangeState = evaluateRangeState(d, 12, primary.weaponRangeM ?? 140).state;
+      }
+    }
+
+    const fuelTel = primary ? (hudBridge.getUnitFuelTelemetry?.(primary) || primary.fuelTelemetry || null) : null;
+    const usesFuel = Boolean(primary && primary.role === 'fixed_wing' && fuelTel);
+    const fuelPct = usesFuel ? Math.max(0, Math.min(100, Math.round(Number(fuelTel.fuelPct ?? fuelTel.pct ?? 100)))) : 100;
+    const bingoThresholdPct = usesFuel ? Math.max(5, Math.min(95, Number(fuelTel.bingoThresholdPct) || 14)) : 0;
+    const bingoState = usesFuel ? String(fuelTel.bingoState || 'nominal') : 'none';
+
+    const airPreview = overlayLayer.getAirStrikePreview?.();
+    let dragLengthNorm = lastDragLengthNorm;
+    if (airPreview?.startPos && airPreview?.endPos && spec?.strafeLenMaxM) {
+      const len = Math.hypot(airPreview.endPos.x - airPreview.startPos.x, airPreview.endPos.z - airPreview.startPos.z);
+      dragLengthNorm = Math.max(0, Math.min(1, len / Math.max(1, Number(spec.strafeLenMaxM))));
+    }
+
+    return {
+      inputMode: curInputMode,
+      gamepadStyle: curGamepadStyle,
+      mode,
+      selectedCount: selUnits.length,
+      dominantChannel,
+      activeGroupSlot: gamepadCtrl.getActiveGroupSlot(),
+      targeting: {
+        active: isTargeting,
+        kind: spec ? (spec.kind || spec.actionCmd || 'air') : (isTargeting ? 'ground_attack' : 'none'),
+        weaponIconKind,
+        releaseMode: spec?.inputMode || (isTargeting ? 'point_target' : 'none'),
+        rangeState,
+        ammoRemain: spec ? Math.max(0, Number(spec.ammo) || 0) : 0,
+        maxAmmo: spec ? Math.max(0, Number(spec.maxAmmo) || 0) : 0,
+        cooldownSec,
+        queuedCount: pendingDropPoints.length,
+        dragLengthNorm,
+        rejected: Boolean(lastStrikeRejected || rangeState === 'out_of_range' || (spec && Number(spec.ammo) <= 0)),
+      },
+      fuel: {
+        usesFuel,
+        pct: fuelPct,
+        bingoThresholdPct,
+        bingoState,
+      },
+      cameraSpan: Number(state?.span) || 135,
+      r2LayerHeld: gamepadCtrl.isR2LayerHeld(),
+      aimAssistGyroEligible: Boolean(isTargeting && curInputMode === 'gamepad'),
+    };
+  }
+
+  function getHardwareControlApi() {
+    return Object.freeze({
+      focusWorldPoint: (wx, wz, opts) => cameraCtrl.focusWorldPoint(wx, wz, opts),
+      clearTouchJumpRollback: () => cameraCtrl.clearTouchJumpRollback(),
+      rollbackLastTouchJump: () => cameraCtrl.rollbackLastTouchJump(),
+      zoomCameraByFactor: (factor, opts) => cameraCtrl.zoomByFactor(factor, opts),
+      nudgeAimReticle: (dxPx, dyPx) => gamepadCtrl.nudgeAimReticle(dxPx, dyPx),
+      touchpadDrawBegin,
+      touchpadDrawMove,
+      touchpadDrawEnd,
+      toggleDeployDrawer: () => hudBridge.setDeployDrawerOpen?.(!state.deployOpen),
+      toggleDetailCard: () => hudBridge.toggleUnitDetailCard?.(),
+      toggleMinimapExpand: () => hudBridge.toggleMinimapExpanded?.(),
+      setWebHidActive: (active) => gamepadCtrl.setWebHidActive(active),
+      getMinimapEngine: () => hudBridge.getMinimapEngine?.() || null,
+    });
+  }
+
   function dispose() {
+    disposed = true;
+    try {
+      dualsenseCleanup?.();
+    } catch {
+      // 忽略联动清理异常
+    }
+    dualsenseCleanup = null;
+    gamepadCtrl.dispose();
+    inputModeCtrl.destroy();
+    hapticListeners.clear();
     cancelActiveDrag();
     overlayLayer.dispose();
     cameraCtrl?.dispose?.();
@@ -1292,12 +1702,21 @@ export function createTacticalInteraction({
     overlayLayer,
     adapter,
     arbiter,
+    gamepadCtrl,
+    inputModeCtrl,
     step,
     renderOverlay,
     cancelSelectedUnits,
     enterTargetingMode,
+    getTelemetrySnapshot,
+    onHapticEvent,
+    emitHapticEvent,
+    getHardwareControlApi,
     getState: () => ({
       mode: arbiter.getMode(),
+      inputMode: inputModeCtrl.getState().mode,
+      gamepadStyle: inputModeCtrl.getState().style,
+      gamepad: gamepadCtrl.getDebugState(),
       activeBrush: arbiter.getActiveBrush(),
       deploySlug: arbiter.getDeploySlug(),
       cursor: arbiter.getCursor(),
@@ -1365,6 +1784,19 @@ export function createTacticalInteraction({
     const res = adapter.dispatchCommand(ids, command, append);
     hudBridge.syncCombatHud?.();
     return res;
+  }
+
+  // Wave 3 (SCAV-22) 自动挂载订阅器：无需反向修改本文件即可无侵入接入 DualSense WebHID 联动
+  if (typeof window !== 'undefined') {
+    import('./DualSense实战联动.mjs')
+      .then(mod => {
+        if (!disposed && typeof mod?.attachDualSenseCombatLink === 'function') {
+          dualsenseCleanup = mod.attachDualSenseCombatLink(publicApi) || null;
+        }
+      })
+      .catch(() => {
+        // 尚无联动模块或环境不支持 WebHID 时静默维持 Tier 1
+      });
   }
 
   return publicApi;

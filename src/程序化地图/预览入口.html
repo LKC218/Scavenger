@@ -404,6 +404,13 @@
               <span>引擎音量 <b class="ui-mono" id="pause-veh-vol-txt">45%</b></span>
               <input type="range" class="ui-range" id="pause-veh-vol-range" min="0" max="100" value="45" aria-label="调节载具引擎环境音量" />
             </div>
+            <div class="scv-pause-hid-row" aria-label="DualSense 手柄 WebHID 硬件增强">
+              <div class="scv-pause-hid-meta">
+                <span>DualSense 硬件增强 (WebHID)</span>
+                <small id="pause-dualsense-status">标准手柄即插即用 · 未授权 WebHID</small>
+              </div>
+              <button type="button" class="ui-btn ui-btn--sm" id="pause-dualsense-auth">授权手柄</button>
+            </div>
           </div>
           <a class="ui-btn scv-pause-btn" href="/">
             <span>← 返回作战大厅</span><span>/ →</span>
@@ -541,6 +548,7 @@
       createHudIconSvg,
       createWeaponIconSvg,
       resolveWeaponIconKind,
+      buildGamepadGlyphMarkup,
     } from '/ui/图标与标绘.mjs';
     import {
       bindAllUiSelects,
@@ -2719,6 +2727,7 @@
         interaction.exitToPlay?.();
       }
       const pct = Math.round(st?.fuelPct ?? unit.fuelTelemetry?.fuelPct ?? 18);
+      interaction?.emitHapticEvent?.({ type: 'bingo_alert', unitId: unit.id, fuelPct: pct });
       pushHudToast(
         `${unit.shortName || unit.name} 低油红线告警（BINGO ${pct}%）`,
         '已强制中止任务并自动返航离场整备补油',
@@ -2831,11 +2840,26 @@
       }
     }
 
+    function syncHudRestoreChipLabel() {
+      const restoreBtn = document.getElementById('hud-restore-chip');
+      if (!restoreBtn) return;
+      const inGp = document.body.dataset.inputMode === 'gamepad';
+      const style = document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
+      if (inGp) {
+        restoreBtn.innerHTML = `${buildGamepadGlyphMarkup('cancel', { style, size: 14 })}<span>恢复 HUD（或 Options / 长按 Create）</span>`;
+      } else {
+        restoreBtn.innerHTML = `<span class="ui-keycap">F5</span><span>恢复战术 HUD</span>`;
+      }
+    }
+
     function setHudHidden(flag) {
       state.hudHidden = Boolean(flag);
       document.getElementById('hud-grid')?.classList.toggle('is-hidden-hud', state.hudHidden);
       const restoreBtn = document.getElementById('hud-restore-chip');
-      if (restoreBtn) restoreBtn.hidden = !state.hudHidden;
+      if (restoreBtn) {
+        syncHudRestoreChipLabel();
+        restoreBtn.hidden = !state.hudHidden;
+      }
     }
 
     // 严格 LIFO 注册 ESC 回退层：暂停菜单 -> 抽屉 -> 详情卡 -> 卡片坞展开矩阵 -> 下拉选框与卡片浮卡 -> 交互模式栈
@@ -3798,7 +3822,11 @@
         deckEl,
         hoverCardEl,
         delayMs: 180,
-        shouldSuppress: () => Boolean(state.openPopoverKey || state.deckExpanded),
+        shouldSuppress: () => Boolean(
+          state.openPopoverKey
+          || state.deckExpanded
+          || document.body.dataset.inputMode === 'gamepad'
+        ),
         resolvePayload: (cardEl) => {
           const slugKey = cardEl.dataset.slugKey;
           if (slugKey) {
@@ -4337,7 +4365,14 @@
       });
     }
 
+    const R2_PHYSICAL_CARD_GLYPHS = Object.freeze(['face_north', 'face_east', 'face_west', 'face_south']);
+    const R2_PHYSICAL_UTIL_GLYPHS = Object.freeze(['l1', 'r1']);
+    let lastRenderedCmdCards = [];
+    let lastRenderedCmdUtils = [];
+
     function buildSchemeBDeckNodes(cards, utils) {
+      const r2LayerOn = Boolean(state.r2CmdLayer);
+      const gpStyle = document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
       const wepGrid = document.createElement('div');
       wepGrid.className = 'ui-cmd-wep-grid';
       for (let i = 0; i < cards.length; i += 1) {
@@ -4364,6 +4399,7 @@
         btn.style.setProperty('--cmd-idx', String(i));
         if (c.standbySlot) btn.disabled = true;
         if (c.key) btn.dataset.cmdKey = c.key;
+        btn.dataset.cmdSlotIndex = String(i);
         if (c.weaponId) btn.setAttribute('data-airlab-weapon-id', c.weaponId);
         if (c.isWeapon && c.iconName) btn.setAttribute('data-weapon-icon-kind', c.iconName);
         if (c.debugAction) btn.setAttribute('data-airlab-action', c.debugAction);
@@ -4371,7 +4407,17 @@
 
         const well = document.createElement('div');
         well.className = 'ui-cmd-wep-well';
-        if (c.key) {
+        if (r2LayerOn && i < R2_PHYSICAL_CARD_GLYPHS.length) {
+          const kbdEl = document.createElement('span');
+          kbdEl.className = 'c-kbd';
+          // 物理固定几何映射 △/○/□/×，严禁随 psConfirmSwap 翻转
+          kbdEl.innerHTML = buildGamepadGlyphMarkup(R2_PHYSICAL_CARD_GLYPHS[i], {
+            style: gpStyle,
+            psConfirmSwap: false,
+            size: 13,
+          });
+          well.append(kbdEl);
+        } else if (c.key) {
           const kbdEl = document.createElement('span');
           kbdEl.className = 'c-kbd';
           kbdEl.textContent = c.key;
@@ -4428,7 +4474,8 @@
 
       const utilBar = document.createElement('div');
       utilBar.className = 'ui-cmd-util-bar';
-      for (const b of utils) {
+      for (let ui = 0; ui < utils.length; ui += 1) {
+        const b = utils[ui];
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = [
@@ -4437,6 +4484,7 @@
           b.activeMode ? 'is-active-mode' : '',
         ].filter(Boolean).join(' ');
         if (b.key) btn.dataset.cmdKey = b.key;
+        btn.dataset.utilSlotIndex = String(ui);
         if (b.debugAction) btn.setAttribute('data-airlab-action', b.debugAction);
         btn.title = b.tip || b.txt || '';
 
@@ -4453,7 +4501,15 @@
 
         const kbdEl = document.createElement('span');
         kbdEl.className = 'c-kbd';
-        kbdEl.textContent = b.key || '';
+        if (r2LayerOn && ui < R2_PHYSICAL_UTIL_GLYPHS.length) {
+          kbdEl.innerHTML = buildGamepadGlyphMarkup(R2_PHYSICAL_UTIL_GLYPHS[ui], {
+            style: gpStyle,
+            psConfirmSwap: false,
+            size: 13,
+          });
+        } else {
+          kbdEl.textContent = b.key || '';
+        }
 
         btn.append(left, kbdEl);
         if (typeof b.act === 'function') {
@@ -4675,6 +4731,7 @@
                 audioBridge: airAudio,
                 vfxEngine,
               });
+              interaction?.emitHapticEvent?.({ type: 'air_flare', unitId: u.id });
               pushHudToast(`${u.shortName} 抛洒红外热诱弹`, '6 发连抛干扰防空锁定', 'var(--ui-ch-plane)');
               syncCombatHud();
             },
@@ -4894,9 +4951,17 @@
         ];
       }
 
+      lastRenderedCmdCards = cards;
+      lastRenderedCmdUtils = utils;
+      const cmdPagedShell = document.getElementById('hud-cmd-paged');
+      cmdPagedShell?.classList.toggle('is-r2-layer-active', Boolean(state.r2CmdLayer));
+
       const partSig = [
         'scheme1',
         state.cmdPage,
+        state.r2CmdLayer ? 'r2' : 'std',
+        document.body.dataset.inputMode || 'kbm',
+        document.body.dataset.gamepadStyle || 'ps5',
         u ? u.id : (isAirLabMode ? 'empty-airlab' : 'empty-play'),
         cards.map(c => `${c.key || ''}:${c.iconName || ''}:${c.txt || ''}:${c.subTxt || ''}:${c.modeTag || ''}:${c.charge || ''}:${c.chargeTone || ''}:${c.tone || ''}:${c.activeMode ? 1 : 0}:${c.isLow ? 1 : 0}:${c.empty ? 1 : 0}:${c.standbySlot ? 1 : 0}`).join('|'),
         utils.map(b => `${b.key || ''}:${b.icon || ''}:${b.txt || ''}:${b.activeMode ? 1 : 0}:${b.planeCmd ? 1 : 0}`).join('|'),
@@ -5243,6 +5308,58 @@
         toggleMinimapExpanded: () => {
           setMinimapExpanded(!state.minimapExpanded);
         },
+        getMinimapEngine: () => minimapEngine,
+        invokeCmdSlot: (slotIndex) => {
+          const card = lastRenderedCmdCards[slotIndex];
+          if (!card || card.standbySlot || card.empty || typeof card.act !== 'function') return false;
+          card.act();
+          renderCmdGrid({ force: true });
+          return true;
+        },
+        invokeUtilSlot: (slotIndex) => {
+          const util = lastRenderedCmdUtils[slotIndex];
+          if (!util || typeof util.act !== 'function') return false;
+          util.act();
+          renderCmdGrid({ force: true });
+          return true;
+        },
+        toggleCmdPage: (dir = 1) => {
+          const next = state.cmdPage === 'attack' ? 'move' : 'attack';
+          state.cmdPage = next;
+          renderCmdPager();
+          renderCmdGrid({ force: true, animateDir: dir >= 0 ? 'down' : 'up' });
+          syncAirLabHeaderBadges();
+          return next;
+        },
+        setR2CommandLayer: (active) => {
+          const next = Boolean(active);
+          if (Boolean(state.r2CmdLayer) === next) return;
+          state.r2CmdLayer = next;
+          renderCmdGrid({ force: true });
+        },
+        onInputModeChange: (info) => {
+          if (info?.mode === 'gamepad') {
+            deckHoverCtrl?.hide?.();
+          }
+          syncHudRestoreChipLabel();
+          renderCmdGrid({ force: true });
+        },
+        onFirstGamepadGesture: () => {
+          if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
+            spatialAudio.unlockByGesture?.();
+          }
+          airAudio?.preloadA10CoreAudio?.();
+        },
+        getUnitFuelTelemetry: (u) => {
+          if (!u || u.role !== 'fixed_wing') return null;
+          return u.fuelTelemetry || (u.fixedWingController === fixedWingBase ? fixedWingBase.getUnitTelemetry(u) : null);
+        },
+        getWeaponCooldown: (u, spec) => {
+          if (!u || !spec || u.fixedWingController !== fixedWingBase) return 0;
+          const list = fixedWingBase.getWeaponsTelemetry(u) || [];
+          const hit = list.find(w => w.id === spec.id);
+          return Number(hit?.cooldownRemaining) || 0;
+        },
         getWheelModel: () => {
           const selIds = [...combatSystem.selectedIds];
           const activeUnits = getActiveHeroUnits();
@@ -5312,7 +5429,9 @@
                 { id: 'resetView', label: '视野复位', key: 'R', modeTag: '瞬发', iconType: 'hud', iconName: 'reset', tone: 'neutral', status: 'ready' },
                 { id: 'follow', label: '持续跟随', key: 'G', modeTag: '开关', iconType: 'hud', iconName: 'follow', tone: 'neutral', status: followOn ? 'active' : 'ready', charge: followOn ? '跟随' : '' },
                 { id: 'focus', label: '聚焦视野', key: 'F', modeTag: '选区', iconType: 'hud', iconName: 'focus', tone: 'neutral', status: 'ready' },
-                null,
+                document.body.dataset.inputMode === 'gamepad'
+                  ? { id: 'unitDetail', label: '详情档案', key: 'I', modeTag: '卡片', iconType: 'hud', iconName: 'info', tone: 'neutral', status: state.unitDetailOpen ? 'active' : 'ready' }
+                  : null,
                 null,
               ],
             };
@@ -5509,7 +5628,18 @@
                 tone: 'neutral',
                 status: 'ready',
               },
-              null,
+              document.body.dataset.inputMode === 'gamepad'
+                ? {
+                  id: 'unitDetail',
+                  label: '详情档案',
+                  key: 'I',
+                  modeTag: '卡片',
+                  iconType: 'hud',
+                  iconName: 'info',
+                  tone: 'neutral',
+                  status: state.unitDetailOpen ? 'active' : 'ready',
+                }
+                : null,
               null,
             ],
           };
@@ -5520,6 +5650,11 @@
           const iState = interaction?.getState?.();
           const targetingOn = iState?.mode === 'targeting';
           const activeAirSpec = interaction?.getActiveAirStrikeSpec?.() || null;
+
+          if (slot.id === 'unitDetail') {
+            setUnitDetailOpen(!state.unitDetailOpen);
+            return true;
+          }
 
           if (slot.id === 'deployDrawer') {
             setDeployDrawerOpen(!state.deployOpen);
@@ -5603,6 +5738,7 @@
               audioBridge: airAudio,
               vfxEngine,
             });
+            interaction?.emitHapticEvent?.({ type: 'air_flare', unitId: u.id });
             pushHudToast(`${u.shortName} 抛洒红外热诱弹`, '6 发连抛干扰防空锁定', 'var(--ui-ch-plane)');
             syncCombatHud();
             return true;
@@ -5629,6 +5765,68 @@
     });
     activeInteractionRef = interaction;
     window.__SCV_INTERACTION__ = interaction;
+
+    // 轻包装空中声效关键发射点，向 SCAV-20/22 触觉事件总线无侵入转发（零破坏原音频逻辑）
+    if (airAudio && !airAudio.__scvHapticWrapped) {
+      airAudio.__scvHapticWrapped = true;
+      const origStartGau8 = airAudio.startGau8Burst?.bind(airAudio);
+      if (origStartGau8) {
+        airAudio.startGau8Burst = (...args) => {
+          interaction?.emitHapticEvent?.({ type: 'air_cannon_burst', unitId: args[0] || null });
+          return origStartGau8(...args);
+        };
+      }
+      const origImpact = airAudio.triggerGroundImpactCrack?.bind(airAudio);
+      if (origImpact) {
+        airAudio.triggerGroundImpactCrack = (...args) => {
+          interaction?.emitHapticEvent?.({ type: 'air_explosion', gain: args[1]?.gain ?? 0.5 });
+          return origImpact(...args);
+        };
+      }
+    }
+
+    // 暂停菜单内 DualSense WebHID 快捷授权入口（按需加载驱动，不影响键鼠首屏）
+    (() => {
+      const authBtn = document.getElementById('pause-dualsense-auth');
+      const statusEl = document.getElementById('pause-dualsense-status');
+      if (!authBtn || !statusEl) return;
+      const syncStatus = (snap) => {
+        if (!snap?.connected) {
+          statusEl.textContent = snap?.supported === false
+            ? '浏览器不支持 WebHID（降级标准手柄）'
+            : '标准手柄即插即用 · 未授权 WebHID';
+          authBtn.textContent = '授权手柄';
+        } else {
+          const modeTxt = snap.transport === 'bluetooth' ? '蓝牙 0x31' : 'USB 0x02';
+          const pct = snap.battery?.levelPct ?? snap.battery?.percent ?? null;
+          const batTxt = pct !== null && pct !== undefined ? ` · 电量 ${pct}%` : '';
+          statusEl.textContent = `DualSense 已激活 (${modeTxt}${batTxt})`;
+          authBtn.textContent = '已授权';
+        }
+      };
+      import('/src/交互系统/DualSense驱动.mjs').then(mod => {
+        const drv = mod.getSharedDualSenseDriver?.();
+        if (!drv) return;
+        syncStatus(drv.getState());
+        drv.onStateChange?.(syncStatus);
+        drv.onInput?.(() => syncStatus(drv.getState()));
+        authBtn.addEventListener('click', async () => {
+          try {
+            await drv.requestConnect();
+            const st = drv.getState();
+            syncStatus(st);
+            if (st?.connected) {
+              pushHudToast('DualSense WebHID 已连接', '自适应扳机、灯条与触控板增强已就绪', 'var(--ui-state-safe)');
+            } else {
+              pushHudToast('DualSense 授权未完成', st?.lastError || '已取消授权弹窗或未选中设备', 'var(--ui-state-warn)');
+            }
+          } catch (err) {
+            syncStatus(drv.getState());
+            pushHudToast('DualSense 授权未完成', String(err?.message || err || ''), 'var(--ui-state-warn)');
+          }
+        });
+      }).catch(() => {});
+    })();
 
     let airLabController = null;
     if (isAirLabMode) {
