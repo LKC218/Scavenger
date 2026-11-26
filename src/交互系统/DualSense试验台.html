@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/ui/令牌.css">
+  <link rel="stylesheet" href="/ui/组件.css">
+  <link rel="stylesheet" href="/ui/场内视觉.css">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background:
+        radial-gradient(920px 420px at 84% -6%, rgba(177, 151, 252, 0.08), transparent 62%),
+        radial-gradient(720px 360px at 14% 20%, rgba(240, 211, 114, 0.06), transparent 58%),
+        var(--ui-bg-canvas);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: var(--ui-fs-md);
+    }
+    .lab-topbar {
+      position: sticky;
+      top: 0;
+      z-index: var(--ui-z-hud);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 10px 22px;
+      background: var(--ui-bg-pod-elevated);
+      border-bottom: 1px solid var(--ui-line-base);
+      box-shadow: var(--ui-shadow-pod);
+    }
+    .lab-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .lab-brand h1 {
+      margin: 0;
+      font-size: var(--ui-fs-lg);
+      letter-spacing: 0.05em;
+    }
+    .lab-brand p {
+      margin: 2px 0 0;
+      font-family: var(--ui-font-mono);
+      font-size: var(--ui-fs-2xs);
+      color: var(--ui-text-muted);
+    }
+    .lab-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .lab-main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 22px 48px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1040px) {
+      .lab-main { grid-template-columns: minmax(0, 1fr); }
+    }
+    .lab-card {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .lab-card--wide {
+      grid-column: 1 / -1;
+    }
+    .lab-btn-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .lab-diag-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 820px) {
+      .lab-diag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .lab-kpi {
+      padding: 8px 10px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-subtle);
+      background: rgba(10, 11, 16, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .lab-kpi span {
+      font-size: var(--ui-fs-2xs);
+      color: var(--ui-text-muted);
+      font-family: var(--ui-font-mono);
+    }
+    .lab-kpi b {
+      font-size: var(--ui-fs-sm);
+      font-family: var(--ui-font-mono);
+      color: var(--ui-text-primary);
+    }
+    .lab-led-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-subtle);
+      background: rgba(10, 11, 16, 0.84);
+    }
+    .lab-player-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid var(--ui-line-strong);
+      background: rgba(255, 255, 255, 0.08);
+      transition: background var(--ui-dur-micro), box-shadow var(--ui-dur-micro);
+    }
+    .lab-player-dot.is-lit {
+      background: #ffffff;
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+    }
+    .lab-lightbar-preview {
+      height: 10px;
+      flex: 1;
+      border-radius: var(--ui-r-pill);
+      border: 1px solid var(--ui-line-base);
+      background: var(--ui-state-select);
+      box-shadow: 0 0 14px rgba(240, 211, 114, 0.35);
+    }
+    .lab-touch-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base);
+      background: #0b0c12;
+    }
+    .lab-hex-box {
+      padding: 10px 12px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-subtle);
+      background: rgba(8, 9, 14, 0.92);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      line-height: 1.55;
+      color: var(--ui-text-secondary);
+      word-break: break-all;
+      min-height: 54px;
+    }
+    .lab-hint {
+      margin: 0;
+      font-size: var(--ui-fs-xs);
+      color: var(--ui-text-secondary);
+      line-height: 1.5;
+    }
+    .lab-warn-banner {
+      padding: 10px 12px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-state-warn);
+      background: var(--ui-state-warn-fill);
+      color: var(--ui-state-warn);
+      font-size: var(--ui-fs-xs);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header class="lab-topbar">
+    <div class="lab-brand">
+      <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅">
+        <span class="ui-back-home-arrow" aria-hidden="true">←</span><span>返回大厅</span>
+      </a>
+      <span id="lab-brand-sigil" aria-hidden="true" style="display:inline-flex;color:var(--ui-state-select)"></span>
+      <div>
+        <h1>PS5 DUALSENSE WebHID 底层协议与硬件调试台</h1>
+        <p>127.0.0.1:8800/dev/dualsense-lab · Sony 0x054C (0x0CE6 / 0x0DF2) · USB 0x02 / BT 0x31+CRC32</p>
+      </div>
+    </div>
+    <div class="lab-actions">
+      <span class="ui-badge" id="ds-status-badge" data-tone="warn">未连接 · 降级模拟就绪</span>
+      <button type="button" class="ui-btn ui-btn--primary ui-btn--sm" id="btn-ds-connect">授权连接 DualSense (WebHID)</button>
+      <button type="button" class="ui-btn ui-btn--sm" id="btn-ds-reconnect">静默重连</button>
+      <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" id="btn-ds-clear">清零扳机与震动</button>
+      <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="btn-ds-disconnect" disabled>断开</button>
+    </div>
+  </header>
+
+  <main class="lab-main">
+    <!-- 连接诊断卡 -->
+    <section class="ui-pod lab-card lab-card--wide">
+      <div class="ui-pod-head">
+        <div>
+          <span class="ui-eyebrow">CONNECTION &amp; PROTOCOL TELEMETRY</span>
+          <strong>驱动连接态、传输协议、电量与 Steam Input 启发式诊断</strong>
+        </div>
+        <a class="ui-btn ui-btn--sm ui-btn--ghost" href="/settings">前往系统设置中心</a>
+      </div>
+      <div class="lab-diag-grid">
+        <div class="lab-kpi"><span>当前模式 / TIER</span><b id="ds-kpi-tier">none（无硬件）</b></div>
+        <div class="lab-kpi"><span>传输协议</span><b id="ds-kpi-transport">--</b></div>
+        <div class="lab-kpi"><span>电量 / 充电态</span><b id="ds-kpi-battery">--</b></div>
+        <div class="lab-kpi"><span>报文统计 (TX / RX)</span><b id="ds-kpi-counts">0 / 0</b></div>
+      </div>
+      <div class="lab-warn-banner" id="ds-steam-banner" hidden></div>
+      <p class="lab-hint" id="ds-degrade-hint">
+        无 PS5 手柄接入时可正常离线预览并检验所有输出报文构造；连接真实 DualSense 后点击上方「授权连接」，蓝牙模式将自动读取 Feature Report <code>0x05</code> 切入完整 78B <code>0x31</code> 模式，离开页面时自动下发扳机归零报文防止硬锁残留。
+      </p>
+    </section>
+
+    <!-- 自适应扳机手调台 -->
+    <section class="ui-pod lab-card">
+      <div class="ui-pod-head">
+        <div>
+          <span class="ui-eyebrow">ADAPTIVE TRIGGERS (R2 / L2)</span>
+          <strong>自适应扳机预设与实时参数调优</strong>
+        </div>
+        <span class="ui-badge" id="ds-r2-badge" data-tone="select">R2: off</span>
+      </div>
+      <div class="lab-btn-grid" id="ds-r2-presets" role="group" aria-label="R2 扳机预设">
+        <button type="button" class="ui-btn ui-btn--sm active" data-r2="off">清零释放 (off)</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-r2="cannon">机炮 GAU-8 (35-45Hz)</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-r2="rocket">火箭 Hydra (多段棘轮)</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-r2="missile">导弹 AGM-65 (60%/75%壁)</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-r2="bomb">航弹 GBU-31 (重阻尼)</button>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" data-r2="hard_lock">拒收/弹罄硬锁</button>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" data-r2="ground_cannon">预留·地面主炮40Hz</button>
+      </div>
+      <div class="ui-field-row">
+        <span>扳机全局强度 (<span class="ui-mono" id="ds-trig-int-val">85%</span>)</span>
+        <input type="range" class="ui-range" id="ds-trig-int" min="0" max="100" value="85">
+      </div>
+      <div class="ui-field-row">
+        <span>机炮扫射进度斜坡 (<span class="ui-mono" id="ds-cannon-prog-val">40%</span>)</span>
+        <input type="range" class="ui-range" id="ds-cannon-prog" min="0" max="100" value="40">
+      </div>
+      <div class="ui-field-row">
+        <span>L2 左扳机排队手感</span>
+        <div class="ui-seg" id="ds-l2-seg">
+          <button type="button" class="active" data-l2="off">释放</button>
+          <button type="button" data-l2="light_queue">顺滑轻阻尼 (Shift)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RGB 灯条、5 白灯与经典震动 -->
+    <section class="ui-pod lab-card">
+      <div class="ui-pod-head">
+        <div>
+          <span class="ui-eyebrow">LIGHTBAR · 5 PLAYER LEDS · DUAL RUMBLE</span>
+          <strong>三域通道灯条、5 颗白灯遥测与双马达震动</strong>
+        </div>
+        <span class="ui-badge" id="ds-led-badge" data-tone="ground">LED: 0</span>
+      </div>
+      <div class="lab-led-strip">
+        <div class="lab-lightbar-preview" id="ds-lightbar-preview"></div>
+        <span class="lab-player-dot" data-led-idx="0" title="LED 1"></span>
+        <span class="lab-player-dot" data-led-idx="1" title="LED 2"></span>
+        <span class="lab-player-dot" data-led-idx="2" title="LED 3"></span>
+        <span class="lab-player-dot" data-led-idx="3" title="LED 4"></span>
+        <span class="lab-player-dot" data-led-idx="4" title="LED 5"></span>
+      </div>
+      <div class="lab-btn-grid" id="ds-lightbar-presets">
+        <button type="button" class="ui-btn ui-btn--sm" data-color-key="ground">地面青</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-color-key="heli">旋翼蓝</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-color-key="plane">固定翼紫</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-color-key="select">混选金</button>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" data-color-key="danger">瞄准猩红</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-color-key="warn">Bingo 琥珀</button>
+      </div>
+      <div class="ui-field-row">
+        <span>燃油 / 排弹计数（0~5 颗白灯）</span>
+        <div class="ui-seg" id="ds-led-count-seg">
+          <button type="button" class="active" data-count="0">0</button>
+          <button type="button" data-count="1">1</button>
+          <button type="button" data-count="2">2</button>
+          <button type="button" data-count="3">3</button>
+          <button type="button" data-count="4">4</button>
+          <button type="button" data-count="5">5</button>
+        </div>
+      </div>
+      <div class="ui-field-row">
+        <span>地面/旋翼编组槽（6 号槽首尾双灯 1+5）</span>
+        <div class="ui-seg" id="ds-led-group-seg">
+          <button type="button" data-group="1">1</button>
+          <button type="button" data-group="2">2</button>
+          <button type="button" data-group="3">3</button>
+          <button type="button" data-group="4">4</button>
+          <button type="button" data-group="5">5</button>
+          <button type="button" data-group="6">6 (1+5)</button>
+        </div>
+      </div>
+      <div class="lab-btn-grid" id="ds-rumble-presets">
+        <button type="button" class="ui-btn ui-btn--sm" data-rumble="snap">磁吸微脉冲</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-rumble="flare">热诱弹颗粒</button>
+        <button type="button" class="ui-btn ui-btn--sm" data-rumble="cannon">GAU-8 扫射</button>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" data-rumble="blast">重型空爆</button>
+      </div>
+    </section>
+
+    <!-- 双指触控板与陀螺仪实时监视器 -->
+    <section class="ui-pod lab-card">
+      <div class="ui-pod-head">
+        <div>
+          <span class="ui-eyebrow">TOUCHPAD (1920×943) &amp; 6-AXIS IMU</span>
+          <strong>双指触控板居中 1:1 映射区与六轴陀螺仪遥测</strong>
+        </div>
+        <span class="ui-badge" id="ds-touch-zone-badge" data-tone="plane">左&lt;860 · 中 · 右&gt;1060</span>
+      </div>
+      <canvas class="lab-touch-canvas" id="ds-touch-canvas" width="576" height="283" aria-label="DualSense 触控板双指与映射区实时画面"></canvas>
+      <div class="lab-diag-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="lab-kpi"><span>触点 0 / 1</span><b id="ds-touch-coords">未触摸</b></div>
+        <div class="lab-kpi"><span>陀螺仪 (G x/y/z)</span><b id="ds-gyro-readout">0 / 0 / 0</b></div>
+        <div class="lab-kpi"><span>加速度 (A x/y/z)</span><b id="ds-accel-readout">0 / 0 / 0</b></div>
+      </div>
+    </section>
+
+    <!-- 原始协议输出帧检视 -->
+    <section class="ui-pod lab-card">
+      <div class="ui-pod-head">
+        <div>
+          <span class="ui-eyebrow">RAW OUTPUT REPORT INSPECTOR</span>
+          <strong>当前合帧报文检视（USB 0x02 47B / 蓝牙 0x31 77B+CRC32）</strong>
+        </div>
+        <div class="ui-seg" id="ds-preview-proto-seg">
+          <button type="button" class="active" data-proto="usb">USB 0x02</button>
+          <button type="button" data-proto="bluetooth">BT 0x31</button>
+        </div>
+      </div>
+      <div class="lab-hex-box" id="ds-tx-hex">--</div>
+      <p class="lab-hint" id="ds-tx-meta">无硬件时实时展示按当前控件参数编码的离线模拟报文；连接硬件后实时展示最后一次 `sendReport` 实际下发字节。</p>
+    </section>
+  </main>
+
+  <div class="ui-toast-stack" id="lab-toasts" aria-live="polite"></div>
+
+  <script type="module">
+    import { createBrandLogoSvg, readSemanticPalette } from '/ui/图标与标绘.mjs';
+    import { createToastManager } from '/ui/交互控件.mjs';
+    import {
+      DUALSENSE_TOUCHPAD_WIDTH,
+      DUALSENSE_TOUCHPAD_HEIGHT,
+      encodePlayerLedsMask,
+      buildUsbOutputReport,
+      buildBluetoothOutputReport,
+      verifyBluetoothOutputReportCrc,
+      bytesToHex,
+      getSharedDualSenseDriver,
+    } from '/src/交互系统/DualSense驱动.mjs';
+
+    const pal = readSemanticPalette();
+    document.getElementById('lab-brand-sigil')?.append(createBrandLogoSvg({ variant: 'sigil', size: 22 }));
+    const toast = createToastManager(document.getElementById('lab-toasts'));
+    const driver = getSharedDualSenseDriver();
+
+    let activeR2 = 'off';
+    let activeL2 = 'off';
+    let trigIntensity = 0.85;
+    let cannonProgress = 0.40;
+    let activeLightHex = pal.select;
+    let activeLedSpec = { mode: 'count', count: 0, immediate: true };
+    let previewProto = 'usb';
+
+    const statusBadge = document.getElementById('ds-status-badge');
+    const kpiTier = document.getElementById('ds-kpi-tier');
+    const kpiTransport = document.getElementById('ds-kpi-transport');
+    const kpiBattery = document.getElementById('ds-kpi-battery');
+    const kpiCounts = document.getElementById('ds-kpi-counts');
+    const steamBanner = document.getElementById('ds-steam-banner');
+    const btnDisconnect = document.getElementById('btn-ds-disconnect');
+    const r2Badge = document.getElementById('ds-r2-badge');
+    const ledBadge = document.getElementById('ds-led-badge');
+    const lightPreview = document.getElementById('ds-lightbar-preview');
+    const hexBox = document.getElementById('ds-tx-hex');
+    const txMeta = document.getElementById('ds-tx-meta');
+    const touchCanvas = document.getElementById('ds-touch-canvas');
+    const touchCoordsEl = document.getElementById('ds-touch-coords');
+    const gyroEl = document.getElementById('ds-gyro-readout');
+    const accelEl = document.getElementById('ds-accel-readout');
+
+    function syncLedVisual() {
+      const mask = encodePlayerLedsMask(activeLedSpec) & 0x1f;
+      document.querySelectorAll('.lab-player-dot').forEach(dot => {
+        const idx = Number(dot.dataset.ledIdx);
+        dot.classList.toggle('is-lit', Boolean(mask & (1 << idx)));
+      });
+      ledBadge.textContent = activeLedSpec.mode === 'group'
+        ? `编组槽 ${activeLedSpec.groupSlot} (0x${mask.toString(16).toUpperCase().padStart(2, '0')})`
+        : `白灯计数 ${activeLedSpec.count} (0x${mask.toString(16).toUpperCase().padStart(2, '0')})`;
+      lightPreview.style.background = activeLightHex;
+      lightPreview.style.boxShadow = `0 0 14px ${activeLightHex}`;
+    }
+
+    function updatePacketInspector() {
+      const st = driver.getState();
+      if (st.connected && st.lastTxHex) {
+        const protoLabel = st.lastTxReportId === 0x31 ? 'BT 0x31 (77B+CRC32)' : 'USB 0x02 (47B)';
+        hexBox.textContent = `[LIVE ${protoLabel}] ${st.lastTxHex}`;
+        txMeta.textContent = `已实时下发至 ${st.productName || 'DualSense'} · TX=${st.txCount} · RX=${st.rxCount}`;
+        return;
+      }
+      const mockState = {
+        motorLeft: st.output.motorLeft,
+        motorRight: st.output.motorRight,
+        r2: { preset: activeR2, intensity: trigIntensity, progress: cannonProgress },
+        l2: { preset: activeL2, intensity: trigIntensity },
+        lightbar: activeLightHex,
+        playerLeds: activeLedSpec,
+      };
+      const rep = previewProto === 'bluetooth'
+        ? buildBluetoothOutputReport(mockState, 1)
+        : buildUsbOutputReport(mockState);
+      const crcNote = previewProto === 'bluetooth'
+        ? ` · CRC32校验=${verifyBluetoothOutputReportCrc(rep.data) ? 'OK' : 'FAIL'}`
+        : '';
+      hexBox.textContent = `[PREVIEW 0x${rep.reportId.toString(16).toUpperCase().padStart(2, '0')} · ${rep.data.length}B${crcNote}] ${bytesToHex(rep.data)}`;
+      txMeta.textContent = '离线降级预览模式：连接真实 DualSense 或在自动化测试注入 Mock HIDDevice 后将自动转为实时下发帧。';
+    }
+
+    function renderTouchpadCanvas(input = null) {
+      const ctx = touchCanvas.getContext('2d');
+      if (!ctx) return;
+      const w = touchCanvas.width;
+      const h = touchCanvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#0c0e14';
+      ctx.fillRect(0, 0, w, h);
+
+      // 居中 1:1 有效小地图映射区（基于 1920×943 中心 943×943 正方形）
+      const mapNormW = DUALSENSE_TOUCHPAD_HEIGHT / DUALSENSE_TOUCHPAD_WIDTH;
+      const sqW = w * mapNormW;
+      const sqX = (w - sqW) * 0.5;
+      ctx.fillStyle = 'rgba(56, 229, 192, 0.08)';
+      ctx.fillRect(sqX, 2, sqW, h - 4);
+      ctx.strokeStyle = pal.ground;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(sqX, 2, sqW, h - 4);
+
+      // 左/中/右物理按压分流界线（x=860, x=1060）
+      const xLeft = (860 / DUALSENSE_TOUCHPAD_WIDTH) * w;
+      const xRight = (1060 / DUALSENSE_TOUCHPAD_WIDTH) * w;
+      ctx.strokeStyle = 'rgba(240, 211, 114, 0.42)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xLeft, 0); ctx.lineTo(xLeft, h);
+      ctx.moveTo(xRight, 0); ctx.lineTo(xRight, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(182, 186, 197, 0.72)';
+      ctx.font = '700 11px "Cascadia Mono","Consolas",monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('按压左区: 部署 [B]', xLeft * 0.5, 18);
+      ctx.fillText('中区: 大地图', (xLeft + xRight) * 0.5, 18);
+      ctx.fillText('按压右区: 详情 [I]', xRight + (w - xRight) * 0.5, 18);
+      ctx.fillStyle = pal.ground;
+      ctx.fillText('居中 1:1 小地图视口逆映射区', w * 0.5, h - 10);
+
+      if (input?.touches) {
+        const activePts = [];
+        input.touches.forEach((tp, idx) => {
+          if (!tp.active) return;
+          const px = tp.normX * w;
+          const py = tp.normY * h;
+          activePts.push(`T${idx}(${tp.x},${tp.y})`);
+          ctx.fillStyle = idx === 0 ? pal.select : pal.plane;
+          ctx.beginPath();
+          ctx.arc(px, py, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#090a0f';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+        touchCoordsEl.textContent = activePts.length ? activePts.join(' · ') : '未触摸';
+        if (input.gyro) {
+          gyroEl.textContent = `${input.gyro.x} / ${input.gyro.y} / ${input.gyro.z}`;
+        }
+        if (input.accel) {
+          accelEl.textContent = `${input.accel.x} / ${input.accel.y} / ${input.accel.z}`;
+        }
+      }
+    }
+
+    function syncDiagnosticsUI() {
+      const diag = driver.getDiagnostics();
+      const tierLabels = {
+        none: ['未连接 · 降级模拟就绪', 'warn'],
+        tier1_pending_hid: ['Tier 1 通用手柄 · 待授权 WebHID', 'select'],
+        steam_conflict: ['Steam Input 疑似接管告警', 'danger'],
+        tier2_bt: ['Tier 2 就绪 · 蓝牙 0x31+CRC32', 'plane'],
+        tier2_usb: ['Tier 2+ 就绪 · USB 有线 0x02', 'safe'],
+      };
+      const [label, tone] = tierLabels[diag.tier] || tierLabels.none;
+      statusBadge.textContent = label;
+      statusBadge.dataset.tone = tone;
+      kpiTier.textContent = `${diag.tier}${diag.productName ? ` · ${diag.productName}` : ''}`;
+      kpiTransport.textContent = diag.connected
+        ? `${diag.transport.toUpperCase()}${diag.transport === 'bluetooth' ? (diag.feature05Unlocked ? ' (0x05已解锁)' : ' (待0x05)') : ' (0x02)'}`
+        : '离线预览';
+      kpiBattery.textContent = diag.battery?.levelPct != null
+        ? `${diag.battery.levelPct}%${diag.battery.charging ? ' · 充电中' : ''}`
+        : '--';
+      kpiCounts.textContent = `${diag.txCount} / ${diag.rxCount}`;
+      btnDisconnect.disabled = !diag.connected;
+
+      if (diag.steam?.suspected) {
+        steamBanner.hidden = false;
+        steamBanner.textContent = `⚠ Steam Input 接管提示：${diag.steam.reasons.join('；')}。建议在 Steam 设置 → 控制器中关闭“PlayStation 控制器支持”或退出 Steam 桌面配置，再点击重连。`;
+      } else {
+        steamBanner.hidden = true;
+      }
+      updatePacketInspector();
+    }
+
+    function applyTriggers() {
+      driver.setR2Trigger({ preset: activeR2, intensity: trigIntensity, progress: cannonProgress });
+      driver.setL2Trigger({ preset: activeL2, intensity: trigIntensity });
+      r2Badge.textContent = `R2: ${activeR2} (${Math.round(trigIntensity * 100)}%)`;
+      updatePacketInspector();
+    }
+
+    document.getElementById('btn-ds-connect').addEventListener('click', async () => {
+      const ok = await driver.requestConnect();
+      syncDiagnosticsUI();
+      if (ok) {
+        applyTriggers();
+        driver.setLightbar(activeLightHex);
+        driver.setPlayerLeds(activeLedSpec);
+        await driver.flushNow();
+        syncDiagnosticsUI();
+        toast.push('DualSense WebHID 已连接', '扳机、灯条与触控板管线已激活', 'safe');
+      } else {
+        toast.push('未完成 WebHID 授权', driver.getDiagnostics().lastError || '无兼容设备或已取消', 'warn');
+      }
+    });
+
+    document.getElementById('btn-ds-reconnect').addEventListener('click', async () => {
+      const ok = await driver.tryReconnect();
+      syncDiagnosticsUI();
+      toast.push(ok ? '已同源静默重连' : '未发现已授权 DualSense 设备', '', ok ? 'safe' : 'warn');
+    });
+
+    document.getElementById('btn-ds-clear').addEventListener('click', async () => {
+      activeR2 = 'off';
+      activeL2 = 'off';
+      activeLedSpec = { mode: 'count', count: 0, immediate: true };
+      document.querySelectorAll('#ds-r2-presets button').forEach(b => b.classList.toggle('active', b.dataset.r2 === 'off'));
+      document.querySelectorAll('#ds-l2-seg button').forEach(b => b.classList.toggle('active', b.dataset.l2 === 'off'));
+      await driver.clearAllEffects();
+      syncLedVisual();
+      r2Badge.textContent = 'R2: off';
+      syncDiagnosticsUI();
+      toast.push('已清零全部扳机阻力与马达震动', '', 'ground');
+    });
+
+    document.getElementById('btn-ds-disconnect').addEventListener('click', async () => {
+      await driver.disconnect();
+      syncDiagnosticsUI();
+      toast.push('已安全断开并清零手柄硬件态', '', 'select');
+    });
+
+    document.getElementById('ds-r2-presets').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-r2]');
+      if (!btn) return;
+      activeR2 = btn.dataset.r2;
+      document.querySelectorAll('#ds-r2-presets button').forEach(b => b.classList.toggle('active', b === btn));
+      applyTriggers();
+    });
+
+    document.getElementById('ds-l2-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-l2]');
+      if (!btn) return;
+      activeL2 = btn.dataset.l2;
+      document.querySelectorAll('#ds-l2-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      applyTriggers();
+    });
+
+    document.getElementById('ds-trig-int').addEventListener('input', e => {
+      const pct = Number(e.target.value);
+      trigIntensity = pct / 100;
+      document.getElementById('ds-trig-int-val').textContent = `${pct}%`;
+      applyTriggers();
+    });
+
+    document.getElementById('ds-cannon-prog').addEventListener('input', e => {
+      const pct = Number(e.target.value);
+      cannonProgress = pct / 100;
+      document.getElementById('ds-cannon-prog-val').textContent = `${pct}%`;
+      applyTriggers();
+    });
+
+    document.getElementById('ds-lightbar-presets').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-color-key]');
+      if (!btn) return;
+      const key = btn.dataset.colorKey;
+      activeLightHex = pal[key] || pal.select;
+      driver.setLightbar(activeLightHex);
+      syncLedVisual();
+      updatePacketInspector();
+    });
+
+    document.getElementById('ds-led-count-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-count]');
+      if (!btn) return;
+      document.querySelectorAll('#ds-led-count-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('#ds-led-group-seg button').forEach(b => b.classList.remove('active'));
+      activeLedSpec = { mode: 'count', count: Number(btn.dataset.count), immediate: true };
+      driver.setPlayerLeds(activeLedSpec);
+      syncLedVisual();
+      updatePacketInspector();
+    });
+
+    document.getElementById('ds-led-group-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-group]');
+      if (!btn) return;
+      document.querySelectorAll('#ds-led-group-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('#ds-led-count-seg button').forEach(b => b.classList.remove('active'));
+      activeLedSpec = { mode: 'group', groupSlot: Number(btn.dataset.group), immediate: true };
+      driver.setPlayerLeds(activeLedSpec);
+      syncLedVisual();
+      updatePacketInspector();
+    });
+
+    document.getElementById('ds-rumble-presets').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-rumble]');
+      if (!btn) return;
+      const map = {
+        snap: [0, 38, 45],
+        flare: [40, 145, 95],
+        cannon: [155, 195, 220],
+        blast: [245, 165, 320],
+      };
+      const [l, r, dur] = map[btn.dataset.rumble] || [0, 0, 0];
+      driver.pulseRumble(l, r, dur);
+      updatePacketInspector();
+    });
+
+    document.getElementById('ds-preview-proto-seg').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-proto]');
+      if (!btn) return;
+      previewProto = btn.dataset.proto;
+      document.querySelectorAll('#ds-preview-proto-seg button').forEach(b => b.classList.toggle('active', b === btn));
+      updatePacketInspector();
+    });
+
+    driver.onStateChange(() => syncDiagnosticsUI());
+    driver.onInput(parsed => {
+      renderTouchpadCanvas(parsed);
+      syncDiagnosticsUI();
+    });
+
+    syncLedVisual();
+    renderTouchpadCanvas();
+    driver.tryReconnect().finally(() => syncDiagnosticsUI());
+
+    window.__DS_LAB__ = Object.freeze({
+      ready: true,
+      driver,
+      getState: () => driver.getState(),
+      getInspectorHex: () => hexBox.textContent || '',
+    });
+  </script>
+</body>
+</html>

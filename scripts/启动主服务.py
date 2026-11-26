@@ -54,6 +54,7 @@ RUNTIME_DIR = ROOT / "local-data" / "主服务" / "运行状态"
 UI_SPEC_DIR = ROOT / "src" / "界面规范"
 MAIN_APP_DIR = ROOT / "src" / "主入口"
 MAP_APP_DIR = ROOT / "src" / "程序化地图"
+INTERACT_APP_DIR = ROOT / "src" / "交互系统"
 VEH_APP_DIR = ROOT / "src" / "程序化载具"
 LIB_APP_DIR = ROOT / "src" / "资料库"
 AUDIO_APP_DIR = ROOT / "src" / "音效索引"
@@ -89,8 +90,9 @@ ROUTE_ALIASES: dict[str, str] = {
     "library": "/dev/library/",
     "audio": "/dev/audio/",
     "air-audio": "/dev/air-audio",
+    "dualsense-lab": "/dev/dualsense-lab",
 }
-QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio")
+QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab")
 CONTROL_ACTIONS = ("open", "start", "stop", "restart", "status", "menu", "logs", "serve", "help")
 ALL_ACTIONS = CONTROL_ACTIONS + QUICK_ROUTE_ACTIONS
 
@@ -720,6 +722,8 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return VEH_APP_DIR / "混编演训场.html"
         if raw_path in ("/report", "/dev/report"):
             return VEH_REPORT_DIR / "程序化载具优化与视觉验收报告-V001.html"
+        if raw_path in ("/dev/dualsense-lab", "/dev/dualsense-lab/"):
+            return INTERACT_APP_DIR / "DualSense试验台.html"
 
         # 5. 开发工具保留视图：前线资产库 & 音效索引
         if raw_path == "/dev/library/":
@@ -879,7 +883,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "ui_spec_version": "V2.2",
                 "render_baseline": "stylized-680p-v1",
                 "source_sha256": compute_ui_spec_sha(),
-                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio"],
+                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab"],
             }, send_body=send_body)
             return
 
