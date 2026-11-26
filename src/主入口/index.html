@@ -31,9 +31,11 @@
       </a>
 
       <nav class="ui-skew-tabs" id="app-nav-tabs" aria-label="主界面功能切换">
+        <span class="app-nav-gp-hint" id="nav-gp-l1" aria-hidden="true"></span>
         <button type="button" class="ui-skew-tab is-active" data-route="/" aria-current="page"><span>作战大厅</span></button>
         <button type="button" class="ui-skew-tab" data-route="/armory"><span>武器库 129 车</span></button>
         <button type="button" class="ui-skew-tab" data-route="/settings"><span>系统设置</span></button>
+        <span class="app-nav-gp-hint" id="nav-gp-r1" aria-hidden="true"></span>
       </nav>
 
       <div class="app-top-actions">
@@ -53,9 +55,9 @@
           <h1 class="ui-display lobby-hero-title">前线清剿行动 · AIRBASE 9KM</h1>
           <p class="lobby-desc">统一挂载 680p 复古微缩 3D 战场、129 辆实装载具武器库与全局 UI/UX V2.2 规范单源。</p>
 
-          <a class="ui-btn ui-btn--large ui-btn--primary lobby-cta" id="btn-deploy-main" href="/play">
+          <a class="ui-btn ui-btn--large ui-btn--primary lobby-cta" id="btn-deploy-main" data-gp-default-focus="true" href="/play">
             <span>部署至 9km 战场（680p）</span>
-            <kbd class="ui-kbd">ENTER</kbd>
+            <kbd class="ui-kbd" data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd>
           </a>
 
           <div class="ui-sweep-list" id="lobby-sweep-menu">
@@ -161,6 +163,13 @@
                   <span class="ui-mono">/dev/air-audio</span>
                 </div>
                 <small>GAU-8 机炮与火箭齐射物理声学 A/B 台</small>
+              </a>
+              <a class="dev-card" data-tone="select" href="/dev/dualsense-lab">
+                <div class="dev-card-head">
+                  <strong>DualSense 协议试验台</strong>
+                  <span class="ui-mono">/dev/dualsense-lab</span>
+                </div>
+                <small>WebHID 自适应扳机 / 蓝牙 0x31 / 触控板 / 陀螺仪检验</small>
               </a>
             </div>
           </div>
@@ -274,6 +283,7 @@
             <span class="ui-divider"></span>
             <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="armory-lighting-toggle">沙盘日光</button>
           </div>
+          <div class="armory-gp-hud-hint" id="armory-gp-hud-hint" aria-hidden="true">RS 360° 环视缩放 · R2 部件演示 · △ 编队 · □ 视角 · L1/R1 切页</div>
         </div>
 
         <!-- 载具加载提示 -->

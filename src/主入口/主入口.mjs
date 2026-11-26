@@ -9,10 +9,16 @@ import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍
 import { buildVehicleRigHierarchy } from '/src/程序化地图/载具动效控制.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
 import { createArmorySandboxStage } from './武器库沙盘环境.mjs';
-import { createBrandLogoSvg, createSilhouetteSvg, readSemanticPalette } from '/ui/图标与标绘.mjs';
+import {
+  buildGamepadGlyphMarkup,
+  createBrandLogoSvg,
+  createSilhouetteSvg,
+  readSemanticPalette,
+} from '/ui/图标与标绘.mjs';
 import {
   bindAllUiSelects,
   createEscStack,
+  createFocusNavigator,
   createInputModeController,
   createToastManager,
   createUiSizeController,
@@ -365,6 +371,12 @@ const armoryStage = (() => {
   let wrapSize = [1208, 680];
   let rafId = 0;
   let wrapResizeObserver = null;
+  let gyroTargetYaw = 0;
+  let gyroTargetPitch = 0;
+  let gyroAppliedYaw = 0;
+  let gyroAppliedPitch = 0;
+  const _orbitVec = new THREE.Vector3();
+  const _orbitSph = new THREE.Spherical();
 
   function stopLoop() {
     if (rafId) {
@@ -386,6 +398,22 @@ const armoryStage = (() => {
       const dt = Math.min(0.08, Math.max(0.001, (now - lastFrameMs) / 1000));
       lastFrameMs = now;
       updateDemoAnimation(dt);
+      // SCAV-23：DualSense 陀螺仪微视差平滑阻尼（仅施加于 previewRoot，绝不与 OrbitControls 冲突）
+      if (!prefs.dualsenseGyroEnabled) {
+        gyroTargetYaw = 0;
+        gyroTargetPitch = 0;
+      } else {
+        const decay = Math.exp(-3.2 * dt);
+        gyroTargetYaw *= decay;
+        gyroTargetPitch *= decay;
+      }
+      const alpha = 1 - Math.exp(-10 * dt);
+      gyroAppliedYaw += (gyroTargetYaw - gyroAppliedYaw) * alpha;
+      gyroAppliedPitch += (gyroTargetPitch - gyroAppliedPitch) * alpha;
+      if (previewRoot) {
+        previewRoot.rotation.y = gyroAppliedYaw;
+        previewRoot.rotation.x = gyroAppliedPitch;
+      }
       controls?.update();
       renderer.render(scene, camera);
       rafId = requestAnimationFrame(tick);
@@ -717,9 +745,70 @@ const armoryStage = (() => {
       startLoop();
     } else {
       loadSeq += 1;
+      gyroTargetYaw = 0;
+      gyroTargetPitch = 0;
+      gyroAppliedYaw = 0;
+      gyroAppliedPitch = 0;
       stopLoop();
       if (loadingEl) loadingEl.hidden = true;
     }
+  }
+
+  function orbitAnalog(yawRate = 0, pitchRate = 0, zoomRate = 0, dtSec = 0.016) {
+    if (!camera || !controls || currentView !== '/armory') return false;
+    const dt = Math.min(0.05, Math.max(0.001, Number(dtSec) || 0.016));
+    if (autoRotateEnabled && (Math.abs(yawRate) > 0.02 || Math.abs(pitchRate) > 0.02 || Math.abs(zoomRate) > 0.02)) {
+      autoRotateEnabled = false;
+      controls.autoRotate = false;
+      syncToolbarState();
+    }
+    _orbitVec.copy(camera.position).sub(controls.target);
+    _orbitSph.setFromVector3(_orbitVec);
+    _orbitSph.theta -= (Number(yawRate) || 0) * 2.1 * dt;
+    _orbitSph.phi = Math.max(0.22, Math.min(Math.PI * 0.475, _orbitSph.phi + (Number(pitchRate) || 0) * 1.25 * dt));
+    const minD = Math.max(2.6, Number(controls.minDistance) || 3);
+    const maxD = Math.max(minD + 2, Number(controls.maxDistance) || 68);
+    _orbitSph.radius = Math.max(minD, Math.min(maxD, _orbitSph.radius * Math.exp((Number(zoomRate) || 0) * 1.35 * dt)));
+    _orbitVec.setFromSpherical(_orbitSph);
+    camera.position.copy(controls.target).add(_orbitVec);
+    controls.update();
+    return true;
+  }
+
+  function applyGyroSample(yawRate = 0, pitchRate = 0) {
+    if (currentView !== '/armory' || !prefs.dualsenseGyroEnabled) return false;
+    const y = Number(yawRate) || 0;
+    const p = Number(pitchRate) || 0;
+    if (Math.abs(y) < 0.05 && Math.abs(p) < 0.05) return false;
+    gyroTargetYaw = Math.max(-0.095, Math.min(0.095, gyroTargetYaw - y * 0.032));
+    gyroTargetPitch = Math.max(-0.055, Math.min(0.055, gyroTargetPitch + p * 0.024));
+    return true;
+  }
+
+  function hasMovableParts() {
+    return currentSlotsPresent.some(s => s !== 'hull');
+  }
+
+  function toggleDemoWithFeedback() {
+    if (!demoEnabled && !hasMovableParts()) {
+      toastCtrl.push('当前一体化机体无可动机械部件', '请选择含炮塔、旋翼或雷达组件的载具演示', 'warn');
+      return { ok: false, demoEnabled: false, reason: 'hull_only' };
+    }
+    setDemoEnabled(!demoEnabled);
+    return { ok: true, demoEnabled };
+  }
+
+  function getCameraSpherical() {
+    if (!camera || !controls) return null;
+    _orbitVec.copy(camera.position).sub(controls.target);
+    _orbitSph.setFromVector3(_orbitVec);
+    return {
+      radius: Number(_orbitSph.radius.toFixed(3)),
+      theta: Number(_orbitSph.theta.toFixed(4)),
+      phi: Number(_orbitSph.phi.toFixed(4)),
+      gyroYaw: Number(gyroAppliedYaw.toFixed(4)),
+      gyroPitch: Number(gyroAppliedPitch.toFixed(4)),
+    };
   }
 
   return Object.freeze({
@@ -729,6 +818,11 @@ const armoryStage = (() => {
     setLightingMode: applyLightingMode,
     setCameraView,
     setDemoEnabled,
+    toggleDemoWithFeedback,
+    hasMovableParts,
+    orbitAnalog,
+    applyGyroSample,
+    getCameraSpherical,
     resetCamera,
     getState: () => ({
       meshCount: currentMeshCount,
@@ -1026,7 +1120,167 @@ function setView(route, push = true, unitSlug = '') {
   if (target === '/settings') {
     renderGamepadDiagnostics();
   }
+  if (shellFocusNav?.isActive?.()) {
+    requestAnimationFrame(() => shellFocusNav.ensureFocus());
+  }
 }
+
+/* ====== SCAV-23：/ 大厅、/armory 武器库与 /settings 跨视图手柄导航、展台操控与陀螺仪微视差 ====== */
+const VIEW_ORDER = Object.freeze(['/', '/armory', '/settings']);
+const ARMORY_CAM_ORDER = Object.freeze(['hero', 'side', 'top']);
+const shellFocusNav = createFocusNavigator({
+  getRoot: () => document.querySelector('main[data-view]:not([hidden])') || document.body,
+  onCancel: () => {
+    if (currentView !== '/') setView('/');
+  },
+});
+
+function syncTopbarGpHints() {
+  const st = inputModeCtrl.getState();
+  const style = st.style === 'xbox' ? 'xbox' : 'ps5';
+  const l1El = document.getElementById('nav-gp-l1');
+  const r1El = document.getElementById('nav-gp-r1');
+  if (l1El) l1El.innerHTML = buildGamepadGlyphMarkup('l1', { style, size: 13 });
+  if (r1El) r1El.innerHTML = buildGamepadGlyphMarkup('r1', { style, size: 13 });
+}
+inputModeCtrl.subscribe(info => {
+  syncTopbarGpHints();
+  if (info.mode === 'gamepad') {
+    shellFocusNav.setActive(true);
+  } else {
+    shellFocusNav.setActive(false);
+  }
+});
+syncTopbarGpHints();
+
+let shellLastMousePt = null;
+window.addEventListener('pointerdown', () => {
+  if (inputModeCtrl.getState().mode === 'gamepad') {
+    inputModeCtrl.setDetectedMode('kbm');
+  }
+}, { passive: true });
+window.addEventListener('pointermove', e => {
+  if (inputModeCtrl.getState().mode !== 'gamepad') return;
+  if (!shellLastMousePt) {
+    shellLastMousePt = { x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (Math.hypot(e.clientX - shellLastMousePt.x, e.clientY - shellLastMousePt.y) > 12) {
+    shellLastMousePt = null;
+    inputModeCtrl.setDetectedMode('kbm');
+  }
+}, { passive: true });
+
+dualsenseDriver?.onInput?.(inp => {
+  if (currentView === '/armory' && inp?.fullReport && inp.gyro && prefs.dualsenseGyroEnabled) {
+    armoryStage.applyGyroSample(inp.gyro.yawRate, inp.gyro.pitchRate);
+  }
+});
+
+const shellGpPrevBtns = new Array(18).fill(false);
+let shellGpLastMs = performance.now();
+let shellGpNavRepeatAt = 0;
+let shellGpNavLastDir = '';
+let shellGpR2Prev = false;
+
+function pollMainShellGamepad(now) {
+  const dtSec = Math.min(0.05, Math.max(0.001, (now - shellGpLastMs) / 1000));
+  shellGpLastMs = now;
+  let pads = [];
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+      pads = Array.from(navigator.getGamepads() || []);
+    }
+  } catch {
+    pads = [];
+  }
+  const pad = pads.find(p => p && p.connected) || null;
+  if (pad) {
+    const axes = pad.axes || [];
+    const btns = pad.buttons || [];
+    const readBtn = idx => Boolean(btns[idx]?.pressed || (Number(btns[idx]?.value) || 0) >= 0.5);
+    const readVal = idx => {
+      const v = Number(btns[idx]?.value);
+      return Number.isFinite(v) ? v : (btns[idx]?.pressed ? 1 : 0);
+    };
+    const active = Math.hypot(axes[0] || 0, axes[1] || 0) > 0.14
+      || Math.hypot(axes[2] || 0, axes[3] || 0) > 0.14
+      || btns.some(b => b && (b.pressed || (Number(b.value) || 0) > 0.18));
+    if (active) {
+      const style = /xbox|xinput|045e/i.test(String(pad.id || '')) ? 'xbox' : 'ps5';
+      inputModeCtrl.setDetectedMode('gamepad', style);
+    }
+
+    if (inputModeCtrl.getState().mode === 'gamepad') {
+      if (!shellFocusNav.isActive()) shellFocusNav.setActive(true);
+      const st = inputModeCtrl.getState();
+      const swapped = st.style === 'ps5' && Boolean(prefs.psConfirmSwap);
+      const confirmIdx = swapped ? 1 : 0;
+      const cancelIdx = swapped ? 0 : 1;
+
+      const justPressed = idx => readBtn(idx) && !shellGpPrevBtns[idx];
+      // L1 / R1 顶栏三视图顺畅切换
+      if (justPressed(4)) {
+        const curIdx = Math.max(0, VIEW_ORDER.indexOf(currentView));
+        setView(VIEW_ORDER[(curIdx - 1 + VIEW_ORDER.length) % VIEW_ORDER.length]);
+      } else if (justPressed(5)) {
+        const curIdx = Math.max(0, VIEW_ORDER.indexOf(currentView));
+        setView(VIEW_ORDER[(curIdx + 1) % VIEW_ORDER.length]);
+      }
+
+      // D-pad / LS 二维焦点移动（全区零死角）
+      const lx = Number(axes[0]) || 0;
+      const ly = Number(axes[1]) || 0;
+      let dir = '';
+      if (readBtn(12) || (ly < -0.45 && Math.abs(ly) >= Math.abs(lx))) dir = 'up';
+      else if (readBtn(13) || (ly > 0.45 && Math.abs(ly) >= Math.abs(lx))) dir = 'down';
+      else if (readBtn(14) || (lx < -0.45 && Math.abs(lx) > Math.abs(ly))) dir = 'left';
+      else if (readBtn(15) || (lx > 0.45 && Math.abs(lx) > Math.abs(ly))) dir = 'right';
+      if (dir) {
+        if (dir !== shellGpNavLastDir || now >= shellGpNavRepeatAt) {
+          shellFocusNav.move(dir);
+          shellGpNavRepeatAt = now + (dir !== shellGpNavLastDir ? 260 : 120);
+          shellGpNavLastDir = dir;
+        }
+      } else {
+        shellGpNavLastDir = '';
+      }
+
+      if (justPressed(confirmIdx)) {
+        shellFocusNav.confirm();
+      } else if (justPressed(cancelIdx)) {
+        shellFocusNav.cancel();
+      }
+
+      // /armory 3D 展台专属操控：RS 360° 环视缩放、R2 37车机械演示（一体机Toast降级）、△ 编队、□ 视角
+      if (currentView === '/armory') {
+        const rx = Math.abs(axes[2] || 0) > 0.14 ? (axes[2] || 0) : 0;
+        const ry = Math.abs(axes[3] || 0) > 0.14 ? (axes[3] || 0) : 0;
+        if (rx !== 0 || ry !== 0) {
+          armoryStage.orbitAnalog(rx, 0, ry, dtSec);
+        }
+        const r2Down = readVal(7) >= 0.55;
+        if (r2Down && !shellGpR2Prev) {
+          armoryStage.toggleDemoWithFeedback();
+        }
+        shellGpR2Prev = r2Down;
+        if (justPressed(3)) {
+          document.getElementById('armory-toggle-roster')?.click();
+        }
+        if (justPressed(2)) {
+          const curCam = armoryStage.getState().camView || 'hero';
+          const nextCam = ARMORY_CAM_ORDER[(ARMORY_CAM_ORDER.indexOf(curCam) + 1) % ARMORY_CAM_ORDER.length];
+          armoryStage.setCameraView(nextCam);
+        }
+      } else {
+        shellGpR2Prev = readVal(7) >= 0.55;
+      }
+    }
+    for (let i = 0; i < 18; i += 1) shellGpPrevBtns[i] = readBtn(i);
+  }
+  requestAnimationFrame(pollMainShellGamepad);
+}
+requestAnimationFrame(pollMainShellGamepad);
 
 /* ====== 事件绑定与 LIFO ESC 栈 ====== */
 document.getElementById('app-nav-tabs')?.addEventListener('click', e => {
@@ -1392,4 +1646,12 @@ window.__SCV_APP__ = Object.freeze({
   refreshGamepadDiagnostics: () => renderGamepadDiagnostics(),
   getDualSenseDriver: () => dualsenseDriver,
   getInputModeState: () => ({ ...inputModeCtrl.getState() }),
+  getArmoryCameraSpherical: () => armoryStage.getCameraSpherical(),
+  getGamepadShellState: () => ({
+    ...inputModeCtrl.getState(),
+    focusActive: shellFocusNav.isActive(),
+    focusedId: shellFocusNav.getFocused()?.id || null,
+    focusedTag: shellFocusNav.getFocused()?.tagName || null,
+    armoryHasMovableParts: armoryStage.hasMovableParts(),
+  }),
 });
