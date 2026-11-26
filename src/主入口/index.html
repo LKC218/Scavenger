@@ -385,6 +385,110 @@
             <button type="button" class="ui-btn ui-btn--primary" data-goto="/">保存并返回大厅</button>
           </div>
         </div>
+
+        <!-- SCAV-21：手柄与 DualSense WebHID 硬件诊断与偏好控制中心 -->
+        <div class="ui-pod settings-pod" id="settings-gamepad-pod">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">GAMEPAD &amp; DUALSENSE WEB-HID // TIER 1 + TIER 2</span>
+              <h2 style="margin:3px 0 0;font-size:var(--ui-fs-xl)">手柄与 DualSense 硬件增强</h2>
+            </div>
+            <span class="ui-badge" id="set-ds-state-badge" data-tone="muted">未连接手柄</span>
+          </div>
+
+          <div class="ds-diag-card" id="set-ds-diag-card" data-diag-state="none">
+            <div class="ds-diag-head">
+              <div>
+                <strong id="set-ds-diag-title">未检测到已连接手柄</strong>
+                <p class="settings-hint" id="set-ds-diag-desc">接入任意 Xbox / PlayStation 标准手柄即可启用 Tier 1 通用操作；授权 Sony DualSense WebHID 可解锁自适应扳机、光条、电量与触控板增强。</p>
+              </div>
+            </div>
+
+            <div class="ds-diag-kv-row">
+              <div class="ds-diag-kv"><span>传输协议</span><b class="ui-mono" id="set-ds-transport">未授权</b></div>
+              <div class="ds-diag-kv"><span>手柄电量</span><b class="ui-mono" id="set-ds-battery">--</b></div>
+              <div class="ds-diag-kv"><span>标准输入</span><b class="ui-mono" id="set-ds-pad-name">无设备</b></div>
+              <div class="ds-diag-kv"><span>蓝牙解锁</span><b class="ui-mono" id="set-ds-feat05">--</b></div>
+            </div>
+
+            <div class="ds-steam-guide" id="set-ds-steam-guide" hidden>
+              <strong>检测到疑似 Steam Input 接管或第三方虚拟手柄映射</strong>
+              <ol>
+                <li>在 Steam 客户端进入「设置 → 控制器」，关闭「为 PlayStation 控制器启用 Steam 输入」或暂时退出 Steam 后台。</li>
+                <li>重新拔插 USB-C 数据线，或直接按下方按钮重新授权原生 Sony DualSense WebHID 接口。</li>
+                <li>也可保持默认标准映射继续使用 Tier 1 全量实战手柄操控。</li>
+              </ol>
+            </div>
+
+            <div class="ds-diag-actions">
+              <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="set-ds-auth">授权 DualSense (WebHID)</button>
+              <button type="button" class="ui-btn ui-btn--sm" id="set-ds-reconnect">尝试静默重连</button>
+              <button type="button" class="ui-btn ui-btn--sm" id="set-ds-zero">一键清零扳机与灯条</button>
+              <a class="ui-btn ui-btn--sm ui-btn--ghost" href="/dev/dualsense-lab" target="_blank" rel="noopener">DualSense 试验台 ↗</a>
+            </div>
+          </div>
+
+          <div class="settings-rows">
+            <div class="ui-field-row">
+              <div>
+                <strong>界面按键提示方案</strong>
+                <small class="settings-hint">自动模式将在检测到摇杆/按键活动时无缝切至 PS5/Xbox 矢量键标，鼠标移动 &gt;12px 自动回切键鼠</small>
+              </div>
+              <div class="ui-select" id="set-input-prompt-select" data-value="auto" style="width:210px">
+                <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="界面按键提示方案">
+                  <span class="ui-select-val"><span class="ui-select-txt">自动检测 (Auto)</span></span>
+                  <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                </button>
+                <div class="ui-select-menu" role="listbox" hidden>
+                  <button type="button" class="ui-select-option" role="option" data-val="auto" aria-selected="true"><span class="ui-select-option-title">自动检测 (Auto)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="kbm" aria-selected="false"><span class="ui-select-option-title">锁定键鼠 (KBM)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="ps5" aria-selected="false"><span class="ui-select-option-title">强制 PS5 键标</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="xbox" aria-selected="false"><span class="ui-select-option-title">强制 Xbox 键标</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ui-field-row">
+              <div>
+                <strong>PS5 确认/取消互换（○ 确认 / × 取消）</strong>
+                <small class="settings-hint">仅作用于 PS5 语义确认与取消键；R2 右下 2×2 物理固定四键（△/○/□/×）永不翻转</small>
+              </div>
+              <button type="button" class="ui-toggle" id="set-ps-swap-toggle" role="switch" aria-checked="false" aria-label="开关 PS5 确认与取消键互换"></button>
+            </div>
+
+            <div class="ui-field-row">
+              <div>
+                <strong>自适应扳机阻力强度</strong>
+                <small class="settings-hint" id="set-ds-trigger-txt">80%</small>
+              </div>
+              <input type="range" class="ui-range" id="set-ds-trigger-range" min="0" max="100" value="80" style="width:210px" aria-label="调节自适应扳机阻力强度" />
+            </div>
+
+            <div class="ui-field-row">
+              <div>
+                <strong>战场触觉与马达震动强度</strong>
+                <small class="settings-hint" id="set-ds-haptic-txt">70%</small>
+              </div>
+              <input type="range" class="ui-range" id="set-ds-haptic-range" min="0" max="100" value="70" style="width:210px" aria-label="调节战场触觉与马达震动强度" />
+            </div>
+
+            <div class="ui-field-row">
+              <div>
+                <strong>陀螺仪微调辅助（武器库微视差 &amp; 瞄准手腕微修）</strong>
+                <small class="settings-hint">开启后在 3D 武器库提供轻视差响应，在空袭精确瞄准时支持手腕微调落点</small>
+              </div>
+              <button type="button" class="ui-toggle" id="set-ds-gyro-toggle" role="switch" aria-checked="false" aria-label="开关 DualSense 陀螺仪微调辅助"></button>
+            </div>
+
+            <div class="ui-field-row">
+              <div>
+                <strong>手柄扬声器与高保真声圈路由（远期预留）</strong>
+                <small class="settings-hint">Tier 3 实验能力（SCAV-24 待排期），当前仅保留偏好占位，暂不向手柄声卡外放</small>
+              </div>
+              <button type="button" class="ui-toggle" id="set-ds-speaker-toggle" role="switch" aria-checked="false" aria-label="预留 DualSense 扬声器偏好开关"></button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 

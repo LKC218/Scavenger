@@ -13,14 +13,20 @@ import { createBrandLogoSvg, createSilhouetteSvg, readSemanticPalette } from '/u
 import {
   bindAllUiSelects,
   createEscStack,
+  createInputModeController,
   createToastManager,
   createUiSizeController,
+  DEFAULT_UI_PREFS,
   loadUiPrefs,
   playUiSfx,
   renderVehicleDetailCard,
   saveUiPrefs,
   UI_SIZE_LABELS,
 } from '/ui/交互控件.mjs';
+import {
+  getSharedDualSenseDriver,
+  detectSteamInputHeuristic,
+} from '/src/交互系统/DualSense驱动.mjs';
 
 const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
 const DEV_WORKBENCH_STORAGE_KEY = 'scavenger.lobby.devOpen.v1';
@@ -73,6 +79,145 @@ const sizeCtrl = createUiSizeController(appShell, {
 });
 
 bindAllUiSelects(document, { escStack, dropupThreshold: 190 });
+const inputModeCtrl = createInputModeController({});
+const dualsenseDriver = getSharedDualSenseDriver();
+
+function resolveDualSenseDiagnosticState({ gamepads = [], driverState = null } = {}) {
+  const connectedPads = (gamepads || []).filter(p => p && p.connected);
+  const dsPad = connectedPads.find(p => /dualsense|054c|0ce6|0df2|wireless controller/i.test(String(p.id || ''))) || connectedPads[0] || null;
+  const dsConnected = Boolean(driverState?.connected);
+  const transport = driverState?.transport || 'disconnected';
+
+  if (dsConnected && transport === 'usb') {
+    return {
+      state: 'tier2_usb',
+      badgeText: 'Tier 2 · USB WebHID',
+      badgeTone: 'safe',
+      title: 'Sony DualSense (USB-C WebHID) 已激活',
+      desc: '已接管原生 USB 0x02 双向通道：自适应扳机、RGB 灯条、5 颗指示灯、触控板与高精度 IMU 均已就绪。',
+      padName: dsPad?.id || driverState?.productName || 'DualSense USB',
+      steamConflict: false,
+    };
+  }
+  if (dsConnected && transport === 'bluetooth') {
+    return {
+      state: 'tier2_bt',
+      badgeText: 'Tier 2 · 蓝牙 0x31',
+      badgeTone: 'safe',
+      title: 'Sony DualSense (Bluetooth 0x31) 已激活',
+      desc: driverState?.feature05Unlocked
+        ? '已完成 Feature Report 0x05 蓝牙校准解锁与 0xA2 IEEE CRC-32 全报文握手，无线完整功能就绪。'
+        : '蓝牙 WebHID 已连接，正在同步完整 77B 传感器报告与扳机通道。',
+      padName: dsPad?.id || driverState?.productName || 'DualSense BT',
+      steamConflict: false,
+    };
+  }
+
+  const steamHint = detectSteamInputHeuristic({
+    gamepads: connectedPads,
+    hidConnected: false,
+  });
+  if (connectedPads.length > 0 && steamHint?.suspected) {
+    return {
+      state: 'steam_conflict',
+      badgeText: '疑似 Steam 冲突',
+      badgeTone: 'warn',
+      title: '检测到疑似 Steam Input / 虚拟手柄接管冲突',
+      desc: (steamHint.reasons && steamHint.reasons[0]) || '标准手柄已识别，但疑似被 Steam Input 拦截原生 Sony DualSense HID 接口。',
+      padName: dsPad?.id || '虚拟手柄',
+      steamConflict: true,
+    };
+  }
+  if (connectedPads.length > 0) {
+    return {
+      state: 'tier1_pending_hid',
+      badgeText: 'Tier 1 · 标准手柄',
+      badgeTone: 'select',
+      title: '已识别标准手柄（Tier 1 通用模式）',
+      desc: driverState?.supported === false
+        ? '当前浏览器不支持 WebHID API，已自动平稳降级至 Tier 1 全量通用手柄操控。'
+        : '全量实战与大厅操控立即可用；若使用 PS5 DualSense，可点击下方按钮授权 WebHID 解锁扳机与触控板增强。',
+      padName: dsPad?.id || 'Standard Gamepad',
+      steamConflict: false,
+    };
+  }
+  return {
+    state: 'none',
+    badgeText: '未连接手柄',
+    badgeTone: 'muted',
+    title: '未检测到已连接手柄',
+    desc: driverState?.supported === false
+      ? '当前浏览器不支持 WebHID；接入任意标准手柄仍可启用 Tier 1 通用模式。'
+      : '接入任意 Xbox / PlayStation 标准手柄即可启用 Tier 1 通用操作；授权 Sony DualSense WebHID 可解锁自适应扳机、灯条与触控板增强。',
+    padName: '无设备',
+    steamConflict: false,
+  };
+}
+
+let lastDiagSnapshot = resolveDualSenseDiagnosticState({ gamepads: [], driverState: dualsenseDriver?.getState?.() });
+
+function renderGamepadDiagnostics() {
+  let pads = [];
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+      pads = Array.from(navigator.getGamepads() || []);
+    }
+  } catch {
+    pads = [];
+  }
+  const drvState = dualsenseDriver?.getState?.() || { supported: false, connected: false, transport: 'disconnected' };
+  const diag = resolveDualSenseDiagnosticState({ gamepads: pads, driverState: drvState });
+  lastDiagSnapshot = { ...diag, driverState: drvState };
+
+  const card = document.getElementById('set-ds-diag-card');
+  const badge = document.getElementById('set-ds-state-badge');
+  const titleEl = document.getElementById('set-ds-diag-title');
+  const descEl = document.getElementById('set-ds-diag-desc');
+  const transportEl = document.getElementById('set-ds-transport');
+  const batEl = document.getElementById('set-ds-battery');
+  const padEl = document.getElementById('set-ds-pad-name');
+  const feat05El = document.getElementById('set-ds-feat05');
+  const steamEl = document.getElementById('set-ds-steam-guide');
+  const authBtn = document.getElementById('set-ds-auth');
+  const zeroBtn = document.getElementById('set-ds-zero');
+
+  if (card) card.dataset.diagState = diag.state;
+  if (badge) {
+    badge.textContent = diag.badgeText;
+    badge.dataset.tone = diag.badgeTone;
+  }
+  if (titleEl) titleEl.textContent = diag.title;
+  if (descEl) descEl.textContent = diag.desc;
+  if (transportEl) {
+    transportEl.textContent = drvState.connected
+      ? (drvState.transport === 'bluetooth' ? 'Bluetooth (0x31)' : 'USB-C (0x02)')
+      : (drvState.supported === false ? '不支持 WebHID' : '未授权');
+  }
+  if (batEl) {
+    const bat = drvState.battery;
+    const pct = bat?.levelPct ?? bat?.percent ?? null;
+    if (drvState.connected && pct !== null && pct !== undefined) {
+      batEl.textContent = `${pct}%${bat.charging ? ' ⚡' : ''}`;
+    } else {
+      batEl.textContent = '--';
+    }
+  }
+  if (padEl) padEl.textContent = diag.padName;
+  if (feat05El) {
+    feat05El.textContent = !drvState.connected
+      ? '--'
+      : drvState.transport === 'usb'
+        ? 'USB 直通'
+        : (drvState.feature05Unlocked ? '0x05 已解锁' : '基础 9B');
+  }
+  if (steamEl) steamEl.hidden = !diag.steamConflict;
+  if (authBtn) {
+    authBtn.disabled = drvState.supported === false;
+    authBtn.textContent = drvState.connected ? '切换/重新授权 WebHID' : '授权 DualSense (WebHID)';
+  }
+  if (zeroBtn) zeroBtn.disabled = !drvState.connected;
+  return lastDiagSnapshot;
+}
 
 function syncPrefBadges() {
   const sum = document.getElementById('kpi-pref-summary');
@@ -104,6 +249,26 @@ function syncPrefBadges() {
   const vehPct = Math.round((prefs.vehicleAudioVolume ?? 0.45) * 100);
   if (vehVolRange) vehVolRange.value = String(vehPct);
   if (vehVolTxt) vehVolTxt.textContent = `${vehPct}%`;
+
+  // SCAV-21：6 项冻结手柄偏好同步
+  const promptSel = document.getElementById('set-input-prompt-select');
+  if (promptSel && promptSel.value !== prefs.inputPromptMode) promptSel.value = prefs.inputPromptMode || 'auto';
+  const swapToggle = document.getElementById('set-ps-swap-toggle');
+  if (swapToggle) swapToggle.setAttribute('aria-checked', String(Boolean(prefs.psConfirmSwap)));
+  const trigRange = document.getElementById('set-ds-trigger-range');
+  const trigTxt = document.getElementById('set-ds-trigger-txt');
+  const trigPct = Math.round((prefs.dualsenseTriggerIntensity ?? 0.8) * 100);
+  if (trigRange) trigRange.value = String(trigPct);
+  if (trigTxt) trigTxt.textContent = `${trigPct}%`;
+  const hapRange = document.getElementById('set-ds-haptic-range');
+  const hapTxt = document.getElementById('set-ds-haptic-txt');
+  const hapPct = Math.round((prefs.dualsenseHapticIntensity ?? 0.7) * 100);
+  if (hapRange) hapRange.value = String(hapPct);
+  if (hapTxt) hapTxt.textContent = `${hapPct}%`;
+  const gyroToggle = document.getElementById('set-ds-gyro-toggle');
+  if (gyroToggle) gyroToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseGyroEnabled)));
+  const spkToggle = document.getElementById('set-ds-speaker-toggle');
+  if (spkToggle) spkToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseSpeakerEnabled)));
 }
 
 /* ====== 编队持久化状态 ====== */
@@ -858,6 +1023,9 @@ function setView(route, push = true, unitSlug = '') {
   } else {
     armoryStage.setRouteActive(false);
   }
+  if (target === '/settings') {
+    renderGamepadDiagnostics();
+  }
 }
 
 /* ====== 事件绑定与 LIFO ESC 栈 ====== */
@@ -1017,21 +1185,109 @@ document.getElementById('set-test-sfx')?.addEventListener('click', () => {
 });
 
 document.getElementById('set-reset-prefs')?.addEventListener('click', () => {
-  prefs = saveUiPrefs({
-    uiSize: 'lg',
-    aspect: '16:9',
-    bloomEnabled: true,
-    dofMode: 'soft',
-    sfxEnabled: true,
-    volume: 0.35,
-    vehicleAudioEnabled: true,
-    vehicleAudioVolume: 0.45,
-  });
+  prefs = saveUiPrefs({ ...DEFAULT_UI_PREFS });
   sizeCtrl.setSize('lg', { silent: true, isAuto: false });
   syncPrefBadges();
   playUiSfx('confirm', { resume: true });
-  toastCtrl.push('系统设置已恢复默认', '16:9 · 标准大号 (lg) · UI 35% · 载具引擎 45%', 'ground');
+  toastCtrl.push('系统与手柄设置已恢复默认', '16:9 · 标准大号 (lg) · 自动键标 · 扳机 80% / 震动 70%', 'ground');
 });
+
+/* ====== SCAV-21：手柄与 DualSense 偏好事件绑定及五态诊断联动 ====== */
+document.getElementById('set-input-prompt-select')?.addEventListener('ui-select-change', e => {
+  const val = ['auto', 'kbm', 'ps5', 'xbox'].includes(e.detail.value) ? e.detail.value : 'auto';
+  prefs = saveUiPrefs({ inputPromptMode: val });
+  syncPrefBadges();
+  playUiSfx('toggle', { resume: true });
+  toastCtrl.push(`按键提示模式已设为：${e.detail.label || val}`, '大厅、武器库与 9km 战场已即时同步', 'select');
+});
+
+document.getElementById('set-ps-swap-toggle')?.addEventListener('click', e => {
+  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
+  prefs = saveUiPrefs({ psConfirmSwap: next });
+  syncPrefBadges();
+  playUiSfx('toggle', { resume: true });
+  toastCtrl.push(
+    next ? '已开启 PS5 确认/取消互换（○ 确认 / × 取消）' : '已恢复默认键位（× 确认 / ○ 取消）',
+    'R2 右下 2×2 物理固定四键保持不变',
+    'select',
+  );
+});
+
+document.getElementById('set-ds-trigger-range')?.addEventListener('input', e => {
+  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
+  prefs = saveUiPrefs({ dualsenseTriggerIntensity: v });
+  syncPrefBadges();
+});
+
+document.getElementById('set-ds-haptic-range')?.addEventListener('input', e => {
+  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
+  prefs = saveUiPrefs({ dualsenseHapticIntensity: v });
+  syncPrefBadges();
+});
+
+document.getElementById('set-ds-gyro-toggle')?.addEventListener('click', e => {
+  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
+  prefs = saveUiPrefs({ dualsenseGyroEnabled: next });
+  syncPrefBadges();
+  playUiSfx('toggle', { resume: true });
+  toastCtrl.push(`陀螺仪微调辅助已${next ? '开启' : '关闭'}`, next ? '仅作用于武器库微视差与空袭瞄准微调' : '已关闭所有陀螺仪微偏输入', next ? 'ground' : 'warn');
+});
+
+document.getElementById('set-ds-speaker-toggle')?.addEventListener('click', e => {
+  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
+  prefs = saveUiPrefs({ dualsenseSpeakerEnabled: next });
+  syncPrefBadges();
+  playUiSfx('toggle', { resume: true });
+  toastCtrl.push('已更新远期扬声器偏好占位', 'Tier 3 音频外放（SCAV-24）当前尚未启用', 'select');
+});
+
+document.getElementById('set-ds-auth')?.addEventListener('click', async () => {
+  try {
+    await dualsenseDriver.requestConnect();
+    const st = dualsenseDriver.getState();
+    renderGamepadDiagnostics();
+    if (st?.connected) {
+      playUiSfx('confirm', { resume: true });
+      toastCtrl.push('DualSense WebHID 授权成功', `传输：${st.transport === 'bluetooth' ? '蓝牙 0x31' : 'USB 0x02'}`, 'ground');
+    } else {
+      toastCtrl.push('未完成 DualSense 授权', st?.lastError || '已取消授权弹窗或未选中设备', 'warn');
+    }
+  } catch (err) {
+    renderGamepadDiagnostics();
+    toastCtrl.push('未完成 DualSense 授权', String(err?.message || err || ''), 'warn');
+  }
+});
+
+document.getElementById('set-ds-reconnect')?.addEventListener('click', async () => {
+  const ok = await dualsenseDriver.tryReconnect();
+  renderGamepadDiagnostics();
+  if (ok) {
+    playUiSfx('confirm', { resume: true });
+    toastCtrl.push('已重连已授权 DualSense 手柄', '', 'ground');
+  } else {
+    toastCtrl.push('未找到已授权在线手柄', '请先插线/配对并点击「授权 DualSense (WebHID)」', 'warn');
+  }
+});
+
+document.getElementById('set-ds-zero')?.addEventListener('click', async () => {
+  if (!dualsenseDriver.isConnected()) {
+    toastCtrl.push('清零未发送', '当前无 WebHID 连接', 'warn');
+    return;
+  }
+  await dualsenseDriver.clearAllEffects({ immediate: true });
+  renderGamepadDiagnostics();
+  toastCtrl.push('已发送清零复位指令', 'L2/R2 阻力、震动与灯条已归零', 'ground');
+});
+
+dualsenseDriver?.onStateChange?.(() => renderGamepadDiagnostics());
+dualsenseDriver?.onInput?.(() => {
+  if (currentView === '/settings') renderGamepadDiagnostics();
+});
+window.addEventListener('gamepadconnected', () => renderGamepadDiagnostics());
+window.addEventListener('gamepaddisconnected', () => renderGamepadDiagnostics());
+setInterval(() => {
+  if (currentView === '/settings') renderGamepadDiagnostics();
+}, 600);
 
 escStack.register('sub-view-to-lobby', () => currentView !== '/', () => {
   playUiSfx('back', { resume: true });
@@ -1078,6 +1334,8 @@ if (devToggleBtn && devGridEl) {
 /* ====== 初始化加载底层简报与 129 车清单 ====== */
 async function boot() {
   syncPrefBadges();
+  dualsenseDriver?.tryReconnect?.().catch(() => {}).finally(() => renderGamepadDiagnostics());
+  renderGamepadDiagnostics();
   const healthBadge = document.getElementById('app-health-badge');
   const shaBadge = document.getElementById('brief-sha-badge');
   try {
@@ -1130,4 +1388,8 @@ window.__SCV_APP__ = Object.freeze({
   resetArmoryCamera: () => armoryStage.resetCamera(),
   getPrefs: () => ({ ...prefs }),
   getUiSizeLabel: () => UI_SIZE_LABELS[sizeCtrl.getSize()] || sizeCtrl.getSize(),
+  getGamepadDiagnostics: () => ({ ...lastDiagSnapshot }),
+  refreshGamepadDiagnostics: () => renderGamepadDiagnostics(),
+  getDualSenseDriver: () => dualsenseDriver,
+  getInputModeState: () => ({ ...inputModeCtrl.getState() }),
 });

@@ -667,6 +667,9 @@
   max-width: 780px;
   width: 100%;
   margin: 12px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .settings-pod {
@@ -674,6 +677,108 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.ds-diag-card {
+  padding: 14px 16px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid var(--ui-line-base);
+  background: var(--ui-bg-slot);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ds-diag-card[data-diag-state="tier2_usb"],
+.ds-diag-card[data-diag-state="tier2_bt"] {
+  border-color: var(--ui-state-safe);
+  background: rgba(60, 214, 159, 0.06);
+}
+
+.ds-diag-card[data-diag-state="steam_conflict"] {
+  border-color: var(--ui-state-warn);
+  background: rgba(255, 184, 0, 0.08);
+}
+
+.ds-diag-card[data-diag-state="tier1_pending_hid"] {
+  border-color: var(--ui-line-accent);
+  background: rgba(240, 211, 114, 0.06);
+}
+
+.ds-diag-head strong {
+  display: block;
+  font-size: var(--ui-fs-md);
+  color: var(--ui-text-primary);
+}
+
+.ds-diag-head p {
+  margin: 4px 0 0;
+}
+
+.ds-diag-kv-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ds-diag-kv {
+  padding: 7px 9px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(9, 11, 17, 0.65);
+  border: 1px solid var(--ui-line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-diag-kv span {
+  font-size: var(--ui-fs-2xs);
+  color: var(--ui-text-muted);
+}
+
+.ds-diag-kv b {
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-steam-guide {
+  padding: 10px 12px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid rgba(255, 184, 0, 0.45);
+  background: rgba(255, 184, 0, 0.08);
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
+}
+
+.ds-steam-guide strong {
+  color: var(--ui-state-warn);
+  display: block;
+  margin-bottom: 5px;
+}
+
+.ds-steam-guide ol {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ds-diag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .ds-diag-kv-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .settings-rows {
