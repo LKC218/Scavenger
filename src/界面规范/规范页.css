@@ -1236,3 +1236,83 @@ body {
   background: var(--ui-state-select);
   border-radius: 2px;
 }
+
+/* 8.6 双套手柄键标与共享 DOM 二维焦点导航演练区 */
+.v22-gp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.9fr);
+  gap: 14px;
+}
+
+@media (max-width: 1080px) {
+  .v22-gp-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.v22-gp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(10, 11, 16, 0.72);
+}
+
+.v22-gp-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-primary);
+}
+
+.v22-gp-dual-track {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.v22-gp-track-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.v22-gp-glyph-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.v22-gp-glyph-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-subtle);
+  background: var(--ui-bg-slot);
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+}
+
+.v22-focus-sandbox {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: var(--ui-r-control);
+  border: 1px dashed var(--ui-line-base);
+  background: rgba(14, 16, 24, 0.88);
+}

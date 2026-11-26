@@ -179,13 +179,18 @@ def check_ui_spec_sync(errors, nav_text):
         for brand_ref in ("BRAND_IDENTITY", "createBrandLogoSvg", "createBrandLockup", "drawBrandLogoCanvas"):
             if brand_ref not in spec_combined:
                 errors.append(f"活体规范台缺少品牌标识程序化体系同步引用（防滞后门禁）：{brand_ref}")
-        for ctrl_api in ("syncCmdPagerIndicator", "runCmdPageTransition", "renderTacticalWheel", "resolveWheelSectorFromVector", "clampWheelVisualCenter", "renderVehicleDetailCard", "renderVehicleHoverCard", "attachDeckHoverCardController"):
+        for ctrl_api in ("syncCmdPagerIndicator", "runCmdPageTransition", "renderTacticalWheel", "resolveWheelSectorFromVector", "clampWheelVisualCenter", "renderVehicleDetailCard", "renderVehicleHoverCard", "attachDeckHoverCardController", "createInputModeController", "applyInputKeycaps", "createFocusNavigator"):
             if ctrl_api not in ctrl_text:
                 errors.append(f"src/界面规范/交互控件.mjs 缺少翻页/轮盘交互工具导出：{ctrl_api}")
             if ctrl_api not in js_text:
                 errors.append(f"活体规范台脚本缺少翻页/轮盘交互工具调用（防滞后门禁）：{ctrl_api}")
             if doc_text and ctrl_api not in doc_text:
                 errors.append(f"docs/全局UI-UX规范.md 缺少翻页/轮盘交互工具登记：{ctrl_api}")
+        for gp_ref in ("GAMEPAD_GLYPHS", "resolveGamepadGlyphKey", "createGamepadGlyphSvg", "buildGamepadGlyphMarkup", "resolveInputPromptLabel"):
+            if gp_ref not in spec_combined:
+                errors.append(f"活体规范台缺少双套手柄矢量键标同步引用（防滞后门禁）：{gp_ref}")
+            if doc_text and gp_ref not in doc_text:
+                errors.append(f"docs/全局UI-UX规范.md 缺少手柄键标导出登记：{gp_ref}")
         for wep_ref in ("WEAPON_ICONS", "createWeaponIconSvg", "resolveWeaponIconKind"):
             if wep_ref not in spec_combined:
                 errors.append(f"活体规范台缺少 4 大通用武器图标同步引用（防滞后门禁）：{wep_ref}")
@@ -194,14 +199,11 @@ def check_ui_spec_sync(errors, nav_text):
                 errors.append(f"活体规范台脚本缺少 V2.2 标绘原语同源演练（防滞后门禁）：{prim_fn}")
             if doc_text and prim_fn not in doc_text:
                 errors.append(f"docs/全局UI-UX规范.md 缺少 V2.2 标绘原语登记：{prim_fn}")
-        if "vehicleAudioEnabled" not in spec_combined:
-            errors.append("活体规范台缺少独立载具空间引擎音偏好演示（防滞后门禁）：vehicleAudioEnabled")
-        if doc_text and "vehicleAudioEnabled" not in doc_text:
-            errors.append("docs/全局UI-UX规范.md 缺少 vehicleAudioEnabled 偏好键登记")
-        if "dofMode" not in spec_combined:
-            errors.append("活体规范台缺少微缩移轴景深偏好演示（防滞后门禁）：dofMode")
-        if doc_text and "dofMode" not in doc_text:
-            errors.append("docs/全局UI-UX规范.md 缺少 dofMode 偏好键登记")
+        for pref_key in ("vehicleAudioEnabled", "dofMode", "inputPromptMode", "psConfirmSwap", "dualsenseTriggerIntensity", "dualsenseHapticIntensity", "dualsenseGyroEnabled", "dualsenseSpeakerEnabled"):
+            if pref_key not in spec_combined:
+                errors.append(f"活体规范台缺少偏好键演示（防滞后门禁）：{pref_key}")
+            if doc_text and pref_key not in doc_text:
+                errors.append(f"docs/全局UI-UX规范.md 缺少偏好键登记：{pref_key}")
     for p in (spec_html, spec_css, spec_js, ctrl_js):
         if not p.is_file():
             continue

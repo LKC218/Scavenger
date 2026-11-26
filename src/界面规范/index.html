@@ -774,6 +774,103 @@
             </div>
           </div>
         </div>
+
+        <!-- 8.6 PS5/Xbox 双套矢量键标、5 类键帽原语 680p 容积检视与共享 DOM 二维焦点导航器（SCAV-18） -->
+        <div class="v22-combat-card" id="v22-gamepad-spec-card" style="grid-column:1 / -1">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">GAMEPAD_GLYPHS + createInputModeController + applyInputKeycaps + createFocusNavigator</span>
+              <h3>PS5 / Xbox 双套矢量键标（语义/物理双轨）、5 类键帽无裁切切换与共享 DOM 二维焦点导航</h3>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <div class="ui-seg" id="v22-gp-mode-seg" role="group" aria-label="输入键标模态切换">
+                <button type="button" class="active" data-gp-mode="kbm">键鼠 KBM</button>
+                <button type="button" data-gp-mode="ps5">PS5 DualSense</button>
+                <button type="button" data-gp-mode="xbox">Xbox / 通用</button>
+              </div>
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ui-text-secondary)">
+                <span>日亚 ×/○ 互换 (<code>psConfirmSwap</code>)</span>
+                <button type="button" class="ui-toggle" id="v22-gp-swap-toggle" role="switch" aria-checked="false" aria-label="切换 PS5 确认取消互换"></button>
+              </label>
+            </div>
+          </div>
+
+          <div class="v22-gp-layout">
+            <!-- 左：语义 vs 物理双轨对照 + 5 类键帽原语 680p compact 容积校验 -->
+            <div class="v22-gp-panel" data-ui-size="compact" id="v22-gp-compact-box">
+              <div class="v22-gp-subhead">
+                <strong>5 类键帽原语与 680p 紧凑态无裁切校验</strong>
+                <span class="ui-badge" id="v22-gp-mode-badge" data-tone="select">mode=kbm</span>
+              </div>
+              <div class="v22-gp-dual-track">
+                <div class="v22-gp-track-row">
+                  <span class="ui-eyebrow">语义键标（随 psConfirmSwap 翻转）</span>
+                  <div class="hud-row">
+                    <span class="ui-prompt-btn"><span class="ui-outlined-text">确认/选区</span><span class="ui-keycap ui-keycap--circle" id="v22-cap-confirm" data-gp-key="confirm" data-kbm-key="左键">左键</span></span>
+                    <span class="ui-prompt-btn"><span class="ui-outlined-text">取消/退栈</span><span class="ui-keycap ui-keycap--circle" id="v22-cap-cancel" data-gp-key="cancel" data-kbm-key="ESC">ESC</span></span>
+                  </div>
+                </div>
+                <div class="v22-gp-track-row">
+                  <span class="ui-eyebrow">物理键标（R2 2×2 武器直出层永不翻转）</span>
+                  <div class="hud-row">
+                    <span class="c-kbd" id="v22-cap-r2n" data-gp-key="r2_north" data-kbm-key="Q">Q</span>
+                    <span class="c-kbd" id="v22-cap-r2e" data-gp-key="r2_east" data-kbm-key="W">W</span>
+                    <span class="c-kbd" id="v22-cap-r2w" data-gp-key="r2_west" data-kbm-key="E">E</span>
+                    <span class="c-kbd" id="v22-cap-r2s" data-gp-key="r2_south" data-kbm-key="R">R</span>
+                  </div>
+                </div>
+                <div class="v22-gp-track-row">
+                  <span class="ui-eyebrow">复合键帽与 5 类原语（.ui-keycap / .c-kbd / .ui-kbd / .scv-detail-kbd / 轮盘文案）</span>
+                  <div class="hud-row">
+                    <span class="ui-keycap ui-keycap--circle" id="v22-cap-wheel" data-gp-key="l1_r1" data-kbm-key="Space">Space</span>
+                    <kbd class="ui-kbd" id="v22-cap-form" data-gp-key="sq_ls" data-kbm-key="右键拖">右键拖</kbd>
+                    <kbd class="scv-detail-kbd ui-kbd" id="v22-cap-detail" data-gp-key="touchpad" data-kbm-key="I">I</kbd>
+                    <kbd class="scv-mm-key-gold ui-kbd" id="v22-cap-zoom" data-gp-key="dpad_ud" data-kbm-key="滚轮">滚轮</kbd>
+                    <kbd class="scv-drail-kbd ui-kbd" id="v22-cap-deploy" data-gp-key="create" data-kbm-key="B">B</kbd>
+                    <span class="ui-badge" id="v22-gp-hint-text" data-tone="ground" data-kbm-text="松开 Space 执行 · ESC 取消" data-gp-text="松开 {wheel} 执行 · {cancel} 取消">松开 Space 执行 · ESC 取消</span>
+                  </div>
+                </div>
+              </div>
+              <div class="v22-gp-glyph-gallery" id="v22-gp-glyph-gallery" aria-label="PS5 与 Xbox 双套矢量键标全集"></div>
+            </div>
+
+            <!-- 右：跨页共享 DOM 二维焦点导航器演练沙盒（零 UI 提示音） -->
+            <div class="v22-gp-panel">
+              <div class="v22-gp-subhead">
+                <strong>跨页共享 DOM 二维焦点导航器（零提示音）</strong>
+                <div class="hud-row" id="v22-focus-pad">
+                  <button type="button" class="ui-btn ui-btn--sm" data-fdir="up">↑</button>
+                  <button type="button" class="ui-btn ui-btn--sm" data-fdir="down">↓</button>
+                  <button type="button" class="ui-btn ui-btn--sm" data-fdir="left">←</button>
+                  <button type="button" class="ui-btn ui-btn--sm" data-fdir="right">→</button>
+                  <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" data-faction="confirm">确认</button>
+                  <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" data-faction="cancel">取消</button>
+                </div>
+              </div>
+              <div class="v22-focus-sandbox" id="v22-focus-sandbox">
+                <button type="button" class="ui-btn ui-btn--sm" id="v22-fn-a" data-gp-default-focus="true">焦点单元 A</button>
+                <button type="button" class="ui-btn ui-btn--sm" id="v22-fn-b">焦点单元 B</button>
+                <button type="button" class="ui-toggle" id="v22-fn-toggle" role="switch" aria-checked="true" aria-label="演示开关"></button>
+                <label class="ui-field-row" style="margin:0;grid-column:1 / -1">
+                  <span>滑块步进测试 (<span class="ui-mono" id="v22-fn-range-val">80%</span>)</span>
+                  <input type="range" class="ui-range" id="v22-fn-range" min="0" max="100" step="10" value="80">
+                </label>
+                <div class="ui-select" id="v22-fn-select" data-value="auto" style="grid-column:1 / -1;max-width:none">
+                  <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="焦点导航测试下拉">
+                    <span class="ui-select-val"><span class="ui-select-txt">自动识别键标 (auto)</span></span>
+                    <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                  </button>
+                  <div class="ui-select-menu" role="listbox" hidden>
+                    <button type="button" class="ui-select-option" role="option" data-val="auto" aria-selected="true"><span class="ui-select-option-title">自动识别键标 (auto)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                    <button type="button" class="ui-select-option" role="option" data-val="ps5" aria-selected="false"><span class="ui-select-option-title">锁定 PS5 DualSense (ps5)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                    <button type="button" class="ui-select-option" role="option" data-val="xbox" aria-selected="false"><span class="ui-select-option-title">锁定 Xbox 通用 (xbox)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  </div>
+                </div>
+              </div>
+              <p class="spec-section-desc" id="v22-fn-status">点击方向/确认/取消按钮演练二维空间焦点移动、滑块左右调节与定制 `.ui-select` 展开选择（全程零提示音）。</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>

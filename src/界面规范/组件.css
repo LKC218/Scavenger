@@ -268,6 +268,64 @@
   background: var(--ui-state-select);
 }
 
+/* 手柄矢量键标内联对齐 + 680p 紧凑态复合键帽自动胶囊化防裁切（零 transform:scale） */
+.ui-gp-glyph {
+  display: inline-block;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+
+body[data-input-mode="gamepad"] .ui-keycap,
+.ui-keycap.is-gp-glyph-cap {
+  width: auto;
+  min-width: var(--ui-sz-keycap, 22px);
+  padding: 0 6px;
+  border-radius: var(--ui-r-pill);
+  gap: 2px;
+}
+
+body[data-input-mode="gamepad"] .ui-keycap--circle,
+.ui-keycap--circle.is-gp-glyph-cap,
+[data-ui-size] .ui-keycap--circle.is-gp-glyph-cap {
+  width: auto;
+  min-width: var(--ui-sz-keycap, 22px);
+  padding: 0 5px;
+  border-radius: var(--ui-r-pill);
+}
+
+.ui-keycap.is-gp-wide,
+.ui-kbd.is-gp-wide,
+.c-kbd.is-gp-wide {
+  min-width: max-content;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.ui-kbd.is-gp-glyph-cap,
+.c-kbd.is-gp-glyph-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 4px;
+}
+
+[data-ui-size="compact"] .ui-keycap.is-gp-glyph-cap,
+[data-ui-size="compact"] .ui-kbd.is-gp-glyph-cap,
+[data-ui-size="compact"] .c-kbd.is-gp-glyph-cap {
+  width: auto;
+  min-width: 20px;
+  padding: 0 5px;
+}
+
+/* 共享 DOM 二维焦点导航器高亮环（香槟金清晰轮廓，严禁使用 transform: scale） */
+.is-gp-focus {
+  outline: 2px solid var(--ui-state-select) !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--ui-state-select-fill), 0 0 14px rgba(240, 211, 114, 0.28) !important;
+}
+
 /* ==========================================================================
    3. 分段器、斜切 Tab、纯白扫光列表、控制胶囊、键帽与语义徽章
    ========================================================================== */

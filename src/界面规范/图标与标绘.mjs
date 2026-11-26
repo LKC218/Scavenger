@@ -1767,3 +1767,163 @@ export function drawAirTurnArc(ctx, planePos, orbitCenter, orbitRadius, projectF
   ctx.restore();
   return true;
 }
+
+/* ==========================================================================
+   V2.2 手柄双套矢量键标族（PS5 DualSense & Xbox/通用 · 语义/物理双轨单源）
+   ========================================================================== */
+export const GAMEPAD_GLYPH_KEYS = Object.freeze([
+  'face_north', 'face_east', 'face_west', 'face_south',
+  'l1', 'r1', 'l2', 'r2',
+  'ls', 'rs', 'l3', 'r3',
+  'dpad', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right', 'dpad_lr', 'dpad_ud',
+  'create', 'options', 'touchpad',
+  'l1_r1', 'r2_north', 'r2_east', 'r2_west', 'r2_south', 'sq_ls',
+]);
+
+/** PS5 DualSense 与 Xbox/通用双套矢量键标单源（严禁业务页私写 SVG 或重复映射）。 */
+export const GAMEPAD_GLYPHS = Object.freeze({
+  ps5: Object.freeze({
+    face_north: Object.freeze({ label: '△', shape: 'circle', kind: 'symbol', paths: ['M12 5.8 L18.2 16.8 H5.8 Z'] }),
+    face_east:  Object.freeze({ label: '○', shape: 'circle', kind: 'symbol', paths: ['M12 6.2 A5.8 5.8 0 1 0 12 17.8 A5.8 5.8 0 1 0 12 6.2 Z'] }),
+    face_west:  Object.freeze({ label: '□', shape: 'circle', kind: 'symbol', paths: ['M6.8 6.8 H17.2 V17.2 H6.8 Z'] }),
+    face_south: Object.freeze({ label: '×', shape: 'circle', kind: 'symbol', paths: ['M7.2 7.2 L16.8 16.8', 'M16.8 7.2 L7.2 16.8'] }),
+    l1:         Object.freeze({ label: 'L1', shape: 'bumper', kind: 'text', text: 'L1' }),
+    r1:         Object.freeze({ label: 'R1', shape: 'bumper', kind: 'text', text: 'R1' }),
+    l2:         Object.freeze({ label: 'L2', shape: 'trigger', kind: 'text', text: 'L2' }),
+    r2:         Object.freeze({ label: 'R2', shape: 'trigger', kind: 'text', text: 'R2' }),
+    ls:         Object.freeze({ label: 'LS', shape: 'stick', kind: 'text', text: 'LS' }),
+    rs:         Object.freeze({ label: 'RS', shape: 'stick', kind: 'text', text: 'RS' }),
+    l3:         Object.freeze({ label: 'L3', shape: 'stick', kind: 'text', text: 'L3' }),
+    r3:         Object.freeze({ label: 'R3', shape: 'stick', kind: 'text', text: 'R3' }),
+    dpad:       Object.freeze({ label: '十字键', shape: 'pill', kind: 'dpad', dir: 'all' }),
+    dpad_up:    Object.freeze({ label: '↑', shape: 'circle', kind: 'dpad', dir: 'up' }),
+    dpad_down:  Object.freeze({ label: '↓', shape: 'circle', kind: 'dpad', dir: 'down' }),
+    dpad_left:  Object.freeze({ label: '←', shape: 'circle', kind: 'dpad', dir: 'left' }),
+    dpad_right: Object.freeze({ label: '→', shape: 'circle', kind: 'dpad', dir: 'right' }),
+    dpad_lr:    Object.freeze({ label: '◀▶', shape: 'pill', kind: 'text', text: '◀▶' }),
+    dpad_ud:    Object.freeze({ label: '▲▼', shape: 'pill', kind: 'text', text: '▲▼' }),
+    create:     Object.freeze({ label: 'Create', shape: 'pill', kind: 'text', text: 'CRT' }),
+    options:    Object.freeze({ label: 'Options', shape: 'pill', kind: 'text', text: 'OPT' }),
+    touchpad:   Object.freeze({ label: '触控板', shape: 'pill', kind: 'text', text: 'PAD' }),
+    l1_r1:      Object.freeze({ label: 'L1+R1', shape: 'wide', kind: 'text', text: 'L1+R1' }),
+    r2_north:   Object.freeze({ label: 'R2+△', shape: 'wide', kind: 'text', text: 'R2+△' }),
+    r2_east:    Object.freeze({ label: 'R2+○', shape: 'wide', kind: 'text', text: 'R2+○' }),
+    r2_west:    Object.freeze({ label: 'R2+□', shape: 'wide', kind: 'text', text: 'R2+□' }),
+    r2_south:   Object.freeze({ label: 'R2+×', shape: 'wide', kind: 'text', text: 'R2+×' }),
+    sq_ls:      Object.freeze({ label: '□+LS', shape: 'wide', kind: 'text', text: '□+LS' }),
+  }),
+  xbox: Object.freeze({
+    face_north: Object.freeze({ label: 'Y', shape: 'circle', kind: 'text', text: 'Y' }),
+    face_east:  Object.freeze({ label: 'B', shape: 'circle', kind: 'text', text: 'B' }),
+    face_west:  Object.freeze({ label: 'X', shape: 'circle', kind: 'text', text: 'X' }),
+    face_south: Object.freeze({ label: 'A', shape: 'circle', kind: 'text', text: 'A' }),
+    l1:         Object.freeze({ label: 'LB', shape: 'bumper', kind: 'text', text: 'LB' }),
+    r1:         Object.freeze({ label: 'RB', shape: 'bumper', kind: 'text', text: 'RB' }),
+    l2:         Object.freeze({ label: 'LT', shape: 'trigger', kind: 'text', text: 'LT' }),
+    r2:         Object.freeze({ label: 'RT', shape: 'trigger', kind: 'text', text: 'RT' }),
+    ls:         Object.freeze({ label: 'LS', shape: 'stick', kind: 'text', text: 'LS' }),
+    rs:         Object.freeze({ label: 'RS', shape: 'stick', kind: 'text', text: 'RS' }),
+    l3:         Object.freeze({ label: 'L3', shape: 'stick', kind: 'text', text: 'L3' }),
+    r3:         Object.freeze({ label: 'R3', shape: 'stick', kind: 'text', text: 'R3' }),
+    dpad:       Object.freeze({ label: 'D-Pad', shape: 'pill', kind: 'dpad', dir: 'all' }),
+    dpad_up:    Object.freeze({ label: '↑', shape: 'circle', kind: 'dpad', dir: 'up' }),
+    dpad_down:  Object.freeze({ label: '↓', shape: 'circle', kind: 'dpad', dir: 'down' }),
+    dpad_left:  Object.freeze({ label: '←', shape: 'circle', kind: 'dpad', dir: 'left' }),
+    dpad_right: Object.freeze({ label: '→', shape: 'circle', kind: 'dpad', dir: 'right' }),
+    dpad_lr:    Object.freeze({ label: '◀▶', shape: 'pill', kind: 'text', text: '◀▶' }),
+    dpad_ud:    Object.freeze({ label: '▲▼', shape: 'pill', kind: 'text', text: '▲▼' }),
+    create:     Object.freeze({ label: 'View', shape: 'pill', kind: 'text', text: 'VIEW' }),
+    options:    Object.freeze({ label: 'Menu', shape: 'pill', kind: 'text', text: 'MENU' }),
+    touchpad:   Object.freeze({ label: 'Map', shape: 'pill', kind: 'text', text: 'MAP' }),
+    l1_r1:      Object.freeze({ label: 'LB+RB', shape: 'wide', kind: 'text', text: 'LB+RB' }),
+    r2_north:   Object.freeze({ label: 'RT+Y', shape: 'wide', kind: 'text', text: 'RT+Y' }),
+    r2_east:    Object.freeze({ label: 'RT+B', shape: 'wide', kind: 'text', text: 'RT+B' }),
+    r2_west:    Object.freeze({ label: 'RT+X', shape: 'wide', kind: 'text', text: 'RT+X' }),
+    r2_south:   Object.freeze({ label: 'RT+A', shape: 'wide', kind: 'text', text: 'RT+A' }),
+    sq_ls:      Object.freeze({ label: 'X+LS', shape: 'wide', kind: 'text', text: 'X+LS' }),
+  }),
+});
+
+/**
+ * 语义/物理双轨键标解析：
+ * - 语义键标 confirm / cancel：仅在 PS5 样式下受 psConfirmSwap 日亚互换开关控制；
+ * - 物理键标 face_north / face_east / face_west / face_south 与 r2_*：永不随互换开关翻转。
+ */
+export function resolveGamepadGlyphKey(token, { style = 'ps5', psConfirmSwap = false } = {}) {
+  const raw = String(token || '').trim().toLowerCase();
+  const safeStyle = style === 'xbox' ? 'xbox' : 'ps5';
+  if (raw === 'confirm') {
+    return (safeStyle === 'ps5' && psConfirmSwap) ? 'face_east' : 'face_south';
+  }
+  if (raw === 'cancel') {
+    return (safeStyle === 'ps5' && psConfirmSwap) ? 'face_south' : 'face_east';
+  }
+  return GAMEPAD_GLYPHS[safeStyle][raw] ? raw : 'face_south';
+}
+
+function getGamepadGlyphSpec(token, { style = 'ps5', psConfirmSwap = false } = {}) {
+  const safeStyle = style === 'xbox' ? 'xbox' : 'ps5';
+  const resolvedKey = resolveGamepadGlyphKey(token, { style: safeStyle, psConfirmSwap });
+  const spec = GAMEPAD_GLYPHS[safeStyle][resolvedKey] || GAMEPAD_GLYPHS[safeStyle].face_south;
+  return { style: safeStyle, resolvedKey, spec };
+}
+
+/** 输出内联矢量键标 SVG 字符串（兼容 HTML 键帽与原生高清渲染）。 */
+export function buildGamepadGlyphMarkup(token, { style = 'ps5', psConfirmSwap = false, size = 15, className = '' } = {}) {
+  const { style: safeStyle, resolvedKey, spec } = getGamepadGlyphSpec(token, { style, psConfirmSwap });
+  const isWide = spec.shape === 'wide';
+  const isPill = spec.shape === 'pill' || spec.shape === 'bumper' || spec.shape === 'trigger';
+  const vbW = isWide ? 46 : (isPill ? 32 : 24);
+  const vbH = 24;
+  const hPx = Math.max(12, Number(size) || 15);
+  const wPx = Math.round((hPx * vbW) / vbH);
+  const cls = ['ui-gp-glyph', `is-style-${safeStyle}`, `is-shape-${spec.shape}`, className].filter(Boolean).join(' ');
+
+  let frame = '';
+  if (spec.shape === 'circle' || spec.shape === 'stick') {
+    frame = `<circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="${spec.shape === 'stick' ? '2.1' : '1.75'}"/>`;
+  } else if (spec.shape === 'bumper') {
+    frame = '<path d="M4 17.5 V10.5 Q4 5.5 10 5.5 H22 Q28 5.5 28 10.5 V17.5 Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>';
+  } else if (spec.shape === 'trigger') {
+    frame = '<path d="M5 6.5 H27 L25.5 16.5 Q24.8 19.5 20.5 19.5 H11.5 Q7.2 19.5 6.5 16.5 Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>';
+  } else {
+    frame = `<rect x="1.5" y="3.5" width="${vbW - 3}" height="17" rx="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/>`;
+  }
+
+  let inner = '';
+  if (spec.kind === 'symbol' && Array.isArray(spec.paths)) {
+    inner = spec.paths.map(d => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+  } else if (spec.kind === 'dpad') {
+    const dir = spec.dir;
+    const base = '<path d="M9.6 4.5 H14.4 V9.6 H19.5 V14.4 H14.4 V19.5 H9.6 V14.4 H4.5 V9.6 H9.6 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>';
+    let hl = '';
+    if (dir === 'up') hl = '<rect x="10.2" y="5.1" width="3.6" height="4.5" fill="currentColor"/>';
+    else if (dir === 'down') hl = '<rect x="10.2" y="14.4" width="3.6" height="4.5" fill="currentColor"/>';
+    else if (dir === 'left') hl = '<rect x="5.1" y="10.2" width="4.5" height="3.6" fill="currentColor"/>';
+    else if (dir === 'right') hl = '<rect x="14.4" y="10.2" width="4.5" height="3.6" fill="currentColor"/>';
+    frame = '';
+    inner = base + hl;
+  } else {
+    const txt = String(spec.text || spec.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const fs = isWide ? (txt.length >= 5 ? 9.5 : 10.5) : (txt.length >= 4 ? 8.8 : (txt.length >= 3 ? 9.8 : 11.4));
+    inner = `<text x="${(vbW * 0.5).toFixed(1)}" y="15.4" text-anchor="middle" fill="currentColor" font-size="${fs}" font-weight="900" font-family="var(--ui-font-mono)">${txt}</text>`;
+  }
+
+  return `<svg class="${cls}" data-gp-glyph="${resolvedKey}" data-gp-style="${safeStyle}" width="${wPx}" height="${hPx}" viewBox="0 0 ${vbW} ${vbH}" aria-hidden="true">${frame}${inner}</svg>`;
+}
+
+/** 生成手柄矢量键标 DOM SVG 节点。 */
+export function createGamepadGlyphSvg(token, options = {}) {
+  const wrap = document.createElement('span');
+  wrap.innerHTML = buildGamepadGlyphMarkup(token, options);
+  return wrap.firstElementChild;
+}
+
+/** 返回紧凑文本键标（供 SVG 轮盘角标、提示条与 aria-label 复用）。 */
+export function resolveInputPromptLabel(token, { mode = 'kbm', style = 'ps5', psConfirmSwap = false, kbmLabel = '' } = {}) {
+  if (mode !== 'gamepad') {
+    return String(kbmLabel || token || '');
+  }
+  const { spec } = getGamepadGlyphSpec(token, { style, psConfirmSwap });
+  return spec.label || spec.text || String(token || '');
+}

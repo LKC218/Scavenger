@@ -9,6 +9,8 @@ import {
   WEAPON_ICONS,
   resolveWeaponIconKind,
   readSemanticPalette,
+  buildGamepadGlyphMarkup,
+  resolveInputPromptLabel,
 } from './图标与标绘.mjs';
 
 export const UI_SIZE_LABELS = Object.freeze({
@@ -311,6 +313,7 @@ export function createUiSizeController(stageEl, options = {}) {
    ========================================================================== */
 export const UI_PREF_STORAGE_KEY = 'scavenger.ui.prefs.v2';
 const VALID_DOF_MODES = new Set(['off', 'soft', 'standard']);
+const VALID_INPUT_PROMPT_MODES = new Set(['auto', 'kbm', 'ps5', 'xbox']);
 export const DEFAULT_UI_PREFS = Object.freeze({
   uiSize: 'lg',
   aspect: '16:9',
@@ -320,18 +323,31 @@ export const DEFAULT_UI_PREFS = Object.freeze({
   volume: 0.35,
   vehicleAudioEnabled: true,
   vehicleAudioVolume: 0.45,
+  inputPromptMode: 'auto',
+  psConfirmSwap: false,
+  dualsenseTriggerIntensity: 0.85,
+  dualsenseHapticIntensity: 0.80,
+  dualsenseGyroEnabled: true,
+  dualsenseSpeakerEnabled: false,
 });
 
 function normalizeUiPrefs(raw = {}) {
+  const clampUnit = (v, fb) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : fb);
   return {
     uiSize: VALID_SIZES.has(raw.uiSize) ? raw.uiSize : DEFAULT_UI_PREFS.uiSize,
     aspect: raw.aspect === '21:9' ? '21:9' : '16:9',
     bloomEnabled: typeof raw.bloomEnabled === 'boolean' ? raw.bloomEnabled : DEFAULT_UI_PREFS.bloomEnabled,
     dofMode: VALID_DOF_MODES.has(raw.dofMode) ? raw.dofMode : DEFAULT_UI_PREFS.dofMode,
     sfxEnabled: typeof raw.sfxEnabled === 'boolean' ? raw.sfxEnabled : DEFAULT_UI_PREFS.sfxEnabled,
-    volume: Number.isFinite(Number(raw.volume)) ? Math.min(1, Math.max(0, Number(raw.volume))) : DEFAULT_UI_PREFS.volume,
+    volume: clampUnit(raw.volume, DEFAULT_UI_PREFS.volume),
     vehicleAudioEnabled: typeof raw.vehicleAudioEnabled === 'boolean' ? raw.vehicleAudioEnabled : DEFAULT_UI_PREFS.vehicleAudioEnabled,
-    vehicleAudioVolume: Number.isFinite(Number(raw.vehicleAudioVolume)) ? Math.min(1, Math.max(0, Number(raw.vehicleAudioVolume))) : DEFAULT_UI_PREFS.vehicleAudioVolume,
+    vehicleAudioVolume: clampUnit(raw.vehicleAudioVolume, DEFAULT_UI_PREFS.vehicleAudioVolume),
+    inputPromptMode: VALID_INPUT_PROMPT_MODES.has(raw.inputPromptMode) ? raw.inputPromptMode : DEFAULT_UI_PREFS.inputPromptMode,
+    psConfirmSwap: typeof raw.psConfirmSwap === 'boolean' ? raw.psConfirmSwap : DEFAULT_UI_PREFS.psConfirmSwap,
+    dualsenseTriggerIntensity: clampUnit(raw.dualsenseTriggerIntensity, DEFAULT_UI_PREFS.dualsenseTriggerIntensity),
+    dualsenseHapticIntensity: clampUnit(raw.dualsenseHapticIntensity, DEFAULT_UI_PREFS.dualsenseHapticIntensity),
+    dualsenseGyroEnabled: typeof raw.dualsenseGyroEnabled === 'boolean' ? raw.dualsenseGyroEnabled : DEFAULT_UI_PREFS.dualsenseGyroEnabled,
+    dualsenseSpeakerEnabled: typeof raw.dualsenseSpeakerEnabled === 'boolean' ? raw.dualsenseSpeakerEnabled : DEFAULT_UI_PREFS.dualsenseSpeakerEnabled,
   };
 }
 
@@ -351,6 +367,9 @@ export function saveUiPrefs(patch = {}) {
     localStorage.setItem(UI_PREF_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // 隐私模式或只读上下文静默忽略
+  }
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('scv-ui-prefs-change', { detail: next }));
   }
   return next;
 }
@@ -683,7 +702,12 @@ function resolveWheelToneColor(tone, pal) {
   return pal.textSecondary;
 }
 
-function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, pal) {
+function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, pal, inputCtx = {}) {
+  const isGp = inputCtx.inputMode === 'gamepad';
+  const style = inputCtx.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
+  const swap = Boolean(inputCtx.psConfirmSwap);
+  const wheelHoldLbl = isGp ? resolveInputPromptLabel('l1_r1', { mode: 'gamepad', style, psConfirmSwap: swap }) : 'Space';
+  const cancelLbl = isGp ? resolveInputPromptLabel('cancel', { mode: 'gamepad', style, psConfirmSwap: swap }) : 'ESC';
   const eyebrowBase = model?.eyebrow || '战术轮盘';
   const eyebrowColor = resolveWheelToneColor(model?.eyebrowTone || 'select', pal);
   if (hoveredIndex < 0 || hoveredIndex >= 8) {
@@ -692,12 +716,15 @@ function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, 
       eyebrow: eyebrowBase,
       eyebrowColor,
       title: isFlick ? '死区取消' : '战术轮盘',
-      sub: isFlick ? '松开取消 · 划向扇区' : '点击触发 · ESC',
+      sub: isFlick ? (isGp ? '松开取消 · 推 RS 甩选' : '松开取消 · 划向扇区') : `触发 · ${cancelLbl} 退出`,
       subColor: pal.textMuted,
       ringColor: 'rgba(255, 255, 255, 0.28)',
     };
   }
   const slot = slots[hoveredIndex];
+  const slotKeyDisp = isGp && slot?.gpKey
+    ? resolveInputPromptLabel(slot.gpKey, { mode: 'gamepad', style, psConfirmSwap: swap })
+    : (slot?.key || '-');
   if (!slot || slot.empty || slot.status === 'empty') {
     return {
       eyebrow: `${eyebrowBase} · ${TACTICAL_WHEEL_CONFIG.compassLabels[hoveredIndex]}`,
@@ -711,7 +738,7 @@ function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, 
   const commit = canCommitWheelSlot(slot);
   if (commit.status === 'disabled') {
     return {
-      eyebrow: `${slot.key || '-'} · 不可用`,
+      eyebrow: `${slotKeyDisp} · 不可用`,
       eyebrowColor: pal.danger,
       title: slot.label || '',
       sub: commit.reason,
@@ -721,7 +748,7 @@ function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, 
   }
   if (commit.status === 'cooling') {
     return {
-      eyebrow: `${slot.key || '-'} · 冷却中`,
+      eyebrow: `${slotKeyDisp} · 冷却中`,
       eyebrowColor: pal.warn,
       title: slot.label || '',
       sub: `${commit.reason} · 不可触发`,
@@ -731,19 +758,19 @@ function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, 
   }
   if (commit.status === 'active') {
     return {
-      eyebrow: `${slot.key || '-'} · 已激活`,
+      eyebrow: `${slotKeyDisp} · 已激活`,
       eyebrowColor: pal.safe,
       title: slot.label || '',
-      sub: slot.activeHint || (interactionMode === 'hold_flick' ? '松开 Space 切换' : '点击切换状态'),
+      sub: slot.activeHint || (interactionMode === 'hold_flick' ? `松开 ${wheelHoldLbl} 切换` : '触发切换状态'),
       subColor: pal.safe,
       ringColor: pal.select,
     };
   }
   return {
-    eyebrow: `${slot.key || '-'} · ${slot.modeTag || '指令'}`,
+    eyebrow: `${slotKeyDisp} · ${slot.modeTag || '指令'}`,
     eyebrowColor: pal.select,
     title: slot.label || '',
-    sub: slot.readyHint || (interactionMode === 'hold_flick' ? '松开 Space 执行' : '点击立即执行'),
+    sub: slot.readyHint || (interactionMode === 'hold_flick' ? `松开 ${wheelHoldLbl} 执行` : '立即执行'),
     subColor: pal.selectInner,
     ringColor: pal.select,
   };
@@ -767,7 +794,13 @@ export function renderTacticalWheel(containerEl, model = {}, options = {}) {
   containerEl.dataset.wheelHatchId = hatchId;
 
   const { innerRadius: rIn, outerRadius: rOut, gapDeg, sectorAngles } = TACTICAL_WHEEL_CONFIG;
-  const center = resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, pal);
+  const bodyDs = typeof document !== 'undefined' ? document.body?.dataset : null;
+  const inputCtx = {
+    inputMode: options.inputMode || bodyDs?.inputMode || 'kbm',
+    gamepadStyle: options.gamepadStyle || bodyDs?.gamepadStyle || 'ps5',
+    psConfirmSwap: options.psConfirmSwap ?? (bodyDs?.psConfirmSwap === '1'),
+  };
+  const center = resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, pal, inputCtx);
 
   let outerTicks = `<circle cx="0" cy="0" r="${rOut + 6}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
   for (let a = 0; a < 360; a += 15) {
@@ -884,15 +917,24 @@ export function renderTacticalWheel(containerEl, model = {}, options = {}) {
       isDanger ? 'is-danger' : '',
     ].filter(Boolean).join(' ');
 
-    const keyLabel = escapeXmlText(slot.key || '');
+    const resolvedSlotKey = inputCtx.inputMode === 'gamepad' && slot.gpKey
+      ? resolveInputPromptLabel(slot.gpKey, {
+          mode: 'gamepad',
+          style: inputCtx.gamepadStyle,
+          psConfirmSwap: inputCtx.psConfirmSwap,
+          kbmLabel: slot.key || '',
+        })
+      : (slot.key || '');
+    const keyLabel = escapeXmlText(resolvedSlotKey);
     const mainLabel = escapeXmlText(slot.label || '');
     const subLabel = escapeXmlText(subText);
     const hasSub = Boolean(subLabel);
     const iconY = hasSub ? my - 13 : my - 8;
     const labelY = hasSub ? my + 6 : my + 11;
     const subY = my + 18;
-    const kbdW = keyLabel.length >= 2 ? 19 : 14;
-    const kbdH = 13;
+    const rawKeyLen = String(resolvedSlotKey || '').length;
+    const kbdW = rawKeyLen >= 5 ? 36 : (rawKeyLen >= 4 ? 30 : (rawKeyLen >= 3 ? 25 : (rawKeyLen >= 2 ? 20 : 15)));
+    const kbdH = 14;
 
     return `
       <g class="${cls}" data-sector-index="${idx}" data-wheel-action="${escapeXmlText(slot.id || '')}" data-slot-state="${commit.status}" role="menuitem" aria-disabled="${isDis || isCool ? 'true' : 'false'}">
@@ -1406,6 +1448,423 @@ export function attachDeckHoverCardController({
       deckEl.removeEventListener('pointerover', onPointerOver);
       deckEl.removeEventListener('pointerout', onPointerOut);
       deckEl.removeEventListener('pointerdown', onPointerDown);
+    },
+  });
+}
+
+/* ==========================================================================
+   V2.2 全局输入模态切换（键鼠 / PS5 / Xbox · 5 类键帽原语自动无裁切同步）
+   ========================================================================== */
+const KEYCAP_PRIMITIVE_SELECTOR = [
+  '.ui-keycap[data-gp-key]',
+  '.c-kbd[data-gp-key]',
+  '.ui-kbd[data-gp-key]',
+  '.scv-detail-kbd[data-gp-key]',
+  '.scv-mm-key-gold[data-gp-key]',
+  '.scv-drail-kbd[data-gp-key]',
+  '[data-gp-key]',
+].join(',');
+
+/**
+ * 同步容器内全部携带 data-gp-key 的 5 类键帽原语（不触发任何 UI 提示音）。
+ * 支持语义键标（confirm/cancel 随 psConfirmSwap 翻转）与物理键标（face_* / r2_* 永不翻转）。
+ */
+export function applyInputKeycaps(container = typeof document !== 'undefined' ? document : null, state = null) {
+  if (!container || typeof container.querySelectorAll !== 'function') return 0;
+  const bodyDs = typeof document !== 'undefined' ? document.body?.dataset : null;
+  const mode = state?.mode || bodyDs?.inputMode || 'kbm';
+  const style = state?.style === 'xbox' ? 'xbox' : ((state?.style || bodyDs?.gamepadStyle) === 'xbox' ? 'xbox' : 'ps5');
+  const psConfirmSwap = state?.psConfirmSwap ?? (bodyDs?.psConfirmSwap === '1');
+  let updated = 0;
+
+  container.querySelectorAll(KEYCAP_PRIMITIVE_SELECTOR).forEach(el => {
+    if (!el.dataset.kbmKey) {
+      el.dataset.kbmKey = el.textContent.trim();
+    }
+    const gpKey = el.dataset.gpKey;
+    if (!gpKey) return;
+    if (mode === 'gamepad') {
+      const sz = Number(el.dataset.gpSize) || (el.classList.contains('ui-keycap') ? 15 : 13);
+      const markup = buildGamepadGlyphMarkup(gpKey, { style, psConfirmSwap, size: sz });
+      const label = resolveInputPromptLabel(gpKey, { mode: 'gamepad', style, psConfirmSwap });
+      el.innerHTML = markup;
+      el.classList.add('is-gp-glyph-cap');
+      el.classList.toggle('is-gp-wide', label.length >= 3);
+      el.setAttribute('aria-label', label);
+    } else {
+      el.textContent = el.dataset.kbmKey;
+      el.classList.remove('is-gp-glyph-cap', 'is-gp-wide');
+      el.removeAttribute('aria-label');
+    }
+    updated += 1;
+  });
+
+  // 同步携带 data-gp-text / data-kbm-text 的纯文案提示（如轮盘/隐界面恢复条）
+  container.querySelectorAll('[data-gp-text]').forEach(el => {
+    if (!el.dataset.kbmText) el.dataset.kbmText = el.textContent;
+    if (mode === 'gamepad') {
+      const tpl = style === 'xbox' && el.dataset.gpTextXbox ? el.dataset.gpTextXbox : el.dataset.gpText;
+      el.textContent = tpl
+        .replace(/\{confirm\}/g, resolveInputPromptLabel('confirm', { mode: 'gamepad', style, psConfirmSwap }))
+        .replace(/\{cancel\}/g, resolveInputPromptLabel('cancel', { mode: 'gamepad', style, psConfirmSwap }))
+        .replace(/\{wheel\}/g, resolveInputPromptLabel('l1_r1', { mode: 'gamepad', style, psConfirmSwap }));
+    } else {
+      el.textContent = el.dataset.kbmText;
+    }
+  });
+  return updated;
+}
+
+/**
+ * 创建全局输入模态控制器，维护 body[data-input-mode] / [data-gamepad-style] / [data-ps-confirm-swap]。
+ */
+export function createInputModeController(options = {}) {
+  const rootEl = options.root || (typeof document !== 'undefined' ? document.body : null);
+  const scopeContainer = options.container || (typeof document !== 'undefined' ? document : null);
+  const onChange = typeof options.onChange === 'function' ? options.onChange : null;
+
+  let detectedMode = options.defaultMode === 'gamepad' ? 'gamepad' : 'kbm';
+  let detectedStyle = options.defaultStyle === 'xbox' ? 'xbox' : 'ps5';
+  let prefs = loadUiPrefs();
+  const listeners = new Set();
+
+  function computeEffective() {
+    const prefMode = prefs.inputPromptMode || 'auto';
+    let mode = detectedMode;
+    let style = detectedStyle;
+    if (prefMode === 'kbm') {
+      mode = 'kbm';
+    } else if (prefMode === 'ps5') {
+      mode = 'gamepad';
+      style = 'ps5';
+    } else if (prefMode === 'xbox') {
+      mode = 'gamepad';
+      style = 'xbox';
+    }
+    return {
+      mode,
+      style,
+      psConfirmSwap: Boolean(prefs.psConfirmSwap),
+      prefMode,
+      detectedMode,
+      detectedStyle,
+    };
+  }
+
+  let current = computeEffective();
+
+  function syncDom(force = false) {
+    const next = computeEffective();
+    const changed = force
+      || next.mode !== current.mode
+      || next.style !== current.style
+      || next.psConfirmSwap !== current.psConfirmSwap
+      || next.prefMode !== current.prefMode;
+    current = next;
+    if (rootEl?.dataset) {
+      rootEl.dataset.inputMode = next.mode;
+      rootEl.dataset.gamepadStyle = next.style;
+      rootEl.dataset.psConfirmSwap = next.psConfirmSwap ? '1' : '0';
+    }
+    if (scopeContainer) {
+      applyInputKeycaps(scopeContainer, next);
+    }
+    if (changed) {
+      onChange?.(next);
+      for (const fn of listeners) {
+        try { fn(next); } catch { /* 隔离订阅异常 */ }
+      }
+    }
+    return next;
+  }
+
+  const onPrefsEvt = (e) => {
+    prefs = e?.detail ? normalizeUiPrefs(e.detail) : loadUiPrefs();
+    syncDom(true);
+  };
+  const onStorageEvt = (e) => {
+    if (!e.key || e.key === UI_PREF_STORAGE_KEY) {
+      prefs = loadUiPrefs();
+      syncDom(true);
+    }
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scv-ui-prefs-change', onPrefsEvt);
+    window.addEventListener('storage', onStorageEvt);
+  }
+
+  syncDom(true);
+
+  return Object.freeze({
+    getState: () => ({ ...current }),
+    setDetectedMode: (mode, style = null) => {
+      detectedMode = mode === 'gamepad' ? 'gamepad' : 'kbm';
+      if (style === 'ps5' || style === 'xbox') detectedStyle = style;
+      return syncDom(false);
+    },
+    setPromptPreference: (prefMode, psConfirmSwap = undefined) => {
+      const patch = {};
+      if (VALID_INPUT_PROMPT_MODES.has(prefMode)) patch.inputPromptMode = prefMode;
+      if (typeof psConfirmSwap === 'boolean') patch.psConfirmSwap = psConfirmSwap;
+      prefs = saveUiPrefs(patch);
+      return syncDom(true);
+    },
+    refreshKeycaps: (target = scopeContainer) => applyInputKeycaps(target, current),
+    subscribe: (fn) => {
+      if (typeof fn === 'function') listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    destroy: () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('scv-ui-prefs-change', onPrefsEvt);
+        window.removeEventListener('storage', onStorageEvt);
+      }
+      listeners.clear();
+    },
+  });
+}
+
+/* ==========================================================================
+   V2.2 跨页共享 DOM 二维焦点导航器（支持 .ui-select / .ui-range / 模态焦点陷阱，零提示音）
+   ========================================================================== */
+const DEFAULT_FOCUS_SELECTOR = [
+  'button:not(:disabled):not([tabindex="-1"]):not(.ui-select-option)',
+  'a[href]:not([tabindex="-1"])',
+  'input:not(:disabled):not([type="hidden"])',
+  '.ui-select-trigger:not(:disabled)',
+  '[data-gp-focusable="true"]',
+].join(',');
+
+function isElementFocusableVisible(el) {
+  if (!el || !el.isConnected) return false;
+  if (el.hidden || el.getAttribute('aria-hidden') === 'true' || el.disabled) return false;
+  if (el.closest('[hidden]')) return false;
+  const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+  if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0)) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 1 && r.height > 1;
+}
+
+/**
+ * 共享 DOM 二维几何焦点导航器：供 /ui-spec、/、/armory、/settings 与 /play 全浮层复用。
+ * 全程静默零 UI 提示音，支持 .ui-select 展开选择、.ui-range 左右步进与模态焦点陷阱。
+ */
+export function createFocusNavigator(options = {}) {
+  const getRoot = typeof options.getRoot === 'function'
+    ? options.getRoot
+    : () => options.root || (typeof document !== 'undefined' ? document.body : null);
+  const itemSelector = options.itemSelector || DEFAULT_FOCUS_SELECTOR;
+  const onCancel = typeof options.onCancel === 'function' ? options.onCancel : null;
+  const onFocusChange = typeof options.onFocusChange === 'function' ? options.onFocusChange : null;
+
+  let active = Boolean(options.active);
+  let currentEl = null;
+
+  function clearFocusClass() {
+    if (currentEl) {
+      currentEl.classList.remove('is-gp-focus');
+    }
+  }
+
+  function getOpenSelectBox(root) {
+    return root?.querySelector?.('.ui-select.is-open') || null;
+  }
+
+  function getCandidates() {
+    const root = getRoot();
+    if (!root) return [];
+    const list = [];
+    root.querySelectorAll(itemSelector).forEach(el => {
+      if (isElementFocusableVisible(el)) list.push(el);
+    });
+    return list;
+  }
+
+  function focusElement(el, { scroll = true } = {}) {
+    clearFocusClass();
+    currentEl = el && isElementFocusableVisible(el) ? el : null;
+    if (currentEl) {
+      currentEl.classList.add('is-gp-focus');
+      try {
+        currentEl.focus({ preventScroll: true });
+      } catch {
+        // 忽略无焦点能力节点
+      }
+      if (scroll && typeof currentEl.scrollIntoView === 'function') {
+        currentEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+    onFocusChange?.(currentEl);
+    return currentEl;
+  }
+
+  function ensureFocus() {
+    if (currentEl && isElementFocusableVisible(currentEl)) {
+      const root = getRoot();
+      if (root && root.contains(currentEl)) return currentEl;
+    }
+    const candidates = getCandidates();
+    if (!candidates.length) {
+      clearFocusClass();
+      currentEl = null;
+      return null;
+    }
+    const preferred = candidates.find(el => el.dataset.gpDefaultFocus === 'true') || candidates[0];
+    return focusElement(preferred, { scroll: false });
+  }
+
+  function adjustRange(el, dir) {
+    const min = Number.isFinite(Number(el.min)) ? Number(el.min) : 0;
+    const max = Number.isFinite(Number(el.max)) ? Number(el.max) : 100;
+    const rawStep = Number(el.step);
+    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : Math.max(1, (max - min) / 20);
+    const cur = Number(el.value) || 0;
+    const next = Math.max(min, Math.min(max, cur + (dir === 'right' ? step : -step)));
+    if (next !== cur) {
+      el.value = String(next);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return true;
+  }
+
+  function move(dir) {
+    const root = getRoot();
+    if (!root) return null;
+
+    // 1. 优先拦截已展开的定制 .ui-select 菜单上下选择
+    const openSelect = getOpenSelectBox(root);
+    if (openSelect) {
+      const opts = Array.from(openSelect.querySelectorAll('.ui-select-option'));
+      if (opts.length && (dir === 'up' || dir === 'down')) {
+        let idx = opts.findIndex(o => o.classList.contains('is-focused'));
+        if (idx < 0) idx = Math.max(0, opts.findIndex(o => o.getAttribute('aria-selected') === 'true'));
+        const nextIdx = (idx + (dir === 'down' ? 1 : -1) + opts.length) % opts.length;
+        opts.forEach((o, i) => o.classList.toggle('is-focused', i === nextIdx));
+        opts[nextIdx]?.scrollIntoView?.({ block: 'nearest' });
+        return opts[nextIdx];
+      }
+      return openSelect;
+    }
+
+    const cur = ensureFocus();
+    if (!cur) return null;
+
+    // 2. 滑块 .ui-range 支持左右步进调节
+    if (cur.tagName === 'INPUT' && cur.type === 'range' && (dir === 'left' || dir === 'right')) {
+      adjustRange(cur, dir);
+      return cur;
+    }
+
+    const candidates = getCandidates();
+    if (candidates.length <= 1) return cur;
+
+    const r0 = cur.getBoundingClientRect();
+    const cx0 = r0.left + r0.width * 0.5;
+    const cy0 = r0.top + r0.height * 0.5;
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const cand of candidates) {
+      if (cand === cur) continue;
+      const r = cand.getBoundingClientRect();
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * 0.5;
+      const dx = cx - cx0;
+      const dy = cy - cy0;
+
+      let primary = 0;
+      let ortho = 0;
+      if (dir === 'right') { primary = dx; ortho = Math.abs(dy); }
+      else if (dir === 'left') { primary = -dx; ortho = Math.abs(dy); }
+      else if (dir === 'down') { primary = dy; ortho = Math.abs(dx); }
+      else if (dir === 'up') { primary = -dy; ortho = Math.abs(dx); }
+      if (primary <= 4) continue;
+
+      const score = primary + ortho * 2.4;
+      if (score < bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+
+    if (!best) {
+      // 同方向边界回退：按 DOM 顺序循环，避免焦点卡死
+      const curIdx = candidates.indexOf(cur);
+      const delta = (dir === 'down' || dir === 'right') ? 1 : -1;
+      best = candidates[(curIdx + delta + candidates.length) % candidates.length];
+    }
+    return focusElement(best);
+  }
+
+  function confirm() {
+    const root = getRoot();
+    if (!root) return false;
+    const openSelect = getOpenSelectBox(root);
+    if (openSelect) {
+      const focusedOpt = openSelect.querySelector('.ui-select-option.is-focused')
+        || openSelect.querySelector('.ui-select-option[aria-selected="true"]')
+        || openSelect.querySelector('.ui-select-option');
+      if (focusedOpt) {
+        focusedOpt.click();
+        focusElement(openSelect.querySelector('.ui-select-trigger'), { scroll: false });
+        return true;
+      }
+    }
+    const cur = ensureFocus();
+    if (!cur) return false;
+    if (typeof cur.click === 'function') {
+      cur.click();
+      return true;
+    }
+    return false;
+  }
+
+  function cancel() {
+    const root = getRoot();
+    const openSelect = getOpenSelectBox(root);
+    if (openSelect) {
+      const trig = openSelect.querySelector('.ui-select-trigger');
+      openSelect.classList.remove('is-open');
+      const menu = openSelect.querySelector('.ui-select-menu');
+      if (menu) menu.hidden = true;
+      trig?.setAttribute('aria-expanded', 'false');
+      if (trig) focusElement(trig, { scroll: false });
+      return true;
+    }
+    if (onCancel) {
+      onCancel();
+      return true;
+    }
+    return false;
+  }
+
+  function setActive(nextActive, { focusFirst = true } = {}) {
+    active = Boolean(nextActive);
+    if (!active) {
+      clearFocusClass();
+      currentEl = null;
+      return;
+    }
+    if (focusFirst) ensureFocus();
+  }
+
+  return Object.freeze({
+    isActive: () => active,
+    setActive,
+    getFocused: () => currentEl,
+    getCandidates,
+    focusElement,
+    ensureFocus,
+    move,
+    confirm,
+    cancel,
+    destroy: () => {
+      clearFocusClass();
+      currentEl = null;
+      active = false;
     },
   });
 }

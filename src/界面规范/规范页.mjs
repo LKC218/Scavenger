@@ -37,6 +37,11 @@ import {
   drawGroundOrbitZone,
   drawAirTurnArc,
   warmSilhouettePathCache,
+  GAMEPAD_GLYPHS,
+  resolveGamepadGlyphKey,
+  createGamepadGlyphSvg,
+  buildGamepadGlyphMarkup,
+  resolveInputPromptLabel,
 } from '/ui/图标与标绘.mjs';
 import {
   bindAllUiSelects,
@@ -55,6 +60,9 @@ import {
   renderVehicleDetailCard,
   renderVehicleHoverCard,
   attachDeckHoverCardController,
+  createInputModeController,
+  applyInputKeycaps,
+  createFocusNavigator,
   UI_SIZE_LABELS,
 } from '/ui/交互控件.mjs';
 
@@ -2745,7 +2753,184 @@ function initV22CombatHudSection() {
   const noopHoverCtrl = attachDeckHoverCardController({});
   noopHoverCtrl.destroy();
 
+  // 8.6 PS5/Xbox 双套矢量键标、语义/物理双轨切换与共享 DOM 二维焦点导航器（SCAV-18）
+  const gpModeSeg = document.getElementById('v22-gp-mode-seg');
+  const gpSwapToggle = document.getElementById('v22-gp-swap-toggle');
+  const gpModeBadge = document.getElementById('v22-gp-mode-badge');
+  const gpGallery = document.getElementById('v22-gp-glyph-gallery');
+  const focusSandbox = document.getElementById('v22-focus-sandbox');
+  const focusStatus = document.getElementById('v22-fn-status');
+  const fnRange = document.getElementById('v22-fn-range');
+  const fnRangeVal = document.getElementById('v22-fn-range-val');
+  const fnToggle = document.getElementById('v22-fn-toggle');
+
+  const inputModeCtrl = createInputModeController({
+    root: document.body,
+    container: document,
+    defaultMode: 'kbm',
+    defaultStyle: 'ps5',
+    onChange: st => {
+      if (gpModeBadge) {
+        gpModeBadge.textContent = st.mode === 'gamepad'
+          ? `mode=${st.style}${st.psConfirmSwap ? ' · swap' : ''}`
+          : 'mode=kbm';
+      }
+      renderGamepadGlyphGallery(st.style, st.psConfirmSwap);
+    },
+  });
+
+  function renderGamepadGlyphGallery(style = 'ps5', swap = false) {
+    if (!gpGallery) return;
+    gpGallery.replaceChildren();
+    const showcaseKeys = [
+      'confirm', 'cancel', 'face_north', 'face_east', 'face_west', 'face_south',
+      'l1', 'r1', 'l2', 'r2', 'ls', 'rs', 'l3', 'r3', 'dpad_ud', 'dpad_lr',
+      'create', 'options', 'touchpad', 'l1_r1', 'r2_north', 'sq_ls',
+    ];
+    for (const key of showcaseKeys) {
+      const chip = document.createElement('div');
+      chip.className = 'v22-gp-glyph-chip';
+      chip.dataset.galleryKey = key;
+      const resolved = resolveGamepadGlyphKey(key, { style, psConfirmSwap: swap });
+      const svg = createGamepadGlyphSvg(key, { style, psConfirmSwap: swap, size: 17 });
+      const lbl = document.createElement('span');
+      lbl.textContent = key === 'confirm' || key === 'cancel'
+        ? `${key}→${resolveInputPromptLabel(key, { mode: 'gamepad', style, psConfirmSwap: swap })}`
+        : resolved;
+      chip.append(svg, lbl);
+      gpGallery.append(chip);
+    }
+  }
+
+  let demoPromptMode = 'kbm';
+  let demoSwap = Boolean(loadUiPrefs().psConfirmSwap);
+  if (gpSwapToggle) gpSwapToggle.setAttribute('aria-checked', String(demoSwap));
+
+  function applyDemoInputPrompt(modeKey, swap = demoSwap) {
+    demoPromptMode = modeKey;
+    demoSwap = Boolean(swap);
+    if (gpSwapToggle) gpSwapToggle.setAttribute('aria-checked', String(demoSwap));
+    gpModeSeg?.querySelectorAll('button[data-gp-mode]').forEach(b => {
+      b.classList.toggle('active', b.dataset.gpMode === modeKey);
+    });
+    if (modeKey === 'kbm') {
+      inputModeCtrl.setDetectedMode('kbm', 'ps5');
+      document.body.dataset.inputMode = 'kbm';
+      document.body.dataset.psConfirmSwap = demoSwap ? '1' : '0';
+      applyInputKeycaps(document, { mode: 'kbm', style: 'ps5', psConfirmSwap: demoSwap });
+      if (gpModeBadge) gpModeBadge.textContent = 'mode=kbm';
+      renderGamepadGlyphGallery('ps5', demoSwap);
+    } else {
+      const style = modeKey === 'xbox' ? 'xbox' : 'ps5';
+      inputModeCtrl.setDetectedMode('gamepad', style);
+      document.body.dataset.inputMode = 'gamepad';
+      document.body.dataset.gamepadStyle = style;
+      document.body.dataset.psConfirmSwap = demoSwap ? '1' : '0';
+      applyInputKeycaps(document, { mode: 'gamepad', style, psConfirmSwap: demoSwap });
+      if (gpModeBadge) gpModeBadge.textContent = `mode=${style}${demoSwap ? ' · swap' : ''}`;
+      renderGamepadGlyphGallery(style, demoSwap);
+    }
+    // 同步演示 8 槽战术轮盘内键帽与底部文案
+    const wheelMount = document.getElementById('v22-wheel');
+    if (wheelMount && wheelMount.querySelector('.ui-wheel-svg')) {
+      const activeMode = modeKey === 'kbm' ? 'kbm' : 'gamepad';
+      const activeStyle = modeKey === 'xbox' ? 'xbox' : 'ps5';
+      renderTacticalWheel(wheelMount, {
+        eyebrow: activeMode === 'gamepad' ? '手柄轮盘' : '战术轮盘',
+        eyebrowTone: 'select',
+        slots: [
+          { id: 'move', key: 'M', gpKey: 'face_west', label: '移动', iconType: 'hud', iconName: 'move', status: 'ready' },
+          { id: 'attack', key: 'K', gpKey: 'r2', label: '强制攻地', iconType: 'hud', iconName: 'attack', status: 'ready', tone: 'danger' },
+          { id: 'stop', key: 'X', gpKey: 'face_north', label: '急停待命', iconType: 'hud', iconName: 'stop', status: 'active' },
+          { id: 'detail', key: 'I', gpKey: 'touchpad', label: '单位详情', iconType: 'hud', iconName: 'layers', status: 'ready' },
+          { id: 'focus', key: 'F', gpKey: 'l3', label: '居中聚焦', iconType: 'hud', iconName: 'focus', status: 'ready' },
+          { id: 'follow', key: 'G', gpKey: 'l3', label: '持续跟随', iconType: 'hud', iconName: 'follow', status: 'ready' },
+          null,
+          null,
+        ],
+      }, {
+        interactionMode: 'hold_flick',
+        hoveredIndex: 0,
+        inputMode: activeMode,
+        gamepadStyle: activeStyle,
+        psConfirmSwap: demoSwap,
+      });
+    }
+  }
+
+  gpModeSeg?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-gp-mode]');
+    if (!btn) return;
+    applyDemoInputPrompt(btn.dataset.gpMode || 'kbm', demoSwap);
+  });
+
+  gpSwapToggle?.addEventListener('click', () => {
+    demoSwap = !demoSwap;
+    saveUiPrefs({ psConfirmSwap: demoSwap });
+    applyDemoInputPrompt(demoPromptMode, demoSwap);
+  });
+
+  const focusNav = createFocusNavigator({
+    root: focusSandbox,
+    active: true,
+    onCancel: () => {
+      if (focusStatus) focusStatus.textContent = '收到 cancel 退栈信号（无展开菜单时交由上层关闭浮层）';
+    },
+    onFocusChange: el => {
+      if (focusStatus && el) {
+        focusStatus.textContent = `当前焦点：${el.id || el.className}（全程零提示音）`;
+      }
+    },
+  });
+
+  fnToggle?.addEventListener('click', () => {
+    const next = fnToggle.getAttribute('aria-checked') !== 'true';
+    fnToggle.setAttribute('aria-checked', String(next));
+  });
+  fnRange?.addEventListener('input', () => {
+    if (fnRangeVal) fnRangeVal.textContent = `${fnRange.value}%`;
+  });
+
+  document.getElementById('v22-focus-pad')?.addEventListener('click', e => {
+    const dirBtn = e.target.closest('[data-fdir]');
+    if (dirBtn) {
+      focusNav.move(dirBtn.dataset.fdir);
+      return;
+    }
+    const actBtn = e.target.closest('[data-faction]');
+    if (!actBtn) return;
+    if (actBtn.dataset.faction === 'confirm') focusNav.confirm();
+    else focusNav.cancel();
+  });
+
+  renderGamepadGlyphGallery('ps5', demoSwap);
+
   return Object.freeze({
+    applyDemoInputPrompt,
+    focusNav,
+    getGamepadMetrics: () => {
+      const compactBox = document.getElementById('v22-gp-compact-box');
+      const wheelCap = document.getElementById('v22-cap-wheel');
+      const confirmCap = document.getElementById('v22-cap-confirm');
+      const r2nCap = document.getElementById('v22-cap-r2n');
+      const wRect = wheelCap?.getBoundingClientRect();
+      return {
+        inputMode: document.body.dataset.inputMode || 'kbm',
+        gamepadStyle: document.body.dataset.gamepadStyle || 'ps5',
+        psConfirmSwap: document.body.dataset.psConfirmSwap === '1',
+        glyphCount: document.querySelectorAll('#v22-gp-glyph-gallery svg[data-gp-glyph]').length,
+        confirmGlyph: confirmCap?.querySelector('svg')?.dataset?.gpGlyph || '',
+        r2nGlyph: r2nCap?.querySelector('svg')?.dataset?.gpGlyph || '',
+        wheelCapClipped: Boolean(wheelCap && wRect && wheelCap.scrollWidth > Math.ceil(wRect.width) + 2),
+        compactBoxTransform: compactBox ? getComputedStyle(compactBox).transform : 'none',
+        focusedId: focusNav.getFocused()?.id || '',
+        prefsKeysOk: [
+          'inputPromptMode', 'psConfirmSwap', 'dualsenseTriggerIntensity',
+          'dualsenseHapticIntensity', 'dualsenseGyroEnabled', 'dualsenseSpeakerEnabled',
+        ].every(k => k in loadUiPrefs()),
+        sampleMarkupOk: buildGamepadGlyphMarkup('l1_r1', { style: 'ps5' }).includes('data-gp-glyph="l1_r1"'),
+      };
+    },
     getMetrics: () => ({
       bannerCount: document.querySelectorAll('#v22-banner-strip .ui-banner-card').length,
       ratingPipsCount: document.querySelectorAll('#v22-rating-rows .ui-rating-pips').length,
@@ -2760,6 +2945,8 @@ function initV22CombatHudSection() {
       orbitHighlighted,
       vehicleAudioEnabled: loadUiPrefs().vehicleAudioEnabled,
       dofMode: loadUiPrefs().dofMode,
+      inputPromptMode: loadUiPrefs().inputPromptMode,
+      psConfirmSwap: loadUiPrefs().psConfirmSwap,
     }),
   });
 }
@@ -2786,6 +2973,10 @@ window.uiSpec = Object.freeze({
   getBrandIdentity: () => ({ ...BRAND_IDENTITY, layerKeys: Object.keys(BRAND_LOGO_LAYERS) }),
   getSilhouettes: () => ({ ...VEHICLE_SILHOUETTES }),
   getWeaponIcons: () => ({ ...WEAPON_ICONS }),
+  getGamepadGlyphs: () => ({ ps5: Object.keys(GAMEPAD_GLYPHS.ps5), xbox: Object.keys(GAMEPAD_GLYPHS.xbox) }),
+  setInputPromptDemo: (mode, swap) => combatHudCtrl.applyDemoInputPrompt(mode, swap),
+  getGamepadSpecMetrics: () => combatHudCtrl.getGamepadMetrics(),
+  getFocusNavigator: () => combatHudCtrl.focusNav,
   isDrawerOpen: () => !drawerEl.hidden,
   getSandboxMetrics: () => sandboxCtrl.getMetrics(),
   getClusterMetrics: () => clusterCtrl.getMetrics(),
@@ -2841,5 +3032,7 @@ window.uiSpec = Object.freeze({
     && document.querySelector('#v22-vd-full-mount .ui-vd-card')
     && document.querySelector('#v22-vd-hover-mount .ui-vd-hover')
     && document.querySelector('#v22-vd-armory-mount .ui-vd-card.is-narrow')
+    && document.querySelectorAll('#v22-gp-glyph-gallery svg[data-gp-glyph]').length >= 20
+    && document.getElementById('v22-focus-sandbox')
   ),
 });
