@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-11-26T17:08:47+00:00",
+  "generated_at_utc": "2026-11-28T07:10:03+00:00",
   "modules": {
     "three": {
       "version": "0.187.0",
@@ -26,9 +26,16 @@
       "vehicle_loop_audio": 36,
       "mapped_vehicles": 129,
       "bytes": 5625399
+    },
+    "zombies_v1": {
+      "files": 3,
+      "bytes": 8303765,
+      "roles": 15,
+      "entries": 75,
+      "index_bytes": 5006
     }
   },
-  "total_files": 367,
-  "total_bytes": 167319762,
-  "total_mib": 159.57
+  "total_files": 370,
+  "total_bytes": 175623527,
+  "total_mib": 167.49
 }

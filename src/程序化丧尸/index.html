@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>程序化丧尸检视台</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/ui/令牌.css">
+  <link rel="stylesheet" href="/ui/组件.css">
+  <link rel="stylesheet" href="/ui/场内视觉.css">
+  <link rel="stylesheet" href="/src/程序化丧尸/检视台.css">
+  <script type="importmap">
+    {"imports": {
+      "three": "/vendor/build/three.module.js",
+      "three/addons/": "/vendor/examples/jsm/",
+      "@ui/controls": "/ui/交互控件.mjs",
+      "@ui/icons": "/ui/图标与标绘.mjs"
+    }}
+  </script>
+</head>
+<body class="zombie-lab" data-ui-size="compact">
+  <header class="lab-header">
+    <h1><span id="lab-icon" aria-hidden="true"></span>程序化丧尸检视台</h1>
+    <div class="lab-status" id="lab-status" role="status">正在加载核心归档…</div>
+  </header>
+  <main class="lab-main">
+    <section class="lab-viewport" aria-label="丧尸渲染预览">
+      <div id="lab-frame" class="lab-frame"></div>
+      <dl class="lab-metrics" aria-label="渲染统计">
+        <div><dt>归档</dt><dd id="metric-source">—</dd></div>
+        <div><dt>实例批次</dt><dd id="metric-batches">—</dd></div>
+        <div><dt>LOD1</dt><dd id="metric-lod1">—</dd></div>
+        <div><dt>LOD2</dt><dd id="metric-lod2">—</dd></div>
+        <div><dt>归档读取</dt><dd id="metric-bytes">—</dd></div>
+        <div><dt>输出</dt><dd id="metric-size">—</dd></div>
+      </dl>
+    </section>
+    <fieldset id="lab-controls" class="lab-controls" disabled aria-label="检视设置">
+      <div class="lab-control">
+        <span id="aspect-label">画幅</span>
+        <div class="lab-buttons" role="group" aria-labelledby="aspect-label">
+          <button type="button" class="ui-btn" data-aspect="16:9" aria-pressed="true">16:9</button>
+          <button type="button" class="ui-btn" data-aspect="21:9" aria-pressed="false">21:9</button>
+        </div>
+      </div>
+      <div class="lab-control">
+        <span id="view-label">视角</span>
+        <div class="lab-buttons" role="group" aria-labelledby="view-label">
+          <button type="button" class="ui-btn" data-view="front" aria-pressed="false">正面</button>
+          <button type="button" class="ui-btn" data-view="back" aria-pressed="false">背面</button>
+          <button type="button" class="ui-btn" data-view="side" aria-pressed="false">侧面</button>
+          <button type="button" class="ui-btn" data-view="iso" aria-pressed="true">斜视</button>
+        </div>
+      </div>
+      <div class="lab-control">
+        <span id="clip-label">动作</span>
+        <div class="lab-buttons" role="group" aria-labelledby="clip-label">
+          <button type="button" class="ui-btn" data-clip="idle" aria-pressed="true">待机</button>
+          <button type="button" class="ui-btn" data-clip="move" aria-pressed="false">移动</button>
+          <button type="button" class="ui-btn" data-clip="attack" aria-pressed="false">攻击</button>
+          <button type="button" class="ui-btn" data-clip="death" aria-pressed="false">死亡</button>
+        </div>
+      </div>
+      <div class="lab-control">
+        <label for="lab-count">数量</label>
+        <div class="lab-buttons" role="group" aria-label="实例数量">
+          <input class="ui-input" id="lab-count" type="number" min="0" max="1000" step="1" value="14">
+          <button type="button" class="ui-btn" data-count="14" aria-pressed="true">14</button>
+          <button type="button" class="ui-btn" data-count="500" aria-pressed="false">500</button>
+          <button type="button" class="ui-btn" data-count="1000" aria-pressed="false">1000</button>
+        </div>
+      </div>
+      <div class="lab-control">
+        <span id="role-label">角色</span>
+        <div class="lab-buttons">
+          <div class="ui-select" id="lab-role" data-value="all">
+            <button class="ui-select-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="role-label" aria-controls="lab-role-menu">
+              <span class="ui-select-val"><span class="ui-select-txt">全部角色</span></span>
+              <span class="ui-select-chev" aria-hidden="true">⌄</span>
+            </button>
+            <div class="ui-select-menu" id="lab-role-menu" role="listbox" aria-labelledby="role-label" hidden></div>
+          </div>
+          <button type="button" class="ui-btn" id="lab-detail" aria-pressed="false" disabled>精细档</button>
+        </div>
+      </div>
+    </fieldset>
+  </main>
+  <script type="module" src="/src/程序化丧尸/检视台.mjs"></script>
+</body>
+</html>

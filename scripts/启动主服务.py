@@ -10,7 +10,9 @@
 - /ui-spec     : Code SSOT V2.2 全局 UI/UX 活体规范台
 - /ui/*        : 全局唯一 UI/UX 样式、标绘与交互控件单源
 - /dev/*       : 载具混编演训(/dev/battlefield)、前线资产库(/dev/library/)、音效索引(/dev/audio/)、空战音效试听(/dev/air-audio)
+- /dev/zombies-lab : 程序化丧尸 680p 检视台（src/程序化丧尸/index.html）
 - /b0..b4/* /v0..v3/* /portraits/* /vendor/* /vehicles/* /media/* : 底层资产 HTTP 206 Range / Gzip / ETag 只读分发
+- /zombies-v1/* : zombies-v1 丧尸索引与 .scvzom 双包归档（三文件齐全的 local-data 优先，不齐回退 public/assets/zombies-v1/）
 """
 from __future__ import annotations
 
@@ -58,6 +60,7 @@ INTERACT_APP_DIR = ROOT / "src" / "交互系统"
 VEH_APP_DIR = ROOT / "src" / "程序化载具"
 LIB_APP_DIR = ROOT / "src" / "资料库"
 AUDIO_APP_DIR = ROOT / "src" / "音效索引"
+ZOM_APP_DIR = ROOT / "src" / "程序化丧尸"
 
 MAP_DATA_DIR = ROOT / "local-data" / "程序化地图" / "V001-fcf46de3"
 VEH_DATA_DIR = ROOT / "local-data" / "程序化载具" / "V001-b4570e71"
@@ -66,11 +69,14 @@ VEH_TMP_ORIG_DIR = ROOT / "tmp" / "程序化载具-V001-b4570e71" / "originals"
 VEH_REPORT_DIR = ROOT / "reports" / "程序化载具"
 FORMAL_VEH_MODEL_DIR = ROOT / "local-data" / "资源库" / "当前资源" / "模型"
 AUDIO_BATCH_DIR = ROOT / "local-data" / "断箭" / "批次" / "BA-26273833-004" / "音效索引库"
+ZOM_DATA_DIR = ROOT / "local-data" / "程序化丧尸" / "SCAV-29-zombies-v1-1553a05b"
 PUBLIC_ASSETS_DIR = ROOT / "public" / "assets"
 PUBLIC_THREE_DIR = PUBLIC_ASSETS_DIR / "vendor" / "three"
 PUBLIC_MAP_B4_DIR = PUBLIC_ASSETS_DIR / "map-b4"
 PUBLIC_VEH_DIR = PUBLIC_ASSETS_DIR / "vehicles-v3"
 PUBLIC_AUDIO_DIR = PUBLIC_ASSETS_DIR / "audio"
+PUBLIC_ZOM_DIR = PUBLIC_ASSETS_DIR / "zombies-v1"
+ZOM_V1_FILES = ("zombies-index.scvi", "zombies-core.scvzom", "zombies-detail.scvzom")
 VALID_ASSETS_SOURCES = ("auto", "local", "public")
 
 ROUTE_ALIASES: dict[str, str] = {
@@ -91,8 +97,9 @@ ROUTE_ALIASES: dict[str, str] = {
     "audio": "/dev/audio/",
     "air-audio": "/dev/air-audio",
     "dualsense-lab": "/dev/dualsense-lab",
+    "zombies-lab": "/dev/zombies-lab",
 }
-QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab")
+QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab")
 CONTROL_ACTIONS = ("open", "start", "stop", "restart", "status", "menu", "logs", "serve", "help")
 ALL_ACTIONS = CONTROL_ACTIONS + QUICK_ROUTE_ACTIONS
 
@@ -162,6 +169,7 @@ CONTENT_TYPES = {
     ".scvt": "application/octet-stream",
     ".scvb": "application/octet-stream",
     ".scvc": "application/octet-stream",
+    ".scvzom": "application/octet-stream",
     ".bin": "application/octet-stream",
 }
 GZIP_EXTS = {".html", ".css", ".js", ".mjs", ".json", ".svg", ".wasm"}
@@ -251,6 +259,30 @@ def _pick_asset_file(local_file: Path, public_file: Path, assets_source: str) ->
     if public_file.is_file():
         return public_file
     return None
+
+
+def _zom_dir_complete(directory: Path) -> bool:
+    """目录存在且 zombies-v1 三文件均为非空文件；残缺目录不算可用。"""
+    return directory.is_dir() and all((directory / name).is_file() and (directory / name).stat().st_size > 0 for name in ZOM_V1_FILES)
+
+
+def _pick_zom_asset_dir(assets_source: str) -> Path | None:
+    """zombies-v1 专用选取：本地仅在自身三文件齐全时命中，否则回退到三文件齐全的仓内目录，皆不齐返回 None。"""
+    if assets_source == "public":
+        return PUBLIC_ZOM_DIR if _zom_dir_complete(PUBLIC_ZOM_DIR) else None
+    if assets_source == "local":
+        return ZOM_DATA_DIR if _zom_dir_complete(ZOM_DATA_DIR) else None
+    if _zom_dir_complete(ZOM_DATA_DIR):
+        return ZOM_DATA_DIR
+    return PUBLIC_ZOM_DIR if _zom_dir_complete(PUBLIC_ZOM_DIR) else None
+
+
+def _zom_assets_origin(assets_source: str) -> str:
+    """返回 zombies-v1 实际生效来源（local/public/missing），供 /healthz 公布就绪状态；与路由选取共用同一判定。"""
+    picked = _pick_zom_asset_dir(assets_source)
+    if picked is None:
+        return "missing"
+    return "local" if picked == ZOM_DATA_DIR else "public"
 
 
 def _resolve_three_dir(assets_source: str = "auto") -> tuple[Path, str]:
@@ -414,6 +446,7 @@ class UnifiedServer(ThreadingHTTPServer):
                 )
                 else ("public" if (PUBLIC_AUDIO_DIR / "runtime-audio-manifest.json").is_file() else "missing")
             ),
+            "zombies_v1": _zom_assets_origin(self.assets_source),
         }
         self.started_at = time.time()
         self.started_monotonic = time.monotonic()
@@ -724,6 +757,8 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return VEH_REPORT_DIR / "程序化载具优化与视觉验收报告-V001.html"
         if raw_path in ("/dev/dualsense-lab", "/dev/dualsense-lab/"):
             return INTERACT_APP_DIR / "DualSense试验台.html"
+        if raw_path in ("/dev/zombies-lab", "/dev/zombies-lab/"):
+            return ZOM_APP_DIR / "index.html"
 
         # 5. 开发工具保留视图：前线资产库 & 音效索引
         if raw_path == "/dev/library/":
@@ -780,6 +815,9 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         if raw_path.startswith("/portraits/"):
             base = _pick_asset_dir(VEH_PORTRAIT_DIR, PUBLIC_VEH_DIR / "portraits", assets_src)
             return safe_under(base, raw_path[11:]) if base else None
+        if raw_path.startswith("/zombies-v1/"):
+            base = _pick_zom_asset_dir(assets_src)
+            return safe_under(base, raw_path[len("/zombies-v1/"):]) if base else None
         if raw_path.startswith("/orig/"):
             return None if assets_src == "public" else safe_under(VEH_TMP_ORIG_DIR, raw_path[6:])
         if raw_path.startswith("/reports/"):
@@ -866,6 +904,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return
 
         if raw_path == "/healthz":
+            live_effective = {**self.server.effective_assets, "zombies_v1": _zom_assets_origin(self.server.assets_source)}
             self._send_json({
                 "status": "ok",
                 "service": "scavenger-unified-server",
@@ -873,7 +912,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "launcher_version": LAUNCHER_VERSION,
                 "mode": self.server.run_mode,
                 "assets_source": self.server.assets_source,
-                "effective_assets": self.server.effective_assets,
+                "effective_assets": live_effective,
                 "port": self.server.server_port,
                 "pid": os.getpid(),
                 "started_at": self.server.started_at,
@@ -883,7 +922,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "ui_spec_version": "V2.2",
                 "render_baseline": "stylized-680p-v1",
                 "source_sha256": compute_ui_spec_sha(),
-                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab"],
+                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab"],
             }, send_body=send_body)
             return
 
@@ -980,9 +1019,9 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         has_query = bool(parsed.query)
 
         is_immutable = (
-            ext in (".scvmap", ".scvveh", ".scvi", ".scvh", ".scvp", ".scvs", ".scvt", ".scvb", ".scvc", ".glb", ".webp", ".png", ".ktx2", ".wasm", ".bin", ".js", ".mjs", ".ogg", ".flac")
+            ext in (".scvmap", ".scvveh", ".scvi", ".scvh", ".scvp", ".scvs", ".scvt", ".scvb", ".scvc", ".scvzom", ".glb", ".webp", ".png", ".ktx2", ".wasm", ".bin", ".js", ".mjs", ".ogg", ".flac")
             and (
-                raw_path.startswith(("/vendor/", "/vehicles/", "/v3/", "/orig/", "/media/", "/portraits/"))
+                raw_path.startswith(("/vendor/", "/vehicles/", "/v3/", "/orig/", "/media/", "/portraits/", "/zombies-v1/"))
                 or (has_query and raw_path.startswith(("/b0/", "/b1/", "/b2/", "/b3/", "/b4/", "/public/assets/")))
             )
         )
