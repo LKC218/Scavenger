@@ -25,6 +25,8 @@
 | [验证空战声学与火箭音效.py](验证空战声学与火箭音效.py) | 声学与火箭验收 | Playwright、Edge、`127.0.0.1:8800` 主服务 | 端到端实测试听台 V2 兼容、核心 `.ogg` HTTP 200、全局唯一 `AudioContext` 与共享 `ConvolverNode`、Near/Mid/Far 三档分桶与 5 档静态声像路由（运行期 0 新建 Panner）、干声直入 Sub-Punch、相机右向量旋转声像与四档声压无断崖衰减、RTS 虚拟监听点、现实声学 V3（喷气引擎连续多普勒与前后半球指向性、超远距对数延迟、航弹下落呼啸追踪、重爆 `engineDuckBus` 超压闪避、坠机动态呼啸推进与释放）、A-10C GAU-8 V2 实时多普勒/停火拖尾与零削波峰值（`<= 1.0`）、Hydra 70 R1 7 连发无叠爆、`dispose()` 断开释放及常规 `/play` 零报错 |
 | [验证固定翼底座规则.mjs](验证固定翼底座规则.mjs) | 固定翼底座纯规则单测 | Node.js ESM（无 Three.js/DOM 硬依赖） | 校验 `computeEngineMotionState` 油门/加力联动、`computeL1OrbitCommand` 收敛与协调坡度、能量机动、Hydra 70 三挂点空巢保留、`2+2+2` 热诱弹、坠毁渐增滚转与弹射弧/拖痕触发、`approachCurve` 与拖线耗弹估算、Winchester 自动 RTB 与可召回及三点地形前瞻防撞 |
 | [验证网页性能基线.py](验证网页性能基线.py) | 网页性能基线与 Phase 1/3 门禁 | Playwright、Edge/Chrome 硬件 WebGL、`127.0.0.1:8800` 主服务 | 只读采集单次正常冷启动/全精度升级 LongTask 与 JS 堆峰值（`--check-phase3` 强制校验 `postCoreMaxLongTaskMs <= 60ms` 与 `peakJsHeapMiB <= 380MiB`）、`waitForFullPrecision` 单例锁与道面单次提交、热路径强制回流/CSS 查询/静止名牌写 DOM 归零、正式 50 车满编与 100 混编 10Hz 模拟耗时及帧率，以及 `/editor` 放楼/删楼/地形笔刷迷雾实时失效闭环 |
+| [验证尸群流场规则.mjs](验证尸群流场规则.mjs) | 9km 尸群流场与行为单测（SCAV-33） | Node.js ESM（无 Three.js/DOM 硬依赖） | 校验 `horde-v1` 契约守恒、连续贴地/拒水拒峭坡、四级声源抢占与返乡闭环、跨 125m 块旋转薄墙 OBB 扫掠绕障与动态增删失效、1000 只热态 P95 `< 1.5 ms` 及仓内真实 `SCVI/SCVC/SCVH/zombies-v1` 抽样 |
+| [验证尸群实战渲染.py](验证尸群实战渲染.py) | 9km 尸群 680p 实战验收（SCAV-34 / S5） | Node.js、Playwright、Edge/Chrome 硬件 WebGL、临时端口 0 或 `--base-url` | 支持 `--static` 运行 11+ 项 Node 敌对边界单测，完整模式执行 `16:9 / 21:9` 680p 双画幅、`500/1000/0` 实数与 WebGL DrawCall 净增（`≤+16 DC` / 远景 `1–2 DC`）、受控延迟 LOD1 租约生命周期、战争迷雾零泄露与同簇底纹收缩、`404` 优雅降级、`100_mixed_combat` 与 `air-lab / editor / fastboot` 隔离及 1000 只帧率耗时采集 |
 
 ## 常用命令
 

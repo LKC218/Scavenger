@@ -1995,6 +1995,12 @@
       renderer,
       vehicleEnvMap: vehicleEnvMaps.sandboxEnv,
       renderResolution: { width: state.internalWidth, height: state.internalHeight },
+      // [SCAV-34 horde mount] 模式隔离与迷雾透视参数透传
+      hordeOptions: {
+        enabled: !isAirLabMode && !initialEditorMode && !fastColdStartOnly && params.get('horde') !== '0',
+        fogRevealOverride: params.get('hordeReveal') === '1',
+        population: params.has('hordePop') && Number.isFinite(Number(params.get('hordePop'))) ? Math.max(0, Math.min(1024, Math.floor(Number(params.get('hordePop'))))) : 750,
+      },
     });
     activeCombatSystemRef = combatSystem;
     // Phase 1A：物理建筑增删改与地形笔刷实时联动战争迷雾静态遮挡缓存局部失效（零改动地图编辑器红线文件）
@@ -2023,6 +2029,7 @@
           const bz = Number(opts?.z);
           const br = Math.max(48, (Number(opts?.radius) || 24) + 32);
           invalidateAndRefreshFogRegion(bx, bz, br);
+          combatSystem.invalidateHordeNavigation?.(Number.isFinite(bx) && Number.isFinite(bz) ? { x: bx, z: bz, radiusM: br } : null); // [SCAV-34 horde mount]
         }
         return region;
       };
@@ -2386,6 +2393,7 @@
       }
       editorDrawer.hidden = !state.editorMode;
       editor.overlayRoot.visible = state.editorMode;
+      combatSystem?.setHordeExternalDisabled?.(state.editorMode); // [SCAV-34 horde mount]
       document.getElementById('btn-toggle-editor')?.classList.toggle('active', state.editorMode);
       toastStackEl?.classList.toggle('drawer-shifted', state.editorMode);
       if (state.editorMode) {
@@ -5773,6 +5781,8 @@
       if (origStartGau8) {
         airAudio.startGau8Burst = (...args) => {
           interaction?.emitHapticEvent?.({ type: 'air_cannon_burst', unitId: args[0] || null });
+          const sp = args[1] || state.center; // [SCAV-34 horde mount]
+          if (Number.isFinite(sp?.x) && Number.isFinite(sp?.z)) combatSystem?.triggerHordeSoundEvent?.(sp.x, sp.z, 240, 0.8, 'gunfire');
           return origStartGau8(...args);
         };
       }
@@ -5780,6 +5790,8 @@
       if (origImpact) {
         airAudio.triggerGroundImpactCrack = (...args) => {
           interaction?.emitHapticEvent?.({ type: 'air_explosion', gain: args[1]?.gain ?? 0.5 });
+          const ip = args[0]; // [SCAV-34 horde mount]
+          if (Number.isFinite(ip?.x) && Number.isFinite(ip?.z)) combatSystem?.triggerHordeSoundEvent?.(ip.x, ip.z, 300, args[1]?.gain ?? 0.85, 'explosion');
           return origImpact(...args);
         };
       }
@@ -6604,6 +6616,10 @@
             }
           }, 120);
         }
+        // [SCAV-34 horde mount] 全精度升级后异步懒加载 zombies-v1（零冷启阻塞）
+        setTimeout(() => {
+          if (!isUnloading && !resourcesDisposed) combatSystem.bootHordeAssets?.().catch(() => {});
+        }, 60);
       } finally {
         state.upgradeInProgress = false;
         rangeClient.setUpgradeInProgress(false);
@@ -7092,7 +7108,7 @@
             } catch {
               microShake = null;
             }
-            combatSystem.update(dtS, globalSimNowSec, state.span);
+            combatSystem.update(dtS, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount]
           }
         }
         if (spatialAudio && state.coreReady) {
@@ -7228,7 +7244,7 @@
           fixedWingBase.pruneRearmCooldowns(globalSimNowSec);
           vfxEngine.update(dtSec, globalSimNowSec);
           airAudio.step(camera.position, state.span, dtSec);
-          combatSystem.update(dtSec, globalSimNowSec, state.span);
+          combatSystem.update(dtSec, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount]
         }
         if (renderFrame) {
           spatialAudio?.step({ combatSystem, center: state.center, span: state.span, nowMs: nowSec * 1000 });
@@ -7544,6 +7560,7 @@
         const simSec = airLabController ? airLabController.simNowSec : globalSimNowSec;
         vfxEngine?.spawnExplosion?.(pos, tier, { x: 0, y: 1, z: 0 }, simSec);
         vfxEngine?.update?.(0.016, simSec);
+        if (Number.isFinite(pos?.x) && Number.isFinite(pos?.z)) combatSystem?.triggerHordeSoundEvent?.(pos.x, pos.z, 300, 1.0, 'explosion'); // [SCAV-34 horde mount]
         return vfxEngine?.getStats?.() || null;
       },
       getGrassState: () => ({
@@ -7607,6 +7624,8 @@
         hasVehicleEnvMap: Boolean(vehicleEnvMaps?.sandboxEnv),
       }),
     };
+    // [SCAV-34 horde mount] 暴露只读主导尸群调测句柄
+    window.__SCV_HORDE__ = combatSystem.getHordeHandle();
 
     state.perfDiag.bootEndMs = Number(performance.now().toFixed(1));
     state.perfDiag.programsAtBootEnd = renderer.info.programs ? renderer.info.programs.length : 0;

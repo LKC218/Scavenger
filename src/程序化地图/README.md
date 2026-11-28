@@ -28,6 +28,7 @@
 | [地图编辑器.mjs](地图编辑器.mjs) | 模块化建筑双插槽按需实例化、**远景形态分流**（方正建筑 1 DC 合批包络盒带 `aInstAnchor` 锚点 + 岩石/油罐 `far-kit`）、**方案 1 同锚点实体平滑交接与原型就绪锁**（`840m` 提前预热、GLB 解码完前锁定远景不隐退，0 空窗 0 半边重影）、浏览器内 `?mode=editor` 编辑与地形笔刷 |
 | [过渡动画管线.mjs](过渡动画管线.mjs) | 方案 1 唯一 LOD 过渡动画参数与驱动源（`LOD_TRANSITION_CONFIG`、`uSmoothSpan` 时间缓动、`uBuildingNearReady` 就绪锁、430–820m 极轻高空微雾），每帧零延迟同步相机参数消灭 45ms 顿闪 |
 | [平滑过渡与加载.mjs](平滑过渡与加载.mjs) | `spatial-index.scvi` 定长二进制索引解析、`.scvmap` 归档包 `206 Partial Content` Range 并发合并读取（支持 `{ cacheSlice: false }` 独占缓冲模式与全精度升级期低优先级支撑页避让调度）、视锥环带预取、地形 `terrainTier` 滞回联动与 LRU 显存预算管理 |
+| [尸群/尸群契约.mjs](尸群/尸群契约.mjs)、[尸群/流场与行为引擎.mjs](尸群/流场与行为引擎.mjs)、[尸群/尸群分级渲染.mjs](尸群/尸群分级渲染.mjs) | 9km 尸群大地图底座（SCAV-3 / SCAV-32–34）：`horde-v1` 冻结 SoA/簇缓冲/声源优先级与角色级 LOD1 滞回契约、零 Three.js/DOM 依赖的 30Hz 流场与跨 125m 块 OBB 扫掠绕障引擎、基于 `zombies-v1` 的近个体（`≤14 DC`）+ 双层远替身（`1–2 DC`）带片元迷雾裁剪与失联幽灵元数据冻结分级渲染器 |
 
 ## 架构与保护边界
 

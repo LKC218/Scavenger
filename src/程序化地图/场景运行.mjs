@@ -7,6 +7,15 @@ import {
 } from '/src/程序化地图/载具动效控制.mjs';
 import { FogOfWarEngine } from '/src/程序化地图/战争迷雾引擎.mjs';
 import {
+  DEFAULT_HORDE_CONFIG,
+  FIXED_DT,
+  HORDE_CONTRACT_VERSION,
+  HORDE_SOUND_KINDS,
+  createHordeClusterBuffer,
+  createHordeState,
+} from '/src/程序化地图/尸群/尸群契约.mjs';
+import { HordeTieredRenderer, createFallbackHordeEngine } from '/src/程序化地图/尸群/尸群分级渲染.mjs';
+import {
   DEFAULT_ROSTER_SLUGS,
   MAX_HERO_UNITS,
   DEPLOY_CATEGORY_QUOTAS,
@@ -154,7 +163,7 @@ const DEFAULT_HERO_PRESETS = Object.freeze({
  * - 集成 GroundNameplateCollision 贴身名牌避让与 100 混编性能隔离。
  */
 export class TacticalVehicleAndCombatSystem {
-  constructor({ scene, camera, hostElement, support, physicsEngine, loader, renderer = null, vehicleEnvMap = null, renderResolution = null }) {
+  constructor({ scene, camera, hostElement, support, physicsEngine, loader, renderer = null, vehicleEnvMap = null, renderResolution = null, hordeOptions = null }) {
     this.scene = scene;
     this.camera = camera;
     this.hostElement = hostElement;
@@ -263,6 +272,80 @@ export class TacticalVehicleAndCombatSystem {
       },
     });
     this._fogLastNowSec = 0;
+
+    // 9km 尸群分级渲染与行为引擎极薄挂载（SCAV-34：默认惰性启动，严禁阻塞冷启，隔离模式 0 请求 0 DC）
+    this._hordeAllowed = Boolean(hordeOptions?.enabled);
+    this._hordeFogRevealOverride = Boolean(hordeOptions?.fogRevealOverride);
+    this._hordeBaseUrl = hordeOptions?.baseUrl || '/zombies-v1';
+    this._hordeInitPopulation = Number.isInteger(hordeOptions?.population) ? hordeOptions.population : 750;
+    this._editorActive = false;
+    this._hordeBootDeferred = false;
+    this._hordeEngineKind = 'none';
+    this.hordeEngine = null;
+    this.hordeRenderer = null;
+    this._hordeSharedState = null;
+    this._hordeSharedClusters = null;
+    this._hordeEngineInitPromise = null;
+    this._hordeBootPromise = null;
+    this._hordeSimAccumSec = 0;
+    this._hordeSoundSeq = 0;
+    this._hordeRecentSoundIds = new Uint32Array(64);
+    this._hordeRecentSoundCursor = 0;
+    this._hordeLastSimMs = 0;
+    this._hordeLastSyncMs = 0;
+    this._hordeFocus = { x: 0, z: 85 };
+    this._hordeNavDirtyListeners = new Set();
+    this._hordeSupportHint = { referenceY: 0 };
+    this._hordeSupportOut = { state: 'ready', supported: true, y: 0, height: 0, role: 1, normalY: 1, waterHeight: NaN, waterDepth: 0, isWater: false };
+    this._hordePatchCellKeys = new Array(72 * 72);
+    this._boundSampleSupportZeroAlloc = (x, z, referenceY, out) => this._sampleSupportZeroAlloc(x, z, referenceY, out);
+    this._hordeTargetPool = Array.from({ length: 64 }, () => ({
+      id: '', x: 0, y: 0, z: 0, kind: 'ground', role: 'ground', heightM: 0, alive: true, destroyed: false, evacuated: false,
+    }));
+    this._hordeTargetsBuf = [];
+    this._hordeTargetsBuf.targets = this._hordeTargetsBuf;
+    this._hordeTargetsBuf.count = 0;
+    this._hordeTargetsBuf.nowSec = 0;
+    this._hordeFogSnapView = {
+      width: 0,
+      height: 0,
+      bounds: null,
+      gridVersion: -1,
+      updatedAtSec: 0,
+      enabled: false,
+      currRGBA: null,
+    };
+    this._boundSyncFogEnemies = (list, t) => this.syncFogEnemies(list, t);
+    this._boundIsHordeActive = () => this._isHordeActive();
+    this._hordeSyncArgs = {
+      state: null,
+      clusters: null,
+      camera: this.camera,
+      span: 135,
+      focusX: 0,
+      focusZ: 85,
+      timeSec: 0,
+      interpAlpha: 1.0,
+      fogSnapshot: this._hordeFogSnapView,
+      syncFogEnemies: this._boundSyncFogEnemies,
+    };
+    this._hordeMetricsOut = {
+      contractVersion: HORDE_CONTRACT_VERSION,
+      count: 0,
+      aliveCount: 0,
+      dyingCount: 0,
+      tick: 0,
+      simTimeSec: 0,
+      defaultHp: 100,
+      zoneInitialCounts: new Uint16Array(3),
+      zoneAliveCounts: new Uint16Array(3),
+      zoneDeadCounts: new Uint16Array(3),
+    };
+    // 单一路径订阅物理 OBB 变更，彻底杜绝建筑增删改引起导航失效 3× 重复触发
+    this._unsubPhysicsOcclusionDirty = typeof this.physics?.onOcclusionDirty === 'function'
+      ? this.physics.onOcclusionDirty(evt => this.invalidateHordeNavigation(evt))
+      : null;
+    this._disposed = false;
   }
 
   syncHostSize() {
@@ -274,6 +357,22 @@ export class TacticalVehicleAndCombatSystem {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this._hordeBootDeferred = false;
+    this._unsubPhysicsOcclusionDirty?.();
+    this._unsubPhysicsOcclusionDirty = null;
+    this._hordeNavDirtyListeners.clear();
+    if (this.hordeRenderer) {
+      this.hordeRenderer.dispose();
+      this.hordeRenderer = null;
+    }
+    if (this.hordeEngine) {
+      this.hordeEngine.dispose?.();
+      this.hordeEngine = null;
+    }
+    this._hordeSharedState = null;
+    this._hordeSharedClusters = null;
     if (this._hostResizeObserver) {
       this._hostResizeObserver.disconnect();
       this._hostResizeObserver = null;
@@ -281,6 +380,754 @@ export class TacticalVehicleAndCombatSystem {
     if (this._isHostDomElement && typeof window !== 'undefined') {
       window.removeEventListener('resize', this._onWindowResize);
     }
+  }
+
+  _isHordeActive() {
+    return Boolean(
+      !this._disposed &&
+      this._hordeAllowed &&
+      !this._editorActive &&
+      this.combatMode === 'g01_vehicles'
+    );
+  }
+
+  _hasHordePatchTileAt(sup, hf, x, z) {
+    const tiles = sup?.patchTiles;
+    if (!tiles || tiles.size === 0 || !hf) return false;
+    if (x < hf.minX || x > hf.maxX || z < hf.minZ || z > hf.maxZ) return false;
+    const cx = Math.min(71, Math.max(0, Math.floor((x - hf.minX) / 125)));
+    const cz = Math.min(71, Math.max(0, Math.floor((z - hf.minZ) / 125)));
+    const idx = cz * 72 + cx;
+    let key = this._hordePatchCellKeys[idx];
+    if (key === undefined) {
+      key = `${cx}-${cz}`;
+      this._hordePatchCellKeys[idx] = key;
+    }
+    return tiles.has(key);
+  }
+
+  _sampleSupportZeroAlloc(x, z, referenceY, out) {
+    const target = out || {};
+    const sup = this.support;
+    if (!sup || !Number.isFinite(x) || !Number.isFinite(z)) {
+      target.state = 'unsupported';
+      target.supported = false;
+      target.y = NaN;
+      target.height = NaN;
+      target.role = 0;
+      target.normalY = 0;
+      target.waterHeight = NaN;
+      target.waterDepth = 0;
+      target.isWater = false;
+      return false;
+    }
+
+    const hf = sup.hf;
+    // 使用惰性预缓存的 72×72 格键数组实时直查 patchTiles.has(key)：零热路径字符串分配且永不因等量换格过期
+    const hasPatchTile = hf ? this._hasHordePatchTileAt(sup, hf, x, z) : false;
+    if (hf && !hasPatchTile) {
+      const { width, height, minX, minZ, stepX, stepZ, minH, qGrid, roleGrid, roleGridHalf, halfWidth, nyGrid } = hf;
+      const px = (x - minX) / stepX;
+      const pz = (z - minZ) / stepZ;
+      if (!Number.isFinite(px) || !Number.isFinite(pz) || px < -1e-5 || pz < -1e-5 || px > width - 1 + 1e-5 || pz > height - 1 + 1e-5) {
+        target.state = 'unsupported';
+        target.supported = false;
+        target.y = NaN;
+        target.height = NaN;
+        target.role = 0;
+        target.normalY = 0;
+        target.waterHeight = NaN;
+        target.waterDepth = 0;
+        target.isWater = false;
+        return false;
+      }
+      const cpx = px < 0 ? 0 : (px > width - 1 ? width - 1 : px);
+      const cpz = pz < 0 ? 0 : (pz > height - 1 ? height - 1 : pz);
+      const ix = Math.min(width - 2, Math.floor(cpx));
+      const iz = Math.min(height - 2, Math.floor(cpz));
+      const ax = cpx - ix;
+      const az = cpz - iz;
+      const i00 = iz * width + ix;
+      const q00 = qGrid[i00];
+      const q10 = qGrid[i00 + 1];
+      const q01 = qGrid[i00 + width];
+      const q11 = qGrid[i00 + width + 1];
+      if (q00 === 65535 || q10 === 65535 || q01 === 65535 || q11 === 65535) {
+        target.state = 'unsupported';
+        target.supported = false;
+        target.y = NaN;
+        target.height = NaN;
+        target.role = 0;
+        target.normalY = 0;
+        target.waterHeight = NaN;
+        target.waterDepth = 0;
+        target.isWater = false;
+        return false;
+      }
+      const scaleH = sup.scaleH ?? ((hf.maxH - minH) / 65534.0);
+      const h00 = minH + q00 * scaleH;
+      const h10 = minH + q10 * scaleH;
+      const h01 = minH + q01 * scaleH;
+      const h11 = minH + q11 * scaleH;
+      const h = (h00 * (1 - ax) + h10 * ax) * (1 - az) + (h01 * (1 - ax) + h11 * ax) * az;
+
+      let role = 1;
+      let normalY = 0.98;
+      if (roleGrid) {
+        const rIdx = (az < 0.5 ? iz : iz + 1) * width + (ax < 0.5 ? ix : ix + 1);
+        role = roleGrid[rIdx] || 1;
+        normalY = Math.max(0.1, (nyGrid ? nyGrid[rIdx] : 250) / 255.0);
+      } else if (roleGridHalf) {
+        const hix = Math.min(halfWidth - 1, (ax < 0.5 ? ix : ix + 1) >> 1);
+        const hiz = Math.min(halfWidth - 1, (az < 0.5 ? iz : iz + 1) >> 1);
+        role = roleGridHalf[hiz * halfWidth + hix] || 1;
+        const gx = (h10 - h00) / stepX;
+        const gz = (h01 - h00) / stepZ;
+        normalY = 1.0 / Math.sqrt(1.0 + gx * gx + gz * gz);
+      }
+      target.state = 'ready';
+      target.supported = true;
+      target.y = h;
+      target.height = h;
+      target.role = role;
+      target.normalY = normalY;
+      target.waterHeight = NaN;
+      target.waterDepth = 0;
+      target.isWater = role === 5;
+      return true;
+    }
+
+    // 命中立体双层/桥梁补丁块时回落至 querySupport
+    const hint = this._hordeSupportHint;
+    hint.referenceY = Number.isFinite(referenceY) ? referenceY : undefined;
+    const res = sup.querySupport ? sup.querySupport(x, z, hint) : sup.query?.(x, z, hint);
+    if (!res || res.state !== 'ready' || !Number.isFinite(res.height)) {
+      target.state = 'unsupported';
+      target.supported = false;
+      target.y = NaN;
+      target.height = NaN;
+      target.role = 0;
+      target.normalY = 0;
+      target.waterHeight = NaN;
+      target.waterDepth = 0;
+      target.isWater = false;
+      return false;
+    }
+    const wDepth = Number.isFinite(res.waterDepth) ? res.waterDepth : 0;
+    target.state = 'ready';
+    target.supported = true;
+    target.y = res.height;
+    target.height = res.height;
+    target.role = res.role || 1;
+    target.normalY = Number.isFinite(res.normalY) ? res.normalY : 0.98;
+    target.waterHeight = Number.isFinite(res.waterHeight) ? res.waterHeight : NaN;
+    target.waterDepth = wDepth;
+    target.isWater = res.role === 5 || wDepth > 0.15;
+    return true;
+  }
+
+  _buildHordeEnvironment() {
+    const self = this;
+    return {
+      sampleSupport(x, z, referenceY, out) {
+        return self._sampleSupportZeroAlloc(x, z, referenceY, out);
+      },
+      getObbsInBounds(minX, minZ, maxX, maxZ) {
+        if (!self.physics || typeof self.physics.getActiveOBBsInBounds !== 'function') return [];
+        return self.physics.getActiveOBBsInBounds(minX, minZ, maxX, maxZ);
+      },
+      // 统一收敛至 _hordeNavDirtyListeners 单一枢纽，避免与 physics.onOcclusionDirty 叠加重复触发
+      subscribeNavigationDirty(listener) {
+        if (typeof listener !== 'function') return () => {};
+        self._hordeNavDirtyListeners.add(listener);
+        return () => {
+          self._hordeNavDirtyListeners.delete(listener);
+        };
+      },
+    };
+  }
+
+  _normalizeHordeSpawnOpts(opts = {}) {
+    const capacity = this._hordeSharedState?.capacity ?? DEFAULT_HORDE_CONFIG.capacity;
+    const rawPreset = typeof opts?.preset === 'string' && opts.preset.trim() ? opts.preset.trim() : 'airbase_default';
+    const preset = rawPreset === 'default' ? 'airbase_default' : rawPreset;
+    const rawCount = opts?.count !== undefined && opts.count !== null
+      ? opts.count
+      : (opts?.population !== undefined && opts.population !== null ? opts.population : this._hordeInitPopulation);
+    const parsed = Number(rawCount);
+    const count = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(capacity, Math.floor(parsed)))
+      : this._hordeInitPopulation;
+
+    const normalized = { preset, count, population: count };
+    const fc = opts?.focusCenter;
+    const hasExplicitFocus = Boolean(
+      (fc && Number.isFinite(fc.x) && Number.isFinite(fc.z)) ||
+      (Number.isFinite(opts?.focusX) && Number.isFinite(opts?.focusZ)),
+    );
+    if (hasExplicitFocus) {
+      const fx = Number.isFinite(fc?.x) ? fc.x : opts.focusX;
+      const fz = Number.isFinite(fc?.z) ? fc.z : opts.focusZ;
+      const focusCenter = { x: fx, z: fz };
+      if (Number.isFinite(fc?.radiusM) && fc.radiusM > 0) focusCenter.radiusM = fc.radiusM;
+      normalized.focusCenter = focusCenter;
+      normalized.focusX = fx;
+      normalized.focusZ = fz;
+    }
+    if (Number.isInteger(opts?.seed)) normalized.seed = opts.seed;
+    return normalized;
+  }
+
+  async _ensureHordeEngine() {
+    if (this.hordeEngine) return this.hordeEngine;
+    if (this._hordeEngineInitPromise) return this._hordeEngineInitPromise;
+    const initPromise = (async () => {
+      const config = DEFAULT_HORDE_CONFIG;
+      if (!this._hordeSharedState) this._hordeSharedState = createHordeState(config);
+      if (!this._hordeSharedClusters) this._hordeSharedClusters = createHordeClusterBuffer(config.maxClusters);
+      const environment = this._buildHordeEnvironment();
+
+      let engine = null;
+      let engineKind = 'fallback_sim';
+      try {
+        const mod = await import('./尸群/流场与行为引擎.mjs');
+        if (typeof mod?.createHordeEngine === 'function') {
+          engine = mod.createHordeEngine({
+            state: this._hordeSharedState,
+            clusters: this._hordeSharedClusters,
+            config,
+            environment,
+          });
+          engineKind = 'flow_engine';
+        }
+      } catch {
+        engine = null;
+      }
+      if (!engine) {
+        engine = createFallbackHordeEngine({
+          state: this._hordeSharedState,
+          clusters: this._hordeSharedClusters,
+          config,
+          environment,
+          terrainSupport: this.support,
+          physicsEngine: this.physics,
+        });
+        engineKind = 'fallback_sim';
+      }
+      if (this._disposed) {
+        engine.dispose?.();
+        return null;
+      }
+      try {
+        const spawnFn = engine.initPreset || engine.spawnPreset;
+        spawnFn?.(this._normalizeHordeSpawnOpts({ preset: 'airbase_default', count: this._hordeInitPopulation }));
+      } catch (err) {
+        engine.dispose?.();
+        throw err;
+      }
+      this.hordeEngine = engine;
+      this._hordeEngineKind = engineKind;
+      return engine;
+    })();
+    this._hordeEngineInitPromise = initPromise;
+    try {
+      return await initPromise;
+    } finally {
+      if (this._hordeEngineInitPromise === initPromise) {
+        this._hordeEngineInitPromise = null;
+      }
+    }
+  }
+
+  bootHordeAssets() {
+    if (!this._hordeAllowed || this._disposed) {
+      return Promise.resolve({ status: 'disabled', ready: false, degraded: false, loadedRoles: 0, totalRoles: 14 });
+    }
+    if (!this._isHordeActive()) {
+      this._hordeBootDeferred = true;
+      return Promise.resolve({ status: 'deferred', ready: false, degraded: false, loadedRoles: 0, totalRoles: 14 });
+    }
+    if (this._hordeBootPromise) return this._hordeBootPromise;
+    this._hordeBootDeferred = false;
+    const runPromise = (async () => {
+      try {
+        const engine = await this._ensureHordeEngine();
+        if (!engine || this._disposed) {
+          return { status: 'disposed', ready: false, degraded: false, loadedRoles: 0, totalRoles: 14 };
+        }
+        if (!this._isHordeActive()) {
+          this._hordeBootDeferred = true;
+          return { status: 'deferred', ready: false, degraded: false, loadedRoles: 0, totalRoles: 14 };
+        }
+        if (!this.hordeRenderer) {
+          this.hordeRenderer = new HordeTieredRenderer({
+            scene: this.scene,
+            renderer: this.renderer,
+            envMap: this.vehicleEnvMap,
+            support: this.support,
+            sampleSupport: this._boundSampleSupportZeroAlloc,
+            baseUrl: this._hordeBaseUrl,
+            fogRevealOverride: this._hordeFogRevealOverride,
+            isBootAllowed: this._boundIsHordeActive,
+          });
+        }
+        this.hordeRenderer.setEnabled(this._isHordeActive());
+        const res = await this.hordeRenderer.bootAssets();
+        if (res?.status === 'deferred' && !this._disposed) {
+          this._hordeBootDeferred = true;
+        }
+        return res;
+      } catch (err) {
+        // 启动失败立即清理受损句柄并允许后续重试，绝不锁死 rejected Promise
+        if (this.hordeEngine && !this.hordeRenderer) {
+          try {
+            this.hordeEngine.dispose?.();
+          } catch {
+            // 忽略释放异常
+          }
+          this.hordeEngine = null;
+          this._hordeEngineKind = 'none';
+        }
+        throw err;
+      } finally {
+        const status = this.hordeRenderer?.assetStatus;
+        if (status !== 'ready' && status !== 'degraded_proxy') {
+          if (this._hordeBootPromise === runPromise) {
+            this._hordeBootPromise = null;
+          }
+          // 竞态恢复：若在旧启动中止收尾的空档里已切回 G01，立即自动续启加载
+          if (!this._disposed && this._isHordeActive() && this._hordeBootDeferred) {
+            this._hordeBootDeferred = false;
+            this.bootHordeAssets().catch(() => {});
+          }
+        }
+      }
+    })();
+    this._hordeBootPromise = runPromise;
+    return runPromise;
+  }
+
+  _syncHordeActivationState() {
+    const active = this._isHordeActive();
+    if (!active && this._hordeAllowed && !this._disposed && (!this.hordeRenderer || this.hordeRenderer.assetStatus === 'idle' || this.hordeRenderer.assetStatus === 'loading')) {
+      this._hordeBootDeferred = true;
+    }
+    if (this.hordeRenderer) {
+      this.hordeRenderer.setEnabled(active);
+      if (!active) {
+        this.syncFogEnemies([], this._fogLastNowSec);
+      }
+    }
+    if (active && !this._hordeBootPromise && (this._hordeBootDeferred || (this.hordeRenderer && this.hordeRenderer.assetStatus === 'idle'))) {
+      this._hordeBootDeferred = false;
+      this.bootHordeAssets().catch(() => {});
+    }
+  }
+
+  setHordeExternalDisabled(disabled) {
+    this._editorActive = Boolean(disabled);
+    this._syncHordeActivationState();
+  }
+
+  invalidateHordeNavigation(region = null) {
+    // 若引擎已通过 environment.subscribeNavigationDirty 登记回调，仅派发给订阅者一次；否则直调一次，杜绝 3× 重复
+    if (this._hordeNavDirtyListeners.size > 0) {
+      for (const fn of this._hordeNavDirtyListeners) {
+        try {
+          fn(region);
+        } catch {
+          // 忽略单个监听器异常
+        }
+      }
+      return;
+    }
+    this.hordeEngine?.invalidateNavigation?.(region);
+  }
+
+  _recordHordeSoundId(id) {
+    const ring = this._hordeRecentSoundIds;
+    ring[this._hordeRecentSoundCursor] = id >>> 0;
+    this._hordeRecentSoundCursor = (this._hordeRecentSoundCursor + 1) & 63;
+  }
+
+  _isRecentHordeSoundId(id) {
+    const ring = this._hordeRecentSoundIds;
+    const u = id >>> 0;
+    for (let i = 0; i < 64; i++) {
+      if (ring[i] === u) return true;
+    }
+    return false;
+  }
+
+  _allocAutoHordeSoundId() {
+    let cand = this._hordeSoundSeq >= 0xFFFFFFFF ? 1 : (this._hordeSoundSeq + 1);
+    for (let k = 0; k < 65; k++) {
+      if (!this._isRecentHordeSoundId(cand)) break;
+      cand = cand >= 0xFFFFFFFF ? 1 : (cand + 1);
+    }
+    this._hordeSoundSeq = cand;
+    this._recordHordeSoundId(cand);
+    return cand;
+  }
+
+  triggerHordeSoundEvent(x, z, radiusM = 300, intensity = 1.0, kind = 'explosion') {
+    if (!this._isHordeActive() || !this.hordeEngine) return null;
+    const emitFn = this.hordeEngine.emitSound || this.hordeEngine.pushSoundEvent;
+    if (typeof emitFn !== 'function') return null;
+
+    const nowSec = Number.isFinite(this._fogLastNowSec) ? this._fogLastNowSec : 0;
+    const validKind = (k) => (
+      k === HORDE_SOUND_KINDS.DECOY ||
+      k === HORDE_SOUND_KINDS.GUNFIRE ||
+      k === HORDE_SOUND_KINDS.EXPLOSION ||
+      k === HORDE_SOUND_KINDS.ENGINE
+    ) ? k : HORDE_SOUND_KINDS.EXPLOSION;
+
+    let evt;
+    if (typeof x === 'object' && x !== null) {
+      const k = validKind(x.kind);
+      const prof = DEFAULT_HORDE_CONFIG.soundProfiles[k];
+      const w = Number.isFinite(Number(x.weight ?? x.intensity)) ? Math.max(0, Math.min(1, Number(x.weight ?? x.intensity))) : prof.weight;
+      const dur = Number.isFinite(Number(x.durationSec ?? x.ttlSec)) && Number(x.durationSec ?? x.ttlSec) > 0
+        ? Number(x.durationSec ?? x.ttlSec)
+        : prof.ttlSec;
+      let id;
+      if (Number.isInteger(x.id) && x.id >= 1 && x.id <= 0xFFFFFFFF) {
+        id = x.id;
+        // 显式正 UInt32 ID 同步推进自增水位并写入近期环缓冲，避免后续分配及回绕撞号
+        if (id > this._hordeSoundSeq) this._hordeSoundSeq = id;
+        this._recordHordeSoundId(id);
+      } else {
+        id = this._allocAutoHordeSoundId();
+      }
+      evt = {
+        id,
+        kind: k,
+        x: Number(x.x),
+        z: Number(x.z),
+        radiusM: Number.isFinite(Number(x.radiusM)) && Number(x.radiusM) > 0 ? Number(x.radiusM) : prof.radiusM,
+        weight: w,
+        intensity: w,
+        durationSec: dur,
+        ttlSec: dur,
+        nowSec: Number.isFinite(Number(x.nowSec)) ? Number(x.nowSec) : nowSec,
+      };
+    } else {
+      const k = validKind(kind);
+      const prof = DEFAULT_HORDE_CONFIG.soundProfiles[k];
+      const w = Number.isFinite(Number(intensity)) ? Math.max(0, Math.min(1, Number(intensity))) : prof.weight;
+      evt = {
+        id: this._allocAutoHordeSoundId(),
+        kind: k,
+        x: Number(x),
+        z: Number(z),
+        radiusM: Number.isFinite(Number(radiusM)) && Number(radiusM) > 0 ? Number(radiusM) : prof.radiusM,
+        weight: w,
+        intensity: w,
+        durationSec: prof.ttlSec,
+        ttlSec: prof.ttlSec,
+        nowSec,
+      };
+    }
+    if (!Number.isFinite(evt.x) || !Number.isFinite(evt.z)) return null;
+    return emitFn(evt);
+  }
+
+  _resolveHordeTargetKind(u) {
+    // 优先识别 iconKind === 'uav'（真实 us_mq9 元数据为 role='fixed_wing', iconKind='uav'）
+    if (u.iconKind === 'uav') return 'uav';
+    const rawRole = String(u.role || 'ground');
+    const arch = String(u.archetype || '');
+    if (rawRole === 'uav' || arch === 'fixed_wing_uav') return 'uav';
+    if (rawRole === 'fixed_wing') return 'fixed_wing';
+    if (rawRole === 'helicopter' || rawRole === 'heli') return 'helicopter';
+    return 'ground';
+  }
+
+  _stepHorde(dt, nowSeconds, currentSpan, focusCenter) {
+    if (!this.hordeRenderer || !this.hordeEngine) return;
+    const active = this._isHordeActive();
+    if (!active) {
+      if (this.hordeRenderer.enabled) {
+        this.hordeRenderer.setEnabled(false);
+        this.syncFogEnemies([], nowSeconds);
+      }
+      return;
+    }
+    if (!this.hordeRenderer.enabled) {
+      this.hordeRenderer.setEnabled(true);
+    }
+
+    if (focusCenter && Number.isFinite(focusCenter.x) && Number.isFinite(focusCenter.z)) {
+      this._hordeFocus.x = focusCenter.x;
+      this._hordeFocus.z = focusCenter.z;
+    }
+
+    // 从预分配对象池复用目标槽位（人数波动零重建对象），按 SCAV-33 契约写入 kind 与 heightM
+    const targets = this._hordeTargetsBuf;
+    const pool = this._hordeTargetPool;
+    let tCount = 0;
+    const sup = this.support;
+    for (let i = 0; i < this.heroUnits.length; i++) {
+      const u = this.heroUnits[i];
+      if (!u || u.evacuated || u.destroyed || u.alive === false || !u.node?.visible) continue;
+      const pos = u.node.position;
+      if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
+      const kind = this._resolveHordeTargetKind(u);
+      let heightM = 0;
+      let py = Number.isFinite(pos.y) ? pos.y : 0;
+      if (kind !== 'ground') {
+        const gy = this._sampleSupportZeroAlloc(pos.x, pos.z, py, this._hordeSupportOut) ? this._hordeSupportOut.y : 0;
+        heightM = Math.max(0, py - (Number.isFinite(gy) ? gy : 0));
+      }
+
+      let slot = pool[tCount];
+      if (!slot) {
+        slot = { id: '', x: 0, y: 0, z: 0, kind: 'ground', role: 'ground', heightM: 0, alive: true, destroyed: false, evacuated: false };
+        pool[tCount] = slot;
+      }
+      slot.id = u.id;
+      slot.x = pos.x;
+      slot.y = py;
+      slot.z = pos.z;
+      slot.kind = kind;
+      slot.role = kind;
+      slot.heightM = heightM;
+      slot.alive = true;
+      slot.destroyed = false;
+      slot.evacuated = false;
+      targets[tCount] = slot;
+      tCount++;
+    }
+    targets.length = tCount;
+    targets.count = tCount;
+    targets.nowSec = nowSeconds;
+
+    const t0 = performance.now();
+    this.hordeEngine.setTargets?.(targets);
+
+    const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
+    let interpAlpha = 1.0;
+    if (typeof this.hordeEngine.step === 'function') {
+      const stepRet = this.hordeEngine.step(safeDt, nowSeconds);
+      if (typeof stepRet === 'number' && Number.isFinite(stepRet)) {
+        interpAlpha = stepRet < 0 ? 0 : (stepRet > 1 ? 1 : stepRet);
+        this._hordeSimAccumSec = interpAlpha * FIXED_DT;
+      } else if (stepRet && typeof stepRet === 'object' && Number.isFinite(stepRet.alpha)) {
+        interpAlpha = stepRet.alpha < 0 ? 0 : (stepRet.alpha > 1 ? 1 : stepRet.alpha);
+        this._hordeSimAccumSec = Number.isFinite(stepRet.remainderSec)
+          ? Math.max(0, stepRet.remainderSec)
+          : interpAlpha * FIXED_DT;
+      } else if (stepRet && typeof stepRet === 'object' && Number.isFinite(stepRet.remainderSec)) {
+        this._hordeSimAccumSec = Math.max(0, stepRet.remainderSec);
+        const rawAlpha = this._hordeSimAccumSec / FIXED_DT;
+        interpAlpha = rawAlpha < 0 ? 0 : (rawAlpha > 1 ? 1 : rawAlpha);
+      } else {
+        // 兼容返回 undefined / null 或无 alpha/remainderSec 对象：对齐 SCAV-33 规则（最多 4 步并丢弃整步积压）
+        const total = this._hordeSimAccumSec + safeDt;
+        const due = Math.floor((total + 1e-9) / FIXED_DT);
+        this._hordeSimAccumSec = Math.max(0, total - due * FIXED_DT);
+        const rawAlpha = this._hordeSimAccumSec / FIXED_DT;
+        interpAlpha = rawAlpha < 0 ? 0 : (rawAlpha > 1 ? 1 : rawAlpha);
+      }
+    } else if (typeof this.hordeEngine.stepFixed === 'function') {
+      const total = this._hordeSimAccumSec + safeDt;
+      const due = Math.floor((total + 1e-9) / FIXED_DT);
+      const run = Math.min(4, due);
+      this._hordeSimAccumSec = Math.max(0, total - due * FIXED_DT);
+      for (let s = 0; s < run; s++) {
+        this.hordeEngine.stepFixed(FIXED_DT);
+      }
+      interpAlpha = Math.max(0, Math.min(1, this._hordeSimAccumSec / FIXED_DT));
+    }
+    const t1 = performance.now();
+
+    const soa = this.hordeEngine.getState ? this.hordeEngine.getState() : this.hordeEngine.getSoAState?.();
+    const clusters = this.hordeEngine.getClusters ? this.hordeEngine.getClusters() : null;
+
+    // 零堆分配读取战争迷雾视图（直接原位同步 fogOfWar 标量，不每帧调 getFogSnapshot() 新建对象）
+    const fog = this.fogOfWar;
+    const fogView = this._hordeFogSnapView;
+    if (fog) {
+      fogView.width = fog.width;
+      fogView.height = fog.height;
+      fogView.bounds = fog.bounds;
+      fogView.gridVersion = fog.gridVersion;
+      fogView.updatedAtSec = fog.updatedAtSec;
+      fogView.enabled = Boolean(fog.enabled && !fog.revealAllDebug);
+      fogView.currRGBA = fog.currRGBA;
+    } else {
+      fogView.enabled = false;
+      fogView.currRGBA = null;
+      fogView.gridVersion = -1;
+    }
+
+    const syncArgs = this._hordeSyncArgs;
+    syncArgs.state = soa;
+    syncArgs.clusters = clusters;
+    syncArgs.camera = this.camera;
+    syncArgs.span = currentSpan;
+    syncArgs.focusX = this._hordeFocus.x;
+    syncArgs.focusZ = this._hordeFocus.z;
+    syncArgs.timeSec = nowSeconds;
+    syncArgs.interpAlpha = interpAlpha;
+    syncArgs.fogSnapshot = fog ? fogView : null;
+    this.hordeRenderer.syncFrame(syncArgs);
+
+    const t2 = performance.now();
+    this._hordeLastSimMs = t1 - t0;
+    this._hordeLastSyncMs = t2 - t1;
+  }
+
+  _readHordeEngineMetrics() {
+    const engine = this.hordeEngine;
+    if (!engine) return null;
+    if (typeof engine.getStats === 'function') {
+      try {
+        return engine.getStats();
+      } catch {
+        // 回落至带 out 的 getMetrics
+      }
+    }
+    if (typeof engine.getMetrics === 'function') {
+      try {
+        const m = engine.getMetrics(this._hordeMetricsOut);
+        if (m) {
+          return {
+            contractVersion: m.contractVersion,
+            count: m.count,
+            aliveCount: m.aliveCount,
+            dyingCount: m.dyingCount,
+            tick: m.tick,
+            simTimeSec: m.simTimeSec,
+          };
+        }
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  getHordeHandle() {
+    const self = this;
+    return {
+      getSnapshot() {
+        const base = self.hordeRenderer
+          ? self.hordeRenderer.getSnapshot()
+          : {
+            enabled: false,
+            assetStatus: self._hordeAllowed ? (self._hordeBootDeferred ? 'deferred' : 'idle') : 'disabled',
+            degradeReason: '',
+            loadedRoleCount: 0,
+            totalRoles: 14,
+            fogRevealOverride: self._hordeFogRevealOverride,
+            nearBudget: 320,
+            fullFarActive: false,
+            lod1SpanActive: false,
+            footprintActive: false,
+            spanDebugOverride: null,
+            activeLod1Roles: [],
+            currentSpan: 135,
+            populationCount: 0,
+            aliveCount: 0,
+            visibleAuthoritativeCount: 0,
+            culledCount: 0,
+            nearLod1Count: 0,
+            nearLod2Count: 0,
+            farImpostorCount: 0,
+            farClusterMemberCount: 0,
+            conservationOk: true,
+            requestedLod1RoleMask: 0,
+            loadedLod1RoleMask: 0,
+            activeLod1Leases: 0,
+            loadingLod1Count: 0,
+            nearActiveDrawCalls: 0,
+            farSilhouetteDrawCalls: 0,
+            farFootprintDrawCalls: 0,
+            estimatedTotalDrawCalls: 0,
+            clusterCount: 0,
+            activeFootprintCount: 0,
+            footprintVisibleMemberTotal: 0,
+            footprintMaxRadiusM: 0,
+            fogGridVersion: -1,
+            fogFilteredCount: 0,
+            frustumCulledCount: 0,
+            nonFiniteSkippedCount: 0,
+            fogBoundaryLeakCount: 0,
+            lastSyncMs: 0,
+            syncCount: 0,
+          };
+        return {
+          ...base,
+          allowed: self._hordeAllowed,
+          active: self._isHordeActive(),
+          combatMode: self.combatMode,
+          engineKind: self._hordeEngineKind,
+          lastSimMs: Number(self._hordeLastSimMs.toFixed(3)),
+          lastSyncMs: Number(self._hordeLastSyncMs.toFixed(3)),
+          engineMetrics: self._readHordeEngineMetrics(),
+        };
+      },
+      inspectRenderedInstances() {
+        if (!self.hordeRenderer) {
+          return {
+            nearSubmitted: 0,
+            lod1Submitted: 0,
+            lod2Submitted: 0,
+            farSubmitted: 0,
+            footprintSubmitted: 0,
+            totalEntitySubmitted: 0,
+            leakCount: 0,
+            hordeDrawCalls: 0,
+            footprints: [],
+          };
+        }
+        const checkFog = self.hordeRenderer.fogRevealOverride
+          ? null
+          : (wx, wz) => Boolean(self.queryFogAt(wx, wz)?.visible);
+        return self.hordeRenderer.inspectRenderedInstances(checkFog);
+      },
+      resetRenderDrawCounter() {
+        self.hordeRenderer?.resetRenderDrawCounter();
+      },
+      getRenderDrawCounter() {
+        return self.hordeRenderer ? self.hordeRenderer.getRenderDrawCounter() : 0;
+      },
+      waitForAssetsReady(timeoutMs = 15000) {
+        if (!self._hordeAllowed || self._disposed) {
+          return Promise.resolve({ status: 'disabled', ready: false, degraded: false, loadedRoles: 0, totalRoles: 14 });
+        }
+        return self.bootHordeAssets().then(res => {
+          if (res?.status === 'deferred' || res?.status === 'disabled' || res?.status === 'disposed') return res;
+          return self.hordeRenderer?.waitForAssetsReady(timeoutMs) || res;
+        });
+      },
+      setFogRevealOverride(flag) {
+        self._hordeFogRevealOverride = Boolean(flag);
+        return self.hordeRenderer ? self.hordeRenderer.setFogRevealOverride(flag) : self._hordeFogRevealOverride;
+      },
+      setNearBudget(budget) {
+        return self.hordeRenderer ? self.hordeRenderer.setNearBudget(budget) : Math.max(0, Math.min(400, Math.floor(Number(budget) || 0)));
+      },
+      async spawnPreset(opts = {}) {
+        if (!self._hordeAllowed || self._disposed) return null;
+        const engine = await self._ensureHordeEngine();
+        if (!engine) return null;
+        const spawnFn = engine.initPreset || engine.spawnPreset;
+        const normalized = self._normalizeHordeSpawnOpts(opts);
+        const res = spawnFn?.(normalized);
+        self._hordeSimAccumSec = 0;
+        self.hordeRenderer?.resetTimeline();
+        return res || null;
+      },
+      triggerSoundEvent(x, z, radiusM = 300, intensity = 1.0, kind = 'explosion') {
+        return self.triggerHordeSoundEvent(x, z, radiusM, intensity, kind);
+      },
+      setSpanDebug(spanOrNull) {
+        return self.hordeRenderer ? self.hordeRenderer.setSpanDebug(spanOrNull) : null;
+      },
+    };
   }
 
   _getActiveFogUnits() {
@@ -1376,8 +2223,10 @@ export class TacticalVehicleAndCombatSystem {
       this.squadInstMesh.visible = false;
       this.tracerInstMesh.count = 0;
       this.tracerInstMesh.visible = false;
+      this._syncHordeActivationState();
       return { activeUnits: showHeroes ? this.heroUnits.length : 0 };
     }
+    this._syncHordeActivationState();
 
     const count = mode === '10_tanks' ? 10 : 100;
     const cols = mode === '10_tanks' ? 5 : 10;
@@ -1446,7 +2295,7 @@ export class TacticalVehicleAndCombatSystem {
     return { activeUnits: count };
   }
 
-  update(dtSeconds, nowSeconds, currentSpan = 135) {
+  update(dtSeconds, nowSeconds, currentSpan = 135, focusCenter = null) {
     const dt = Math.min(0.1, Math.max(0.001, dtSeconds));
 
     // 1. 更新 G01 / 编队主角载具移动、转向、越障与 V004 贴身名牌避让
@@ -1756,6 +2605,9 @@ export class TacticalVehicleAndCombatSystem {
         nowSec: nowSeconds,
       });
     }
+
+    // 1.6 驱动 9km 尸群行为仿真与近个体/远替身分级渲染（紧跟迷雾同帧消费 currRGBA）
+    this._stepHorde(dt, nowSeconds, currentSpan, focusCenter);
 
     // 2. 更新 10 / 100 混编单位连续机动与弹道（严密隔离，不运行逐车名牌）
     if (this.squadUnits.length > 0) {

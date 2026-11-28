@@ -1,0 +1,713 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {open, readFile} from 'node:fs/promises';
+import {inflateSync} from 'node:zlib';
+import {
+  AIRBASE_BOUNDS, FIXED_DT, HORDE_ROLE_TABLE, HORDE_STATES, HORDE_CLIPS, HORDE_ENTITY_FLAGS,
+  assignHordeLodTiers, createHordeState, createHordeClusterBuffer, createHordeSnapshotBuffer, createLodScratch,
+  readHordeSnapshot, validateHordeConfig,
+} from '../../src/程序化地图/尸群/尸群契约.mjs';
+import {createHordeEngine} from '../../src/程序化地图/尸群/流场与行为引擎.mjs';
+import {HybridTerrainSupport, decodeSCVHHeightfield} from '../../src/程序化地图/高度支撑.mjs';
+import {AutoPhysicsAndNavEngine, decodeSCVCCollisions} from '../../src/程序化地图/自动物理派生.mjs';
+import {parseZombieIndex} from '../../src/程序化丧尸/归档与姿态契约.mjs';
+
+const {ROAM, INVESTIGATE_SOUND, CHASE, SEARCH, RETURN_ZONE, DEAD} = HORDE_STATES;
+const {ALIVE, ACTIVE, DYING, IN_COVER} = HORDE_ENTITY_FLAGS;
+const BOUNDS = {minX: -125, minZ: -125, maxX: 250, maxZ: 125};
+const sum = array => array.reduce((a, b) => a + b, 0);
+const steps = (engine, n) => { for (let i = 0; i < n; i++) engine.stepFixed(); };
+const near = (actual, expected, epsilon = 1e-5) => assert.ok(Math.abs(actual - expected) <= epsilon, `${actual} != ${expected}`);
+
+function makeFixture(points, environment, bounds = BOUNDS) {
+  const config = validateHordeConfig({bounds, population: points.length});
+  const state = createHordeState(config);
+  const clusters = createHordeClusterBuffer(32);
+  state.count = state.aliveCount = points.length;
+  for (let i = 0; i < points.length; i++) {
+    const {x, y = 0, z, role = 0} = points[i];
+    state.id[i] = i + 1;
+    state.x[i] = state.prevX[i] = state.targetX[i] = x;
+    state.y[i] = state.prevY[i] = state.targetY[i] = y;
+    state.z[i] = state.prevZ[i] = state.targetZ[i] = z;
+    state.roleIdx[i] = role;
+    state.flags[i] = ALIVE | ACTIVE;
+    const owner = config.zones.findIndex(zone => x >= zone.minX && x <= zone.maxX && z >= zone.minZ && z <= zone.maxZ);
+    assert.ok(owner >= 0);
+    state.zoneId[i] = owner;
+    state.zoneInitialCounts[owner]++;
+  }
+  state.zoneAliveCounts.set(state.zoneInitialCounts);
+  const engine = createHordeEngine({config, state, clusters, environment});
+  return {engine, state, config, clusters};
+}
+
+function box(id, x, z, hx, hz, angle = 0, sourceKey = id, y = 2, hy = 2) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return {id, sourceKey, center: [x, y, z], halfExtents: [hx, hy, hz], axisX: [c, s], axisZ: [-s, c]};
+}
+
+function within(r, x, z) {
+  return x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ;
+}
+
+// 独立复核线段至旋转矩形的最短距离，覆盖直穿、贴边、圆角和零长度步。
+function distanceToBoxSweep(obb, ax, az, bx, bz) {
+  const [x, , z] = obb.center;
+  const [hx, , hz] = obb.halfExtents;
+  const [ux, uz] = obb.axisX, [vx, vz] = obb.axisZ;
+  const a = [(ax - x) * ux + (az - z) * uz, (ax - x) * vx + (az - z) * vz];
+  const b = [(bx - x) * ux + (bz - z) * uz, (bx - x) * vx + (bz - z) * vz];
+  const d = [b[0] - a[0], b[1] - a[1]], edges = [hx, hz];
+  let from = 0, to = 1;
+  for (let dim = 0; dim < 2; dim++) {
+    const h = edges[dim];
+    if (d[dim] === 0) {
+      if (Math.abs(a[dim]) > h) to = -1;
+    } else {
+      const lo = (-h - a[dim]) / d[dim], hi = (h - a[dim]) / d[dim];
+      from = Math.max(from, Math.min(lo, hi));
+      to = Math.min(to, Math.max(lo, hi));
+    }
+  }
+  if (to >= from) return 0;
+  const point = p => Math.hypot(Math.max(0, Math.abs(p[0]) - hx), Math.max(0, Math.abs(p[1]) - hz));
+  let distance = Math.min(point(a), point(b));
+  const lengthSq = d[0] * d[0] + d[1] * d[1];
+  if (lengthSq === 0) return distance;
+  for (const cx of [-hx, hx]) {
+    for (const cz of [-hz, hz]) {
+      const t = Math.min(1, Math.max(0, ((cx - a[0]) * d[0] + (cz - a[1]) * d[1]) / lengthSq));
+      distance = Math.min(distance, Math.hypot(cx - a[0] - d[0] * t, cz - a[1] - d[1] * t));
+    }
+  }
+  return distance;
+}
+
+function checkMove(state, i, walls) {
+  const role = HORDE_ROLE_TABLE[state.roleIdx[i]];
+  const radius = role.radiusM * state.scale[i], height = role.heightM * state.scale[i];
+  for (const wall of walls) {
+    const y = wall.center[1], hy = wall.halfExtents[1];
+    if (Math.min(state.y[i], state.prevY[i]) >= y + hy || Math.max(state.y[i], state.prevY[i]) + height <= y - hy) continue;
+    const clearance = distanceToBoxSweep(wall, state.prevX[i], state.prevZ[i], state.x[i], state.z[i]);
+    assert.ok(clearance >= radius - 0.0006,
+      `实体 ${state.id[i]} 第 ${state.tick} 步穿过 ${wall.id}，距离 ${clearance}，半径 ${radius}`);
+  }
+}
+
+test('冻结契约、固定步上限和 500／750／1000 席配额守恒', () => {
+  const engine = createHordeEngine();
+  const state = engine.getState();
+  assert.strictEqual(engine.getSoAState(), state);
+  assert.equal(state.contractVersion, 'horde-v1');
+  assert.equal(engine.getClusters().maxClusters, 64);
+  for (const [preset, count] of [['stress_500', 500], ['airbase_default', 750], ['stress_1000', 1000]]) {
+    const result = engine.spawnPreset({preset, seed: 101});
+    assert.equal(result.count, count);
+    assert.equal(result.aliveCount, count);
+    assert.equal(state.count, count);
+    assert.equal(sum(state.zoneInitialCounts), count);
+    assert.deepEqual([...state.zoneInitialCounts], [Math.ceil(count / 3), Math.round(count / 3), Math.floor(count / 3)]);
+    assert.equal(new Set(state.id.subarray(0, count)).size, count);
+    const snapshot = readHordeSnapshot(state, createHordeSnapshotBuffer());
+    assert.notStrictEqual(snapshot.x.buffer, state.x.buffer);
+    assert.equal(snapshot.count, count);
+    assert.equal(snapshot.defaultHp, state.hp[0]);
+  }
+  assert.equal(engine.step(FIXED_DT / 2, 10).stepsRun, 0);
+  assert.equal(engine.step(FIXED_DT / 2, 10 + FIXED_DT).stepsRun, 1);
+  assert.equal(engine.step(10, 20).stepsRun, 4);
+  assert.equal(engine.step(0, 20).stepsRun, 0);
+  assert.equal(state.tick, 5);
+  near(state.simTimeSec, 5 * FIXED_DT);
+  state.hp[0] = 0;
+  steps(engine, 1);
+  assert.equal(state.state[0], DEAD);
+  assert.equal(state.clipCode[0], HORDE_CLIPS.DEATH);
+  assert.ok(state.flags[0] & DYING);
+  assert.equal(sum(state.zoneAliveCounts) + sum(state.zoneDeadCounts), state.count);
+  const metrics = {zoneAliveCounts: new Uint16Array(3)};
+  assert.strictEqual(engine.getMetrics(metrics), metrics);
+  assert.deepEqual(metrics.zoneAliveCounts, state.zoneAliveCounts);
+  assert.equal(engine.getStats().dyingCount, 1);
+});
+
+test('原区游荡连续贴地，拒绝水深、峭坡、无支撑与屋顶', () => {
+  function support(x, z, _referenceY, out) {
+    if (z > 23) return false;
+    out.y = 2 + x * 0.015 + z * 0.025;
+    out.normalY = z < -22 ? 0.4 : 0.99;
+    out.waterDepth = Math.abs(x) < 0.8 ? 0.6 : 0;
+    out.role = z > 20 ? 4 : 1;
+    return true;
+  }
+  const config = validateHordeConfig({bounds: BOUNDS, population: 80});
+  const engine = createHordeEngine({config, environment: {sampleSupport: support}});
+  const state = engine.getState();
+  engine.initPreset({seed: 971, focusCenter: {x: -5, z: 0, radiusM: 18}});
+  const owner = state.zoneId.slice(0, state.count), initialX = state.x.slice();
+  const checks = {};
+  for (let step = 0; step < 360; step++) {
+    engine.stepFixed();
+    for (let i = 0; i < state.count; i++) {
+      assert.equal(state.zoneId[i], owner[i]);
+      assert.equal(state.state[i], ROAM);
+      assert.ok(within(config.zones[owner[i]], state.x[i], state.z[i]));
+      assert.ok(support(state.x[i], state.z[i], state.y[i], checks));
+      assert.ok(checks.normalY >= 0.65 && checks.waterDepth <= 0.25 && checks.role !== 4);
+      near(state.y[i], checks.y, 0.0002);
+    }
+  }
+  assert.ok(state.x.slice(0, state.count).filter((x, i) => Math.abs(x - initialX[i]) > 2).length > 40);
+});
+
+test('四级声源抢占、稳定破平、同级滞回与跨区返乡闭环', () => {
+  const {engine, state} = makeFixture([{x: -8, z: 0}]);
+  const voice = (id, kind, weight = 0.8, durationSec = 2) =>
+    engine.pushSoundEvent({id, sourceKind: kind, x: 21, z: 0, radiusM: 80, weight, durationSec});
+  for (const [id, kind, weight] of [[40, 'engine', 1], [35, 'explosion', 0.8], [30, 'gunfire', 0.6], [20, 'decoy', 0.35]]) {
+    assert.ok(voice(id, kind, weight));
+    steps(engine, 1);
+    assert.equal(state.soundId[0], id);
+    assert.equal(state.state[0], INVESTIGATE_SOUND);
+  }
+  assert.ok(voice(19, 'decoy', 0.37));
+  steps(engine, 1);
+  assert.equal(state.soundId[0], 20);
+  assert.ok(voice(18, 'decoy', 0.8, 7));
+  steps(engine, 1);
+  assert.equal(state.soundId[0], 18);
+  steps(engine, 165);
+  assert.ok(state.x[0] > 0);
+  assert.equal(state.zoneId[0], 0);
+  steps(engine, 46);
+  assert.equal(state.state[0], SEARCH);
+  assert.equal(state.soundId[0], 0);
+  const until = state.stateUntilTick[0];
+  assert.equal(until - state.stateSinceTick[0], 180);
+  steps(engine, until - state.tick - 1);
+  assert.equal(state.state[0], SEARCH);
+  steps(engine, 1);
+  assert.equal(state.state[0], RETURN_ZONE);
+  steps(engine, 400);
+  assert.equal(state.state[0], ROAM);
+  assert.ok(state.x[0] <= 0);
+  assert.deepEqual([...state.zoneAliveCounts], [1, 0, 0]);
+
+  const tie = makeFixture([{x: -8, z: 0}]);
+  tie.engine.emitSound({id: 9, kind: 'engine', x: -8, z: -12});
+  tie.engine.emitSound({id: 7, kind: 'engine', x: -8, z: 12});
+  tie.engine.stepFixed();
+  assert.equal(tie.state.soundId[0], 7);
+  for (let id = 100; id < 164; id++) tie.engine.emitSound({id, kind: 'engine', x: -8, z: -12});
+  tie.engine.emitSound({id: 164, kind: 'decoy', x: -8, z: 6});
+  tie.engine.stepFixed();
+  assert.equal(tie.state.soundId[0], 164);
+});
+
+test('地面目标抢占声源并触发近身攻击，高空／隔墙／毁损／撤离目标排除', () => {
+  const walls = [box('掩体', 0, 0, 0.12, 14)];
+  const {engine, state} = makeFixture([{x: -8, z: 0}], {getObbsInBounds: () => walls});
+  engine.emitSound({id: 40, kind: 'engine', x: -8, z: -5, durationSec: 0.3});
+  engine.setTargets([
+    {id: 1, x: 4, z: 0, y: 0, kind: 'ground', alive: true},
+    {id: 2, x: -8, z: 3, kind: 'helicopter', heightM: 0},
+    {id: 3, x: -8, z: 3, kind: 'ground', heightM: 8.1},
+    {id: 4, x: -8, z: 3, alive: false},
+    {id: 5, x: -8, z: 3, kind: 'ground', evacuating: true},
+    {id: 6, x: -8, z: 3, kind: 'ground', destroyed: true},
+  ]);
+  steps(engine, 7);
+  assert.equal(state.state[0], INVESTIGATE_SOUND);
+  assert.equal(state.targetId[0], 0);
+  assert.ok(state.flags[0] & IN_COVER);
+  assert.ok(engine.getClusters().flags[0] & IN_COVER);
+  engine.setTargets({
+    count: 2, id: Uint32Array.of(8, 9), x: Float32Array.of(-5, -7), y: Float32Array.of(0, 0),
+    z: Float32Array.of(0, 0), kind: Uint8Array.of(1, 1), alive: Uint8Array.of(1, 0), heightM: Float32Array.of(0, 0),
+  });
+  steps(engine, 40);
+  assert.equal(state.targetId[0], 8);
+  assert.equal(state.soundId[0], 0);
+  assert.equal(state.state[0], CHASE);
+  assert.equal(state.flags[0] & IN_COVER, 0);
+  assert.equal(state.clipCode[0], HORDE_CLIPS.ATTACK);
+  engine.setTargets([{id: 8, x: -40, y: 0, z: 0, kind: 'ground'}]);
+  steps(engine, 6);
+  assert.equal(state.state[0], CHASE, '已锁定目标在 30–40m 内保持追击');
+  const lastKnown = [state.targetX[0], state.targetY[0], state.targetZ[0]];
+  engine.setTargets([]);
+  steps(engine, 1);
+  assert.equal(state.state[0], SEARCH);
+  assert.deepEqual([state.targetX[0], state.targetY[0], state.targetZ[0]], lastKnown);
+  steps(engine, 180);
+  assert.equal(state.state[0], RETURN_ZONE);
+  steps(engine, 2);
+  assert.equal(state.state[0], ROAM);
+});
+
+test('跨块迷宫连续扫掠、旋转薄墙、对称墙角与同源多体，不可达围栏诊断', () => {
+  const walls = [
+    box('对称墙', -47, 0, 0.12, 22),
+    box('左分隔', 25, -28, 0.10, 24, 0, '同一实例'),
+    box('右分隔', 72, 11, 0.15, 27, 0, '同一实例'),
+    box('跨块长墙', 57, 38, 75, 0.18, 0.12),
+    box('旋转角', 110, -26, 8, 4, Math.PI / 5),
+    box('末段薄墙', 136, 18, 0.09, 22, Math.PI / 13),
+    box('高架不挡地面', 153, 0, 14, 10, 0, '高架', 8, 1),
+  ];
+  // 模拟原资产查询按中心所在的源块返回，同一碰撞体重复返回也只进入各块一次。
+  const getObbsInBounds = (minX, minZ, maxX, maxZ) => walls.concat(walls[3]).filter(obb =>
+    obb.center[0] >= minX && obb.center[0] <= maxX && obb.center[2] >= minZ && obb.center[2] <= maxZ);
+  const {engine, state} = makeFixture([{x: -72, z: 0}, {x: -72, z: 0}, {x: -74, z: -7, role: 13}], {getObbsInBounds});
+  assert.ok(engine.emitSound({id: 1, kind: 'decoy', x: 178, z: 0, radiusM: 600, durationSec: 240}));
+  const reached = [false, false, false];
+  const side = [0, 0, 0];
+  const checkX = state.x.slice(0, state.count), checkZ = state.z.slice(0, state.count);
+  for (let j = 0; j < 5750 && reached.includes(false); j++) {
+    engine.stepFixed();
+    for (let i = 0; i < state.count; i++) {
+      checkMove(state, i, walls);
+      if (!side[i] && state.x[i] > -46) side[i] = Math.sign(state.z[i]);
+      reached[i] ||= Math.hypot(state.x[i] - 178, state.z[i]) < 0.85;
+      if (!reached[i] && j % 150 === 149) {
+        assert.ok(Math.hypot(state.x[i] - checkX[i], state.z[i] - checkZ[i]) > 0.7,
+          `实体 ${state.id[i]} 在第 ${state.tick} 步前连续 5 秒未走出墙角`);
+        checkX[i] = state.x[i];
+        checkZ[i] = state.z[i];
+      }
+    }
+  }
+  assert.deepEqual(reached, [true, true, true],
+    JSON.stringify({x: [...state.x.slice(0, 3)], z: [...state.z.slice(0, 3)], tick: state.tick, ...engine.getStats()}));
+  assert.ok(Math.abs(side[0]) === 1 && Math.abs(side[1]) === 1);
+  assert.ok(engine.getStats().cacheBuilds > 6);
+
+  const symmetricWall = [box('等距墙角', -47, 63.75, 0.12, 22.5)];
+  const decisions = [];
+  for (let id = 1; id <= 2; id++) {
+    const symmetric = makeFixture([{x: -71.25, z: 63.75}], {getObbsInBounds: () => symmetricWall});
+    symmetric.state.id[0] = id;
+    symmetric.engine.emitSound({id: 1, kind: 'decoy', x: -21.25, z: 63.75, durationSec: 40});
+    let firstSide = 0;
+    for (let j = 0; j < 1100; j++) {
+      symmetric.engine.stepFixed();
+      checkMove(symmetric.state, 0, symmetricWall);
+      if (firstSide === 0 && Math.abs(symmetric.state.z[0] - 63.75) > 12) firstSide = Math.sign(symmetric.state.z[0] - 63.75);
+    }
+    decisions.push(firstSide);
+    assert.ok(Math.hypot(symmetric.state.x[0] + 21.25, symmetric.state.z[0] - 63.75) < 1);
+  }
+  assert.deepEqual(decisions, [1, -1]);
+
+  const scaled = [
+    box('窄通道北', -40, 2.05, 35, 0.12),
+    box('窄通道南', -40, -2.05, 35, 0.12),
+  ];
+  const corridor = makeFixture([{x: -69, z: 0, role: 13}], {getObbsInBounds: () => scaled});
+  corridor.engine.emitSound({id: 1, kind: 'decoy', x: -8, z: 0, durationSec: 45});
+  for (let j = 0; j < 850; j++) {
+    corridor.engine.stepFixed();
+    checkMove(corridor.state, 0, scaled);
+  }
+  assert.ok(corridor.state.x[0] > -8.5, '窄通道使用契约世界半径，restScale 只参与一次');
+
+  const closed = [
+    box('西', 82, 63, 0.12, 8), box('东', 98, 63, 0.12, 8),
+    box('南', 90, 55, 8, 0.12), box('北', 90, 71, 8, 0.12),
+  ];
+  const blocked = makeFixture([{x: 75, z: 63}], {getObbsInBounds: () => closed});
+  blocked.engine.emitSound({id: 1, kind: 'decoy', x: 90, z: 63, durationSec: 15});
+  for (let i = 0; i < 180; i++) {
+    blocked.engine.stepFixed();
+    checkMove(blocked.state, 0, closed);
+  }
+  assert.equal(blocked.engine.getStats().unreachableCount, 1);
+  assert.ok(blocked.state.x[0] < 82);
+});
+
+test('增／移／删跨区 OBB 触发局部缓存失效并及时恢复通行', () => {
+  let dirty, removed = 0, walls = [];
+  const calls = [];
+  const {engine, state} = makeFixture([{x: -24, z: 0}], {
+    getObbsInBounds(...bounds) {
+      calls.push(bounds);
+      const [minX, minZ, maxX, maxZ] = bounds;
+      return walls.filter(obb => within({minX, minZ, maxX, maxZ}, obb.center[0], obb.center[2]));
+    },
+    subscribeNavigationDirty(listener) {
+      dirty = listener;
+      return () => { removed++; };
+    },
+  }, {minX: -500, minZ: -500, maxX: 500, maxZ: 500});
+  assert.equal(calls.length, 1);
+  engine.emitSound({id: 5, kind: 'decoy', x: 38, z: 0, durationSec: 40});
+  steps(engine, 10);
+  const original = engine.getStats();
+  walls = [box('动态', 3, 37, 0.09, 46)];
+  dirty({x: 3, z: 37, radiusM: 3});
+  for (let i = 0; i < 90; i++) {
+    engine.stepFixed();
+    checkMove(state, 0, walls);
+  }
+  assert.equal(engine.getStats().navVersion, original.navVersion + 1);
+  assert.ok(engine.getStats().cacheBuilds > original.cacheBuilds);
+  assert.ok(state.x[0] < 3);
+  assert.ok(calls[1][2] - calls[1][0] < calls[0][2] - calls[0][0]);
+  walls = [box('动态', 15, -31, 0.09, 46)];
+  dirty({minX: 2, minZ: -80, maxX: 16, maxZ: 84});
+  for (let i = 0; i < 145; i++) {
+    engine.stepFixed();
+    checkMove(state, 0, walls);
+  }
+  assert.equal(engine.getStats().navVersion, original.navVersion + 2);
+  walls = [];
+  dirty({x: 15, z: -31, radiusM: 4});
+  steps(engine, 650);
+  assert.equal(engine.getStats().navVersion, original.navVersion + 3);
+  assert.ok(state.x[0] > 37);
+  dirty();
+  assert.equal(engine.getStats().navVersion, original.navVersion + 4);
+  assert.deepEqual(calls.at(-1), calls[0]);
+  engine.dispose();
+  engine.dispose();
+  assert.equal(removed, 1);
+  steps(engine, 3);
+  assert.equal(engine.getStats().stepSeq, 895);
+});
+
+test('相机、迷雾、LOD 独立于权威状态，簇的成员数、质心与半径守恒', () => {
+  const config = validateHordeConfig({population: 120, bounds: BOUNDS});
+  const a = createHordeEngine({config}), b = createHordeEngine({config});
+  a.initPreset({seed: 832});
+  b.initPreset({seed: 832});
+  const sa = a.getState(), sb = b.getState();
+  const scratch = createLodScratch(config.capacity), tiers = {lodTier: new Uint8Array(config.capacity)};
+  const visibleMask = new Uint8Array(config.capacity);
+  sa.lodTier = tiers.lodTier;
+  for (let frame = 0; frame < 160; frame++) {
+    for (let i = 0; i < sa.count; i++) visibleMask[i] = (i + frame) % 3 === 0 ? 0 : 1;
+    assignHordeLodTiers(config, {...sa, visibleMask, span: frame % 2 ? 600 : 80, focusX: frame, focusZ: -frame,
+      timeSec: frame * FIXED_DT}, tiers, scratch);
+    a.stepFixed();
+    b.stepFixed();
+    assert.deepEqual(new Uint8Array(sa.id.buffer), new Uint8Array(sb.id.buffer));
+  }
+  const clusters = a.getClusters();
+  let population = 0;
+  for (let c = 0; c < clusters.clusterCount; c++) {
+    let x = 0, z = 0, count = 0;
+    const members = [];
+    for (let i = 0; i < sa.count; i++) {
+      if (sa.clusterId[i] !== clusters.id[c] || !(sa.flags[i] & ALIVE)) continue;
+      x += sa.x[i];
+      z += sa.z[i];
+      count++;
+      members.push(i);
+    }
+    assert.equal(clusters.aliveCount[c], count);
+    assert.equal(clusters.representedCount[c], count);
+    near(clusters.centerX[c], x / count, 2e-5);
+    near(clusters.centerZ[c], z / count, 2e-5);
+    for (const i of members) assert.ok(Math.hypot(sa.x[i] - clusters.centerX[c], sa.z[i] - clusters.centerZ[c]) <= clusters.radiusM[c]);
+    population += count;
+  }
+  assert.equal(population, sa.aliveCount);
+});
+
+function benchmark(t, label, environment) {
+  const engine = createHordeEngine({environment});
+  const state = engine.getState();
+  engine.initPreset({preset: 'stress_1000', seed: 31337, focusCenter: {x: -270, z: 0, radiusM: 51}});
+  engine.emitSound({id: 1, kind: 'decoy', x: 150, z: 0, radiusM: 730, durationSec: 120});
+  steps(engine, 420);
+  const beforeX = state.x.slice(0, state.count), beforeZ = state.z.slice(0, state.count);
+  const elapsed = new Float64Array(300), metrics = {};
+  for (let i = 0; i < elapsed.length; i++) {
+    engine.stepFixed();
+    elapsed[i] = engine.getMetrics(metrics).lastStepMs;
+  }
+  elapsed.sort();
+  const p50 = elapsed[149], p95 = elapsed[284], max = elapsed[299];
+  t.diagnostic(`${label} 1000 只 × 300 步 P50=${p50.toFixed(3)}ms P95=${p95.toFixed(3)}ms Max=${max.toFixed(3)}ms，流场建立 ${metrics.cacheBuilds} 次`);
+  assert.ok(p95 < 1.5, `${label} P95 ${p95.toFixed(3)}ms 超过 1.5ms`);
+  assert.equal(state.aliveCount, 1000);
+  let moved = 0;
+  for (let i = 0; i < state.count; i++) {
+    assert.equal(state.id[i], i + 1);
+    assert.ok(Number.isFinite(state.x[i]) && Number.isFinite(state.y[i]) && Number.isFinite(state.z[i]) &&
+      Number.isFinite(state.speed[i]) && Number.isFinite(state.yaw[i]));
+    if (Math.hypot(state.x[i] - beforeX[i], state.z[i] - beforeZ[i]) > 8) moved++;
+  }
+  assert.ok(moved > 750, `${label} 只有 ${moved} 只持续移动`);
+  return metrics;
+}
+
+test('1000 只开阔地与密集迷宫各 300 个热态固定步，P95 < 1.5ms', t => {
+  benchmark(t, '开阔地', undefined);
+  const walls = [];
+  for (let i = 0; i < 12; i++) {
+    const x = -235 + i * 18;
+    walls.push(box(`挡墙-${i}`, x, i % 2 ? 40 : -40, 0.2, 52, (i % 3 - 1) * 0.04));
+    walls.push(box(`边障-${i}`, x + 5, 70 + 8 * (i % 4), 3.5, 3, 0.38));
+    walls.push(box(`侧箱-${i}`, x - 4, -77 - 9 * (i % 4), 4, 4, -0.6));
+  }
+  const metrics = benchmark(t, '密集迷宫', {getObbsInBounds: () => walls});
+  assert.ok(metrics.cacheBuilds > 4);
+});
+
+function readMapRoutes(index) {
+  assert.equal(index.readUInt32LE(0), 0x49564353);
+  assert.equal(index.readUInt32LE(4), 1);
+  assert.equal(index.readUInt32LE(8), 3);
+  assert.equal(index.readUInt32LE(12), 36);
+  const offset = index.readUInt32LE(24), size = index.readUInt32LE(28);
+  assert.equal(offset + size, index.length);
+  return JSON.parse(inflateSync(index.subarray(offset, offset + size)));
+}
+
+test('仓内真实 SCVI、SCVC、SCVH 与 zombies-v1 索引只读适配抽样', async () => {
+  const assets = new URL('../../public/assets/', import.meta.url);
+  const [mapIndex, zombiesIndex] = await Promise.all([
+    readFile(new URL('map-b4/spatial-index.scvi', assets)),
+    readFile(new URL('zombies-v1/zombies-index.scvi', assets)),
+  ]);
+  const zombie = await parseZombieIndex(Uint8Array.from(zombiesIndex).buffer);
+  assert.deepEqual(zombie.roles.map(role => role.id), HORDE_ROLE_TABLE.map(role => role.id));
+  const routes = readMapRoutes(mapIndex);
+  const archive = await open(new URL('map-b4/startup-base.scvmap', assets), 'r');
+  async function readPayload(key) {
+    const [archiveId, offset, length] = routes[key];
+    assert.equal(archiveId, 0);
+    const buffer = new ArrayBuffer(length);
+    assert.equal((await archive.read(new Uint8Array(buffer), 0, length, offset)).bytesRead, length);
+    return buffer;
+  }
+  const [collisionBuffer, heightBuffer] = await (async () => {
+    try {
+      return await Promise.all([readPayload('b3/physics/collisions-spatial.scvc'),
+        readPayload('b1/heightfield/global-height-uint16.scvh')]);
+    } finally {
+      await archive.close();
+    }
+  })();
+  const [collisionIndex, height] = await Promise.all([decodeSCVCCollisions(collisionBuffer), decodeSCVHHeightfield(heightBuffer)]);
+  assert.equal(collisionIndex.totalColliders, 8441);
+  assert.equal(collisionIndex.chunkM, 125);
+  assert.deepEqual([height.minX, height.minZ, height.maxX, height.maxZ],
+    [AIRBASE_BOUNDS.minX, AIRBASE_BOUNDS.minZ, AIRBASE_BOUNDS.maxX, AIRBASE_BOUNDS.maxZ]);
+  const physics = new AutoPhysicsAndNavEngine({collisionIndex, b3Manifest: {building_prototypes: []},
+    b2Manifest: {tree_prototypes: []}});
+  const support = new HybridTerrainSupport(height);
+  function sampleSupport(x, z, referenceY, out) {
+    const sample = support.querySupport(x, z, {referenceY});
+    if (sample.state !== 'ready') return false;
+    out.y = sample.height;
+    out.role = sample.role;
+    out.normalY = sample.normalY;
+    out.waterDepth = sample.waterDepth;
+    return true;
+  }
+  let reads = 0, twins = 0, crosses = 0, records;
+  const environment = {
+    sampleSupport,
+    getObbsInBounds(...bounds) {
+      reads++;
+      records = physics.getActiveOBBsInBounds(...bounds);
+      const keys = new Set();
+      for (const obb of records) {
+        if (keys.has(obb.sourceKey)) twins++;
+        keys.add(obb.sourceKey);
+        const [minX, , minZ, maxX, , maxZ] = obb.aabb;
+        if (Math.floor((minX - height.minX) / 125) !== Math.floor((maxX - height.minX) / 125) ||
+            Math.floor((minZ - height.minZ) / 125) !== Math.floor((maxZ - height.minZ) / 125)) crosses++;
+      }
+      return records;
+    },
+  };
+  const engine = createHordeEngine({environment});
+  assert.equal(reads, 1);
+  assert.ok(twins > 0 && crosses > 100, `多碰撞体 ${twins}，跨块 ${crosses}`);
+  engine.initPreset({count: 96, seed: 60021});
+  steps(engine, 90);
+  const state = engine.getState();
+  assert.equal(state.aliveCount, 96);
+  assert.equal(sum(state.zoneAliveCounts), 96);
+  assert.equal(reads, 1);
+  assert.ok(engine.getMetrics({}).maxObbOverhangM > 0);
+  for (let i = 0; i < state.count; i++) {
+    const result = {};
+    assert.ok(sampleSupport(state.x[i], state.z[i], state.y[i], result));
+    assert.ok(result.normalY >= 0.65 && result.waterDepth <= 0.25 && result.role !== 4 && result.role !== 5);
+    near(state.y[i], result.y, 0.0003);
+    const nearby = records.filter(obb => {
+      const reach = Math.hypot(obb.halfExtents[0], obb.halfExtents[2]) + 2;
+      return Math.abs(state.x[i] - obb.center[0]) <= reach && Math.abs(state.z[i] - obb.center[2]) <= reach;
+    });
+    checkMove(state, i, nearby);
+  }
+});
+
+test('盲审回归一：固定步余量通过三处统计同步，并在重新预置时归零', () => {
+  const {engine, state} = makeFixture([{x: -15, z: 0}]);
+  const out = {};
+  const check = (result, stepsRun, alpha) => {
+    assert.equal(result.stepsRun, stepsRun);
+    assert.equal(result.stepSeq, state.tick);
+    for (const stats of [result, engine.getMetrics(out), engine.getStats()]) {
+      near(stats.alpha, alpha);
+      near(stats.remainderSec, alpha * FIXED_DT);
+      assert.ok(stats.alpha >= 0 && stats.alpha <= 1);
+    }
+  };
+  check(engine.step(FIXED_DT / 4, 10), 0, 0.25);
+  check(engine.step(FIXED_DT, 10 + FIXED_DT), 1, 0.25);
+  check(engine.step(FIXED_DT * 9, 11), 4, 0.25);
+  check(engine.step(FIXED_DT * 0.75, 12), 1, 0);
+  const previous = engine.step(FIXED_DT / 2, 13);
+  engine.initPreset({count: 1, seed: 21});
+  check(previous, 0, 0);
+});
+
+test('盲审回归二：满池时拒收低优声源，保留现有诱饵并允许复用过期槽', () => {
+  const {engine, state} = makeFixture([{x: -8, z: 0}]);
+  const decoy = (id, durationSec = 8) => ({id, kind: 'decoy', x: -8, z: 5, weight: 1, durationSec});
+  const engineSound = {id: 200, kind: 'engine', x: -8, z: 0, durationSec: 8};
+  for (let id = 1; id <= 64; id++) assert.ok(engine.emitSound(decoy(id, id === 64 ? 0.1 : 8)));
+  assert.equal(engine.emitSound(engineSound), false);
+  engine.stepFixed();
+  assert.equal(state.soundId[0], 1, '拒收后保留此前最早且等权的诱饵');
+  assert.ok(engine.emitSound({...decoy(2), weight: 0.9}));
+  steps(engine, 3);
+  assert.ok(engine.emitSound(engineSound), '过期槽可复用于低优声源');
+  engine.initPreset({count: 1, seed: 39, focusCenter: {x: -8, z: 0, radiusM: 1}});
+  assert.ok(engine.emitSound(engineSound));
+  engine.stepFixed();
+  assert.equal(state.soundId[0], 200, '重新预置后清空上一轮声源');
+});
+
+test('盲审回归三：初始空地局部新增 92m 长墙，重建跨 z=0 的相邻块', () => {
+  const wall = box('新增长墙', 0, 9, 0.08, 46);
+  const bounds = {minX: -500, minZ: -500, maxX: 500, maxZ: 500};
+  const queries = [];
+  let walls = [];
+  const {engine, state} = makeFixture([{x: -28, z: -14}], {
+    getObbsInBounds(...bounds) {
+      queries.push(bounds);
+      const [minX, minZ, maxX, maxZ] = bounds;
+      return walls.filter(obb => within({minX, minZ, maxX, maxZ}, obb.center[0], obb.center[2]));
+    },
+  }, bounds);
+  engine.emitSound({id: 1, kind: 'decoy', x: 37, z: -14, radiusM: 200, durationSec: 55});
+  steps(engine, 8);
+  assert.equal(engine.getMetrics().maxObbOverhangM, 0);
+  walls = [wall];
+  engine.invalidateNavigation({x: 0, z: 9, radiusM: 1});
+  assert.equal(engine.getStats().navVersion, 2);
+  assert.ok(queries.at(-1)[2] - queries.at(-1)[0] < queries[0][2] - queries[0][0]);
+  let crossed = false;
+  for (let j = 0; j < 1250; j++) {
+    engine.stepFixed();
+    checkMove(state, 0, walls);
+    if (!crossed && state.x[0] > 0) {
+      crossed = true;
+      assert.ok(state.z[0] < -37 || state.z[0] > 55);
+    }
+  }
+  assert.ok(crossed && Math.hypot(state.x[0] - 37, state.z[0] + 14) < 0.8);
+  assert.ok(engine.getStats().cacheBuilds > 0);
+
+  // 长壁与已有高架的最大外伸相同，脏通知落在北块，南块已有流场缓存。
+  const cachedWalls = [box('热缓存', -13, -14, 0.07, 6), box('已知外伸', 330, 120, 0.08, 46, 0, '高架', 8, 1)];
+  const cached = makeFixture([{x: -28, z: -14}], {getObbsInBounds: (minX, minZ, maxX, maxZ) =>
+    cachedWalls.filter(obb => within({minX, minZ, maxX, maxZ}, obb.center[0], obb.center[2]))}, bounds);
+  cached.engine.emitSound({id: 1, kind: 'decoy', x: 37, z: -14, radiusM: 200, durationSec: 55});
+  steps(cached.engine, 14);
+  const previousBuilds = cached.engine.getStats().cacheBuilds;
+  assert.ok(previousBuilds > 0);
+  assert.equal(cached.engine.getMetrics().maxObbOverhangM, 46);
+  cachedWalls.push(wall);
+  cached.engine.invalidateNavigation({x: 0, z: 70, radiusM: 1});
+  for (let j = 0; j < 1300; j++) {
+    cached.engine.stepFixed();
+    checkMove(cached.state, 0, cachedWalls);
+  }
+  assert.ok(Math.hypot(cached.state.x[0] - 37, cached.state.z[0] + 14) < 0.8);
+  assert.ok(cached.engine.getStats().cacheBuilds > previousBuilds);
+  assert.equal(cached.engine.getMetrics().maxObbOverhangM, 46);
+});
+
+test('盲审回归四：大型角色绕过薄墙，接近距墙 0.5m 的声源并进入攻击距离', () => {
+  const wall = box('贴墙声源', -40, 65, 0.07, 11, 0, '靠墙');
+  const {engine, state} = makeFixture([{x: -60, z: 65, role: 13}], {getObbsInBounds: () => [wall]});
+  const target = {id: 2, kind: 'ground', x: -39.43, y: 0, z: 65};
+  engine.emitSound({...target, id: 1, kind: 'decoy', durationSec: 45});
+  let closest = Infinity;
+  for (let j = 0; j < 1000; j++) {
+    engine.stepFixed();
+    checkMove(state, 0, [wall]);
+    closest = Math.min(closest, Math.hypot(state.x[0] - target.x, state.z[0] - target.z));
+  }
+  assert.ok(closest < 2.75 && state.x[0] > -40, `最短目标距离 ${closest}`);
+  assert.equal(engine.getStats().unreachableCount, 0);
+  engine.setTargets([target]);
+  steps(engine, 6);
+  assert.equal(state.state[0], CHASE);
+  assert.equal(state.clipCode[0], HORDE_CLIPS.ATTACK);
+});
+
+test('盲审回归五：预填充状态在首个固定步前即可读取有效簇', () => {
+  const {engine, state, clusters} = makeFixture([{x: -12, z: 4}, {x: -13, z: 5}, {x: 27, z: -20}]);
+  assert.equal(state.tick, 0);
+  assert.strictEqual(engine.getClusters(), clusters);
+  assert.equal(sum(clusters.aliveCount.subarray(0, clusters.clusterCount)), state.aliveCount);
+  for (let i = 0; i < clusters.clusterCount; i++) {
+    const members = [...state.id.subarray(0, state.count)].map((_, slot) => slot).filter(slot => state.clusterId[slot] === clusters.id[i]);
+    assert.equal(clusters.aliveCount[i], members.length);
+    near(clusters.centerX[i], sum(members.map(slot => state.x[slot])) / members.length);
+    near(clusters.centerZ[i], sum(members.map(slot => state.z[slot])) / members.length);
+  }
+});
+
+test('盲审回归六：销毁清零余量、取消订阅并拒绝所有推进和写入口', () => {
+  let unsubscribe = 0, queries = 0, dirty;
+  const {engine, state, clusters} = makeFixture([{x: -16, z: -1}], {
+    getObbsInBounds() {
+      queries++;
+      return [box('障碍', 3, 4, 1, 1)];
+    },
+    subscribeNavigationDirty(listener) {
+      dirty = listener;
+      return () => { unsubscribe++; };
+    },
+  });
+  const frame = engine.step(FIXED_DT * 1.5, 20);
+  const snapshot = readHordeSnapshot(state, createHordeSnapshotBuffer());
+  const nav = engine.getStats().navVersion;
+  const clusterCount = clusters.clusterCount;
+  engine.dispose();
+  assert.equal(engine.initPreset({count: 1}), undefined);
+  assert.equal(engine.initPreset(null), undefined);
+  assert.equal(engine.spawnPreset({count: 0}), undefined);
+  assert.equal(engine.setTargets([{id: 3, x: -12, z: 1}]), undefined);
+  const event = {id: 10, kind: 'decoy', x: 0, z: 1};
+  assert.equal(engine.emitSound(event), false);
+  assert.equal(engine.pushSoundEvent(event), false);
+  assert.equal(engine.stepFixed(), undefined);
+  assert.strictEqual(engine.step(FIXED_DT * 10, 30), frame);
+  for (const stats of [frame, engine.getMetrics(), engine.getStats()]) {
+    assert.equal(stats.alpha, 0);
+    assert.equal(stats.remainderSec, 0);
+    assert.equal(stats.stepSeq, snapshot.tick);
+  }
+  assert.equal(frame.stepsRun, 0);
+  engine.invalidateNavigation(null);
+  dirty({x: 3, z: 4, radiusM: 5});
+  engine.dispose();
+  assert.equal(queries, 1);
+  assert.equal(unsubscribe, 1);
+  assert.equal(engine.getStats().navVersion, nav);
+  assert.deepEqual(readHordeSnapshot(state, createHordeSnapshotBuffer()), snapshot);
+  assert.equal(clusters.clusterCount, clusterCount);
+});
