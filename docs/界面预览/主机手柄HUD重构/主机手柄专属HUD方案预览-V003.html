@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 主机手柄专属 HUD 终版解耦双方案预览 V003（方案 I vs 方案 II）</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.92);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.90);
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.54);
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-state-select: #f0d372;
+      --ui-state-select-inner: #f6de86;
+      --ui-state-safe: #3cd69f;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
+      background: #090a0f; color: var(--ui-text-primary); font-family: var(--ui-font-sans);
+    }
+    .page {
+      max-width: 1620px; margin: 0 auto; padding: 10px 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .header {
+      background: var(--ui-bg-pod-elevated); border: 1px solid var(--ui-line-base);
+      border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .h-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+    .h-title { font-size: 15px; font-weight: 700; }
+    .h-sub { font-size: 11px; color: var(--ui-text-muted); }
+    .grp {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      background: rgba(10, 11, 16, 0.78); border: 1px solid var(--ui-line-subtle);
+      border-radius: 6px; padding: 3px;
+    }
+    .btn {
+      appearance: none; border: 1px solid transparent; background: transparent;
+      color: var(--ui-text-secondary); font-family: inherit; font-size: 11.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { color: var(--ui-text-primary); background: rgba(255,255,255,0.08); }
+    .btn.active { background: rgba(240, 211, 114, 0.16); border-color: var(--ui-line-accent); color: var(--ui-state-select-inner); }
+    .kpi {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 9999px; background: var(--ui-bg-slot); border: 1px solid var(--ui-line-base);
+      font-size: 11px; color: var(--ui-text-secondary); font-family: var(--ui-font-mono);
+    }
+    .kpi b { color: var(--ui-state-safe); }
+    .kpi.pad-live { border-color: rgba(56, 229, 192, 0.65); color: #9bf5e0; }
+
+    .vp-shell {
+      position: relative; width: 100%; border-radius: 10px;
+      border: 1px solid var(--ui-line-strong); background: #090a0f; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .vp-shell.is-pan { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+    .vp-holder { position: relative; transform-origin: top left; }
+
+    .stage { position: relative; width: 960px; height: 540px; overflow: hidden; background: #1c231b; color: #f5f6f9; }
+    .stage.ratio-21x9 { width: 1260px; height: 540px; }
+    .bg-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; filter: contrast(1.08) saturate(1.10) sepia(0.06); }
+    .horplus-guide { position: absolute; top: 0; bottom: 0; left: 150px; right: 150px; border-left: 1px dashed rgba(240,211,114,0.28); border-right: 1px dashed rgba(240,211,114,0.28); pointer-events: none; z-index: 6; display: none; }
+    .stage.ratio-21x9 .horplus-guide { display: block; }
+    .horplus-guide span { position: absolute; top: 44px; right: 6px; font-size: 9.5px; font-family: var(--ui-font-mono); color: rgba(240,211,114,0.74); background: rgba(13,14,19,0.8); padding: 1px 6px; border-radius: 3px; }
+
+    .hud { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 11px 16px 8px; pointer-events: none; }
+    .pod { background: rgba(19, 20, 28, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.08); pointer-events: auto; }
+    .mono { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+    .gk { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4.5px; border-radius: 4px; background: rgba(24, 26, 36, 0.96); border: 1px solid rgba(255, 255, 255, 0.36); color: #f5f6f9; font-family: var(--ui-font-mono); font-size: 9.5px; font-weight: 700; line-height: 1; flex-shrink: 0; }
+    .gk.c { width: 18px; padding: 0; border-radius: 9999px; }
+    .gk.t { background: rgba(255, 184, 0, 0.18); border-color: rgba(255, 184, 0, 0.78); color: #ffd970; }
+    .gk.tri { color: #5ce6b8; border-color: rgba(92, 230, 184, 0.76); }
+    .gk.cir { color: #ff7c8a; border-color: rgba(255, 124, 138, 0.76); }
+    .gk.sqr { color: #c7a8ff; border-color: rgba(199, 168, 255, 0.76); }
+    .gk.crs { color: #7ccdff; border-color: rgba(124, 205, 255, 0.76); }
+
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .chip { background: rgba(19, 20, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.17); border-radius: 7px; padding: 4px 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .chip.aim { border-color: rgba(255, 82, 102, 0.80); background: rgba(44, 16, 22, 0.95); color: #ffd5da; }
+    .chip.r2 { border-color: rgba(240, 211, 114, 0.80); background: rgba(38, 32, 18, 0.95); color: #f6de86; }
+    .zone-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.06); }
+    .zone-dot { width: 6px; height: 6px; border-radius: 99px; display: inline-block; }
+
+    .center-ret { position: absolute; left: 50%; top: 43%; transform: translate(-50%, -50%); z-index: 8; pointer-events: none; }
+    .ret-ring { width: 34px; height: 34px; border-radius: 9999px; border: 1.8px solid #f0d372; box-shadow: 0 0 0 2px rgba(9, 10, 15, 0.75); }
+    .ret-ring.aim { width: 48px; height: 48px; border-color: #ff5266; border-style: dashed; }
+    .ret-tag { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); background: rgba(13, 14, 19, 0.90); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 5px; padding: 2px 8px; font-size: 10px; white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+    .sonar { position: absolute; left: 50%; top: 50%; width: 174px; height: 174px; transform: translate(-50%, -50%); border-radius: 9999px; border: 2px solid #f0d372; background: rgba(240, 211, 114, 0.12); }
+    .sonar-lbl { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); background: rgba(19, 20, 28, 0.95); border: 1px solid #f0d372; color: #f6de86; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 9999px; white-space: nowrap; }
+
+    .bot-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .bot-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+    .radar-box { width: 114px; padding: 5px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+    .radar-scr { position: relative; width: 102px; height: 92px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.18); background: #0e1513; }
+    .cg-row { display: flex; gap: 2.5px; align-items: center; }
+    .cg { flex: 1; height: 16px; border-radius: 3.5px; background: rgba(35, 37, 48, 0.90); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 9px; display: inline-flex; align-items: center; justify-content: center; color: #838896; }
+    .cg.has { color: #f5f6f9; border-color: rgba(255,255,255,0.24); }
+    .cg.on { background: rgba(240, 211, 114, 0.24); border-color: #f0d372; color: #f6de86; font-weight: 700; }
+
+    .roster-wing-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 5px; pointer-events: auto; }
+    .wing-tab { height: 78px; width: 24px; border-radius: 7px; background: rgba(19, 20, 28, 0.86); border: 1px solid rgba(255, 255, 255, 0.16); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; color: #b6bac5; }
+    .wing-tab:hover { border-color: #f0d372; color: #f6de86; }
+    .eq-strip { display: flex; align-items: flex-end; gap: 5px; padding: 5px 6px; border-radius: 10px; background: rgba(19, 20, 28, 0.88); border: 1px solid rgba(255, 255, 255, 0.16); }
+
+    .u-card { width: 64px; height: 78px; flex-shrink: 0; border-radius: 6px; overflow: hidden; position: relative; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); border-top: 2.5px solid var(--ch); background: linear-gradient(175deg, var(--ch-bg) 0%, rgba(16, 18, 25, 0.96) 72%); display: flex; flex-direction: column; justify-content: space-between; transition: margin-bottom 120ms, border-color 120ms; }
+    .u-card:hover { border-color: rgba(240, 211, 114, 0.72); }
+    .u-card.active { margin-bottom: 5px; border: 1.5px solid #f0d372; border-top-width: 2.5px; box-shadow: 0 4px 16px rgba(240, 211, 114, 0.24); }
+    .u-card.alert-danger:not(.active) { border-color: rgba(255, 82, 102, 0.88); }
+    .u-card.alert-warn:not(.active) { border-color: rgba(255, 184, 0, 0.82); }
+    .u-card.is-compact { width: 58px; height: 78px; }
+
+    .live-focal-card { width: 222px; height: 84px; flex-shrink: 0; border-radius: 7px; overflow: hidden; position: relative; cursor: pointer; border: 1.5px solid #f0d372; border-top: 2.5px solid var(--ch); background: linear-gradient(115deg, rgba(22, 24, 34, 0.96) 0%, rgba(28, 25, 18, 0.96) 100%); box-shadow: 0 4px 18px rgba(240, 211, 114, 0.22); display: flex; align-items: stretch; }
+    .lfc-pip { width: 84px; height: 100%; flex-shrink: 0; position: relative; border-right: 1px solid rgba(255, 255, 255, 0.14); background: #141a15; }
+    .lfc-info { flex: 1; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+
+    .b-art { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2px 2px 0; }
+    .b-foot { background: linear-gradient(180deg, rgba(13, 14, 19, 0.22) 0%, rgba(11, 12, 17, 0.95) 38%); padding: 2px 4px 4px; display: flex; flex-direction: column; gap: 2px; }
+    .b-name { font-size: 9.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cg-badge { position: absolute; top: 3px; left: 3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 3px; background: rgba(13, 14, 19, 0.86); border: 1px solid rgba(255,255,255,0.32); font-size: 8.5px; font-weight: 800; color: #f5f6f9; display: inline-flex; align-items: center; justify-content: center; z-index: 3; }
+    .cg-badge.on { border-color: #f0d372; color: #f6de86; background: rgba(36, 30, 16, 0.92); }
+    .b-tag { position: absolute; top: 3px; right: 3px; font-size: 8px; font-weight: 800; padding: 0.5px 3.5px; border-radius: 3px; line-height: 1.2; z-index: 3; }
+    .b-tag.danger { background: #ff5266; color: #0d0e13; } .b-tag.warn { background: #ffb800; color: #0d0e13; } .b-tag.cnt { background: rgba(13, 14, 19, 0.86); border: 1px solid rgba(255,255,255,0.28); color: #f5f6f9; }
+    .bar-hp { height: 4.5px; border-radius: 99px; background: rgba(255, 255, 255, 0.15); position: relative; overflow: hidden; }
+    .bar-hp-fill { height: 100%; border-radius: 99px; }
+    .bar-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5266; }
+    .bar-ammo { height: 2.5px; border-radius: 99px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+    .bar-ammo-fill { height: 100%; background: #f0d372; }
+    .roe-pill { font-size: 8.5px; font-weight: 700; padding: 1px 5px; border-radius: 99px; background: rgba(177, 151, 252, 0.20); border: 1px solid rgba(177, 151, 252, 0.58); color: #dcd0ff; white-space: nowrap; flex-shrink: 0; }
+    .roe-pill.free { background: rgba(255,82,102,0.20); border-color: rgba(255,82,102,0.58); color: #ff8c9a; }
+    .roe-pill.ret { background: rgba(255,184,0,0.20); border-color: rgba(255,184,0,0.58); color: #ffd970; }
+
+    .br-col { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+    .s1-right { display: flex; align-items: stretch; gap: 7px; padding: 6px 7px; }
+    .s1-right.is-r2, .s2-right.is-r2 { border-color: #f0d372; box-shadow: 0 0 0 1.5px rgba(240, 211, 114, 0.50), 0 12px 26px rgba(0, 0, 0, 0.68); }
+    .pip-col { width: 104px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 3.5px; }
+    .pip-box { position: relative; width: 104px; height: 70px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.22); background: #141a15; }
+    .pip-cv { width: 100%; height: 100%; display: block; }
+    .pip-live { position: absolute; top: 3px; left: 3px; font-size: 7.5px; font-weight: 700; padding: 0.5px 4px; border-radius: 3px; background: rgba(13, 14, 19, 0.84); color: #3cd69f; display: inline-flex; align-items: center; gap: 2.5px; }
+    .pip-live.is-static { color: #838896; }
+    .pip-live i { width: 4px; height: 4px; border-radius: 99px; background: currentColor; display: inline-block; }
+
+    .s2-right { width: 194px; padding: 6px 7px; }
+    .dia-col { width: 184px; display: flex; flex-direction: column; justify-content: space-between; }
+    .dia-col.is-dim, .s2-right.is-dim { opacity: 0.84; }
+    .dia-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px; margin-top: 4px; }
+    .ds { background: rgba(35, 37, 48, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 5px; padding: 2.5px 4px; display: flex; flex-direction: column; gap: 1px; }
+    .ds.hot { border-color: #f0d372; background: rgba(240, 211, 114, 0.18); }
+    .ds.n { grid-column: 2; grid-row: 1; } .ds.w { grid-column: 1; grid-row: 2; }
+    .ds.e { grid-column: 3; grid-row: 2; } .ds.s { grid-column: 2; grid-row: 3; }
+    .ds-hub { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 8.5px; color: #838896; }
+
+    .ctx-slim { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 2px 10px; height: 22px; border-radius: 9999px; align-self: center; background: rgba(11, 12, 18, 0.78); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 10px; color: #c7cbd6; }
+    .ctx-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .ctx-i b { color: #f5f6f9; }
+
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .m-card { background: var(--ui-bg-pod-elevated); border: 1px solid var(--ui-line-base); border-radius: 8px; padding: 9px 11px; }
+    .m-lbl { font-size: 10.5px; color: var(--ui-text-muted); }
+    .m-val { font-size: 13px; font-weight: 700; color: var(--ui-text-primary); margin-top: 2px; }
+    .m-sub { font-size: 11px; color: var(--ui-text-secondary); margin-top: 3px; line-height: 1.4; }
+    .foot-note { font-size: 11px; color: var(--ui-text-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+    .foot-note code { font-family: var(--ui-font-mono); background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; color: var(--ui-state-select-inner); }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="header">
+    <div class="h-row">
+      <div>
+        <div class="h-title">Scavenger · 主机手柄专属 HUD 终版解耦双方案预览 V003</div>
+        <div class="h-sub">消除 V002 信息重复 · 底部压薄至 19% · 顶栏去研发化回归三区占领态势 · 编组角标 [1][2][3] 与立绘卡一体化 · 支持手机 16:9 / 21:9 强制比例</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="kpi" id="kpi-tag">3D净空 <b>83%</b> · 底边厚度 <b>19%</b></span>
+        <span class="kpi" id="kpi-pad">手柄未连接（支持键盘 &amp; 触控直测）</span>
+      </div>
+    </div>
+
+    <div class="h-row">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div class="grp">
+          <button type="button" class="btn active" data-arch="S1">方案 I · 等宽立绘带 + 右下指挥舱</button>
+          <button type="button" class="btn" data-arch="S2">方案 II · 焦点卡活化PiP + 纯菱盘</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="btn active" data-sz="small">6车单列</button>
+          <button type="button" class="btn" data-sz="large">18车聚合</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div class="grp">
+          <button type="button" class="btn active" data-st="play">巡航</button>
+          <button type="button" class="btn" data-st="r2">按住R2</button>
+          <button type="button" class="btn" data-st="aim">瞄准(0FPS)</button>
+          <button type="button" class="btn" data-st="sonar">声呐</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="btn active" data-ratio="16:9">强制 16:9</button>
+          <button type="button" class="btn" data-ratio="21:9">强制 21:9</button>
+          <button type="button" class="btn active" data-zoom="fit">整屏适应</button>
+          <button type="button" class="btn" data-zoom="pan">放大横滑</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="vp-shell" id="vp-shell">
+    <div class="vp-holder" id="vp-holder"><div class="stage" id="stage"></div></div>
+  </div>
+  <div class="metrics" id="metrics"></div>
+  <div class="foot-note">
+    <span>键盘快试：<code>1</code>/<code>2</code> 切换方案 I / II · 按住 <code>E</code> 模拟按住 <code>R2</code> · 按住 <code>Q</code> 声呐 · <code>Tab</code> 切焦点立绘</span>
+    <span>插上 PS5 / Xbox 手柄可直接实测 <code>L1/R1</code> 切立绘焦点（方案 II 实时活化 Live PiP！）与 <code>R2</code> 武器菱盘</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  function art(k, c, w = 48, h = 34) {
+    if (k === 'm1a2') return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="45" rx="30" ry="6" fill="rgba(0,0,0,0.48)"/><path d="M12 36 L20 26 L60 25 L68 35 L62 43 L16 43 Z" fill="#5e6858" stroke="#9aa893" stroke-width="1.2"/><path d="M24 26 L30 16 L51 16 L56 25 Z" fill="#737f6c" stroke="#bcc8b5" stroke-width="1.2"/><path d="M51 19 L76 15 L76.5 18 L52 22 Z" fill="#8b9683"/><rect x="33" y="12.5" width="7" height="3.5" rx="1" fill="${c}"/></svg>`;
+    if (k === 'm2a3') return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="45" rx="28" ry="5.5" fill="rgba(0,0,0,0.48)"/><path d="M15 35 L21 23 L58 23 L65 34 L60 42 L18 42 Z" fill="#58645a" stroke="#95a596" stroke-width="1.2"/><path d="M29 23 L33 14 L49 14 L52 23 Z" fill="#6f7d71" stroke="#b8c6b9"/><path d="M49 17 L71 14 L71 16.5 L49 19.5 Z" fill="#90a092"/><rect x="25" y="13" width="6" height="5" rx="1" fill="${c}" opacity="0.85"/></svg>`;
+    if (k === 'himars') return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="45" rx="28" ry="5" fill="rgba(0,0,0,0.48)"/><path d="M14 34 H48 V41 H14 Z" fill="#566154" stroke="#96a694"/><path d="M48 25 H62 L67 34 V41 H48 Z" fill="#6c7969" stroke="#b5c5b2"/><path d="M16 32 L38 14 L47 21 L25 36 Z" fill="#778473" stroke="${c}" stroke-width="1.2"/></svg>`;
+    if (k === 'a10') return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="47" rx="22" ry="4" fill="rgba(0,0,0,0.34)"/><path d="M8 29 L33 24 L37 11 L43 11 L47 24 L72 29 L71 34 L46 31 L44 39 L53 42 L53 46 L40 43 L27 46 L27 42 L36 39 L34 31 L9 34 Z" fill="#6d7280" stroke="#c9cfe0" stroke-width="1.2"/><ellipse cx="34" cy="34" rx="3.4" ry="4.5" fill="#323642" stroke="${c}"/><ellipse cx="46" cy="34" rx="3.4" ry="4.5" fill="#323642" stroke="${c}"/><path d="M38.5 14 L41.5 14 L42 22 L38 22 Z" fill="#9cd3ff"/></svg>`;
+    if (k === 'ah64') return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="46" rx="24" ry="4.5" fill="rgba(0,0,0,0.40)"/><ellipse cx="42" cy="14" rx="30" ry="3.2" fill="rgba(186,228,255,0.22)" stroke="${c}" stroke-dasharray="6 4"/><path d="M12 29 L22 25 L34 25 L41 19 L55 19 L65 27 L67 32 L54 36 L34 36 L20 32 L12 35 Z" fill="#515c64" stroke="#a6becf" stroke-width="1.2"/><path d="M44 21 L54 21 L60 27 L44 27 Z" fill="#88d4ff"/></svg>`;
+    return `<svg viewBox="0 0 80 56" width="${w}" height="${h}"><ellipse cx="40" cy="45" rx="26" ry="5" fill="rgba(0,0,0,0.45)"/><rect x="16" y="19" width="32" height="20" rx="2" fill="#5d6859" stroke="#a3b39d"/><path d="M48 24 L61 24 L66 32 L66 39 L48 39 Z" fill="#6f7c6b" stroke="#b9c9b4"/><path d="M29 24 H35 V28 H39 V32 H35 V36 H29 V32 H25 V28 H29 Z" fill="${c}"/></svg>`;
+  }
+
+  const SMALL = [
+    { id: 'm1', kind: 'm1a2', cg: 1, name: 'M1A2 SEP v3', short: 'M1A2', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.22)', hp: 26, ammo: 72, alert: 'danger', badge: '受击', sub: '主战 · 交火中', roe: '自由开火', roeCls: 'free', metric: '26%', slots: [['强制攻地','34'],['并列机枪','840'],['烟雾掩护','2/2'],['全向警戒','就绪']] },
+    { id: 'm2', kind: 'm2a3', cg: 1, name: 'M2A3 步战', short: 'M2A3', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.18)', hp: 88, ammo: 90, alert: '', badge: '', sub: '步战 · 推进', roe: '自由开火', roeCls: 'free', metric: '88%', slots: [['25mm链炮','240'],['TOW导弹','2/2'],['烟雾弹','2/2'],['紧急急停','瞬发']] },
+    { id: 'hi', kind: 'himars', cg: 2, name: 'M142 海马斯', short: '海马斯', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.16)', hp: 100, ammo: 100, alert: '', badge: '', sub: '火箭炮 · 就绪', roe: '仅还击', roeCls: 'ret', metric: '100%', slots: [['齐射打击','6/6'],['精确制导','2/2'],['快打撤离','机动'],['停止装填','瞬发']] },
+    { id: 'a10', kind: 'a10', cg: 3, name: 'A-10C 雷电 II', short: 'A-10C', ch: '#b197fc', chBg: 'rgba(177,151,252,0.24)', hp: 31, ammo: 60, alert: 'warn', badge: 'Bingo', sub: '固定翼 · 234m', roe: '手动打击', roeCls: '', metric: '油31% · 00:48', bingo: true, slots: [['GAU-8扫射','1150'],['AGM-65','4/4'],['GBU-31','4/4'],['Hydra','14']] },
+    { id: 'ah', kind: 'ah64', cg: 3, name: 'AH-64D 阿帕奇', short: 'AH-64', ch: '#68c8ff', chBg: 'rgba(104,200,255,0.22)', hp: 84, ammo: 15, alert: 'warn', badge: '低弹', sub: '旋翼 · 30m', roe: '仅还击', roeCls: 'ret', metric: '84%', slots: [['地狱火','1/8'],['九头蛇','6/38'],['30mm炮','210'],['热诱弹','CD 4s']] },
+    { id: 'sup', kind: 'sup', cg: 0, name: 'M548 补给车', short: '补给车', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.15)', hp: 100, ammo: 100, alert: '', badge: '', sub: '后勤 · 待命', roe: '停火隐蔽', roeCls: '', metric: '100%', slots: [['展开补给','就绪'],['跟随车队','姿态'],['隐蔽待命','静默'],['紧急撤离','机动']] },
+  ];
+
+  const LARGE = SMALL.map((u, i) => ({
+    ...u,
+    badge: i === 0 ? '×4危' : (i === 3 ? '×2油' : (i === 4 ? '×4弹' : `×${[4,6,2,2,4,2][i]}`)),
+    hp: i === 0 ? 74 : u.hp,
+    minHp: i === 0 ? 24 : (i === 3 ? 28 : 80),
+    metric: i === 0 ? '74%(低24%)' : u.metric,
+  }));
+
+  const S = { arch: 'S1', ratio: '16:9', zoom: 'fit', st: 'play', sz: 'small', focusIdx: 3 };
+  let phase = 0;
+
+  function updateScale() {
+    const shell = document.getElementById('vp-shell'), holder = document.getElementById('vp-holder'), stage = document.getElementById('stage');
+    const lw = S.ratio === '21:9' ? 1260 : 960, lh = 540, sw = Math.max(240, shell.clientWidth - 2);
+    let sc = sw / lw;
+    if (S.zoom === 'pan') { sc = Math.max(sc, 0.78); shell.classList.add('is-pan'); } else shell.classList.remove('is-pan');
+    shell.style.height = Math.round(lh * sc) + 'px';
+    holder.style.width = Math.round(lw * sc) + 'px'; holder.style.height = Math.round(lh * sc) + 'px';
+    stage.style.transformOrigin = 'top left'; stage.style.transform = `scale(${sc.toFixed(4)})`;
+  }
+
+  function drawBg(cv) {
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2c352a'); g.addColorStop(0.5, '#363f30'); g.addColorStop(1, '#252c23');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.translate(w * 0.5, h * 0.44); ctx.rotate(-0.17);
+    ctx.fillStyle = '#474a46'; ctx.fillRect(-w * 0.44, -24, w * 0.88, 48);
+    ctx.strokeStyle = 'rgba(235,228,200,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([16, 12]);
+    ctx.beginPath(); ctx.moveTo(-w * 0.42, 0); ctx.lineTo(w * 0.42, 0); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+    ctx.save(); ctx.strokeStyle = 'rgba(240,211,114,0.58)'; ctx.fillStyle = 'rgba(177,151,252,0.08)'; ctx.setLineDash([8, 6]); ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(w * 0.52, h * 0.43, 152, 82, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    [[0.33, 0.48, '#38e5c0', 'M1A2'], [0.40, 0.54, '#38e5c0', 'M2A3'], [0.57, 0.35, '#68c8ff', 'AH-64D'], [0.66, 0.30, '#b197fc', 'A-10C']].forEach(([rx, ry, c, l]) => {
+      ctx.beginPath(); ctx.ellipse(w * rx, h * ry, 18, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(13,14,19,0.38)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(w * rx, h * ry, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 12px Consolas, monospace'; ctx.fillStyle = '#f5f6f9'; ctx.fillText(l, w * rx + 13, h * ry + 4);
+    });
+    if (S.st === 'aim') {
+      ctx.save(); ctx.translate(w * 0.5, h * 0.43); ctx.rotate(-0.17);
+      ctx.fillStyle = 'rgba(255,82,102,0.18)'; ctx.strokeStyle = '#ff5266'; ctx.lineWidth = 2.2;
+      ctx.fillRect(-84, -14, 168, 28); ctx.strokeRect(-84, -14, 168, 28); ctx.restore();
+    }
+  }
+
+  function drawRad(cv) {
+    if (!cv) return;
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0e1513'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(56,229,192,0.13)';
+    for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(w * i / 4, 0); ctx.lineTo(w * i / 4, h); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, h * i / 4); ctx.lineTo(w, h * i / 4); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(240,211,114,0.82)'; ctx.lineWidth = 1.4; ctx.strokeRect(w * 0.27, h * 0.28, w * 0.46, h * 0.38);
+    [[0.36, 0.48, '#ff5266'], [0.44, 0.56, '#38e5c0'], [0.58, 0.38, '#68c8ff'], [0.66, 0.34, '#b197fc']].forEach(([x, y, c]) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(w * x, h * y, 2.7, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  function drawPip(cv, u, frozen) {
+    if (!cv) return;
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d'), t = frozen ? 0.6 : phase;
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    if (u.kind === 'a10') { sky.addColorStop(0, '#2a3346'); sky.addColorStop(0.55, '#414a56'); sky.addColorStop(1, '#262f26'); }
+    else { sky.addColorStop(0, '#273129'); sky.addColorStop(0.52, '#354032'); sky.addColorStop(1, '#1e251d'); }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    const shift = (t * 28) % 18;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    for (let y = h * 0.56; y < h; y += 10) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    for (let x = -18 + shift; x < w + 18; x += 18) { ctx.beginPath(); ctx.moveTo(w * 0.5 + (x - w * 0.5) * 0.45, h * 0.56); ctx.lineTo(x, h); ctx.stroke(); }
+    ctx.save(); ctx.translate(w * 0.5, h * 0.52 + Math.sin(t * 2.2) * (u.kind === 'a10' ? 2.2 : 1));
+    if (u.kind === 'a10') ctx.rotate(Math.sin(t * 1.4) * 0.12);
+    ctx.strokeStyle = u.ch; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.ellipse(0, 13, 24, 6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    if (u.kind === 'a10') {
+      ctx.fillStyle = '#757c8d'; ctx.strokeStyle = '#d3d9e8'; ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-28, 2); ctx.lineTo(-7, -3); ctx.lineTo(0, -13); ctx.lineTo(7, -3); ctx.lineTo(28, 2); ctx.lineTo(26, 6); ctx.lineTo(6, 4); ctx.lineTo(4, 12); ctx.lineTo(12, 14); ctx.lineTo(0, 12); ctx.lineTo(-12, 14); ctx.lineTo(-4, 12); ctx.lineTo(-6, 4); ctx.lineTo(-26, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (u.kind === 'ah64') {
+      ctx.strokeStyle = 'rgba(186,228,255,0.45)'; ctx.lineWidth = 1.5; const rot = Math.cos(t * 9) * 26;
+      ctx.beginPath(); ctx.moveTo(-rot, -12); ctx.lineTo(rot, -12); ctx.stroke();
+      ctx.fillStyle = '#53606a'; ctx.strokeStyle = '#b4cede'; ctx.beginPath(); ctx.moveTo(-22, 2); ctx.lineTo(-10, -3); ctx.lineTo(10, -6); ctx.lineTo(22, 3); ctx.lineTo(13, 9); ctx.lineTo(-12, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#64705e'; ctx.strokeStyle = '#b9c6b2'; ctx.beginPath(); ctx.moveTo(-22, 7); ctx.lineTo(-16, -2); ctx.lineTo(16, -2); ctx.lineTo(22, 7); ctx.lineTo(18, 12); ctx.lineTo(-18, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#798772'; ctx.fillRect(-10, -10, 20, 8); ctx.strokeStyle = '#dce6d6'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(8, -6); ctx.lineTo(26, -9); ctx.stroke();
+    }
+    ctx.restore();
+    if (frozen) { ctx.fillStyle = 'rgba(13, 14, 19, 0.44)'; ctx.fillRect(0, 0, w, h); }
+  }
+
+  function render() {
+    const list = S.sz === 'small' ? SMALL : LARGE;
+    const cur = list[S.focusIdx];
+    const isR2 = S.st === 'r2', isAim = S.st === 'aim', isSonar = S.st === 'sonar';
+    const stage = document.getElementById('stage');
+    stage.className = 'stage' + (S.ratio === '21:9' ? ' ratio-21x9' : '');
+    const lw = S.ratio === '21:9' ? 1260 : 960;
+
+    const topMid = isAim
+      ? `<div class="chip aim"><b>AIM</b> ${cur.name} 精准瞄准 · R2 半压检距 / 深压发射</div>`
+      : isR2
+        ? `<div class="chip r2"><span class="gk t">R2</span> <b>武器指令层</b> · 物理 △○□× 直触 · ◀▶ 攻/机</div>`
+        : `<div class="chip"><span class="zone-pill"><i class="zone-dot" style="background:#3cd69f"></i>A 机场 100%</span><span class="zone-pill"><i class="zone-dot" style="background:#ffb800"></i>B 物流 64%</span><span class="zone-pill"><i class="zone-dot" style="background:#ff5266"></i>C 指挥所</span></div>`;
+
+    const diamondGrid = `<div class="dia-grid"><div class="ds n ${isR2 ? 'hot' : ''}"><div style="display:flex;justify-content:space-between"><span class="gk c tri">△</span><span class="mono" style="font-size:8px;color:#b6bac5">${cur.slots[0][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[0][0]}</span></div><div class="ds w"><div style="display:flex;justify-content:space-between"><span class="gk c sqr">□</span><span class="mono" style="font-size:8px;color:#b6bac5">${cur.slots[2][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[2][0]}</span></div><div class="ds-hub"><b style="color:${cur.ch}">攻击</b><span>4槽</span></div><div class="ds e"><div style="display:flex;justify-content:space-between"><span class="gk c cir">○</span><span class="mono" style="font-size:8px;color:#b6bac5">${cur.slots[1][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[1][0]}</span></div><div class="ds s"><div style="display:flex;justify-content:space-between"><span class="gk c crs">×</span><span class="mono" style="font-size:8px;color:#b6bac5">${cur.slots[3][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[3][0]}</span></div></div>`;
+
+    let midHtml = '', rightHtml = '';
+    if (S.arch === 'S1') {
+      midHtml = `<div class="roster-wing-wrap"><button type="button" class="wing-tab" data-step="-1"><span class="gk">L1</span></button><div class="eq-strip">${list.map((u, idx) => {
+        const tCls = u.alert === 'danger' ? 'danger' : (u.alert === 'warn' ? 'warn' : 'cnt');
+        return `<div class="u-card ${idx === S.focusIdx ? 'active' : ''} ${u.alert ? 'alert-' + u.alert : ''}" style="--ch:${u.ch};--ch-bg:${u.chBg}" data-pick="${idx}">${u.cg ? `<span class="cg-badge ${u.cg === cur.cg ? 'on' : ''}">${u.cg}</span>` : ''}${u.badge ? `<span class="b-tag ${tCls}">${u.badge}</span>` : ''}<div class="b-art">${art(u.kind, u.ch, 48, 34)}</div><div class="b-foot"><div class="b-name">${u.short}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div>${u.bingo ? '<div class="bar-tick" style="left:28%"></div>' : ''}${u.minHp && u.minHp < 40 ? `<div class="bar-tick" style="left:${u.minHp}%"></div>` : ''}</div><div class="bar-ammo"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div>`;
+      }).join('')}</div><button type="button" class="wing-tab" data-step="1"><span class="gk">R1</span></button></div>`;
+      rightHtml = `<div class="br-col"><section class="pod s1-right ${isR2 ? 'is-r2' : ''}"><div class="pip-col"><div class="pip-box"><canvas class="pip-cv" id="pip-cv" width="112" height="78"></canvas><span class="pip-live ${isAim ? 'is-static' : ''}"><i></i>${isAim ? '0FPS' : 'LIVE'}</span></div><div style="display:flex;justify-content:space-between;align-items:center;gap:3px"><b style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.short}</b><span class="roe-pill ${cur.roeCls}">${cur.roe}</span></div><div style="display:flex;align-items:center;gap:4px"><div class="bar-hp" style="flex:1"><div class="bar-hp-fill" style="width:${cur.hp}%;background:${cur.alert === 'danger' ? '#ff5266' : cur.ch}"></div>${cur.bingo ? '<div class="bar-tick" style="left:28%"></div>' : ''}</div><span class="mono" style="font-size:8.5px;color:#f5f6f9">${cur.metric}</span></div></div><div class="dia-col ${isR2 ? '' : 'is-dim'}"><div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px"><span><span class="gk t">R2</span> <b style="color:${isR2 ? '#f6de86' : '#b6bac5'}">${isR2 ? '已激活' : '武器层'}</b></span><span><span class="gk">◀▶</span> <b style="color:#f6de86">攻</b>/机</span></div>${diamondGrid}</div></section></div>`;
+    } else {
+      midHtml = `<div class="roster-wing-wrap"><button type="button" class="wing-tab" data-step="-1"><span class="gk">L1</span></button><div class="eq-strip">${list.map((u, idx) => {
+        if (idx === S.focusIdx) {
+          return `<div class="live-focal-card" style="--ch:${u.ch}" data-pick="${idx}"><div class="lfc-pip"><canvas class="pip-cv" id="pip-cv" width="96" height="96"></canvas><span class="pip-live ${isAim ? 'is-static' : ''}"><i></i>${isAim ? '0FPS' : 'LIVE'}</span>${u.cg ? `<span class="cg-badge on" style="top:auto;bottom:3px;left:3px">${u.cg}</span>` : ''}</div><div class="lfc-info"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.name}</b><span class="roe-pill ${u.roeCls}">${u.roe}</span></div><div style="font-size:9px;color:#b6bac5">${u.sub}</div><div><div style="display:flex;justify-content:space-between;font-size:8.5px;margin-bottom:2px"><span style="color:#838896">${u.bingo ? '战术燃油' : '装甲耐久'}</span><span class="mono">${u.metric}</span></div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div>${u.bingo ? '<div class="bar-tick" style="left:28%"></div>' : ''}${u.minHp && u.minHp < 40 ? `<div class="bar-tick" style="left:${u.minHp}%"></div>` : ''}</div><div class="bar-ammo" style="margin-top:2.5px"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div></div>`;
+        }
+        const tCls = u.alert === 'danger' ? 'danger' : (u.alert === 'warn' ? 'warn' : 'cnt');
+        return `<div class="u-card is-compact ${u.alert ? 'alert-' + u.alert : ''}" style="--ch:${u.ch};--ch-bg:${u.chBg}" data-pick="${idx}">${u.cg ? `<span class="cg-badge ${u.cg === cur.cg ? 'on' : ''}">${u.cg}</span>` : ''}${u.badge ? `<span class="b-tag ${tCls}">${u.badge}</span>` : ''}<div class="b-art">${art(u.kind, u.ch, 46, 32)}</div><div class="b-foot"><div class="b-name">${u.short}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div>${u.minHp && u.minHp < 40 ? `<div class="bar-tick" style="left:${u.minHp}%"></div>` : ''}</div><div class="bar-ammo"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div>`;
+      }).join('')}</div><button type="button" class="wing-tab" data-step="1"><span class="gk">R1</span></button></div>`;
+      rightHtml = `<div class="br-col"><section class="pod s2-right ${isR2 ? 'is-r2' : 'is-dim'}"><div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px"><span><span class="gk t">R2</span> <b style="color:${isR2 ? '#f6de86' : '#b6bac5'}">${isR2 ? '武器激活' : '物理菱盘'}</b></span><span><span class="gk">◀▶</span> <b style="color:#f6de86">攻</b>/机</span></div>${diamondGrid}</section></div>`;
+    }
+
+    const ctxSlim = isAim ? `<div class="ctx-slim"><span class="ctx-i"><span class="gk">LS</span> <b>移落点</b></span><span class="ctx-i"><span class="gk t">R2</span> <b>半压检距 · 深压发射</b></span><span class="ctx-i"><span class="gk c tri">△</span> <b>齐投</b></span><span class="ctx-i"><span class="gk c cir">○</span> <b>退出</b></span></div>`
+      : isR2 ? `<div class="ctx-slim"><span class="ctx-i"><span class="gk c tri">△</span><span class="gk c cir">○</span><span class="gk c sqr">□</span><span class="gk c crs">×</span> <b>直触槽位</b></span><span class="ctx-i"><span class="gk">L1</span><span class="gk">R1</span> <b>热诱弹 / 切ROE</b></span><span class="ctx-i">松开 <span class="gk t">R2</span> 退出</span></div>`
+      : `<div class="ctx-slim"><span class="ctx-i"><span class="gk c crs">×</span> <b>选/声呐</b></span><span class="ctx-i"><span class="gk c sqr">□</span> <b>移/朝向</b></span><span class="ctx-i"><span class="gk c tri">△</span> <b>切/急停</b></span><span class="ctx-i"><span class="gk">L1+R1</span> <b>频道/轮盘</b></span><span class="ctx-i"><span class="gk c cir">○</span> <b>清选</b></span></div>`;
+
+    stage.innerHTML = `<canvas class="bg-cv" id="bg-cv" width="${lw}" height="540"></canvas><div class="horplus-guide"><span>21:9 Hor+ 外扩视野 · 中央 16:9 基准区</span></div><div class="center-ret">${isSonar ? '<div class="sonar"><span class="sonar-lbl">声呐圈选 · 命中 3 单位</span></div>' : ''}<div class="ret-ring ${isAim ? 'aim' : ''}"></div><div class="ret-tag"><span style="width:7px;height:7px;border-radius:99px;background:${isAim ? '#ff5266' : cur.ch}"></span><span>${isAim ? 'R2 66% · 突破阻力墙发射' : `磁吸：<b>${cur.name}</b> · 248m`}</span></div></div><div class="hud"><div class="top-row"><div class="chip">编制 <b class="mono" style="color:#f6de86">${S.sz === 'small' ? '6/50' : '18/50'}</b> <span style="color:rgba(255,255,255,0.2)">|</span> <span class="gk">Create</span> 增援</div>${topMid}<div class="chip"><span class="gk">Opt</span> 菜单</div></div><div class="bot-wrap"><div class="bot-row"><div class="pod radar-box"><div class="radar-scr"><canvas id="rad-cv" width="102" height="92"></canvas><span class="mono" style="position:absolute;top:2px;left:3px;font-size:8px;background:rgba(13,14,19,0.84);padding:0 3px;border-radius:2px">9KM</span><span class="mono" style="position:absolute;top:2px;right:3px;font-size:8px;color:#f0d372">N▲</span></div><div class="cg-row">${[1,2,3,4,5].map(n => `<span class="cg ${n <= 3 ? 'has' : ''} ${cur.cg === n ? 'on' : ''}">${n}</span>`).join('')}</div></div>${midHtml}${rightHtml}</div>${ctxSlim}</div></div>`;
+
+    drawBg(document.getElementById('bg-cv'));
+    drawRad(document.getElementById('rad-cv'));
+    drawPip(document.getElementById('pip-cv'), cur, isAim);
+    updateScale();
+
+    const clearPct = S.arch === 'S1' ? '83%' : '86%';
+    document.getElementById('kpi-tag').innerHTML = `3D净空 <b>${clearPct}</b> · 底边厚度 <b>19%</b> · 零重复`;
+    const met = S.arch === 'S1'
+      ? [
+          ['方案 I 职责分工（对标英雄连 3 + FF14）', '底中盯全军 · 右下操主选', '6 张等宽立绘卡零重复，选中微微上浮；右下唯一 Live PiP 实时头像 + ROE + 物理菱盘'],
+          ['编组与立绘一体化', '左上角 [1][2][3] 同源联动', '点击不同载具可见左下雷达编组槽同步高亮，彻底消灭编组条与兵牌带两张皮'],
+          ['实装迁移成本', '最低（贴近现有三舱 DOM）', '原位复用 #hud-cards-grid 与 #hud-pip-canvas，不需跨舱搬移 WebGL Canvas']
+        ]
+      : [
+          ['方案 II 视觉创新（对标光环战争 2）', '选中即「活化」为 Live PiP 实时镜头', '未选中静态 3/4 立绘，L1/R1 切到哪辆车，哪张卡片左半立刻活化为实时 3D 跟拍'],
+          ['左右重心与 3D 净空', '左 114px ↔ 右 194px 最对称（净空 86%）', '右下彻底瘦身为纯物理菱形武器盘，底部重心稳健，视野开阔度最高'],
+          ['底边厚度与去噪', '底边仅占屏高 ~19%', '顶栏回归三区占领进度 + 贴底 L1 极薄胶囊提示条，消除研发调试感']
+        ];
+    document.getElementById('metrics').innerHTML = met.map(([l, v, s]) => `<div class="m-card"><div class="m-lbl">${l}</div><div class="m-val">${v}</div><div class="m-sub">${s}</div></div>`).join('');
+    document.querySelectorAll('[data-arch]').forEach(b => b.classList.toggle('active', b.dataset.arch === S.arch));
+    document.querySelectorAll('[data-ratio]').forEach(b => b.classList.toggle('active', b.dataset.ratio === S.ratio));
+    document.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('active', b.dataset.zoom === S.zoom));
+    document.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('active', b.dataset.st === S.st));
+    document.querySelectorAll('[data-sz]').forEach(b => b.classList.toggle('active', b.dataset.sz === S.sz));
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-arch],[data-ratio],[data-zoom],[data-st],[data-sz],[data-pick],[data-step]');
+    if (!b) return;
+    if (b.dataset.arch) S.arch = b.dataset.arch;
+    else if (b.dataset.ratio) S.ratio = b.dataset.ratio;
+    else if (b.dataset.zoom) S.zoom = b.dataset.zoom;
+    else if (b.dataset.st) S.st = b.dataset.st;
+    else if (b.dataset.sz) S.sz = b.dataset.sz;
+    else if (b.dataset.pick !== undefined) S.focusIdx = Number(b.dataset.pick);
+    else if (b.dataset.step) S.focusIdx = (S.focusIdx + Number(b.dataset.step) + 6) % 6;
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.key === '1') { S.arch = 'S1'; render(); }
+    else if (e.key === '2') { S.arch = 'S2'; render(); }
+    else if (e.key === 'e' || e.key === 'E') { S.st = 'r2'; render(); }
+    else if (e.key === 'q' || e.key === 'Q') { S.st = 'sonar'; render(); }
+    else if (e.key === 'Tab') { e.preventDefault(); S.focusIdx = (S.focusIdx + 1) % 6; render(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if ((e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') && (S.st === 'r2' || S.st === 'sonar')) { S.st = 'play'; render(); }
+  });
+
+  let prevL1 = false, prevR1 = false, prevR2 = false;
+  function tick() {
+    phase += 0.025;
+    const list = S.sz === 'small' ? SMALL : LARGE;
+    drawPip(document.getElementById('pip-cv'), list[S.focusIdx], S.st === 'aim');
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    if (pads[0]) {
+      const p = pads[0];
+      const kpi = document.getElementById('kpi-pad');
+      kpi.classList.add('pad-live'); kpi.textContent = `已连接：${p.id.slice(0, 24)}`;
+      const r2 = (p.buttons[7]?.value || 0) > 0.35;
+      const l1 = Boolean(p.buttons[4]?.pressed), r1 = Boolean(p.buttons[5]?.pressed);
+      let dirty = false;
+      if (r2 !== prevR2) { prevR2 = r2; S.st = r2 ? 'r2' : 'play'; dirty = true; }
+      if (l1 && !prevL1 && !r1) { S.focusIdx = (S.focusIdx + 5) % 6; dirty = true; }
+      if (r1 && !prevR1 && !l1) { S.focusIdx = (S.focusIdx + 1) % 6; dirty = true; }
+      prevL1 = l1; prevR1 = r1;
+      if (dirty) render();
+    }
+    requestAnimationFrame(tick);
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => updateScale()).observe(document.getElementById('vp-shell'));
+  window.addEventListener('resize', updateScale);
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

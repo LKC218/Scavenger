@@ -1,0 +1,3142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 战术雷达与 CIC 态势图对比预览 V001</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* Code SSOT V2.2 同源语义令牌（离线自包含 · A3 烟炭双金 × B2 微描边 × C4 外柔内锐） */
+      --slate-950: #0a0b10;
+      --slate-900: #0d0e13;
+      --slate-850: #13141c;
+      --slate-800: #1b1c24;
+      --slate-750: #232530;
+      --slate-700: #2e303e;
+      --slate-600: #46495c;
+      --slate-400: #838896;
+      --slate-200: #b6bac5;
+      --slate-50: #f5f6f9;
+
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.94);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-bg-hover: rgba(255, 255, 255, 0.085);
+
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.54);
+
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+
+      --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      --ui-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --ui-shadow-pod: 0 14px 36px rgba(4, 5, 10, 0.58), 0 4px 12px rgba(0, 0, 0, 0.36);
+
+      /* Tier 3 七维零撞色通道 */
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-ground-inner: #9bf5e0;
+      --ui-ch-ground-fill: rgba(56, 229, 192, 0.15);
+
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-heli-inner: #bae4ff;
+      --ui-ch-heli-fill: rgba(104, 200, 255, 0.15);
+
+      --ui-ch-plane: #b197fc;
+      --ui-ch-plane-inner: #dcd0ff;
+      --ui-ch-plane-fill: rgba(177, 151, 252, 0.15);
+
+      --ui-state-select: #f0d372;
+      --ui-state-select-inner: #f6de86;
+      --ui-state-select-fill: rgba(240, 211, 114, 0.16);
+
+      --ui-state-warn: #ffb800;
+      --ui-state-warn-fill: rgba(255, 184, 0, 0.16);
+
+      --ui-state-danger: #ff5266;
+      --ui-state-danger-fill: rgba(255, 82, 102, 0.18);
+
+      --ui-state-toxic: #a8f22c;
+      --ui-state-toxic-fill: rgba(168, 242, 44, 0.15);
+
+      --ui-state-safe: #3cd69f;
+      --ui-state-safe-fill: rgba(60, 214, 159, 0.15);
+
+      --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+      --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ui-bg-canvas);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--ui-bg-canvas);
+    }
+
+    /* ======================== 顶栏（不透底深烟炭实底） ======================== */
+    .top-bar {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+      padding: 7px 12px;
+      background: var(--ui-bg-pod-elevated);
+      border-bottom: 1px solid var(--ui-line-base);
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-sigil {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 auto;
+      color: var(--ui-state-select);
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: rgba(240, 211, 114, 0.08);
+      border: 1px solid rgba(240, 211, 114, 0.28);
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--ui-font-display);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ui-text-primary);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      font-family: var(--ui-font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: var(--ui-r-pill);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.12);
+      border: 1px solid rgba(240, 211, 114, 0.34);
+      letter-spacing: 0.03em;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .scheme-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ui-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base);
+      background: var(--ui-bg-slot);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 120ms var(--ui-ease-out), color 120ms var(--ui-ease-out), background 120ms var(--ui-ease-out);
+      box-shadow: var(--ui-rim-top);
+    }
+
+    .ui-btn:hover {
+      border-color: var(--ui-line-accent);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.09);
+    }
+
+    .ui-btn.is-active {
+      border-color: var(--ui-state-select);
+      color: var(--ui-text-inverse);
+      background: var(--ui-accent-grad);
+      font-weight: 700;
+      box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.28);
+    }
+
+    .ui-btn.is-active .kbd {
+      background: rgba(13, 14, 19, 0.22);
+      color: var(--ui-text-inverse);
+      border-color: rgba(13, 14, 19, 0.34);
+    }
+
+    .ui-btn.is-warn-tag {
+      border-color: rgba(255, 82, 102, 0.34);
+    }
+
+    .ui-btn.is-warn-tag.is-active {
+      background: linear-gradient(135deg, #52f778 0%, #24b84b 100%);
+      border-color: #52f778;
+      color: #07130a;
+    }
+
+    .ui-btn.is-toggle-on {
+      border-color: rgba(240, 211, 114, 0.65);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.13);
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ui-text-primary);
+      background: rgba(10, 11, 16, 0.72);
+      border: 1px solid var(--ui-line-base);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .action-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ======================== 主画布工作区 ======================== */
+    .workspace {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+      background: #08090d;
+    }
+
+    .stage-area {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      background: #08090d;
+    }
+
+    .stage-area.is-split {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .viewport-pane {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      cursor: grab;
+      background: #090b10;
+    }
+
+    .viewport-pane:active {
+      cursor: grabbing;
+    }
+
+    .stage-area.is-split .viewport-pane + .viewport-pane {
+      border-left: 2px solid rgba(240, 211, 114, 0.56);
+    }
+
+    .pane-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .pane-header {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .pane-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: rgba(13, 14, 19, 0.90);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: var(--ui-shadow-pod);
+      pointer-events: auto;
+    }
+
+    .pane-pill.is-accent {
+      border-color: rgba(240, 211, 114, 0.45);
+    }
+
+    .pane-pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+
+    .pane-pill-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text-primary);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .pane-pill-sub {
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stage-area.is-split .pane-pill-sub {
+      display: none;
+    }
+
+    .pane-telemetry {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(13, 14, 19, 0.88);
+      border: 1px solid var(--ui-line-subtle);
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      color: var(--ui-text-secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: auto;
+    }
+
+    .zoom-chip-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding-left: 6px;
+      border-left: 1px solid var(--ui-line-subtle);
+    }
+
+    .mini-btn {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 4px;
+      border: 1px solid var(--ui-line-base);
+      background: rgba(35, 37, 48, 0.86);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover, .mini-btn.is-active {
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.14);
+    }
+
+    /* 实战左下 248px 真尺码雷达验证浮舱 */
+    .pip-radar-pod {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      width: 266px;
+      padding: 8px;
+      border-radius: var(--ui-r-surface);
+      background: var(--ui-bg-pod);
+      border: 1px solid rgba(240, 211, 114, 0.42);
+      box-shadow: var(--ui-shadow-pod);
+      z-index: 16;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pip-radar-pod.is-visible {
+      display: flex;
+    }
+
+    .pip-radar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pip-radar-top strong {
+      color: var(--ui-state-select);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .pip-radar-frame {
+      position: relative;
+      width: 248px;
+      height: 248px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid var(--ui-line-base);
+      background: #080a0e;
+    }
+
+    .pip-radar-canvas {
+      display: block;
+      width: 248px;
+      height: 248px;
+    }
+
+    .pip-radar-slots {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
+
+    .pip-slot {
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid var(--ui-line-subtle);
+      background: rgba(27, 28, 36, 0.92);
+      display: grid;
+      place-items: center;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .pip-slot.is-on {
+      border-color: rgba(240, 211, 114, 0.56);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.14);
+    }
+
+    /* 地图内嵌式战情标题框（借鉴 TacTrace GIUK Gap Cartouche，转译 A3 烟炭双金） */
+    .cartouche-card {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      width: 320px;
+      padding: 11px 13px;
+      border-radius: 4px;
+      background: rgba(9, 10, 14, 0.92);
+      border: 1px solid rgba(255, 184, 0, 0.72);
+      box-shadow: 0 0 0 1px rgba(255, 184, 0, 0.18), 0 12px 28px rgba(0, 0, 0, 0.62);
+      z-index: 15;
+      pointer-events: auto;
+      transition: opacity 160ms var(--ui-ease-out);
+    }
+
+    .cartouche-card.is-hidden {
+      display: none;
+    }
+
+    .cartouche-card.is-green {
+      border-color: rgba(61, 255, 90, 0.78);
+      box-shadow: 0 0 0 1px rgba(61, 255, 90, 0.18), 0 12px 28px rgba(0, 0, 0, 0.62);
+    }
+
+    .cartouche-card.is-green .cartouche-h1,
+    .cartouche-card.is-green .cartouche-zone-btn:hover {
+      color: #3dff5a;
+      border-color: rgba(61, 255, 90, 0.55);
+    }
+
+    .cartouche-card.is-green .cartouche-h2 {
+      color: #22b83c;
+    }
+
+    .cartouche-h1 {
+      font-family: var(--ui-font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      color: #f6de86;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .cartouche-h2 {
+      margin-top: 2px;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      letter-spacing: 0.10em;
+      color: #d99b18;
+      text-transform: uppercase;
+    }
+
+    .cartouche-body {
+      margin: 7px 0 8px;
+      font-size: 11px;
+      line-height: 1.48;
+      color: var(--ui-text-secondary);
+    }
+
+    .cartouche-zones {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 7px;
+    }
+
+    .cartouche-zone-btn {
+      padding: 5px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--ui-line-base);
+      background: rgba(20, 21, 30, 0.94);
+      color: var(--ui-text-primary);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 120ms var(--ui-ease-out), background 120ms var(--ui-ease-out);
+    }
+
+    .cartouche-zone-btn:hover {
+      border-color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.10);
+    }
+
+    .cz-name {
+      font-family: var(--ui-font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    .cz-meta {
+      font-family: var(--ui-font-mono);
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ui-text-muted);
+      white-space: nowrap;
+    }
+
+    .cartouche-foot {
+      font-family: var(--ui-font-mono);
+      font-size: 9.5px;
+      color: var(--ui-text-muted);
+      border-top: 1px solid var(--ui-line-subtle);
+      padding-top: 5px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ======================== 右侧可折叠技法拆解与控制抽屉 ======================== */
+    .side-drawer {
+      flex: 0 0 328px;
+      width: 328px;
+      background: var(--ui-bg-pod-elevated);
+      border-left: 1px solid var(--ui-line-base);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      z-index: 25;
+      transition: width 180ms var(--ui-ease-out), flex-basis 180ms var(--ui-ease-out);
+    }
+
+    .side-drawer.is-collapsed {
+      flex-basis: 0;
+      width: 0;
+      border-left-width: 0;
+      overflow: hidden;
+    }
+
+    .drawer-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 12px 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+    }
+
+    .panel-box {
+      padding: 11px 12px;
+      border-radius: var(--ui-r-surface);
+      background: rgba(24, 26, 36, 0.92);
+      border: 1px solid var(--ui-line-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-box.is-highlight {
+      border-color: rgba(240, 211, 114, 0.36);
+      background: rgba(29, 28, 34, 0.95);
+    }
+
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--ui-font-display);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ui-state-select);
+      white-space: nowrap;
+    }
+
+    .panel-tag {
+      font-family: var(--ui-font-mono);
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      color: var(--ui-text-secondary);
+      border: 1px solid var(--ui-line-base);
+      background: rgba(13, 14, 19, 0.72);
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .scheme-desc {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.54;
+      color: var(--ui-text-secondary);
+    }
+
+    .pros-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      line-height: 1.44;
+      color: var(--ui-text-primary);
+    }
+
+    .pros-list li::marker {
+      color: var(--ui-state-select);
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(14, 15, 22, 0.72);
+      border: 1px solid var(--ui-line-subtle);
+      cursor: pointer;
+      transition: border-color 120ms var(--ui-ease-out);
+    }
+
+    .toggle-row:hover {
+      border-color: var(--ui-line-base);
+    }
+
+    .toggle-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .toggle-name {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ui-text-primary);
+    }
+
+    .toggle-hint {
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .ui-switch {
+      position: relative;
+      width: 34px;
+      height: 18px;
+      flex: 0 0 auto;
+      border-radius: 999px;
+      background: var(--slate-700);
+      border: 1px solid var(--ui-line-base);
+      transition: background 140ms var(--ui-ease-out), border-color 140ms var(--ui-ease-out);
+    }
+
+    .ui-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--slate-200);
+      transition: transform 140ms var(--ui-ease-out), background 140ms var(--ui-ease-out);
+    }
+
+    .toggle-row.is-on .ui-switch {
+      background: rgba(240, 211, 114, 0.28);
+      border-color: var(--ui-state-select);
+    }
+
+    .toggle-row.is-on .ui-switch::after {
+      transform: translateX(16px);
+      background: var(--ui-state-select);
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      background: rgba(13, 14, 19, 0.65);
+      border: 1px solid var(--ui-line-subtle);
+      font-size: 10.5px;
+      color: var(--ui-text-secondary);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex: 0 0 auto;
+    }
+
+    .swatch.is-hatch {
+      background: repeating-linear-gradient(
+        -45deg,
+        currentColor 0,
+        currentColor 1.5px,
+        transparent 1.5px,
+        transparent 4.5px
+      );
+      border: 1px solid currentColor;
+    }
+
+    .unit-inspector {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ui-stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 7px;
+      border-radius: 4px;
+      background: rgba(13, 14, 19, 0.68);
+      color: var(--ui-text-secondary);
+    }
+
+    .ui-stat-row strong {
+      color: var(--ui-text-primary);
+    }
+
+    /* 底部状态与快捷键条 */
+    .bottom-bar {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 6px 14px;
+      background: var(--ui-bg-pod-elevated);
+      border-top: 1px solid var(--ui-line-base);
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      z-index: 30;
+    }
+
+    .hotkey-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hotkey-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-toast {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 13px;
+      border-radius: var(--ui-r-pill);
+      background: rgba(14, 15, 22, 0.95);
+      border: 1px solid rgba(240, 211, 114, 0.62);
+      color: var(--ui-state-select);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: var(--ui-shadow-pod);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms var(--ui-ease-out);
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .status-toast.is-show {
+      opacity: 1;
+    }
+
+    @media (max-width: 1100px) {
+      .side-drawer {
+        flex-basis: 280px;
+        width: 280px;
+      }
+      .cartouche-card {
+        width: 276px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ======================== 顶栏 ======================== -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-sigil" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="18" height="18">
+            <path fill="currentColor" fill-rule="evenodd" d="M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z M15.0 16.9 L32 11.7 L49.0 16.9 V35.8 C49.0 41.4 41.5 46.8 32 51.6 C22.5 46.8 15.0 41.4 15.0 35.8 Z" />
+            <path fill="currentColor" d="M24.64 18.58 L32 15.82 L39.36 18.58 L35.50 25.94 L32 24.38 L28.50 25.94 Z M46.44 30.84 L45.15 38.59 L39.08 43.58 L34.63 36.56 L37.73 34.31 L38.13 30.50 Z M17.56 30.84 L25.87 30.50 L26.27 34.31 L29.37 36.56 L24.92 43.58 L18.85 38.59 Z M32 27.1 L35.9 31 L32 34.9 L28.1 31 Z" />
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <div class="brand-title">
+            <span>SCAVENGER · 战术雷达 CIC 预览</span>
+            <span class="brand-badge">V001</span>
+          </div>
+          <div class="brand-sub">Airbase 9km × 9km · Code SSOT V2.2</div>
+        </div>
+      </div>
+
+      <div class="scheme-strip" id="scheme-buttons" role="tablist" aria-label="视觉方案切换">
+        <button class="ui-btn" data-scheme="0" type="button"><span class="kbd">0</span>现状基线</button>
+        <button class="ui-btn is-active" data-scheme="1" type="button"><span class="kbd">1</span>方案A·琥珀CIC（推荐）</button>
+        <button class="ui-btn" data-scheme="2" type="button"><span class="kbd">2</span>方案B·军图微光</button>
+        <button class="ui-btn" data-scheme="3" type="button"><span class="kbd">3</span>方案C·战前简报</button>
+        <button class="ui-btn is-warn-tag" data-scheme="4" type="button"><span class="kbd">4</span>磷光绿对照</button>
+      </div>
+
+      <div class="action-strip">
+        <button class="ui-btn is-toggle-on" id="btn-split" type="button" title="左右同步对比：左固定现状基线，右当前方案"><span class="kbd">C</span>双屏</button>
+        <button class="ui-btn" id="btn-pip" type="button" title="叠加实战左下角 248px 真尺码雷达验证窗口"><span class="kbd">M</span>248px寸镜</button>
+        <button class="ui-btn" id="btn-play" type="button" title="暂停或恢复载具巡航与 UAV 侦察动画"><span class="kbd">SPC</span>推演中</button>
+        <button class="ui-btn" id="btn-drawer" type="button" title="折叠或展开右侧技法控制台">面板</button>
+      </div>
+    </header>
+
+    <!-- ======================== 主工作区 ======================== -->
+    <main class="workspace">
+      <div class="stage-area is-split" id="stage-area">
+        <!-- 左视口（双屏对比时固定展示 0 现状基线） -->
+        <section class="viewport-pane" id="pane-left">
+          <canvas class="pane-canvas" id="canvas-left"></canvas>
+          <div class="pane-header">
+            <div class="pane-pill">
+              <span class="pane-pill-dot" id="dot-left" style="background:#8ea6a2"></span>
+              <span class="pane-pill-title" id="title-left">0 · 现状军图基线（对照）</span>
+              <span class="pane-pill-sub" id="sub-left">实底迷雾 · 实色占领区</span>
+            </div>
+            <div class="pane-telemetry">
+              <span id="tel-left">9.0KM · 1.0×</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右/主视口（当前选定方案） -->
+        <section class="viewport-pane" id="pane-main">
+          <canvas class="pane-canvas" id="canvas-main"></canvas>
+          <div class="pane-header">
+            <div class="pane-pill is-accent">
+              <span class="pane-pill-dot" id="dot-main" style="background:#ffb800"></span>
+              <span class="pane-pill-title" id="title-main">1 · 方案 A · 琥珀烟炭 CIC（推荐）</span>
+              <span class="pane-pill-sub" id="sub-main">6×6 点阵迷雾 · 45° 斜线区 · 双遍微发光</span>
+            </div>
+            <div class="pane-telemetry">
+              <span id="tel-main">9.0KM · 1.0×</span>
+              <div class="zoom-chip-group">
+                <button class="mini-btn is-active" data-zoom="9000" type="button">9KM</button>
+                <button class="mini-btn" data-zoom="4500" type="button">4.5KM</button>
+                <button class="mini-btn" data-zoom="2200" type="button">2.2KM</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 地图内嵌式战情标题框（In-Map Cartouche） -->
+          <div class="cartouche-card" id="cartouche-card">
+            <div class="cartouche-h1">AIRBASE 9KM — BIO-PURGE OPS</div>
+            <div class="cartouche-h2">3-ZONE CLEARANCE · SECTOR SITREP // A3-CIC</div>
+            <p class="cartouche-body">
+              三处重点区域待肃清：东北部 <b>ALFA 燃油库</b> 侦测高密尸群回波，中央 <b>BRAVO 航站楼</b> 交火争夺中，东南 <b>CHARLIE 港仓</b> 已控守。点击下方战区可快速聚焦镜头，右键地图可为当前选中编队下达航路。
+            </p>
+            <div class="cartouche-zones">
+              <button class="cartouche-zone-btn" data-focus-zone="alfa" type="button">
+                <span class="cz-name" style="color:var(--ui-state-danger)">ALFA 燃油库</span>
+                <span class="cz-meta">沦陷 · ~142 丧尸</span>
+              </button>
+              <button class="cartouche-zone-btn" data-focus-zone="bravo" type="button">
+                <span class="cz-name" style="color:var(--ui-state-warn)">BRAVO 航站楼</span>
+                <span class="cz-meta">争夺 · 64% 占领</span>
+              </button>
+              <button class="cartouche-zone-btn" data-focus-zone="charlie" type="button">
+                <span class="cz-name" style="color:var(--ui-state-safe)">CHARLIE 港仓</span>
+                <span class="cz-meta">肃清 · 已控制</span>
+              </button>
+            </div>
+            <div class="cartouche-foot">
+              <span>FOB 后方站：补给 84%</span>
+              <span>网格：MGRS 1500m</span>
+            </div>
+          </div>
+
+          <!-- 实战左下 248px 真尺码雷达验证浮舱 -->
+          <div class="pip-radar-pod" id="pip-radar-pod">
+            <div class="pip-radar-top">
+              <strong>实战 1:1 雷达寸镜 (248px)</strong>
+              <span id="pip-radar-scale">4.5KM · 2.0×</span>
+            </div>
+            <div class="pip-radar-frame">
+              <canvas class="pip-radar-canvas" id="canvas-pip"></canvas>
+            </div>
+            <div class="pip-radar-slots">
+              <div class="pip-slot is-on">1</div>
+              <div class="pip-slot is-on">2</div>
+              <div class="pip-slot is-on">3</div>
+              <div class="pip-slot">4</div>
+              <div class="pip-slot">5</div>
+              <div class="pip-slot">6</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="status-toast" id="status-toast">已下达跨区机动航点</div>
+      </div>
+
+      <!-- ======================== 右侧控制与技法拆解抽屉 ======================== -->
+      <aside class="side-drawer" id="side-drawer">
+        <div class="drawer-scroll">
+          <!-- 当前方案点评 -->
+          <section class="panel-box is-highlight">
+            <div class="panel-title">
+              <span id="card-scheme-name">方案 A · 琥珀烟炭 CIC</span>
+              <span class="panel-tag" id="card-scheme-tag">推荐落地</span>
+            </div>
+            <p class="scheme-desc" id="card-scheme-desc"></p>
+            <ul class="pros-list" id="card-scheme-pros"></ul>
+          </section>
+
+          <!-- 原子技法实时拆解开关 -->
+          <section class="panel-box">
+            <div class="panel-title">
+              <span>原子技法开关</span>
+              <span class="panel-tag">60FPS 零Shader</span>
+            </div>
+            <div class="toggle-list" id="toggle-list">
+              <div class="toggle-row is-on" data-opt="fog">
+                <div class="toggle-meta">
+                  <span class="toggle-name">战争迷雾三态层</span>
+                  <span class="toggle-hint">未探索 / 历史已探 / 实时亮窗</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="dots">
+                <div class="toggle-meta">
+                  <span class="toggle-name">6×6 未探索 &amp; 水域微点阵</span>
+                  <span class="toggle-hint">借鉴 naval-dots 纹理密度分层</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="scanlines">
+                <div class="toggle-meta">
+                  <span class="toggle-name">3×3 极微扫描线 (8%)</span>
+                  <span class="toggle-hint">物理像素对齐，防非整数缩放摩尔纹</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="glow">
+                <div class="toggle-meta">
+                  <span class="toggle-name">跑道 / 岸线双遍微发光</span>
+                  <span class="toggle-hint">零 shadowBlur，底遍宽柔 + 顶遍锐利</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="hatch">
+                <div class="toggle-meta">
+                  <span class="toggle-name">45° 斜线占领区（关=实色块）</span>
+                  <span class="toggle-hint">按 H 键切换，验证地形穿透可读性</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="labels">
+                <div class="toggle-meta">
+                  <span class="toggle-name">宽字距全大写 + 黑 Halo 地标</span>
+                  <span class="toggle-hint">letter-spacing 0.22 + 切线黑描边</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="threats">
+                <div class="toggle-meta">
+                  <span class="toggle-name">敌情推演箭头与失联幽灵标</span>
+                  <span class="toggle-hint">红虚线动向 + 时间衰减菱形残影</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+              <div class="toggle-row is-on" data-opt="cartouche">
+                <div class="toggle-meta">
+                  <span class="toggle-name">左下战情标题框 (Cartouche)</span>
+                  <span class="toggle-hint">方案 C 简报模式默认强调展示</span>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 当前选中编队互动读数 -->
+          <section class="panel-box">
+            <div class="panel-title">
+              <span>当前选中单位（地图可点选/右键下令）</span>
+              <span class="panel-tag" id="sel-channel-tag">GROUND</span>
+            </div>
+            <div class="unit-inspector" id="unit-inspector">
+              <div class="ui-stat-row"><span>呼号 / 型号</span><strong id="sel-name">SABER-1 · M1A2 SEP v3</strong></div>
+              <div class="ui-stat-row"><span>坐标 / 航态</span><strong id="sel-pos">(-420, 310) · 机动中</strong></div>
+              <div class="ui-stat-row"><span>视野 / 任务</span><strong id="sel-task">1250m · 推进至 BRAVO</strong></div>
+            </div>
+          </section>
+
+          <!-- 7 维零撞色语义图例 -->
+          <section class="panel-box">
+            <div class="panel-title">
+              <span>Code SSOT V2.2 七维语义校验</span>
+              <span class="panel-tag">零撞色</span>
+            </div>
+            <div class="legend-grid">
+              <div class="legend-item"><span class="swatch" style="background:var(--ui-ch-ground)"></span>地面通道 #38e5c0</div>
+              <div class="legend-item"><span class="swatch" style="background:var(--ui-ch-heli)"></span>旋翼通道 #68c8ff</div>
+              <div class="legend-item"><span class="swatch" style="background:var(--ui-ch-plane)"></span>固定翼 #b197fc</div>
+              <div class="legend-item"><span class="swatch" style="background:var(--ui-state-select)"></span>选中焦框 #f0d372</div>
+              <div class="legend-item"><span class="swatch is-hatch" style="color:var(--ui-state-danger)"></span>沦陷斜线 #ff5266</div>
+              <div class="legend-item"><span class="swatch is-hatch" style="color:var(--ui-state-warn)"></span>争夺/警戒 #ffb800</div>
+              <div class="legend-item"><span class="swatch is-hatch" style="color:var(--ui-state-toxic)"></span>生化毒雾 #a8f22c</div>
+              <div class="legend-item"><span class="swatch is-hatch" style="color:var(--ui-state-safe)"></span>安全肃清 #3cd69f</div>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ======================== 底栏快捷键提示 ======================== -->
+    <footer class="bottom-bar">
+      <div class="hotkey-list">
+        <span class="hotkey-item"><span class="kbd">0-4</span>切换 5 套方案</span>
+        <span class="hotkey-item"><span class="kbd">C</span>双屏对比</span>
+        <span class="hotkey-item"><span class="kbd">M</span>248px 寸镜验证</span>
+        <span class="hotkey-item"><span class="kbd">H</span>斜线 / 实色块对比</span>
+        <span class="hotkey-item"><span class="kbd">R</span>重置 9KM 全景</span>
+        <span class="hotkey-item"><span class="kbd">左键</span>点选单位 / 拖拽平移</span>
+        <span class="hotkey-item"><span class="kbd">右键</span>下达机动航点</span>
+        <span class="hotkey-item"><span class="kbd">滚轮</span>指哪放哪缩放 (9KM ↔ 1KM)</span>
+      </div>
+      <div class="ui-mono" id="fps-badge">60 FPS · 离屏点阵缓存就绪</div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. 方案元数据定义（对应 0 现状基线 + 1~3 重构方案 + 4 磷光绿撞色对照）
+      // =========================================================================
+      const SCHEMES = {
+        0: {
+          id: 0,
+          name: '0 · 现状军图基线（对照）',
+          shortName: '现状军图基线',
+          tag: '现状复现',
+          dot: '#8ea6a2',
+          sub: '低饱和地貌 · 纯暗灰迷雾 · 半透明实色占领区',
+          desc: '复刻当前 src/程序化地图/战术小地图.mjs 的实机表现：军图低饱和绿褐底图 + 灰白路网建筑 + 纯深灰蓝未探索迷雾遮罩。',
+          pros: [
+            '地貌真实感较好，与 3D 昼间沙盘色彩过渡自然。',
+            '痛点 1：9KM 全图下未探索迷雾（0.86 深灰）与暗绿林地融成一团，层次偏闷。',
+            '痛点 2：若用传统半透明实色块标绘占领区与毒雾区，会直接糊死底下道路与机库。',
+            '痛点 3：主跑道与机场骨架在 248px 小图里缺乏轮廓强调。',
+          ],
+          palette: {
+            mode: 'baseline',
+            bg: '#162120',
+            landTint: '#1f322c',
+            fieldTint: '#2b3126',
+            apronFill: '#545c66',
+            waterFill: '#123659',
+            waterEdge: '#54a9cf',
+            contourMajor: 'rgba(178, 216, 192, 0.16)',
+            contourMinor: 'rgba(178, 216, 192, 0.08)',
+            roadMajor: '#c2ccd4',
+            roadMajorGlow: null,
+            roadMinor: 'rgba(182, 192, 202, 0.56)',
+            runway: '#d8e0e8',
+            runwayGlow: null,
+            bldgMajor: 'rgba(208, 214, 224, 0.72)',
+            bldgMinor: 'rgba(182, 190, 202, 0.48)',
+            bldgStroke: 'rgba(12, 16, 22, 0.65)',
+            gridMajor: 'rgba(164, 212, 230, 0.17)',
+            gridMinor: 'rgba(164, 212, 230, 0.08)',
+            labelMain: 'rgba(222, 232, 238, 0.78)',
+            labelSub: 'rgba(170, 188, 198, 0.58)',
+            labelHalo: 'rgba(9, 12, 18, 0.85)',
+            fogUnexplored: 'rgba(6, 11, 18, 0.86)',
+            fogExplored: 'rgba(13, 22, 32, 0.50)',
+            dotColor: null,
+            scanColor: null,
+            phosphor: '#d8e0e8',
+          },
+        },
+        1: {
+          id: 1,
+          name: '1 · 方案 A · 琥珀烟炭 CIC（推荐）',
+          shortName: '方案 A · 琥珀烟炭 CIC',
+          tag: '强烈推荐',
+          dot: '#ffb800',
+          sub: 'Naval Amber 转译 A3 双金 · 6×6 点阵迷雾 · 45° 斜线区',
+          desc: '将 TacTrace Naval Amber（#ffb000 / #b87e00）转译至 Scavenger A3 烟炭双金体系：深烟炭纯底退居最底层，用两档琥珀亮度 + 双遍微发光勾勒机场与水岸，7 维通道单位如刀刻般跃出。',
+          pros: [
+            '极端图底分离：陆/空/固定翼 7 维通道色在烟炭暗底上零撞色、瞬时可读。',
+            '未探索迷雾改用 6×6 琥珀微点阵 + 8% 物理对齐扫描线，一眼区分三态视野。',
+            '45° 斜线占领区（Hatch）完全透出底层跑道与建筑，零死黑糊团。',
+            '全离屏纹理 + 双遍 stroke() 实现伪磷光发光，60FPS 零 Shader 负担。',
+          ],
+          palette: {
+            mode: 'amber-cic',
+            bg: '#090a0f',
+            landTint: '#0d0f15',
+            fieldTint: '#0b0c12',
+            apronFill: 'rgba(255, 184, 0, 0.075)',
+            waterFill: '#07090e',
+            waterEdge: '#ffb800',
+            waterEdgeGlow: 'rgba(255, 184, 0, 0.30)',
+            contourMajor: 'rgba(184, 132, 28, 0.28)',
+            contourMinor: 'rgba(140, 98, 20, 0.14)',
+            roadMajor: '#d99a1e',
+            roadMajorGlow: 'rgba(255, 184, 0, 0.24)',
+            roadMinor: 'rgba(184, 126, 20, 0.48)',
+            runway: '#f6de86',
+            runwayGlow: 'rgba(255, 184, 0, 0.34)',
+            bldgMajor: 'rgba(240, 211, 114, 0.24)',
+            bldgMinor: 'rgba(184, 134, 34, 0.16)',
+            bldgStroke: 'rgba(255, 184, 0, 0.68)',
+            gridMajor: 'rgba(240, 211, 114, 0.16)',
+            gridMinor: 'rgba(240, 211, 114, 0.065)',
+            labelMain: '#f6de86',
+            labelSub: '#b8841c',
+            labelHalo: '#07080c',
+            fogUnexplored: 'rgba(5, 6, 10, 0.80)',
+            fogExplored: 'rgba(10, 12, 18, 0.44)',
+            dotColor: 'rgba(255, 184, 0, 0.24)',
+            waterDotColor: 'rgba(255, 184, 0, 0.30)',
+            scanColor: 'rgba(255, 196, 64, 0.068)',
+            phosphor: '#ffb800',
+          },
+        },
+        2: {
+          id: 2,
+          name: '2 · 方案 B · 军图微光增强（温和演进）',
+          shortName: '方案 B · 军图微光增强',
+          tag: '低风险演进',
+          dot: '#38e5c0',
+          sub: '保留实景军图地貌 + 注入点阵迷雾 / 跑道发光 / 斜线占领区',
+          desc: '保留现有 战术小地图.mjs 的低饱和林地/农田/水域军图分色，但叠加 TacTrace 最具性价比的 4 项强化：离屏跑道双层微发光、未探索迷雾 6×6 点阵、45° 斜线区与宽字距黑 Halo 地标。',
+          pros: [
+            '对现有小地图习惯冲击最小，与 680p 昼间 3D 地形颜色完全呼应。',
+            '只需升级现有离屏烘焙与绘制层，改造成本最低、可直接落入 /play 默认雷达。',
+            '跑道骨架与水岸经微光提纯后，248px 小尺寸下辨识度显著优于现状。',
+          ],
+          palette: {
+            mode: 'hybrid-tactical',
+            bg: '#0f1719',
+            landTint: '#1a2d28',
+            fieldTint: '#252b22',
+            apronFill: '#454e59',
+            waterFill: '#0d2942',
+            waterEdge: '#68c8ff',
+            waterEdgeGlow: 'rgba(104, 200, 255, 0.32)',
+            contourMajor: 'rgba(196, 224, 206, 0.22)',
+            contourMinor: 'rgba(164, 202, 182, 0.10)',
+            roadMajor: '#dce4ec',
+            roadMajorGlow: 'rgba(240, 211, 114, 0.24)',
+            roadMinor: 'rgba(186, 198, 210, 0.52)',
+            runway: '#f6de86',
+            runwayGlow: 'rgba(240, 211, 114, 0.34)',
+            bldgMajor: 'rgba(216, 224, 236, 0.68)',
+            bldgMinor: 'rgba(182, 194, 208, 0.42)',
+            bldgStroke: 'rgba(10, 14, 20, 0.80)',
+            gridMajor: 'rgba(180, 220, 232, 0.19)',
+            gridMinor: 'rgba(180, 220, 232, 0.08)',
+            labelMain: '#f5f6f9',
+            labelSub: '#a8c2cc',
+            labelHalo: 'rgba(8, 11, 16, 0.94)',
+            fogUnexplored: 'rgba(6, 10, 16, 0.82)',
+            fogExplored: 'rgba(12, 20, 30, 0.46)',
+            dotColor: 'rgba(154, 204, 216, 0.24)',
+            waterDotColor: 'rgba(104, 200, 255, 0.20)',
+            scanColor: 'rgba(200, 230, 240, 0.055)',
+            phosphor: '#f0d372',
+          },
+        },
+        3: {
+          id: 3,
+          name: '3 · 方案 C · 全屏战前简报 / M 键战略图',
+          shortName: '方案 C · CIC 战略简报图',
+          tag: 'G07 简报+指挥',
+          dot: '#f0d372',
+          sub: '极简战情简报板 · 完整等高线拓扑 · 情报推演全开',
+          desc: '面向 4A 战前部署简报与 4C 实战按 M 呼出的全屏战略沙盘：复刻 GIUK Gap 1985 级别的军事简报仪式感，强调三区肃清边界、尸潮情报推演箭头、固定翼打击走廊与左下角战情标题框。',
+          pros: [
+            '零额外 3D 资产，直接复用 战术小地图.mjs 数据源即可升级出商业 RTS 级简报界面。',
+            '左下角 In-Map 战情框支持一键点击聚焦 ALFA / BRAVO / CHARLIE 三个目标区。',
+            '高亮显示 MGRS 刻度、补给走廊与高空侦察覆盖圈，适合跨 9km 全局调兵。',
+          ],
+          palette: {
+            mode: 'briefing-cic',
+            bg: '#06070b',
+            landTint: '#0b0d13',
+            fieldTint: '#090b10',
+            apronFill: 'rgba(240, 211, 114, 0.09)',
+            waterFill: '#05070c',
+            waterEdge: '#f0d372',
+            waterEdgeGlow: 'rgba(240, 211, 114, 0.36)',
+            contourMajor: 'rgba(217, 170, 43, 0.34)',
+            contourMinor: 'rgba(140, 109, 31, 0.16)',
+            roadMajor: '#e5b73e',
+            roadMajorGlow: 'rgba(240, 211, 114, 0.28)',
+            roadMinor: 'rgba(176, 134, 42, 0.45)',
+            runway: '#fbf0be',
+            runwayGlow: 'rgba(240, 211, 114, 0.44)',
+            bldgMajor: 'rgba(240, 211, 114, 0.28)',
+            bldgMinor: 'rgba(184, 138, 42, 0.15)',
+            bldgStroke: 'rgba(246, 222, 134, 0.78)',
+            gridMajor: 'rgba(240, 211, 114, 0.22)',
+            gridMinor: 'rgba(240, 211, 114, 0.08)',
+            labelMain: '#fbf0be',
+            labelSub: '#c99a2e',
+            labelHalo: '#050609',
+            fogUnexplored: 'rgba(4, 5, 8, 0.72)',
+            fogExplored: 'rgba(9, 11, 17, 0.36)',
+            dotColor: 'rgba(240, 211, 114, 0.28)',
+            waterDotColor: 'rgba(240, 211, 114, 0.26)',
+            scanColor: 'rgba(240, 211, 114, 0.08)',
+            phosphor: '#f0d372',
+          },
+        },
+        4: {
+          id: 4,
+          name: '4 · 对照 · 原教旨冷战磷光绿（撞色警示）',
+          shortName: '对照 · 原教旨磷光绿',
+          tag: '不推荐直接照搬',
+          dot: '#3dff5a',
+          sub: '1:1 复刻 TacTrace Naval #3dff5a · 验证通道撞色问题',
+          desc: '按原帖 naval.json 精确参数（#000000 底 + #3dff5a / #22b83c 荧光绿）还原。放在这里作为反面验证：请观察地面载具（#38e5c0）、安全肃清区（#3cd69f）与生化毒雾（#a8f22c）是如何与底图发生撞色混淆的。',
+          pros: [
+            '单看地图氛围极度复古抓眼，但会严重吞噬 Scavenger 地面载具青绿通道。',
+            '生化毒雾（#a8f22c）与己方肃清安全区（#3cd69f）在荧光绿底图上语义难以瞬间区分。',
+            '结论：应吸收其“结构技法”，但色相必须转译到方案 A（琥珀烟炭）或方案 B（融合微光）。',
+          ],
+          palette: {
+            mode: 'naval-green',
+            bg: '#000000',
+            landTint: '#020603',
+            fieldTint: '#000000',
+            apronFill: 'rgba(61, 255, 90, 0.06)',
+            waterFill: '#000000',
+            waterEdge: '#3dff5a',
+            waterEdgeGlow: 'rgba(61, 255, 90, 0.34)',
+            contourMajor: 'rgba(34, 184, 60, 0.34)',
+            contourMinor: 'rgba(34, 184, 60, 0.16)',
+            roadMajor: '#3dff5a',
+            roadMajorGlow: 'rgba(61, 255, 90, 0.28)',
+            roadMinor: 'rgba(34, 184, 60, 0.58)',
+            runway: '#66ff80',
+            runwayGlow: 'rgba(61, 255, 90, 0.42)',
+            bldgMajor: 'rgba(61, 255, 90, 0.22)',
+            bldgMinor: 'rgba(34, 184, 60, 0.16)',
+            bldgStroke: 'rgba(61, 255, 90, 0.72)',
+            gridMajor: 'rgba(61, 255, 90, 0.16)',
+            gridMinor: 'rgba(61, 255, 90, 0.065)',
+            labelMain: '#3dff5a',
+            labelSub: '#22b83c',
+            labelHalo: '#000000',
+            fogUnexplored: 'rgba(0, 4, 1, 0.80)',
+            fogExplored: 'rgba(0, 12, 4, 0.42)',
+            dotColor: 'rgba(61, 255, 90, 0.34)',
+            waterDotColor: 'rgba(61, 255, 90, 0.35)',
+            scanColor: 'rgba(61, 255, 90, 0.08)',
+            phosphor: '#3dff5a',
+          },
+        },
+      };
+
+      // =========================================================================
+      // 2. Scavenger 9km × 9km Airbase 程序化矢量地理与态势数据（[-4500, 4500]）
+      // =========================================================================
+      const MAP_MIN = -4500;
+      const MAP_MAX = 4500;
+      const MAP_SPAN = 9000;
+
+      // 简化 12 类载具负空间剪影 Path2D（同源 src/界面规范/图标与标绘.mjs）
+      const UNIT_PATHS = {
+        mbt: new Path2D('M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z M5.6 14.4h2.1v1.7H5.6Z M9.2 14.4h2.1v1.7H9.2Z M12.8 14.4h2.1v1.7H12.8Z M16.4 14.4h2.1v1.7H16.4Z'),
+        ifv: new Path2D('M2.4 15.6 L3.2 10.2 L7.6 10.2 L8.8 7.5 L14.2 7.5 L15.0 8.8 L21.2 8.2 L21.4 9.3 L15.4 10.0 L18.8 10.5 L21.6 13.4 L21.0 16.0 L19.2 17.6 L4.2 17.6 Z M10.2 8.4h2.4v1.1h-2.4Z M5.6 14.8a1.4 1.4 0 1 0 0.01 0Z M10.0 14.8a1.4 1.4 0 1 0 0.01 0Z M14.4 14.8a1.4 1.4 0 1 0 0.01 0Z M18.4 14.8a1.4 1.4 0 1 0 0.01 0Z'),
+        arty: new Path2D('M2.2 15.2 L3.4 12.2 L6.4 12.2 L6.8 9.2 L12.2 9.2 L19.8 3.6 L20.9 5.0 L13.8 10.4 L14.4 12.2 L19.6 12.2 L21.2 14.6 L19.4 17.8 L3.6 17.8 Z M6.0 14.8h2.2v1.6H6.0Z M10.6 14.8h2.2v1.6H10.6Z M15.2 14.8h2.2v1.6H15.2Z'),
+        supply: new Path2D('M2.4 6.6 L15.2 6.6 L15.2 11.4 L16.2 11.4 L16.2 8.2 L19.4 8.2 L21.6 11.6 L21.6 15.8 L19.6 17.8 L3.6 17.8 L2.4 15.6 Z M7.8 8.3 H9.8 V10.1 H11.6 V12.1 H9.8 V13.9 H7.8 V12.1 H6.0 V10.1 H7.8 Z'),
+        attack_heli: new Path2D('M3.0 6.0 H21.6 V7.4 H13.6 V9.4 H12.0 V7.4 H3.0 Z M2.0 10.6 L3.6 9.4 L4.4 11.8 L9.8 11.8 L11.4 9.4 L15.6 9.4 L18.2 11.2 L21.8 12.6 L22.2 13.8 L18.4 14.8 L15.0 15.4 L14.0 16.6 H9.6 L8.8 14.6 L4.2 13.6 L3.0 15.0 L2.0 14.0 Z'),
+        trans_heli: new Path2D('M1.8 6.4 H10.8 V7.6 H7.0 V9.8 H5.6 V7.6 H1.8 Z M13.2 6.4 H22.2 V7.6 H18.4 V9.8 H17.0 V7.6 H13.2 Z M3.2 11.2 L5.4 9.8 H18.6 L21.4 11.8 L21.6 14.8 L18.8 16.4 H5.2 L2.6 14.6 Z'),
+        cas: new Path2D('M12.0 1.8 L13.4 5.2 L13.6 9.4 L22.2 10.0 V13.0 L13.6 12.8 L13.4 15.4 L14.6 15.8 V17.8 H13.2 L13.0 19.0 L17.0 19.6 V21.8 L12.6 21.0 L12.0 22.2 L11.4 21.0 L7.0 21.8 V19.6 L11.0 19.0 L10.8 17.8 H9.4 V15.8 L10.6 15.4 L10.4 12.8 L1.8 13.0 V10.0 L10.4 9.4 L10.6 5.2 Z'),
+        uav: new Path2D('M12.0 2.0 C13.2 2.0 13.8 3.2 13.5 5.4 L13.1 10.6 L23.0 11.4 V12.8 L13.0 12.6 L12.8 18.0 L16.2 20.8 L15.4 22.0 L12.0 19.8 L8.6 22.0 L7.8 20.8 L11.2 18.0 L11.0 12.6 L1.0 12.8 V11.4 L10.9 10.6 L10.5 5.4 C10.2 3.2 10.8 2.0 12.0 2.0 Z'),
+      };
+
+      // 通道色（Code SSOT V2.2）
+      const CH_COLOR = {
+        ground: '#38e5c0',
+        heli: '#68c8ff',
+        plane: '#b197fc',
+        select: '#f0d372',
+        warn: '#ffb800',
+        danger: '#ff5266',
+        toxic: '#a8f22c',
+        safe: '#3cd69f',
+      };
+
+      // 水域多边形（东北海岸海湾 + 南岸河道）
+      const WATER_POLYS = [
+        [
+          [2250, -4500], [4500, -4500], [4500, -900], [3920, -1120],
+          [3460, -1480], [3220, -1980], [2780, -2420], [2620, -2960],
+          [2140, -3420], [2020, -3980],
+        ],
+        [
+          [-4500, 3260], [-3680, 3120], [-2820, 3360], [-1920, 3580],
+          [-960, 3420], [180, 3680], [1220, 3840], [2280, 3540],
+          [3320, 3160], [4500, 2940], [4500, 4500], [-4500, 4500],
+        ],
+      ];
+
+      // 林地与起伏高地（用于方案 0/2 地貌底色与等高线环）
+      const FOREST_BLOBS = [
+        { x: -2950, z: -2650, rx: 1180, rz: 820, rot: -0.35 },
+        { x: -3280, z: 420, rx: 980, rz: 1240, rot: 0.25 },
+        { x: 480, z: -3120, rx: 1360, rz: 690, rot: 0.14 },
+        { x: 2880, z: 760, rx: 960, rz: 1080, rot: -0.42 },
+        { x: -1200, z: 1960, rx: 1120, rz: 660, rot: 0.18 },
+        { x: 1120, z: 2180, rx: 860, rz: 580, rot: -0.22 },
+      ];
+
+      const CONTOUR_HILLS = [
+        { x: -2900, z: -2400, r: 1650, rings: 5 },
+        { x: -3100, z: 950, r: 1450, rings: 4 },
+        { x: 650, z: -2950, r: 1380, rings: 4 },
+        { x: 2700, z: 880, r: 1480, rings: 4 },
+        { x: -950, z: 2250, r: 1200, rings: 3 },
+      ];
+
+      // 机场核心停机坪多边形
+      const AIRBASE_APRONS = [
+        [[-1180, -760], [640, -1580], [1080, -640], [-740, 180]],
+        [[-520, 320], [820, -280], [1160, 440], [-180, 1040]],
+      ];
+
+      // 跑道（斜向主跑道 RWY 14/32 + 平行滑行道）
+      const RUNWAYS = [
+        { ax: -2320, az: -1280, bx: 1780, bz: 580, widthM: 86 },
+        { ax: -1980, az: -1640, bx: 1960, bz: 150, widthM: 42 },
+        { ax: -1240, az: -780, bx: -1020, bz: -1240, widthM: 32 },
+        { ax: 80, az: -180, bx: 300, bz: -640, widthM: 32 },
+        { ax: 1120, az: 280, bx: 1340, bz: -180, widthM: 32 },
+      ];
+
+      // 主干公路与支路网
+      const MAJOR_ROADS = [
+        [[-4500, -1420], [-2880, -1180], [-1460, -280], [-420, 560], [620, 1080], [2180, 1340], [3420, 1860], [4500, 1740]],
+        [[-1680, -4500], [-1320, -2840], [-740, -1620], [520, -1840], [1760, -2140], [2480, -1460], [2260, -180], [2020, 1280], [1640, 2680], [1360, 4500]],
+        [[-4500, 1580], [-2820, 1720], [-1420, 1240], [-420, 560]],
+        [[1760, -2140], [2740, -2520], [3460, -1860]],
+      ];
+
+      const MINOR_ROADS = [
+        [[-2880, -1180], [-2560, 320], [-1420, 1240]],
+        [[-1320, -2840], [180, -2760], [1760, -2140]],
+        [[620, 1080], [940, 2240], [1640, 2680]],
+        [[2260, -180], [3520, -260], [4500, 120]],
+        [[-2820, 1720], [-2260, 2860], [-1120, 3040]],
+        [[2180, 1340], [2540, 2560], [3420, 1860]],
+      ];
+
+      // 建筑群（含大机库 major 与街区次建筑 minor）
+      const BUILDINGS = (() => {
+        const list = [];
+        // 机场机库群（major）
+        const hangars = [
+          [-940, -640, 150, 92, 0.42], [-640, -780, 150, 92, 0.42], [-340, -920, 165, 96, 0.42],
+          [120, -1120, 180, 108, 0.42], [440, -1260, 150, 92, 0.42],
+          [-220, 420, 190, 110, 0.42], [140, 260, 220, 120, 0.42], [520, 100, 170, 95, 0.42],
+          [1840, -1980, 130, 130, 0], [2040, -1920, 130, 130, 0], [1920, -1740, 140, 90, 0.2],
+          [2280, 1540, 180, 100, -0.32], [2560, 1660, 180, 100, -0.32], [2420, 1920, 160, 95, -0.32],
+          [-3260, 1420, 155, 90, 0.12], [-3020, 1540, 140, 88, 0.12],
+        ];
+        hangars.forEach(([x, z, w, d, yaw]) => list.push({ x, z, w, d, yaw, major: true }));
+
+        // 程序化确定性散列生成街区建筑
+        let seed = 20261127;
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        const clusters = [
+          { cx: 1850, cz: -1820, r: 620, n: 42 }, // ALFA 燃油/工业区
+          { cx: 180, cz: 460, r: 740, n: 48 },    // BRAVO 航站楼周边
+          { cx: 2450, cz: 1760, r: 680, n: 44 },  // CHARLIE 港仓区
+          { cx: -3150, cz: 1580, r: 520, n: 28 }, // FOB 后方站周边
+          { cx: -1620, cz: 1220, r: 580, n: 32 }, // 西南小镇
+          { cx: -1100, cz: -2580, r: 620, n: 30 }, // 北侧村镇
+        ];
+        for (const cl of clusters) {
+          for (let i = 0; i < cl.n; i++) {
+            const ang = rnd() * Math.PI * 2;
+            const dist = Math.sqrt(rnd()) * cl.r;
+            const w = 26 + rnd() * 58;
+            const d = 22 + rnd() * 48;
+            list.push({
+              x: cl.cx + Math.cos(ang) * dist,
+              z: cl.cz + Math.sin(ang) * dist,
+              w,
+              d,
+              yaw: (rnd() - 0.5) * 0.6,
+              major: w > 64 || d > 54,
+            });
+          }
+        }
+        return list;
+      })();
+
+      // 三大肃清任务区 + 生化污染区 + 后方补给安全区（带独立防叠字标签锚点）
+      const TACTICAL_ZONES = [
+        {
+          id: 'alfa',
+          code: 'SECTOR ALFA',
+          sub: 'FUEL DEPOT · 142 HOSTILES',
+          status: 'danger',
+          color: CH_COLOR.danger,
+          cx: 1820,
+          cz: -1780,
+          labelX: 1840,
+          labelZ: -2560,
+          poly: [[1180, -2380], [2480, -2280], [2640, -1420], [1860, -1160], [1120, -1580]],
+          hatchAngle: -Math.PI / 4,
+        },
+        {
+          id: 'bravo',
+          code: 'SECTOR BRAVO',
+          sub: 'AIRBASE TERMINAL · 64%',
+          status: 'warn',
+          color: CH_COLOR.warn,
+          cx: 160,
+          cz: 160,
+          labelX: 280,
+          labelZ: 1120,
+          poly: [[-660, -340], [920, -680], [1220, 480], [280, 960], [-740, 520]],
+          hatchAngle: -Math.PI / 4,
+        },
+        {
+          id: 'charlie',
+          code: 'SECTOR CHARLIE',
+          sub: 'PORT WAREHOUSE · SECURED',
+          status: 'safe',
+          color: CH_COLOR.safe,
+          cx: 2480,
+          cz: 1780,
+          labelX: 2560,
+          labelZ: 2640,
+          poly: [[1820, 1280], [3120, 1340], [3260, 2320], [2040, 2460], [1720, 1840]],
+          hatchAngle: Math.PI / 4,
+        },
+        {
+          id: 'bio1',
+          code: 'BIO-HAZARD',
+          sub: 'ACID MIST ZONE',
+          status: 'toxic',
+          color: CH_COLOR.toxic,
+          cx: -1480,
+          cz: -2340,
+          labelX: -1480,
+          labelZ: -3020,
+          poly: [[-2060, -2640], [-1040, -2820], [-860, -2060], [-1640, -1860], [-2160, -2220]],
+          hatchAngle: -Math.PI / 4,
+          dashedBorder: true,
+        },
+        {
+          id: 'fob',
+          code: 'FOB LOGISTICS',
+          sub: 'REAR SUPPLY BASE',
+          status: 'safe',
+          color: CH_COLOR.safe,
+          cx: -3160,
+          cz: 1560,
+          labelX: -3150,
+          labelZ: 960,
+          poly: [[-3680, 1140], [-2640, 1180], [-2620, 1980], [-3660, 1940]],
+          hatchAngle: Math.PI / 4,
+          sparse: true,
+        },
+      ];
+
+      // 地图战略宽字距地标（避开跑道中心区与单位活跃区）
+      const GEO_LABELS = [
+        { text: 'AIRBASE RWY 14/32', x: -1240, z: -1220, size: 11.5, primary: true, minRange: 0 },
+        { text: 'NORTH BAY', x: 3480, z: -3280, size: 13, primary: false, minRange: 0 },
+        { text: 'SOUTH CHANNEL', x: -580, z: 3920, size: 13, primary: false, minRange: 0 },
+        { text: 'WEST RIDGE', x: -3260, z: -2420, size: 11, primary: false, minRange: 3000 },
+        { text: 'EAST WOODS', x: 3160, z: 320, size: 10.5, primary: false, minRange: 3000 },
+      ];
+
+      // 敌方尸潮情报推演路径（红虚线 + 箭头，复刻 GIUK Gap 推演风格）
+      const THREAT_TRACKS = [
+        {
+          label: 'HORDE VECTOR N-1',
+          pts: [[1880, -1680], [1420, -1120], [920, -480], [560, -120]],
+        },
+        {
+          label: 'FLANK SWARM',
+          pts: [[2240, -1420], [2340, -560], [2180, 320], [1860, 960]],
+        },
+        {
+          label: 'MIST DRIFT',
+          pts: [[-1360, -2140], [-920, -1480], [-520, -780]],
+        },
+      ];
+
+      // 失联尸群幽灵接触标
+      const GHOST_CONTACTS = [
+        { x: 1620, z: -1540, label: 'H-01 · 14s', age: 14 },
+        { x: 2060, z: -1960, label: 'H-02 · 28s', age: 28 },
+        { x: 1240, z: -880, label: 'H-03 · 08s', age: 8 },
+        { x: -1240, z: -1920, label: 'H-04 · 36s', age: 36 },
+        { x: 2140, z: 420, label: 'H-05 · 19s', age: 19 },
+      ];
+
+      // 我方空地混编活跃单位（动态推演）
+      const UNITS = [
+        {
+          id: 'u1',
+          callsign: 'SABER-1',
+          model: 'M1A2 SEP v3',
+          icon: 'mbt',
+          channel: 'ground',
+          role: 'ground',
+          x: -560,
+          z: 420,
+          yaw: 0.45,
+          speed: 52,
+          visionM: 1250,
+          task: '装甲突击 · 夺控 BRAVO',
+          waypoints: [{ x: 180, z: 120 }, { x: 760, z: -180 }],
+          wpIdx: 0,
+        },
+        {
+          id: 'u2',
+          callsign: 'SABER-2',
+          model: 'M2A3 Bradley',
+          icon: 'ifv',
+          channel: 'ground',
+          role: 'ground',
+          x: -980,
+          z: 740,
+          yaw: 0.35,
+          speed: 48,
+          visionM: 1120,
+          task: '步战掩护 · 侧翼警戒',
+          waypoints: [{ x: -240, z: 440 }, { x: 260, z: 480 }],
+          wpIdx: 0,
+        },
+        {
+          id: 'u3',
+          callsign: 'PALADIN-1',
+          model: 'M109A7 火炮',
+          icon: 'arty',
+          channel: 'ground',
+          role: 'ground',
+          x: -2340,
+          z: 1380,
+          yaw: -0.45,
+          speed: 0,
+          visionM: 920,
+          task: '纵深火力待命（覆盖 BRAVO）',
+          waypoints: [],
+          wpIdx: 0,
+        },
+        {
+          id: 'u4',
+          callsign: 'MULE-3',
+          model: 'M548A3 补给车',
+          icon: 'supply',
+          channel: 'ground',
+          role: 'ground',
+          x: -2860,
+          z: 1520,
+          yaw: -0.18,
+          speed: 36,
+          visionM: 860,
+          task: '前线补给车队（FOB → 前线）',
+          waypoints: [{ x: -1640, z: 1180 }, { x: -2920, z: 1540 }],
+          wpIdx: 0,
+          loop: true,
+        },
+        {
+          id: 'u5',
+          callsign: 'GUARD-4',
+          model: 'M1A2 SEP v3',
+          icon: 'mbt',
+          channel: 'ground',
+          role: 'ground',
+          x: 2340,
+          z: 1740,
+          yaw: -1.45,
+          speed: 0,
+          visionM: 1220,
+          task: 'CHARLIE 港仓驻守警戒',
+          waypoints: [],
+          wpIdx: 0,
+        },
+        {
+          id: 'u6',
+          callsign: 'APACHE-1',
+          model: 'AH-64D 长弓',
+          icon: 'attack_heli',
+          channel: 'heli',
+          role: 'helicopter',
+          x: 420,
+          z: 860,
+          yaw: -0.82,
+          speed: 96,
+          visionM: 1460,
+          task: '30m 低空猎杀巡逻',
+          waypoints: [{ x: 1060, z: 320 }, { x: 1320, z: 1080 }, { x: 420, z: 860 }],
+          wpIdx: 0,
+          loop: true,
+        },
+        {
+          id: 'u7',
+          callsign: 'HAWK-2',
+          model: 'UH-60M 诱饵投送',
+          icon: 'trans_heli',
+          channel: 'heli',
+          role: 'helicopter',
+          x: -1760,
+          z: 320,
+          yaw: 0.25,
+          speed: 74,
+          visionM: 1180,
+          task: '声学诱饵投送预备',
+          waypoints: [{ x: -1120, z: -240 }, { x: -1880, z: 540 }],
+          wpIdx: 0,
+          loop: true,
+        },
+        {
+          id: 'u8',
+          callsign: 'HAWGS-1',
+          model: 'A-10C 雷电 II',
+          icon: 'cas',
+          channel: 'plane',
+          role: 'fixed_wing',
+          x: 520,
+          z: -860,
+          yaw: 0.8,
+          speed: 190,
+          visionM: 940,
+          orbitCenter: { x: 660, z: -640 },
+          orbitRadius: 680,
+          orbitAngle: -1.8,
+          strikeBox: { ax: 1360, az: -1620, bx: 1860, bz: -1340, widthM: 150 },
+          task: '234m 盘旋待命 · ALFA 扫射走廊',
+          waypoints: [],
+          wpIdx: 0,
+        },
+        {
+          id: 'u9',
+          callsign: 'REAPER-9',
+          model: 'MQ-9 察打无人机',
+          icon: 'uav',
+          channel: 'plane',
+          role: 'uav',
+          x: 1340,
+          z: -1180,
+          yaw: 1.2,
+          speed: 120,
+          visionM: 1560,
+          orbitCenter: { x: 1420, z: -1380 },
+          orbitRadius: 520,
+          orbitAngle: 0.4,
+          task: '高空广域光电凝视（ALFA 侦察）',
+          waypoints: [],
+          wpIdx: 0,
+        },
+      ];
+
+      // 历史已探索走廊（模拟玩家已经从 FOB 推进到 BRAVO 与 CHARLIE）
+      const EXPLORED_POCKETS = [
+        { x: -3120, z: 1540, r: 1680 },
+        { x: -1820, z: 1160, r: 1480 },
+        { x: -640, z: 520, r: 1620 },
+        { x: 240, z: 180, r: 1640 },
+        { x: 1180, z: 960, r: 1420 },
+        { x: 2380, z: 1760, r: 1620 },
+        { x: 1320, z: -1180, r: 1560 },
+      ];
+
+      // =========================================================================
+      // 3. 全局交互状态与共享视口（双屏 100% 同步缩放与拖拽）
+      // =========================================================================
+      const state = {
+        activeScheme: 1,
+        splitCompare: true,
+        showPipRadar: false,
+        playing: true,
+        selectedUnitId: 'u1',
+        // 视口参数（平滑阻尼）
+        curRange: 9000,
+        targetRange: 9000,
+        curCx: 0,
+        targetCx: 0,
+        curCz: 0,
+        targetCz: 0,
+        // 3D 摄像机模拟视野框（在地图上随选区轻柔移动）
+        camBoxX: -240,
+        camBoxZ: 240,
+        camBoxSpan: 1850,
+        camAngle: -0.28,
+        // 原子技法独立开关
+        opts: {
+          fog: true,
+          dots: true,
+          scanlines: true,
+          glow: true,
+          hatch: true,
+          labels: true,
+          threats: true,
+          cartouche: false,
+        },
+        simTimeSec: 0,
+      };
+
+      // 离屏纹理 Pattern 缓存（避免每帧创建）
+      const patternCache = new Map();
+      function getDotPattern(ctx, color, step = 6) {
+        const key = `dot:${color}:${step}`;
+        if (patternCache.has(key)) return patternCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = step;
+        c.height = step;
+        const pctx = c.getContext('2d');
+        pctx.fillStyle = color;
+        pctx.fillRect(0, 0, 1, 1);
+        const pat = ctx.createPattern(c, 'repeat');
+        patternCache.set(key, pat);
+        return pat;
+      }
+
+      function getScanlinePattern(ctx, color, step = 3) {
+        const key = `scan:${color}:${step}`;
+        if (patternCache.has(key)) return patternCache.get(key);
+        const c = document.createElement('canvas');
+        c.width = step;
+        c.height = step;
+        const pctx = c.getContext('2d');
+        pctx.fillStyle = color;
+        pctx.fillRect(0, 0, step, 1);
+        const pat = ctx.createPattern(c, 'repeat');
+        patternCache.set(key, pat);
+        return pat;
+      }
+
+      function getHatchPattern(ctx, color, spacing = 10, reverse = false, alpha = 0.42) {
+        const key = `hatch:${color}:${spacing}:${reverse ? 1 : 0}:${alpha}`;
+        if (patternCache.has(key)) return patternCache.get(key);
+        const size = spacing * 2;
+        const c = document.createElement('canvas');
+        c.width = size;
+        c.height = size;
+        const pctx = c.getContext('2d');
+        pctx.strokeStyle = color;
+        pctx.globalAlpha = alpha;
+        pctx.lineWidth = 1.15;
+        pctx.beginPath();
+        if (!reverse) {
+          for (let i = -size; i <= size * 2; i += spacing) {
+            pctx.moveTo(i, size);
+            pctx.lineTo(i + size, 0);
+          }
+        } else {
+          for (let i = -size; i <= size * 2; i += spacing) {
+            pctx.moveTo(i, 0);
+            pctx.lineTo(i + size, size);
+          }
+        }
+        pctx.stroke();
+        const pat = ctx.createPattern(c, 'repeat');
+        patternCache.set(key, pat);
+        return pat;
+      }
+
+      // 离屏战争迷雾合成画布（每 pane 复用零 GC）
+      const fogBuffers = new Map();
+      function getFogBuffer(id, w, h) {
+        let buf = fogBuffers.get(id);
+        if (!buf) {
+          const c = document.createElement('canvas');
+          buf = { canvas: c, ctx: c.getContext('2d') };
+          fogBuffers.set(id, buf);
+        }
+        if (buf.canvas.width !== w || buf.canvas.height !== h) {
+          buf.canvas.width = w;
+          buf.canvas.height = h;
+        }
+        return buf;
+      }
+
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+      }
+
+      function clampViewportCenter(range, cx, cz) {
+        const half = range * 0.5;
+        return {
+          cx: clamp(cx, MAP_MIN + half, MAP_MAX - half),
+          cz: clamp(cz, MAP_MIN + half, MAP_MAX - half),
+        };
+      }
+
+      function computeProjection(W, H, rangeM, cx, cz) {
+        // 保持 1:1 真实纵横比，按短边映射 rangeM
+        const minDim = Math.min(W, H);
+        const pxPerM = minDim / rangeM;
+        const halfW_m = (W * 0.5) / pxPerM;
+        const halfH_m = (H * 0.5) / pxPerM;
+        return {
+          W,
+          H,
+          pxPerM,
+          cx,
+          cz,
+          minX: cx - halfW_m,
+          maxX: cx + halfW_m,
+          minZ: cz - halfH_m,
+          maxZ: cz + halfH_m,
+          toX: (wx) => (wx - cx) * pxPerM + W * 0.5,
+          toY: (wz) => (wz - cz) * pxPerM + H * 0.5,
+          toWorldX: (px) => (px - W * 0.5) / pxPerM + cx,
+          toWorldZ: (py) => (py - H * 0.5) / pxPerM + cz,
+        };
+      }
+
+      function drawPolyPath(ctx, pts, proj) {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const x = proj.toX(pts[i][0]);
+          const y = proj.toY(pts[i][1]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+
+      function drawLinePath(ctx, pts, proj) {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) {
+          const x = proj.toX(pts[i][0]);
+          const y = proj.toY(pts[i][1]);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+      }
+
+      // 宽字距文字绘制辅助（Canvas2D 兼容 letterSpacing 或手算逐字排版）
+      function drawSpacedText(ctx, text, x, y, spacingPx, fillColor, haloColor, haloWidth = 3) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        if (spacingPx <= 0.2) {
+          if (haloColor && haloWidth > 0) {
+            ctx.strokeStyle = haloColor;
+            ctx.lineWidth = haloWidth;
+            ctx.strokeText(text, x, y);
+          }
+          ctx.fillStyle = fillColor;
+          ctx.fillText(text, x, y);
+          ctx.restore();
+          return;
+        }
+        const chars = Array.from(text);
+        const widths = chars.map((ch) => ctx.measureText(ch).width);
+        const totalW = widths.reduce((a, b) => a + b, 0) + spacingPx * Math.max(0, chars.length - 1);
+        let cursor = x - totalW * 0.5;
+        ctx.textAlign = 'left';
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          if (haloColor && haloWidth > 0) {
+            ctx.strokeStyle = haloColor;
+            ctx.lineWidth = haloWidth;
+            ctx.strokeText(ch, cursor, y);
+          }
+          ctx.fillStyle = fillColor;
+          ctx.fillText(ch, cursor, y);
+          cursor += widths[i] + spacingPx;
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 4. 核心多方案战术地图渲染管线（单函数驱动大屏、对比左屏与 248px 真寸镜）
+      // =========================================================================
+      function renderTacticalMap(canvas, bufId, schemeId, opts, viewRange, viewCx, viewCz, isPip = false) {
+        const cssW = Math.max(120, Math.round(canvas.clientWidth || 248));
+        const cssH = Math.max(120, Math.round(canvas.clientHeight || 248));
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const scheme = SCHEMES[schemeId] || SCHEMES[1];
+        const pal = scheme.palette;
+        const isBaseline = pal.mode === 'baseline';
+        const useDots = !isBaseline && opts.dots && Boolean(pal.dotColor);
+        const useScan = !isBaseline && opts.scanlines && Boolean(pal.scanColor);
+        const useGlow = !isBaseline && opts.glow;
+        const useHatch = !isBaseline && opts.hatch;
+        const useLabels = isBaseline ? false : opts.labels;
+
+        const proj = computeProjection(cssW, cssH, viewRange, viewCx, viewCz);
+        const zoomFactor = clamp(9000 / viewRange, 1, 9);
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // 1) 背景与 9km 战区地貌底板
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        const mapX0 = proj.toX(MAP_MIN);
+        const mapY0 = proj.toY(MAP_MIN);
+        const mapW = MAP_SPAN * proj.pxPerM;
+        const mapH = MAP_SPAN * proj.pxPerM;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(mapX0, mapY0, mapW, mapH);
+        ctx.clip();
+
+        ctx.fillStyle = pal.landTint;
+        ctx.fillRect(mapX0, mapY0, mapW, mapH);
+
+        // 方案 0 & 2：军图林地与农田地貌分层
+        if (pal.mode === 'baseline' || pal.mode === 'hybrid-tactical') {
+          ctx.fillStyle = pal.fieldTint;
+          ctx.fillRect(proj.toX(-2400), proj.toY(-1600), 4200 * proj.pxPerM, 2800 * proj.pxPerM);
+          ctx.fillStyle = pal.mode === 'baseline' ? '#1c3b30' : '#18372e';
+          for (const f of FOREST_BLOBS) {
+            ctx.save();
+            ctx.translate(proj.toX(f.x), proj.toY(f.z));
+            ctx.rotate(f.rot);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, f.rx * proj.pxPerM, f.rz * proj.pxPerM, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // 2) 等高线环（地形起伏拓扑）
+        for (const h of CONTOUR_HILLS) {
+          const hx = proj.toX(h.x);
+          const hz = proj.toY(h.z);
+          for (let r = 1; r <= h.rings; r++) {
+            const rad = (h.r * (r / h.rings)) * proj.pxPerM;
+            const isMajor = r % 2 === 0;
+            ctx.strokeStyle = isMajor ? pal.contourMajor : pal.contourMinor;
+            ctx.lineWidth = isMajor ? 1.15 : 0.75;
+            ctx.beginPath();
+            ctx.ellipse(hx, hz, rad * 1.15, rad * 0.76, (h.x * 0.0002), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // 3) 水域 + 6×6 水域点阵（naval-dots）+ 海岸线双遍微发光（naval-coastline-glow）
+        for (const poly of WATER_POLYS) {
+          drawPolyPath(ctx, poly, proj);
+          ctx.fillStyle = pal.waterFill;
+          ctx.fill();
+          if (useDots && pal.waterDotColor) {
+            ctx.fillStyle = getDotPattern(ctx, pal.waterDotColor, isPip ? 5 : 6);
+            ctx.fill();
+          }
+          if (useGlow && pal.waterEdgeGlow) {
+            ctx.strokeStyle = pal.waterEdgeGlow;
+            ctx.lineWidth = clamp(4.2 * Math.sqrt(zoomFactor * 0.55), 3.4, 7.5);
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+          }
+          ctx.strokeStyle = pal.waterEdge;
+          ctx.lineWidth = isPip ? 1.1 : clamp(1.35 * Math.sqrt(zoomFactor * 0.5), 1.1, 2.2);
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+        }
+
+        // 4) 停机坪硬化带
+        for (const ap of AIRBASE_APRONS) {
+          drawPolyPath(ctx, ap, proj);
+          ctx.fillStyle = pal.apronFill;
+          ctx.fill();
+          if (pal.mode === 'amber-cic' || pal.mode === 'briefing-cic' || pal.mode === 'naval-green') {
+            ctx.strokeStyle = pal.roadMinor;
+            ctx.lineWidth = 0.85;
+            ctx.stroke();
+          }
+        }
+
+        // 5) 公路骨架与主跑道（含双遍微发光 Glow Pass）
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 支路
+        ctx.strokeStyle = pal.roadMinor;
+        ctx.lineWidth = clamp(1.1 * Math.sqrt(zoomFactor * 0.6), 0.75, 2.0);
+        for (const r of MINOR_ROADS) {
+          drawLinePath(ctx, r, proj);
+          ctx.stroke();
+        }
+
+        // 主干道
+        for (const r of MAJOR_ROADS) {
+          drawLinePath(ctx, r, proj);
+          if (useGlow && pal.roadMajorGlow) {
+            ctx.strokeStyle = pal.roadMajorGlow;
+            ctx.lineWidth = clamp(5.2 * Math.sqrt(zoomFactor * 0.5), 4.0, 8.0);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = pal.roadMajor;
+          ctx.lineWidth = clamp(1.6 * Math.sqrt(zoomFactor * 0.55), 1.15, 2.8);
+          ctx.stroke();
+        }
+
+        // 机场主跑道与滑行道
+        for (const rw of RUNWAYS) {
+          const ax = proj.toX(rw.ax), ay = proj.toY(rw.az);
+          const bx = proj.toX(rw.bx), by = proj.toY(rw.bz);
+          const wPx = Math.max(2.4, rw.widthM * proj.pxPerM);
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          if (useGlow && pal.runwayGlow) {
+            ctx.strokeStyle = pal.runwayGlow;
+            ctx.lineWidth = wPx + (isPip ? 3.5 : 6.0);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = pal.runway;
+          ctx.lineWidth = wPx;
+          ctx.stroke();
+
+          // 中线虚标（近距离显示）
+          if (viewRange <= 5200 && rw.widthM >= 70) {
+            ctx.save();
+            ctx.strokeStyle = pal.bg;
+            ctx.lineWidth = Math.max(1, wPx * 0.14);
+            ctx.setLineDash([6, 6]);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 6) 建筑群 LOD（9KM 仅主建筑防噪，<=4200m 展开街区精细建筑）
+        const showMinorBldg = viewRange <= 4200;
+        for (const b of BUILDINGS) {
+          if (!b.major && !showMinorBldg) continue;
+          const bx = proj.toX(b.x);
+          const by = proj.toY(b.z);
+          if (bx < -20 || bx > cssW + 20 || by < -20 || by > cssH + 20) continue;
+          const pw = Math.max(b.major ? 3.2 : 1.8, b.w * proj.pxPerM);
+          const pd = Math.max(b.major ? 2.4 : 1.6, b.d * proj.pxPerM);
+          ctx.save();
+          ctx.translate(bx, by);
+          ctx.rotate(b.yaw);
+          ctx.fillStyle = b.major ? pal.bldgMajor : pal.bldgMinor;
+          ctx.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          if (b.major || pw >= 3.2) {
+            ctx.strokeStyle = pal.bldgStroke;
+            ctx.lineWidth = 0.85;
+            ctx.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          }
+          ctx.restore();
+        }
+
+        // 7) 动态三级 MGRS 坐标网（1500m / 500m / 250m）
+        const stepM = viewRange > 4500 ? 1500 : (viewRange > 2200 ? 500 : 250);
+        const startX = Math.ceil(Math.max(MAP_MIN, proj.minX) / stepM) * stepM;
+        const startZ = Math.ceil(Math.max(MAP_MIN, proj.minZ) / stepM) * stepM;
+        ctx.lineWidth = 1;
+        for (let wx = startX; wx <= Math.min(MAP_MAX, proj.maxX); wx += stepM) {
+          const px = Math.round(proj.toX(wx)) + 0.5;
+          const isMajor = Math.abs(wx % (stepM * 2)) < 1;
+          ctx.strokeStyle = isMajor ? pal.gridMajor : pal.gridMinor;
+          ctx.beginPath();
+          ctx.moveTo(px, Math.max(0, mapY0));
+          ctx.lineTo(px, Math.min(cssH, mapY0 + mapH));
+          ctx.stroke();
+        }
+        for (let wz = startZ; wz <= Math.min(MAP_MAX, proj.maxZ); wz += stepM) {
+          const py = Math.round(proj.toY(wz)) + 0.5;
+          const isMajor = Math.abs(wz % (stepM * 2)) < 1;
+          ctx.strokeStyle = isMajor ? pal.gridMajor : pal.gridMinor;
+          ctx.beginPath();
+          ctx.moveTo(Math.max(0, mapX0), py);
+          ctx.lineTo(Math.min(cssW, mapX0 + mapW), py);
+          ctx.stroke();
+        }
+
+        // 8) 三大占领区、生化污染区与后方补给区（核心对比：45° 斜线 Hatch vs 传统半透明实色块）
+        for (const z of TACTICAL_ZONES) {
+          drawPolyPath(ctx, z.poly, proj);
+          if (useHatch) {
+            ctx.fillStyle = getHatchPattern(
+              ctx,
+              z.color,
+              z.sparse ? 13 : (isPip ? 7 : 9),
+              z.hatchAngle > 0,
+              z.sparse ? 0.24 : 0.40,
+            );
+            ctx.fill();
+            // 轻极薄底膜提升边界归属
+            ctx.save();
+            ctx.globalAlpha = z.sparse ? 0.04 : 0.075;
+            ctx.fillStyle = z.color;
+            ctx.fill();
+            ctx.restore();
+          } else {
+            // 传统实色半透明块（现状/对照，明显会遮挡底层道路与建筑）
+            ctx.save();
+            ctx.globalAlpha = z.sparse ? 0.16 : 0.28;
+            ctx.fillStyle = z.color;
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // 双遍发光边框或常规细边框
+          ctx.save();
+          if (z.dashedBorder) ctx.setLineDash([7, 4]);
+          if (useGlow) {
+            ctx.strokeStyle = z.color;
+            ctx.globalAlpha = 0.26;
+            ctx.lineWidth = isPip ? 3.2 : 4.6;
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 0.92;
+          ctx.strokeStyle = z.color;
+          ctx.lineWidth = isPip ? 1.2 : 1.6;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 9) 战争迷雾三态合成层（未探索点阵暗幕 / 历史已探 / 实时亮窗）
+        if (opts.fog) {
+          const fb = getFogBuffer(bufId, cssW, cssH);
+          const fctx = fb.ctx;
+          fctx.clearRect(0, 0, cssW, cssH);
+
+          // 未探索深底
+          fctx.fillStyle = pal.fogUnexplored;
+          fctx.fillRect(0, 0, cssW, cssH);
+          if (useDots && pal.dotColor) {
+            fctx.fillStyle = getDotPattern(fctx, pal.dotColor, isPip ? 5 : 6);
+            fctx.fillRect(0, 0, cssW, cssH);
+          }
+
+          // 历史已探索挖半透
+          fctx.save();
+          fctx.globalCompositeOperation = 'destination-out';
+          for (const p of EXPLORED_POCKETS) {
+            const px = proj.toX(p.x);
+            const py = proj.toY(p.z);
+            const rPx = p.r * proj.pxPerM;
+            const g = fctx.createRadialGradient(px, py, rPx * 0.45, px, py, rPx);
+            g.addColorStop(0, 'rgba(0,0,0,0.48)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            fctx.fillStyle = g;
+            fctx.beginPath();
+            fctx.arc(px, py, rPx, 0, Math.PI * 2);
+            fctx.fill();
+          }
+
+          // 我方实时单位完全破雾
+          for (const u of UNITS) {
+            const ux = proj.toX(u.x);
+            const uy = proj.toY(u.z);
+            const rPx = u.visionM * proj.pxPerM;
+            const g = fctx.createRadialGradient(ux, uy, rPx * 0.62, ux, uy, rPx);
+            g.addColorStop(0, 'rgba(0,0,0,1)');
+            g.addColorStop(0.84, 'rgba(0,0,0,0.94)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            fctx.fillStyle = g;
+            fctx.beginPath();
+            fctx.arc(ux, uy, rPx, 0, Math.PI * 2);
+            fctx.fill();
+          }
+          fctx.restore();
+
+          ctx.drawImage(fb.canvas, 0, 0, cssW, cssH);
+
+          // 迷雾内电战/声源宏观热区脉冲（A 通道）
+          const pulse = 0.55 + 0.45 * Math.sin(state.simTimeSec * 2.4);
+          const ewX = proj.toX(1920);
+          const ewY = proj.toY(-1840);
+          const ewR = 760 * proj.pxPerM;
+          const ewGrad = ctx.createRadialGradient(ewX, ewY, 4, ewX, ewY, ewR);
+          ewGrad.addColorStop(0, `rgba(255, 82, 102, ${(0.28 * pulse).toFixed(3)})`);
+          ewGrad.addColorStop(0.55, `rgba(255, 184, 0, ${(0.12 * pulse).toFixed(3)})`);
+          ewGrad.addColorStop(1, 'rgba(255, 82, 102, 0)');
+          ctx.fillStyle = ewGrad;
+          ctx.beginPath();
+          ctx.arc(ewX, ewY, ewR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 10) 敌情推演箭头与失联幽灵标（位于迷雾之上，借鉴 GIUK Gap 红虚线航迹）
+        if (opts.threats) {
+          for (const tr of THREAT_TRACKS) {
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.setLineDash([7, 5]);
+            ctx.lineDashOffset = -state.simTimeSec * 14;
+            drawLinePath(ctx, tr.pts, proj);
+            if (useGlow) {
+              ctx.strokeStyle = 'rgba(255, 82, 102, 0.28)';
+              ctx.lineWidth = isPip ? 3.2 : 4.5;
+              ctx.stroke();
+            }
+            ctx.strokeStyle = CH_COLOR.danger;
+            ctx.lineWidth = isPip ? 1.2 : 1.65;
+            ctx.stroke();
+
+            // 末端箭头
+            const pPrev = tr.pts[tr.pts.length - 2];
+            const pEnd = tr.pts[tr.pts.length - 1];
+            const ex = proj.toX(pEnd[0]), ey = proj.toY(pEnd[1]);
+            const ang = Math.atan2(ey - proj.toY(pPrev[1]), ex - proj.toX(pPrev[0]));
+            const headLen = isPip ? 6 : 9;
+            ctx.setLineDash([]);
+            ctx.fillStyle = CH_COLOR.danger;
+            ctx.beginPath();
+            ctx.moveTo(ex, ey);
+            ctx.lineTo(ex - Math.cos(ang - 0.45) * headLen, ey - Math.sin(ang - 0.45) * headLen);
+            ctx.lineTo(ex - Math.cos(ang + 0.45) * headLen, ey - Math.sin(ang + 0.45) * headLen);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // 失联尸群幽灵菱标
+          for (const g of GHOST_CONTACTS) {
+            const gx = proj.toX(g.x), gy = proj.toY(g.z);
+            const fade = clamp(1 - g.age / 55, 0.36, 0.92);
+            const sz = isPip ? 4.2 : 6.2;
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.translate(gx, gy);
+            ctx.fillStyle = '#090a0f';
+            ctx.strokeStyle = CH_COLOR.danger;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -sz);
+            ctx.lineTo(sz, 0);
+            ctx.lineTo(0, sz);
+            ctx.lineTo(-sz, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            if (!isPip && viewRange <= 6500) {
+              ctx.font = '700 9px "Cascadia Mono", Consolas, monospace';
+              ctx.fillStyle = '#ff8a97';
+              ctx.fillText(g.label, sz + 4, 3);
+            }
+            ctx.restore();
+          }
+        }
+
+        // 11) 战略地标与任务区宽字距全大写标注（配 1.5px 黑 Halo 切线，采用独立防叠字锚点）
+        if (!isPip) {
+          for (const z of TACTICAL_ZONES) {
+            const zx = proj.toX(z.labelX ?? z.cx);
+            const zy = proj.toY(z.labelZ ?? z.cz);
+            if (useLabels) {
+              ctx.font = '700 11px "Bahnschrift Condensed", "Microsoft YaHei UI", sans-serif';
+              drawSpacedText(ctx, z.code, zx, zy, 2.4, z.color, pal.labelHalo, 3.6);
+              if (viewRange <= 6500 || pal.mode === 'briefing-cic') {
+                ctx.font = '600 9px "Cascadia Mono", Consolas, monospace';
+                drawSpacedText(ctx, z.sub, zx, zy + 13, 0.7, pal.labelMain, pal.labelHalo, 2.8);
+              }
+            } else {
+              ctx.font = '700 10.5px "Microsoft YaHei UI", sans-serif';
+              drawSpacedText(ctx, z.code, zx, zy, 0, z.color, pal.labelHalo, 2.5);
+            }
+          }
+
+          if (useLabels) {
+            for (const lb of GEO_LABELS) {
+              if (viewRange < lb.minRange) continue;
+              const lx = proj.toX(lb.x);
+              const ly = proj.toY(lb.z);
+              ctx.font = `700 ${lb.size}px "Bahnschrift Condensed", "Microsoft YaHei UI", sans-serif`;
+              drawSpacedText(
+                ctx,
+                lb.text,
+                lx,
+                ly,
+                lb.primary ? 3.2 : 2.4,
+                lb.primary ? pal.labelMain : pal.labelSub,
+                pal.labelHalo,
+                3.4,
+              );
+            }
+          }
+        }
+
+        // 12) 固定翼盘旋圈、UAV 光电凝视虚线圈与打击 Kill Box、以及我方航路
+        for (const u of UNITS) {
+          const isSel = u.id === state.selectedUnitId;
+          const col = isSel ? CH_COLOR.select : CH_COLOR[u.channel];
+
+          // UAV 广域光电凝视大虚线圈
+          if (u.role === 'uav' && u.orbitCenter) {
+            const ox = proj.toX(u.orbitCenter.x);
+            const oy = proj.toY(u.orbitCenter.z);
+            const rPx = u.visionM * proj.pxPerM;
+            ctx.save();
+            ctx.strokeStyle = isSel ? 'rgba(240, 211, 114, 0.85)' : 'rgba(104, 200, 255, 0.56)';
+            ctx.lineWidth = isSel ? 1.5 : 1.1;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(ox, oy, rPx, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 固定翼贴地盘旋圈 + 打击走廊 Kill Box
+          if (u.role === 'fixed_wing' && u.orbitCenter) {
+            const ox = proj.toX(u.orbitCenter.x);
+            const oy = proj.toY(u.orbitCenter.z);
+            const pr = u.orbitRadius * proj.pxPerM;
+            ctx.save();
+            ctx.strokeStyle = isSel ? 'rgba(240, 211, 114, 0.80)' : 'rgba(177, 151, 252, 0.55)';
+            ctx.lineWidth = isSel ? 1.5 : 1.15;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(ox, oy, pr, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            if (u.strikeBox && !isPip) {
+              const ax = proj.toX(u.strikeBox.ax), ay = proj.toY(u.strikeBox.az);
+              const bx = proj.toX(u.strikeBox.bx), by = proj.toY(u.strikeBox.by);
+              const ang = Math.atan2(by - ay, bx - ax);
+              const len = Math.hypot(bx - ax, by - ay);
+              const hw = Math.max(8, (u.strikeBox.widthM * 0.5) * proj.pxPerM);
+              ctx.save();
+              ctx.translate((ax + bx) * 0.5, (ay + by) * 0.5);
+              ctx.rotate(ang);
+              ctx.beginPath();
+              ctx.rect(-len * 0.5, -hw, len, hw * 2);
+              if (useHatch) {
+                ctx.fillStyle = getHatchPattern(ctx, CH_COLOR.plane, 7, false, 0.42);
+                ctx.fill();
+              } else {
+                ctx.fillStyle = 'rgba(177, 151, 252, 0.22)';
+                ctx.fill();
+              }
+              ctx.strokeStyle = CH_COLOR.plane;
+              ctx.lineWidth = 1.3;
+              ctx.setLineDash([5, 3]);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+
+          // 机动航路（选中或简报模式下绘制双遍微发光航线）
+          if (u.waypoints && u.waypoints.length > 0 && (isSel || pal.mode === 'briefing-cic' || u.icon === 'supply')) {
+            const pts = [[u.x, u.z]];
+            for (let k = u.wpIdx; k < u.waypoints.length; k++) {
+              pts.push([u.waypoints[k].x, u.waypoints[k].z]);
+            }
+            if (pts.length >= 2) {
+              ctx.save();
+              drawLinePath(ctx, pts, proj);
+              if (u.icon === 'supply') ctx.setLineDash([4, 4]);
+              if (useGlow && isSel) {
+                ctx.strokeStyle = 'rgba(240, 211, 114, 0.30)';
+                ctx.lineWidth = 4.6;
+                ctx.stroke();
+              }
+              ctx.strokeStyle = isSel ? CH_COLOR.select : (u.icon === 'supply' ? CH_COLOR.safe : col);
+              ctx.globalAlpha = isSel ? 0.92 : 0.56;
+              ctx.lineWidth = isSel ? 1.7 : 1.15;
+              ctx.stroke();
+
+              // 终点菱形落点
+              const last = pts[pts.length - 1];
+              const lx = proj.toX(last[0]), ly = proj.toY(last[1]);
+              ctx.setLineDash([]);
+              ctx.fillStyle = isSel ? CH_COLOR.select : col;
+              ctx.fillRect(lx - 2.6, ly - 2.6, 5.2, 5.2);
+              ctx.restore();
+            }
+          }
+        }
+
+        // 13) 我方单位战术军标（黑底 + 亮边轮廓 + 负空间剪影 + 右上紧贴短呼号）
+        for (const u of UNITS) {
+          const ux = proj.toX(u.x);
+          const uy = proj.toY(u.z);
+          if (ux < -24 || ux > cssW + 24 || uy < -24 || uy > cssH + 24) continue;
+          const isSel = u.id === state.selectedUnitId;
+          const chCol = CH_COLOR[u.channel];
+          const frameCol = isSel ? CH_COLOR.select : chCol;
+
+          ctx.save();
+          ctx.translate(ux, uy);
+
+          if (isPip) {
+            // 248px 实战小雷达：保持高锐度矢量方向标
+            if (isSel) {
+              ctx.strokeStyle = 'rgba(240, 211, 114, 0.85)';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.arc(0, 0, 6.4, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.rotate(u.yaw);
+            ctx.fillStyle = frameCol;
+            ctx.strokeStyle = '#07080d';
+            ctx.lineWidth = 1.1;
+            if (u.role === 'fixed_wing' || u.role === 'uav') {
+              ctx.beginPath();
+              ctx.moveTo(0, -4.8); ctx.lineTo(4.0, 3.4); ctx.lineTo(0, 1.5); ctx.lineTo(-4.0, 3.4); ctx.closePath();
+              ctx.stroke(); ctx.fill();
+            } else if (u.role === 'helicopter') {
+              ctx.beginPath();
+              ctx.moveTo(0, -4.2); ctx.lineTo(3.4, 0.5); ctx.lineTo(0, 3.4); ctx.lineTo(-3.4, 0.5); ctx.closePath();
+              ctx.stroke(); ctx.fill();
+            } else {
+              ctx.fillRect(-2.5, -2.5, 5.0, 5.0);
+              ctx.strokeRect(-2.5, -2.5, 5.0, 5.0);
+            }
+          } else {
+            // 主大屏战术筹码（借鉴 GIUK Gap 纯黑内底 + 亮外框 + 紧贴右上短代码）
+            const chipW = isSel ? 28 : 24;
+            const chipH = isSel ? 20 : 17;
+            if (useGlow && isSel) {
+              ctx.strokeStyle = 'rgba(240, 211, 114, 0.36)';
+              ctx.lineWidth = 5;
+              ctx.beginPath();
+              ctx.roundRect(-chipW * 0.5, -chipH * 0.5, chipW, chipH, 4);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#08090e';
+            ctx.strokeStyle = frameCol;
+            ctx.lineWidth = isSel ? 1.8 : 1.35;
+            ctx.beginPath();
+            ctx.roundRect(-chipW * 0.5, -chipH * 0.5, chipW, chipH, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // 负空间兵种剪影
+            const path = UNIT_PATHS[u.icon] || UNIT_PATHS.mbt;
+            const sc = isSel ? 0.68 : 0.58;
+            ctx.save();
+            ctx.scale(sc, sc);
+            ctx.translate(-12, -12);
+            ctx.fillStyle = frameCol;
+            ctx.fill(path, 'evenodd');
+            ctx.restore();
+
+            // 右上角紧贴短呼号标签
+            if (viewRange <= 9000) {
+              ctx.font = '700 9.5px "Cascadia Mono", Consolas, monospace';
+              const tagText = u.callsign;
+              const tw = ctx.measureText(tagText).width + 6;
+              const tx = chipW * 0.5 + 3;
+              const ty = -chipH * 0.5 - 3;
+              ctx.fillStyle = isSel ? CH_COLOR.select : 'rgba(8, 9, 14, 0.90)';
+              ctx.strokeStyle = isSel ? CH_COLOR.select : 'rgba(255,255,255,0.22)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.roundRect(tx, ty, tw, 13, 3);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = isSel ? '#0d0e13' : '#f5f6f9';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tagText, tx + 3, ty + 6.8);
+            }
+          }
+
+          ctx.restore();
+        }
+
+        // 14) 3D 实战摄像机视野框（L 型四角香槟金靶标 + 微十字）
+        {
+          const cxp = proj.toX(state.camBoxX);
+          const cyp = proj.toY(state.camBoxZ);
+          const rw = Math.max(18, state.camBoxSpan * proj.pxPerM);
+          const rh = Math.max(13, (state.camBoxSpan * 0.72) * proj.pxPerM);
+          ctx.save();
+          ctx.translate(cxp, cyp);
+          ctx.rotate(state.camAngle);
+          ctx.fillStyle = 'rgba(240, 211, 114, 0.06)';
+          ctx.fillRect(-rw * 0.5, -rh * 0.5, rw, rh);
+          ctx.strokeStyle = 'rgba(240, 211, 114, 0.48)';
+          ctx.lineWidth = 1.0;
+          ctx.strokeRect(-rw * 0.5, -rh * 0.5, rw, rh);
+          const cl = Math.min(8, rw * 0.25, rh * 0.25);
+          const hw = rw * 0.5, hh = rh * 0.5;
+          ctx.strokeStyle = '#f6de86';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-hw, -hh + cl); ctx.lineTo(-hw, -hh); ctx.lineTo(-hw + cl, -hh);
+          ctx.moveTo(hw - cl, -hh); ctx.lineTo(hw, -hh); ctx.lineTo(hw, -hh + cl);
+          ctx.moveTo(-hw, hh - cl); ctx.lineTo(-hw, hh); ctx.lineTo(-hw + cl, hh);
+          ctx.moveTo(hw - cl, hh); ctx.lineTo(hw, hh); ctx.lineTo(hw, hh - cl);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 15) 9km 战区外框标尺边线
+        ctx.strokeStyle = pal.mode === 'baseline' ? 'rgba(180,210,220,0.30)' : pal.phosphor;
+        ctx.globalAlpha = pal.mode === 'baseline' ? 1 : 0.45;
+        ctx.lineWidth = 1.25;
+        ctx.strokeRect(mapX0 + 0.5, mapY0 + 0.5, mapW - 1, mapH - 1);
+        ctx.globalAlpha = 1;
+
+        ctx.restore(); // end map clip
+
+        // 16) 物理像素对齐 3×3 极微扫描线（仅 CIC / 增强方案，8% 极微呼吸感）
+        if (useScan) {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0); // 物理像素 1:1 渲染防非整数 DPR 摩尔纹
+          ctx.fillStyle = getScanlinePattern(ctx, pal.scanColor, Math.max(3, Math.round(3 * dpr)));
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.restore();
+        }
+
+        // 17) 右下角动态军用比例尺条
+        {
+          const niceSteps = [250, 500, 1000, 1500, 2000, 3000];
+          const targetPx = isPip ? 56 : 86;
+          let bestM = 1000;
+          let bestDiff = Infinity;
+          for (const s of niceSteps) {
+            const diff = Math.abs(s * proj.pxPerM - targetPx);
+            if (diff < bestDiff) {
+              bestDiff = diff;
+              bestM = s;
+            }
+          }
+          const barW = bestM * proj.pxPerM;
+          const label = bestM >= 1000 ? `${(bestM / 1000).toFixed(bestM % 1000 === 0 ? 0 : 1)}KM` : `${bestM}M`;
+          const sbR = cssW - 12;
+          const sbL = sbR - barW;
+          const sbY = cssH - 12;
+
+          ctx.save();
+          ctx.fillStyle = 'rgba(9, 10, 15, 0.84)';
+          ctx.fillRect(sbL - 6, sbY - 15, barW + 12, 20);
+          ctx.strokeStyle = pal.mode === 'baseline' ? '#d8e6ee' : pal.phosphor;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(sbL, sbY - 4); ctx.lineTo(sbL, sbY); ctx.lineTo(sbR, sbY); ctx.lineTo(sbR, sbY - 4);
+          ctx.stroke();
+          ctx.font = '700 10px "Cascadia Mono", Consolas, monospace';
+          ctx.fillStyle = pal.mode === 'baseline' ? '#e2eef4' : pal.labelMain;
+          ctx.textAlign = 'right';
+          ctx.fillText(label, sbR - 1, sbY - 5);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 5. 动态模拟推进（载具机动、固定翼盘旋与 UAV 巡航）
+      // =========================================================================
+      function stepSimulation(dtSec) {
+        if (!state.playing) return;
+        state.simTimeSec += dtSec;
+
+        for (const u of UNITS) {
+          if (u.orbitCenter) {
+            const omega = (u.speed * 1.45) / Math.max(120, u.orbitRadius);
+            u.orbitAngle += omega * dtSec;
+            const nx = u.orbitCenter.x + Math.cos(u.orbitAngle) * u.orbitRadius;
+            const nz = u.orbitCenter.z + Math.sin(u.orbitAngle) * u.orbitRadius;
+            u.yaw = Math.atan2(nz - u.z, nx - u.x) + Math.PI * 0.5;
+            u.x = nx;
+            u.z = nz;
+            continue;
+          }
+
+          if (u.speed > 0 && u.waypoints && u.waypoints.length > 0) {
+            const wp = u.waypoints[u.wpIdx];
+            if (!wp) continue;
+            const dx = wp.x - u.x;
+            const dz = wp.z - u.z;
+            const dist = Math.hypot(dx, dz);
+            const move = u.speed * 2.1 * dtSec;
+            if (dist <= move + 4) {
+              u.x = wp.x;
+              u.z = wp.z;
+              if (u.wpIdx + 1 < u.waypoints.length) {
+                u.wpIdx += 1;
+              } else if (u.loop) {
+                u.wpIdx = 0;
+              } else {
+                u.waypoints = [];
+                u.wpIdx = 0;
+              }
+            } else {
+              u.yaw = Math.atan2(dz, dx) + Math.PI * 0.5;
+              u.x += (dx / dist) * move;
+              u.z += (dz / dist) * move;
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. DOM 同步、交互绑定与快捷键
+      // =========================================================================
+      const dom = {
+        stageArea: document.getElementById('stage-area'),
+        paneLeft: document.getElementById('pane-left'),
+        paneMain: document.getElementById('pane-main'),
+        canvasLeft: document.getElementById('canvas-left'),
+        canvasMain: document.getElementById('canvas-main'),
+        canvasPip: document.getElementById('canvas-pip'),
+        pipPod: document.getElementById('pip-radar-pod'),
+        pipScale: document.getElementById('pip-radar-scale'),
+        dotMain: document.getElementById('dot-main'),
+        titleMain: document.getElementById('title-main'),
+        subMain: document.getElementById('sub-main'),
+        telLeft: document.getElementById('tel-left'),
+        telMain: document.getElementById('tel-main'),
+        cartouche: document.getElementById('cartouche-card'),
+        drawer: document.getElementById('side-drawer'),
+        btnSplit: document.getElementById('btn-split'),
+        btnPip: document.getElementById('btn-pip'),
+        btnPlay: document.getElementById('btn-play'),
+        btnDrawer: document.getElementById('btn-drawer'),
+        cardName: document.getElementById('card-scheme-name'),
+        cardTag: document.getElementById('card-scheme-tag'),
+        cardDesc: document.getElementById('card-scheme-desc'),
+        cardPros: document.getElementById('card-scheme-pros'),
+        selTag: document.getElementById('sel-channel-tag'),
+        selName: document.getElementById('sel-name'),
+        selPos: document.getElementById('sel-pos'),
+        selTask: document.getElementById('sel-task'),
+        toast: document.getElementById('status-toast'),
+        fpsBadge: document.getElementById('fps-badge'),
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        dom.toast.textContent = msg;
+        dom.toast.classList.add('is-show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => dom.toast.classList.remove('is-show'), 1800);
+      }
+
+      function syncUi() {
+        const sc = SCHEMES[state.activeScheme];
+
+        // 顶栏按钮态
+        document.querySelectorAll('#scheme-buttons .ui-btn').forEach((b) => {
+          b.classList.toggle('is-active', Number(b.dataset.scheme) === state.activeScheme);
+        });
+
+        // 双屏对比（方案 0 自己不需要和自己双屏，自动切单屏提示）
+        const effectiveSplit = state.splitCompare && state.activeScheme !== 0;
+        dom.stageArea.classList.toggle('is-split', effectiveSplit);
+        dom.paneLeft.style.display = effectiveSplit ? '' : 'none';
+        dom.btnSplit.classList.toggle('is-toggle-on', state.splitCompare);
+
+        // 248px 寸镜
+        dom.pipPod.classList.toggle('is-visible', state.showPipRadar);
+        dom.btnPip.classList.toggle('is-toggle-on', state.showPipRadar);
+
+        // 推演按钮
+        dom.btnPlay.classList.toggle('is-toggle-on', state.playing);
+        dom.btnPlay.innerHTML = `<span class="kbd">SPC</span>${state.playing ? '推演中' : '已暂停'}`;
+
+        // 标题与点评
+        dom.dotMain.style.background = sc.dot;
+        dom.titleMain.textContent = sc.name;
+        dom.subMain.textContent = sc.sub;
+        dom.cardName.textContent = sc.shortName;
+        dom.cardTag.textContent = sc.tag;
+        dom.cardDesc.textContent = sc.desc;
+        dom.cardPros.innerHTML = sc.pros.map((p) => `<li>${p}</li>`).join('');
+
+        // 战情标题框（当 248px 寸镜开启时自动避让隐藏，防止重叠）
+        const showCartouche = state.opts.cartouche && !state.showPipRadar && state.activeScheme !== 0;
+        dom.cartouche.classList.toggle('is-hidden', !showCartouche);
+        dom.cartouche.classList.toggle('is-green', state.activeScheme === 4);
+
+        // 技法开关 UI
+        document.querySelectorAll('#toggle-list .toggle-row').forEach((row) => {
+          const key = row.dataset.opt;
+          row.classList.toggle('is-on', Boolean(state.opts[key]));
+        });
+
+        // 快捷缩放高亮
+        document.querySelectorAll('.zoom-chip-group .mini-btn').forEach((btn) => {
+          const z = Number(btn.dataset.zoom);
+          btn.classList.toggle('is-active', Math.abs(state.targetRange - z) < 260);
+        });
+
+        syncSelectedUnitUi();
+      }
+
+      function syncSelectedUnitUi() {
+        const u = UNITS.find((item) => item.id === state.selectedUnitId) || UNITS[0];
+        if (!u) return;
+        const chName = u.channel === 'ground' ? 'GROUND' : u.channel === 'heli' ? 'HELI' : 'FIXED-WING';
+        dom.selTag.textContent = chName;
+        dom.selTag.style.color = CH_COLOR[u.channel];
+        dom.selName.textContent = `${u.callsign} · ${u.model}`;
+        const moving = u.orbitCenter ? '盘旋巡航' : (u.waypoints?.length > 0 ? '航路机动' : '阵地戒备');
+        dom.selPos.textContent = `(${Math.round(u.x)}, ${Math.round(u.z)}) · ${moving}`;
+        dom.selTask.textContent = `${u.visionM}m · ${u.task}`;
+      }
+
+      function setScheme(id) {
+        if (!SCHEMES[id]) return;
+        state.activeScheme = id;
+        if (id === 3) {
+          // 方案 C 战前简报图默认展开单屏全幅，体验最好
+          state.splitCompare = false;
+          state.opts.cartouche = true;
+          state.showPipRadar = false;
+          state.targetRange = 9000;
+          state.targetCx = 0;
+          state.targetCz = 0;
+        }
+        syncUi();
+      }
+
+      // 绑定顶栏与按钮
+      document.querySelectorAll('#scheme-buttons .ui-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setScheme(Number(btn.dataset.scheme)));
+      });
+
+      dom.btnSplit.addEventListener('click', () => {
+        state.splitCompare = !state.splitCompare;
+        if (state.splitCompare && state.activeScheme === 0) state.activeScheme = 1;
+        syncUi();
+      });
+
+      dom.btnPip.addEventListener('click', () => {
+        state.showPipRadar = !state.showPipRadar;
+        syncUi();
+      });
+
+      dom.btnPlay.addEventListener('click', () => {
+        state.playing = !state.playing;
+        syncUi();
+      });
+
+      dom.btnDrawer.addEventListener('click', () => {
+        dom.drawer.classList.toggle('is-collapsed');
+      });
+
+      document.querySelectorAll('#toggle-list .toggle-row').forEach((row) => {
+        row.addEventListener('click', () => {
+          const key = row.dataset.opt;
+          state.opts[key] = !state.opts[key];
+          if (key === 'cartouche' && state.opts.cartouche) {
+            state.showPipRadar = false;
+          }
+          syncUi();
+        });
+      });
+
+      document.querySelectorAll('.zoom-chip-group .mini-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.targetRange = Number(btn.dataset.zoom);
+          const clamped = clampViewportCenter(state.targetRange, state.targetCx, state.targetCz);
+          state.targetCx = clamped.cx;
+          state.targetCz = clamped.cz;
+          syncUi();
+        });
+      });
+
+      document.querySelectorAll('[data-focus-zone]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const z = TACTICAL_ZONES.find((item) => item.id === btn.dataset.focusZone);
+          if (!z) return;
+          state.targetRange = 3600;
+          const clamped = clampViewportCenter(state.targetRange, z.cx, z.cz);
+          state.targetCx = clamped.cx;
+          state.targetCz = clamped.cz;
+          state.camBoxX = z.cx;
+          state.camBoxZ = z.cz;
+          showToast(`聚焦战区：${z.code}`);
+          syncUi();
+        });
+      });
+
+      // 双屏共享拖拽平移、滚轮指哪放哪缩放、左键选单位、右键下达跨区机动
+      function attachCanvasInteraction(canvas) {
+        let dragging = false;
+        let moved = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+          const proj = computeProjection(rect.width, rect.height, state.targetRange, state.targetCx, state.targetCz);
+          const anchorWx = proj.toWorldX(px);
+          const anchorWz = proj.toWorldZ(py);
+
+          const factor = e.deltaY > 0 ? 1.18 : 0.85;
+          const nextRange = clamp(state.targetRange * factor, 1000, 9000);
+          const nextProj = computeProjection(rect.width, rect.height, nextRange, state.targetCx, state.targetCz);
+          const dx = anchorWx - nextProj.toWorldX(px);
+          const dz = anchorWz - nextProj.toWorldZ(py);
+          const clamped = clampViewportCenter(nextRange, state.targetCx + dx, state.targetCz + dz);
+
+          state.targetRange = nextRange;
+          state.targetCx = clamped.cx;
+          state.targetCz = clamped.cz;
+          syncUi();
+        }, { passive: false });
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button === 0 || e.button === 1) {
+            dragging = true;
+            moved = false;
+            lastX = e.clientX;
+            lastY = e.clientY;
+            canvas.setPointerCapture(e.pointerId);
+          }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const dxPx = e.clientX - lastX;
+          const dyPx = e.clientY - lastY;
+          if (Math.hypot(dxPx, dyPx) > 2) moved = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+
+          const rect = canvas.getBoundingClientRect();
+          const minDim = Math.max(120, Math.min(rect.width, rect.height));
+          const mPerPx = state.targetRange / minDim;
+          const clamped = clampViewportCenter(
+            state.targetRange,
+            state.targetCx - dxPx * mPerPx,
+            state.targetCz - dyPx * mPerPx,
+          );
+          state.targetCx = clamped.cx;
+          state.targetCz = clamped.cz;
+        });
+
+        canvas.addEventListener('pointerup', (e) => {
+          if (!dragging) return;
+          dragging = false;
+          if (!moved && e.button === 0) {
+            // 左键点击检测单位拾取
+            const rect = canvas.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const proj = computeProjection(rect.width, rect.height, state.curRange, state.curCx, state.curCz);
+            let best = null;
+            let bestDist = 26;
+            for (const u of UNITS) {
+              const d = Math.hypot(proj.toX(u.x) - px, proj.toY(u.z) - py);
+              if (d < bestDist) {
+                bestDist = d;
+                best = u;
+              }
+            }
+            if (best) {
+              state.selectedUnitId = best.id;
+              state.camBoxX = best.x;
+              state.camBoxZ = best.z;
+              showToast(`已选中：${best.callsign} (${best.model})`);
+              syncSelectedUnitUi();
+            }
+          }
+        });
+
+        canvas.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+          const proj = computeProjection(rect.width, rect.height, state.curRange, state.curCx, state.curCz);
+          const wx = clamp(proj.toWorldX(px), MAP_MIN + 150, MAP_MAX - 150);
+          const wz = clamp(proj.toWorldZ(py), MAP_MIN + 150, MAP_MAX - 150);
+
+          const u = UNITS.find((item) => item.id === state.selectedUnitId);
+          if (!u) return;
+          if (u.orbitCenter) {
+            u.orbitCenter.x = wx;
+            u.orbitCenter.z = wz;
+            showToast(`${u.callsign} 调整盘旋中心 → (${Math.round(wx)}, ${Math.round(wz)})`);
+          } else {
+            u.loop = false;
+            u.waypoints = [{ x: wx, z: wz }];
+            u.wpIdx = 0;
+            if (u.speed <= 0) u.speed = 42;
+            showToast(`${u.callsign} 机动指令 → (${Math.round(wx)}, ${Math.round(wz)})`);
+          }
+          syncSelectedUnitUi();
+        });
+      }
+
+      attachCanvasInteraction(dom.canvasLeft);
+      attachCanvasInteraction(dom.canvasMain);
+
+      // 键盘快捷键
+      window.addEventListener('keydown', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        const k = e.key.toLowerCase();
+        if (k >= '0' && k <= '4') {
+          setScheme(Number(k));
+        } else if (k === 'c') {
+          dom.btnSplit.click();
+        } else if (k === 'm') {
+          dom.btnPip.click();
+        } else if (k === 'h') {
+          state.opts.hatch = !state.opts.hatch;
+          showToast(state.opts.hatch ? '已切换：45° 斜线占领区（透底清晰）' : '已切换：传统半透明实色块（对照）');
+          syncUi();
+        } else if (k === 'r') {
+          state.targetRange = 9000;
+          state.targetCx = 0;
+          state.targetCz = 0;
+          showToast('重置视野：9KM Airbase 全景');
+          syncUi();
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          dom.btnPlay.click();
+        }
+      });
+
+      // =========================================================================
+      // 7. 主渲染循环（144Hz 阻尼缩放 + 实时帧率统计）
+      // =========================================================================
+      let lastTs = performance.now();
+      let fpsFrames = 0;
+      let fpsStart = lastTs;
+      let uiSyncAcc = 0;
+
+      function tick(now) {
+        const dtSec = clamp((now - lastTs) * 0.001, 0.001, 0.05);
+        lastTs = now;
+
+        stepSimulation(dtSec);
+
+        const damp = 1 - Math.exp(-12 * dtSec);
+        state.curRange += (state.targetRange - state.curRange) * damp;
+        state.curCx += (state.targetCx - state.curCx) * damp;
+        state.curCz += (state.targetCz - state.curCz) * damp;
+
+        const effectiveSplit = state.splitCompare && state.activeScheme !== 0;
+        if (effectiveSplit) {
+          renderTacticalMap(
+            dom.canvasLeft,
+            'left',
+            0,
+            { ...state.opts, dots: false, scanlines: false, glow: false, hatch: false, labels: false },
+            state.curRange,
+            state.curCx,
+            state.curCz,
+            false,
+          );
+        }
+
+        renderTacticalMap(
+          dom.canvasMain,
+          'main',
+          state.activeScheme,
+          state.opts,
+          state.curRange,
+          state.curCx,
+          state.curCz,
+          false,
+        );
+
+        if (state.showPipRadar) {
+          const pipRange = Math.min(4500, state.curRange);
+          renderTacticalMap(
+            dom.canvasPip,
+            'pip',
+            state.activeScheme,
+            state.opts,
+            pipRange,
+            state.camBoxX,
+            state.camBoxZ,
+            true,
+          );
+          dom.pipScale.textContent = `${(pipRange / 1000).toFixed(1)}KM · ${(9000 / pipRange).toFixed(1)}×`;
+        }
+
+        const telText = `${(state.curRange / 1000).toFixed(1)}KM · ${(9000 / state.curRange).toFixed(1)}×`;
+        dom.telLeft.textContent = telText;
+        dom.telMain.textContent = telText;
+
+        uiSyncAcc += dtSec;
+        if (uiSyncAcc >= 0.25) {
+          uiSyncAcc = 0;
+          syncSelectedUnitUi();
+        }
+
+        fpsFrames += 1;
+        if (now - fpsStart >= 600) {
+          const fps = Math.round((fpsFrames * 1000) / Math.max(1, now - fpsStart));
+          dom.fpsBadge.textContent = `${fps} FPS · 离屏点阵 / 斜线 Pattern 缓存中`;
+          fpsFrames = 0;
+          fpsStart = now;
+        }
+
+        requestAnimationFrame(tick);
+      }
+
+      syncUi();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

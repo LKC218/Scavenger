@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scavenger · 多页响应式开发者测试面板交互预览 V001</title>
+  <style>
+    :root {
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.94);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-plane: #b197fc;
+      --ui-state-select: #f0d372;
+      --ui-state-warn: #ffb800;
+      --ui-state-danger: #ff5266;
+      --ui-state-safe: #3cd69f;
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+      --ui-font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --ui-font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: #0a0b10; color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans); font-size: 13px;
+    }
+    .preview-bar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 18px; background: var(--ui-bg-pod-elevated);
+      border-bottom: 1px solid var(--ui-line-base);
+    }
+    .preview-title { display: flex; align-items: center; gap: 10px; }
+    .preview-title h1 { margin: 0; font-size: 15px; letter-spacing: 0.04em; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--ui-r-sm);
+      border: 1px solid var(--ui-line-base); background: var(--ui-bg-slot);
+      font-family: var(--ui-font-mono); font-size: 10px; font-weight: 700; color: var(--ui-text-secondary);
+    }
+    .badge.gold { border-color: var(--ui-state-select); color: var(--ui-state-select); background: rgba(240, 211, 114, 0.14); }
+    .badge.warn { border-color: var(--ui-state-warn); color: var(--ui-state-warn); background: rgba(255, 184, 0, 0.14); }
+    .badge.safe { border-color: var(--ui-state-safe); color: var(--ui-state-safe); background: rgba(60, 214, 159, 0.14); }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 28px; padding: 0 10px; border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base); background: var(--ui-bg-slot);
+      color: var(--ui-text-primary); font-size: 12px; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--ui-state-select); color: var(--ui-state-select); }
+    .btn.active { border-color: var(--ui-state-select); background: rgba(240, 211, 114, 0.18); color: var(--ui-state-select); font-weight: 600; }
+    .stage-wrap {
+      padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .viewport-frame {
+      position: relative; overflow: hidden;
+      border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-surface);
+      background:
+        radial-gradient(circle at 60% 42%, rgba(92, 114, 88, 0.28), transparent 46%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 40px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 40px),
+        #161b18;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      transition: width 180ms ease, height 180ms ease;
+    }
+    .fake-hud-top {
+      position: absolute; top: 10px; left: 12px; right: 12px; height: 38px;
+      display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+    }
+    .fake-pill {
+      pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 10px; border-radius: 6px; border: 1px solid var(--ui-line-base);
+      background: rgba(19, 20, 28, 0.88); font-family: var(--ui-font-mono); font-size: 11px;
+    }
+    .fake-radar {
+      position: absolute; left: 12px; bottom: 12px; width: 154px; height: 154px;
+      border-radius: 8px; border: 1px solid var(--ui-line-base);
+      background: rgba(15, 22, 19, 0.88); padding: 8px;
+      font-family: var(--ui-font-mono); font-size: 10px; color: var(--ui-text-muted);
+    }
+    .fake-cmd {
+      position: absolute; right: 12px; bottom: 12px; width: 240px; height: 110px;
+      border-radius: 8px; border: 1px solid var(--ui-line-base);
+      background: rgba(19, 20, 28, 0.88); padding: 8px;
+      font-family: var(--ui-font-mono); font-size: 10px; color: var(--ui-text-muted);
+    }
+    /* 面板主体（3 档响应式态由 data-layout 驱动） */
+    .dev-panel {
+      position: absolute; z-index: 20;
+      display: flex; flex-direction: column;
+      background: var(--ui-bg-pod); border: 1px solid var(--ui-line-strong);
+      border-radius: var(--ui-r-surface); color: var(--ui-text-primary);
+      overflow: hidden;
+    }
+    .dev-panel[data-layout="wide"] {
+      left: 12px; top: 58px; bottom: 178px; width: 332px;
+    }
+    .dev-panel[data-layout="medium"] {
+      left: 12px; right: 12px; top: 56px; max-height: 290px;
+    }
+    .dev-panel[data-layout="compact"] {
+      left: 10px; right: 10px; bottom: 10px; max-height: 54%;
+    }
+    .dev-panel.is-collapsed {
+      width: auto !important; height: auto !important; bottom: auto !important; right: auto !important;
+      left: 12px; top: 58px;
+    }
+    .dev-panel.is-collapsed .dev-tabs,
+    .dev-panel.is-collapsed .dev-body,
+    .dev-panel.is-collapsed .dev-foot { display: none; }
+    .dev-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; background: var(--ui-bg-pod-elevated);
+      border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .dev-head-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; }
+    .dev-tabs {
+      display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto;
+      border-bottom: 1px solid var(--ui-line-subtle); background: rgba(14, 15, 22, 0.9);
+    }
+    .dev-tab {
+      flex: 0 0 auto; padding: 4px 8px; border-radius: var(--ui-r-sm);
+      border: 1px solid transparent; background: transparent;
+      color: var(--ui-text-secondary); font-size: 11px; cursor: pointer; white-space: nowrap;
+    }
+    .dev-tab:hover { border-color: var(--ui-line-base); color: var(--ui-text-primary); }
+    .dev-tab.is-active {
+      border-color: var(--ui-state-select); background: rgba(240, 211, 114, 0.16);
+      color: var(--ui-state-select); font-weight: 700;
+    }
+    .dev-body {
+      flex: 1 1 auto; overflow-y: auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .dev-panel[data-layout="medium"] .dev-body {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+    }
+    .sec {
+      padding: 8px; border-radius: 8px; border: 1px solid var(--ui-line-subtle);
+      background: rgba(26, 28, 38, 0.72); display: flex; flex-direction: column; gap: 8px;
+    }
+    .sec-title {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--ui-font-mono); font-size: 10px; letter-spacing: 0.08em;
+      color: var(--ui-text-muted); text-transform: uppercase;
+    }
+    .scenario-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .toggle {
+      width: 40px; height: 22px; border-radius: 999px; border: 1px solid var(--ui-line-strong);
+      background: var(--ui-bg-slot); position: relative; cursor: pointer;
+    }
+    .toggle::after {
+      content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--ui-text-primary); transition: transform 100ms ease;
+    }
+    .toggle[aria-checked="true"] { background: rgba(240, 211, 114, 0.25); border-color: var(--ui-state-select); }
+    .toggle[aria-checked="true"]::after { transform: translateX(18px); background: var(--ui-state-select); }
+    .range { width: 120px; accent-color: var(--ui-state-select); }
+    .tele-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .tele-card {
+      padding: 6px 8px; border-radius: 6px; border: 1px solid var(--ui-line-subtle);
+      background: rgba(13, 14, 19, 0.82);
+    }
+    .tele-k { font-size: 10px; color: var(--ui-text-muted); }
+    .tele-v { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; margin-top: 2px; }
+    .dev-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; background: var(--ui-bg-pod-elevated);
+      border-top: 1px solid var(--ui-line-subtle); font-family: var(--ui-font-mono); font-size: 11px; color: var(--ui-text-secondary);
+    }
+    .hint-note { max-width: 1280px; color: var(--ui-text-secondary); font-size: 12px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <header class="preview-bar">
+    <div class="preview-title">
+      <span class="badge gold">SCAV-40 · V001</span>
+      <h1>多页响应式开发者测试面板 · 离线交互预览</h1>
+      <span class="badge safe">Code SSOT V2.2 · 零 backdrop-filter · 零原生 select</span>
+    </div>
+    <div class="btn-row" id="vp-controls">
+      <button type="button" class="btn active" data-vp="1280x720" data-layout="wide">宽屏 16:9 (1280×720)</button>
+      <button type="button" class="btn" data-vp="1520x650" data-layout="wide">超宽 21:9 (1520×650)</button>
+      <button type="button" class="btn" data-vp="1024x680" data-layout="medium">中屏 (1024×680)</button>
+      <button type="button" class="btn" data-vp="820x540" data-layout="compact">窄/矮屏 (820×540)</button>
+      <button type="button" class="btn" id="btn-toggle-open">F8 / Ctrl+` 唤醒切换</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap">
+    <div class="viewport-frame" id="vp-frame" style="width:1280px;height:680px;">
+      <div class="fake-hud-top">
+        <div class="fake-pill">← 大厅 · 680p 9KM 战场模拟画幅</div>
+        <div class="fake-pill">
+          <span>F5 隐界面</span><span>·</span><span>ESC 暂停</span><span>·</span>
+          <button type="button" class="btn active" id="btn-top-dev" style="min-height:22px;padding:0 7px;font-size:10px;">DEV · F8</button>
+        </div>
+      </div>
+
+      <div class="fake-radar">左下 1:1 战术雷达<br/>宽屏抽屉自动避让</div>
+      <div class="fake-cmd">右下 Live PiP 与方案 B 命令盘</div>
+
+      <aside class="dev-panel" id="dev-panel" data-layout="wide" aria-label="开发者测试面板预览">
+        <div class="dev-head">
+          <div class="dev-head-title">
+            <span class="badge gold">DEV</span>
+            <span>开发者测试面板</span>
+            <span class="badge">F8 / Ctrl+`</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn-collapse" style="min-height:22px;padding:0 7px;font-size:11px;">折叠</button>
+            <button type="button" class="btn" id="btn-close" style="min-height:22px;padding:0 7px;font-size:11px;">关闭</button>
+          </div>
+        </div>
+        <nav class="dev-tabs" id="dev-tabs" role="tablist">
+          <button type="button" class="dev-tab is-active" data-tab="horde">尸群攻防</button>
+          <button type="button" class="dev-tab" data-tab="vehicle">载具与空战</button>
+          <button type="button" class="dev-tab" data-tab="fog">迷雾与态势</button>
+          <button type="button" class="dev-tab" data-tab="perf">渲染与性能</button>
+          <button type="button" class="dev-tab" data-tab="ext">输入与玩法槽</button>
+        </nav>
+        <div class="dev-body" id="dev-body"></div>
+        <div class="dev-foot">
+          <span id="dev-status">就绪 · 4Hz 遥测仅展开态运行</span>
+          <button type="button" class="btn" id="btn-copy-diag" style="min-height:24px;font-size:11px;">复制诊断 JSON</button>
+        </div>
+      </aside>
+    </div>
+
+    <p class="hint-note">
+      <strong>设计对照要点：</strong>
+      1) 默认关闭态零 DOM / 零定时器 / 零 DrawCall；仅带 <code>?dev=1</code> 时在顶栏显示极简 <code>DEV</code> 入口并自动展开；
+      2) 唤醒键锁定 <code>F8</code> + <code>Ctrl+`</code>（避让 <code>src/交互系统/入口接入.mjs</code> 已占用的裸反引号兵牌坞展开键），并纳入 <code>createEscStack()</code> LIFO 撤退栈；
+      3) 宽屏（<code>&gt;=1280px</code>）左轨 <code>332px</code> 悬浮避让左上顶栏与左下雷达，中屏（<code>900–1279px</code>）切顶部双列横向页签，窄/矮屏切底部可收起抽屉。
+    </p>
+  </main>
+
+  <script>
+    const TAB_DATA = {
+      horde: {
+        scenarios: ['刷 200 尸潮', '刷 500 尸潮', '刷 1000 尸潮', '炮击引怪 300m'],
+        toggles: [{ label: '迷雾透视覆盖 (fogRevealOverride)', checked: false }],
+        ranges: [{ label: '近景预算 nearBudget', min: 64, max: 400, val: 320, unit: '只' }],
+        tele: [['存活 / 濒死', '750 / 0'], ['累计击杀', '0'], ['近景 LOD1 / LOD2', '48 / 192'], ['尸群 DC / Sim', '14 / 0.42ms']],
+      },
+      vehicle: {
+        scenarios: ['部署 M1A2', '部署 AH-64D', '部署 A-10C', '重置默认编队'],
+        toggles: [{ label: 'PiP 静态模式', checked: false }],
+        ranges: [{ label: '固定翼燃油比', min: 10, max: 100, val: 85, unit: '%' }],
+        tele: [['在场英雄单位', '3 / 50'], ['曳光弹颜色', 'red'], ['PiP 模式', 'follow'], ['空战隔离', '/play 标准模式']],
+      },
+      fog: {
+        scenarios: ['雷达 1KM', '雷达 3KM', '雷达 9KM', '探针查询镜头中心'],
+        toggles: [{ label: '启用战争迷雾 (fogEnabled)', checked: true }],
+        ranges: [{ label: '雷达缩放档位', min: 1, max: 9, val: 3, unit: 'km' }],
+        tele: [['迷雾通道', 'ACTIVE'], ['网格版本', 'v128'], ['视野发射源', '3'], ['失联幽灵标', '0']],
+      },
+      perf: {
+        scenarios: ['16:9 (1208×680)', '21:9 (1588×680)', '自适应画幅', '清零帧统计'],
+        toggles: [{ label: 'HDR Bloom 泛光', checked: true }, { label: '喷口热浪扭曲', checked: true }],
+        ranges: [{ label: '草丛密度档位', min: 0, max: 3, val: 2, unit: '档' }],
+        tele: [['平均 FPS / P95', '120.4 / 8.3ms'], ['DrawCalls', '64'], ['Opaque / VFX DC', '58 / 6'], ['JS Heap', '118.4 MiB']],
+      },
+      ext: {
+        scenarios: ['刷新手柄诊断', '打开 /dev/dualsense-lab', '触发故障隔离测试', '预留 SCAV-1/2 槽'],
+        toggles: [{ label: '显示实验项徽标', checked: true }],
+        ranges: [{ label: '遥测节流频率', min: 1, max: 4, val: 4, unit: 'Hz' }],
+        tele: [['输入模态', 'kbm'], ['DualSense', '未连接'], ['扩展页注册数', '5'], ['生命周期', '5 persistent']],
+      },
+    };
+
+    const panel = document.getElementById('dev-panel');
+    const bodyEl = document.getElementById('dev-body');
+    const statusEl = document.getElementById('dev-status');
+    const vpFrame = document.getElementById('vp-frame');
+    let currentTab = 'horde';
+
+    function renderTab(id) {
+      currentTab = id;
+      document.querySelectorAll('.dev-tab').forEach(b => b.classList.toggle('is-active', b.dataset.tab === id));
+      const d = TAB_DATA[id];
+      bodyEl.innerHTML = `
+        <section class="sec">
+          <div class="sec-title"><span>场景一键卡</span><span class="badge safe">persistent</span></div>
+          <div class="scenario-grid">
+            ${d.scenarios.map(s => `<button type="button" class="btn sc-act">${s}</button>`).join('')}
+          </div>
+        </section>
+        <section class="sec">
+          <div class="sec-title"><span>开关条 &amp; 参数滑块</span><span>Code SSOT V2.2</span></div>
+          ${d.toggles.map(t => `<div class="row"><span>${t.label}</span><button type="button" class="toggle" role="switch" aria-checked="${t.checked}"></button></div>`).join('')}
+          ${d.ranges.map(r => `<div class="row"><span>${r.label}</span><div style="display:flex;align-items:center;gap:6px;"><input type="range" class="range" min="${r.min}" max="${r.max}" value="${r.val}" data-unit="${r.unit}"><b style="font-family:var(--ui-font-mono);font-variant-numeric:tabular-nums;min-width:42px;text-align:right;">${r.val}${r.unit}</b></div></div>`).join('')}
+        </section>
+        <section class="sec">
+          <div class="sec-title"><span>4Hz 只读遥测卡</span><span>tabular-nums</span></div>
+          <div class="tele-grid">
+            ${d.tele.map(([k, v]) => `<div class="tele-card"><div class="tele-k">${k}</div><div class="tele-v">${v}</div></div>`).join('')}
+          </div>
+        </section>
+      `;
+      bodyEl.querySelectorAll('.sc-act').forEach(btn => {
+        btn.onclick = () => { statusEl.textContent = `已触发模拟场景：${btn.textContent}`; };
+      });
+      bodyEl.querySelectorAll('.toggle').forEach(btn => {
+        btn.onclick = () => {
+          const next = btn.getAttribute('aria-checked') !== 'true';
+          btn.setAttribute('aria-checked', String(next));
+          statusEl.textContent = `开关切换为：${next ? '开启' : '关闭'}`;
+        };
+      });
+      bodyEl.querySelectorAll('.range').forEach(inp => {
+        inp.oninput = () => {
+          inp.nextElementSibling.textContent = `${inp.value}${inp.dataset.unit}`;
+        };
+      });
+    }
+
+    document.querySelectorAll('.dev-tab').forEach(btn => { btn.onclick = () => renderTab(btn.dataset.tab); });
+    document.getElementById('btn-collapse').onclick = () => {
+      const collapsed = panel.classList.toggle('is-collapsed');
+      document.getElementById('btn-collapse').textContent = collapsed ? '展开' : '折叠';
+    };
+    const toggleOpen = () => {
+      panel.hidden = !panel.hidden;
+      statusEl.textContent = panel.hidden ? '已关闭（零开销态）' : '已唤醒展开';
+    };
+    document.getElementById('btn-close').onclick = toggleOpen;
+    document.getElementById('btn-toggle-open').onclick = toggleOpen;
+    document.getElementById('btn-top-dev').onclick = toggleOpen;
+    document.getElementById('btn-copy-diag').onclick = () => {
+      statusEl.textContent = `已生成 ${currentTab} 诊断快照 JSON（预览模拟）`;
+    };
+    document.querySelectorAll('#vp-controls [data-vp]').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('#vp-controls [data-vp]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const [w, h] = btn.dataset.vp.split('x').map(Number);
+        vpFrame.style.width = `${Math.min(w, window.innerWidth - 36)}px`;
+        vpFrame.style.height = `${h}px`;
+        panel.dataset.layout = btn.dataset.layout;
+      };
+    });
+    window.addEventListener('keydown', e => {
+      if (e.code === 'F8' || (e.ctrlKey && e.code === 'Backquote')) { e.preventDefault(); toggleOpen(); }
+      else if (e.code === 'Escape' && !panel.hidden) { e.preventDefault(); panel.hidden = true; }
+    });
+    renderTab('horde');
+  </script>
+</body>
+</html>

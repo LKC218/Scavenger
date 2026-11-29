@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 主机手柄专属 HUD 精修方案预览 V002（立绘 + Live PiP + 多载具 + 16:9/21:9）</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.93);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.90);
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.54);
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-plane: #b197fc;
+      --ui-state-select: #f0d372;
+      --ui-state-select-inner: #f6de86;
+      --ui-state-warn: #ffb800;
+      --ui-state-danger: #ff5266;
+      --ui-state-safe: #3cd69f;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
+      background: #090a0f; color: var(--ui-text-primary); font-family: var(--ui-font-sans);
+    }
+    .page {
+      max-width: 1620px; margin: 0 auto; padding: 10px 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .header {
+      background: var(--ui-bg-pod-elevated); border: 1px solid var(--ui-line-base);
+      border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .h-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+    .h-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .h-sub { font-size: 11px; color: var(--ui-text-muted); }
+    .grp {
+      display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+      background: rgba(10, 11, 16, 0.78); border: 1px solid var(--ui-line-subtle);
+      border-radius: 6px; padding: 3px;
+    }
+    .btn {
+      appearance: none; border: 1px solid transparent; background: transparent;
+      color: var(--ui-text-secondary); font-family: inherit; font-size: 11.5px; font-weight: 600;
+      padding: 4px 9px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { color: var(--ui-text-primary); background: rgba(255,255,255,0.08); }
+    .btn.active { background: rgba(240, 211, 114, 0.16); border-color: var(--ui-line-accent); color: var(--ui-state-select-inner); }
+    .kpi {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 9999px; background: var(--ui-bg-slot); border: 1px solid var(--ui-line-base);
+      font-size: 11px; color: var(--ui-text-secondary); font-family: var(--ui-font-mono);
+    }
+    .kpi b { color: var(--ui-state-safe); }
+    .kpi.pad-live { border-color: rgba(56, 229, 192, 0.65); color: #9bf5e0; }
+
+    /* 强制比例自适应容器（PC/手机全端零挤压） */
+    .vp-shell {
+      position: relative; width: 100%; border-radius: 10px;
+      border: 1px solid var(--ui-line-strong); background: #090a0f; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .vp-shell.is-pan { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+    .vp-holder { position: relative; transform-origin: top left; }
+
+    .stage { position: relative; width: 960px; height: 540px; overflow: hidden; background: #1c231b; color: #f5f6f9; }
+    .stage.ratio-21x9 { width: 1260px; height: 540px; }
+    .bg-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; filter: contrast(1.08) saturate(1.10) sepia(0.06); }
+    .horplus-guide { position: absolute; top: 0; bottom: 0; left: 150px; right: 150px; border-left: 1px dashed rgba(240,211,114,0.28); border-right: 1px dashed rgba(240,211,114,0.28); pointer-events: none; z-index: 6; display: none; }
+    .stage.ratio-21x9 .horplus-guide { display: block; }
+    .horplus-guide span { position: absolute; top: 46px; right: 6px; font-size: 10px; font-family: var(--ui-font-mono); color: rgba(240,211,114,0.75); background: rgba(13,14,19,0.8); padding: 1px 6px; border-radius: 3px; }
+    .safe-guide { position: absolute; inset: 20px; border: 1px dashed rgba(56,229,192,0.52); border-radius: 6px; pointer-events: none; z-index: 25; display: none; }
+    .stage.show-safe .safe-guide { display: block; }
+
+    .hud { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 16px 10px; pointer-events: none; }
+    .pod { background: rgba(19, 20, 28, 0.93); border: 1px solid rgba(255, 255, 255, 0.19); border-radius: 11px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.09); pointer-events: auto; }
+    .mono { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+    .gk { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4.5px; border-radius: 4px; background: rgba(24, 26, 36, 0.96); border: 1px solid rgba(255, 255, 255, 0.36); color: #f5f6f9; font-family: var(--ui-font-mono); font-size: 9.5px; font-weight: 700; line-height: 1; flex-shrink: 0; }
+    .gk.c { width: 18px; padding: 0; border-radius: 9999px; }
+    .gk.t { background: rgba(255, 184, 0, 0.18); border-color: rgba(255, 184, 0, 0.76); color: #ffd970; }
+    .gk.tri { color: #5ce6b8; border-color: rgba(92, 230, 184, 0.74); }
+    .gk.cir { color: #ff7c8a; border-color: rgba(255, 124, 138, 0.74); }
+    .gk.sqr { color: #c7a8ff; border-color: rgba(199, 168, 255, 0.74); }
+    .gk.crs { color: #7ccdff; border-color: rgba(124, 205, 255, 0.74); }
+
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .chip { background: rgba(19, 20, 28, 0.93); border: 1px solid rgba(255, 255, 255, 0.19); border-radius: 7px; padding: 5px 10px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .chip.aim { border-color: rgba(255, 82, 102, 0.78); background: rgba(44, 16, 22, 0.95); color: #ffd5da; }
+    .chip.r2 { border-color: rgba(240, 211, 114, 0.78); background: rgba(38, 32, 18, 0.95); color: #f6de86; }
+
+    .center-ret { position: absolute; left: 50%; top: 41%; transform: translate(-50%, -50%); z-index: 8; pointer-events: none; }
+    .ret-ring { width: 36px; height: 36px; border-radius: 9999px; border: 1.8px solid #f0d372; box-shadow: 0 0 0 2px rgba(9, 10, 15, 0.75); }
+    .ret-ring.aim { width: 50px; height: 50px; border-color: #ff5266; border-style: dashed; }
+    .ret-tag { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); background: rgba(13, 14, 19, 0.92); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 5px; padding: 2px 9px; font-size: 10.5px; white-space: nowrap; display: flex; align-items: center; gap: 5px; }
+    .sonar { position: absolute; left: 50%; top: 50%; width: 178px; height: 178px; transform: translate(-50%, -50%); border-radius: 9999px; border: 2px solid #f0d372; background: rgba(240, 211, 114, 0.12); }
+    .sonar-lbl { position: absolute; left: 50%; top: -25px; transform: translateX(-50%); background: rgba(19, 20, 28, 0.95); border: 1px solid #f0d372; color: #f6de86; font-size: 10.5px; font-weight: 700; padding: 2px 9px; border-radius: 9999px; white-space: nowrap; }
+
+    .bot-wrap { display: flex; flex-direction: column; gap: 7px; }
+    .bot-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+    .radar-box { width: 120px; padding: 6px; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
+    .radar-scr { position: relative; width: 106px; height: 106px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.19); background: #0e1513; }
+    .cg-row { display: flex; gap: 2.5px; align-items: center; }
+    .cg { flex: 1; height: 17px; border-radius: 4px; background: rgba(35, 37, 48, 0.90); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 9.5px; display: inline-flex; align-items: center; justify-content: center; color: #838896; }
+    .cg.on { background: rgba(240, 211, 114, 0.22); border-color: #f0d372; color: #f6de86; font-weight: 700; }
+
+    .deck-pod { flex: 1; min-width: 0; max-width: 492px; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+    .stage.ratio-21x9 .deck-pod { max-width: 660px; }
+    .deck-head { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #838896; padding: 0 2px; }
+    .deck-strip { display: flex; align-items: stretch; gap: 4px; }
+    .b-chip { width: 58px; height: 84px; flex-shrink: 0; border-radius: 6px; overflow: hidden; position: relative; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); border-top: 2.5px solid var(--ch); background: linear-gradient(175deg, var(--ch-bg) 0%, rgba(16, 18, 25, 0.96) 72%); display: flex; flex-direction: column; justify-content: space-between; }
+    .b-chip:hover { border-color: rgba(240, 211, 114, 0.65); }
+    .b-chip.alert-danger { border-color: rgba(255, 82, 102, 0.88); }
+    .b-chip.alert-warn { border-color: rgba(255, 184, 0, 0.82); }
+    .b-art { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2px 2px 0; }
+    .b-foot { background: linear-gradient(180deg, rgba(13, 14, 19, 0.25) 0%, rgba(11, 12, 17, 0.94) 38%); padding: 2px 4px 4px; display: flex; flex-direction: column; gap: 2.5px; }
+    .b-name { font-size: 9.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .b-tag { position: absolute; top: 3px; right: 3px; font-size: 8px; font-weight: 800; padding: 0.5px 3.5px; border-radius: 3px; line-height: 1.25; z-index: 2; }
+    .b-tag.left { right: auto; left: 3px; }
+    .b-tag.danger { background: #ff5266; color: #0d0e13; }
+    .b-tag.warn { background: #ffb800; color: #0d0e13; }
+    .b-tag.cnt { background: rgba(13, 14, 19, 0.84); border: 1px solid rgba(255,255,255,0.28); color: #f5f6f9; }
+    .b-focal { flex: 1; min-width: 210px; height: 84px; border-radius: 7px; overflow: hidden; position: relative; cursor: pointer; border: 1.5px solid #f0d372; border-top: 2.5px solid var(--ch); background: linear-gradient(115deg, var(--ch-bg) 0%, rgba(22, 23, 32, 0.96) 46%, rgba(28, 25, 18, 0.95) 100%); box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.28); display: flex; align-items: stretch; }
+    .bf-art { width: 62px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; padding: 4px; position: relative; border-right: 1px solid rgba(255, 255, 255, 0.08); }
+    .bf-info { flex: 1; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+    .bar-hp { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.15); position: relative; overflow: hidden; }
+    .bar-hp-fill { height: 100%; border-radius: 99px; }
+    .bar-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff5266; }
+    .bar-ammo { height: 2.5px; border-radius: 99px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+    .bar-ammo-fill { height: 100%; background: #f0d372; }
+    .roe-pill { font-size: 8.5px; font-weight: 700; padding: 1px 5.5px; border-radius: 99px; background: rgba(177, 151, 252, 0.20); border: 1px solid rgba(177, 151, 252, 0.58); color: #dcd0ff; white-space: nowrap; flex-shrink: 0; }
+    .roe-pill.free { background: rgba(255,82,102,0.20); border-color: rgba(255,82,102,0.58); color: #ff8c9a; }
+    .roe-pill.ret { background: rgba(255,184,0,0.20); border-color: rgba(255,184,0,0.58); color: #ffd970; }
+
+    .left-roster { position: absolute; left: 16px; top: 52px; width: 168px; padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 14; }
+    .lr-item { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 5px; cursor: pointer; background: rgba(24, 26, 36, 0.90); border: 1px solid rgba(255, 255, 255, 0.12); border-left: 3px solid var(--ch); }
+    .lr-item.active { border-color: #f0d372; border-left-color: #f0d372; background: rgba(240, 211, 114, 0.14); }
+    .lr-item.alert-danger { border-color: rgba(255, 82, 102, 0.85); background: rgba(56, 20, 28, 0.88); }
+
+    .eq-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .eq-card { height: 82px; border-radius: 6px; overflow: hidden; position: relative; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); border-top: 2.5px solid var(--ch); background: linear-gradient(175deg, var(--ch-bg) 0%, rgba(16, 18, 25, 0.96) 72%); display: flex; flex-direction: column; justify-content: space-between; }
+    .eq-card.active { border-color: #f0d372; box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45); }
+    .eq-card.alert-danger { border-color: rgba(255, 82, 102, 0.88); }
+
+    .br-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; position: relative; }
+    .twin-pod { display: flex; align-items: stretch; gap: 7px; padding: 6px 7px; }
+    .twin-pod.is-r2 { border-color: #f0d372; box-shadow: 0 0 0 1.5px rgba(240, 211, 114, 0.48), 0 14px 30px rgba(0, 0, 0, 0.68); }
+    .pip-col { width: 90px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+    .pip-box { position: relative; width: 90px; height: 80px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.22); background: #141a15; }
+    .pip-cv { width: 100%; height: 100%; display: block; }
+    .pip-live-badge { position: absolute; top: 3px; left: 3px; font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: rgba(13, 14, 19, 0.84); color: #3cd69f; display: inline-flex; align-items: center; gap: 3px; }
+    .pip-live-badge.is-static { color: #838896; }
+    .pip-live-badge i { width: 4.5px; height: 4.5px; border-radius: 99px; background: currentColor; display: inline-block; }
+    .pip-cam-lbl { position: absolute; bottom: 3px; right: 3px; font-size: 7.5px; color: rgba(245, 246, 249, 0.74); background: rgba(13, 14, 19, 0.72); padding: 0 3.5px; border-radius: 2px; }
+    .dia-col { width: 192px; display: flex; flex-direction: column; justify-content: space-between; }
+    .dia-col.is-dim { opacity: 0.82; }
+    .dia-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px; margin-top: 4px; }
+    .ds { background: rgba(35, 37, 48, 0.92); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 5px; padding: 3px 4px; display: flex; flex-direction: column; gap: 1.5px; }
+    .ds.hot { border-color: #f0d372; background: rgba(240, 211, 114, 0.18); }
+    .ds.n { grid-column: 2; grid-row: 1; } .ds.w { grid-column: 1; grid-row: 2; }
+    .ds.e { grid-column: 3; grid-row: 2; } .ds.s { grid-column: 2; grid-row: 3; }
+    .ds-hub { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 8.5px; color: #838896; }
+
+    .compact-pip-pod { width: 192px; padding: 6px 7px; display: flex; flex-direction: column; gap: 5px; }
+    .wep-mini-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+    .wep-pill { background: rgba(35, 37, 48, 0.90); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 4px; padding: 2px 3px; text-align: center; font-size: 8.5px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+    .r2-pop-diamond { width: 214px; padding: 6px 7px; border-color: #f0d372; box-shadow: 0 0 0 1.5px rgba(240, 211, 114, 0.50), 0 14px 32px rgba(0, 0, 0, 0.72); }
+
+    .detail-float { width: 304px; padding: 8px 10px; border-color: rgba(240, 211, 114, 0.65); display: flex; flex-direction: column; gap: 5px; }
+    .pips-row { display: flex; gap: 2px; }
+    .pip-blk { width: 10px; height: 5px; border-radius: 1.5px; background: rgba(255, 255, 255, 0.14); }
+    .pip-blk.on { background: #f0d372; }
+
+    .drawer { position: absolute; left: 16px; top: 52px; bottom: 50px; width: 274px; background: #14151e; border: 1px solid rgba(240, 211, 114, 0.65); border-radius: 10px; padding: 10px; z-index: 16; display: flex; flex-direction: column; gap: 7px; pointer-events: auto; }
+    .d-item { background: rgba(35, 37, 48, 0.90); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 6px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .d-item.foc { border-color: #f0d372; background: rgba(240, 211, 114, 0.14); }
+
+    .ctx-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4.5px 10px; border-radius: 7px; background: rgba(14, 15, 22, 0.95); border: 1px solid rgba(255, 255, 255, 0.19); font-size: 10.5px; color: #b6bac5; }
+    .ctx-tag { padding: 1.5px 7px; border-radius: 4px; background: rgba(240, 211, 114, 0.18); border: 1px solid rgba(240, 211, 114, 0.58); color: #f6de86; font-weight: 700; font-size: 10px; white-space: nowrap; }
+    .ctx-tag.aim { background: rgba(255, 82, 102, 0.20); border-color: rgba(255, 82, 102, 0.65); color: #ff98a4; }
+    .ctx-tag.dep { background: rgba(56, 229, 192, 0.18); border-color: rgba(56, 229, 192, 0.65); color: #9bf5e0; }
+    .ctx-list { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: center; flex: 1; }
+    .ctx-i { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .ctx-i b { color: #f5f6f9; }
+
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .m-card { background: var(--ui-bg-pod-elevated); border: 1px solid var(--ui-line-base); border-radius: 8px; padding: 9px 11px; }
+    .m-lbl { font-size: 10.5px; color: var(--ui-text-muted); }
+    .m-val { font-size: 13px; font-weight: 700; color: var(--ui-text-primary); margin-top: 2px; }
+    .m-sub { font-size: 11px; color: var(--ui-text-secondary); margin-top: 3px; line-height: 1.4; }
+    .foot-note { font-size: 11px; color: var(--ui-text-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 2px 2px 0; }
+    .foot-note code { font-family: var(--ui-font-mono); background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 3px; color: var(--ui-state-select-inner); }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header class="header">
+    <div class="h-row">
+      <div>
+        <div class="h-title">Scavenger · 主机手柄专属 HUD 精修方案预览 V002</div>
+        <div class="h-sub">完整保留 PC 3/4 立绘卡片（.ui-banner-card）+ 指令面板 Live PiP 实时头像（#hud-pip-canvas）+ 多载具红刻线预警 + 强制 16:9 / 21:9 手机自适应</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="kpi" id="kpi-tag">3D净空 <b>82%</b></span>
+        <span class="kpi" id="kpi-pad">手柄未连接（支持键盘 &amp; 触控直测）</span>
+      </div>
+    </div>
+
+    <div class="h-row">
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div class="grp">
+          <button type="button" class="btn active" data-combo="A">组合A·常驻双子星(推荐)</button>
+          <button type="button" class="btn" data-combo="B">组合B·常态头像+R2展盘</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="btn active" data-lay="focal">底中·焦点+微缩立绘</button>
+          <button type="button" class="btn" data-lay="left">左侧·竖向立绘栏</button>
+          <button type="button" class="btn" data-lay="equal">底中·均等立绘卡</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="btn active" data-sz="small">5车单列</button>
+          <button type="button" class="btn" data-sz="large">18车聚合</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <div class="grp">
+          <button type="button" class="btn active" data-st="play">巡航</button>
+          <button type="button" class="btn" data-st="r2">按住R2</button>
+          <button type="button" class="btn" data-st="aim">瞄准(PiP静默)</button>
+          <button type="button" class="btn" data-st="detail">按需详情卡</button>
+          <button type="button" class="btn" data-st="sonar">声呐</button>
+          <button type="button" class="btn" data-st="deploy">增援</button>
+        </div>
+        <div class="grp">
+          <button type="button" class="btn active" data-ratio="16:9">强制 16:9</button>
+          <button type="button" class="btn" data-ratio="21:9">强制 21:9</button>
+          <button type="button" class="btn active" data-zoom="fit">整屏适应</button>
+          <button type="button" class="btn" data-zoom="pan">放大横滑</button>
+          <button type="button" class="btn" id="btn-safe">安全线</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="vp-shell" id="vp-shell">
+    <div class="vp-holder" id="vp-holder">
+      <div class="stage" id="stage"></div>
+    </div>
+  </div>
+
+  <div class="metrics" id="metrics"></div>
+
+  <div class="foot-note">
+    <span>键盘快试：按住 <code>E</code> 模拟按住 <code>R2</code> · 按住 <code>Q</code> 声呐 · <code>I</code> 详情卡 · <code>B</code> 增援 · <code>Tab</code> 切焦点立绘</span>
+    <span>插上 PS5 / Xbox 手柄可直接实测 <code>R2</code> 唤醒、<code>L1/R1</code> 切立绘焦点与 <code>Create</code> 增援抽屉</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  function vehicleArtSvg(kind, chColor, w = 50, h = 38) {
+    if (kind === 'm1a2') {
+      return `<svg viewBox="0 0 80 56" width="${w}" height="${h}" aria-hidden="true">
+        <ellipse cx="40" cy="45" rx="31" ry="6" fill="rgba(0,0,0,0.48)"/>
+        <path d="M12 36 L20 26 L60 25 L68 35 L62 43 L16 43 Z" fill="#5e6858" stroke="#9aa893" stroke-width="1.2"/>
+        <path d="M16 39 H62 L59 44 H19 Z" fill="#2a2f28" stroke="#464d43" stroke-width="1"/>
+        <circle cx="23" cy="41.5" r="2.2" fill="#778072"/><circle cx="31" cy="41.5" r="2.2" fill="#778072"/><circle cx="39" cy="41.5" r="2.2" fill="#778072"/><circle cx="47" cy="41.5" r="2.2" fill="#778072"/><circle cx="55" cy="41.5" r="2.2" fill="#778072"/>
+        <path d="M24 26 L30 16 L51 16 L56 25 Z" fill="#737f6c" stroke="#bcc8b5" stroke-width="1.2"/>
+        <path d="M51 19 L76 15 L76.5 18 L52 22 Z" fill="#8b9683" stroke="#dce4d7" stroke-width="0.9"/>
+        <rect x="33" y="12.5" width="7" height="3.5" rx="1" fill="${chColor}" opacity="0.88"/>
+      </svg>`;
+    }
+    if (kind === 'm2a3') {
+      return `<svg viewBox="0 0 80 56" width="${w}" height="${h}" aria-hidden="true">
+        <ellipse cx="40" cy="45" rx="28" ry="5.5" fill="rgba(0,0,0,0.48)"/>
+        <path d="M15 35 L21 23 L58 23 L65 34 L60 42 L18 42 Z" fill="#58645a" stroke="#95a596" stroke-width="1.2"/>
+        <path d="M29 23 L33 14 L49 14 L52 23 Z" fill="#6f7d71" stroke="#b8c6b9" stroke-width="1.1"/>
+        <path d="M49 17 L71 14 L71 16.5 L49 19.5 Z" fill="#90a092"/>
+        <rect x="26" y="13" width="6" height="5" rx="1" fill="#8c9a8d" stroke="${chColor}" stroke-width="1"/>
+        <rect x="20" y="38" width="38" height="4.5" rx="2" fill="#2a2f2a"/>
+      </svg>`;
+    }
+    if (kind === 'a10') {
+      return `<svg viewBox="0 0 80 56" width="${w}" height="${h}" aria-hidden="true">
+        <ellipse cx="40" cy="47" rx="22" ry="4" fill="rgba(0,0,0,0.34)"/>
+        <path d="M8 29 L33 24 L37 11 L43 11 L47 24 L72 29 L71 34 L46 31 L44 39 L53 42 L53 46 L40 43 L27 46 L27 42 L36 39 L34 31 L9 34 Z" fill="#6d7280" stroke="#c9cfe0" stroke-width="1.2"/>
+        <ellipse cx="34" cy="34" rx="3.4" ry="4.5" fill="#323642" stroke="${chColor}" stroke-width="1"/>
+        <ellipse cx="46" cy="34" rx="3.4" ry="4.5" fill="#323642" stroke="${chColor}" stroke-width="1"/>
+        <path d="M38.5 14 L41.5 14 L42 22 L38 22 Z" fill="#9cd3ff" opacity="0.88"/>
+        <line x1="20" y1="32" x2="20" y2="37" stroke="#f0d372" stroke-width="2.2"/>
+        <line x1="60" y1="32" x2="60" y2="37" stroke="#f0d372" stroke-width="2.2"/>
+      </svg>`;
+    }
+    if (kind === 'ah64') {
+      return `<svg viewBox="0 0 80 56" width="${w}" height="${h}" aria-hidden="true">
+        <ellipse cx="40" cy="46" rx="24" ry="4.5" fill="rgba(0,0,0,0.40)"/>
+        <ellipse cx="42" cy="14" rx="30" ry="3.2" fill="rgba(186,228,255,0.22)" stroke="${chColor}" stroke-width="1" stroke-dasharray="6 4"/>
+        <path d="M12 29 L22 25 L34 25 L41 19 L55 19 L65 27 L67 32 L54 36 L34 36 L20 32 L12 35 Z" fill="#515c64" stroke="#a6becf" stroke-width="1.2"/>
+        <path d="M44 21 L54 21 L60 27 L44 27 Z" fill="#88d4ff" opacity="0.82"/>
+        <line x1="36" y1="36" x2="54" y2="36" stroke="#d0d8e0" stroke-width="2"/>
+        <rect x="44" y="31" width="11" height="3.5" rx="1" fill="#f0d372" opacity="0.85"/>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 80 56" width="${w}" height="${h}" aria-hidden="true">
+      <ellipse cx="40" cy="45" rx="26" ry="5" fill="rgba(0,0,0,0.45)"/>
+      <rect x="16" y="19" width="32" height="20" rx="2" fill="#5d6859" stroke="#a3b39d" stroke-width="1.2"/>
+      <path d="M48 24 L61 24 L66 32 L66 39 L48 39 Z" fill="#6f7c6b" stroke="#b9c9b4" stroke-width="1.2"/>
+      <path d="M29 24 H35 V28 H39 V32 H35 V36 H29 V32 H25 V28 H29 Z" fill="${chColor}" opacity="0.9"/>
+      <rect x="18" y="39" width="44" height="4.5" rx="2" fill="#2a2f28"/>
+    </svg>`;
+  }
+
+  const ROSTER_SMALL = [
+    { id: 'm1', kind: 'm1a2', name: 'M1A2 SEP v3', short: 'M1A2', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.22)', hp: 26, ammo: 72, alert: 'danger', badge: '受击!', sub: '主战坦克 · 交火中', roe: '自由开火', roeCls: 'free', metric: '26% · 反应甲', firepower: 9, armor: 10, slots: [['强制攻地','34'],['并列机枪','840'],['烟雾掩护','2/2'],['全向警戒','就绪']] },
+    { id: 'm2', kind: 'm2a3', name: 'M2A3 布雷德利', short: 'M2A3', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.18)', hp: 88, ammo: 90, alert: '', badge: '', sub: '步战车 · 推进', roe: '自由开火', roeCls: 'free', metric: '88% · 满编', firepower: 7, armor: 6, slots: [['25mm链炮','240'],['TOW导弹','2/2'],['烟雾弹','2/2'],['紧急急停','瞬发']] },
+    { id: 'a10', kind: 'a10', name: 'A-10C 雷电 II', short: 'A-10C', ch: '#b197fc', chBg: 'rgba(177,151,252,0.24)', hp: 31, ammo: 60, alert: 'warn', badge: 'Bingo', sub: '固定翼 · 234m 盘旋', roe: '手动打击', roeCls: '', metric: '31% · 00:48', bingo: true, firepower: 10, armor: 5, slots: [['GAU-8扫射','1150'],['AGM-65','4/4'],['GBU-31','4/4'],['Hydra','14']] },
+    { id: 'ah', kind: 'ah64', name: 'AH-64D 阿帕奇', short: 'AH-64', ch: '#68c8ff', chBg: 'rgba(104,200,255,0.22)', hp: 84, ammo: 15, alert: 'warn', badge: '低弹', sub: '旋翼 · 30m 悬停', roe: '仅还击', roeCls: 'ret', metric: '84% · 缺导弹', firepower: 9, armor: 4, slots: [['地狱火','1/8'],['九头蛇','6/38'],['30mm炮','210'],['热诱弹','CD 4s']] },
+    { id: 'sup', kind: 'sup', name: 'M548A3 补给', short: '补给车', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.16)', hp: 100, ammo: 100, alert: '', badge: '', sub: '后勤保障 · 待命', roe: '停火隐蔽', roeCls: '', metric: '补给 100%', firepower: 1, armor: 3, slots: [['展开补给','就绪'],['跟随车队','姿态'],['隐蔽待命','静默'],['紧急撤离','机动']] },
+  ];
+
+  const ROSTER_LARGE = [
+    { id: 'm1', kind: 'm1a2', name: 'M1A2 重甲连', short: 'M1A2', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.22)', hp: 74, minHp: 24, ammo: 68, alert: 'danger', badge: '×4 危', sub: '4 辆聚合 · 最低 24%', roe: '自由开火', roeCls: 'free', metric: '74% (低24%)', firepower: 9, armor: 10, slots: [['齐射攻地','34'],['机枪压制','840'],['全连烟雾','2/2'],['楔形推进','阵型']] },
+    { id: 'm2', kind: 'm2a3', name: 'M2A3 机步排', short: 'M2A3', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.18)', hp: 86, minHp: 78, ammo: 82, alert: '', badge: '×6', sub: '6 辆聚合 · 推进', roe: '自由开火', roeCls: 'free', metric: '均甲 86%', firepower: 7, armor: 6, slots: [['链炮覆盖','240'],['TOW齐射','12'],['伴随防空','就绪'],['急停警戒','瞬发']] },
+    { id: 'a10', kind: 'a10', name: 'A-10C 编队', short: 'A-10C', ch: '#b197fc', chBg: 'rgba(177,151,252,0.24)', hp: 31, minHp: 28, ammo: 55, alert: 'warn', badge: '×2 油', sub: '2 架 · 1架近Bingo', roe: '手动打击', roeCls: '', metric: '31% · Bingo', bingo: true, firepower: 10, armor: 5, slots: [['GAU-8扫射','1150'],['AGM-65','8/8'],['GBU-31','8/8'],['Hydra','28']] },
+    { id: 'ah', kind: 'ah64', name: 'AH-64D 旋翼队', short: 'AH-64', ch: '#68c8ff', chBg: 'rgba(104,200,255,0.22)', hp: 82, minHp: 64, ammo: 20, alert: 'warn', badge: '×4 弹', sub: '4 架 · 导弹告急', roe: '仅还击', roeCls: 'ret', metric: '82% · 低弹', firepower: 9, armor: 4, slots: [['地狱火','3/32'],['九头蛇','18'],['30mm炮','640'],['齐抛诱饵','就绪']] },
+    { id: 'sup', kind: 'sup', name: '后勤补给组', short: '补给组', ch: '#38e5c0', chBg: 'rgba(56,229,192,0.16)', hp: 100, minHp: 100, ammo: 95, alert: '', badge: '×2', sub: '2 辆 · 伴随保障', roe: '停火隐蔽', roeCls: '', metric: '补给 95%', firepower: 1, armor: 3, slots: [['展开补给','就绪'],['跟随车队','姿态'],['隐蔽待命','静默'],['紧急撤离','机动']] },
+  ];
+
+  const S = { combo: 'A', ratio: '16:9', zoom: 'fit', lay: 'focal', sz: 'small', st: 'play', focusIdx: 2, safe: false };
+  let animPhase = 0;
+
+  function updateScale() {
+    const shell = document.getElementById('vp-shell');
+    const holder = document.getElementById('vp-holder');
+    const stage = document.getElementById('stage');
+    if (!shell || !holder || !stage) return;
+    const lw = S.ratio === '21:9' ? 1260 : 960;
+    const lh = 540;
+    const sw = Math.max(240, shell.clientWidth - 2);
+    let sc = sw / lw;
+    if (S.zoom === 'pan') {
+      sc = Math.max(sc, 0.78);
+      shell.classList.add('is-pan');
+    } else {
+      shell.classList.remove('is-pan');
+    }
+    const visH = Math.round(lh * sc);
+    const visW = Math.round(lw * sc);
+    shell.style.height = visH + 'px';
+    holder.style.width = visW + 'px';
+    holder.style.height = visH + 'px';
+    stage.style.transformOrigin = 'top left';
+    stage.style.transform = `scale(${sc.toFixed(4)})`;
+  }
+
+  function drawBg(cv) {
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#2c352a'); g.addColorStop(0.5, '#363f30'); g.addColorStop(1, '#252c23');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.translate(w * 0.5, h * 0.43); ctx.rotate(-0.17);
+    ctx.fillStyle = '#474a46'; ctx.fillRect(-w * 0.44, -24, w * 0.88, 48);
+    ctx.strokeStyle = 'rgba(235,228,200,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([16, 12]);
+    ctx.beginPath(); ctx.moveTo(-w * 0.42, 0); ctx.lineTo(w * 0.42, 0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(240,211,114,0.58)'; ctx.fillStyle = 'rgba(177,151,252,0.08)';
+    ctx.setLineDash([8, 6]); ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(w * 0.52, h * 0.42, 152, 82, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    const pts = [[0.33, 0.47, '#38e5c0', 'M1A2'], [0.40, 0.53, '#38e5c0', 'M2A3'], [0.57, 0.34, '#68c8ff', 'AH-64D'], [0.66, 0.29, '#b197fc', 'A-10C']];
+    pts.forEach(([rx, ry, c, l]) => {
+      ctx.beginPath(); ctx.ellipse(w * rx, h * ry, 18, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(13,14,19,0.38)'; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(w * rx, h * ry, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '700 12px Consolas, monospace'; ctx.fillStyle = '#f5f6f9'; ctx.fillText(l, w * rx + 13, h * ry + 4);
+    });
+    if (S.st === 'aim') {
+      ctx.save(); ctx.translate(w * 0.5, h * 0.41); ctx.rotate(-0.17);
+      ctx.fillStyle = 'rgba(255,82,102,0.18)'; ctx.strokeStyle = '#ff5266'; ctx.lineWidth = 2.2;
+      ctx.fillRect(-84, -14, 168, 28); ctx.strokeRect(-84, -14, 168, 28);
+      ctx.restore();
+    }
+  }
+
+  function drawRad(cv) {
+    if (!cv) return;
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d');
+    ctx.fillStyle = '#0e1513'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(56,229,192,0.13)';
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(w * i / 4, 0); ctx.lineTo(w * i / 4, h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, h * i / 4); ctx.lineTo(w, h * i / 4); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(240,211,114,0.8)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(w * 0.27, h * 0.30, w * 0.46, h * 0.36);
+    [[0.36, 0.48, '#ff5266'], [0.44, 0.56, '#38e5c0'], [0.58, 0.38, '#68c8ff'], [0.66, 0.34, '#b197fc']].forEach(([x, y, c]) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(w * x, h * y, 2.8, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  function drawLivePip(cv, unit, frozen) {
+    if (!cv) return;
+    const w = cv.width, h = cv.height, ctx = cv.getContext('2d');
+    const t = frozen ? 0.6 : animPhase;
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    if (unit.kind === 'a10') { sky.addColorStop(0, '#2a3346'); sky.addColorStop(0.55, '#414a56'); sky.addColorStop(1, '#262f26'); }
+    else { sky.addColorStop(0, '#273129'); sky.addColorStop(0.52, '#354032'); sky.addColorStop(1, '#1e251d'); }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    const shift = (t * 28) % 20;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    for (let y = h * 0.54; y < h; y += 11) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    for (let x = -20 + shift; x < w + 20; x += 20) { ctx.beginPath(); ctx.moveTo(w * 0.5 + (x - w * 0.5) * 0.45, h * 0.54); ctx.lineTo(x, h); ctx.stroke(); }
+    const bob = Math.sin(t * 2.2) * (unit.kind === 'a10' ? 2.5 : 1.2);
+    const tilt = unit.kind === 'a10' ? Math.sin(t * 1.4) * 0.14 : 0;
+    ctx.save(); ctx.translate(w * 0.5, h * 0.52 + bob); ctx.rotate(tilt);
+    ctx.strokeStyle = unit.ch; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(0, 14, 26, 6.5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    if (unit.kind === 'a10') {
+      ctx.fillStyle = '#757c8d'; ctx.strokeStyle = '#d3d9e8'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-32, 2); ctx.lineTo(-8, -3); ctx.lineTo(0, -14); ctx.lineTo(8, -3); ctx.lineTo(32, 2); ctx.lineTo(30, 7); ctx.lineTo(7, 4); ctx.lineTo(5, 13); ctx.lineTo(13, 16); ctx.lineTo(0, 14); ctx.lineTo(-13, 16); ctx.lineTo(-5, 13); ctx.lineTo(-7, 4); ctx.lineTo(-30, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#9dd4ff'; ctx.fillRect(-2.5, -10, 5, 7);
+    } else if (unit.kind === 'ah64') {
+      ctx.strokeStyle = 'rgba(186,228,255,0.45)'; ctx.lineWidth = 1.6; const rot = Math.cos(t * 9) * 30;
+      ctx.beginPath(); ctx.moveTo(-rot, -13); ctx.lineTo(rot, -13); ctx.stroke();
+      ctx.fillStyle = '#53606a'; ctx.strokeStyle = '#b4cede'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-24, 2); ctx.lineTo(-11, -3); ctx.lineTo(11, -7); ctx.lineTo(24, 3); ctx.lineTo(15, 10); ctx.lineTo(-13, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#8ad6ff'; ctx.fillRect(6, -5, 9, 5);
+    } else {
+      ctx.fillStyle = '#64705e'; ctx.strokeStyle = '#b9c6b2'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-24, 8); ctx.lineTo(-18, -2); ctx.lineTo(18, -2); ctx.lineTo(24, 8); ctx.lineTo(20, 14); ctx.lineTo(-20, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#798772'; ctx.fillRect(-12, -11, 22, 9); ctx.strokeRect(-12, -11, 22, 9);
+      ctx.strokeStyle = '#dce6d6'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(9, -7); ctx.lineTo(30, -10); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(240,211,114,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(5, 5, w - 10, h - 10);
+    if (frozen) { ctx.fillStyle = 'rgba(13, 14, 19, 0.42)'; ctx.fillRect(0, 0, w, h); }
+  }
+
+  function render() {
+    const list = S.sz === 'small' ? ROSTER_SMALL : ROSTER_LARGE;
+    const cur = list[S.focusIdx];
+    const isR2 = S.st === 'r2', isAim = S.st === 'aim', isSonar = S.st === 'sonar', isDep = S.st === 'deploy', isDet = S.st === 'detail';
+    const pipFrozen = isAim || isDep;
+    const stage = document.getElementById('stage');
+    stage.className = 'stage' + (S.ratio === '21:9' ? ' ratio-21x9' : '') + (S.safe ? ' show-safe' : '');
+    const lw = S.ratio === '21:9' ? 1260 : 960;
+
+    let leftRosterHtml = '', midDockHtml = '';
+    if (S.lay === 'focal') {
+      midDockHtml = `<section class="pod deck-pod"><div class="deck-head"><span><span class="gk">L1</span> <span class="gk">R1</span> 切立绘焦点 · <span class="gk">L1+R1</span> 滤频道</span><span class="mono" style="color:#ffd970">1低血 · 1Bingo · 1低弹</span></div><div class="deck-strip">${list.map((u, idx) => {
+        if (idx === S.focusIdx) {
+          return `<div class="b-focal" style="--ch:${u.ch};--ch-bg:${u.chBg}" data-pick="${idx}"><div class="bf-art">${u.badge ? `<span class="b-tag left ${u.alert === 'danger' ? 'danger' : (u.alert === 'warn' ? 'warn' : 'cnt')}">${u.badge}</span>` : ''}${vehicleArtSvg(u.kind, u.ch, 54, 42)}</div><div class="bf-info"><div style="display:flex;justify-content:space-between;align-items:center;gap:4px"><b style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.name}</b><span class="roe-pill ${u.roeCls}">${u.roe}</span></div><div style="font-size:9.5px;color:#b6bac5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${u.sub}</div><div><div style="display:flex;justify-content:space-between;font-size:9px;margin-bottom:2px"><span style="color:#838896">${u.bingo ? '战术燃油' : '装甲耐久'}</span><span class="mono" style="color:#f5f6f9">${u.metric}</span></div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div>${u.bingo ? '<div class="bar-tick" style="left:28%"></div>' : ''}${u.minHp && u.minHp < 40 ? `<div class="bar-tick" style="left:${u.minHp}%"></div>` : ''}</div><div class="bar-ammo" style="margin-top:3px"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div></div>`;
+        }
+        const tCls = u.alert === 'danger' ? 'danger' : (u.alert === 'warn' ? 'warn' : 'cnt');
+        return `<div class="b-chip ${u.alert ? 'alert-' + u.alert : ''}" style="--ch:${u.ch};--ch-bg:${u.chBg}" data-pick="${idx}">${u.badge ? `<span class="b-tag ${tCls}">${u.badge}</span>` : ''}<div class="b-art">${vehicleArtSvg(u.kind, u.ch, 48, 36)}</div><div class="b-foot"><div class="b-name">${u.short}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div>${u.minHp && u.minHp < 40 ? `<div class="bar-tick" style="left:${u.minHp}%"></div>` : ''}</div><div class="bar-ammo"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div>`;
+      }).join('')}</div></section>`;
+    } else if (S.lay === 'left') {
+      leftRosterHtml = isDep ? '' : `<aside class="pod left-roster"><div style="display:flex;justify-content:space-between;font-size:10px;color:#838896;padding:0 2px"><span>全军立绘态势</span><span class="mono" style="color:#f6de86">L1/R1</span></div>${list.map((u, idx) => `<div class="lr-item ${idx === S.focusIdx ? 'active' : ''} ${u.alert ? 'alert-' + u.alert : ''}" style="--ch:${u.ch}" data-pick="${idx}">${vehicleArtSvg(u.kind, u.ch, 34, 26)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2.5px"><div style="display:flex;justify-content:space-between;font-size:10px"><b>${u.short}</b><span class="mono" style="font-size:9px;color:${u.alert === 'danger' ? '#ff8c9a' : (u.alert === 'warn' ? '#ffd970' : '#b6bac5')}">${u.badge || u.hp + '%'}</span></div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div></div><div class="bar-ammo"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div>`).join('')}</aside>`;
+      midDockHtml = `<section class="pod" style="flex:1;max-width:350px;padding:7px 9px;display:flex;align-items:center;gap:8px"><span class="gk">L1</span>${vehicleArtSvg(cur.kind, cur.ch, 54, 42)}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">${cur.name}</b><span class="roe-pill ${cur.roeCls}">${cur.roe}</span></div><div style="font-size:9.5px;color:#b6bac5">${cur.sub}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${cur.hp}%;background:${cur.ch}"></div></div></div><span class="gk">R1</span></section>`;
+    } else {
+      midDockHtml = `<section class="pod deck-pod"><div class="deck-head"><span><span class="gk">L1</span> <span class="gk">R1</span> 焦点：<b style="color:#f6de86">${cur.name}</b>（${cur.roe}）</span><span class="mono" style="color:#f5f6f9">${cur.metric}</span></div><div class="eq-grid">${list.map((u, idx) => {
+        const tCls = u.alert === 'danger' ? 'danger' : (u.alert === 'warn' ? 'warn' : 'cnt');
+        return `<div class="eq-card ${idx === S.focusIdx ? 'active' : ''} ${u.alert ? 'alert-' + u.alert : ''}" style="--ch:${u.ch};--ch-bg:${u.chBg}" data-pick="${idx}">${u.badge ? `<span class="b-tag ${tCls}">${u.badge}</span>` : ''}<div class="b-art">${vehicleArtSvg(u.kind, u.ch, 48, 34)}</div><div class="b-foot"><div class="b-name">${u.short}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${u.hp}%;background:${u.alert === 'danger' ? '#ff5266' : u.ch}"></div></div><div class="bar-ammo"><div class="bar-ammo-fill" style="width:${u.ammo}%"></div></div></div></div>`;
+      }).join('')}</div></section>`;
+    }
+
+    const detailHtml = isDet ? `<aside class="pod detail-float"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:8.5px;color:#838896;letter-spacing:0.06em">SHARED VEHICLE DETAIL // 替代鼠标悬停浮卡</div><b style="font-size:12.5px;color:#f6de86">${cur.name}</b> <span style="font-size:10px;color:#b6bac5">${cur.sub}</span></div><span class="gk c cir">○</span></div><div style="display:flex;justify-content:space-between;align-items:center;font-size:10px"><span>综合火力评定 (${cur.firepower}/10)</span><div class="pips-row">${Array.from({length: 10}, (_, i) => `<span class="pip-blk ${i < cur.firepower ? 'on' : ''}"></span>`).join('')}</div></div><div style="display:flex;justify-content:space-between;align-items:center;font-size:10px"><span>生存防护评定 (${cur.armor}/10)</span><div class="pips-row">${Array.from({length: 10}, (_, i) => `<span class="pip-blk ${i < cur.armor ? 'on' : ''}"></span>`).join('')}</div></div><div style="font-size:9.5px;color:#b6bac5;border-top:1px solid rgba(255,255,255,0.10);padding-top:4px">武器：${cur.slots.map(s => `${s[0]}(${s[1]})`).join(' · ')}</div></aside>` : '';
+    const pipWindowHtml = `<div class="pip-box"><canvas class="pip-cv" id="pip-cv" width="112" height="98"></canvas><span class="pip-live-badge ${pipFrozen ? 'is-static' : ''}"><i></i>${pipFrozen ? '0FPS' : 'LIVE'}</span><span class="pip-cam-lbl mono">斜前 3/4</span></div>`;
+    const diamondGridHtml = `<div class="dia-grid"><div class="ds n ${isR2 ? 'hot' : ''}"><div style="display:flex;justify-content:space-between"><span class="gk c tri">△</span><span class="mono" style="font-size:8.5px;color:#b6bac5">${cur.slots[0][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[0][0]}</span></div><div class="ds w"><div style="display:flex;justify-content:space-between"><span class="gk c sqr">□</span><span class="mono" style="font-size:8.5px;color:#b6bac5">${cur.slots[2][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[2][0]}</span></div><div class="ds-hub"><b style="color:${cur.ch}">攻击</b><span>4 槽</span></div><div class="ds e"><div style="display:flex;justify-content:space-between"><span class="gk c cir">○</span><span class="mono" style="font-size:8.5px;color:#b6bac5">${cur.slots[1][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[1][0]}</span></div><div class="ds s"><div style="display:flex;justify-content:space-between"><span class="gk c crs">×</span><span class="mono" style="font-size:8.5px;color:#b6bac5">${cur.slots[3][1]}</span></div><span style="font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.slots[3][0]}</span></div></div>`;
+
+    const rightPodHtml = S.combo === 'A'
+      ? `<div class="br-col">${detailHtml}<section class="pod twin-pod ${isR2 ? 'is-r2' : ''}"><div class="pip-col">${pipWindowHtml}<div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.short}</b><span class="mono" style="color:${cur.ch}">${cur.hp}%</span></div><div class="bar-hp"><div class="bar-hp-fill" style="width:${cur.hp}%;background:${cur.alert === 'danger' ? '#ff5266' : cur.ch}"></div>${cur.bingo ? '<div class="bar-tick" style="left:28%"></div>' : ''}</div></div><div class="dia-col ${isR2 ? '' : 'is-dim'}"><div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px"><span><span class="gk t">R2</span> <b style="color:${isR2 ? '#f6de86' : '#b6bac5'}">${isR2 ? '武器激活' : '按住激活'}</b></span><span><span class="gk">◀▶</span> <b style="color:#f6de86">攻</b>/机</span></div>${diamondGridHtml}</div></section></div>`
+      : `<div class="br-col">${detailHtml}${isR2 ? `<section class="pod r2-pop-diamond"><div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px"><span><span class="gk t">R2</span> <b style="color:#f6de86">物理菱盘 · 瞬显激活</b></span><span><span class="gk">◀▶</span> <b style="color:#f6de86">攻</b>/机</span></div>${diamondGridHtml}</section>` : ''}<section class="pod compact-pip-pod"><div style="display:flex;gap:7px;align-items:center">${pipWindowHtml}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><b style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${cur.short}</b><span class="roe-pill ${cur.roeCls}" style="align-self:flex-start">${cur.roe}</span><div class="mono" style="font-size:9px;color:#b6bac5">${cur.metric}</div><div class="bar-hp"><div class="bar-hp-fill" style="width:${cur.hp}%;background:${cur.ch}"></div></div></div></div><div class="wep-mini-strip"><div class="wep-pill"><span style="color:#5ce6b8;font-weight:700">△</span><span class="mono">${cur.slots[0][1]}</span></div><div class="wep-pill"><span style="color:#c7a8ff;font-weight:700">□</span><span class="mono">${cur.slots[2][1]}</span></div><div class="wep-pill"><span style="color:#ff7c8a;font-weight:700">○</span><span class="mono">${cur.slots[1][1]}</span></div><div class="wep-pill"><span style="color:#7ccdff;font-weight:700">×</span><span class="mono">${cur.slots[3][1]}</span></div></div></section></div>`;
+
+    const topMid = isAim ? `<div class="chip aim"><b>AIM</b> ${cur.name} 瞄准打击 · Live PiP 已自动冻结 0FPS 保帧率</div>`
+      : isR2 ? `<div class="chip r2"><span class="gk t">R2</span> <b>武器菱盘激活</b> · 物理 △○□× 直触</div>`
+      : `<div class="chip"><span style="width:7px;height:7px;border-radius:99px;background:#3cd69f"></span><b>实战中</b> · <span class="gk">▲▼</span> 近 / <b style="color:#f6de86">中460m</b> / 全9K</div>`;
+
+    const centerHtml = isDep ? '' : `<div class="center-ret">${isSonar ? '<div class="sonar"><span class="sonar-lbl">声呐圈选 · 命中 3 单位</span></div>' : ''}<div class="ret-ring ${isAim ? 'aim' : ''}"></div><div class="ret-tag"><span style="width:7px;height:7px;border-radius:99px;background:${isAim ? '#ff5266' : cur.ch}"></span><span>${isAim ? 'R2 66% · 突破 DualSense 阻力墙发射' : `磁吸：<b>${cur.name}</b> · 248m`}</span></div></div>`;
+    const depHtml = isDep ? `<div class="drawer"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px;color:#f0d372">战区增援部署 <span class="mono" style="color:#f5f6f9">${S.sz === 'small' ? '5/50' : '18/50'}</span></b><span class="gk c cir">○</span></div><div style="display:flex;gap:4px;align-items:center;font-size:10px"><span class="gk">L1</span><span style="flex:1;text-align:center;padding:2px;border-radius:4px;background:rgba(240,211,114,0.18);color:#f6de86;font-weight:700">重甲</span><span style="flex:1;text-align:center;color:#838896">步战</span><span style="flex:1;text-align:center;color:#838896">旋翼</span><span style="flex:1;text-align:center;color:#838896">固定翼</span><span class="gk">R1</span></div><div class="d-item foc">${vehicleArtSvg('m1a2','#38e5c0',42,30)}<div style="flex:1"><b>M1A2 SEP v3</b><div style="font-size:9.5px;color:#838896">120mm 主炮</div></div><span style="color:#f6de86;font-size:10px">焦环</span></div><div class="d-item">${vehicleArtSvg('ah64','#68c8ff',42,30)}<div style="flex:1"><b>AH-64D 阿帕奇</b><div style="font-size:9.5px;color:#838896">30m 武装旋翼</div></div><span style="color:#838896;font-size:10px">就绪</span></div><div class="d-item">${vehicleArtSvg('a10','#b197fc',42,30)}<div style="flex:1"><b>A-10C 雷电 II</b><div style="font-size:9.5px;color:#838896">234m 对地攻击</div></div><span style="color:#838896;font-size:10px">就绪</span></div><div style="margin-top:auto;font-size:10px;color:#b6bac5;display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,0.12);padding-top:6px"><span><span class="gk c crs">×</span> 准星即时部署</span><span><span class="gk c sqr">□</span> 地图落点</span></div></div>` : '';
+    const ctxHtml = isR2 ? `<div class="ctx-bar"><span class="ctx-tag">R2 · 武器菱盘</span><div class="ctx-list"><span class="ctx-i"><span class="gk c tri">△</span><span class="gk c cir">○</span><span class="gk c sqr">□</span><span class="gk c crs">×</span> <b>直触物理槽</b></span><span class="ctx-i"><span class="gk">◀▶</span> <b>攻/机翻页</b></span><span class="ctx-i"><span class="gk">L1</span><span class="gk">R1</span> <b>辅助技/ROE</b></span><span class="ctx-i">松开 <span class="gk t">R2</span> 退出</span></div></div>`
+      : isAim ? `<div class="ctx-bar"><span class="ctx-tag aim">AIM · 打击瞄准</span><div class="ctx-list"><span class="ctx-i"><span class="gk">LS</span> <b>移落点/陀螺仪</b></span><span class="ctx-i"><span class="gk t">R2</span> <b>半压检距 · 深压发射</b></span><span class="ctx-i"><span class="gk c tri">△</span> <b>航弹齐投</b></span><span class="ctx-i"><span class="gk c cir">○</span> <b>退出</b></span></div></div>`
+      : isDet ? `<div class="ctx-bar"><span class="ctx-tag">DETAIL · 共享参数卡</span><div class="ctx-list"><span class="ctx-i">复用 PC 10 格火力评定</span><span class="ctx-i"><span class="gk">L1</span><span class="gk">R1</span> <b>切单位看参数</b></span><span class="ctx-i"><span class="gk c cir">○</span> <b>收起详情</b></span></div></div>`
+      : isDep ? `<div class="ctx-bar"><span class="ctx-tag dep">DEPLOY · 主机增援</span><div class="ctx-list"><span class="ctx-i"><span class="gk">L1</span><span class="gk">R1</span> <b>切 5 兵种</b></span><span class="ctx-i"><span class="gk c crs">×</span> <b>即时部署</b></span><span class="ctx-i"><span class="gk c sqr">□</span> <b>地图落点</b></span><span class="ctx-i"><span class="gk c cir">○</span> <b>收起</b></span></div></div>`
+      : `<div class="ctx-bar"><span class="ctx-tag">V002 · ${S.combo === 'A' ? '双子星' : '按需展盘'}</span><div class="ctx-list"><span class="ctx-i"><span class="gk">L1</span><span class="gk">R1</span> <b>切立绘焦点</b></span><span class="ctx-i"><span class="gk c crs">×</span> <b>选/声呐</b></span><span class="ctx-i"><span class="gk c sqr">□</span> <b>移/朝向</b></span><span class="ctx-i"><span class="gk t">R2</span> <b>武器菱盘</b></span><span class="ctx-i"><span class="gk">L1+R1</span> <b>频道/轮盘</b></span></div></div>`;
+
+    stage.innerHTML = `<canvas class="bg-cv" id="bg-cv" width="${lw}" height="540"></canvas><div class="horplus-guide"><span>21:9 Hor+ 外扩视野 · 中央 16:9 基准区</span></div><div class="safe-guide"></div>${centerHtml}${leftRosterHtml}${depHtml}<div class="hud"><div class="top-row"><div class="chip"><b class="mono" style="color:#f0d372">680p ${S.ratio}</b> · 编制 <b class="mono">${S.sz === 'small' ? '5/50' : '18/50'}</b> | <span class="gk">Create</span> 增援</div>${topMid}<div class="chip"><b class="mono" style="color:#3cd69f">60 FPS</b> | <span class="gk">Opt</span> 菜单</div></div><div class="bot-wrap"><div class="bot-row"><div class="pod radar-box"><div class="radar-scr"><canvas id="rad-cv" width="106" height="106"></canvas><span class="mono" style="position:absolute;top:3px;left:4px;font-size:8.5px;background:rgba(13,14,19,0.84);padding:0 4px;border-radius:3px">9KM</span><span class="mono" style="position:absolute;top:3px;right:4px;font-size:8.5px;color:#f0d372">N▲</span></div><div class="cg-row"><span class="cg on">1</span><span class="cg">2</span><span class="cg">3</span><span class="cg">4</span><span class="cg">5</span></div></div>${midDockHtml}${rightPodHtml}</div>${ctxHtml}</div></div>`;
+
+    drawBg(document.getElementById('bg-cv'));
+    drawRad(document.getElementById('rad-cv'));
+    drawLivePip(document.getElementById('pip-cv'), cur, pipFrozen);
+    updateScale();
+
+    const clearPct = S.combo === 'A' ? (S.lay === 'left' ? '78%' : '82%') : (isR2 ? '80%' : '86%');
+    document.getElementById('kpi-tag').innerHTML = `3D净空 <b>${clearPct}</b> · 立绘+Live PiP 全保留`;
+
+    const met = [
+      ['3/4 立绘卡片（零丢失）', '100% 复用 .ui-banner-card', '保留 /portraits/&lt;slug&gt;.webp 与通道渐变背板，焦点卡展开看 ROE/燃油/Bingo，两侧微缩芯片保留立绘与异常红黄框'],
+      ['Live PiP 实时头像（零丢失）', S.combo === 'A' ? '组合 A：头像左置 + 菱盘右置齐平' : '组合 B：常态头像 + 按住 R2 展菱盘', '复用单一 #hud-pip-canvas，不增额外 WebGL 上下文；进入瞄准或增援抽屉自动 0FPS 冻结省电'],
+      ['强制双画幅与手机调试', `${S.ratio} (${S.ratio === '21:9' ? '1588×680 Hor+' : '1208×680'})`, '竖屏手机自动按真实比例缩放零重叠；切「放大横滑」可拖动细看每颗键标与红刻线']
+    ];
+    document.getElementById('metrics').innerHTML = met.map(([l, v, s]) => `<div class="m-card"><div class="m-lbl">${l}</div><div class="m-val">${v}</div><div class="m-sub">${s}</div></div>`).join('');
+
+    document.querySelectorAll('[data-combo]').forEach(b => b.classList.toggle('active', b.dataset.combo === S.combo));
+    document.querySelectorAll('[data-ratio]').forEach(b => b.classList.toggle('active', b.dataset.ratio === S.ratio));
+    document.querySelectorAll('[data-zoom]').forEach(b => b.classList.toggle('active', b.dataset.zoom === S.zoom));
+    document.querySelectorAll('[data-lay]').forEach(b => b.classList.toggle('active', b.dataset.lay === S.lay));
+    document.querySelectorAll('[data-sz]').forEach(b => b.classList.toggle('active', b.dataset.sz === S.sz));
+    document.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('active', b.dataset.st === S.st));
+    document.getElementById('btn-safe').classList.toggle('active', S.safe);
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-combo],[data-ratio],[data-zoom],[data-lay],[data-sz],[data-st],[data-pick],#btn-safe');
+    if (!b) return;
+    if (b.dataset.combo) S.combo = b.dataset.combo;
+    else if (b.dataset.ratio) S.ratio = b.dataset.ratio;
+    else if (b.dataset.zoom) S.zoom = b.dataset.zoom;
+    else if (b.dataset.lay) S.lay = b.dataset.lay;
+    else if (b.dataset.sz) S.sz = b.dataset.sz;
+    else if (b.dataset.st) S.st = b.dataset.st;
+    else if (b.dataset.pick !== undefined) S.focusIdx = Number(b.dataset.pick);
+    else if (b.id === 'btn-safe') S.safe = !S.safe;
+    render();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.key === 'e' || e.key === 'E') { S.st = 'r2'; render(); }
+    else if (e.key === 'q' || e.key === 'Q') { S.st = 'sonar'; render(); }
+    else if (e.key === 'i' || e.key === 'I') { S.st = S.st === 'detail' ? 'play' : 'detail'; render(); }
+    else if (e.key === 'b' || e.key === 'B') { S.st = S.st === 'deploy' ? 'play' : 'deploy'; render(); }
+    else if (e.key === 'Tab') { e.preventDefault(); S.focusIdx = (S.focusIdx + 1) % 5; render(); }
+  });
+  window.addEventListener('keyup', (e) => {
+    if ((e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') && (S.st === 'r2' || S.st === 'sonar')) {
+      S.st = 'play'; render();
+    }
+  });
+
+  let prevL1 = false, prevR1 = false, prevCrt = false, prevR2 = false;
+  function tick() {
+    animPhase += 0.025;
+    const list = S.sz === 'small' ? ROSTER_SMALL : ROSTER_LARGE;
+    drawLivePip(document.getElementById('pip-cv'), list[S.focusIdx], S.st === 'aim' || S.st === 'deploy');
+    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+    if (pads[0]) {
+      const p = pads[0];
+      const kpi = document.getElementById('kpi-pad');
+      kpi.classList.add('pad-live');
+      kpi.textContent = `已连接：${p.id.slice(0, 24)}`;
+      const r2 = (p.buttons[7]?.value || 0) > 0.35;
+      const l1 = Boolean(p.buttons[4]?.pressed), r1 = Boolean(p.buttons[5]?.pressed), crt = Boolean(p.buttons[8]?.pressed);
+      let dirty = false;
+      if (r2 !== prevR2) { prevR2 = r2; S.st = r2 ? 'r2' : 'play'; dirty = true; }
+      if (l1 && !prevL1 && !r1) { S.focusIdx = (S.focusIdx + 4) % 5; dirty = true; }
+      if (r1 && !prevR1 && !l1) { S.focusIdx = (S.focusIdx + 1) % 5; dirty = true; }
+      if (crt && !prevCrt) { S.st = S.st === 'deploy' ? 'play' : 'deploy'; dirty = true; }
+      prevL1 = l1; prevR1 = r1; prevCrt = crt;
+      if (dirty) render();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => updateScale()).observe(document.getElementById('vp-shell'));
+  window.addEventListener('resize', updateScale);
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 主机手柄专属 HUD 方案对比预览 V001</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* Code SSOT V2.2 同源设计令牌（离线自包含） */
+      --slate-950: #0a0b10;
+      --slate-900: #0d0e13;
+      --slate-850: #13141c;
+      --slate-800: #1b1c24;
+      --slate-750: #232530;
+      --slate-700: #2e303e;
+      --slate-600: #46495c;
+      --slate-400: #838896;
+      --slate-200: #b6bac5;
+      --slate-50: #f5f6f9;
+
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.92);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-bg-hover: rgba(255, 255, 255, 0.085);
+
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.54);
+      --ui-stroke-halo: rgba(9, 10, 15, 0.96);
+
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+
+      --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      --ui-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      --ui-shadow-pod: 0 12px 30px rgba(4, 5, 10, 0.56), 0 4px 10px rgba(0, 0, 0, 0.34);
+
+      /* Tier 3 七维零撞色语义通道 */
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-ground-inner: #9bf5e0;
+      --ui-ch-ground-fill: rgba(56, 229, 192, 0.15);
+
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-heli-inner: #bae4ff;
+      --ui-ch-heli-fill: rgba(104, 200, 255, 0.15);
+
+      --ui-ch-plane: #b197fc;
+      --ui-ch-plane-inner: #dcd0ff;
+      --ui-ch-plane-fill: rgba(177, 151, 252, 0.15);
+
+      --ui-state-select: #f0d372;
+      --ui-state-select-inner: #f6de86;
+      --ui-state-select-fill: rgba(240, 211, 114, 0.16);
+
+      --ui-state-warn: #ffb800;
+      --ui-state-warn-fill: rgba(255, 184, 0, 0.16);
+
+      --ui-state-danger: #ff5266;
+      --ui-state-danger-fill: rgba(255, 82, 102, 0.18);
+
+      --ui-state-safe: #3cd69f;
+      --ui-state-safe-fill: rgba(60, 214, 159, 0.15);
+
+      --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+      --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090a0f;
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+    }
+
+    .ui-mono { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+    .ui-display { font-family: var(--ui-font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ======================== 顶部评审控制带（零模糊不透底） ======================== */
+    .ctrl-header {
+      flex: 0 0 auto;
+      background: var(--ui-bg-pod-elevated);
+      border-bottom: 1px solid var(--ui-line-base);
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 50;
+    }
+
+    .ctrl-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: rgba(240, 211, 114, 0.12);
+      border: 1px solid var(--ui-line-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ui-state-select);
+    }
+
+    .brand-title h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ui-text-muted);
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(11, 12, 18, 0.72);
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: 6px;
+      padding: 3px;
+    }
+
+    .ctrl-lbl {
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+      padding: 0 6px 0 5px;
+      white-space: nowrap;
+    }
+
+    .c-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      height: 25px;
+      padding: 0 9px;
+      border-radius: var(--ui-r-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 120ms, border-color 120ms, color 120ms;
+    }
+
+    .c-btn:hover {
+      background: var(--ui-bg-hover);
+      color: var(--ui-text-primary);
+    }
+
+    .c-btn.active {
+      background: var(--ui-state-select-fill);
+      border-color: var(--ui-line-accent);
+      color: var(--ui-state-select-inner);
+    }
+
+    .c-btn.is-ground.active { background: var(--ui-ch-ground-fill); border-color: rgba(56, 229, 192, 0.6); color: var(--ui-ch-ground-inner); }
+    .c-btn.is-heli.active { background: var(--ui-ch-heli-fill); border-color: rgba(104, 200, 255, 0.6); color: var(--ui-ch-heli-inner); }
+    .c-btn.is-plane.active { background: var(--ui-ch-plane-fill); border-color: rgba(177, 151, 252, 0.6); color: var(--ui-ch-plane-inner); }
+    .c-btn.is-danger.active { background: var(--ui-state-danger-fill); border-color: rgba(255, 82, 102, 0.6); color: #ff8c9a; }
+
+    .kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: var(--ui-r-pill);
+      border: 1px solid var(--ui-line-base);
+      background: var(--ui-bg-slot);
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+    }
+    .kpi-pill b { color: var(--ui-state-safe); font-weight: 700; }
+    .kpi-pill.is-pad-live { border-color: rgba(56, 229, 192, 0.55); color: var(--ui-ch-ground-inner); }
+
+    /* ======================== 舞台视口容器 ======================== */
+    .stage-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      overflow: auto;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(28, 32, 46, 0.45) 0%, rgba(9, 10, 15, 0.98) 76%);
+      gap: 14px;
+    }
+
+    .viewport-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 100%;
+    }
+
+    .viewport-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--ui-text-secondary);
+      padding: 0 2px;
+    }
+
+    .viewport-head strong { color: var(--ui-state-select); font-weight: 700; }
+
+    .game-stage {
+      position: relative;
+      width: 1208px;
+      height: 680px;
+      max-width: 100%;
+      background: #1a1d19;
+      border-radius: 8px;
+      border: 1px solid var(--ui-line-strong);
+      overflow: hidden;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.68);
+      flex-shrink: 0;
+    }
+
+    .game-stage.aspect-21x9 { width: 1588px; height: 680px; }
+    .stage-wrap.is-compare .game-stage { width: 760px; height: 428px; }
+
+    /* 680p 复古微缩 Stylized 底层画布（严格独立滤镜） */
+    .bg-battlefield {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      filter: contrast(1.08) saturate(1.10) sepia(0.06);
+      z-index: 1;
+    }
+
+    /* 24px 双画幅安全区辅助线 */
+    .safe-zone-guide {
+      position: absolute;
+      inset: 24px;
+      border: 1px dashed rgba(240, 211, 114, 0.48);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 45;
+      display: none;
+    }
+    .game-stage.show-safe-zone .safe-zone-guide { display: block; }
+    .safe-zone-guide::after {
+      content: "24px 安全边距 · 中央 60% 严禁常驻实心舱";
+      position: absolute;
+      top: 4px;
+      right: 8px;
+      font-size: 10px;
+      font-family: var(--ui-font-mono);
+      color: var(--ui-state-select);
+      background: rgba(13, 14, 19, 0.85);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    /* 高清矢量标绘层（无滤镜，Z-100） */
+    .world-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* HUD 根层（无滤镜，Z-200） */
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px 12px;
+    }
+    .stage-wrap.is-compare .hud-layer { padding: 10px 12px 8px; }
+
+    .pod {
+      background: var(--ui-bg-pod);
+      border: 1px solid var(--ui-line-base);
+      border-radius: var(--ui-r-surface);
+      box-shadow: var(--ui-shadow-pod), var(--ui-rim-top);
+      pointer-events: auto;
+    }
+
+    /* ======================== 键标原语 ======================== */
+    .gp-k {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 19px;
+      height: 19px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: rgba(24, 26, 36, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      vertical-align: middle;
+      flex-shrink: 0;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    }
+    .gp-k.is-circle {
+      width: 19px;
+      padding: 0;
+      border-radius: 9999px;
+    }
+    .gp-k.is-gold {
+      background: rgba(240, 211, 114, 0.20);
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select-inner);
+    }
+    .gp-k.is-trigger {
+      border-radius: 6px 6px 3px 3px;
+      background: rgba(255, 184, 0, 0.16);
+      border-color: rgba(255, 184, 0, 0.64);
+      color: #ffd970;
+    }
+    .gp-k.is-tri { color: #5ce6b8; border-color: rgba(92, 230, 184, 0.65); }
+    .gp-k.is-cir { color: #ff7c8a; border-color: rgba(255, 124, 138, 0.65); }
+    .gp-k.is-sqr { color: #c7a8ff; border-color: rgba(199, 168, 255, 0.65); }
+    .gp-k.is-crs { color: #7ccdff; border-color: rgba(124, 205, 255, 0.65); }
+
+    /* ======================== 中心准星与磁吸标签 ======================== */
+    .reticle-wrap {
+      position: absolute;
+      left: 50%;
+      top: 47%;
+      transform: translate(-50%, -50%);
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    .reticle-ring {
+      width: 42px;
+      height: 42px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(240, 211, 114, 0.88);
+      box-shadow: 0 0 0 2px rgba(9, 10, 15, 0.72);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .reticle-ring::before,
+    .reticle-ring::after {
+      content: "";
+      position: absolute;
+      background: var(--ui-state-select);
+    }
+    .reticle-ring::before { width: 10px; height: 1.5px; }
+    .reticle-ring::after { width: 1.5px; height: 10px; }
+
+    .reticle-ring.is-aim {
+      width: 58px;
+      height: 58px;
+      border-color: var(--ui-state-danger);
+      border-style: dashed;
+    }
+    .reticle-ring.is-aim::before,
+    .reticle-ring.is-aim::after { background: var(--ui-state-danger); }
+
+    .reticle-tag {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 7px);
+      transform: translateX(-50%);
+      background: rgba(13, 14, 19, 0.90);
+      border: 1px solid var(--ui-line-base);
+      border-radius: 5px;
+      padding: 2px 8px;
+      font-size: 10.5px;
+      white-space: nowrap;
+      color: var(--ui-text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .sonar-circle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 210px;
+      height: 210px;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      border: 2px solid var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.11);
+      box-shadow: inset 0 0 0 1px rgba(240, 211, 114, 0.35), 0 0 24px rgba(240, 211, 114, 0.22);
+    }
+
+    .sonar-count {
+      position: absolute;
+      left: 50%;
+      top: -28px;
+      transform: translateX(-50%);
+      background: rgba(19, 20, 28, 0.94);
+      border: 1px solid var(--ui-state-select);
+      color: var(--ui-state-select-inner);
+      padding: 2px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .aim-bar-box {
+      position: absolute;
+      left: 50%;
+      top: calc(100% + 10px);
+      transform: translateX(-50%);
+      background: rgba(19, 20, 28, 0.94);
+      border: 1px solid rgba(255, 82, 102, 0.6);
+      border-radius: 6px;
+      padding: 5px 10px;
+      min-width: 196px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .aim-bar-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10.5px;
+      color: var(--ui-text-primary);
+      gap: 10px;
+    }
+    .aim-r2-track {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 9999px;
+      position: relative;
+      overflow: hidden;
+    }
+    .aim-r2-fill {
+      height: 100%;
+      width: 66%;
+      background: linear-gradient(90deg, var(--ui-state-warn) 0%, var(--ui-state-danger) 100%);
+    }
+    .aim-r2-wall {
+      position: absolute;
+      left: 68%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+    }
+
+    /* ======================== 顶栏（极简主机 vs 现状 PC） ======================== */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .console-top-left,
+    .console-top-center,
+    .console-top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-chip {
+      background: var(--ui-bg-pod);
+      border: 1px solid var(--ui-line-base);
+      border-radius: 8px;
+      padding: 5px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      box-shadow: var(--ui-rim-top);
+      pointer-events: auto;
+    }
+
+    .top-chip.is-aim-banner {
+      border-color: rgba(255, 82, 102, 0.72);
+      background: rgba(42, 16, 22, 0.94);
+      color: #ffd5da;
+    }
+
+    .top-chip.is-r2-banner {
+      border-color: var(--ui-line-accent);
+      background: rgba(38, 32, 18, 0.95);
+      color: var(--ui-state-select-inner);
+    }
+
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--ui-state-safe);
+      box-shadow: 0 0 8px rgba(60, 214, 159, 0.75);
+    }
+
+    .zoom-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .zoom-dot {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+      border: 1px solid transparent;
+    }
+    .zoom-dot.active {
+      background: var(--ui-state-select-fill);
+      border-color: var(--ui-line-accent);
+      color: var(--ui-state-select-inner);
+      font-weight: 700;
+    }
+
+    /* ======================== PC 现状噪音复现元素 ======================== */
+    .pc-noise-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      height: 16px;
+      border-radius: 3px;
+      background: rgba(255, 82, 102, 0.20);
+      border: 1px solid rgba(255, 82, 102, 0.65);
+      color: #ff98a4;
+      font-size: 9.5px;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+
+    .pc-rail {
+      position: absolute;
+      left: 18px;
+      top: 76px;
+      width: 96px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 22;
+    }
+    .pc-rail-item {
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: 5px;
+      padding: 5px 6px;
+      font-size: 10px;
+      color: var(--ui-text-secondary);
+      display: flex;
+      justify-content: space-between;
+    }
+    .pc-toast {
+      align-self: center;
+      background: var(--ui-bg-pod);
+      border: 1px solid rgba(255, 82, 102, 0.45);
+      border-radius: 9999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+      margin-top: 6px;
+    }
+
+    /* ======================== 底部主机 HUD 三角骨架 ======================== */
+    .hud-bottom-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-bottom-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* 左下：无微按钮纯净战术雷达 + D-pad 编组条 */
+    .console-radar {
+      width: 176px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .stage-wrap.is-compare .console-radar { width: 132px; padding: 5px; }
+
+    .radar-screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #101614;
+      border: 1px solid var(--ui-line-base);
+    }
+    .radar-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .radar-corner-tl {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      font-size: 9.5px;
+      font-family: var(--ui-font-mono);
+      background: rgba(13, 14, 19, 0.84);
+      padding: 1px 5px;
+      border-radius: 3px;
+      color: var(--ui-text-secondary);
+    }
+    .radar-corner-tr {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 9.5px;
+      font-family: var(--ui-font-mono);
+      color: var(--ui-state-select);
+      background: rgba(13, 14, 19, 0.84);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .radar-corner-bl {
+      position: absolute;
+      bottom: 4px;
+      left: 5px;
+      font-size: 9px;
+      font-family: var(--ui-font-mono);
+      color: var(--ui-text-muted);
+      background: rgba(13, 14, 19, 0.82);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .cg-strip {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .cg-slot {
+      flex: 1;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-family: var(--ui-font-mono);
+      color: var(--ui-text-muted);
+    }
+    .cg-slot.has-unit { color: var(--ui-text-primary); border-color: var(--ui-line-base); }
+    .cg-slot.active {
+      background: var(--ui-state-select-fill);
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select-inner);
+      font-weight: 700;
+    }
+
+    /* 底中：单焦点轮播胶囊（L1/R1 切兵牌 + 精简遥测 + ROE/燃油） */
+    .focus-capsule {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      min-width: 396px;
+      max-width: 470px;
+      position: relative;
+    }
+    .stage-wrap.is-compare .focus-capsule { min-width: 270px; padding: 5px 7px; gap: 6px; }
+
+    .focus-wing-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 5px;
+      border-radius: 5px;
+      background: rgba(35, 37, 48, 0.65);
+      border: 1px solid var(--ui-line-subtle);
+      cursor: pointer;
+      color: var(--ui-text-secondary);
+      font-size: 9.5px;
+    }
+    .focus-wing-btn:hover { border-color: var(--ui-line-accent); color: var(--ui-state-select); }
+
+    .focus-core {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .focus-top-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .focus-id {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .unit-ico-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid currentColor;
+    }
+    .unit-ico-box.ch-ground { color: var(--ui-ch-ground); background: var(--ui-ch-ground-fill); }
+    .unit-ico-box.ch-heli { color: var(--ui-ch-heli); background: var(--ui-ch-heli-fill); }
+    .unit-ico-box.ch-plane { color: var(--ui-ch-plane); background: var(--ui-ch-plane-fill); }
+
+    .focus-name-col { min-width: 0; }
+    .focus-name-col strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.15;
+      color: var(--ui-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .focus-name-col small {
+      display: block;
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .roe-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid;
+      white-space: nowrap;
+    }
+    .roe-badge.roe-free { color: #ff8c9a; background: var(--ui-state-danger-fill); border-color: rgba(255, 82, 102, 0.55); }
+    .roe-badge.roe-return { color: #ffd970; background: var(--ui-state-warn-fill); border-color: rgba(255, 184, 0, 0.55); }
+    .roe-badge.roe-hold { color: var(--ui-ch-ground-inner); background: var(--ui-ch-ground-fill); border-color: rgba(56, 229, 192, 0.55); }
+    .roe-badge.roe-manual { color: var(--ui-ch-plane-inner); background: var(--ui-ch-plane-fill); border-color: rgba(177, 151, 252, 0.55); }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hp-track {
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hp-fill { height: 100%; border-radius: 9999px; }
+    .bingo-mark {
+      position: absolute;
+      left: 28%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--ui-state-danger);
+    }
+    .focus-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--ui-text-secondary);
+      gap: 8px;
+    }
+
+    .roster-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .roster-pip {
+      height: 4px;
+      width: 14px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .roster-pip.active { width: 22px; background: var(--ui-state-select); }
+    .roster-pip.ch-ground.active { background: var(--ui-ch-ground); }
+    .roster-pip.ch-heli.active { background: var(--ui-ch-heli); }
+    .roster-pip.ch-plane.active { background: var(--ui-ch-plane); }
+
+    /* ======================== 右下：物理菱形同构武器指令盘（方案 A 核心亮点） ======================== */
+    .br-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .mini-pip-box {
+      width: 164px;
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .mini-pip-screen {
+      width: 78px;
+      height: 48px;
+      border-radius: 5px;
+      background: linear-gradient(155deg, #273128 0%, #161b18 100%);
+      border: 1px solid var(--ui-line-base);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .mini-pip-live {
+      position: absolute;
+      top: 3px;
+      left: 4px;
+      font-size: 8.5px;
+      font-family: var(--ui-font-mono);
+      color: var(--ui-state-safe);
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .mini-pip-live i {
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--ui-state-safe);
+      display: inline-block;
+    }
+
+    .diamond-pod {
+      width: 288px;
+      padding: 9px 10px 8px;
+      transition: opacity 150ms, border-color 150ms, background 150ms;
+      position: relative;
+    }
+    .stage-wrap.is-compare .diamond-pod { width: 230px; padding: 6px; }
+
+    .diamond-pod.is-idle-dim {
+      opacity: 0.72;
+      background: rgba(19, 20, 28, 0.76);
+      border-color: var(--ui-line-subtle);
+    }
+    .diamond-pod.is-r2-active {
+      opacity: 1;
+      border-color: var(--ui-state-select);
+      box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45), 0 16px 36px rgba(0, 0, 0, 0.68);
+    }
+    .diamond-pod.is-hidden-standby {
+      width: auto;
+      padding: 6px 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      opacity: 0.90;
+    }
+
+    .diamond-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+    }
+    .diamond-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .d-tab {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      color: var(--ui-text-muted);
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .d-tab.active {
+      background: var(--ui-state-select-fill);
+      border-color: var(--ui-line-accent);
+      color: var(--ui-state-select-inner);
+      font-weight: 700;
+    }
+
+    /* 严格物理菱形布局：上△ / 左□ / 右○ / 下× */
+    .diamond-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .d-slot {
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-base);
+      border-radius: 6px;
+      padding: 5px 7px;
+      min-height: 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 2px;
+      position: relative;
+      cursor: pointer;
+      transition: border-color 110ms, background 110ms;
+    }
+    .d-slot:hover,
+    .d-slot.is-hot {
+      border-color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.14);
+    }
+    .d-slot.is-cool {
+      border-color: rgba(255, 184, 0, 0.5);
+      background: rgba(255, 184, 0, 0.08);
+    }
+    .d-slot.pos-n { grid-column: 2; grid-row: 1; }
+    .d-slot.pos-w { grid-column: 1; grid-row: 2; }
+    .d-slot.pos-e { grid-column: 3; grid-row: 2; }
+    .d-slot.pos-s { grid-column: 2; grid-row: 3; }
+
+    .d-hub {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      font-size: 9.5px;
+      color: var(--ui-text-muted);
+    }
+
+    .d-slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .d-slot-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ui-text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .d-slot-sub {
+      font-size: 9.5px;
+      color: var(--ui-text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .diamond-util-row {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid var(--ui-line-subtle);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .d-util {
+      background: rgba(25, 27, 36, 0.9);
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: 5px;
+      padding: 4px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--ui-text-secondary);
+    }
+
+    /* ======================== 方案 B：AoE IV 双扳机中心瞬显环 ======================== */
+    .aoe-ring-overlay {
+      position: absolute;
+      left: 50%;
+      top: 47%;
+      transform: translate(-50%, -50%);
+      width: 268px;
+      height: 268px;
+      z-index: 26;
+      pointer-events: auto;
+    }
+
+    /* ======================== 底部动态情境按键提示条（AoE IV 核心） ======================== */
+    .context-prompt-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 12px;
+      border-radius: 8px;
+      background: rgba(14, 15, 22, 0.92);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: var(--ui-rim-top);
+      pointer-events: auto;
+    }
+
+    .ctx-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--ui-font-mono);
+      background: var(--ui-state-select-fill);
+      border: 1px solid var(--ui-line-accent);
+      color: var(--ui-state-select-inner);
+      white-space: nowrap;
+    }
+    .ctx-badge.is-aim { background: var(--ui-state-danger-fill); border-color: rgba(255, 82, 102, 0.65); color: #ff98a4; }
+    .ctx-badge.is-deploy { background: var(--ui-ch-ground-fill); border-color: rgba(56, 229, 192, 0.65); color: var(--ui-ch-ground-inner); }
+
+    .ctx-items {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+      flex: 1;
+      justify-content: center;
+    }
+    .ctx-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .ctx-item b { color: var(--ui-text-primary); font-weight: 600; }
+
+    /* ======================== 主机增援部署抽屉（无搜索/无清空，L1/R1 分类） ======================== */
+    .console-deploy-drawer {
+      position: absolute;
+      left: 18px;
+      top: 56px;
+      bottom: 58px;
+      width: 312px;
+      background: var(--ui-bg-pod-elevated);
+      border: 1px solid var(--ui-line-accent);
+      border-radius: var(--ui-r-surface);
+      box-shadow: var(--ui-shadow-pod);
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .drawer-cat-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(10, 11, 16, 0.78);
+      padding: 4px;
+      border-radius: 6px;
+      border: 1px solid var(--ui-line-subtle);
+    }
+    .drawer-cat-pill {
+      flex: 1;
+      text-align: center;
+      padding: 3px 4px;
+      border-radius: 4px;
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+    }
+    .drawer-cat-pill.active {
+      background: var(--ui-state-select-fill);
+      color: var(--ui-state-select-inner);
+      font-weight: 700;
+    }
+
+    .drawer-card {
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: 7px;
+      padding: 8px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .drawer-card.is-gp-focus {
+      border-color: var(--ui-state-select);
+      box-shadow: 0 0 0 2px rgba(240, 211, 114, 0.32);
+      background: rgba(240, 211, 114, 0.10);
+    }
+
+    /* ======================== PC 现状底舱复现 ======================== */
+    .pc-deck {
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 350px;
+    }
+    .pc-cards-row {
+      display: flex;
+      gap: 6px;
+    }
+    .pc-banner-card {
+      width: 72px;
+      height: 82px;
+      border-radius: 6px;
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-base);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 10px;
+    }
+    .pc-banner-card.active { border-color: var(--ui-state-select); background: var(--ui-state-select-fill); }
+
+    .pc-inspector {
+      width: 368px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pc-cmd-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .pc-cmd-card {
+      background: var(--ui-bg-slot);
+      border: 1px solid var(--ui-line-base);
+      border-radius: 5px;
+      padding: 5px 7px;
+      font-size: 10.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pc-cmd-card.is-mismatch {
+      border-color: rgba(255, 82, 102, 0.52);
+    }
+
+    /* ======================== 底部说明脚注 ======================== */
+    .footer-bar {
+      flex: 0 0 auto;
+      background: var(--ui-bg-pod-elevated);
+      border-top: 1px solid var(--ui-line-subtle);
+      padding: 6px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+    }
+    .footer-bar code {
+      font-family: var(--ui-font-mono);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 5px;
+      border-radius: 3px;
+      color: var(--ui-state-select-inner);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部评审控制条 -->
+    <header class="ctrl-header">
+      <div class="ctrl-row">
+        <div class="brand-title">
+          <span class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d="M4.5 5.2 L12 3 L19.5 5.2 V13.2 C19.5 16.2 16.2 18.8 12 20.8 C7.8 18.8 4.5 16.2 4.5 13.2 Z" fill-opacity="0.22" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M12 8.2 L15 12 L12 15.8 L9 12 Z"/>
+            </svg>
+          </span>
+          <div>
+            <h1>Scavenger · 主机手柄专属 HUD 方案预览 V001</h1>
+            <div class="brand-sub">680p 复古微缩 Stylized + Code SSOT V2.2 · 零模糊常驻实底 · 物理菱形同构 · AoE IV 动态情境条</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="kpi-pill" id="kpi-clear">3D 战场净空：<b id="kpi-clear-val">84%</b></span>
+          <span class="kpi-pill" id="kpi-pad">手柄未连接（支持键盘/鼠标交互预览）</span>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <div class="ctrl-group" role="group" aria-label="方案切换">
+            <span class="ctrl-lbl">HUD 方案</span>
+            <button type="button" class="c-btn" data-scheme="pc">0 现状 PC 三舱</button>
+            <button type="button" class="c-btn active" data-scheme="schemeA">1 方案 A（推荐·菱形同构）</button>
+            <button type="button" class="c-btn" data-scheme="schemeB">2 方案 B（AoE IV 双环极简）</button>
+            <button type="button" class="c-btn" id="btn-compare">C 左右对照</button>
+          </div>
+
+          <div class="ctrl-group" role="group" aria-label="实战态势">
+            <span class="ctrl-lbl">实战态势</span>
+            <button type="button" class="c-btn active" data-state="play">巡航选中</button>
+            <button type="button" class="c-btn" data-state="r2">按住 R2 武器层</button>
+            <button type="button" class="c-btn is-danger" data-state="aim">瞄准打击</button>
+            <button type="button" class="c-btn" data-state="sonar">长按 × 声呐</button>
+            <button type="button" class="c-btn" data-state="wheel">L1+R1 轮盘</button>
+            <button type="button" class="c-btn" data-state="deploy">Create 增援</button>
+          </div>
+
+          <div class="ctrl-group" role="group" aria-label="兵种通道">
+            <span class="ctrl-lbl">兵种</span>
+            <button type="button" class="c-btn is-ground active" data-unit="m1a2">M1A2 地面</button>
+            <button type="button" class="c-btn is-heli" data-unit="ah64">AH-64D 旋翼</button>
+            <button type="button" class="c-btn is-plane" data-unit="a10">A-10C 固定翼</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <div class="ctrl-group" role="group" aria-label="待拍板决策开关">
+            <span class="ctrl-lbl">待拍板选项</span>
+            <button type="button" class="c-btn active" id="btn-pip-toggle">PiP：隐藏</button>
+            <button type="button" class="c-btn active" id="btn-r2-vis-toggle">R2盘：微缩常驻</button>
+            <button type="button" class="c-btn active" id="btn-style-toggle">PS5 键标</button>
+            <button type="button" class="c-btn" id="btn-swap-toggle">日亚 ○/×：关</button>
+          </div>
+
+          <div class="ctrl-group" role="group" aria-label="画幅与安全线">
+            <button type="button" class="c-btn active" id="btn-aspect-toggle">16:9 680p</button>
+            <button type="button" class="c-btn" id="btn-safe-toggle">24px 安全区</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 中心舞台 -->
+    <main class="stage-wrap" id="stage-wrap"></main>
+
+    <!-- 底部快捷键说明 -->
+    <footer class="footer-bar">
+      <div>
+        键盘快试：<code>0</code>/<code>1</code>/<code>2</code> 切方案 · <code>C</code> 左右对比 · <b>按住 <code>E</code></b> 模拟按住 <code>R2</code> 武器菱盘 · <b>按住 <code>Q</code></b> 模拟 <code>×</code> 声呐圈 · <code>Space</code> 轮盘 · <code>B</code> 增援抽屉 · <code>Tab</code> 切兵种
+      </div>
+      <div>
+        插上 PS5 / Xbox 手柄可直接实测 <code>R2</code> 唤醒、<code>L1/R1</code> 切兵牌、<code>Create</code> 增援与 <code>L1+R1</code> 轮盘
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const UNITS = {
+        m1a2: {
+          id: 'm1a2',
+          name: 'M1A2 SEP v3',
+          sub: '主战坦克 · 地面通道',
+          channel: 'ground',
+          channelLabel: 'GROUND',
+          color: '#38e5c0',
+          hpLabel: '装甲耐久',
+          hpPct: 92,
+          hpText: '92% · 反应甲就绪',
+          bingo: false,
+          roeMode: 'free',
+          roeText: '自由开火',
+          speed: '42 km/h',
+          alt: '地表 0m',
+          status: '推进警戒',
+          sil: 'M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z',
+          pages: [
+            {
+              title: '攻击',
+              slots: [
+                { name: '强制攻地', sub: '120mm 穿甲', ammo: '34/42', hot: true },
+                { name: '并列机枪', sub: '压制尸群', ammo: '840', hot: false },
+                { name: '烟雾遮蔽', sub: '瞬发掩护', ammo: '2/2', cool: false },
+                { name: '全向警戒', sub: '炮塔锁定', ammo: '就绪', hot: false },
+              ],
+            },
+            {
+              title: '机动',
+              slots: [
+                { name: '倒车脱离', sub: '正面迎敌', ammo: '机动', hot: false },
+                { name: '急速急停', sub: '清空队列', ammo: '瞬发', hot: false },
+                { name: '保持朝向', sub: '阵地防御', ammo: '姿态', hot: false },
+                { name: '返场补给', sub: '后勤整备', ammo: '弹药', hot: false },
+              ],
+            },
+          ],
+          utils: ['聚焦视角', '切换 ROE'],
+          aimTitle: '120mm 强制攻地 · 点选坐标',
+          aimMode: 'point',
+        },
+        ah64: {
+          id: 'ah64',
+          name: 'AH-64D 阿帕奇',
+          sub: '武装直升机 · 30m 旋翼通道',
+          channel: 'heli',
+          channelLabel: 'HELI 30M',
+          color: '#68c8ff',
+          hpLabel: '机体耐久',
+          hpPct: 86,
+          hpText: '86% · 30m 悬停',
+          bingo: false,
+          roeMode: 'return',
+          roeText: '仅还击',
+          speed: '165 km/h',
+          alt: '高度 30m',
+          status: '低空跃升',
+          sil: 'M3.0 6.0 H21.6 V7.4 H13.6 V9.4 H12.0 V7.4 H3.0 Z M2.0 10.6 L3.6 9.4 L4.4 11.8 L9.8 11.8 L11.4 9.4 L15.6 9.4 L18.2 11.2 L21.8 12.6 L22.2 13.8 L18.4 14.8 L15.0 15.4 L14.0 16.6 H9.6 L8.8 14.6 L4.2 13.6 L3.0 15.0 L2.0 14.0 Z',
+          pages: [
+            {
+              title: '攻击',
+              slots: [
+                { name: '地狱火导弹', sub: 'AGM-114 点选', ammo: '8/8', hot: true },
+                { name: '九头蛇火箭', sub: 'Hydra 覆盖', ammo: '38/38', hot: false },
+                { name: '30mm 链炮', sub: '强制扫射', ammo: '920', hot: false },
+                { name: '抛洒热诱弹', sub: '防空反制', ammo: 'CD 4s', cool: true },
+              ],
+            },
+            {
+              title: '机动',
+              slots: [
+                { name: '贴地隐蔽', sub: '降高 14m', ammo: '高度', hot: false },
+                { name: '跃升侦察', sub: '升高 45m', ammo: '高度', hot: false },
+                { name: '紧急悬停', sub: '清空队列', ammo: '瞬发', hot: false },
+                { name: '撤离补给', sub: '返航整备', ammo: 'RTB', hot: false },
+              ],
+            },
+          ],
+          utils: ['抛洒热诱弹', '切换 ROE'],
+          aimTitle: 'AGM-114 地狱火 · 激光锁点',
+          aimMode: 'point',
+        },
+        a10: {
+          id: 'a10',
+          name: 'A-10C 雷电 II',
+          sub: '固定翼攻击机 · 234m 高空通道',
+          channel: 'plane',
+          channelLabel: 'PLANE 234M',
+          color: '#b197fc',
+          hpLabel: '战术燃油（无血量）',
+          hpPct: 68,
+          hpText: '68% · 距 Bingo 02:14',
+          bingo: true,
+          roeMode: 'manual',
+          roeText: '手动精确打击',
+          speed: '560 km/h',
+          alt: '高度 234m',
+          status: '标准盘旋 R85m',
+          sil: 'M12.0 1.8 L13.4 5.2 L13.6 9.4 L22.2 10.0 V13.0 L13.6 12.8 L13.4 15.4 L14.6 15.8 V17.8 H13.2 L13.0 19.0 L17.0 19.6 V21.8 L12.6 21.0 L12.0 22.2 L11.4 21.0 L7.0 21.8 V19.6 L11.0 19.0 L10.8 17.8 H9.4 V15.8 L10.6 15.4 L10.4 12.8 L1.8 13.0 V10.0 L10.4 9.4 L10.6 5.2 Z',
+          pages: [
+            {
+              title: '攻击',
+              slots: [
+                { name: 'GAU-8 扫射', sub: '拖线扫射带', ammo: '1150', hot: true },
+                { name: 'AGM-65E2', sub: '精准点杀', ammo: '4/4', hot: false },
+                { name: 'GBU-31 航弹', sub: '连点齐投', ammo: '4/4', hot: false },
+                { name: 'Hydra 齐射', sub: '面杀火箭', ammo: '14/14', cool: false },
+              ],
+            },
+            {
+              title: '机动',
+              slots: [
+                { name: '高速直飞', sub: '加力突防', ammo: '高油耗', hot: false },
+                { name: '停航待命', sub: '恢复盘旋', ammo: '瞬发', hot: false },
+                { name: '视野复位', sub: '锁定空域', ammo: '镜头', hot: false },
+                { name: '撤离战区', sub: 'RTB 整备', ammo: '冷却', hot: false },
+              ],
+            },
+          ],
+          utils: ['抛洒热诱弹', '跟随航迹'],
+          aimTitle: 'GAU-8 机炮拖线扫射 · 按住 R2 划出打击带',
+          aimMode: 'drag',
+        },
+      };
+
+      const UNIT_ORDER = ['m1a2', 'ah64', 'a10'];
+
+      const state = {
+        scheme: 'schemeA', // 'pc' | 'schemeA' | 'schemeB'
+        compare: false,
+        mode: 'play', // 'play' | 'r2' | 'aim' | 'sonar' | 'wheel' | 'deploy'
+        unitId: 'a10',
+        cmdPage: 0,
+        showPip: false,
+        r2IdleVisible: true, // true: 微缩常驻, false: 松手隐藏
+        style: 'ps5', // 'ps5' | 'xbox'
+        psSwap: false,
+        aspect: '16:9', // '16:9' | '21:9'
+        safeZone: false,
+        deployCat: 0,
+        activeGroup: 1,
+        roeIndex: 0,
+      };
+
+      const ROE_CYCLE = [
+        { mode: 'free', text: '自由开火' },
+        { mode: 'return', text: '仅还击' },
+        { mode: 'hold', text: '停火隐蔽' },
+      ];
+
+      function glyph(key) {
+        const ps = state.style === 'ps5';
+        const swap = ps && state.psSwap;
+        if (key === 'confirm') {
+          if (!ps) return '<span class="gp-k is-circle is-crs">A</span>';
+          return swap ? '<span class="gp-k is-circle is-cir">○</span>' : '<span class="gp-k is-circle is-crs">×</span>';
+        }
+        if (key === 'cancel') {
+          if (!ps) return '<span class="gp-k is-circle is-cir">B</span>';
+          return swap ? '<span class="gp-k is-circle is-crs">×</span>' : '<span class="gp-k is-circle is-cir">○</span>';
+        }
+        // 物理菱形永不互换！
+        if (key === 'n') return ps ? '<span class="gp-k is-circle is-tri">△</span>' : '<span class="gp-k is-circle is-tri">Y</span>';
+        if (key === 'e') return ps ? '<span class="gp-k is-circle is-cir">○</span>' : '<span class="gp-k is-circle is-cir">B</span>';
+        if (key === 'w') return ps ? '<span class="gp-k is-circle is-sqr">□</span>' : '<span class="gp-k is-circle is-sqr">X</span>';
+        if (key === 's') return ps ? '<span class="gp-k is-circle is-crs">×</span>' : '<span class="gp-k is-circle is-crs">A</span>';
+        if (key === 'l1') return `<span class="gp-k">${ps ? 'L1' : 'LB'}</span>`;
+        if (key === 'r1') return `<span class="gp-k">${ps ? 'R1' : 'RB'}</span>`;
+        if (key === 'l2') return `<span class="gp-k is-trigger">${ps ? 'L2' : 'LT'}</span>`;
+        if (key === 'r2') return `<span class="gp-k is-trigger">${ps ? 'R2' : 'RT'}</span>`;
+        if (key === 'l1r1') return `<span class="gp-k is-gold">${ps ? 'L1+R1' : 'LB+RB'}</span>`;
+        if (key === 'create') return `<span class="gp-k">${ps ? 'Create' : 'View'}</span>`;
+        if (key === 'opt') return `<span class="gp-k">${ps ? 'Opt' : 'Menu'}</span>`;
+        if (key === 'dpad_lr') return '<span class="gp-k">◀▶</span>';
+        if (key === 'dpad_ud') return '<span class="gp-k">▲▼</span>';
+        if (key === 'ls') return '<span class="gp-k">LS</span>';
+        if (key === 'rs') return '<span class="gp-k">RS</span>';
+        return `<span class="gp-k">${key}</span>`;
+      }
+
+      function getUnit() {
+        const base = UNITS[state.unitId];
+        if (base.channel !== 'plane') {
+          const r = ROE_CYCLE[state.roeIndex % ROE_CYCLE.length];
+          return { ...base, roeMode: r.mode, roeText: r.text };
+        }
+        return base;
+      }
+
+      function computeClearPct(scheme) {
+        if (scheme === 'pc') return '66%';
+        if (scheme === 'schemeB') return state.mode === 'play' ? '89%' : '82%';
+        if (!state.r2IdleVisible && !state.showPip && state.mode === 'play') return '88%';
+        if (state.showPip) return '80%';
+        return '84%';
+      }
+
+      function buildContextBar(unit) {
+        const m = state.mode;
+        if (m === 'r2') {
+          return `
+            <div class="context-prompt-bar">
+              <span class="ctx-badge">R2 · 武器菱盘激活</span>
+              <div class="ctx-items">
+                <span class="ctx-item">${glyph('n')}${glyph('e')}${glyph('w')}${glyph('s')} <b>触发对应物理槽</b>（不受 ○/× 互换影响）</span>
+                <span class="ctx-item">${glyph('dpad_lr')} <b>翻页（攻击/机动）</b></span>
+                <span class="ctx-item">${glyph('l1')}${glyph('r1')} <b>${unit.utils[0]} / ${unit.utils[1]}</b></span>
+                <span class="ctx-item">松开 ${glyph('r2')} <b>退出</b></span>
+              </div>
+            </div>`;
+        }
+        if (m === 'aim') {
+          const isDrag = unit.aimMode === 'drag';
+          return `
+            <div class="context-prompt-bar">
+              <span class="ctx-badge is-aim">AIM · ${unit.channel === 'plane' ? '对地打击' : '精准瞄准'}</span>
+              <div class="ctx-items">
+                <span class="ctx-item">${glyph('ls')} <b>移动落点 / 陀螺仪微调</b></span>
+                <span class="ctx-item">${glyph('r2')} <b>${isDrag ? '按住拖出扫射带 · 松开执行' : '半压检距 · 深压发射'}</b></span>
+                ${unit.channel === 'plane' ? `<span class="ctx-item">${glyph('n')} <b>航弹齐投</b></span>` : ''}
+                <span class="ctx-item">${glyph('l2')} <b>保持队列连发</b></span>
+                <span class="ctx-item">${glyph('cancel')} <b>取消瞄准</b></span>
+              </div>
+            </div>`;
+        }
+        if (m === 'sonar') {
+          return `
+            <div class="context-prompt-bar">
+              <span class="ctx-badge">SONAR · 声呐圈选</span>
+              <div class="ctx-items">
+                <span class="ctx-item">持续按住 ${glyph('confirm')} <b>扩张选区半径</b>（当前命中 3 单位）</span>
+                <span class="ctx-item">松开 ${glyph('confirm')} <b>确认框选</b></span>
+                <span class="ctx-item">${glyph('l2')} <b>追加选区</b></span>
+                <span class="ctx-item">${glyph('cancel')} <b>取消声呐</b></span>
+              </div>
+            </div>`;
+        }
+        if (m === 'wheel') {
+          return `
+            <div class="context-prompt-bar">
+              <span class="ctx-badge">WHEEL · 八槽战术轮盘</span>
+              <div class="ctx-items">
+                <span class="ctx-item">${glyph('rs')} <b>指向任意扇区</b>（无限外延甩选）</span>
+                <span class="ctx-item">松开 ${glyph('l1r1')} <b>提交指令</b></span>
+                <span class="ctx-item">回中 / ${glyph('cancel')} <b>取消关闭</b></span>
+              </div>
+            </div>`;
+        }
+        if (m === 'deploy') {
+          return `
+            <div class="context-prompt-bar">
+              <span class="ctx-badge is-deploy">DEPLOY · 战区增援</span>
+              <div class="ctx-items">
+                <span class="ctx-item">${glyph('l1')}${glyph('r1')} <b>切 5 兵种配额</b></span>
+                <span class="ctx-item">${glyph('ls')} <b>选择载具</b></span>
+                <span class="ctx-item">${glyph('confirm')} <b>准星处即时部署</b></span>
+                <span class="ctx-item">${glyph('w')} <b>进入地图落点部署</b></span>
+                <span class="ctx-item">${glyph('cancel')} <b>收起抽屉</b></span>
+              </div>
+            </div>`;
+        }
+        // 默认 PLAY 态
+        const moveTxt = unit.channel === 'plane' ? '调盘旋 / 长按半径' : '机动 / 长按朝向';
+        return `
+          <div class="context-prompt-bar">
+            <span class="ctx-badge">PLAY · ${unit.channelLabel}</span>
+            <div class="ctx-items">
+              <span class="ctx-item">${glyph('confirm')} <b>选单位 / 长按声呐</b></span>
+              <span class="ctx-item">${glyph('w')} <b>${moveTxt}</b></span>
+              <span class="ctx-item">${glyph('n')} <b>切重叠 / 长按急停</b></span>
+              <span class="ctx-item">${glyph('r2')} <b>按住呼出武器菱盘</b></span>
+              <span class="ctx-item">${glyph('l1r1')} <b>战术轮盘</b></span>
+              <span class="ctx-item">${glyph('cancel')} <b>清选</b></span>
+            </div>
+          </div>`;
+      }
+
+      function buildDiamondPad(unit, scheme) {
+        const page = unit.pages[state.cmdPage % unit.pages.length];
+        const isR2 = state.mode === 'r2';
+        const isAim = state.mode === 'aim';
+        const isDeploy = state.mode === 'deploy';
+
+        // 方案 B：平时不占右下角，按住 R2 在中心准星附近弹出环盘
+        if (scheme === 'schemeB') {
+          return `
+            <div class="br-cluster">
+              <div class="pod diamond-pod is-hidden-standby">
+                ${glyph('r2')}
+                <span style="font-size:11px;color:var(--ui-text-primary);font-weight:700">按住呼出武器环</span>
+                <span style="font-size:10px;color:var(--ui-text-muted)">· 净空优先</span>
+              </div>
+            </div>`;
+        }
+
+        // 方案 A：瞄准态自动退隐防遮挡
+        if (isAim || isDeploy) {
+          return `
+            <div class="br-cluster">
+              <div class="pod diamond-pod is-hidden-standby" style="opacity:0.65">
+                ${glyph('r2')}
+                <span style="font-size:10.5px;color:var(--ui-text-secondary)">${isAim ? '瞄准态接管 R2 发射' : '部署态暂停武器层'}</span>
+              </div>
+            </div>`;
+        }
+
+        // 方案 A 决策项：如果选了「松手彻底隐藏」且当前未按 R2
+        if (!state.r2IdleVisible && !isR2) {
+          return `
+            <div class="br-cluster">
+              ${state.showPip ? buildMiniPip(unit) : ''}
+              <div class="pod diamond-pod is-hidden-standby" data-action="hold-r2" style="cursor:pointer" title="点击模拟按住 R2">
+                ${glyph('r2')}
+                <span style="font-size:11px;color:var(--ui-state-select-inner);font-weight:700">按住展开菱形武器盘</span>
+                <span class="ui-mono" style="font-size:10px;color:var(--ui-text-muted)">${page.title} 4 槽</span>
+              </div>
+            </div>`;
+        }
+
+        const slotHtml = (idx, posCls, keyId) => {
+          const s = page.slots[idx];
+          return `
+            <div class="d-slot ${posCls} ${isR2 && s.hot ? 'is-hot' : ''} ${s.cool ? 'is-cool' : ''}" data-action="slot-${idx}">
+              <div class="d-slot-top">
+                ${glyph(keyId)}
+                <span class="ui-mono" style="font-size:9.5px;color:${s.cool ? '#ffd970' : 'var(--ui-text-secondary)'}">${s.ammo}</span>
+              </div>
+              <div class="d-slot-name">${s.name}</div>
+              <div class="d-slot-sub"><span>${s.sub}</span></div>
+            </div>`;
+        };
+
+        return `
+          <div class="br-cluster">
+            ${state.showPip ? buildMiniPip(unit) : ''}
+            <section class="pod diamond-pod ${isR2 ? 'is-r2-active' : 'is-idle-dim'}">
+              <div class="diamond-head">
+                <div style="display:flex;align-items:center;gap:5px">
+                  ${glyph('r2')}
+                  <span style="font-weight:700;color:${isR2 ? 'var(--ui-state-select-inner)' : 'var(--ui-text-secondary)'}">
+                    ${isR2 ? '武器菱盘 · 已激活' : '按住 R2 激活'}
+                  </span>
+                </div>
+                <div class="diamond-tabs">
+                  ${glyph('dpad_lr')}
+                  <span class="d-tab ${state.cmdPage === 0 ? 'active' : ''}" data-action="page-0">攻击</span>
+                  <span class="d-tab ${state.cmdPage === 1 ? 'active' : ''}" data-action="page-1">机动</span>
+                </div>
+              </div>
+
+              <div class="diamond-grid">
+                ${slotHtml(0, 'pos-n', 'n')}
+                ${slotHtml(2, 'pos-w', 'w')}
+                <div class="d-hub">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="${unit.color}" fill-rule="evenodd"><path d="${unit.sil}"/></svg>
+                  <span class="ui-mono" style="font-size:9px;color:${unit.color}">${page.title}</span>
+                </div>
+                ${slotHtml(1, 'pos-e', 'e')}
+                ${slotHtml(3, 'pos-s', 's')}
+              </div>
+
+              <div class="diamond-util-row">
+                <div class="d-util"><span>${unit.utils[0]}</span>${glyph('l1')}</div>
+                <div class="d-util" data-action="cycle-roe" style="cursor:pointer"><span>${unit.utils[1]}</span>${glyph('r1')}</div>
+              </div>
+            </section>
+          </div>`;
+      }
+
+      function buildMiniPip(unit) {
+        return `
+          <div class="pod mini-pip-box">
+            <div class="mini-pip-screen">
+              <span class="mini-pip-live"><i></i>LIVE</span>
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="${unit.color}" fill-rule="evenodd" style="opacity:0.88"><path d="${unit.sil}"/></svg>
+            </div>
+            <div style="font-size:10px;line-height:1.35;color:var(--ui-text-secondary)">
+              <div style="color:var(--ui-text-primary);font-weight:700">迷你跟拍窗</div>
+              <div>斜前 3/4 · 可选</div>
+              <div class="ui-mono" style="color:var(--ui-text-muted)">${unit.speed}</div>
+            </div>
+          </div>`;
+      }
+
+      function buildConsoleHud(unit, scheme, stageIdx) {
+        const isAim = state.mode === 'aim';
+        const isR2 = state.mode === 'r2';
+        const isSonar = state.mode === 'sonar';
+        const isWheel = state.mode === 'wheel';
+        const isDeploy = state.mode === 'deploy';
+
+        const topCenterHtml = isAim
+          ? `<div class="top-chip is-aim-banner"><b>AIM</b><span>${unit.aimTitle}</span></div>`
+          : isR2
+            ? `<div class="top-chip is-r2-banner">${glyph('r2')}<b>武器指令层激活</b><span>物理 △○□× 直触</span></div>`
+            : `<div class="top-chip">
+                 <i class="dot-live"></i><b style="color:var(--ui-text-primary)">实战中</b>
+                 <span style="color:var(--ui-line-strong)">|</span>
+                 ${glyph('dpad_ud')}
+                 <span class="zoom-dots">
+                   <span class="zoom-dot">近115m</span>
+                   <span class="zoom-dot active">中460m</span>
+                   <span class="zoom-dot">全9KM</span>
+                 </span>
+               </div>`;
+
+        const wheelHtml = (isWheel || (scheme === 'schemeB' && isR2))
+          ? `
+            <div class="aoe-ring-overlay">
+              <svg viewBox="0 0 268 268" width="268" height="268">
+                <circle cx="134" cy="134" r="126" fill="rgba(13,14,19,0.88)" stroke="rgba(255,255,255,0.20)" stroke-width="1.5"/>
+                <path d="M134 134 L134 10 A124 124 0 0 1 222 46 Z" fill="rgba(240,211,114,0.22)" stroke="#f0d372" stroke-width="1.6"/>
+                ${Array.from({ length: 8 }, (_, i) => {
+                  const a = (i * 45 - 90) * Math.PI / 180;
+                  const x2 = 134 + Math.cos(a) * 124;
+                  const y2 = 134 + Math.sin(a) * 124;
+                  return `<line x1="134" y1="134" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(13,14,19,0.95)" stroke-width="3"/>`;
+                }).join('')}
+                <circle cx="134" cy="134" r="42" fill="#14151e" stroke="#f0d372" stroke-width="1.5"/>
+                <text x="134" y="128" text-anchor="middle" fill="#f0d372" font-size="11" font-weight="700">${scheme === 'schemeB' && isR2 ? 'R2 武器环' : '8 槽轮盘'}</text>
+                <text x="134" y="144" text-anchor="middle" fill="#b6bac5" font-size="9.5">RS 甩选 · 松开执行</text>
+                <text x="176" y="48" text-anchor="middle" fill="#f6de86" font-size="10.5" font-weight="700">${unit.pages[0].slots[0].name}</text>
+                <text x="218" y="102" text-anchor="middle" fill="#f5f6f9" font-size="10">${unit.pages[0].slots[1].name}</text>
+                <text x="216" y="172" text-anchor="middle" fill="#f5f6f9" font-size="10">${unit.pages[0].slots[2].name}</text>
+                <text x="172" y="226" text-anchor="middle" fill="#f5f6f9" font-size="10">${unit.pages[0].slots[3].name}</text>
+                <text x="92" y="226" text-anchor="middle" fill="#b6bac5" font-size="10">${unit.pages[1].slots[0].name}</text>
+                <text x="50" y="172" text-anchor="middle" fill="#b6bac5" font-size="10">${unit.pages[1].slots[1].name}</text>
+                <text x="52" y="102" text-anchor="middle" fill="#b6bac5" font-size="10">抛热诱弹</text>
+                <text x="96" y="48" text-anchor="middle" fill="#b6bac5" font-size="10">聚焦跟随</text>
+              </svg>
+            </div>`
+          : '';
+
+        const deployDrawerHtml = isDeploy
+          ? `
+            <aside class="console-deploy-drawer">
+              <div style="display:flex;align-items:center;justify-content:space-between">
+                <div>
+                  <div style="font-size:9.5px;color:var(--ui-text-muted);letter-spacing:0.08em">CONSOLE DEPLOY // 无搜索无误清空</div>
+                  <div class="ui-display" style="font-size:16px;color:var(--ui-state-select)">战区增援部署 <span class="ui-mono" style="font-size:12px;color:var(--ui-text-primary)">3 / 50</span></div>
+                </div>
+                ${glyph('cancel')}
+              </div>
+
+              <div class="drawer-cat-bar">
+                ${glyph('l1')}
+                <span class="drawer-cat-pill ${state.deployCat === 0 ? 'active' : ''}">重甲 1/12</span>
+                <span class="drawer-cat-pill ${state.deployCat === 1 ? 'active' : ''}">步战 0/16</span>
+                <span class="drawer-cat-pill ${state.deployCat === 2 ? 'active' : ''}">旋翼 1/8</span>
+                <span class="drawer-cat-pill ${state.deployCat === 3 ? 'active' : ''}">固定翼 1/6</span>
+                ${glyph('r1')}
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+                <div class="drawer-card is-gp-focus">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="unit-ico-box ch-ground"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-rule="evenodd"><path d="${UNITS.m1a2.sil}"/></svg></span>
+                    <div>
+                      <div style="font-size:12px;font-weight:700">M1A2 SEP v3</div>
+                      <div style="font-size:10px;color:var(--ui-text-muted)">主战坦克 · 120mm 主炮 · 反应甲</div>
+                    </div>
+                  </div>
+                  <span class="ui-mono" style="font-size:10.5px;color:var(--ui-state-select)">焦环锁定</span>
+                </div>
+
+                <div class="drawer-card">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="unit-ico-box ch-ground"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-rule="evenodd"><path d="${UNITS.m1a2.sil}"/></svg></span>
+                    <div>
+                      <div style="font-size:12px;font-weight:700">M10 Booker 轻坦</div>
+                      <div style="font-size:10px;color:var(--ui-text-muted)">机动火力支援 · 105mm 线膛炮</div>
+                    </div>
+                  </div>
+                  <span class="ui-mono" style="font-size:10px;color:var(--ui-text-muted)">就绪</span>
+                </div>
+
+                <div class="drawer-card">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="unit-ico-box ch-heli"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-rule="evenodd"><path d="${UNITS.ah64.sil}"/></svg></span>
+                    <div>
+                      <div style="font-size:12px;font-weight:700">AH-64D 阿帕奇</div>
+                      <div style="font-size:10px;color:var(--ui-text-muted)">30m 武装直升机 · 地狱火×8</div>
+                    </div>
+                  </div>
+                  <span class="ui-mono" style="font-size:10px;color:var(--ui-text-muted)">就绪</span>
+                </div>
+
+                <div class="drawer-card">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="unit-ico-box ch-plane"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" fill-rule="evenodd"><path d="${UNITS.a10.sil}"/></svg></span>
+                    <div>
+                      <div style="font-size:12px;font-weight:700">A-10C 雷电 II</div>
+                      <div style="font-size:10px;color:var(--ui-text-muted)">234m 固定翼 · GAU-8 + 4 航弹</div>
+                    </div>
+                  </div>
+                  <span class="ui-mono" style="font-size:10px;color:var(--ui-text-muted)">就绪</span>
+                </div>
+              </div>
+
+              <div style="border-top:1px solid var(--ui-line-subtle);padding-top:7px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--ui-text-secondary)">
+                <span>${glyph('confirm')} 准星即时部署</span>
+                <span>${glyph('w')} 地图落点</span>
+              </div>
+            </aside>`
+          : '';
+
+        const reticleHtml = !isDeploy && !isWheel && !(scheme === 'schemeB' && isR2)
+          ? `
+            <div class="reticle-wrap">
+              ${isSonar ? `<div class="sonar-circle"><span class="sonar-count">声呐圈选 · 命中 3 单位</span></div>` : ''}
+              <div class="reticle-ring ${isAim ? 'is-aim' : ''}"></div>
+              ${isAim
+                ? `
+                  <div class="aim-bar-box">
+                    <div class="aim-bar-top">
+                      <span style="color:#ff98a4;font-weight:700">${unit.aimMode === 'drag' ? '拖线扫射 148m' : '射程校验 · 可发射'}</span>
+                      <span class="ui-mono" style="color:var(--ui-state-select)">R2 66%</span>
+                    </div>
+                    <div class="aim-r2-track">
+                      <div class="aim-r2-fill"></div>
+                      <div class="aim-r2-wall" title="DualSense 扳机阻尼阻力墙 72%"></div>
+                    </div>
+                    <div style="font-size:9.5px;color:var(--ui-text-muted)">半压检距 · 突破 DualSense 阻力墙发射</div>
+                  </div>`
+                : `
+                  <div class="reticle-tag">
+                    <span style="width:7px;height:7px;border-radius:99px;background:${unit.color};display:inline-block"></span>
+                    <span>磁吸：<b>${unit.name}</b></span>
+                    <span class="ui-mono" style="color:var(--ui-text-muted)">248m</span>
+                  </div>`}
+            </div>`
+          : '';
+
+        return `
+          ${reticleHtml}
+          ${wheelHtml}
+          ${deployDrawerHtml}
+          <div class="hud-layer">
+            <!-- 顶栏：仅保留 3 枚主机高频遥测胶囊，彻底清除鼠标微按钮 -->
+            <header class="hud-top">
+              <div class="console-top-left">
+                <div class="top-chip">
+                  <span class="ui-mono" style="color:var(--ui-state-select);font-weight:700">680p</span>
+                  <span style="color:var(--ui-text-muted)">·</span>
+                  <span>编制 <b class="ui-mono" style="color:var(--ui-text-primary)">3/50</b></span>
+                  <span style="color:var(--ui-line-strong)">|</span>
+                  ${glyph('create')} <span style="color:var(--ui-text-secondary)">增援</span>
+                </div>
+              </div>
+
+              <div class="console-top-center">${topCenterHtml}</div>
+
+              <div class="console-top-right">
+                <div class="top-chip">
+                  <span class="ui-mono" style="color:var(--ui-state-safe)">60 FPS</span>
+                  <span style="color:var(--ui-line-strong)">|</span>
+                  ${glyph('opt')} <span style="color:var(--ui-text-secondary)">菜单</span>
+                </div>
+              </div>
+            </header>
+
+            <!-- 底部区：左纯净雷达 + 中 L1/R1 单焦点轮播胶囊 + 右物理菱形武器盘 + 贴底动态提示条 -->
+            <div class="hud-bottom-area">
+              <div class="hud-bottom-row">
+                <!-- 左下：纯净 1:1 战术雷达 + D-pad 编组槽 -->
+                <section class="pod console-radar">
+                  <div class="radar-screen">
+                    <canvas class="radar-canvas" data-radar-id="${stageIdx}" width="164" height="164"></canvas>
+                    <span class="radar-corner-tl">9KM</span>
+                    <span class="radar-corner-tr">N ▲</span>
+                    <span class="radar-corner-bl">(0, 85)</span>
+                  </div>
+                  <div class="cg-strip" title="D-pad ◀▶ 切编组 · 长按存编组">
+                    ${glyph('dpad_lr')}
+                    ${[1, 2, 3, 4, 5, 6].map(n => `
+                      <span class="cg-slot ${n <= 3 ? 'has-unit' : ''} ${state.activeGroup === n ? 'active' : ''}">${n}</span>
+                    `).join('')}
+                  </div>
+                </section>
+
+                <!-- 底中：L1/R1 单焦点轮播胶囊（淘汰多卡横滑与 hover 浮卡） -->
+                <section class="pod focus-capsule">
+                  <button type="button" class="focus-wing-btn" data-action="prev-unit" title="L1 切换上一个单位">
+                    ${glyph('l1')}<span>上一</span>
+                  </button>
+
+                  <div class="focus-core">
+                    <div class="focus-top-line">
+                      <div class="focus-id">
+                        <span class="unit-ico-box ch-${unit.channel}">
+                          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" fill-rule="evenodd"><path d="${unit.sil}"/></svg>
+                        </span>
+                        <div class="focus-name-col">
+                          <strong>${unit.name}</strong>
+                          <small>${unit.sub}</small>
+                        </div>
+                      </div>
+                      <span class="roe-badge roe-${unit.roeMode}" data-action="cycle-roe" style="cursor:pointer" title="按住 R2+R1 循环切换交战规则">
+                        ${unit.roeText}
+                      </span>
+                    </div>
+
+                    <div class="bar-row">
+                      <span style="font-size:10px;color:var(--ui-text-muted);white-space:nowrap">${unit.hpLabel}</span>
+                      <div class="hp-track">
+                        <div class="hp-fill" style="width:${unit.hpPct}%;background:${unit.color}"></div>
+                        ${unit.bingo ? '<div class="bingo-mark" title="Bingo 返航警戒线"></div>' : ''}
+                      </div>
+                      <span class="ui-mono" style="font-size:10.5px;color:var(--ui-text-primary);white-space:nowrap">${unit.hpText}</span>
+                    </div>
+
+                    <div class="focus-meta-row">
+                      <div style="display:flex;gap:10px">
+                        <span>态势 <b style="color:var(--ui-text-primary)">${unit.status}</b></span>
+                        <span class="ui-mono">${unit.speed}</span>
+                        <span class="ui-mono">${unit.alt}</span>
+                      </div>
+                      <div class="roster-dots" title="全军编制 3 单位 · L1/R1 轮播">
+                        ${UNIT_ORDER.map(id => `<span class="roster-pip ch-${UNITS[id].channel} ${id === unit.id ? 'active' : ''}"></span>`).join('')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button type="button" class="focus-wing-btn" data-action="next-unit" title="R1 切换下一个单位">
+                    ${glyph('r1')}<span>下一</span>
+                  </button>
+                </section>
+
+                <!-- 右下：方案 A 物理菱形武器盘 / 方案 B 极简唤起徽标 -->
+                ${buildDiamondPad(unit, scheme)}
+              </div>
+
+              <!-- 贴底：AoE IV 动态情境提示条 -->
+              ${buildContextBar(unit)}
+            </div>
+          </div>`;
+      }
+
+      function buildPcBaselineHud(unit, stageIdx) {
+        const page = unit.pages[0];
+        return `
+          <!-- PC 左中常驻 5 兵种鼠标竖轨（手柄无法直接点选） -->
+          <aside class="pod pc-rail">
+            <div style="font-size:9.5px;color:#ff98a4;font-weight:700;text-align:center">常驻鼠标轨</div>
+            <div class="pc-rail-item"><span>重甲</span><span class="ui-mono">1/12</span></div>
+            <div class="pc-rail-item"><span>步战</span><span class="ui-mono">0/16</span></div>
+            <div class="pc-rail-item"><span>火炮</span><span class="ui-mono">0/8</span></div>
+            <div class="pc-rail-item"><span>旋翼</span><span class="ui-mono">1/8</span></div>
+            <div class="pc-rail-item"><span>固定翼</span><span class="ui-mono">1/6</span></div>
+          </aside>
+
+          <div class="hud-layer">
+            <header class="hud-top">
+              <div class="console-top-left">
+                <div class="top-chip" style="border-color:rgba(255,82,102,0.45)">
+                  <span>← 大厅</span>
+                  <span style="color:var(--ui-text-muted)">|</span>
+                  <b class="ui-mono" style="color:var(--ui-state-select)">680p</b>
+                  <span>9KM 大地图</span>
+                </div>
+              </div>
+              <div class="console-top-center">
+                <div class="top-chip" style="border-color:rgba(255,82,102,0.45)">
+                  <span>进行中</span>
+                  <span class="zoom-dot">近景115m</span>
+                  <span class="zoom-dot active">中景460m</span>
+                  <span class="zoom-dot">总览9000m</span>
+                  <span class="pc-noise-tag">鼠键残件</span>
+                </div>
+              </div>
+              <div class="console-top-right">
+                <div class="top-chip" style="border-color:rgba(255,82,102,0.45);font-size:10.5px">
+                  <span>16:9 [U]</span><span>⛶</span><span>隐界面[F5]</span><span>暂停[ESC]</span><span>⊕演训[P]</span>
+                </div>
+              </div>
+            </header>
+
+            <div class="pc-toast">左键点选/框选 · 中键/WASD平移 · Q/E旋转 · 滚轮缩放 · 右键下令 <span class="pc-noise-tag">手柄态仍显 PC 文案</span></div>
+
+            <div class="hud-bottom-row">
+              <!-- 左下 PC 雷达（含 8 个鼠标微按钮） -->
+              <section class="pod console-radar" style="width:202px;border-color:rgba(255,82,102,0.45)">
+                <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ui-text-muted)">
+                  <span>[9KM][航线][网格]</span><span>[跟随][居中F]</span>
+                </div>
+                <div class="radar-screen">
+                  <canvas class="radar-canvas" data-radar-id="${stageIdx}" width="184" height="184"></canvas>
+                  <span class="radar-corner-tl">9KM · 1.0×</span>
+                  <span class="radar-corner-tr">+ − ⛶</span>
+                </div>
+                <div class="cg-strip">
+                  ${[1, 2, 3, 4, 5, 6].map(n => `<span class="cg-slot ${n === 1 ? 'active' : ''}">${n}</span>`).join('')}
+                </div>
+              </section>
+
+              <!-- 底中 PC 多卡片横滑坞 -->
+              <section class="pod pc-deck">
+                <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--ui-text-muted)">
+                  <span>全军(3) 地面 旋翼 固定翼</span><span>展开 ▴</span>
+                </div>
+                <div class="pc-cards-row">
+                  ${UNIT_ORDER.map(id => {
+                    const u = UNITS[id];
+                    return `
+                      <div class="pc-banner-card ${id === unit.id ? 'active' : ''}">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="${u.color}" fill-rule="evenodd"><path d="${u.sil}"/></svg>
+                        <div>
+                          <div style="font-weight:700;font-size:10px">${u.name.split(' ')[0]}</div>
+                          <div style="height:3px;background:${u.color};border-radius:2px;margin-top:3px"></div>
+                        </div>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </section>
+
+              <!-- 右下 PC 416px 宽大检视舱（矩形 2×2 与手柄菱形错位！） -->
+              <section class="pod pc-inspector" style="border-color:rgba(255,82,102,0.52)">
+                <div style="display:flex;gap:8px;align-items:center">
+                  <div class="mini-pip-screen" style="width:94px;height:56px">
+                    <span class="mini-pip-live"><i></i>LIVE</span>
+                    <svg viewBox="0 0 24 24" width="34" height="34" fill="${unit.color}" fill-rule="evenodd"><path d="${unit.sil}"/></svg>
+                  </div>
+                  <div style="flex:1;font-size:10.5px">
+                    <div style="font-weight:700">${unit.name} <span class="pc-noise-tag">416px 占屏</span></div>
+                    <div style="color:var(--ui-text-muted);margin:2px 0">状态/航速/坐标/高程 + 原生样式下拉 ROE ▾</div>
+                  </div>
+                </div>
+                <div style="font-size:10px;color:#ff98a4;display:flex;justify-content:space-between">
+                  <span>矩形 2×2 槽位（与物理菱形 △○□× 错位易误触）</span>
+                  <span>攻击 | 机动</span>
+                </div>
+                <div class="pc-cmd-2x2">
+                  <div class="pc-cmd-card is-mismatch"><span>${glyph('n')} ${page.slots[0].name}</span><small style="color:var(--ui-text-muted)">左上=△?</small></div>
+                  <div class="pc-cmd-card is-mismatch"><span>${glyph('e')} ${page.slots[1].name}</span><small style="color:var(--ui-text-muted)">右上=○?</small></div>
+                  <div class="pc-cmd-card is-mismatch"><span>${glyph('w')} ${page.slots[2].name}</span><small style="color:var(--ui-text-muted)">左下=□?</small></div>
+                  <div class="pc-cmd-card is-mismatch"><span>${glyph('s')} ${page.slots[3].name}</span><small style="color:var(--ui-text-muted)">右下=×?</small></div>
+                </div>
+              </section>
+            </div>
+          </div>`;
+      }
+
+      /* ======================== 680p 复古微缩战场模拟渲染 ======================== */
+      function drawBattlefield(canvas, unit) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d');
+        // 温暖军用微缩地形底色
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#2c352a');
+        g.addColorStop(0.5, '#353e30');
+        g.addColorStop(1, '#262d24');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        // 柔和等高地形斑块
+        ctx.fillStyle = 'rgba(20, 26, 20, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.28, h * 0.36, w * 0.22, h * 0.16, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(w * 0.72, h * 0.60, w * 0.25, h * 0.18, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Airbase 主跑道与滑行道（模拟 9km 机场核心区）
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.48);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = '#474a46';
+        ctx.fillRect(-w * 0.42, -32, w * 0.84, 64);
+        ctx.strokeStyle = 'rgba(235, 228, 200, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.40, 0);
+        ctx.lineTo(w * 0.40, 0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // 机库建筑投影
+        ctx.fillStyle = '#333834';
+        for (let i = -3; i <= 3; i += 1) {
+          ctx.fillRect(i * 92 - 22, -78, 46, 28);
+          ctx.fillStyle = 'rgba(10, 12, 10, 0.42)';
+          ctx.fillRect(i * 92 - 14, -50, 48, 8);
+          ctx.fillStyle = '#333834';
+        }
+        ctx.restore();
+
+        // 极细战术坐标格
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 64) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // 固定翼贴地主范围圈（紫色淡填 + 虚线描边）
+        ctx.save();
+        ctx.strokeStyle = unit.channel === 'plane' ? 'rgba(240, 211, 114, 0.65)' : 'rgba(177, 151, 252, 0.34)';
+        ctx.fillStyle = 'rgba(177, 151, 252, 0.07)';
+        ctx.lineWidth = unit.channel === 'plane' ? 2 : 1.2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.ellipse(w * 0.52, h * 0.46, 175, 105, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 三个单位场内贴地双环模拟
+        const pts = [
+          { x: w * 0.42, y: h * 0.52, col: '#38e5c0', lbl: 'M1A2 SEP v3', sel: unit.id === 'm1a2' },
+          { x: w * 0.56, y: h * 0.40, col: '#68c8ff', lbl: 'AH-64D · 30m', sel: unit.id === 'ah64' },
+          { x: w * 0.64, y: h * 0.35, col: '#b197fc', lbl: 'A-10C · 234m', sel: unit.id === 'a10' },
+        ];
+        for (const p of pts) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.sel ? 26 : 19, p.sel ? 16 : 12, 0, 0, Math.PI * 2);
+          ctx.fillStyle = p.sel ? 'rgba(240, 211, 114, 0.18)' : 'rgba(13, 14, 19, 0.35)';
+          ctx.fill();
+          ctx.lineWidth = p.sel ? 2.2 : 1.4;
+          ctx.strokeStyle = p.sel ? '#f0d372' : p.col;
+          ctx.stroke();
+
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '700 11px "Cascadia Mono", Consolas, monospace';
+          ctx.strokeStyle = 'rgba(9, 10, 15, 0.92)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(p.lbl, p.x + 14, p.y + 4);
+          ctx.fillStyle = p.sel ? '#f6de86' : '#f5f6f9';
+          ctx.fillText(p.lbl, p.x + 14, p.y + 4);
+          ctx.restore();
+        }
+
+        // 若处于瞄准态且为 A-10C，绘制红色拖线扫射带
+        if (state.mode === 'aim') {
+          ctx.save();
+          ctx.strokeStyle = '#ff5266';
+          ctx.fillStyle = 'rgba(255, 82, 102, 0.16)';
+          ctx.lineWidth = 2;
+          ctx.translate(w * 0.5, h * 0.47);
+          ctx.rotate(-0.22);
+          ctx.fillRect(-90, -14, 180, 28);
+          ctx.strokeRect(-90, -14, 180, 28);
+          ctx.restore();
+        }
+
+        // 远端尸群红区矢量点
+        ctx.fillStyle = 'rgba(255, 82, 102, 0.72)';
+        const horde = [[0.22, 0.25], [0.24, 0.27], [0.21, 0.29], [0.76, 0.28], [0.78, 0.31], [0.75, 0.32]];
+        for (const [rx, ry] of horde) {
+          ctx.beginPath();
+          ctx.arc(w * rx, h * ry, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawRadar(canvas, unit) {
+        const w = canvas.width;
+        const h = canvas.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0e1513';
+        ctx.fillRect(0, 0, w, h);
+
+        // 军图微光路网与网格
+        ctx.strokeStyle = 'rgba(56, 229, 192, 0.10)';
+        ctx.lineWidth = 1;
+        for (let i = 1; i < 4; i += 1) {
+          const p = (w / 4) * i;
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.stroke();
+        }
+
+        // 机场跑道轮廓
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.rotate(-0.22);
+        ctx.fillStyle = 'rgba(182, 186, 197, 0.26)';
+        ctx.fillRect(-w * 0.36, -6, w * 0.72, 12);
+        ctx.restore();
+
+        // 视野梯形框
+        ctx.strokeStyle = 'rgba(240, 211, 114, 0.75)';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(w * 0.30, h * 0.32, w * 0.40, h * 0.34);
+
+        // 单位光点
+        const dots = [
+          { x: w * 0.44, y: h * 0.53, c: '#38e5c0' },
+          { x: w * 0.55, y: h * 0.44, c: '#68c8ff' },
+          { x: w * 0.60, y: h * 0.41, c: '#b197fc' },
+          { x: w * 0.25, y: h * 0.28, c: '#ff5266' },
+          { x: w * 0.76, y: h * 0.30, c: '#ff5266' },
+        ];
+        for (const d of dots) {
+          ctx.fillStyle = d.c;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function renderStageCard(scheme, titleText, stageIdx) {
+        const unit = getUnit();
+        const aspectCls = !state.compare && state.aspect === '21:9' ? 'aspect-21x9' : '';
+        const safeCls = state.safeZone ? 'show-safe-zone' : '';
+        const inner = scheme === 'pc'
+          ? buildPcBaselineHud(unit, stageIdx)
+          : buildConsoleHud(unit, scheme, stageIdx);
+        return `
+          <div class="viewport-card">
+            <div class="viewport-head">
+              <span><strong>${titleText}</strong></span>
+              <span class="ui-mono">3D 净空 ${computeClearPct(scheme)} · ${state.compare ? '对照缩略' : (state.aspect === '21:9' ? '1588×680' : '1208×680')}</span>
+            </div>
+            <div class="game-stage ${aspectCls} ${safeCls}" data-stage-scheme="${scheme}">
+              <canvas class="bg-battlefield" data-bg-id="${stageIdx}" width="${state.aspect === '21:9' && !state.compare ? 1588 : 1208}" height="680"></canvas>
+              <div class="safe-zone-guide"></div>
+              ${inner}
+            </div>
+          </div>`;
+      }
+
+      function render() {
+        const wrap = document.getElementById('stage-wrap');
+        wrap.classList.toggle('is-compare', state.compare);
+
+        const schemeTitles = {
+          pc: '0 现状 PC 三舱 HUD（痛点复现）',
+          schemeA: '1 方案 A（推荐）：同 DOM 双形态 + 物理菱形武器盘',
+          schemeB: '2 方案 B：AoE IV 双扳机纯轮盘极简流',
+        };
+
+        if (state.compare) {
+          const rightScheme = state.scheme === 'pc' ? 'schemeA' : state.scheme;
+          wrap.innerHTML =
+            renderStageCard('pc', schemeTitles.pc, 0) +
+            renderStageCard(rightScheme, schemeTitles[rightScheme], 1);
+        } else {
+          wrap.innerHTML = renderStageCard(state.scheme, schemeTitles[state.scheme], 0);
+        }
+
+        const unit = getUnit();
+        wrap.querySelectorAll('canvas[data-bg-id]').forEach(c => drawBattlefield(c, unit));
+        wrap.querySelectorAll('canvas[data-radar-id]').forEach(c => drawRadar(c, unit));
+
+        // 同步按钮与 KPI
+        document.getElementById('kpi-clear-val').textContent = computeClearPct(state.scheme);
+        document.querySelectorAll('[data-scheme]').forEach(b => b.classList.toggle('active', b.dataset.scheme === state.scheme));
+        document.querySelectorAll('[data-state]').forEach(b => b.classList.toggle('active', b.dataset.state === state.mode));
+        document.querySelectorAll('[data-unit]').forEach(b => b.classList.toggle('active', b.dataset.unit === state.unitId));
+        document.getElementById('btn-compare').classList.toggle('active', state.compare);
+        document.getElementById('btn-pip-toggle').textContent = state.showPip ? 'PiP：迷你保留' : 'PiP：隐藏（推荐）';
+        document.getElementById('btn-pip-toggle').classList.toggle('active', !state.showPip);
+        document.getElementById('btn-r2-vis-toggle').textContent = state.r2IdleVisible ? 'R2盘：微缩常驻' : 'R2盘：松手隐藏';
+        document.getElementById('btn-style-toggle').textContent = state.style === 'ps5' ? 'PS5 键标' : 'Xbox 键标';
+        document.getElementById('btn-swap-toggle').textContent = state.psSwap ? '日亚 ○/×：开' : '日亚 ○/×：关';
+        document.getElementById('btn-swap-toggle').classList.toggle('active', state.psSwap);
+        document.getElementById('btn-aspect-toggle').textContent = state.aspect === '16:9' ? '16:9 680p' : '21:9 680p';
+        document.getElementById('btn-safe-toggle').classList.toggle('active', state.safeZone);
+      }
+
+      // 事件绑定
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-scheme], [data-state], [data-unit], [data-action], #btn-compare, #btn-pip-toggle, #btn-r2-vis-toggle, #btn-style-toggle, #btn-swap-toggle, #btn-aspect-toggle, #btn-safe-toggle');
+        if (!el) return;
+        if (el.dataset.scheme) state.scheme = el.dataset.scheme;
+        else if (el.dataset.state) state.mode = el.dataset.state;
+        else if (el.dataset.unit) { state.unitId = el.dataset.unit; state.cmdPage = 0; }
+        else if (el.id === 'btn-compare') state.compare = !state.compare;
+        else if (el.id === 'btn-pip-toggle') state.showPip = !state.showPip;
+        else if (el.id === 'btn-r2-vis-toggle') state.r2IdleVisible = !state.r2IdleVisible;
+        else if (el.id === 'btn-style-toggle') state.style = state.style === 'ps5' ? 'xbox' : 'ps5';
+        else if (el.id === 'btn-swap-toggle') state.psSwap = !state.psSwap;
+        else if (el.id === 'btn-aspect-toggle') state.aspect = state.aspect === '16:9' ? '21:9' : '16:9';
+        else if (el.id === 'btn-safe-toggle') state.safeZone = !state.safeZone;
+        else if (el.dataset.action === 'prev-unit') {
+          const idx = UNIT_ORDER.indexOf(state.unitId);
+          state.unitId = UNIT_ORDER[(idx + UNIT_ORDER.length - 1) % UNIT_ORDER.length];
+        } else if (el.dataset.action === 'next-unit') {
+          const idx = UNIT_ORDER.indexOf(state.unitId);
+          state.unitId = UNIT_ORDER[(idx + 1) % UNIT_ORDER.length];
+        } else if (el.dataset.action === 'page-0') state.cmdPage = 0;
+        else if (el.dataset.action === 'page-1') state.cmdPage = 1;
+        else if (el.dataset.action === 'cycle-roe') state.roeIndex = (state.roeIndex + 1) % ROE_CYCLE.length;
+        else if (el.dataset.action === 'hold-r2') state.mode = state.mode === 'r2' ? 'play' : 'r2';
+        render();
+      });
+
+      // 键盘即时体验
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        if (e.key === '0') { state.scheme = 'pc'; render(); }
+        else if (e.key === '1') { state.scheme = 'schemeA'; render(); }
+        else if (e.key === '2') { state.scheme = 'schemeB'; render(); }
+        else if (e.key === 'c' || e.key === 'C') { state.compare = !state.compare; render(); }
+        else if (e.key === 'e' || e.key === 'E') { state.mode = 'r2'; render(); }
+        else if (e.key === 'q' || e.key === 'Q') { state.mode = 'sonar'; render(); }
+        else if (e.key === 'b' || e.key === 'B') { state.mode = state.mode === 'deploy' ? 'play' : 'deploy'; render(); }
+        else if (e.key === ' ') { e.preventDefault(); state.mode = state.mode === 'wheel' ? 'play' : 'wheel'; render(); }
+        else if (e.key === 'Tab') {
+          e.preventDefault();
+          const idx = UNIT_ORDER.indexOf(state.unitId);
+          state.unitId = UNIT_ORDER[(idx + 1) % UNIT_ORDER.length];
+          render();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'e' || e.key === 'E' || e.key === 'q' || e.key === 'Q') {
+          if (state.mode === 'r2' || state.mode === 'sonar') {
+            state.mode = 'play';
+            render();
+          }
+        }
+      });
+
+      // 真实 Gamepad API 监听（插上 PS5/Xbox 手柄直接联动预览）
+      let prevL1 = false;
+      let prevR1 = false;
+      let prevCreate = false;
+      let prevPadR2 = false;
+      function pollGamepad() {
+        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+        const pad = pads[0];
+        const kpi = document.getElementById('kpi-pad');
+        if (pad) {
+          kpi.classList.add('is-pad-live');
+          kpi.textContent = `已连接手柄：${pad.id.slice(0, 26)}`;
+          const r2Held = (pad.buttons[7]?.value || 0) > 0.35;
+          const l1 = Boolean(pad.buttons[4]?.pressed);
+          const r1 = Boolean(pad.buttons[5]?.pressed);
+          const crt = Boolean(pad.buttons[8]?.pressed);
+          let dirty = false;
+          if (r2Held !== prevPadR2) {
+            prevPadR2 = r2Held;
+            state.mode = r2Held ? 'r2' : 'play';
+            dirty = true;
+          }
+          if (l1 && r1 && state.mode !== 'wheel') {
+            state.mode = 'wheel';
+            dirty = true;
+          } else if (l1 && !prevL1 && !r1) {
+            const idx = UNIT_ORDER.indexOf(state.unitId);
+            state.unitId = UNIT_ORDER[(idx + UNIT_ORDER.length - 1) % UNIT_ORDER.length];
+            dirty = true;
+          } else if (r1 && !prevR1 && !l1) {
+            const idx = UNIT_ORDER.indexOf(state.unitId);
+            state.unitId = UNIT_ORDER[(idx + 1) % UNIT_ORDER.length];
+            dirty = true;
+          }
+          if (crt && !prevCreate) {
+            state.mode = state.mode === 'deploy' ? 'play' : 'deploy';
+            dirty = true;
+          }
+          prevL1 = l1;
+          prevR1 = r1;
+          prevCreate = crt;
+          if (dirty) render();
+        }
+        requestAnimationFrame(pollGamepad);
+      }
+
+      render();
+      requestAnimationFrame(pollGamepad);
+    })();
+  </script>
+</body>
+</html>
