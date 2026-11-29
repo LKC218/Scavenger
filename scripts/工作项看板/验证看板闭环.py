@@ -118,9 +118,18 @@ def verify_local_single_mode(tmp_dir: Path) -> None:
             with _OPENER.open(f"http://127.0.0.1:{port}{static_path}", timeout=5.0) as resp:
                 assert resp.status == 200 and len(resp.read()) > 100
 
-        # 2. 预置工作区：零假工作项、next_seq=1、5 大模块分类 × 13 个 Scavenger 实战模块 + 8 标准标签
+        # 2. 预置工作区：零假工作项、next_seq=1、3 个预置成员（不含 Claude）、5 大模块分类 × 13 个 Scavenger 实战模块 + 8 标准标签
         st, _, boot = http_json(port, "GET", "/api/v1/bootstrap")
-        assert st == 200 and len(boot["projects"]) == 1 and len(boot["members"]) == 4
+        assert st == 200 and len(boot["projects"]) == 1 and len(boot["members"]) == 3
+        assert all("claude" not in (m["name"] + m["display_name"]).lower() for m in boot["members"]), f"不应预置 Claude：{boot['members']}"
+        # 2a. 验证新增与移除 AI Agent 槽位，以及禁止移除最后一位人类成员保护
+        sole_human_id = next(m["id"] for m in boot["members"] if m["kind"] == "human")
+        st_blk, _, blk_res = http_json(port, "DELETE", f"/api/v1/members/{sole_human_id}")
+        assert st_blk == 400 and blk_res["error"] == "validation_error"
+        st_add, _, added_m = http_json(port, "POST", "/api/v1/members", {"display_name": "临时模型Agent", "kind": "agent", "role": "临时验证"})
+        assert st_add == 201 and added_m["member"]["kind"] == "agent"
+        st_del, _, del_res = http_json(port, "DELETE", f"/api/v1/members/{added_m['member']['id']}")
+        assert st_del == 200 and del_res["deleted"]["display_name"] == "临时模型Agent"
         assert len(boot["module_categories"]) == 5
         pid = boot["projects"][0]["id"]
         st, _, pitems = http_json(port, "GET", f"/api/v1/projects/{pid}/items")

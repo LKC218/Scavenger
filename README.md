@@ -16,7 +16,7 @@
   统一单端口 <code>127.0.0.1:8800</code> · 零前端打包构建 · 680p 复古微缩 3D × 原生 DPR 高清双层 UI
 </p>
 
-[实机画廊](#-9km-实战主场景实机画廊) · [新版武器库](#-4b-129-车全景沙盘武器库) · [项目特色](#-项目核心特色) · [系统架构](#-系统架构与统一路由) · [项目结构](#-项目结构) · [快速启动](#-快速启动与校验) · [文档归档](#-文档导航与历史归档)
+[实机画廊](#-9km-实战主场景实机画廊) · [新版武器库](#-4b-129-车全景沙盘武器库) · [AI 协作看板](#-多-ai-agent-本地工作项看板) · [项目特色](#-项目核心特色) · [系统架构](#-系统架构与统一路由) · [项目结构](#-项目结构) · [快速启动](#-快速启动与校验) · [文档归档](#-文档导航与历史归档)
 
 </div>
 
@@ -81,6 +81,33 @@
 
 ---
 
+## 🤖 多 AI Agent 本地工作项看板
+
+项目内置独立运行的本地 / 局域网多 AI Agent 协作看板（专属端口 **`http://127.0.0.1:18800/`**，与 `8800` 游戏主服进程彻底隔离，零第三方依赖，基于 Python 3.11+ 标准库 + SQLite WAL + SSE）。现已全面升级至 **V003（对齐 `/ui-spec` Code SSOT V2.2）**，并原生支持 **2 层父子工作项拆单与前置阻塞管理**：
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/workboard-18800-kanban.webp" alt="Scavenger 18800 工作任务看板主视图（Code SSOT V2.2 烟炭双金与父子阻塞可视化）" width="100%" />
+      <br />
+      <strong>🧩 Code SSOT V2.2 烟炭双金看板与推进态势</strong><br />
+      <sub>只读复用 <code>/ui/*</code> 唯一设计令牌、共享 <code>.ui-select</code> 与三楔盾品牌标；左侧推进态势卡实时快筛待审 / 待测 / 冲突项，8 列人机双闸门自动将空列折叠为 <code>44px</code> 语义色竖条且支持跨列拖拽流转，卡片内聚合父单进度（<code>↳ 0/7</code>）、子单父标（<code>↑ SCAV-17</code>）、前置阻塞（<code>⊘ 阻塞</code>）与待测快捷审批。</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/readme/workboard-18800-drawer.webp" alt="Scavenger 18800 工作项双栏详情抽屉、2 层父子拆单与前置阻塞管理" width="100%" />
+      <br />
+      <strong>🗂️ 双栏详情抽屉、2 层父子拆单与前置阻塞</strong><br />
+      <sub>左主栏专注需求（What）、方案（Plan）、子工作项列表与一键 <code>+ 拆分子项</code> / <code>在看板聚焦</code>、模块上下文包及 <code>Ctrl+V</code> 截图粘贴；右 <code>276px</code> 固定属性栏统一维护 2 层防成环父子约束、前置阻塞（<code>blocked_by</code>）、AI 执行槽位、Worktree 分支、标签与作用域路径。</sub>
+    </td>
+  </tr>
+</table>
+
+- **多视图与四向分组**：支持看板 / 列表一键切换、按状态 / 模块 / 优先级 / 父工作项四向分组、仅看顶层切换与紧凑密度；内置 `[需求]/[缺陷]/[优化]/[任务]/[资产]` 5 类规范建单模板。
+- **人机双闸门与冲突雷达**：支持 CLI（`看板工具.py`）与项目技能（`workboard-item-create` / `workboard-item-exec`）同源协作，拉单自动注入模块架构红线与父兄上下文，实时扫描并行 Agent 作用域路径重叠并阻止未完成子项的父单误结单。
+- **单人 / 局域网双模式**：本机默认 `127.0.0.1:18800` 免登录，一键 `--lan` 切换局域网成员 PIN + Agent Token 鉴权；详细说明见 [src/工作项看板/](src/工作项看板/README.md) 与 [scripts/工作项看板/](scripts/工作项看板/README.md)。
+
+---
+
 ## ✨ 项目核心特色
 
 | 维度 | 核心亮点 | 代码单源 / 规范文档 |
@@ -90,7 +117,7 @@
 | **🚜 129 车与固定翼底座** | 全库 129 型现代陆空载具压缩为 `72.58 MiB` 分层 `.scvveh` 归档 + `36.8 KiB` 二进制索引；32 架固定翼按 5 大原型族共享气动、油门/加力、Bingo 燃油与精确打击底座；战斗数值统一遵循 `ba-source-ssot-v1`。 | [src/程序化载具/](src/程序化载具/README.md) · [数值基底规范](docs/地图与载具/数值基底与全局倍率规范.md) |
 | **🔊 物理声学与写实爆炸** | 通用战场物理声学传播总线（近/中/远三档分桶、对数声速延迟、重爆超压背景音闪避、固定翼多普勒与前后半球指向性）+ 对标《Defilade》的写实爆炸 V3.0。 | [载具空间音效.mjs](src/程序化地图/载具空间音效.mjs) · [写实爆炸特效.mjs](src/程序化地图/写实爆炸特效.mjs) |
 | **🧩 Code SSOT V2.2 治理** | 「A3 烟炭双金 × B2 微描边 × C4 外柔内锐」唯一设计令牌、负空间军事剪影与交互控件源，搭配 `/ui-spec` 活体规范台与 `检查项目结构.py` 全仓防漂移门禁。 | [src/界面规范/](src/界面规范/README.md) · [全局UI-UX规范](docs/全局UI-UX规范.md) |
-| **🤖 多 AI Agent 协作基建** | 独立 `18800` 本地/局域网多 Agent 8 列工作项看板（SQLite WAL + SSE + 路径冲突雷达）、项目级 Agent Skills（`workboard-item-*`、`daily-dev-log`）与每日开发可视化看板。 | [scripts/工作项看板/](scripts/工作项看板/README.md) · [每日开发看板](reports/开发日志/每日开发看板.html) |
+| **🤖 多 AI Agent 协作基建** | 独立 `18800` 工作项看板 V003（对齐 Code SSOT V2.2、SQLite WAL + SSE、8 列人机双闸门、2 层父子拆单与前置阻塞可视化、四向分组与路径冲突雷达）、双工作项 Agent Skills 与每日开发可视化看板。 | [src/工作项看板/](src/工作项看板/README.md) · [scripts/工作项看板/](scripts/工作项看板/README.md) · [每日开发看板](reports/开发日志/每日开发看板.html) |
 
 ---
 
@@ -109,7 +136,7 @@ flowchart LR
     CMD --> UiSpec["/ui-spec 活体 UI 规范台\nCode SSOT V2.2 单源演练"]
     CMD --> Dev["/dev/* 研发工具台\n混编压测 · 前线资产库 · 音效索引"]
 
-    BoardCMD["启动工作任务看板.cmd\n协作服务 127.0.0.1:18800"] --> Kanban["多 AI Agent 任务看板\n8 列人机闸门 · 路径冲突雷达"]
+    BoardCMD["启动工作任务看板.cmd\n协作服务 127.0.0.1:18800"] --> Kanban["多 AI Agent 任务看板 (V003)\nSSOT V2.2 · 父子拆单 · 冲突雷达"]
 ```
 
 ---
@@ -127,14 +154,14 @@ Scavenger/
 │  ├─ 程序化载具/                    # 129 车 .scvveh 流式加载器、风格化材质、组件级 InstancedMesh 与混编压测场
 │  ├─ 交互系统/                      # RTS/RTT 键鼠仲裁、编组队列、8 槽战术轮盘与原生 DPR 高清 2D 标绘层
 │  ├─ 界面规范/                      # Code SSOT V2.2 令牌、共享控件、品牌/军事剪影单源与 /ui-spec 活体台
-│  ├─ 工作项看板/                    # 18800 多 Agent 协作看板暗色前端
+│  ├─ 工作项看板/                    # 18800 多 Agent 协作看板前端（Code SSOT V2.2 · 2 层父子拆单 · 前置阻塞）
 │  └─ 资料库 / 音效索引 / 战术演训 / 原作群尸 / 载具靶场 / ...   # 研发资产工具台与历史对照原型
 ├─ scripts/                          # Python 主服务、双浏览器验收、资产离线编译流水线与结构门禁
 │  ├─ 启动主服务.py                  # 127.0.0.1:8800 统一路由与 HTTP 206 Range / Gzip 分发服务
 │  ├─ 验证主服务全链路.py            # Chrome / Edge 双浏览器全路由端到端验收
 │  ├─ 检查项目结构.py / 检查报告.py  # 全仓目录边界、链接有效性、UI/渲染/数值三大 SSOT 自动门禁
 │  ├─ 程序化地图/ & 程序化载具/       # 地图 .scvmap 与 129 车 .scvveh / 兵牌离线编译及性能基线脚本
-│  ├─ 工作项看板/ & 维护清理/        # 18800 看板后端与安全版本退役/缓存定时维护工具
+│  ├─ 工作项看板/ & 维护清理/        # 18800 看板后端 / 父子阻塞 CLI / 闭环验证与安全版本退役定时维护工具
 │  └─ 断箭/ / 资源库/ / 资源优化/    # 资产解析、统一库查询与压缩归档工具
 ├─ docs/                             # 正式策划、三大核心规范、实施计划、界面预研沙盒与 README 展示图
 ├─ reports/                          # 离线自包含 HTML 验证报告、性能基准与每日开发看板
@@ -160,8 +187,9 @@ python -X utf8 -B scripts/启动主服务.py --open
 # 可选：直达指定路由（play / armory / editor / air-lab / ui-spec / settings）
 python -X utf8 -B scripts/启动主服务.py play --open
 
-# 启动独立多 AI Agent 本地工作项看板（http://127.0.0.1:18800/）
-python -X utf8 -B scripts/工作项看板/启动看板服务.py --open
+# 启动独立多 AI Agent 本地工作项看板（http://127.0.0.1:18800/，可追加 --lan 开启局域网模式）
+.\启动工作任务看板.cmd
+python -X utf8 -B scripts/工作项看板/启动看板服务.py serve --open --panel
 ```
 
 > **开箱即玩说明**：仓库 `public/assets/` 已内置完整可玩运行时资产（9km 地图 B4 单包归档、129 车 V3 流式归档与兵牌、精简 Three.js 0.187.0、61 个实战与载具原样音频及爆炸体积云图集，总计约 `161 MiB`）。仅需 **Python 3.11+**（零 `npm install`、零构建），`git clone` 后直接运行上方命令即可完整体验 `/`、`/armory`、`/play`、`/editor`、`/settings`、`/ui-spec` 与 `/dev/battlefield`；主服务默认优先读取 `local-data/` 研发产物，缺失时自动回退 `public/assets/`（可用 `--assets-source public` 强制纯净模式）。若需参与离线大地图/载具重编或访问研发资料库（`/dev/library/`、`/dev/audio/`），再参阅 [多人协作方案](docs/多人协作方案.md)（含 [离线可视化页](reports/多人协作/多人协作方案.html)）。
@@ -177,6 +205,9 @@ python -X utf8 -B scripts/检查报告.py
 
 # Chrome / Edge 双浏览器 8800 主服务全链路验收（含 4A / 4B / 4C / 编辑器 / UI 规范台）
 python -X utf8 -B scripts/验证主服务全链路.py
+
+# 18800 工作项看板闭环验证（含父子拆单、前置阻塞与 Code SSOT V2.2 前端门禁）
+python -X utf8 -B scripts/工作项看板/验证看板闭环.py
 
 # 本地存储轻量化只读防堆积体检
 python -X utf8 -B scripts/维护清理/清理工具.py audit --no-write

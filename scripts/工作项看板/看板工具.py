@@ -7,7 +7,7 @@
   python -X utf8 -B scripts/工作项看板/看板工具.py create --title "[缺陷] 21:9画幅下投弹圈偏移" --module "操作交互与战术标绘" --priority high --label "缺陷修复,UI/UX" --scope "src/交互系统/" --desc-file tmp/item.md --dry-run
   python -X utf8 -B scripts/工作项看板/看板工具.py update SCAV-3 --add-label "需评审" --scope "src/交互系统/指令与标绘层.mjs"
   python -X utf8 -B scripts/工作项看板/看板工具.py lint --all
-  python -X utf8 -B scripts/工作项看板/看板工具.py claim SCAV-3 --agent "Claude-主程" --branch "feat/scav-3"
+  python -X utf8 -B scripts/工作项看板/看板工具.py claim SCAV-3 --agent "Gemini-前端" --branch "feat/scav-3"
   python -X utf8 -B scripts/工作项看板/看板工具.py submit-plan SCAV-3 --plan-file tmp/plan.md
   python -X utf8 -B scripts/工作项看板/看板工具.py approve-plan SCAV-3
   python -X utf8 -B scripts/工作项看板/看板工具.py heartbeat SCAV-3 --note "编码完成，开始测试"

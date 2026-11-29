@@ -1684,21 +1684,26 @@ function renderSettingsView() {
           <tr><th>名称</th><th>类型</th><th>职责</th><th>Agent Token / 接口凭据</th><th>操作</th></tr>
         </thead>
         <tbody>
-          ${state.members
-            .map(
-              (m) => `
+          ${(() => {
+            const humanCount = state.members.filter((x) => x.kind === "human").length;
+            return state.members
+              .map((m) => {
+                const canDelete = m.kind === "agent" || humanCount > 1;
+                return `
             <tr>
               <td><span class="avatar-dot avatar-sm" style="background:${safeColor(m.avatar_color)};margin-right:7px">${esc(m.display_name.slice(0, 1))}</span><b>${esc(m.display_name)}</b></td>
               <td>${m.kind === "agent" ? "AI Agent" : "人类成员"}</td>
               <td style="color:var(--text-secondary)">${esc(m.role || "-")}</td>
               <td><span class="code-inline">${esc(m.api_token || m.token_preview || "***")}</span></td>
-              <td>
+              <td style="display:flex;gap:6px;flex-wrap:wrap">
                 ${m.api_token ? `<button class="btn btn-xs" data-copy-token="${esc(m.api_token)}">复制 Token</button>` : ""}
                 <button class="btn btn-xs" data-rotate-token="${m.id}">重置 Token</button>
+                ${canDelete ? `<button class="btn btn-xs btn-danger" data-delete-member="${m.id}" data-member-name="${esc(m.display_name)}">移除</button>` : ""}
               </td>
-            </tr>`
-            )
-            .join("")}
+            </tr>`;
+              })
+              .join("");
+          })()}
         </tbody>
       </table>
     </div>
@@ -3096,6 +3101,25 @@ function bindStaticEvents() {
         toast("API Token 已轮换更新", "success");
       } catch (err) {
         toast(err.message || "轮换 Token 失败", "error");
+      }
+      return;
+    }
+    const delMem = e.target.closest("[data-delete-member]");
+    if (delMem) {
+      const mid = Number(delMem.dataset.deleteMember);
+      const mName = delMem.dataset.memberName || `#${mid}`;
+      if (!confirm(`确认移除成员 / AI Agent「${mName}」吗？\n已指派给该槽位的工作项将自动解除指派，历史正文与评论完整保留。`)) return;
+      try {
+        await api(`/api/v1/members/${mid}`, { method: "DELETE" });
+        if (String(state.filters.memberId) === String(mid)) state.filters.memberId = "";
+        if (Number(state.actorOverrideId) === mid) {
+          state.actorOverrideId = null;
+          localStorage.removeItem("lb_actor_id");
+        }
+        await loadBootstrapAndProject();
+        toast(`已移除「${mName}」`, "success");
+      } catch (err) {
+        toast(err.message || "移除成员失败", "error");
       }
     }
   });

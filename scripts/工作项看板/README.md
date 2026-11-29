@@ -60,7 +60,7 @@ python -X utf8 -B scripts/工作项看板/看板工具.py lint --all
 python -X utf8 -B scripts/工作项看板/看板工具.py update SCAV-2 --parent SCAV-1 --add-blocked-by SCAV-1 --add-label "需评审" --add-scope "src/交互系统/契约与仲裁.mjs"
 
 # 认领 -> 提交方案待审 -> 批准开工 -> 汇报心跳 -> 提交测试 -> 结单
-python -X utf8 -B scripts/工作项看板/看板工具.py claim SCAV-1 --agent "Claude-主程" --branch "feat/scav-1"
+python -X utf8 -B scripts/工作项看板/看板工具.py claim SCAV-1 --agent "Gemini-前端" --branch "feat/scav-1"
 python -X utf8 -B scripts/工作项看板/看板工具.py submit-plan SCAV-1 --plan-file tmp/plan.md
 python -X utf8 -B scripts/工作项看板/看板工具.py approve-plan SCAV-1
 python -X utf8 -B scripts/工作项看板/看板工具.py heartbeat SCAV-1 --note "已完成核心改动，准备跑验证"

@@ -86,15 +86,15 @@ python -X utf8 -B scripts/工作项看板/看板工具.py heartbeat SCAV-1 --bra
   ```powershell
   python -X utf8 -B scripts/工作项看板/看板工具.py attach SCAV-1 "<修复后截图路径>"
   ```
-- 流转至 `qa_wait`（待测试）并汇报给工程师验收：
+- 流转至 `qa_wait`（待测试）并汇报给工程师验收（**凡涉及前台新功能、视觉/交互或实战规则，提测说明必须附带开发者测试面板复现路径**，例如 `访问 /play?dev=1 → 对应分页 → 点击一键场景`，遵循 `docs/开发者测试面板规范.md`）：
   ```powershell
-  python -X utf8 -B scripts/工作项看板/看板工具.py submit-qa SCAV-1 --note "改动文件：...；验证通过：模块 verify_cmd + 检查项目结构.py"
+  python -X utf8 -B scripts/工作项看板/看板工具.py submit-qa SCAV-1 --note "改动文件：...；验证通过：模块 verify_cmd + 检查项目结构.py；面板复现路径：/play?dev=1 -> ..."
   ```
 
 ### 第 5 步：工程师验收通过后结单收口
 
 - 若工程师打回（`rejected`），读取打回原因并在 `in_progress` 补齐修复后重新 `submit-qa`。
-- 工程师明确回复验收通过后，执行结单并按 `AGENTS.md` 处理清理任务（有旧版退役先 `accept`，无持续依赖再 `close`）：
+- 工程师明确回复验收通过后，先核查本单是否遗留 `lifecycle: 'experimental'` 临时调试分页（一次性调试项须清理或经确认转正为 `persistent`），再执行结单并按 `AGENTS.md` 处理清理任务（有旧版退役先 `accept`，无持续依赖再 `close`）：
   ```powershell
   python -X utf8 -B scripts/工作项看板/看板工具.py done SCAV-1 --note "工程师人工验收通过"
   ```

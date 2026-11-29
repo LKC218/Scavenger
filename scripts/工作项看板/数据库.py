@@ -528,10 +528,9 @@ class BoardStore:
     def _seed_initial_workspace(self, conn: sqlite3.Connection) -> None:
         """初始化空白正式工作区：仅写入成员、SCAV 项目、5 大分类 × 13 个实战模块与标准标签，不注入任何假工作项。"""
         now = utc_now_iso()
-        # 1. 预置人类主理人与 3 个 AI Agent 槽位
+        # 1. 预置人类主理人与 2 个 AI Agent 槽位（不含未配置的 Claude；后续可在项目设置中自由增删）
         members_seed = [
             ("engineer", "工程师", "human", "项目主理人 / 验收人", "#f59e0b", hash_pin("1234")),
-            ("claude_lead", "Claude-主程", "agent", "架构设计与核心编码", "#8b5cf6", ""),
             ("gemini_ui", "Gemini-前端", "agent", "看板界面与交互设计", "#06b6d4", ""),
             ("codex_qa", "Codex-验收", "agent", "自动化回归与门禁巡检", "#10b981", ""),
         ]
@@ -700,6 +699,41 @@ class BoardStore:
             seq = self._append_event(conn, None, None, actor_id, "member_updated", {"member_id": member_id})
             updated = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
             return self._member_row_to_dict(updated, include_token=bool(data.get("rotate_token"))), seq
+
+    def delete_member(self, member_id: int, actor_id: int | None) -> tuple[dict[str, Any], int]:
+        with self._tx() as conn:
+            row = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
+            if not row:
+                raise NotFoundError(f"成员不存在：{member_id}")
+            if row["kind"] == "human":
+                human_cnt = int(
+                    conn.execute("SELECT COUNT(*) FROM members WHERE kind = 'human' AND is_active = 1").fetchone()[0]
+                )
+                if human_cnt <= 1:
+                    raise ValidationError("至少须保留一位活跃人类成员，无法移除")
+            cleared_items = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM work_items WHERE agent_id = ? OR owner_id = ?",
+                    (member_id, member_id),
+                ).fetchone()[0]
+            )
+            deleted = self._member_row_to_dict(row)
+            conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
+            seq = self._append_event(
+                conn,
+                None,
+                None,
+                actor_id,
+                "member_deleted",
+                {
+                    "member_id": member_id,
+                    "name": row["name"],
+                    "display_name": row["display_name"],
+                    "kind": row["kind"],
+                    "cleared_items": cleared_items,
+                },
+            )
+            return deleted, seq
 
     # ---------- 项目、模块与标签 ----------
 

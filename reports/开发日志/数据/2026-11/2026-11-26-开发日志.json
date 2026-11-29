@@ -1,0 +1,343 @@
+{
+  "date": "2026-11-26",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-11-27 03:35:00 +0800",
+  "headline": "全天高强度推进实战体验、性能突破与版本收口：落地八槽轮盘、跨页载具详情卡、9km 战争迷雾与固定翼 M1–M3 打磨，攻克缩放闪黑与 Phase 1/3 性能瓶颈，并分 7 批推送主干。",
+  "kpis": {
+    "goals_achieved": 4,
+    "goals_total": 8,
+    "pending_actions": 6,
+    "repo_files": 56,
+    "git_dirty": 15
+  },
+  "goals": [
+    {
+      "id": "goal-fw-polish-m1-m3-and-routes",
+      "title": "固定翼深度打磨（M1–M3）、大厅布局重构与全站统一返回入口",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "技术全绿 · 待实机试飞验收",
+      "summary": "落地加力音频、1-DC 贴地软影、L1 盘旋、热诱弹与弹射/撞地拖痕及 Live PiP 地平仪；同步重构大厅 3×2 编队、新增 /air-lab 短路由与全站左上返回入口。",
+      "highlights": [
+        "M1–M3 补齐加力音、1-DC 贴地软影、2+2+2 热诱弹、弹射弧与撞地拖痕",
+        "重构 / 大厅 3×2 战备编队与研发工作台，新增 /air-lab 与 /dev/air-audio",
+        "沉淀 .ui-back-home 全站左上返回入口并根除快速跨页退场销毁竞态"
+      ],
+      "metrics": [
+        { "label": "固定翼规则与贴地软影", "before": "无贴地软影/加力音", "after": "8/8 通过 · 1 DC" },
+        { "label": "全站路由与退场竞态", "before": "返回分散 / 退场报错", "after": "全路由贯通 / 0 错" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "a19b66dc", "start": "00:04", "end": "01:41", "label": "固定翼 M1–M3 打磨、大厅重构与统一返回" }
+      ],
+      "files": [
+        "src/程序化地图/固定翼底座.mjs",
+        "src/程序化地图/固定翼调试模式.mjs",
+        "src/程序化地图/实时实况镜头.mjs",
+        "src/主入口/index.html",
+        "src/主入口/主入口.mjs",
+        "src/界面规范/组件.css",
+        "scripts/启动主服务.py",
+        "scripts/程序化地图/验证固定翼底座规则.mjs"
+      ],
+      "verification": "固定翼规则单测 8/8、主服务与路由全链路、结构门禁均通过；两项 0d49a046 保护任务待试飞验收。"
+    },
+    {
+      "id": "goal-scav8-9-fog-of-war",
+      "title": "9km 战争迷雾双通道引擎、3D 柔边渲染与小地图同步（SCAV-8 / SCAV-9）",
+      "category": "玩法与规范",
+      "status": "waiting_accept",
+      "status_label": "SCAV-9 测试中 · SCAV-8 拆子单",
+      "summary": "落地 256×256 RGBA8 双通道战争迷雾引擎（6 架 UAV 梯队与有人机掠扫）、680p 3D 柔边后处理与小地图 1:1 同步；已拆出 SCAV-25/26 继续打磨。",
+      "highlights": [
+        "新增零依赖战争迷雾引擎：6 架 UAV 分级开图、有人机窄走廊掠扫与失联残影",
+        "EffectComposer 接入 FogOfWarPass，高空友机/HDR 自发光与外围沙盘全豁免",
+        "左下小地图 10Hz 同步双通道迷雾、UAV 侦察虚线圈与失联幽灵标"
+      ],
+      "metrics": [
+        { "label": "战争迷雾规则与耗时", "before": "全图无战争迷雾", "after": "10/10 · 均值 0.67ms" },
+        { "label": "双浏览器实战 HUD", "before": "-", "after": "Chrome/Edge 6/6" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1d210f75", "start": "01:18", "end": "02:01", "label": "SCAV-8/9 战争迷雾引擎与 3D/小地图实装" }
+      ],
+      "files": [
+        "src/程序化地图/战争迷雾引擎.mjs",
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/程序化地形.mjs",
+        "src/程序化地图/战术小地图.mjs",
+        "src/交互系统/指令与标绘层.mjs",
+        "scripts/程序化地图/验证战争迷雾规则.mjs"
+      ],
+      "verification": "迷雾规则单测 10/10、固定翼 8/8 与双端 HUD 6/6 全绿；SCAV-8 拆出 SCAV-25/26 打磨，SCAV-9 测试中。"
+    },
+    {
+      "id": "goal-scav14-perf-phase1",
+      "title": "网页端性能剖面与 Phase 1 迷雾/热路径卡顿清零（SCAV-14）",
+      "category": "性能优化",
+      "status": "waiting_accept",
+      "status_label": "硬件门禁全绿 · SCAV-14 待测",
+      "summary": "完成 RX 7900 XTX 四阶段性能优化方案并实装 Phase 1：迷雾 O(1) 遮挡缓存压平 100 混编卡顿，清零每帧 549 次回流与道面双画重入，录入 3 张优化单。",
+      "highlights": [
+        "预烘焙 256×256 静态遮挡/高程缓存与静止射线复用，根除 59.7ms 周期尖峰",
+        "ResizeObserver 尺寸缓存 + 10-bit 名牌脏比对，清零每帧强制回流与 CSS 查询",
+        "upgradeToFullPrecision 加单例 Promise 锁并新增硬件探针，录入 SCAV-14/15/16"
+      ],
+      "metrics": [
+        { "label": "100 混编 10Hz 峰值", "before": "59.7ms（78 FPS）", "after": "≤2.0ms / 129 FPS" },
+        { "label": "热路径回流与道面重入", "before": "549次/帧 + 双画道面", "after": "0 回流 / 1 次提交" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1ddb473b", "start": "13:53", "end": "17:32", "label": "四阶段性能方案、Phase 1 实施与建单" }
+      ],
+      "files": [
+        "docs/网页端性能优化-实施计划.md",
+        "src/程序化地图/战争迷雾引擎.mjs",
+        "src/程序化地图/场景运行.mjs",
+        "src/交互系统/战场适配器.mjs",
+        "src/交互系统/指令与标绘层.mjs",
+        "src/交互系统/镜头控制.mjs",
+        "scripts/程序化地图/验证网页性能基线.py"
+      ],
+      "verification": "RX 7900 XTX 硬件探针、迷雾 13/13 单测与结构门禁全绿；SCAV-14 处于 qa_wait 待人工验收。"
+    },
+    {
+      "id": "goal-scav15-phase3-worker-heap",
+      "title": "后台全精度升级 Web Worker 零拷贝与堆峰值压降（SCAV-15）",
+      "category": "性能优化",
+      "status": "waiting_accept",
+      "status_label": "Phase 3 9/9 全绿 · 待测",
+      "summary": "新增空间索引解码 Worker 零拷贝解析 SCVH 2m 高程与高度纹理，重构小地图异步分片烘焙、yieldToMain 与 PSO 预热，压降后台升级卡顿与堆峰值。",
+      "highlights": [
+        "新增空间索引解码Worker.mjs，独立线程生成高度纹理经 Transfer 零拷贝回传",
+        "分阶段拉取-挂载-释放 + { cacheSlice: false }，JS 堆峰值由 420.3 降至 294.9 MiB",
+        "小地图异步分片烘焙与冷启动 PSO 预热，后台全精度升级提速 ~20% 且 0 长任务"
+      ],
+      "metrics": [
+        { "label": "后台升级最长 LongTask", "before": "349.0 ms（9 段）", "after": "0.0 ms（0 条）" },
+        { "label": "/play 全链路 JS 堆峰值", "before": "420.31 MiB", "after": "294.90 MiB（-30%）" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1ddb473b", "start": "17:33", "end": "18:48", "label": "SCAV-15 Phase 3A/3B Worker 与堆峰值优化" }
+      ],
+      "files": [
+        "src/程序化地图/空间索引解码Worker.mjs",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/战术小地图.mjs",
+        "src/程序化地图/平滑过渡与加载.mjs",
+        "src/程序化地图/程序化地形.mjs",
+        "scripts/程序化地图/验证网页性能基线.py"
+      ],
+      "verification": "Edge D3D11 --check-phase3 9/9、迷雾 13/13 与双浏览器全链路回归通过；SCAV-15 处于 qa_wait。"
+    },
+    {
+      "id": "goal-scav11-wheel-scheme-a",
+      "title": "八槽战术轮盘方案 A 实装、外弧骑缝键帽精修与结单（SCAV-11）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "已人工验收 · SCAV-11 结单",
+      "summary": "交付四套对比预览后按方案 A 实装连续八扇区军工轮盘与 Q12-A 甩选，并精修外弧正中 14×13px 骑缝微键帽（误差 ≤0.1px），01:02 验收结单并关保护。",
+      "highlights": [
+        "交付离线四方案对比 HTML，选定方案 A 连续八扇区军工仪表盘并三向同源落地",
+        "接入 Q12-A 按住 Space 无限外延甩选 + 轻按单击兼容，与右下命令栏同源同步",
+        "8 枚微键帽统一 14×13px 严格外弧骑缝对齐（r=134.0–134.1px），消除擦边偏心"
+      ],
+      "metrics": [
+        { "label": "规则单测与双端规范", "before": "3 占位槽 + 键帽偏移", "after": "44/44 · 双端 13/13" },
+        { "label": "8 方位键帽对齐误差", "before": "13° 避让偏移", "after": "≤0.1px（r=134px）" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c2bad235", "start": "00:00", "end": "01:02", "label": "SCAV-11 对比预览、方案 A 实装与验收结单" }
+      ],
+      "files": [
+        "docs/界面预览/战术轮盘重构/八槽战术轮盘多方案对比预览-V001.html",
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "src/交互系统/指令与标绘层.mjs",
+        "src/交互系统/入口接入.mjs",
+        "scripts/交互系统/验证交互规则.mjs",
+        "scripts/交互系统/验证操作交互.py"
+      ],
+      "verification": "规则 44/44、Chrome/Edge 13/13 与双端实操全绿；01:02 获工程师通过结单 SCAV-11 并关闭 2d9a88ef。"
+    },
+    {
+      "id": "goal-scav12-vehicle-detail-crosspage",
+      "title": "载具详情卡跨页重构（方案 A）与兵牌悬停浮卡落地（SCAV-12）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "技术全绿 · 次日 02:55 结单",
+      "summary": "在 ba-source-ssot-v1 沉淀 12 类载具详情派生层与共享组件，/play 详情卡迁至右下舱上方解放左半屏并补齐兵牌悬停浮卡，/armory 同源重构并已结单。",
+      "highlights": [
+        "新增 12 类兵种 deriveVehicleDetailSpec 派生层，32 架固定翼统一无血量燃油口径",
+        "/play 详情卡迁至右下舱正上方（+137px 顶栏净空、0 滚动），彻底解放左上增援轨",
+        "补齐底部兵牌 180ms 防误闪悬停浮卡，/armory 同步切共享 .ui-vd-card.is-narrow"
+      ],
+      "metrics": [
+        { "label": "129 车派生与双端规范", "before": "三页割裂 / 撞穿顶栏", "after": "Chrome/Edge 14/14" },
+        { "label": "680p 净空与内滚动", "before": "盖死左上增援轨", "after": "+137px 净空 / 0 滚" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "cdacd6c3", "start": "00:41", "end": "00:47", "label": "SCAV-12 跨页需求分析与差距盘点" },
+        { "tool": "Antigravity", "id": "660e205e", "start": "01:03", "end": "02:01", "label": "方案对比预览、方案 A 实装与双端验收" }
+      ],
+      "files": [
+        "docs/界面预览/载具详情卡重构/载具卡片与详情参数跨页对比预览-V001.html",
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "src/程序化地图/实战HUD.css",
+        "src/主入口/主入口.mjs",
+        "scripts/界面规范/验证界面规范.py"
+      ],
+      "verification": "129 车 ESM 单测、Chrome/Edge 14/14 与跨页断言全绿；已于次日 02:55 获工程师实机通过结单 SCAV-12。"
+    },
+    {
+      "id": "goal-scav13-zoom-flicker-fix",
+      "title": "缩放屏幕短暂黑屏闪烁双根因根治与硬件回归（SCAV-13）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "硬件全绿 · 次日 02:32 结单",
+      "summary": "修补全局零法线着色器与道面 14 顶点，在后期管线注入按位指数 NaN/Inf 熔断并消除 D3D11 告警，同步补绘防清屏闪黑；6,177 帧 0 黑帧并已验收结单。",
+      "highlights": [
+        "全局修补 normal_fragment_begin 与道面 14 零法线顶点，零触碰红线文件",
+        "按位指数 floatBitsToUint 熔断 NaN/Inf，规避 FXC 裁切并清零 X3577/X3595 告警",
+        "窗口 resize 与画幅切换改为去重重建 + 同步补绘，彻底消除清屏黑闪"
+      ],
+      "metrics": [
+        { "label": "RX 7900 XTX 缩放压测", "before": "缩放闪黑数帧", "after": "6,177 帧 0 黑帧" },
+        { "label": "resize / 切画幅闪黑", "before": "偶发清屏闪黑", "after": "6/6 · 3/3 零闪黑" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1ddb473b", "start": "09:44", "end": "10:35", "label": "SCAV-13 双根因修复与硬件 WebGL 回归" }
+      ],
+      "files": [
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/渲染基线.mjs",
+        "src/程序化地图/立体植被与草丛.mjs",
+        "src/程序化地图/场景运行.mjs"
+      ],
+      "verification": "双端 HUD 6/6、RX 7900 XTX 6,177 帧 0 黑帧及合成 NaN 熔断实测通过；次日 02:32 验收结单 SCAV-13。"
+    },
+    {
+      "id": "goal-git-safe-publish-7commits",
+      "title": "全仓 P0/14 项 P1 安全缺陷清零与 7 批中文提交推送",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "已推送 origin/main · 7 批清零",
+      "summary": "提交前清零前端 XSS、声学生命周期、主服务路径、NTFS 联接及看板等 P0 与 14 项 P1 隐患，回归全绿后分 7 批中文提交推送 main。",
+      "highlights": [
+        "前端消毒 pushHudToast XSS、校验 slug 并修复粒子偏转与 AudioContext 销毁泄漏",
+        "主服务拦截路径穿越与 Range 异常，清理工具改用 lstat() 防漏检 NTFS 联接",
+        "18800 看板补齐 SVG sandbox、管理鉴权与 CSRF 防护，按 7 模块零断裂推送 main"
+      ],
+      "metrics": [
+        { "label": "安全修复与分组推送", "before": "169+ 项积压变更", "after": "7 批提交推送 main" },
+        { "label": "全仓静态与回归门禁", "before": "-", "after": "34 py / 38 mjs 全绿" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c3a200c9", "start": "22:57", "end": "23:52", "label": "P0/P1 安全审计修复与 7 批 Git 推送" }
+      ],
+      "files": [
+        "scripts/启动主服务.py",
+        "scripts/维护清理/清理工具.py",
+        "scripts/工作项看板/启动看板服务.py",
+        "scripts/准备载具循环音效.py",
+        "src/程序化地图/预览入口.html",
+        "src/音效索引/机炮物理声学引擎.mjs",
+        "src/主入口/主入口.mjs"
+      ],
+      "verification": "10 项静态与自动化回归全部通过，7 批中文提交（7d8aa96..1880337）已成功推送至 origin/main。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav9-14-15-qa",
+      "type": "accept",
+      "title": "继续逐项实机验收 SCAV-9（测试中）、SCAV-14 与 SCAV-15",
+      "detail": "SCAV-13 与 SCAV-12 已结单；SCAV-9（3D 战争迷雾渲染）处于 testing，SCAV-14（Phase 1）与 SCAV-15（Phase 3）处于 qa_wait 待人工验收。",
+      "ref": "http://127.0.0.1:18800/"
+    },
+    {
+      "id": "act-scav8-subitems",
+      "type": "decision",
+      "title": "推进 SCAV-8 拆出的空战侦察与制导子单（SCAV-25 / SCAV-26）",
+      "detail": "完成有人固定翼窄走廊掠扫与制导锁定视野校验两项子单打磨后，再对 SCAV-8 父单整体验收。",
+      "ref": "http://127.0.0.1:18800/"
+    },
+    {
+      "id": "act-fw-m1m3-routes-accept",
+      "type": "accept",
+      "title": "试飞验收固定翼 M1–M3 打磨与大厅/全站统一返回路由",
+      "detail": "在 /、/armory、/air-lab 与 /play 实机核对贴地软影、加力音、L1 盘旋及左上角返回大厅入口，确认后可关闭 0d49a046 两项保护任务。",
+      "ref": "http://127.0.0.1:8800/air-lab"
+    },
+    {
+      "id": "act-close-completed-protections",
+      "type": "decision",
+      "title": "统一收口已结单工作项遗留的清理保护任务（SCAV-12 / SCAV-13 等）",
+      "detail": "SCAV-12（9470a2d4×2）与 SCAV-13（7d115646）已在看板结单 done，可由对应会话统一执行 close 释放保护。",
+      "ref": "scripts/维护清理/README.md"
+    },
+    {
+      "id": "act-zombie-audio-accept",
+      "type": "accept",
+      "title": "试听并验收 18 个原作丧尸战斗音效（BA-26627577-002）",
+      "detail": "打开逐条试听目录核对听感、循环点与动作触发时机，确认后推进音频入库与 Blender 绑定。",
+      "ref": "local-data/断箭/批次/BA-26627577-002/README.md"
+    },
+    {
+      "id": "act-blender-accept",
+      "type": "accept",
+      "title": "检查并验收 15 款原作丧尸 Blender 总场景（V001-r02）",
+      "detail": "打开工程核对 14 款蒙皮角色与 126 个动作，确认通过后通知 Codex 会话执行 accept 收口。",
+      "ref": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 151,
+    "active_count": 105,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 7,
+    "dirty_count": 15
+  }
+}

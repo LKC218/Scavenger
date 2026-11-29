@@ -1,0 +1,295 @@
+{
+  "date": "2026-11-28",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-11-29 13:24:00 +0800",
+  "headline": "多模型团队实战爆发：14 款断箭丧尸归档（7.92 MiB）与 9km 尸群流场分级底座全部结单提交，同步落地暗 P31 磷光绿雷达、PS5 手柄专属 HUD 方案 II 与 A1 冷硬微缩沙盘试样。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 7,
+    "pending_actions": 6,
+    "repo_files": 59,
+    "git_dirty": 54
+  },
+  "goals": [
+    {
+      "id": "goal-minimap-phosphor-radar-v2",
+      "title": "战术小地图双态视觉升级与暗 P31 磷光绿雷达实装",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "技术全绿 · 待拍板默认态",
+      "summary": "交付 V001/V002 两代 CIC 预览并经 Codex 审查后，落地暗 P31 磷光绿雷达双态主题（压暗停机坪、亮青白载具防撞色与静态距圈）及三向同源同步，待拍板默认态。",
+      "highlights": [
+        "交付两代离线 CIC 对比预览并经 Codex 审查实施计划，根治 2KM 停机坪过亮抢框",
+        "实装 phosphor_radar 暗绿雷达：亮青白载具防撞色、静态双距圈且零假扫光",
+        "完成 /ui-spec、/settings、/play 三向同源同步与旧偏好自动迁移"
+      ],
+      "metrics": [
+        { "label": "交互规则与规范校验", "before": "2KM 停机坪抢金框", "after": "45/45 · Edge 14/14" },
+        { "label": "离线对比与三向同步", "before": "-", "after": "2 代预览 + 双态实装" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "030c2863", "start": "10:33", "end": "17:36", "label": "战术小地图 CIC 预览与暗绿雷达实装" }
+      ],
+      "files": [
+        "docs/界面预览/战术雷达与态势图/真实Airbase战术雷达CIC融合预览-V002.html",
+        "src/程序化地图/战术小地图.mjs",
+        "src/界面规范/交互控件.mjs",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/实战HUD.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "交互规则 45/45、结构门禁与 Edge /ui-spec 14/14 全绿；任务 e05768a6 待工程师拍板默认态后收口。"
+    },
+    {
+      "id": "goal-scav39-ps5-hud-scheme2",
+      "title": "实战场景 PS5 手柄专属 HUD 重构（方案 II · SCAV-39）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "Chrome 14/14 · 待插手柄验收",
+      "summary": "迭代 V001–V003 三代沙盒后实装方案 II：底中焦点卡原地活化唯一 Live PiP，右下瘦身为 3×3 纯物理菱形武器盘与贴底情景条，补登 SCAV-39 待真机验收。",
+      "highlights": [
+        "迭代 V001–V003 三代离线对比沙盒，选定 3D 净空达 ~86% 的方案 II 落地实装",
+        "底中当前焦点卡原地活化唯一 #hud-pip-canvas（零新增 WebGL 开销、零 scale 缩放）",
+        "沉淀 3×3 纯物理菱形武器盘与 AoE IV 风格贴底情景条，补登 SCAV-39 至 qa_wait"
+      ],
+      "metrics": [
+        { "label": "3D 战术视野净空", "before": "旧三舱拥挤失衡", "after": "~86% 净空 / 纯菱盘" },
+        { "label": "规范验证与工单建档", "before": "-", "after": "Chrome 14/14 · SCAV-39" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "d3f78e62", "start": "17:34", "end": "22:50", "label": "PS5 手柄 HUD 三代预览、方案 II 实装与建单" }
+      ],
+      "files": [
+        "docs/界面预览/主机手柄HUD重构/主机手柄专属HUD方案预览-V003.html",
+        "src/界面规范/组件.css",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/实战HUD.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "Chrome /ui-spec 14/14、16:9/21:9 回归与 lint SCAV-39 全绿；待插 PS5 手柄真机体验结单。"
+    },
+    {
+      "id": "goal-workboard-remove-claude-slot",
+      "title": "本地工作项看板移除 Claude 模型槽位与成员动态管理接口补齐",
+      "category": "工程基建",
+      "status": "waiting_accept",
+      "status_label": "10/10 全绿 · 待刷新收口",
+      "summary": "从运行库、预置种子与 CLI 文档移除 Claude-主程槽位，补齐成员删除防误删接口与项目设置移除入口，10 大项闭环全绿待确认。",
+      "highlights": [
+        "平滑清理 18800 运行库中 Claude-主程槽位，关联单据正文与评论零损保留",
+        "新增 DELETE /api/v1/members/<id> 与「至少保留一位人类成员」防误删校验",
+        "项目设置页新增成员/Agent 槽位移除按钮，闭环测试扩至 10 大项全绿"
+      ],
+      "metrics": [
+        { "label": "看板闭环自动化校验", "before": "仅增改不支持移除", "after": "10/10 大项全通过" },
+        { "label": "默认成员槽位", "before": "4 席（含 Claude）", "after": "3 席 + 动态移除" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "374d757a", "start": "02:11", "end": "02:15", "label": "移除 Claude 槽位与补齐成员删除接口" }
+      ],
+      "files": [
+        "scripts/工作项看板/数据库.py",
+        "scripts/工作项看板/启动看板服务.py",
+        "scripts/工作项看板/看板工具.py",
+        "scripts/工作项看板/验证看板闭环.py",
+        "src/工作项看板/应用.mjs"
+      ],
+      "verification": "验证看板闭环 10/10（13.78s）与实时 /api/v1/bootstrap 核对通过；任务 9e1dc134 待刷新确认收口。"
+    },
+    {
+      "id": "goal-scav4-horde-combat-corpse",
+      "title": "尸群攻防结算、载具损毁与尸体池回收多波次推进（SCAV-4 / SCAV-35–38）",
+      "category": "玩法与规范",
+      "status": "in_progress",
+      "status_label": "Wave 1–2 落地 · 次日提测",
+      "summary": "推进 SCAV-35 至 SCAV-38：冻结尸群攻防数值基底与接触钩子，展开攻防引擎、零 DC 暗红血雾与尸体池回收开发（次日合入主仓并提测 qa_wait）。",
+      "highlights": [
+        "Wave 1 冻结 ba-source-ssot-v1 尸群攻防数值基底与流场接触回调钩子",
+        "Wave 2 并行推进攻防规则引擎、零 DC 暗红血雾与倒地尸体池回收渲染",
+        "Wave 3 实战全武器集成与 Codex 异构终审跨入 11-29 并全部提测 qa_wait"
+      ],
+      "metrics": [
+        { "label": "多模型波次进度", "before": "尸群仅移动无攻防", "after": "Wave 1–2 · 跨天提测" },
+        { "label": "拆解子单覆盖", "before": "-", "after": "SCAV-35 ~ SCAV-38" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "22:32", "end": "23:59", "label": "SCAV-4 Wave 1–2 攻防基底与规则引擎推进" }
+      ],
+      "files": [
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/程序化地图/写实爆炸特效.mjs"
+      ],
+      "verification": "Wave 1/2 任务于 22:32–23:59 连续推进，Wave 3 实战 11/11 回归与异构终审于次日完成。"
+    },
+    {
+      "id": "goal-a1-diorama-style-prototype",
+      "title": "680p 画风优化试样与「A1 冷硬微缩沙盘 × 移轴景深」四组实机对照",
+      "category": "材质与表现",
+      "status": "in_progress",
+      "status_label": "4 组对比定型 · 次日落地验收",
+      "summary": "搭建独立试样台完成 A1 冷硬微缩调色 × 移轴景深同源 CoC 衰减联调，输出 4 组同机位全尺寸原版对比大图获视觉方向认可（次日 00:26 正式落地主干并验收收口）。",
+      "highlights": [
+        "建立独立试样台验证冷暖分离、深度 AO 与屋檐微棱，消除原版偏粉黄发浅观感",
+        "打通 TiltShiftDofPass 同源 CoC 深度衰减，确保远景虚焦区零硬边穿帮",
+        "输出 4 组全尺寸同机位原版对比大图，次日 00:26 获拍板落地主干并闭环收口"
+      ],
+      "metrics": [
+        { "label": "多视距实机对比", "before": "原版偏粉黄 / 阴影浅", "after": "4 组同机位大图定型" },
+        { "label": "虚焦穿帮防护", "before": "-", "after": "CoC 同源衰减零硬边" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "b90ca7c0", "start": "10:40", "end": "23:01", "label": "A1 冷硬微缩沙盘试样与 4 组原版对比" }
+      ],
+      "files": [
+        "src/程序化地图/预览入口.html"
+      ],
+      "verification": "完成 4 组全尺寸同机位对比取证，已于次日 00:26–02:10 正式落地主干、清退试样台并验收收口。"
+    },
+    {
+      "id": "goal-scav27-zombies-v1-archive",
+      "title": "14 款断箭丧尸程序化批编译、GPU 合批与 8800 检视台落地（SCAV-27）",
+      "category": "资产提取",
+      "status": "done",
+      "status_label": "4/4 结单 · 已提交 7bede7a",
+      "summary": "多模型并行完工 SCAV-28 至 SCAV-31：14 款断箭丧尸编为 7.92 MiB 流式归档，实装 1000 只 14 DC 蒙皮与检视台，提交 7bede7a。",
+      "highlights": [
+        "冻结 zombies-v1 字节契约，离线编译 28 份 Meshopt GLB 与 35 份 KTX2 为 7.92 MiB",
+        "实装 Range 流式加载、1000 只 14 DC GPU 实例蒙皮、防压黑材质与 /dev/zombies-lab",
+        "同步入仓 public/assets/zombies-v1/ 并接入 8800 双轨路由，全套结单提交 7bede7a"
+      ],
+      "metrics": [
+        { "label": "14 款归档与 GPU 合批", "before": "原始资产不可直载", "after": "7.92 MiB / 14 DC" },
+        { "label": "680p 视觉姿态门禁", "before": "-", "after": "219/219 全绿 · 4/4 done" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "11:17", "end": "17:20", "label": "多模型三路并行完工 SCAV-27/28–31" }
+      ],
+      "files": [
+        "docs/尸群研究/程序化丧尸规格契约.md",
+        "public/assets/zombies-v1/zombies-index.scvi",
+        "scripts/程序化丧尸/编译丧尸与烘焙姿态.py",
+        "scripts/程序化丧尸/打包丧尸归档.py",
+        "src/程序化丧尸/丧尸实例化渲染器.mjs",
+        "src/程序化丧尸/丧尸流式加载器.mjs",
+        "src/程序化丧尸/检视台.mjs"
+      ],
+      "verification": "219/219 实机 680p 视觉姿态门禁与回读自测全绿，SCAV-27 及 4 子单全部 done 并提交 7bede7a。"
+    },
+    {
+      "id": "goal-scav3-horde-9km-base",
+      "title": "9km 尸群大地图底座、30Hz 流场绕障与远近分级渲染落地（SCAV-3）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "3/3 结单 · 已提交 eb697fd",
+      "summary": "全波次完工 SCAV-32 至 SCAV-34：冻结 horde-v1 契约，实装 30Hz 流场绕障、四级声源引怪与远近分级切换（迷雾零泄露），结单提交 eb697fd。",
+      "highlights": [
+        "冻结 horde-v1 数据契约与声源分级配置表，解耦底层引怪与前端音量设置",
+        "实装 30Hz 流场移动、OBB 建筑绕障与四级声源行为状态机",
+        "落地近个体（≤14 DC）+ 双层远替身（1–2 DC）分级切换，迷雾外严格零泄露"
+      ],
+      "metrics": [
+        { "label": "9km 分级渲染开销", "before": "无大地图尸群底座", "after": "近≤14 DC / 远1–2 DC" },
+        { "label": "子单验收与提交", "before": "-", "after": "3/3 done · 提交 eb697fd" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "17:20", "end": "21:47", "label": "多模型波次完工 SCAV-3/32–34" }
+      ],
+      "files": [
+        "src/程序化地图/场景运行.mjs",
+        "src/程序化地图/预览入口.html",
+        "scripts/程序化地图/验证尸群实战渲染.py"
+      ],
+      "verification": "SCAV-3 及 SCAV-32–34 全部验收结单为 done，提交 eb697fd 并关闭 Wave 1/2 保护任务。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav4-qa-and-scav5",
+      "type": "accept",
+      "title": "实玩验收 SCAV-4（子单 SCAV-35–38）并解锁尸群最终项 SCAV-5",
+      "detail": "在 /play 核验全武器清群、暗红血雾、尸体池回收与载具爆毁不挡路残骸，结单后即可解除 SCAV-5 阻塞。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-ps5-all-in-one-accept",
+      "type": "accept",
+      "title": "插上 PS5 手柄一并验收 SCAV-18 ~ SCAV-23 与 SCAV-39 专属 HUD",
+      "detail": "在 /play 实机体验方案 II 焦点卡活化 Live PiP、纯菱形武器盘及 WebHID 扳机/触控板特性后统一结单。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-minimap-default-decision",
+      "type": "decision",
+      "title": "拍板暗 P31 磷光绿雷达默认策略（双态联动 vs 全场景暗绿）并收口",
+      "detail": "核对 248px 小窗与按 M 展开大地图视觉后拍板默认主题，确认即可关闭 e05768a6 保护任务。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-scav9-14-15-and-a1-record",
+      "type": "decision",
+      "title": "继续完成 SCAV-9 / 14 / 15 验收并决定是否补录 A1 画风工单（SCAV-40）",
+      "detail": "A1 冷硬微缩沙盘已于次日验收收口但尚未录看板，可按需补录 SCAV-40 留档；同步推进 SCAV-9/14/15 结单。",
+      "ref": "http://127.0.0.1:18800/"
+    },
+    {
+      "id": "act-zombie-audio-accept",
+      "type": "accept",
+      "title": "试听并验收 18 个原作丧尸战斗音效（BA-26627577-002）",
+      "detail": "确认听感与循环点，为即将解锁的 SCAV-5 尸群 3D 空间群声聚合提供已验收素材。",
+      "ref": "local-data/断箭/批次/BA-26627577-002/README.md"
+    },
+    {
+      "id": "act-blender-accept",
+      "type": "accept",
+      "title": "检查并验收 15 款原作丧尸 Blender 总场景（V001-r02）",
+      "detail": "核对 14 款蒙皮角色与 126 个动作，确认通过后通知 Codex 会话执行 accept 收口。",
+      "ref": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 159,
+    "active_count": 122,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 2,
+    "dirty_count": 54
+  }
+}

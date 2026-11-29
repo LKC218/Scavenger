@@ -950,6 +950,13 @@ class WorkboardHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
 
+        m_member = re.fullmatch(r"/api/v1/members/(\d+)", path)
+        if m_member:
+            deleted, seq = self.server.store.delete_member(int(m_member.group(1)), actor_id)
+            self._broadcast(seq, "member_deleted")
+            self._send_json(200, {"ok": True, "deleted": deleted})
+            return
+
         self._send_json(404, {"ok": False, "error": "not_found", "message": f"未知接口：{path}"})
 
 

@@ -1,0 +1,230 @@
+{
+  "date": "2026-11-27",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-11-29 13:24:00 +0800",
+  "headline": "全天连推 14 笔主干提交：PS5 DualSense 六子单全链路落地、159.6 MiB 可玩运行资产入仓实现开箱即玩、18800 看板升级 2 层父子拆单与 SSOT 界面，并定型多模型 Agent 编排。",
+  "kpis": {
+    "goals_achieved": 4,
+    "goals_total": 5,
+    "pending_actions": 5,
+    "repo_files": 45,
+    "git_dirty": 54
+  },
+  "goals": [
+    {
+      "id": "goal-ps5-dualsense-full-pipeline",
+      "title": "PS5 DualSense 手柄全链路操控与专属特性实装（SCAV-18 ~ SCAV-23）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "6 子单 qa_wait · 待真机验收",
+      "summary": "全波次落地 SCAV-18 至 SCAV-23 六项子单：双套手柄矢量键标、WebHID 驱动与试验台、设置诊断中心、实战通用闭环、扳机/触控板/陀螺仪联动及大厅展台环视。",
+      "highlights": [
+        "落地 PS5/Xbox 双套矢量键标与焦点导航原语、WebHID 驱动与 /dev/dualsense-lab",
+        "实装 /settings 五态诊断与 6 项偏好中心、/play 通用闭环及扳机/触控板/声光电联动",
+        "补齐大厅与武器库全景沙盘手柄导航及陀螺仪微视差，连推 6 笔提交并提测 qa_wait"
+      ],
+      "metrics": [
+        { "label": "全链路子单交付", "before": "零手柄交互支持", "after": "6 子单全绿 · 6 提交" },
+        { "label": "覆盖端口与硬件层", "before": "-", "after": "WebHID + 全站 4 端" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "d3f78e62", "start": "01:51", "end": "04:31", "label": "SCAV-18~23 手柄全链路与 WebHID 特性" }
+      ],
+      "files": [
+        "src/交互系统/DualSense驱动.mjs",
+        "src/交互系统/DualSense试验台.html",
+        "src/界面规范/图标与标绘.mjs",
+        "src/界面规范/交互控件.mjs",
+        "scripts/交互系统/验证DualSense协议.mjs",
+        "scripts/交互系统/验证手柄全链路.py"
+      ],
+      "verification": "协议单测、手柄全链路与结构门禁通过，SCAV-18~23 已提交 80eaf75..8ad42d4 并提测待真机验收。"
+    },
+    {
+      "id": "goal-readme-v5-cleanup-public-assets",
+      "title": "仓库主页 README 重构、旧 V5 清退与内置可玩资产包入仓",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "已推 main · 开箱即玩落地",
+      "summary": "清退旧 V5 武器库残留并重构根 README（横幅与 8 张实机/看板配图）；新增资产同步脚本与主服双轨兜底，367 份 159.6 MiB 运行资产入仓实现开箱即玩。",
+      "highlights": [
+        "移除旧 V5 武器库残留，重写根 README 并新增 8 张 2× WebP 实机与看板展示图",
+        "新增可玩资产导出脚本与 8800 双轨兜底模式，无压缩导入 367 文件（159.57 MiB）",
+        "补齐资料库与音效页纯净模式降级提示，通过 pre-commit 校验并推送至 origin/main"
+      ],
+      "metrics": [
+        { "label": "内置可玩运行资产", "before": "强依赖本地提取库", "after": "367 文件 / 159.6 MiB" },
+        { "label": "纯净模式回归门禁", "before": "-", "after": "12/12 全绿 · 已推 main" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c3f5a3ab", "start": "00:11", "end": "03:42", "label": "README 改版、旧 V5 清退与可玩资产入仓" }
+      ],
+      "files": [
+        "README.md",
+        "docs/历史里程碑与原型归档.md",
+        "docs/assets/readme/banner-scavenger.svg",
+        "scripts/验证一键启动脚本.py",
+        "src/资料库/app.mjs",
+        "src/音效索引/页面.mjs"
+      ],
+      "verification": "12/12 一键启动与纯净模式回归、结构门禁（3233 链接）全绿，4 笔提交已推送至 origin/main。"
+    },
+    {
+      "id": "goal-workboard-v3-hierarchy-ssot",
+      "title": "本地工作项看板 2 层父子拆单、前置阻塞与 Code SSOT V2.2 升级",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "4 批已提交 · 已投入拆单",
+      "summary": "18800 看板新增 2 层父子拆单、防成环与结单保护，前端挂载 /ui/* 对齐 Code SSOT V2.2 零原生 select，同步升级双 Skills 规程。",
+      "highlights": [
+        "数据库支持存量 parent_id 自动幂等迁移、2 层层级约束与未完子项防误结单",
+        "前端只读挂载 /ui/* 对齐暗夜烟炭双金，补齐父子进度条、前置阻塞与 21:9 适配",
+        "双工作项 Skills 同步父子拆单与波次阻塞规程，新增父子迁移与 SSOT 闭环用例"
+      ],
+      "metrics": [
+        { "label": "层级拆单与主干交付", "before": "仅支持扁平单据", "after": "2 层父子 + 4 批提交" },
+        { "label": "UI 规范同源对齐", "before": "私有样式 + 原生select", "after": "零原生 select / SSOT" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "374d757a", "start": "01:01", "end": "01:57", "label": "工作项看板 2 层父子与 Code SSOT V2.2 重构" }
+      ],
+      "files": [
+        "scripts/工作项看板/数据库.py",
+        "scripts/工作项看板/看板工具.py",
+        "src/工作项看板/index.html",
+        "src/工作项看板/样式.css",
+        ".agents/skills/workboard-item-create/SKILL.md",
+        ".agents/skills/workboard-item-exec/SKILL.md"
+      ],
+      "verification": "闭环回归与 SSOT 门禁全绿，4 笔提交（2b7a80e..96314a4）落盘并支撑 SCAV-17/27/3/4 拆单。"
+    },
+    {
+      "id": "goal-qa-triage-scav13-12-8",
+      "title": "看板待测项人机逐项验收流转（SCAV-13 / SCAV-12 结单与 SCAV-8 拆单）",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "2 项已结单 · 流转闭环",
+      "summary": "人机逐项验收看板待测项：实机结单 SCAV-13（缩放黑闪）与 SCAV-12（详情卡），对 SCAV-8 拆出 SCAV-25/26 子单并推进 SCAV-9 测试。",
+      "highlights": [
+        "实机确认缩放零黑屏与跨页载具详情卡表现，结单 SCAV-13 与 SCAV-12 为 done",
+        "针对 SCAV-8 固定翼侦察与制导交互拆出 SCAV-25/26 两项子单并挂接父单",
+        "将第 4 单 SCAV-9（3D 战争迷雾渲染）流转至 testing 并输出 5 项实机核验清单"
+      ],
+      "metrics": [
+        { "label": "待测项验收流转", "before": "6 项 qa_wait 积压", "after": "2 项 done · 拆 2 子单" },
+        { "label": "下一单测试就绪", "before": "-", "after": "SCAV-9 进入 testing" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "bff3ddda", "start": "02:08", "end": "03:39", "label": "工作看板待测试项人机逐项流转" }
+      ],
+      "files": [],
+      "verification": "SCAV-13/12 已获工程师人工实机通过并结单，SCAV-25/26 经 --dry-run 校验建单入库。"
+    },
+    {
+      "id": "goal-multi-model-team-and-orbat-research",
+      "title": "多模型 Agent 团队指挥流设计与 OrbatMapper 战术态势图视觉调研",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "编排与调研定型 · 次日投产",
+      "summary": "设计跨账号多模型 Agent 团队指挥流（S1–S6 编排、异构 QA、429 容错与经验回环）并完成动画原型；同步完成 OrbatMapper 态势图调研，为次日多线实装铺路。",
+      "highlights": [
+        "确立 S1–S6 指挥流、多账号健康池 429 故障转移与异构模型交叉终审规范",
+        "交付双主题/窄屏自适应团队流交互演示原型，验证分叉并发与打回回环",
+        "完成 OrbatMapper 视觉信息分层调研，明确次日战术小地图双态升级方向"
+      ],
+      "metrics": [
+        { "label": "多模型协作体系", "before": "单会话串行作业", "after": "S1–S6 异构编排原型" },
+        { "label": "态势视觉调研", "before": "-", "after": "方案成型次日实装" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "030c2863", "start": "11:36", "end": "12:30", "label": "OrbatMapper 军事态势视觉设计借鉴" },
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "14:15", "end": "17:56", "label": "多模型多账号 Agent 团队协作体系设计" }
+      ],
+      "files": [],
+      "verification": "完成 728px 深浅双主题及 390px 渲染核验无错，并在次日 SCAV-27/3/4 实战中全面投产。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-dualsense-hardware-accept",
+      "type": "accept",
+      "title": "插上 PS5 手柄真机验收 SCAV-18 ~ SCAV-23 六项全链路子单",
+      "detail": "在 /dev/dualsense-lab、/settings、/armory 与 /play 验证 WebHID 授权、扳机阻力、触控板与焦点导航。",
+      "ref": "http://127.0.0.1:8800/settings"
+    },
+    {
+      "id": "act-scav9-14-15-continue",
+      "type": "accept",
+      "title": "继续推进 SCAV-9（测试中）与 SCAV-14/15 性能优化单实机验收",
+      "detail": "SCAV-13 与 SCAV-12 已结单；继续完成 SCAV-9、SCAV-14 与 SCAV-15 验收并排期 SCAV-25/26。",
+      "ref": "http://127.0.0.1:18800/"
+    },
+    {
+      "id": "act-workboard-v3-protections",
+      "type": "decision",
+      "title": "确认后收口工作项看板父子与 V2.2 改版保护任务（9e1dc134）",
+      "detail": "相关改动已完成 4 批提交，确认无遗留后可通知对应会话 close 9e1dc134 相关构建期任务。",
+      "ref": "scripts/维护清理/README.md"
+    },
+    {
+      "id": "act-zombie-audio-accept",
+      "type": "accept",
+      "title": "试听并验收 18 个原作丧尸战斗音效（BA-26627577-002）",
+      "detail": "核对听感、循环点与动作触发时机，为后续 SCAV-5 尸群 3D 空间群声聚合做好素材准备。",
+      "ref": "local-data/断箭/批次/BA-26627577-002/README.md"
+    },
+    {
+      "id": "act-blender-accept",
+      "type": "accept",
+      "title": "检查并验收 15 款原作丧尸 Blender 总场景（V001-r02）",
+      "detail": "核对 14 款蒙皮角色与 126 个动作，确认通过后通知 Codex 会话执行 accept 收口。",
+      "ref": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 155,
+    "active_count": 109,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 14,
+    "dirty_count": 54
+  }
+}
