@@ -11,8 +11,12 @@ import {
   BROKEN_ARROW_STATS_BASE_URL,
   GLOBAL_BALANCE_SCALES,
   deriveAircraftStatsFromSourceRef,
+  deriveGau8BurstPulseDamage,
   deriveWeaponStatsFromSourceRef,
+  splitDamageAcrossImpacts,
 } from './数值基底与倍率规范.mjs';
+
+const GAU8_PRESCALED_SCALES = Object.freeze({ damageScale: 1.0 });
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -1132,6 +1136,8 @@ export class FixedWingBaseController {
     this._tmpEjectOrigin = [0, 3.1, 3.8];
     this._tmpEjectVel = { x: 0, y: 24, z: 0 };
     this._tmpSkidDir = { x: 1, z: 0 };
+    this._gau8SplitScratch = new Float64Array(4);
+    this._directHitScratch = { hit: false, x: 0, y: 0, z: 0, slot: -1, entityId: 0 };
   }
 
   setAutoRtbOnWinchester(enabled) {
@@ -2852,7 +2858,7 @@ export class FixedWingBaseController {
   /**
    * 推进固定翼状态机、真实入航、武器弹道、热诱弹、涡流与损毁逻辑。
    */
-  step(unit, dtSec, simNowSec, { terrainSupport = null, vfxEngine = null, audioBridge = null, targets = null, onTargetImpact = null, onUnitEvacuated = null, onBingoFuel = null, onWinchester = null } = {}) {
+  step(unit, dtSec, simNowSec, { terrainSupport = null, vfxEngine = null, audioBridge = null, targets = null, onTargetImpact = null, resolveDirectSegmentHit = null, onUnitEvacuated = null, onBingoFuel = null, onWinchester = null } = {}) {
     const st = this.getUnitState(unit);
     if (!st || !st.unit?.node) return null;
     const bridge = this._resolveAudioBridge(st, audioBridge);
@@ -2881,7 +2887,7 @@ export class FixedWingBaseController {
         vfxEngine?.fadeWingtipVortex?.(st.unit.id, 0);
       }
       if (st.unit.node) st.unit.node.visible = false;
-      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact });
+      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
       this._syncUnitAttitude(st);
       return st;
     }
@@ -2936,7 +2942,7 @@ export class FixedWingBaseController {
           });
         }
       }
-      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge, targets, onTargetImpact });
+      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
       this._syncUnitAttitude(st);
       return st;
     }
@@ -3048,7 +3054,7 @@ export class FixedWingBaseController {
         st.lastEvents.push({ type: 'crashed', pos: { x: pos.x, y: pos.y, z: pos.z } });
       }
 
-      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge, targets, onTargetImpact });
+      this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
       this._syncUnitAttitude(st);
       return st;
     }
@@ -3138,7 +3144,7 @@ export class FixedWingBaseController {
         st.lastEvents.push({ type: 'evacuated', unitId: st.unit.id, pos: { x: pos.x, y: pos.y, z: pos.z } });
         this._syncUnitAttitude(st);
         onUnitEvacuated?.(st.unit, st);
-        this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact });
+        this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
         return st;
       }
     } else if (st.flightState === 'sprint') {
@@ -3446,10 +3452,10 @@ export class FixedWingBaseController {
 
               const mPos = localRigToWorld(st.unit, w.muzzleLocal, this._tmpPos);
               const planeVel = this._tmpVel;
-              // 每次脉冲拆分为 2-3 发交错高密着弹点（保持总伤害不变，用类高斯横向散布铺满扫射覆盖带，告别单排黑芝麻点）
+              // 每次脉冲拆分为 2-3 发交错高密着弹点（经 SSOT deriveGau8BurstPulseDamage + splitDamageAcrossImpacts 精确守恒拆分，w.damage 已在初始化缩放，传 damageScale=1.0 防二次缩放）
               const subImpacts = consume >= 5 ? 3 : 2;
-              const totalPulseDmg = w.damage * Math.max(1, consume * 0.5);
-              const perImpactDmg = Number((totalPulseDmg / subImpacts).toFixed(2));
+              const totalPulseDmg = deriveGau8BurstPulseDamage(w.damage, consume, GAU8_PRESCALED_SCALES);
+              splitDamageAcrossImpacts(totalPulseDmg, subImpacts, this._gau8SplitScratch);
               for (let sub = 0; sub < subImpacts; sub += 1) {
                 st.strafeBurstTick = (st.strafeBurstTick || 0) + 1;
                 const subFrac = (prevFired + consume * ((sub + 0.5) / subImpacts)) / targetRounds;
@@ -3481,7 +3487,7 @@ export class FixedWingBaseController {
                 this._spawnProjectile(st, {
                   kind: 'tracer30mm',
                   weapon: w,
-                  damageOverride: perImpactDmg,
+                  damageOverride: this._gau8SplitScratch[sub],
                   explosionTier: isHeiTracerTick ? 'light' : 'light_api',
                   impactAudioKey: (sub === 0 && (isHeiTracerTick || st.strafeBurstTick % 2 === 0)) ? (w.impactAudioKey || '') : '',
                   tracerColor: w.tracerColor || 'red',
@@ -3964,7 +3970,7 @@ export class FixedWingBaseController {
     if (st.flightState !== 'strafe' && st.strafeAudioActive) {
       this._stopStrafeAudioIfNeeded(st, bridge);
     }
-    this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact });
+    this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
     return st;
   }
 
@@ -4030,6 +4036,10 @@ export class FixedWingBaseController {
       isTracer: opts.isTracer !== false,
       isCompanion: Boolean(opts.isCompanion),
       damage: Number.isFinite(opts.damageOverride) ? opts.damageOverride : (w.damage || 60),
+      pen: Number.isFinite(opts.pen)
+        ? opts.pen
+        : (Number.isFinite(w.pen) ? w.pen : (Number.isFinite(w.sourceRef?.pen) ? w.sourceRef.pen : 0)),
+      canBlastThroughWalls: opts.canBlastThroughWalls ?? w.canBlastThroughWalls ?? true,
       splashInnerM: w.splashInnerM || 4,
       splashOuterM: w.splashOuterM || 12,
       edgeMultiplier: w.edgeMultiplier ?? 0.25,
@@ -4051,11 +4061,86 @@ export class FixedWingBaseController {
     return p;
   }
 
-  _stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge, onTargetImpact }) {
+  _sampleTerrainY(terrainSupport, x, z, fallbackY) {
+    if (!terrainSupport) return fallbackY;
+    // HybridTerrainSupport 零分配标量快路径：未挂载该格 3D 支撑补丁且未覆写实例 heightAt 时直读 2m uint16 高度场
+    const hf = terrainSupport.hf;
+    if (hf && hf.qGrid && Number.isFinite(terrainSupport.scaleH) && !Object.hasOwn(terrainSupport, 'heightAt')) {
+      const { width, height, minX, minZ, maxX, maxZ, stepX, stepZ, minH, qGrid } = hf;
+      if (!Number.isFinite(x) || !Number.isFinite(z) || x < minX || x > maxX || z < minZ || z > maxZ) {
+        return fallbackY;
+      }
+      const patchTiles = terrainSupport.patchTiles;
+      let hasPatch = false;
+      if (patchTiles && patchTiles.size > 0) {
+        let keys = FixedWingBaseController._terrainChunkKeys;
+        if (!keys) {
+          keys = new Array(72 * 72);
+          for (let cz = 0; cz < 72; cz += 1) {
+            const zs = cz < 10 ? `0${cz}` : `${cz}`;
+            for (let cx = 0; cx < 72; cx += 1) {
+              const xs = cx < 10 ? `0${cx}` : `${cx}`;
+              keys[cz * 72 + cx] = `${xs}-${zs}`;
+            }
+          }
+          FixedWingBaseController._terrainChunkKeys = Object.freeze(keys);
+        }
+        const cx = Math.min(71, Math.max(0, Math.floor((x - minX) / 125)));
+        const cz = Math.min(71, Math.max(0, Math.floor((z - minZ) / 125)));
+        hasPatch = patchTiles.has(keys[cz * 72 + cx]);
+      }
+      if (!hasPatch) {
+        const px = (x - minX) / stepX;
+        const pz = (z - minZ) / stepZ;
+        if (!Number.isFinite(px) || !Number.isFinite(pz) || px < -1e-5 || pz < -1e-5 || px > width - 1 + 1e-5 || pz > height - 1 + 1e-5) {
+          return fallbackY;
+        }
+        const cpx = px < 0 ? 0 : (px > width - 1 ? width - 1 : px);
+        const cpz = pz < 0 ? 0 : (pz > height - 1 ? height - 1 : pz);
+        const ix = Math.min(width - 2, Math.floor(cpx));
+        const iz = Math.min(height - 2, Math.floor(cpz));
+        const ax = cpx - ix;
+        const az = cpz - iz;
+        const i00 = iz * width + ix;
+        const q00 = qGrid[i00];
+        const q10 = qGrid[i00 + 1];
+        const q01 = qGrid[i00 + width];
+        const q11 = qGrid[i00 + width + 1];
+        if (q00 === 65535 || q10 === 65535 || q01 === 65535 || q11 === 65535) return fallbackY;
+        const sc = terrainSupport.scaleH;
+        const h00 = minH + q00 * sc;
+        const h10 = minH + q10 * sc;
+        const h01 = minH + q01 * sc;
+        const h11 = minH + q11 * sc;
+        return (h00 * (1 - ax) + h10 * ax) * (1 - az) + (h01 * (1 - ax) + h11 * ax) * az;
+      }
+    }
+    if (typeof terrainSupport.heightAt === 'function') {
+      const h = terrainSupport.heightAt(x, z);
+      if (Number.isFinite(h)) return h;
+    }
+    return fallbackY;
+  }
+
+  _stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge, onTargetImpact, resolveDirectSegmentHit = null } = {}) {
     const alive = [];
+    const GROUND_MARGIN = 0.55;
     for (let i = 0; i < st.projectiles.length; i += 1) {
       const p = st.projectiles[i];
+      const prevAge = p.age;
       p.age += dt;
+      const expiredInStep = p.age > p.maxLife;
+      const maxValidT = expiredInStep
+        ? clamp((p.maxLife - prevAge) / Math.max(1e-9, dt), 0, 1)
+        : 1.0;
+
+      if (maxValidT <= 0) {
+        if (p.kind === 'gbu31') {
+          audioBridge?.stopOrdnanceWhistle?.(p.id, { immediate: true });
+        }
+        continue;
+      }
+
       if (p.ballistic) {
         const gEff = GRAVITY * (p.gravityScale || 1.0);
         p.vy -= gEff * dt;
@@ -4098,7 +4183,11 @@ export class FixedWingBaseController {
       const segDy = p.y - prevY;
       const segDz = p.z - prevZ;
       const stepDist = Math.hypot(segDx, segDy, segDz);
-      p.traveledDist += stepDist;
+      const endX = prevX + segDx * maxValidT;
+      const endY = prevY + segDy * maxValidT;
+      const endZ = prevZ + segDz * maxValidT;
+      const validStepDist = stepDist * maxValidT;
+      p.traveledDist += validStepDist;
 
       if (p.kind === 'agm65') {
         // 路线 A：AGM-65 沿弹道按位移密集插值发射 8×8 体积云翻滚烟团 + 轻柔中心雾芯带，彻底根除孤立圆点与纸带感
@@ -4106,17 +4195,17 @@ export class FixedWingBaseController {
         if (burnActive) {
           vfxEngine?.emitMissileTrailRibbon?.(
             p.id,
-            { x: p.x, y: p.y, z: p.z },
+            { x: endX, y: endY, z: endZ },
             'missile_smoke',
             simNowSec,
           );
           const spacingM = 2.6;
-          p.trailDistAcc = (p.trailDistAcc || 0) + stepDist;
+          p.trailDistAcc = (p.trailDistAcc || 0) + validStepDist;
           if (p.trailDistAcc >= spacingM) {
             const puffs = Math.min(5, Math.floor(p.trailDistAcc / spacingM));
             p.trailDistAcc -= puffs * spacingM;
             for (let k = 1; k <= puffs; k += 1) {
-              const frac = k / puffs;
+              const frac = (k / puffs) * maxValidT;
               const px = prevX + segDx * frac;
               const py = prevY + segDy * frac;
               const pz = prevZ + segDz * frac;
@@ -4133,56 +4222,211 @@ export class FixedWingBaseController {
         if (p.age <= 1.65) {
           vfxEngine?.emitMissileTrailRibbon?.(
             p.id,
-            { x: p.x, y: p.y, z: p.z },
+            { x: endX, y: endY, z: endZ },
             'rocket_smoke',
             simNowSec,
           );
         }
       } else if (p.kind === 'gbu31') {
-        this._tmpPos.x = p.x;
-        this._tmpPos.y = p.y;
-        this._tmpPos.z = p.z;
+        this._tmpPos.x = endX;
+        this._tmpPos.y = endY;
+        this._tmpPos.z = endZ;
         this._tmpVel.x = p.vx;
         this._tmpVel.y = p.vy;
         this._tmpVel.z = p.vz;
         audioBridge?.updateOrdnanceWhistle?.(p.id, this._tmpPos, this._tmpVel);
       }
 
-      const gy = terrainSupport?.heightAt?.(p.x, p.z) ?? p.targetY;
-      const distToTarget = Math.hypot(p.x - p.targetX, p.y - p.targetY, p.z - p.targetZ);
-      const baseTol = p.kind === 'tracer30mm' ? 7.5 : 4.5;
-      const tol = Math.max(baseTol, stepDist * 0.55);
+      // 1) 沿有效存活段 [0, maxValidT] 零分配扫描地形穿透（高空高于全域 maxH 直接跳过；陡峭窄脊 0.5m 步距扫描 + 5 轮二分精修）
+      const T_ROUND_EPS = 1e-12;
+      const hfCeiling = terrainSupport?.hf
+        && (!terrainSupport.patchTiles || terrainSupport.patchTiles.size === 0)
+        && !Object.hasOwn(terrainSupport, 'heightAt')
+        && Number.isFinite(terrainSupport.hf.maxH)
+        ? terrainSupport.hf.maxH + GROUND_MARGIN + 0.01
+        : Infinity;
+      const aboveAllTerrain = Math.min(prevY, endY) > hfCeiling;
+      const prevGy = aboveAllTerrain ? p.targetY : this._sampleTerrainY(terrainSupport, prevX, prevZ, p.targetY);
+      const endGy = aboveAllTerrain ? p.targetY : this._sampleTerrainY(terrainSupport, endX, endZ, p.targetY);
+      const prevClear = prevY - (prevGy + GROUND_MARGIN);
 
-      // 高速弹道防穿隧判定：若本帧线段越过目标平面且横向贴近目标点即视作精准命中
+      let hasTerrainHit = false;
+      let terrainT = Infinity;
+      let terrainHitX = endX;
+      let terrainHitZ = endZ;
+      let terrainHitGy = endGy;
+
+      if (!aboveAllTerrain && prevClear <= 0) {
+        hasTerrainHit = true;
+        terrainT = 0;
+        terrainHitX = prevX;
+        terrainHitZ = prevZ;
+        terrainHitGy = prevGy;
+      } else if (!aboveAllTerrain) {
+        const hasHeightFn = typeof terrainSupport?.heightAt === 'function' || Boolean(terrainSupport?.hf?.qGrid);
+        const steps = hasHeightFn
+          ? clamp(Math.ceil(validStepDist / 0.5), 6, 96)
+          : 1;
+        const validDx = endX - prevX;
+        const validDy = endY - prevY;
+        const validDz = endZ - prevZ;
+        let prevU = 0;
+        let hitLoU = -1;
+        let hitHiU = -1;
+        for (let s = 1; s <= steps; s += 1) {
+          const u = s / steps;
+          const sx = prevX + validDx * u;
+          const sy = prevY + validDy * u;
+          const sz = prevZ + validDz * u;
+          const sGy = s === steps ? endGy : this._sampleTerrainY(terrainSupport, sx, sz, p.targetY);
+          if (sy - (sGy + GROUND_MARGIN) <= 0) {
+            hitLoU = prevU;
+            hitHiU = u;
+            break;
+          }
+          prevU = u;
+        }
+        if (hitHiU > 0) {
+          hasTerrainHit = true;
+          let uLo = hitLoU;
+          let uHi = hitHiU;
+          for (let iter = 0; iter < 5; iter += 1) {
+            const uMid = (uLo + uHi) * 0.5;
+            const mx = prevX + validDx * uMid;
+            const my = prevY + validDy * uMid;
+            const mz = prevZ + validDz * uMid;
+            const mGy = this._sampleTerrainY(terrainSupport, mx, mz, p.targetY);
+            if (my - (mGy + GROUND_MARGIN) > 0) {
+              uLo = uMid;
+            } else {
+              uHi = uMid;
+            }
+          }
+          const loX = prevX + validDx * uLo;
+          const loY = prevY + validDy * uLo;
+          const loZ = prevZ + validDz * uLo;
+          const hiX = prevX + validDx * uHi;
+          const hiY = prevY + validDy * uHi;
+          const hiZ = prevZ + validDz * uHi;
+          const cLo = loY - (this._sampleTerrainY(terrainSupport, loX, loZ, p.targetY) + GROUND_MARGIN);
+          const cHi = hiY - (this._sampleTerrainY(terrainSupport, hiX, hiZ, p.targetY) + GROUND_MARGIN);
+          const frac = cLo > 0 && cHi <= 0 ? (cLo / Math.max(1e-9, cLo - cHi)) : 0.5;
+          const bestU = uLo + (uHi - uLo) * clamp(frac, 0, 1);
+          terrainT = clamp(bestU * maxValidT, 0, maxValidT);
+          terrainHitX = prevX + segDx * terrainT;
+          terrainHitZ = prevZ + segDz * terrainT;
+          terrainHitGy = this._sampleTerrainY(terrainSupport, terrainHitX, terrainHitZ, endGy);
+        }
+      }
+
+      // 2) 非自由落体弹道防穿隧与目标到达判定（自由落体航弹仅以真实地形穿透或直击为准；过期截断帧严守 <= maxValidT + 1e-12 浮点舍入余量）
+      const distToTarget = Math.hypot(endX - p.targetX, endY - p.targetY, endZ - p.targetZ);
+      const baseTol = p.kind === 'tracer30mm' ? 7.5 : 4.5;
+      const tol = Math.max(baseTol, validStepDist * 0.55);
+
       let crossedTarget = false;
-      let hitX = p.x;
-      let hitZ = p.z;
+      let crossedT = Infinity;
+      let targetProjT = Infinity;
       if (!p.ballistic && stepDist > 0.1) {
         const toTgtX = p.targetX - prevX;
         const toTgtY = p.targetY - prevY;
         const toTgtZ = p.targetZ - prevZ;
         const projT = (toTgtX * segDx + toTgtY * segDy + toTgtZ * segDz) / (stepDist * stepDist);
-        if (projT >= 0 && projT <= 1.05) {
-          const cx = prevX + segDx * clamp(projT, 0, 1);
-          const cy = prevY + segDy * clamp(projT, 0, 1);
-          const cz = prevZ + segDz * clamp(projT, 0, 1);
+        targetProjT = projT;
+        const maxCrossT = expiredInStep ? (maxValidT + T_ROUND_EPS) : 1.05;
+        if (projT >= -T_ROUND_EPS && projT <= maxCrossT) {
+          const clampedT = clamp(projT, 0, maxValidT);
+          const cx = prevX + segDx * clampedT;
+          const cy = prevY + segDy * clampedT;
+          const cz = prevZ + segDz * clampedT;
           if (Math.hypot(cx - p.targetX, cy - p.targetY, cz - p.targetZ) <= Math.max(baseTol, 8.0)) {
             crossedTarget = true;
-            hitX = p.targetX;
-            hitZ = p.targetZ;
+            crossedT = clampedT;
           }
         }
       }
 
-      const hitGround = crossedTarget || p.y <= gy + 0.55 || distToTarget <= tol;
+      const reachedTarget = !p.ballistic && (
+        expiredInStep
+          ? (distToTarget <= baseTol && targetProjT >= -T_ROUND_EPS && targetProjT <= maxValidT + T_ROUND_EPS)
+          : (distToTarget <= tol)
+      );
+      let hasGroundContact = false;
+      let groundT = Infinity;
+      let groundHitX = endX;
+      let groundHitZ = endZ;
+      let groundHitGy = endGy;
 
-      if (hitGround || p.age >= p.maxLife) {
-        if (distToTarget <= tol && !crossedTarget) {
-          hitX = p.targetX;
-          hitZ = p.targetZ;
+      if (hasTerrainHit) {
+        hasGroundContact = true;
+        if (crossedTarget && crossedT <= terrainT) {
+          groundT = crossedT;
+          groundHitX = p.targetX;
+          groundHitZ = p.targetZ;
+          groundHitGy = this._sampleTerrainY(terrainSupport, groundHitX, groundHitZ, terrainHitGy);
+        } else {
+          groundT = terrainT;
+          groundHitX = terrainHitX;
+          groundHitZ = terrainHitZ;
+          groundHitGy = terrainHitGy;
         }
-        const hitGy = terrainSupport?.heightAt?.(hitX, hitZ) ?? gy;
-        const impactPos = { x: hitX, y: hitGy + 0.15, z: hitZ };
+      } else if (crossedTarget) {
+        hasGroundContact = true;
+        groundT = crossedT;
+        groundHitX = p.targetX;
+        groundHitZ = p.targetZ;
+        groundHitGy = this._sampleTerrainY(terrainSupport, groundHitX, groundHitZ, endGy);
+      } else if (reachedTarget) {
+        hasGroundContact = true;
+        groundT = maxValidT;
+        groundHitX = p.targetX;
+        groundHitZ = p.targetZ;
+        groundHitGy = this._sampleTerrainY(terrainSupport, groundHitX, groundHitZ, endGy);
+      }
+
+      // 3) 可选弹段直击查询：仅传入截断至 maxValidT 的存活段终点；仅允许 1e-12 IEEE-754 投影舍入余量，拒绝真实超时直击（如 +5e-6）
+      let directHit = null;
+      let tDirect = Infinity;
+      let dHitX = endX;
+      let dHitY = endY;
+      let dHitZ = endZ;
+      if (typeof resolveDirectSegmentHit === 'function') {
+        const outHit = this._directHitScratch;
+        outHit.hit = false;
+        outHit.x = 0;
+        outHit.y = 0;
+        outHit.z = 0;
+        outHit.slot = -1;
+        outHit.entityId = 0;
+        const res = resolveDirectSegmentHit(prevX, prevY, prevZ, endX, endY, endZ, p, outHit);
+        const cand = (res && typeof res === 'object') ? res : (res === true ? outHit : null);
+        if (cand && cand.hit) {
+          dHitX = Number.isFinite(cand.x) ? cand.x : endX;
+          dHitY = Number.isFinite(cand.y) ? cand.y : endY;
+          dHitZ = Number.isFinite(cand.z) ? cand.z : endZ;
+          const rawT = stepDist > 1e-6
+            ? ((dHitX - prevX) * segDx + (dHitY - prevY) * segDy + (dHitZ - prevZ) * segDz) / (stepDist * stepDist)
+            : 0;
+          if (rawT >= -T_ROUND_EPS && rawT <= maxValidT + T_ROUND_EPS) {
+            directHit = cand;
+            tDirect = clamp(rawT, 0, maxValidT);
+          }
+        }
+      }
+
+      // 4) 仲裁直击与穿地：严格取更早发生的物理接触，拒绝穿地之后的地下直击
+      let hitDirect = Boolean(directHit);
+      if (hitDirect && hasGroundContact) {
+        if (groundT < tDirect - 1e-5 || (Math.abs(groundT - tDirect) <= 1e-5 && dHitY < groundHitGy)) {
+          hitDirect = false;
+          directHit = null;
+        }
+      }
+
+      if (hitDirect || hasGroundContact) {
+        const impactPos = hitDirect
+          ? { x: dHitX, y: dHitY, z: dHitZ }
+          : { x: groundHitX, y: groundHitGy + 0.15, z: groundHitZ };
         if (p.kind === 'gbu31') {
           audioBridge?.stopOrdnanceWhistle?.(p.id, { impactPos });
         }
@@ -4218,9 +4462,23 @@ export class FixedWingBaseController {
             innerRadius: p.splashInnerM,
             edgeMultiplier: p.edgeMultiplier,
             damage: p.damage,
+            attackerId: st.unit.id,
+            attackerRole: 'fixed_wing',
+            weaponKind: p.kind,
+            pen: p.pen ?? 0,
+            canBlastThroughWalls: p.canBlastThroughWalls ?? true,
+            simNowSec,
+            projectileId: p.id,
+            directSlot: hitDirect && Number.isInteger(directHit.slot) ? directHit.slot : -1,
+            directId: hitDirect && Number.isFinite(directHit.entityId) ? directHit.entityId : 0,
           });
         }
         st.lastEvents.push({ type: 'impact', weaponId: p.weaponId, tier: p.explosionTier, pos: impactPos });
+      } else if (p.age >= p.maxLife) {
+        // 超时消失：仅停止 gbu31 哨音并清理弹体，绝不触发爆炸 VFX 或 onTargetImpact
+        if (p.kind === 'gbu31') {
+          audioBridge?.stopOrdnanceWhistle?.(p.id, { immediate: true });
+        }
       } else {
         vfxEngine?.pushActiveOrdnanceInstance?.(p);
         alive.push(p);

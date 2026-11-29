@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <title>Scavenger · 9km 680p 复古微缩战场与实战战术 HUD</title>
-  <link rel="stylesheet" href="/ui/令牌.css?v=v31-wheel-scheme-a" />
-  <link rel="stylesheet" href="/ui/组件.css?v=v31-wheel-scheme-a" />
-  <link rel="stylesheet" href="/ui/场内视觉.css?v=v31-wheel-scheme-a" />
-  <link rel="stylesheet" href="/src/程序化地图/实战HUD.css?v=v32-fw-polish-m1m3" />
+  <link rel="stylesheet" href="/ui/令牌.css?v=v36-console-hud-s2" />
+  <link rel="stylesheet" href="/ui/组件.css?v=v36-console-hud-s2" />
+  <link rel="stylesheet" href="/ui/场内视觉.css?v=v36-console-hud-s2" />
+  <link rel="stylesheet" href="/src/程序化地图/实战HUD.css?v=v36-console-hud-s2" />
   <script type="importmap">
   {
     "imports": {
@@ -41,6 +41,11 @@
               <span class="scv-hud-status-txt" id="hud-status">正在通过 .scvmap Range 通道初始化 680p 场景…</span>
             </div>
           </div>
+          <div class="scv-gp-top-pill scv-gp-only" id="gp-top-left-pill" aria-label="主机编制与增援提示">
+            <span class="ui-mono" id="gp-top-quota">编制 3/50</span>
+            <span class="scv-gp-sep"></span>
+            <span class="scv-gp-chip-act"><span class="scv-gp-glyph-slot" data-gp-key="create" data-kbm-key="B">Create</span><span>增援</span></span>
+          </div>
         </div>
 
         <div class="scv-top-center">
@@ -52,6 +57,13 @@
             <button type="button" class="scv-pill-btn" id="btn-zoom-near">近景115m</button>
             <button type="button" class="scv-pill-btn" id="btn-zoom-mid">中景460m</button>
             <button type="button" class="scv-pill-btn" id="btn-zoom-far">总览9000m</button>
+          </div>
+          <div class="scv-gp-top-pill scv-gp-top-status scv-gp-only" id="gp-top-center-pill" aria-label="主机战局状态与视距">
+            <i class="scv-run-dot"></i>
+            <strong id="gp-top-mode-lbl">实战中</strong>
+            <span class="scv-gp-sep"></span>
+            <span class="ui-mono" id="gp-top-span-lbl">135m</span>
+            <span class="scv-gp-glyph-slot" data-gp-key="dpad_ud" data-kbm-key="滚轮">▲▼</span>
           </div>
         </div>
 
@@ -69,6 +81,10 @@
             <span class="ui-outlined-text">暂停</span><span class="ui-keycap">ESC</span>
           </button>
           <button type="button" class="ui-btn scv-accent-btn" id="btn-toggle-editor">⊕ 演训 / 编辑 [P]</button>
+          <div class="scv-gp-top-pill scv-gp-only" id="gp-top-right-pill" aria-label="主机暂停菜单提示">
+            <span class="scv-gp-glyph-slot" data-gp-key="options" data-kbm-key="ESC">Opt</span>
+            <span>菜单</span>
+          </div>
         </nav>
       </header>
 
@@ -99,6 +115,10 @@
             </div>
 
             <div class="scv-deploy-filter-bar">
+              <div class="scv-gp-deploy-tab-hint scv-gp-only" aria-hidden="true">
+                <span><span class="scv-gp-glyph-slot" data-gp-key="l1" data-kbm-key="Q">L1</span>/<span class="scv-gp-glyph-slot" data-gp-key="r1" data-kbm-key="E">R1</span> 切分类</span>
+                <span><span class="scv-gp-glyph-slot" data-gp-key="confirm" data-kbm-key="回车">×</span> 即时 · <span class="scv-gp-glyph-slot" data-gp-key="face_west" data-kbm-key="左键">□</span> 落点</span>
+              </div>
               <input type="search" class="ui-input scv-deploy-search" id="deploy-search" placeholder="搜索 129 车型号 / 代号 / 部件 (如 M1A2, AH-64, 炮塔)..." autocomplete="off" />
               <div class="scv-deploy-cats" id="deploy-cat-pills" role="group" aria-label="部署兵种分类过滤">
                 <button type="button" class="scv-pill-btn active" data-cat="all">全部 3/50</button>
@@ -259,7 +279,11 @@
                 <button type="button" class="scv-assign-cg-btn" data-assign-cg="6" title="将选中载具存入编组 6">6</button>
               </div>
             </div>
-            <div class="scv-cards-grid" id="hud-cards-grid" title="滚轮水平滑动卡片 · 单击选主车 · 双击全选同型 · 点 ×N 展开单机"></div>
+            <div class="scv-gp-deck-row">
+              <span class="scv-gp-wing-cap scv-gp-only" data-gp-key="l1" data-kbm-key="Q" aria-hidden="true">L1</span>
+              <div class="scv-cards-grid" id="hud-cards-grid" title="滚轮水平滑动卡片 · 单击选主车 · 双击全选同型 · 点 ×N 展开单机"></div>
+              <span class="scv-gp-wing-cap scv-gp-only" data-gp-key="r1" data-kbm-key="E" aria-hidden="true">R1</span>
+            </div>
           </section>
         </div>
 
@@ -267,7 +291,7 @@
         <div class="scv-br-wing">
           <aside class="ui-vd-card scv-unit-detail-card" id="unit-detail-card" hidden aria-label="选中兵种详细参数与武器数据面板"></aside>
           <section class="ui-pod scv-right-dock scv-cmd-shell" id="hud-inspector" aria-label="主选载具实况窗与3×2实战命令盘">
-            <div class="scv-pip-hero">
+            <div class="scv-pip-hero" id="hud-pip-hero">
               <div class="scv-pip-frame" id="hud-pip-frame" title="主战场实时跟拍实况窗 · 单击居中聚焦 (F) · 左上角切换 LIVE/静态省电 · 右下角切换斜前/追尾">
                 <div class="scv-pip-viewport">
                   <canvas id="hud-pip-canvas" width="224" height="176"></canvas>
@@ -352,6 +376,17 @@
               <span data-airlab-telemetry="time-scale">1.00×</span>
             </div>
 
+            <div class="scv-gp-pad-head scv-gp-only" id="hud-gp-pad-head">
+              <span class="scv-gp-pad-head-l">
+                <span class="scv-gp-glyph-slot" data-gp-key="r2" data-kbm-key="R2">R2</span>
+                <strong id="gp-pad-title">武器菱盘</strong>
+              </span>
+              <span class="scv-gp-pad-head-r">
+                <span class="scv-gp-pad-page" id="gp-pad-page-lbl">攻击</span>
+                <span class="scv-gp-glyph-slot" data-gp-key="dpad_lr" data-kbm-key="Tab">◀▶</span>
+              </span>
+            </div>
+
             <div class="ui-cmd-shell-paged" id="hud-cmd-paged">
               <div class="ui-cmd-viewport" id="hud-cmd-viewport">
                 <div class="ui-cmd-exit-layer" id="hud-cmd-exit-layer" aria-hidden="true"></div>
@@ -363,6 +398,11 @@
           </section>
         </div>
       </footer>
+
+      <!-- ROW 4：方案 II 主机手柄极简动态情景提示条（仅 gamepad 模式显示） -->
+      <div class="scv-gp-ctx-row scv-gp-only" id="hud-gp-ctx-row">
+        <div class="ui-gp-context-bar" id="hud-gp-context-bar" aria-live="polite"></div>
+      </div>
     </div>
 
     <!-- Z-400 4A 二分景深暂停与设置菜单 -->
@@ -394,6 +434,14 @@
                 <button type="button" class="ui-size-seg-btn" data-dof="off">关闭</button>
                 <button type="button" class="ui-size-seg-btn active" data-dof="soft">柔和</button>
                 <button type="button" class="ui-size-seg-btn" data-dof="standard">标准</button>
+              </div>
+            </div>
+            <div class="scv-pause-audio-row">
+              <span>战术雷达视觉风格</span>
+              <div class="ui-size-seg" id="pause-minimap-theme-seg" role="group" aria-label="战术雷达视觉风格">
+                <button type="button" class="ui-size-seg-btn active" data-mm-theme="auto">双态</button>
+                <button type="button" class="ui-size-seg-btn" data-mm-theme="military_glow">军图</button>
+                <button type="button" class="ui-size-seg-btn" data-mm-theme="phosphor_radar">绿雷达</button>
               </div>
             </div>
             <div class="scv-pause-audio-row">
@@ -560,8 +608,10 @@
       runCmdPageTransition,
       renderVehicleDetailCard,
       attachDeckHoverCardController,
+      renderGamepadContextBar,
+      UI_PREF_STORAGE_KEY,
       UI_SIZE_LABELS,
-    } from '/ui/交互控件.mjs?v=v33-vd-card-scheme-a';
+    } from '/ui/交互控件.mjs?v=v36-console-hud-s2';
     import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs?v=v33-vd-card-scheme-a';
     import { createTacticalInteraction } from '/src/交互系统/入口接入.mjs?v=v32-fw-polish-m1m3';
     import { VehicleSpatialAudioController, AirEventAudioEngine } from '/src/程序化地图/载具空间音效.mjs?v=v32-fw-polish-m1m3';
@@ -571,11 +621,14 @@
     import { FixedWingAirLabController, FIXED_WING_FLIGHT_STATE_LABELS } from '/src/程序化地图/固定翼调试模式.mjs?v=v32-fw-polish-m1m3';
     import {
       TacticalMinimapEngine,
+      normalizeMinimapThemeMode,
       filterDeckUnits,
       aggregateDeckUnitsBySlug,
-    } from '/src/程序化地图/战术小地图.mjs?v=v27-rtb-deck-anim';
+    } from '/src/程序化地图/战术小地图.mjs?v=v35-minimap-phosphor-radar';
     import { createLivePipCameraController } from '/src/程序化地图/实时实况镜头.mjs?v=v32-fw-polish-m1m3';
     import { createStylizedVehicleEnvMaps } from '/src/程序化载具/载具风格化材质.mjs';
+    import { TacticalDioramaGradePass } from '/src/程序化地图/微缩沙盘调色.mjs?v=v1-a1-diorama';
+    import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
 
     const tStartBoot = performance.now();
     const params = new URLSearchParams(window.location.search);
@@ -632,8 +685,16 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0d1216);
     const camera = new THREE.OrthographicCamera(-100, 100, 65, -65, 0.1, 30000);
-    scene.add(new THREE.HemisphereLight(0xeef4e2, 0x68765c, 1.55));
-    const sun = new THREE.DirectionalLight(0xffeacc, 3.25);
+    const lightCfg = RENDER_STYLE_BASELINE.lighting || {
+      hemiSky: 0x9ec0e4,
+      hemiGround: 0x3e4542,
+      hemiIntensity: 0.86,
+      sunColor: 0xffdfae,
+      sunIntensity: 3.20,
+    };
+    const hemiLight = new THREE.HemisphereLight(lightCfg.hemiSky, lightCfg.hemiGround, lightCfg.hemiIntensity);
+    scene.add(hemiLight);
+    const sun = new THREE.DirectionalLight(lightCfg.sunColor, lightCfg.sunIntensity);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0005;
@@ -654,6 +715,11 @@
       : (validDofModes.has(savedPrefs.dofMode)
         ? savedPrefs.dofMode
         : (RENDER_STYLE_BASELINE.postprocess?.tiltShiftDof?.defaultMode || 'soft'));
+    const minimapThemeParam = params.get('minimapTheme');
+    const validMinimapThemes = new Set(['auto', 'military_glow', 'phosphor_radar', 'amber_cic']);
+    const initialMinimapThemeMode = validMinimapThemes.has(minimapThemeParam)
+      ? normalizeMinimapThemeMode(minimapThemeParam)
+      : normalizeMinimapThemeMode(savedPrefs.minimapThemeMode);
     const state = {
       center: new THREE.Vector3(0, 0, 85),
       span: 135,
@@ -665,6 +731,7 @@
       internalHeight: initialSpec.height,
       bloomEnabled: initialBloomEnabled,
       dofMode: initialDofMode,
+      minimapThemeMode: initialMinimapThemeMode,
       fogEnabled: !initialEditorMode && !isAirLabMode,
       editorMode: initialEditorMode,
       deployOpen: false,
@@ -808,6 +875,12 @@
       return 1.0 - smooth;
     }
 
+    const dioramaGradeCfg = ppCfg.dioramaGrade || { enabled: true };
+
+    function isDioramaGradeActive() {
+      return Boolean(isWebGL2 && depthCopyTarget && dioramaGradeCfg.enabled !== false);
+    }
+
     function isDofActive() {
       return Boolean(isWebGL2 && depthCopyTarget && state.dofMode !== 'off' && computeDofHeightAtten() >= 0.01);
     }
@@ -820,7 +893,7 @@
     }
 
     function shouldUseComposer() {
-      return Boolean(state.bloomEnabled || hasActiveHeatShimmer() || isDofActive() || isFogPassActive());
+      return Boolean(state.bloomEnabled || hasActiveHeatShimmer() || isDofActive() || isFogPassActive() || isDioramaGradeActive());
     }
 
     let activePackedHeightRef = null;
@@ -839,7 +912,7 @@
         const needVfxOverlay = hasActiveVfxToOverlay();
         const needSplitBuffers = Boolean(
           isWebGL2 && depthCopyTarget && readBuffer?.depthTexture && writeBuffer?.depthTexture
-          && (needVfxOverlay || hasActiveHeatShimmer() || isDofActive() || isFogPassActive())
+          && (needVfxOverlay || hasActiveHeatShimmer() || isDofActive() || isFogPassActive() || isDioramaGradeActive())
         );
         const prevVfxVis = ve?.vfxRoot ? ve.vfxRoot.visible : true;
         if (needVfxOverlay && needSplitBuffers && ve?.vfxRoot) {
@@ -884,7 +957,7 @@
         const canOverlay = Boolean(isWebGL2 && depthCopyTarget && readBuffer?.depthTexture && writeBuffer?.depthTexture && hasActiveVfxToOverlay());
         const canForwardSingleSample = Boolean(
           !canOverlay && isWebGL2 && depthCopyTarget && readBuffer?.depthTexture && writeBuffer?.depthTexture
-          && (hasActiveHeatShimmer() || isDofActive() || isFogPassActive())
+          && (hasActiveHeatShimmer() || isDofActive() || isFogPassActive() || isDioramaGradeActive())
         );
         this.needsSwap = canOverlay || canForwardSingleSample;
         if (!canOverlay) {
@@ -1509,10 +1582,11 @@
         this.needsSwap = active;
         if (!active) return;
         const modeSpec = dofCfg.modes?.[state.dofMode] || dofCfg.modes?.soft || {
-          blurSpread: 0.58,
-          farStartRatio: 0.22,
+          blurSpread: 0.48,
+          farStartRatio: 0.28,
           farEndRatio: 1.08,
-          farHazeStrength: 0.035,
+          farHazeStrength: 0.055,
+          farHazeColor: 0x86a1bb,
         };
         const atten = computeDofHeightAtten();
         const spread = (modeSpec.blurSpread ?? 0.58) * (0.5 + 0.5 * atten);
@@ -1555,6 +1629,11 @@
         this.compUniforms.uFarEndM.value = farEndM;
         this.compUniforms.uHeightAtten.value = atten;
         this.compUniforms.uFarHazeStrength.value = modeSpec.farHazeStrength ?? 0.035;
+        if (Number.isFinite(modeSpec.farHazeColor)) {
+          this.compUniforms.uFarHazeColor.value.setHex(modeSpec.farHazeColor);
+        } else {
+          this.compUniforms.uFarHazeColor.value.setRGB(0.68, 0.76, 0.84);
+        }
         r.setRenderTarget(this.renderToScreen ? null : writeBuffer);
         this.compQuad.render(r);
         if (!this.renderToScreen && writeBuffer.samples > 0) {
@@ -1595,6 +1674,12 @@
     }
     const tiltShiftDofPass = new TiltShiftDofPass(state.internalWidth, state.internalHeight);
     const outputPass = new OutputPass();
+    const dioramaGradePass = new TacticalDioramaGradePass(
+      state.internalWidth,
+      state.internalHeight,
+      depthCopyTarget ? depthCopyTarget.depthTexture : null,
+      dioramaGradeCfg,
+    );
     composer.addPass(opaqueScenePass);
     composer.addPass(vfxOverlayPass);
     composer.addPass(fogOfWarPass);
@@ -1602,6 +1687,7 @@
     composer.addPass(bloomPass);
     composer.addPass(tiltShiftDofPass);
     composer.addPass(outputPass);
+    composer.addPass(dioramaGradePass);
 
     let lastComposerWidth = Math.max(1, Math.round(state.internalWidth));
     let lastComposerHeight = Math.max(1, Math.round(state.internalHeight));
@@ -1699,6 +1785,7 @@
       fogOfWarPass?.dispose?.();
       heatShimmerPass?.dispose?.();
       tiltShiftDofPass?.dispose?.();
+      dioramaGradePass?.dispose?.();
       composer?.dispose?.();
       mainRenderTarget?.dispose?.();
     }
@@ -1730,7 +1817,23 @@
       }
       if (useComposer) {
         bloomPass.enabled = Boolean(state.bloomEnabled);
-        // 锁定每帧入口缓冲职责：renderTarget1(4x MSAA) 专用于 OpaqueScenePass，renderTarget2(单采样) 专用于 VFX/HeatShimmer/Bloom/DoF
+        const gradeOn = isDioramaGradeActive();
+        dioramaGradePass.enabled = gradeOn;
+        if (gradeOn) {
+          if (depthCopyTarget?.depthTexture) {
+            dioramaGradePass.setDepthTexture(depthCopyTarget.depthTexture);
+          }
+          dioramaGradePass.syncFrameParams({
+            camera,
+            focusCenter: state.center,
+            internalHeight: state.internalHeight,
+            dofActive: isDofActive(),
+            dofModeSpec: dofCfg.modes?.[state.dofMode] || dofCfg.modes?.soft,
+            dofAtten: computeDofHeightAtten(),
+            tiltRad: TILT,
+          });
+        }
+        // 锁定每帧入口缓冲职责：renderTarget1(4x MSAA) 专用于 OpaqueScenePass，renderTarget2(单采样) 专用于 VFX/HeatShimmer/Bloom/DoF/DioramaGrade
         composer.readBuffer = composer.renderTarget1;
         composer.writeBuffer = composer.renderTarget2;
         composer.render();
@@ -2049,6 +2152,7 @@
       enabled: savedPrefs.vehicleAudioEnabled,
       volume: savedPrefs.vehicleAudioVolume,
     });
+    combatSystem.attachSpatialAudio?.(spatialAudio); // [SCAV-5 audio mount]
 
     // 6A：固定翼通用底座 V2 + 写实爆炸特效 + 空战音效全局挂载至正式 /play（与 air-lab 靶场严格解耦）
     const fixedWingBase = new FixedWingBaseController({
@@ -2067,10 +2171,13 @@
       linearOutput: Boolean(state.bloomEnabled || isDofActive()),
     });
     activeVfxEngineRef = vfxEngine;
+    combatSystem.vfxEngine = vfxEngine; // [SCAV-4 combat mount]
     syncVfxSunDirection();
     const tacticalLines3D = new TacticalLines3DEngine({ THREE, scene, enabled: false });
     const airAudio = new AirEventAudioEngine(spatialAudio);
     let globalSimNowSec = 0;
+    const onFixedWingTargetImpact = (impact) => combatSystem.handleWeaponImpact(impact, globalSimNowSec); // [SCAV-4 combat mount]
+    const resolveFixedWingDirectHit = (x0, y0, z0, x1, y1, z1, proj, out) => combatSystem.resolveDirectSegmentHit(x0, y0, z0, x1, y1, z1, proj, out); // [SCAV-4 combat mount]
 
     function ensureAllFixedWingsAttached() {
       for (const u of combatSystem.heroUnits) {
@@ -2097,6 +2204,14 @@
       if (dofSeg) {
         dofSeg.querySelectorAll('[data-dof]').forEach(btn => {
           const hit = btn.dataset.dof === state.dofMode;
+          btn.classList.toggle('active', hit);
+          btn.setAttribute('aria-pressed', String(hit));
+        });
+      }
+      const mmThemeSeg = document.getElementById('pause-minimap-theme-seg');
+      if (mmThemeSeg) {
+        mmThemeSeg.querySelectorAll('[data-mm-theme]').forEach(btn => {
+          const hit = btn.dataset.mmTheme === state.minimapThemeMode;
           btn.classList.toggle('active', hit);
           btn.setAttribute('aria-pressed', String(hit));
         });
@@ -2337,13 +2452,38 @@
     const minimapEngine = new TacticalMinimapEngine({
       bounds: b1Manifest.bounds,
       offscreenSize: 1024,
+      themeMode: state.minimapThemeMode,
     });
+    const syncMinimapDockTheme = () => {
+      const dock = document.getElementById('hud-radar-dock');
+      if (dock) dock.dataset.radarTheme = minimapEngine.activeTheme;
+    };
+    const setMinimapThemeMode = (mode = 'auto', { persist = true, notify = false } = {}) => {
+      const next = normalizeMinimapThemeMode(mode);
+      state.minimapThemeMode = next;
+      minimapEngine.setThemeMode(next);
+      if (persist) {
+        activePrefs = saveUiPrefs({ minimapThemeMode: next });
+      }
+      syncPauseAudioUI();
+      syncMinimapDockTheme();
+      drawMinimap();
+      if (notify) {
+        const labels = { auto: '双态联动', military_glow: '军图微光', phosphor_radar: '暗绿雷达' };
+        const desc = next === 'auto'
+          ? '小窗军图微光（B+） · 按 M 展开大地图自动切换暗 P31 磷光绿雷达'
+          : (next === 'phosphor_radar' ? '小窗与大地图均锁定暗 P31 磷光绿雷达屏' : '小窗与大地图均锁定军图微光（B+）');
+        pushHudToast(`战术雷达风格：${labels[next]}`, desc, 'var(--ui-state-select)');
+      }
+      return { themeMode: state.minimapThemeMode, activeTheme: minimapEngine.activeTheme };
+    };
     minimapEngine.bakeBaseLayer({
       macroTint,
       support,
       bounds: b1Manifest.bounds,
     });
     minimapEngine.refreshBuildings(physicsEngine);
+    syncMinimapDockTheme();
     const escStack = createEscStack();
 
     function pushHudToast(title, desc = '', toneColor = 'var(--ui-state-select)') {
@@ -2599,8 +2739,48 @@
         ensureDeployCatalogLoaded().then(() => {
           renderDeployList();
         });
+      } else if (document.body.dataset.inputMode === 'gamepad') {
+        renderPipWindow(performance.now(), { force: true });
       }
       renderCmdGrid();
+      syncGamepadHudChrome();
+    }
+
+    const DEPLOY_CAT_CYCLE = Object.freeze(['all', 'armor', 'recon_ifv', 'support', 'heli', 'plane']);
+    function cycleDeployCategory(dir = 1) {
+      const curIdx = Math.max(0, DEPLOY_CAT_CYCLE.indexOf(deployFilterState.cat || 'all'));
+      const nextCat = DEPLOY_CAT_CYCLE[(curIdx + (dir >= 0 ? 1 : -1) + DEPLOY_CAT_CYCLE.length) % DEPLOY_CAT_CYCLE.length];
+      deployFilterState.cat = nextCat;
+      state.deployRailCat = nextCat;
+      for (const b of document.querySelectorAll('#deploy-cat-pills button[data-cat]')) {
+        b.classList.toggle('active', b.dataset.cat === nextCat);
+      }
+      renderDeployRail();
+      renderDeployList();
+      return nextCat;
+    }
+
+    const ROE_CYCLE_ORDER = Object.freeze(['free', 'return', 'hold']);
+    const ROE_CN_SHORT = Object.freeze({
+      free: '自由开火',
+      return: '仅还击',
+      hold: '停火隐蔽',
+      manual: '纯手操',
+    });
+    function cycleSelectedRoe() {
+      const selIds = [...combatSystem.selectedIds];
+      const active = getActiveHeroUnits();
+      const targets = selIds.length
+        ? active.filter(u => selIds.includes(u.id) && u.role !== 'fixed_wing')
+        : active.filter(u => u.id === combatSystem.selectedUnitId && u.role !== 'fixed_wing');
+      if (!targets.length) return false;
+      const cur = targets[0].roe || 'free';
+      const idx = Math.max(0, ROE_CYCLE_ORDER.indexOf(cur));
+      const next = ROE_CYCLE_ORDER[(idx + 1) % ROE_CYCLE_ORDER.length];
+      for (const u of targets) u.roe = next;
+      syncCombatHud();
+      pushHudToast(`交战规则：${ROE_CN_SHORT[next] || next}`, `已应用至 ${targets.length} 辆载具`, 'var(--ui-state-select)');
+      return true;
     }
 
     async function deployVehicleFlow(slug, worldPos = null, { keepMode = false } = {}) {
@@ -3060,7 +3240,7 @@
         ic.style.color = `var(--ui-ch-${u.channel})`;
         leftSpan.append(ic, document.createTextNode(u.shortName));
         const rightMeta = document.createElement('small');
-        rightMeta.textContent = `${u.node.position.y.toFixed(0)}m · ${Math.round(u.hp ?? 100)}%`;
+        rightMeta.textContent = `${u.node.position.y.toFixed(0)}m · ${Math.round(((u.hp ?? u.maxHp ?? 100) / (u.maxHp || 100)) * 100)}%`; // [SCAV-4 combat mount]
         row.append(leftSpan, rightMeta);
         row.addEventListener('click', e => {
           e.stopPropagation();
@@ -3070,6 +3250,238 @@
         listWrap.append(row);
       }
       popEl.append(listWrap);
+    }
+
+    let lastGpFocalCardKey = null;
+
+    function rescuePipFrameToHome() {
+      const pipFrame = document.getElementById('hud-pip-frame');
+      const pipHero = document.getElementById('hud-pip-hero');
+      if (pipFrame && pipHero && pipFrame.parentElement !== pipHero) {
+        pipHero.prepend(pipFrame);
+      }
+    }
+
+    function createGamepadFocalPanelEl() {
+      const panel = document.createElement('div');
+      panel.className = 'scv-gp-focal-panel';
+      panel.innerHTML = `
+        <div class="scv-gp-focal-pip-slot"></div>
+        <div class="scv-gp-focal-meta">
+          <div class="scv-gp-focal-head">
+            <span class="scv-gp-focal-name">--</span>
+            <span class="scv-gp-focal-cnt" hidden>×1</span>
+          </div>
+          <div class="scv-gp-focal-sub">
+            <span class="scv-gp-focal-state">待命</span>
+            <span class="scv-gp-focal-roe" data-roe="free">自由开火</span>
+          </div>
+          <div class="scv-gp-focal-bars">
+            <div class="scv-gp-focal-bar-hd">
+              <span class="scv-gp-focal-bar-lbl">耐久</span>
+              <b class="scv-gp-focal-bar-val">100%</b>
+            </div>
+            <div class="scv-gp-focal-track">
+              <div class="scv-gp-focal-fill" style="width:100%;background:var(--ui-ch-ground)"></div>
+              <div class="scv-fuel-bingo-tick scv-gp-focal-bingo" hidden></div>
+            </div>
+            <div class="scv-gp-focal-ammo-track" hidden>
+              <div class="scv-gp-focal-ammo-fill" style="width:100%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      return panel;
+    }
+
+    function syncGamepadFocalPipDock() {
+      const gridEl = document.getElementById('hud-cards-grid');
+      const pipFrame = document.getElementById('hud-pip-frame');
+      if (!gridEl || !pipFrame) return;
+      const isGp = document.body.dataset.inputMode === 'gamepad';
+      const primary = getPrimaryActiveUnit();
+
+      if (!isGp || !primary || state.deckExpanded) {
+        for (const c of gridEl.querySelectorAll('.scv-unit-card.is-gp-live-focal')) {
+          c.classList.remove('is-gp-live-focal');
+        }
+        rescuePipFrameToHome();
+        lastGpFocalCardKey = null;
+        return;
+      }
+
+      const targetCard = gridEl.querySelector('.scv-unit-card[data-has-primary="1"]:not(.is-leaving)')
+        || gridEl.querySelector('.scv-unit-card.active:not(.is-leaving)');
+      if (!targetCard) {
+        for (const c of gridEl.querySelectorAll('.scv-unit-card.is-gp-live-focal')) {
+          c.classList.remove('is-gp-live-focal');
+        }
+        rescuePipFrameToHome();
+        lastGpFocalCardKey = null;
+        return;
+      }
+
+      for (const c of gridEl.querySelectorAll('.scv-unit-card.is-gp-live-focal')) {
+        if (c !== targetCard) c.classList.remove('is-gp-live-focal');
+      }
+      targetCard.classList.add('is-gp-live-focal');
+
+      const slot = targetCard.querySelector('.scv-gp-focal-pip-slot');
+      if (slot && pipFrame.parentElement !== slot) {
+        slot.append(pipFrame);
+      }
+
+      // 同步焦点活化卡右栏实时遥测 / ROE / 燃油 Bingo / 弹药
+      const nameEl = targetCard.querySelector('.scv-gp-focal-name');
+      if (nameEl) nameEl.textContent = primary.shortName || primary.name || '--';
+      const cntEl = targetCard.querySelector('.scv-gp-focal-cnt');
+      const selCount = combatSystem.selectedIds.size;
+      if (cntEl) {
+        const grpCnt = Number(targetCard.dataset.groupCount) || 1;
+        const showCnt = selCount > 1 ? `已选×${selCount}` : (grpCnt > 1 ? `×${grpCnt}` : '');
+        cntEl.hidden = !showCnt;
+        if (showCnt) cntEl.textContent = showCnt;
+      }
+
+      const isFw = primary.role === 'fixed_wing' && primary.fixedWingController === fixedWingBase;
+      const fwTel = isFw ? (primary.fuelTelemetry || fixedWingBase.getUnitTelemetry(primary)) : null;
+      const stateEl = targetCard.querySelector('.scv-gp-focal-state');
+      if (stateEl) {
+        const iSt = interaction?.getState?.();
+        const followOn = Boolean((iSt?.followModeActive || iSt?.followUnitId) && combatSystem.selectedUnitId === primary.id);
+        const remWp = Math.max(0, (primary.waypoints?.length || 0) - (primary.wpIndex || 0));
+        stateEl.textContent = isFw
+          ? (FIXED_WING_FLIGHT_STATE_LABELS[fwTel?.flightState] || '盘旋')
+          : (followOn ? '跟随中' : (remWp > 0 ? `机动 · 余${remWp}` : '待命警戒'));
+      }
+
+      const roeEl = targetCard.querySelector('.scv-gp-focal-roe');
+      if (roeEl) {
+        const roeKey = isFw ? 'manual' : (primary.roe || 'free');
+        roeEl.dataset.roe = roeKey;
+        roeEl.textContent = ROE_CN_SHORT[roeKey] || '自由开火';
+      }
+
+      const lblEl = targetCard.querySelector('.scv-gp-focal-bar-lbl');
+      const valEl = targetCard.querySelector('.scv-gp-focal-bar-val');
+      const fillEl = targetCard.querySelector('.scv-gp-focal-fill');
+      const bingoEl = targetCard.querySelector('.scv-gp-focal-bingo');
+      if (isFw && fwTel) {
+        const fuelPct = Math.max(0, Math.min(100, Math.round(fwTel.fuelPct ?? 100)));
+        const bingoSt = fwTel.bingoState || 'nominal';
+        const isBingo = bingoSt === 'bingo' || bingoSt === 'rtb_bingo';
+        const isLow = bingoSt === 'low';
+        if (lblEl) lblEl.textContent = '战术燃油';
+        if (valEl) {
+          valEl.textContent = isBingo ? `BINGO ${fuelPct}%` : `${fuelPct}%`;
+          valEl.style.color = isBingo ? 'var(--ui-state-danger)' : (isLow ? 'var(--ui-state-warn)' : 'var(--ui-text-primary)');
+        }
+        if (fillEl) {
+          fillEl.style.width = `${fuelPct}%`;
+          fillEl.style.background = isBingo ? 'var(--ui-state-danger)' : (isLow ? 'var(--ui-state-warn)' : 'var(--ui-ch-plane)');
+        }
+        if (bingoEl) {
+          bingoEl.hidden = false;
+          bingoEl.style.left = `${Math.max(5, Math.min(95, Number(fwTel.bingoThresholdPct) || 14))}%`;
+        }
+      } else {
+        const maxHp = Number.isFinite(primary.maxHp) && primary.maxHp > 0 ? primary.maxHp : 100;
+        const curHp = Number.isFinite(primary.hp) ? primary.hp : maxHp;
+        const hpPct = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
+        const crit = hpPct < 25;
+        if (lblEl) lblEl.textContent = '耐久装甲';
+        if (valEl) {
+          valEl.textContent = `${hpPct}%`;
+          valEl.style.color = crit ? 'var(--ui-state-danger)' : 'var(--ui-text-primary)';
+        }
+        if (fillEl) {
+          fillEl.style.width = `${hpPct}%`;
+          fillEl.style.background = crit ? 'var(--ui-state-danger)' : `var(--ui-ch-${primary.channel || 'ground'})`;
+        }
+        if (bingoEl) bingoEl.hidden = true;
+      }
+
+      const ammoTrack = targetCard.querySelector('.scv-gp-focal-ammo-track');
+      const ammoFill = targetCard.querySelector('.scv-gp-focal-ammo-fill');
+      if (ammoTrack && ammoFill) {
+        if (isFw) {
+          const ws = fixedWingBase.getWeaponsTelemetry(primary).filter(w => w.maxAmmo > 0);
+          let ratioSum = 0;
+          for (const w of ws) ratioSum += Math.max(0, Math.min(1, w.ammo / w.maxAmmo));
+          const ammoPct = ws.length ? Math.round((ratioSum / ws.length) * 100) : 100;
+          ammoTrack.hidden = false;
+          ammoFill.style.width = `${ammoPct}%`;
+        } else {
+          ammoTrack.hidden = true;
+        }
+      }
+
+      const cardKey = targetCard.dataset.cardKey || '';
+      if (cardKey && lastGpFocalCardKey !== cardKey) {
+        lastGpFocalCardKey = cardKey;
+        targetCard.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'instant' });
+        renderPipWindow(performance.now(), { force: true });
+      }
+    }
+
+    function syncGamepadHudChrome() {
+      const isGp = document.body.dataset.inputMode === 'gamepad';
+      const heroes = getActiveHeroUnits();
+      const quotaEl = document.getElementById('gp-top-quota');
+      if (quotaEl) quotaEl.textContent = `编制 ${heroes.length}/${MAX_HERO_UNITS}`;
+
+      const iState = interaction?.getState?.();
+      const curMode = iState?.mode || 'play';
+      const activeAirSpec = interaction?.getActiveAirStrikeSpec?.() || null;
+      const gpDebug = iState?.gamepad || {};
+      const primary = getPrimaryActiveUnit();
+
+      const centerPill = document.getElementById('gp-top-center-pill');
+      const modeLbl = document.getElementById('gp-top-mode-lbl');
+      const spanLbl = document.getElementById('gp-top-span-lbl');
+      const padPageLbl = document.getElementById('gp-pad-page-lbl');
+      const padTitle = document.getElementById('gp-pad-title');
+
+      if (modeLbl) {
+        modeLbl.textContent = state.paused
+          ? '已暂停'
+          : (state.deployOpen
+            ? '增援部署'
+            : (curMode === 'targeting'
+              ? (activeAirSpec?.shortLabel || activeAirSpec?.name || '瞄准中')
+              : (curMode === 'deploy'
+                ? '地图落点'
+                : (state.r2CmdLayer ? 'R2 武器层' : '实战中'))));
+      }
+      if (centerPill) {
+        centerPill.classList.toggle('is-r2-on', Boolean(state.r2CmdLayer));
+        centerPill.classList.toggle('is-aim-on', curMode === 'targeting' || curMode === 'deploy');
+      }
+      if (spanLbl) spanLbl.textContent = `${Math.round(state.span || 135)}m`;
+      if (padPageLbl) padPageLbl.textContent = state.cmdPage === 'move' ? '机动' : '攻击';
+      if (padTitle) padTitle.textContent = state.r2CmdLayer ? '菱盘就绪' : '武器菱盘';
+
+      if (!isGp) return;
+      const ctxBar = document.getElementById('hud-gp-context-bar');
+      if (ctxBar) {
+        const pendingDrops = typeof interaction?.getAirStrikePreview === 'function'
+          ? (interaction.getAirStrikePreview()?.dropPoints?.length || 0)
+          : 0;
+        renderGamepadContextBar(ctxBar, {
+          mode: curMode,
+          style: document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5',
+          psConfirmSwap: document.body.dataset.psConfirmSwap === '1',
+          r2LayerHeld: Boolean(state.r2CmdLayer || gpDebug.r2LayerHeld),
+          wheelOpen: Boolean(iState?.wheelOpen),
+          sonarActive: Boolean(gpDebug.sonarActive),
+          deployDrawerOpen: Boolean(state.deployOpen),
+          unitDetailOpen: Boolean(state.unitDetailOpen),
+          selectedCount: combatSystem.selectedIds.size,
+          airInputMode: activeAirSpec?.inputMode || '',
+          pendingDrops,
+          channel: primary?.channel || 'ground',
+        });
+      }
     }
 
     function syncDeckGeometryAndWidth(itemCount) {
@@ -3089,6 +3501,20 @@
       let targetW;
       if (state.deckExpanded) {
         targetW = maxMidW;
+      } else if (document.body.dataset.inputMode === 'gamepad') {
+        const isCompact = host.dataset.uiSize === 'compact' || (host.clientWidth || 1280) <= 1380;
+        const isXl = host.dataset.uiSize === 'xl';
+        const focalW = isCompact ? 196 : (isXl ? 236 : 218);
+        const miniW = isCompact ? 52 : (isXl ? 64 : 58);
+        const gap = 6;
+        const wingsPad = 68;
+        const hasFocal = Boolean(getPrimaryActiveUnit()) && itemCount > 0;
+        const cardsW = itemCount > 0
+          ? (hasFocal
+            ? focalW + Math.max(0, itemCount - 1) * (miniW + gap) + wingsPad
+            : itemCount * (miniW + gap) - gap + wingsPad)
+          : 280;
+        targetW = Math.min(maxMidW, Math.max(Math.min(260, maxMidW), cardsW));
       } else {
         const isCompact = host.dataset.uiSize === 'compact' || (host.clientWidth || 1280) <= 1380;
         const isXl = host.dataset.uiSize === 'xl';
@@ -3152,6 +3578,16 @@
       }
 
       const cgMap = getControlGroupsSnapshot();
+      const unitCgSlotMap = new Map();
+      for (let slot = 1; slot <= 6; slot += 1) {
+        const slotKey = String(slot);
+        const ids = cgMap?.[slotKey] || [];
+        for (const uid of ids) {
+          if (!unitCgSlotMap.has(uid)) unitCgSlotMap.set(uid, slotKey);
+        }
+      }
+      const primaryActive = getPrimaryActiveUnit();
+      const primaryActiveId = primaryActive?.id || '';
       const heroes = getActiveHeroUnits();
       const filterTabsEl = document.getElementById('deck-filter-tabs');
       if (filterTabsEl) {
@@ -3273,8 +3709,16 @@
         card.dataset.unitId = u.id;
         card.dataset.slug = u.slug || '';
         card.dataset.channel = u.channel;
+        card.dataset.groupCount = '1';
+        card.dataset.hasPrimary = u.id === primaryActiveId ? '1' : '0';
         card.tabIndex = 0;
         card.setAttribute('aria-label', `${u.fullModelName || u.name} · 单击选主车 · Shift连选 / Ctrl多选 · 双击聚焦`);
+
+        const cgBadge = document.createElement('span');
+        cgBadge.className = 'ui-card-cg-badge';
+        const cgSlot = unitCgSlotMap.get(u.id) || '';
+        cgBadge.textContent = cgSlot;
+        cgBadge.hidden = !cgSlot;
 
         const artWrap = document.createElement('div');
         artWrap.className = 'ui-banner-card-art';
@@ -3366,7 +3810,7 @@
           selectHeroUnit(u.id, { focusCam: true });
         });
 
-        card.append(artWrap, top, footer);
+        card.append(cgBadge, artWrap, top, footer, createGamepadFocalPanelEl());
         return card;
       };
 
@@ -3381,8 +3825,16 @@
         card.dataset.slug = g.slug || g.key;
         card.dataset.channel = g.channel;
         card.dataset.primaryUnitId = g.units[0]?.id || '';
+        card.dataset.groupCount = String(g.count || 1);
+        card.dataset.hasPrimary = g.units.some(it => it.id === primaryActiveId) ? '1' : '0';
         card.tabIndex = 0;
         card.setAttribute('aria-label', `${g.name} (×${g.count}) · 单击选主车并聚焦 · 双击全选同型 · 点右上角展开单机`);
+
+        const cgBadge = document.createElement('span');
+        cgBadge.className = 'ui-card-cg-badge';
+        const gCgSlot = g.units.map(it => unitCgSlotMap.get(it.id)).find(Boolean) || '';
+        cgBadge.textContent = gCgSlot;
+        cgBadge.hidden = !gCgSlot;
 
         const artWrap = document.createElement('div');
         artWrap.className = 'ui-banner-card-art';
@@ -3445,7 +3897,11 @@
         hpFill.className = 'scv-card-hp-fill';
         hpFill.style.width = `${gBar.pct}%`;
         hpFill.style.background = gBar.color;
-        hpTrack.append(hpFill);
+        const minTick = document.createElement('div');
+        minTick.className = 'ui-card-min-tick';
+        minTick.hidden = !gBar.showMinTick;
+        if (gBar.showMinTick) minTick.style.left = `${gBar.minPct}%`;
+        hpTrack.append(hpFill, minTick);
         bars.append(hpTrack);
 
         const firstAmmoPct = computeUnitAmmoPct(g.units[0]);
@@ -3486,31 +3942,48 @@
           pushHudToast(`已全选同型：${liveGroup.name}`, `共 ${ids.length} 辆载具`, `var(--ui-ch-${liveGroup.channel})`);
         });
 
-        card.append(artWrap, top, footer);
+        card.append(cgBadge, artWrap, top, footer, createGamepadFocalPanelEl());
         return card;
       };
 
       const computeGroupBarMetric = (g) => {
         if (g.channel === 'plane' && g.units?.length) {
           let sum = 0;
+          let minPct = 100;
           let anyLow = false;
           let anyBingo = false;
           for (const u of g.units) {
             const bm = computeUnitBarMetric(u);
             sum += bm.pct;
+            if (bm.pct < minPct) minPct = bm.pct;
             if (bm.isBingo) anyBingo = true;
             else if (bm.isLow) anyLow = true;
           }
           const avg = Math.round(sum / g.units.length);
+          const showMinTick = g.units.length > 1 && (minPct <= avg - 6 || minPct < 30);
           return {
             pct: avg,
+            minPct,
+            showMinTick,
             isLow: anyLow,
             isBingo: anyBingo,
             color: anyBingo ? 'var(--ui-state-danger)' : (anyLow ? 'var(--ui-state-warn)' : 'var(--ui-ch-plane)'),
           };
         }
+        let minPct = 100;
+        if (g.units?.length) {
+          for (const u of g.units) {
+            const bm = computeUnitBarMetric(u);
+            if (bm.pct < minPct) minPct = bm.pct;
+          }
+        } else {
+          minPct = g.avgHp;
+        }
+        const showMinTick = (g.units?.length || 0) > 1 && (minPct <= g.avgHp - 6 || minPct < 30);
         return {
           pct: g.avgHp,
+          minPct,
+          showMinTick,
           isLow: false,
           isBingo: false,
           color: g.avgHp < 25 ? 'var(--ui-state-danger)' : `var(--ui-ch-${g.channel})`,
@@ -3519,6 +3992,13 @@
 
       const updateSingleCardMetrics = (card, u) => {
         card.classList.toggle('active', combatSystem.selectedIds.has(u.id));
+        card.dataset.hasPrimary = u.id === primaryActiveId ? '1' : '0';
+        const cgBadge = card.querySelector('.ui-card-cg-badge');
+        if (cgBadge) {
+          const cgSlot = unitCgSlotMap.get(u.id) || '';
+          cgBadge.textContent = cgSlot;
+          cgBadge.hidden = !cgSlot;
+        }
         const rtbOn = isUnitRtb(u);
         const winOn = isUnitWinchester(u);
         const barM = computeUnitBarMetric(u);
@@ -3556,6 +4036,20 @@
       const updateGroupCardMetrics = (card, g) => {
         card.classList.toggle('active', g.anySelected);
         card.dataset.primaryUnitId = g.units[0]?.id || '';
+        card.dataset.groupCount = String(g.count || 1);
+        card.dataset.hasPrimary = g.units.some(it => it.id === primaryActiveId) ? '1' : '0';
+        const cgBadge = card.querySelector('.ui-card-cg-badge');
+        if (cgBadge) {
+          const gCgSlot = g.units.map(it => unitCgSlotMap.get(it.id)).find(Boolean) || '';
+          cgBadge.textContent = gCgSlot;
+          cgBadge.hidden = !gCgSlot;
+        }
+        const minTick = card.querySelector('.ui-card-min-tick');
+        const gBarPre = computeGroupBarMetric(g);
+        if (minTick) {
+          minTick.hidden = !gBarPre.showMinTick;
+          if (gBarPre.showMinTick) minTick.style.left = `${gBarPre.minPct}%`;
+        }
         const rtbOn = isGroupRtb(g);
         const winOn = isGroupWinchester(g);
         const gBar = computeGroupBarMetric(g);
@@ -3595,8 +4089,12 @@
 
       const scheduleCardLeave = (cardEl, cardKey) => {
         if (!cardEl || cardEl.dataset.leaving === '1') return;
+        const pipFrame = document.getElementById('hud-pip-frame');
+        if (pipFrame && cardEl.contains(pipFrame)) {
+          rescuePipFrameToHome();
+        }
         cardEl.dataset.leaving = '1';
-        cardEl.classList.remove('is-entering', 'active', 'is-rtb', 'is-winchester');
+        cardEl.classList.remove('is-entering', 'active', 'is-rtb', 'is-winchester', 'is-gp-live-focal');
         cardEl.classList.add('is-leaving');
         cardEl.removeAttribute('tabindex');
         lastDeckAnimEvent = { type: 'leave', key: cardKey, ts: performance.now() };
@@ -3633,6 +4131,7 @@
         gridEl.dataset.deckSig = structSig;
 
         if (viewChanged) {
+          rescuePipFrameToHome();
           gridEl.replaceChildren();
           if (!desiredItems.length) {
             gridEl.append(createEmptyDeckEl());
@@ -3724,6 +4223,7 @@
       }
 
       lastDeckGroupCounts = new Map(groups.map(g => [g.key, g.count]));
+      syncGamepadFocalPipDock();
       if (!metricsOnly || needReconcile) {
         syncDeckGeometryAndWidth(desiredItems.length);
       }
@@ -3883,6 +4383,7 @@
         btn.setAttribute('aria-expanded', state.unitDetailOpen ? 'true' : 'false');
       }
       if (state.unitDetailOpen) renderUnitDetailCard({ force: true });
+      syncGamepadHudChrome();
     }
 
     function renderUnitDetailCard({ force = false } = {}) {
@@ -4379,10 +4880,12 @@
     let lastRenderedCmdUtils = [];
 
     function buildSchemeBDeckNodes(cards, utils) {
+      const isGpMode = document.body.dataset.inputMode === 'gamepad';
       const r2LayerOn = Boolean(state.r2CmdLayer);
+      const showGpGlyphs = isGpMode || r2LayerOn;
       const gpStyle = document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
       const wepGrid = document.createElement('div');
-      wepGrid.className = 'ui-cmd-wep-grid';
+      wepGrid.className = isGpMode ? 'ui-cmd-wep-grid is-diamond' : 'ui-cmd-wep-grid';
       for (let i = 0; i < cards.length; i += 1) {
         const c = cards[i];
         const tone = c.tone || 'neutral';
@@ -4415,7 +4918,7 @@
 
         const well = document.createElement('div');
         well.className = 'ui-cmd-wep-well';
-        if (r2LayerOn && i < R2_PHYSICAL_CARD_GLYPHS.length) {
+        if (showGpGlyphs && i < R2_PHYSICAL_CARD_GLYPHS.length) {
           const kbdEl = document.createElement('span');
           kbdEl.className = 'c-kbd';
           // 物理固定几何映射 △/○/□/×，严禁随 psConfirmSwap 翻转
@@ -4480,6 +4983,18 @@
         wepGrid.append(btn);
       }
 
+      if (isGpMode) {
+        const hub = document.createElement('div');
+        hub.className = 'ui-cmd-diamond-hub';
+        hub.setAttribute('aria-hidden', 'true');
+        const tag = document.createElement('span');
+        tag.textContent = r2LayerOn ? 'R2 激活' : '按住 R2';
+        const pageB = document.createElement('b');
+        pageB.textContent = state.cmdPage === 'move' ? '机动页' : '攻击页';
+        hub.append(tag, pageB);
+        wepGrid.append(hub);
+      }
+
       const utilBar = document.createElement('div');
       utilBar.className = 'ui-cmd-util-bar';
       for (let ui = 0; ui < utils.length; ui += 1) {
@@ -4509,7 +5024,7 @@
 
         const kbdEl = document.createElement('span');
         kbdEl.className = 'c-kbd';
-        if (r2LayerOn && ui < R2_PHYSICAL_UTIL_GLYPHS.length) {
+        if (showGpGlyphs && ui < R2_PHYSICAL_UTIL_GLYPHS.length) {
           kbdEl.innerHTML = buildGamepadGlyphMarkup(R2_PHYSICAL_UTIL_GLYPHS[ui], {
             style: gpStyle,
             psConfirmSwap: false,
@@ -5055,6 +5570,7 @@
         wing.style.height = '';
       }
       minimapEngine.setExpanded(state.minimapExpanded);
+      syncMinimapDockTheme();
       syncRadarToolbarButtons();
       requestAnimationFrame(() => drawMinimap());
     }
@@ -5063,6 +5579,11 @@
       if (!pipCanvas || state.hudHidden || state.paused) return false;
       // SCAV-15：后台全精度升级期间暂停非强制 Live PiP 的 gl.readPixels 同步回读，保留首帧已绘画面避免阻塞 GPU 管线编译上传
       if (state.upgradeInProgress && !force) return false;
+      // 方案 II：手柄模式进入精准瞄准 / 地图落点 / 部署抽屉时自动冻结实况窗 0 FPS，退出后立即恢复
+      if (!force && document.body.dataset.inputMode === 'gamepad') {
+        const curMode = interaction?.getState?.()?.mode || 'play';
+        if (curMode === 'targeting' || curMode === 'deploy' || state.deployOpen) return false;
+      }
       const primary = getPrimaryActiveUnit();
       if (!primary) {
         if (!pipStandbyRendered || force) {
@@ -5125,9 +5646,10 @@
       if (followLbl) {
         followLbl.textContent = followActive ? '跟随中' : '跟随';
       }
+      syncGamepadHudChrome();
     }
 
-    combatSystem.onRosterChanged = ({ action, unit, unitId, removedId, ids } = {}) => {
+    combatSystem.onRosterChanged = ({ action, unit, unitId, removedId, removedName, ids, wasSoleSelected } = {}) => { // [SCAV-4 combat mount]
       const aliveIds = new Set(combatSystem.heroUnits.map(u => u.id));
       if (removedId && fixedWingBase.units.has(removedId)) {
         fixedWingBase.detachUnit(removedId, { audioBridge: airAudio, vfxEngine });
@@ -5139,6 +5661,10 @@
       }
       ensureAllFixedWingsAttached();
       if (interaction) {
+        const followId = interaction.cameraCtrl?.getFollowUnitId?.(); // [SCAV-4 combat mount]
+        if (followId && !aliveIds.has(followId)) interaction.cameraCtrl.stopFollowing({ notify: true }); // [SCAV-4 combat mount]
+        const iSt = interaction.getState?.(); // [SCAV-4 combat mount]
+        if (action === 'destroyed' && (iSt?.mode === 'targeting' || iSt?.wheelOpen) && (wasSoleSelected || !ids?.length)) interaction.exitToPlay?.(); // [SCAV-4 combat mount]
         if (action === 'deploy' && unit) {
           const curFilter = interaction.getState().channelFilter;
           if (curFilter !== 'all' && curFilter !== unit.channel && !(curFilter === 'air' && unit.role !== 'ground')) {
@@ -5147,6 +5673,7 @@
         }
         interaction.setSelection(ids && ids.length ? ids : (unitId ? [unitId] : []), { silent: true });
       }
+      if (action === 'destroyed') pushHudToast(`${removedName || '单位'} 已损毁`, '载具被尸群摧毁，残骸限时后自动清理', 'var(--ui-state-danger)'); // [SCAV-4 combat mount]
       if (spatialAudio) {
         for (const engId of [...spatialAudio.engines.keys()]) {
           if (!aliveIds.has(engId)) {
@@ -5188,6 +5715,7 @@
         syncEditorDrawer,
         setEditorDrawerOpen,
         setDeployDrawerOpen,
+        cycleDeployCategory,
         deployVehicleAt: (slug, worldPt, opts) => deployVehicleFlow(slug, worldPt, opts),
         setPaused,
         setHudHidden,
@@ -5344,13 +5872,17 @@
           if (Boolean(state.r2CmdLayer) === next) return;
           state.r2CmdLayer = next;
           renderCmdGrid({ force: true });
+          syncGamepadHudChrome();
         },
         onInputModeChange: (info) => {
           if (info?.mode === 'gamepad') {
             deckHoverCtrl?.hide?.();
           }
           syncHudRestoreChipLabel();
+          renderCardDeck({ metricsOnly: false });
           renderCmdGrid({ force: true });
+          syncGamepadHudChrome();
+          renderPipWindow(performance.now(), { force: true });
         },
         onFirstGamepadGesture: () => {
           if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
@@ -5648,7 +6180,18 @@
                   status: state.unitDetailOpen ? 'active' : 'ready',
                 }
                 : null,
-              null,
+              document.body.dataset.inputMode === 'gamepad'
+                ? {
+                  id: 'cycleRoe',
+                  label: `交战:${ROE_CN_SHORT[u.roe || 'free'] || '自由'}`,
+                  key: 'ROE',
+                  modeTag: '切换',
+                  iconType: 'hud',
+                  iconName: 'attack',
+                  tone: (u.roe || 'free') === 'free' ? 'danger' : ((u.roe || 'free') === 'return' ? 'select' : 'ground'),
+                  status: 'ready',
+                }
+                : null,
             ],
           };
         },
@@ -5662,6 +6205,9 @@
           if (slot.id === 'unitDetail') {
             setUnitDetailOpen(!state.unitDetailOpen);
             return true;
+          }
+          if (slot.id === 'cycleRoe') {
+            return cycleSelectedRoe();
           }
 
           if (slot.id === 'deployDrawer') {
@@ -5768,6 +6314,10 @@
           document.getElementById('btn-ed-tool-bldg')?.classList.toggle('is-tool-active', mode === 'editor' && activeBrush === 'add_building');
           document.getElementById('btn-ed-tool-hill')?.classList.toggle('is-tool-active', mode === 'editor' && activeBrush === 'raise_terrain');
           if (state.deployOpen) renderDeployList();
+          syncGamepadHudChrome();
+          if (mode === 'play' && document.body.dataset.inputMode === 'gamepad') {
+            renderPipWindow(performance.now(), { force: true });
+          }
         },
       },
     });
@@ -6706,6 +7256,36 @@
       if (!btn) return;
       setDofMode(btn.dataset.dof, { persist: true, notify: true });
     });
+    document.getElementById('pause-minimap-theme-seg')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-mm-theme]');
+      if (!btn) return;
+      setMinimapThemeMode(btn.dataset.mmTheme, { persist: true, notify: true });
+    });
+    const applyExternalPrefsUpdate = (incomingPrefs) => {
+      const next = incomingPrefs || loadUiPrefs();
+      activePrefs = { ...activePrefs, ...next };
+      if (typeof next.bloomEnabled === 'boolean' && next.bloomEnabled !== state.bloomEnabled) {
+        setBloomEnabled(next.bloomEnabled, { persist: false, notify: false });
+      }
+      if (validDofModes.has(next.dofMode) && next.dofMode !== state.dofMode) {
+        setDofMode(next.dofMode, { persist: false, notify: false });
+      }
+      const nextMmMode = normalizeMinimapThemeMode(next.minimapThemeMode);
+      if (nextMmMode !== state.minimapThemeMode) {
+        setMinimapThemeMode(nextMmMode, { persist: false, notify: false });
+      } else {
+        syncPauseAudioUI();
+        syncMinimapDockTheme();
+      }
+    };
+    window.addEventListener('scv-ui-prefs-change', e => {
+      applyExternalPrefsUpdate(e?.detail || loadUiPrefs());
+    });
+    window.addEventListener('storage', e => {
+      if (!e || e.key === null || e.key === UI_PREF_STORAGE_KEY) {
+        applyExternalPrefsUpdate(loadUiPrefs());
+      }
+    });
     document.getElementById('pause-veh-audio-toggle').onclick = () => {
       const next = !activePrefs.vehicleAudioEnabled;
       activePrefs = saveUiPrefs({ vehicleAudioEnabled: next });
@@ -7079,12 +7659,15 @@
             const dtS = Math.min(0.1, Math.max(0, dtMs * 0.001));
             globalSimNowSec += dtS;
             vfxEngine.setFrameCamera(camera, state.span);
+            const hordeCombatActive = combatSystem.isHordeCombatActive(); // [SCAV-4 combat mount]
             for (const u of [...combatSystem.heroUnits]) {
               if (u.role === 'fixed_wing' && u.fixedWingController === fixedWingBase) {
                 fixedWingBase.step(u, dtS, globalSimNowSec, {
                   terrainSupport: support,
                   vfxEngine,
                   audioBridge: airAudio,
+                  onTargetImpact: hordeCombatActive ? onFixedWingTargetImpact : null, // [SCAV-4 combat mount]
+                  resolveDirectSegmentHit: hordeCombatActive ? resolveFixedWingDirectHit : null, // [SCAV-4 combat mount]
                   onUnitEvacuated: (evacUnit) => handleFixedWingEvacuated(evacUnit),
         onBingoFuel: (bingoUnit, st) => handleFixedWingBingoFuel(bingoUnit, st),
                   onWinchester: (winUnit, st) => handleFixedWingWinchester(winUnit, st),
@@ -7102,13 +7685,13 @@
               }
               if (state.deployOpen) renderDeployList();
             }
+            combatSystem.update(dtS, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount] [SCAV-4 combat mount]
             vfxEngine.update(dtS, globalSimNowSec);
             try {
               microShake = airAudio.step(camera.position, state.span, dtS, { camera, groundCenter: state.center });
             } catch {
               microShake = null;
             }
-            combatSystem.update(dtS, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount]
           }
         }
         if (spatialAudio && state.coreReady) {
@@ -7178,6 +7761,7 @@
           renderCardDeck({ metricsOnly: true });
           renderCmdGrid();
           syncAirLabHeaderBadges();
+          syncGamepadHudChrome();
         }
       }
       if (trackDiag) {
@@ -7229,12 +7813,15 @@
         } else {
           globalSimNowSec += dtSec;
           vfxEngine.setFrameCamera(camera, state.span);
+          const hordeCombatActive = combatSystem.isHordeCombatActive(); // [SCAV-4 combat mount]
           for (const u of [...combatSystem.heroUnits]) {
             if (u.role === 'fixed_wing' && u.fixedWingController === fixedWingBase) {
               fixedWingBase.step(u, dtSec, globalSimNowSec, {
                 terrainSupport: support,
                 vfxEngine,
                 audioBridge: airAudio,
+                onTargetImpact: hordeCombatActive ? onFixedWingTargetImpact : null, // [SCAV-4 combat mount]
+                resolveDirectSegmentHit: hordeCombatActive ? resolveFixedWingDirectHit : null, // [SCAV-4 combat mount]
                 onUnitEvacuated: (evacUnit) => handleFixedWingEvacuated(evacUnit),
         onBingoFuel: (bingoUnit, st) => handleFixedWingBingoFuel(bingoUnit, st),
                 onWinchester: (winUnit, st) => handleFixedWingWinchester(winUnit, st),
@@ -7242,9 +7829,9 @@
             }
           }
           fixedWingBase.pruneRearmCooldowns(globalSimNowSec);
+          combatSystem.update(dtSec, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount] [SCAV-4 combat mount]
           vfxEngine.update(dtSec, globalSimNowSec);
           airAudio.step(camera.position, state.span, dtSec);
-          combatSystem.update(dtSec, globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount]
         }
         if (renderFrame) {
           spatialAudio?.step({ combatSystem, center: state.center, span: state.span, nowMs: nowSec * 1000 });
@@ -7300,8 +7887,8 @@
           cv.style.imageRendering = 'pixelated';
           cv.style.filter = 'none';
         } else if (styleMode === 'stylized') {
-          cv.style.imageRendering = 'pixelated';
-          cv.style.filter = 'contrast(1.08) saturate(1.10) sepia(0.06)';
+          cv.style.imageRendering = RENDER_STYLE_BASELINE.canvasStyle.imageRendering;
+          cv.style.filter = RENDER_STYLE_BASELINE.canvasStyle.filter;
         } else if (styleMode === 'soft-film') {
           cv.style.imageRendering = 'auto';
           cv.style.filter = 'contrast(1.06) saturate(1.08)';
@@ -7417,6 +8004,7 @@
         return res;
       },
       setMinimapExpanded: (flag) => setMinimapExpanded(flag),
+      setMinimapThemeMode: (mode = 'auto', persist = false) => setMinimapThemeMode(mode, { persist, notify: false }),
       getPipCamState: () => pipCamCtrl.getDebugState(),
       setPipCamMode: (mode) => {
         const res = pipCamCtrl.setCameraMode(mode);
@@ -7514,6 +8102,7 @@
       ),
       getAirAudioTelemetry: () => airAudio?.getTelemetry?.() || null,
       disposeAudio: () => {
+        combatSystem?.hordeAudio?.dispose?.(); // [SCAV-5 audio mount]
         airAudio?.dispose?.();
         spatialAudio?.dispose?.();
         return {
@@ -7591,6 +8180,8 @@
         heatShimmerCount: activeVfxEngineRef?.getHeatShimmerCount?.() || 0,
         fogEnabled: Boolean(state.fogEnabled),
         fogPassActive: Boolean(isFogPassActive()),
+        dioramaGradeActive: Boolean(isDioramaGradeActive()),
+        styleRevision: RENDER_STYLE_BASELINE.styleRevision,
         lastOpaqueDrawCalls: state.lastOpaqueDrawCalls,
         lastVfxOverlayDrawCalls: state.lastVfxOverlayDrawCalls,
       }),
@@ -7610,6 +8201,8 @@
         pipStatic: pipCamCtrl.isStaticMode(),
         minimapExpanded: Boolean(state.minimapExpanded),
         minimapRangeM: Math.round(minimapEngine.currentRangeM),
+        minimapThemeMode: state.minimapThemeMode,
+        minimapActiveTheme: minimapEngine.activeTheme,
         rosterOpen: false,
         roeValue: roeBox?.value || 'free',
         roeVisible: Boolean(roeBox && !roeBox.hidden),
@@ -7626,6 +8219,14 @@
     };
     // [SCAV-34 horde mount] 暴露只读主导尸群调测句柄
     window.__SCV_HORDE__ = combatSystem.getHordeHandle();
+    // [SCAV-40 dev-panel mount] 默认零开销多页响应式开发者测试面板引导入口（F8 / Ctrl+` / ?dev=1）
+    const devPanelEntry = mountDevPanelEntry({
+      getRoute: () => (isAirLabMode ? 'air-lab' : (state.editorMode ? 'editor' : 'play')),
+      routeKind: 'play',
+      escStack,
+      topbarHost: document.querySelector('#top-bar .scv-top-right'),
+    });
+    window.addEventListener('pagehide', () => devPanelEntry?.dispose?.(), { once: true });
 
     state.perfDiag.bootEndMs = Number(performance.now().toFixed(1));
     state.perfDiag.programsAtBootEnd = renderer.info.programs ? renderer.info.programs.length : 0;

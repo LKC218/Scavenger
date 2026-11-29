@@ -18,6 +18,100 @@ export const MINIMAP_MIN_RANGE_M = 1000;
 export const MINIMAP_MAX_RANGE_M = 9000;
 export const MINIMAP_VECTOR_LOD_THRESHOLD_M = 3600;
 
+export const MINIMAP_THEME_MODES = Object.freeze(['auto', 'military_glow', 'phosphor_radar']);
+
+export const MINIMAP_THEMES = Object.freeze({
+  military_glow: Object.freeze({
+    id: 'military_glow',
+    label: '军图微光',
+    bg: '#0c1316',
+    waterDeep: [13, 46, 82],
+    waterShore: [104, 200, 255],
+    contourMajorAdd: [30, 36, 30],
+    contourMinorAdd: [12, 15, 12],
+    glowAdd: [80, 66, 26],
+    runwayRgb: [246, 222, 134],
+    majorRoadRgb: [214, 218, 214],
+    minorRoadMixRgb: [166, 176, 184],
+    bldg9Fill: 'rgba(190, 194, 200, 0.44)',
+    bldg9Stroke: 'rgba(14, 18, 24, 0.56)',
+    bldg3Fill: 'rgba(202, 210, 220, 0.42)',
+    bldg3Stroke: 'rgba(12, 16, 22, 0.72)',
+    vecRoadFill: 'rgba(218, 224, 226, 0.88)',
+    vecRunwayFill: 'rgba(246, 222, 134, 0.94)',
+    vecBldgMajorFill: 'rgba(216, 224, 234, 0.38)',
+    vecBldgMinorFill: 'rgba(184, 194, 206, 0.28)',
+    vecBldgStroke: 'rgba(10, 14, 20, 0.86)',
+    gridMajor: 'rgba(180, 220, 232, 0.18)',
+    gridMinor: 'rgba(180, 220, 232, 0.08)',
+    gridLabelMajor: 'rgba(222, 234, 242, 0.58)',
+    gridLabelMinor: 'rgba(186, 208, 222, 0.36)',
+    fogUnexploredRgb: [6, 10, 16],
+    fogExploredRgb: [12, 20, 30],
+    fogUnexploredAlpha: 0.82,
+    fogExploredAlpha: 0.46,
+    fogDotColor: 'rgba(164, 216, 228, 0.25)',
+    scanlineExpandedColor: null,
+    scanlineCompactColor: null,
+    radarReticleColor: null,
+    groundUnitFill: '#38e5c0',
+    unitStroke: '#080b10',
+    scaleBarBg: 'rgba(9, 12, 18, 0.80)',
+    scaleBarStroke: 'rgba(214, 234, 242, 0.90)',
+    scaleBarText: '#dbeaf0',
+  }),
+  phosphor_radar: Object.freeze({
+    id: 'phosphor_radar',
+    label: '暗绿雷达',
+    bg: '#050a08',
+    waterDeep: [4, 16, 13],
+    waterShore: [56, 212, 126],
+    contourMajorAdd: [8, 36, 18],
+    contourMinorAdd: [3, 15, 8],
+    glowAdd: [12, 62, 30],
+    runwayRgb: [46, 148, 88],
+    majorRoadRgb: [36, 122, 70],
+    minorRoadMixRgb: [22, 72, 42],
+    bldg9Fill: 'rgba(42, 178, 98, 0.16)',
+    bldg9Stroke: 'rgba(64, 224, 128, 0.56)',
+    bldg3Fill: 'rgba(38, 168, 92, 0.14)',
+    bldg3Stroke: 'rgba(64, 224, 128, 0.58)',
+    vecRoadFill: 'rgba(38, 142, 80, 0.72)',
+    vecRunwayFill: 'rgba(44, 150, 88, 0.54)',
+    vecBldgMajorFill: 'rgba(42, 188, 102, 0.16)',
+    vecBldgMinorFill: 'rgba(32, 148, 80, 0.11)',
+    vecBldgStroke: 'rgba(68, 226, 132, 0.60)',
+    gridMajor: 'rgba(54, 214, 120, 0.15)',
+    gridMinor: 'rgba(54, 214, 120, 0.06)',
+    gridLabelMajor: 'rgba(116, 232, 162, 0.62)',
+    gridLabelMinor: 'rgba(72, 186, 118, 0.36)',
+    fogUnexploredRgb: [3, 7, 5],
+    fogExploredRgb: [7, 15, 11],
+    fogUnexploredAlpha: 0.82,
+    fogExploredAlpha: 0.45,
+    fogDotColor: 'rgba(56, 220, 124, 0.24)',
+    scanlineExpandedColor: 'rgba(60, 228, 128, 0.055)',
+    scanlineCompactColor: 'rgba(60, 228, 128, 0.025)',
+    radarReticleColor: 'rgba(68, 226, 132, 0.11)',
+    groundUnitFill: '#9bf5e0',
+    unitStroke: '#040806',
+    scaleBarBg: 'rgba(4, 10, 7, 0.84)',
+    scaleBarStroke: 'rgba(82, 224, 140, 0.84)',
+    scaleBarText: '#8ef0b6',
+  }),
+});
+
+export function normalizeMinimapThemeMode(mode) {
+  if (mode === 'amber_cic') return 'phosphor_radar';
+  return MINIMAP_THEME_MODES.includes(mode) ? mode : 'auto';
+}
+
+export function resolveActiveMinimapTheme(themeMode = 'auto', expanded = false) {
+  const normalized = normalizeMinimapThemeMode(themeMode);
+  if (normalized === 'military_glow' || normalized === 'phosphor_radar') return normalized;
+  return expanded ? 'phosphor_radar' : 'military_glow';
+}
+
 const TILT_SIN = Math.sin((48 * Math.PI) / 180);
 
 function clamp(v, lo, hi) {
@@ -70,6 +164,100 @@ export function stylizeTacticalTerrainRgb(r0, g0, b0) {
   const g = Math.round(42 + shade * 36 + warmShift * 4);
   const b = Math.round(33 + shade * 24 - warmShift * 4);
   return [clamp(r, 24, 96), clamp(g, 28, 92), clamp(b, 22, 72)];
+}
+
+/**
+ * 方案 B+ 军图微光地貌纯规则：
+ * 在保留林地/农田/硬化带直觉分色的基础上，压饱和约 16%、压暗约 13%，拉开与 #38e5c0 地面载具通道的对比度。
+ */
+export function stylizeMilitaryGlowTerrainRgb(r0, g0, b0) {
+  const [br, bg, bb] = stylizeTacticalTerrainRgb(r0, g0, b0);
+  const gray = br * 0.299 + bg * 0.587 + bb * 0.114;
+  const desat = 0.16;
+  const dr = br + (gray - br) * desat;
+  const dg = bg + (gray - bg) * desat;
+  const db = bb + (gray - bb) * desat;
+  return [
+    clamp(Math.round(dr * 0.86), 10, 118),
+    clamp(Math.round(dg * 0.87), 14, 120),
+    clamp(Math.round(db * 0.90), 12, 126),
+  ];
+}
+
+/**
+ * 暗 P31 长余辉磷光绿雷达地貌纯规则：
+ * 极深冷黑绿底叠加约 10% 真实林地起伏暗纹，压低整体明度让视野黄框、选中金与 7 维载具通道高对比跳脱。
+ */
+export function stylizePhosphorRadarTerrainRgb(r0, g0, b0) {
+  const luma = (r0 * 0.299 + g0 * 0.587 + b0 * 0.114) / 255;
+  const isForest = g0 >= r0 + 4 && g0 >= b0 + 2;
+  const baseG = isForest ? 17 : 10;
+  return [
+    clamp(Math.round(4 + (isForest ? 2 : 0) + luma * 4), 4, 18),
+    clamp(Math.round(baseG + luma * 10), 9, 34),
+    clamp(Math.round(8 + (isForest ? 3 : 0) + luma * 5), 7, 22),
+  ];
+}
+
+/** 向下兼容别名 */
+export const stylizeAmberCicTerrainRgb = stylizePhosphorRadarTerrainRgb;
+
+/**
+ * 一次性离屏 3×3 可分离盒状扩散柔光场（覆盖跑道、主干道与水域岸线），返回紧凑 Uint8Array(S*S)，运行期每帧 0ms。
+ */
+export function computeRoadGlowField(roadMask, waterMask = null, S = 1024) {
+  const size = Math.max(0, Number(S) | 0);
+  const total = size * size;
+  const out = new Uint8Array(total);
+  if (size < 7 || !roadMask || roadMask.length < total) return out;
+
+  const g0 = new Float32Array(total);
+  const g1 = new Float32Array(total);
+  for (let i = 0; i < total; i++) {
+    const mv = roadMask[i];
+    if (mv === 3) g0[i] = 1.0;
+    else if (mv === 2) g0[i] = 0.62;
+    else if (waterMask && waterMask[i] >= 220) g0[i] = 0.82;
+  }
+
+  for (let y = 0; y < size; y++) {
+    const row = y * size;
+    for (let x = 3; x < size - 3; x++) {
+      const idx = row + x;
+      g1[idx] = (
+        g0[idx - 3] * 0.4 +
+        g0[idx - 2] * 0.7 +
+        g0[idx - 1] +
+        g0[idx] +
+        g0[idx + 1] +
+        g0[idx + 2] * 0.7 +
+        g0[idx + 3] * 0.4
+      ) / 5.2;
+    }
+  }
+
+  const s2 = size * 2;
+  const s3 = size * 3;
+  for (let y = 3; y < size - 3; y++) {
+    const row = y * size;
+    for (let x = 3; x < size - 3; x++) {
+      const idx = row + x;
+      const v = (
+        g1[idx - s3] * 0.4 +
+        g1[idx - s2] * 0.7 +
+        g1[idx - size] +
+        g1[idx] +
+        g1[idx + size] +
+        g1[idx + s2] * 0.7 +
+        g1[idx + s3] * 0.4
+      ) / 5.2 * 1.45;
+      if (v > 0.015) {
+        out[idx] = v >= 1 ? 255 : Math.round(v * 255);
+      }
+    }
+  }
+
+  return out;
 }
 
 /**
@@ -497,7 +685,7 @@ function createOffscreenCanvas(size) {
  * 1:1 真实 9km 离屏烘焙 + 无级阻尼缩放 + R1 局部矢量高清 LOD + 144Hz 同步旋转雷达引擎。
  */
 export class TacticalMinimapEngine {
-  constructor({ bounds = DEFAULT_MINIMAP_BOUNDS, offscreenSize = 1024 } = {}) {
+  constructor({ bounds = DEFAULT_MINIMAP_BOUNDS, offscreenSize = 1024, themeMode = 'auto' } = {}) {
     this.bounds = { ...DEFAULT_MINIMAP_BOUNDS, ...(bounds || {}) };
     this.offscreenSize = Math.max(256, Math.min(1536, offscreenSize));
     const spanX = Math.max(1, this.bounds.maxX - this.bounds.minX);
@@ -512,6 +700,8 @@ export class TacticalMinimapEngine {
     this.currentCenterX = this.targetCenterX;
     this.currentCenterZ = this.targetCenterZ;
     this.expanded = false;
+    this.themeMode = normalizeMinimapThemeMode(themeMode);
+    this.activeTheme = resolveActiveMinimapTheme(this.themeMode, this.expanded);
 
     this._manualAnchorActive = false;
     this._anchorCamX = null;
@@ -528,16 +718,24 @@ export class TacticalMinimapEngine {
     this.terrainCanvas = null;
     this.bakedCanvas9km = null;
     this.bakedCanvas3km = null;
-    this.bakedCanvas = null; // 兼容指向 9KM 主缓存
+    this.bakedCanvas = null; // 兼容指向当前主题 9KM 主缓存
     this.vectorCacheCanvas = null;
     this._fogCanvas = null;
     this._fogCtx = null;
     this._fogImgData = null;
+    this._fogScreenCanvas = null;
+    this._fogScreenCtx = null;
     this._lastFogGridVersion = -1;
+    this._lastFogTheme = '';
     this._lastFogW = 0;
     this._lastFogH = 0;
     this._vectorCacheKey = '';
+    this._baseGeneration = 0;
+    this._buildingGeneration = 0;
     this._buildingVersion = 0;
+    this._baseMasks = null;
+    this._themeCache = new Map();
+    this._patternCache = new Map();
     this._lastVectorBuildMs = 0;
     this._lastVectorBuildRange = 0;
     this._lastVectorRoadsDrawn = 0;
@@ -562,6 +760,7 @@ export class TacticalMinimapEngine {
       roadsBaked: false,
       roadMeshesBaked: 0,
       fogActive: false,
+      fogDotsActive: false,
       fogGridVersion: 0,
       fogEmitterCount: 0,
       fogGhostCount: 0,
@@ -574,9 +773,324 @@ export class TacticalMinimapEngine {
       vectorLodActive: false,
       vectorBuildingsDrawn: 0,
       vectorRoadsDrawn: 0,
+      themeMode: this.themeMode,
+      activeTheme: this.activeTheme,
+      recolorMs: 0,
+      themeCacheHit: false,
+      cachedThemes: 0,
+      lastFrameRenderMs: 0,
       frameCount: 0,
       liveHz: 60,
     };
+  }
+
+  _getThemeSpec(themeId = this.activeTheme) {
+    return MINIMAP_THEMES[themeId] || MINIMAP_THEMES.military_glow;
+  }
+
+  _syncCompatThemeCanvases(entry) {
+    if (!entry) return;
+    this.terrainCanvas = entry.terrainCanvas;
+    this.bakedCanvas9km = entry.bakedCanvas9km;
+    this.bakedCanvas3km = entry.bakedCanvas3km;
+    this.bakedCanvas = entry.bakedCanvas9km;
+  }
+
+  _applyActiveThemeState() {
+    const nextTheme = resolveActiveMinimapTheme(this.themeMode, this.expanded);
+    const changed = nextTheme !== this.activeTheme;
+    this.activeTheme = nextTheme;
+    this.stats.themeMode = this.themeMode;
+    this.stats.activeTheme = this.activeTheme;
+    if (changed) {
+      this._vectorCacheKey = '';
+      this._lastVectorBuildMs = 0;
+      this._lastFogGridVersion = -1;
+    }
+    if (this._baseMasks) {
+      const entry = this._ensureThemeEntry(this.activeTheme);
+      this._syncCompatThemeCanvases(entry);
+    }
+    return this.activeTheme;
+  }
+
+  _getPixelPattern(ctx, kind, color, stepPx, markPx = 1) {
+    const k = `${kind}:${color}:${stepPx}:${markPx}`;
+    let cv = this._patternCache.get(k);
+    if (!cv) {
+      cv = document.createElement('canvas');
+      cv.width = stepPx;
+      cv.height = stepPx;
+      const pctx = cv.getContext('2d');
+      if (pctx) {
+        pctx.fillStyle = color;
+        if (kind === 'scan') {
+          pctx.fillRect(0, 0, stepPx, markPx);
+        } else {
+          pctx.fillRect(0, 0, markPx, markPx);
+        }
+      }
+      this._patternCache.set(k, cv);
+    }
+    return ctx.createPattern(cv, 'repeat');
+  }
+
+  _renderTerrainCanvasFromMasks(masks, themeId, targetCanvas = null) {
+    const S = masks.size;
+    const cv = targetCanvas || createOffscreenCanvas(S);
+    if (cv.width !== S) cv.width = S;
+    if (cv.height !== S) cv.height = S;
+    const ctx = cv.getContext('2d');
+    const outImg = ctx.createImageData(S, S);
+    const dst = outImg.data;
+    const spec = this._getThemeSpec(themeId);
+    const isRadar = spec.id === 'phosphor_radar';
+
+    const {
+      hasMacro,
+      macroRgb,
+      fallbackHeightNorm,
+      waterMask,
+      contourMask,
+      roadMask,
+      roadGlow,
+      splatNoGrass,
+    } = masks;
+
+    const [wdR, wdG, wdB] = spec.waterDeep;
+    const [wsR, wsG, wsB] = spec.waterShore;
+    const [cmR, cmG, cmB] = spec.contourMajorAdd;
+    const [cnR, cnG, cnB] = spec.contourMinorAdd;
+    const [glR, glG, glB] = spec.glowAdd;
+    const [rwR, rwG, rwB] = spec.runwayRgb;
+    const [mrR, mrG, mrB] = spec.majorRoadRgb;
+    const [nrR, nrG, nrB] = spec.minorRoadMixRgb;
+
+    const total = S * S;
+    for (let i = 0; i < total; i++) {
+      const o = i * 4;
+      let r;
+      let g;
+      let b;
+
+      if (hasMacro) {
+        const mOff = i * 3;
+        const r0 = macroRgb[mOff];
+        const g0 = macroRgb[mOff + 1];
+        const b0 = macroRgb[mOff + 2];
+        if (isRadar) {
+          [r, g, b] = stylizePhosphorRadarTerrainRgb(r0, g0, b0);
+        } else {
+          [r, g, b] = stylizeMilitaryGlowTerrainRgb(r0, g0, b0);
+        }
+      } else {
+        const t = fallbackHeightNorm ? (fallbackHeightNorm[i] / 255) : 0.3;
+        if (isRadar) {
+          r = Math.round(5 + t * 5);
+          g = Math.round(11 + t * 12);
+          b = Math.round(8 + t * 6);
+        } else {
+          r = Math.round(20 + t * 22);
+          g = Math.round(34 + t * 26);
+          b = Math.round(30 + t * 18);
+        }
+      }
+
+      const wv = waterMask[i];
+      if (wv > 0) {
+        if (wv >= 220) {
+          r = wsR;
+          g = wsG;
+          b = wsB;
+        } else {
+          r = wdR;
+          g = wdG;
+          b = wdB;
+        }
+      } else {
+        const cvFlag = contourMask[i];
+        if (cvFlag === 2) {
+          r = r + cmR > 255 ? 255 : r + cmR;
+          g = g + cmG > 255 ? 255 : g + cmG;
+          b = b + cmB > 255 ? 255 : b + cmB;
+        } else if (cvFlag === 1) {
+          r = r + cnR > 255 ? 255 : r + cnR;
+          g = g + cnG > 255 ? 255 : g + cnG;
+          b = b + cnB > 255 ? 255 : b + cnB;
+        }
+      }
+
+      const gv = roadGlow[i];
+      if (gv > 4) {
+        const gf = gv / 255;
+        r = Math.min(255, Math.round(r + gf * glR));
+        g = Math.min(255, Math.round(g + gf * glG));
+        b = Math.min(255, Math.round(b + gf * glB));
+      }
+
+      const mv = roadMask[i];
+      if (mv === 3) {
+        r = rwR;
+        g = rwG;
+        b = rwB;
+      } else if (mv === 2) {
+        r = mrR;
+        g = mrG;
+        b = mrB;
+      } else if (mv === 1) {
+        if (isRadar) {
+          r = nrR;
+          g = nrG;
+          b = nrB;
+        } else {
+          r = Math.round(r * 0.52 + nrR * 0.48);
+          g = Math.round(g * 0.52 + nrG * 0.48);
+          b = Math.round(b * 0.52 + nrB * 0.48);
+        }
+      }
+
+      dst[o] = r;
+      dst[o + 1] = g;
+      dst[o + 2] = b;
+      dst[o + 3] = 255;
+    }
+
+    ctx.putImageData(outImg, 0, 0);
+
+    if (splatNoGrass && splatNoGrass.length > 0) {
+      ctx.fillStyle = isRadar ? 'rgba(42, 168, 92, 0.10)' : 'rgba(148, 158, 168, 0.15)';
+      for (let i = 0; i < splatNoGrass.length; i += 4) {
+        ctx.fillRect(splatNoGrass[i], splatNoGrass[i + 1], splatNoGrass[i + 2], splatNoGrass[i + 3]);
+      }
+    }
+
+    return cv;
+  }
+
+  _bakeBuildingsIntoEntrySync(entry, themeId) {
+    if (!entry || !entry.terrainCanvas) return;
+    const S = this.offscreenSize;
+    const spec = this._getThemeSpec(themeId);
+    const ctx9 = entry.bakedCanvas9km.getContext('2d');
+    const ctx3 = entry.bakedCanvas3km.getContext('2d');
+
+    ctx9.clearRect(0, 0, S, S);
+    ctx9.drawImage(entry.terrainCanvas, 0, 0);
+    ctx3.clearRect(0, 0, S, S);
+    ctx3.drawImage(entry.terrainCanvas, 0, 0);
+
+    const b = this.bounds;
+    const spanX = Math.max(1, b.maxX - b.minX);
+    const spanZ = Math.max(1, b.maxZ - b.minZ);
+    const scalePx = S / Math.max(spanX, spanZ);
+
+    if (this._buildingBuckets.length > 0) {
+      ctx9.fillStyle = spec.bldg9Fill;
+      ctx9.strokeStyle = spec.bldg9Stroke;
+      ctx9.lineWidth = spec.id === 'phosphor_radar' ? 0.8 : 0.65;
+
+      ctx3.fillStyle = spec.bldg3Fill;
+      ctx3.strokeStyle = spec.bldg3Stroke;
+      ctx3.lineWidth = spec.id === 'phosphor_radar' ? 0.8 : 0.7;
+
+      for (let bi = 0; bi < this._buildingBuckets.length; bi++) {
+        const list = this._buildingBuckets[bi];
+        for (let i = 0; i < list.length; i++) {
+          const rec = list[i];
+          const px = (rec.x - b.minX) * scalePx;
+          const py = (rec.z - b.minZ) * scalePx;
+          const pw = Math.max(1.5, rec.w * scalePx);
+          const pd = Math.max(1.5, rec.d * scalePx);
+
+          if (pw <= 2.4 && pd <= 2.4) {
+            ctx3.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+          } else {
+            ctx3.save();
+            ctx3.translate(px, py);
+            ctx3.rotate(rec.yaw);
+            ctx3.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+            ctx3.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+            ctx3.restore();
+          }
+
+          if (rec.major) {
+            ctx9.save();
+            ctx9.translate(px, py);
+            ctx9.rotate(rec.yaw);
+            ctx9.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+            if (spec.id === 'phosphor_radar' || pw >= 2.6 || pd >= 2.6) {
+              ctx9.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+            }
+            ctx9.restore();
+          }
+        }
+      }
+    }
+
+    if (this._dynamicBuildings.length > 0) {
+      for (const targetCtx of [ctx9, ctx3]) {
+        targetCtx.fillStyle = 'rgba(246, 222, 134, 0.90)';
+        targetCtx.strokeStyle = 'rgba(10, 12, 18, 0.88)';
+        targetCtx.lineWidth = 0.9;
+      }
+      for (let i = 0; i < this._dynamicBuildings.length; i++) {
+        const rec = this._dynamicBuildings[i];
+        const px = (rec.x - b.minX) * scalePx;
+        const py = (rec.z - b.minZ) * scalePx;
+        const pw = Math.max(3.2, rec.w * scalePx);
+        const pd = Math.max(3.2, rec.d * scalePx);
+        for (const targetCtx of [ctx9, ctx3]) {
+          targetCtx.save();
+          targetCtx.translate(px, py);
+          targetCtx.rotate(rec.yaw);
+          targetCtx.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          targetCtx.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          targetCtx.restore();
+        }
+      }
+    }
+
+    entry.buildingVersion = this._buildingVersion;
+  }
+
+  _ensureThemeEntry(themeId = this.activeTheme) {
+    const tid = MINIMAP_THEMES[themeId] ? themeId : 'military_glow';
+    let entry = this._themeCache.get(tid);
+    const masks = this._baseMasks;
+    const S = this.offscreenSize;
+
+    if (entry && entry.baseGeneration === this._baseGeneration && entry.buildingVersion === this._buildingVersion) {
+      this.stats.themeCacheHit = true;
+      this.stats.cachedThemes = this._themeCache.size;
+      return entry;
+    }
+
+    const t0 = performance.now();
+    if (!entry) {
+      entry = {
+        terrainCanvas: createOffscreenCanvas(S),
+        bakedCanvas9km: createOffscreenCanvas(S),
+        bakedCanvas3km: createOffscreenCanvas(S),
+        baseGeneration: -1,
+        buildingVersion: -1,
+      };
+      this._themeCache.set(tid, entry);
+    }
+
+    if (masks && entry.baseGeneration !== this._baseGeneration) {
+      this._renderTerrainCanvasFromMasks(masks, tid, entry.terrainCanvas);
+      entry.baseGeneration = this._baseGeneration;
+      entry.buildingVersion = -1;
+    }
+
+    if (entry.buildingVersion !== this._buildingVersion) {
+      this._bakeBuildingsIntoEntrySync(entry, tid);
+    }
+
+    this.stats.recolorMs = Number((performance.now() - t0).toFixed(2));
+    this.stats.themeCacheHit = false;
+    this.stats.cachedThemes = this._themeCache.size;
+    return entry;
   }
 
   _syncCompatZoomMode() {
@@ -592,7 +1106,17 @@ export class TacticalMinimapEngine {
 
   setExpanded(flag) {
     this.expanded = Boolean(flag);
+    this._applyActiveThemeState();
     return this.expanded;
+  }
+
+  setThemeMode(mode) {
+    this.themeMode = normalizeMinimapThemeMode(mode);
+    this._applyActiveThemeState();
+    return {
+      themeMode: this.themeMode,
+      activeTheme: this.activeTheme,
+    };
   }
 
   setTargetRange(rangeM, { centerX = null, centerZ = null, immediate = false, manualAnchor = false, state = null } = {}) {
@@ -714,26 +1238,28 @@ export class TacticalMinimapEngine {
       currentRangeM: Math.round(this.currentRangeM),
       zoomRatio: Number((this.mapSpan / Math.max(1, this.currentRangeM)).toFixed(2)),
       expanded: this.expanded,
+      themeMode: this.themeMode,
+      activeTheme: this.activeTheme,
       layers: { ...this.layers },
       stats: { ...this.stats },
     };
   }
 
   /**
-   * 将真实 9km 宏观底色军图分色提纯、水域岸线、12m 等高线与真实公路/跑道骨架一次性烘焙至离屏缓存。
+   * 将真实 9km 宏观底色、水域岸线、12m/6m 双级等高线、真实公路/跑道骨架与 3×3 离屏柔光场一次性提取至紧凑中间掩码，
+   * 并按当前激活主题懒着色提交（~15~24ms）。
    */
   bakeBaseLayer({ macroTint = null, support = null, bounds = null, roadsScene = null, splatCtrl = null } = {}) {
     if (bounds) this.bounds = { ...this.bounds, ...bounds };
     const S = this.offscreenSize;
-    if (!this.terrainCanvas) this.terrainCanvas = createOffscreenCanvas(S);
-    if (!this.bakedCanvas9km) this.bakedCanvas9km = createOffscreenCanvas(S);
-    if (!this.bakedCanvas3km) this.bakedCanvas3km = createOffscreenCanvas(S);
-    this.bakedCanvas = this.bakedCanvas9km;
+    const total = S * S;
+    const myBaseGen = ++this._baseGeneration;
 
-    const ctx = this.terrainCanvas.getContext('2d');
-    const outImg = ctx.createImageData(S, S);
-    const dst = outImg.data;
-    const roadMask = new Uint8Array(S * S);
+    const macroRgb = new Uint8Array(total * 3);
+    const waterMask = new Uint8Array(total);
+    const contourMask = new Uint8Array(total);
+    const roadMask = new Uint8Array(total);
+    let fallbackHeightNorm = null;
 
     const rawData = macroTint?.data || macroTint?.texture?.image?.data || null;
     const rawW = Number(macroTint?.width || macroTint?.texture?.image?.width || 0);
@@ -751,8 +1277,6 @@ export class TacticalMinimapEngine {
     const imgValid = Boolean((rawData && rawW > 0 && rawH > 0) || isDomDrawable);
 
     if (rawData && rawW > 0 && rawH > 0 && rawData.length >= rawW * rawH * 4) {
-      // Three.js DataTexture (flipY=false)：row 0 对应 minZ（正北上方），与 Canvas 2D 坐标一致
-      // 按军图地貌分色提纯（林地深青绿 / 农田裸土暗橄榄褐 / 停机坪清晰中灰）
       const scaleX = rawW / S;
       const scaleY = rawH / S;
       for (let py = 0; py < S; py++) {
@@ -762,40 +1286,31 @@ export class TacticalMinimapEngine {
         for (let px = 0; px < S; px++) {
           const sx = Math.min(rawW - 1, Math.floor((px + 0.5) * scaleX));
           const si = (srcRow + sx) * 4;
-          const [r, g, b] = stylizeTacticalTerrainRgb(rawData[si], rawData[si + 1], rawData[si + 2]);
-          const di = (dstRow + px) * 4;
-          dst[di] = r;
-          dst[di + 1] = g;
-          dst[di + 2] = b;
-          dst[di + 3] = 255;
+          const di = (dstRow + px) * 3;
+          macroRgb[di] = rawData[si];
+          macroRgb[di + 1] = rawData[si + 1];
+          macroRgb[di + 2] = rawData[si + 2];
         }
       }
       this.stats.usedMacroTintImage = true;
     } else if (isDomDrawable) {
-      ctx.clearRect(0, 0, S, S);
-      ctx.drawImage(img, 0, 0, S, S);
-      const srcImg = ctx.getImageData(0, 0, S, S).data;
-      for (let i = 0; i < S * S; i++) {
-        const o = i * 4;
-        const [r, g, b] = stylizeTacticalTerrainRgb(srcImg[o], srcImg[o + 1], srcImg[o + 2]);
-        dst[o] = r;
-        dst[o + 1] = g;
-        dst[o + 2] = b;
-        dst[o + 3] = 255;
+      const tmp = createOffscreenCanvas(S);
+      const tctx = tmp.getContext('2d');
+      tctx.drawImage(img, 0, 0, S, S);
+      const srcImg = tctx.getImageData(0, 0, S, S).data;
+      for (let i = 0; i < total; i++) {
+        const si = i * 4;
+        const di = i * 3;
+        macroRgb[di] = srcImg[si];
+        macroRgb[di + 1] = srcImg[si + 1];
+        macroRgb[di + 2] = srcImg[si + 2];
       }
       this.stats.usedMacroTintImage = true;
     } else {
-      for (let i = 0; i < S * S; i++) {
-        const o = i * 4;
-        dst[o] = 24;
-        dst[o + 1] = 38;
-        dst[o + 2] = 34;
-        dst[o + 3] = 255;
-      }
       this.stats.usedMacroTintImage = false;
     }
 
-    // 基于真实高度支撑像素级写入：深藏蓝水域 + 浅青岸线 + 12m 等高线 + 2m 真实硬化路基掩码
+    // 基于真实高度支撑提取水域/岸线掩码、12m 主/6m 次等高线与 2m 路基掩码
     let roleRoadCells = 0;
     if (support && typeof support.heightAt === 'function') {
       const N = 192;
@@ -829,10 +1344,13 @@ export class TacticalMinimapEngine {
         }
       }
 
-      const contourInterval = 12.0;
-      const bandGrid = new Int16Array(N * N);
+      const band12 = new Int16Array(N * N);
+      const band6 = new Int16Array(N * N);
       const shoreGrid = new Uint8Array(N * N);
-      for (let i = 0; i < N * N; i++) bandGrid[i] = Math.floor(heights[i] / contourInterval);
+      for (let i = 0; i < N * N; i++) {
+        band12[i] = Math.floor(heights[i] / 12.0);
+        band6[i] = Math.floor(heights[i] / 6.0);
+      }
       for (let iz = 0; iz < N; iz++) {
         for (let ix = 0; ix < N; ix++) {
           const idx = iz * N + ix;
@@ -848,6 +1366,7 @@ export class TacticalMinimapEngine {
         }
       }
 
+      if (!imgValid) fallbackHeightNorm = new Uint8Array(total);
       const ratio = N / S;
       for (let py = 0; py < S; py++) {
         const iz = Math.min(N - 1, Math.floor(py * ratio));
@@ -857,25 +1376,13 @@ export class TacticalMinimapEngine {
           const ix = Math.min(N - 1, Math.floor(px * ratio));
           const gIdx = gRow + ix;
           const pIdx = pRow + px;
-          const o = pIdx * 4;
 
-          if (!imgValid) {
-            const t = clamp((heights[gIdx] + 5) / 65, 0, 1);
-            dst[o] = Math.round(24 + t * 28);
-            dst[o + 1] = Math.round(44 + t * 34);
-            dst[o + 2] = Math.round(36 + t * 20);
+          if (fallbackHeightNorm) {
+            fallbackHeightNorm[pIdx] = Math.round(clamp((heights[gIdx] + 5) / 65, 0, 1) * 255);
           }
 
           if (waters[gIdx]) {
-            if (shoreGrid[gIdx]) {
-              dst[o] = Math.round(dst[o] * 0.26 + 98 * 0.74);
-              dst[o + 1] = Math.round(dst[o + 1] * 0.26 + 196 * 0.74);
-              dst[o + 2] = Math.round(dst[o + 2] * 0.26 + 228 * 0.74);
-            } else {
-              dst[o] = Math.round(dst[o] * 0.14 + 18 * 0.86);
-              dst[o + 1] = Math.round(dst[o + 1] * 0.14 + 62 * 0.86);
-              dst[o + 2] = Math.round(dst[o + 2] * 0.14 + 114 * 0.86);
-            }
+            waterMask[pIdx] = shoreGrid[gIdx] ? 255 : 128;
             continue;
           }
 
@@ -883,20 +1390,24 @@ export class TacticalMinimapEngine {
             roadMask[pIdx] = 1;
           }
 
-          // 12m 等高线（仅在格边界像素轻描，清晰不杂乱）
-          const band = bandGrid[gIdx];
-          const rightDiff = ix + 1 < N && bandGrid[gIdx + 1] !== band && Math.floor((px + 1) * ratio) !== ix;
-          const downDiff = iz + 1 < N && bandGrid[gIdx + N] !== band && Math.floor((py + 1) * ratio) !== iz;
-          if (rightDiff || downDiff) {
-            dst[o] = clamp(Math.round(dst[o] * 0.84 + 178 * 0.16), 0, 255);
-            dst[o + 1] = clamp(Math.round(dst[o + 1] * 0.84 + 216 * 0.16), 0, 255);
-            dst[o + 2] = clamp(Math.round(dst[o + 2] * 0.84 + 192 * 0.16), 0, 255);
+          const rightEdge = ix + 1 < N && Math.floor((px + 1) * ratio) !== ix;
+          const downEdge = iz + 1 < N && Math.floor((py + 1) * ratio) !== iz;
+          if (
+            (rightEdge && band12[gIdx + 1] !== band12[gIdx]) ||
+            (downEdge && band12[gIdx + N] !== band12[gIdx])
+          ) {
+            contourMask[pIdx] = 2;
+          } else if (
+            (rightEdge && band6[gIdx + 1] !== band6[gIdx]) ||
+            (downEdge && band6[gIdx + N] !== band6[gIdx])
+          ) {
+            contourMask[pIdx] = 1;
           }
         }
       }
     }
 
-    // 真实公路网与机场跑道骨架层（roadsGlb.scene 一次性像素掩码光栅化 + 8×8 世界空间分桶供 R1 局部高清矢量重绘）
+    // 真实公路网与机场跑道骨架层（roadsGlb.scene 一次性像素掩码光栅化 + 8×8 世界空间分桶）
     const rbN = this._roadBucketN;
     this._roadBuckets = Array.from({ length: rbN * rbN }, () => []);
     this._roadStore = null;
@@ -919,7 +1430,6 @@ export class TacticalMinimapEngine {
         const val = /runway|apron|airfield|tarmac|marking|line/.test(meshName) ? 3 : 2;
         rasterizeRoadTrianglesToMask(tris, roadMask, S, val);
 
-        // 收集精确世界坐标三角形入 8×8 空间分桶，供局部放大 <=3600m 矢量重绘
         for (let t = 0; t < tris.length; t += 6) {
           const x0 = this.bounds.minX + tris[t] * invScale;
           const z0 = this.bounds.minZ + tris[t + 1] * invScale;
@@ -948,124 +1458,82 @@ export class TacticalMinimapEngine {
       });
     }
 
-    // 将 roadMask 与 1px 暗描边轮廓统一混合进地形像素缓冲（颜色平滑均匀无叠白）
-    for (let py = 0; py < S; py++) {
-      const row = py * S;
-      for (let px = 0; px < S; px++) {
-        const idx = row + px;
-        const mv = roadMask[idx];
-        const o = idx * 4;
-        if (mv === 3) {
-          dst[o] = Math.round(dst[o] * 0.22 + 216 * 0.78);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.22 + 224 * 0.78);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.22 + 232 * 0.78);
-        } else if (mv === 2) {
-          dst[o] = Math.round(dst[o] * 0.28 + 198 * 0.72);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.28 + 206 * 0.72);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.28 + 214 * 0.72);
-        } else if (mv === 1) {
-          dst[o] = Math.round(dst[o] * 0.58 + 166 * 0.42);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.58 + 176 * 0.42);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.58 + 186 * 0.42);
-        } else {
-          const adjRoad =
-            (px > 0 && roadMask[idx - 1] >= 2) ||
-            (px + 1 < S && roadMask[idx + 1] >= 2) ||
-            (py > 0 && roadMask[idx - S] >= 2) ||
-            (py + 1 < S && roadMask[idx + S] >= 2);
-          if (adjRoad) {
-            dst[o] = Math.round(dst[o] * 0.68);
-            dst[o + 1] = Math.round(dst[o + 1] * 0.68);
-            dst[o + 2] = Math.round(dst[o + 2] * 0.68);
-          }
-        }
-      }
-    }
-
-    ctx.putImageData(outImg, 0, 0);
-
-    // 若缺少 roadsScene 与 roleRoadCells 但携带 fullSplat（1152×1152 SCVS），补充低绿意硬化带兜底
+    let splatNoGrass = null;
     if (splatCtrl?.grassData && splatCtrl.width > 0 && splatCtrl.height > 0 && roadTrianglesBaked === 0 && roleRoadCells === 0) {
       const sw = splatCtrl.width;
       const sh = splatCtrl.height;
       const step = 4;
-      ctx.fillStyle = 'rgba(148, 158, 168, 0.16)';
+      const rects = [];
+      const rw = (step / sw) * S + 0.4;
+      const rh = (step / sh) * S + 0.4;
       for (let iz = 0; iz < sh; iz += step) {
         const py = (iz / sh) * S;
         const row = iz * sw;
         for (let ix = 0; ix < sw; ix += step) {
           if (splatCtrl.grassData[row + ix] === 0) {
-            ctx.fillRect((ix / sw) * S, py, (step / sw) * S + 0.4, (step / sh) * S + 0.4);
+            rects.push((ix / sw) * S, py, rw, rh);
           }
         }
       }
+      if (rects.length > 0) splatNoGrass = Float32Array.from(rects);
     }
+
+    const roadGlow = computeRoadGlowField(roadMask, waterMask, S);
+
+    if (myBaseGen !== this._baseGeneration) return this.stats;
+
+    this._baseMasks = {
+      size: S,
+      hasMacro: imgValid,
+      macroRgb,
+      fallbackHeightNorm,
+      waterMask,
+      contourMask,
+      roadMask,
+      roadGlow,
+      splatNoGrass,
+    };
+    this._themeCache.clear();
 
     this.stats.roleRoadCellsBaked = roleRoadCells;
     this.stats.roadMeshesBaked = roadMeshesBaked;
     this.stats.roadTrianglesBaked = roadTrianglesBaked;
     this.stats.roadsBaked = roadTrianglesBaked > 0 || roleRoadCells > 0;
 
-    // 拷贝无楼含路基底至 9KM / 3KM 双缓存
-    for (const targetCv of [this.bakedCanvas9km, this.bakedCanvas3km]) {
-      const bCtx = targetCv.getContext('2d');
-      bCtx.clearRect(0, 0, S, S);
-      bCtx.drawImage(this.terrainCanvas, 0, 0);
-    }
     this._buildingVersion += 1;
     this._vectorCacheKey = '';
     this._lastVectorBuildMs = 0;
+    const entry = this._ensureThemeEntry(this.activeTheme);
+    this._syncCompatThemeCanvases(entry);
     this.stats.baseReady = true;
     return this.stats;
   }
 
   /**
-   * 增量刷新静态全图建筑（SCVB 双缓存分级降噪）与编辑器动态建筑（addedInstances）至离屏雷达缓存。
-   * - bakedCanvas9km：仅绘大中型主建筑/机库（>=14m 且高 >=3.8m），沉稳暖灰根除细白雪花噪点；
-   * - bakedCanvas3km：保留精细街区建筑（>=5m 且高 >=2.2m），亮灰配细暗描边。
+   * 增量刷新静态全图建筑（SCVB 双缓存分级降噪）与编辑器动态建筑（addedInstances）至当前激活主题缓存。
    */
   refreshBuildings(physicsEngine) {
-    if (!this.terrainCanvas || !this.bakedCanvas9km || !this.bakedCanvas3km) {
+    if (!this._baseMasks) {
       this.bakeBaseLayer({ bounds: this.bounds });
     }
-    const S = this.offscreenSize;
-    const ctx9 = this.bakedCanvas9km.getContext('2d');
-    const ctx3 = this.bakedCanvas3km.getContext('2d');
-
-    ctx9.clearRect(0, 0, S, S);
-    ctx9.drawImage(this.terrainCanvas, 0, 0);
-    ctx3.clearRect(0, 0, S, S);
-    ctx3.drawImage(this.terrainCanvas, 0, 0);
+    this._buildingGeneration += 1;
 
     const b = this.bounds;
     const spanX = Math.max(1, b.maxX - b.minX);
     const spanZ = Math.max(1, b.maxZ - b.minZ);
-    const mapSpan = Math.max(spanX, spanZ);
-    const scalePx = S / mapSpan;
-
-    // 重建 16×16 建筑世界空间分桶与动态建筑列表，供 <=3600m R1 矢量高清层实时重绘
     const bbN = this._bucketN;
-    this._buildingBuckets = Array.from({ length: bbN * bbN }, () => []);
-    this._dynamicBuildings = [];
+    const nextBuckets = Array.from({ length: bbN * bbN }, () => []);
+    const nextDynamic = [];
 
     let static9kmCount = 0;
     let static3kmCount = 0;
     let dynamicDrawn = 0;
 
-    // 1) 静态 SCVB 建筑双缓存分级烘焙 + 空间分桶收录
     const bIdx = physicsEngine?.buildingIndex;
     const protos = physicsEngine?.bldgProtoByIndex;
     if (bIdx && bIdx.totalInstances > 0 && bIdx.recordsView && Array.isArray(protos)) {
       const rv = bIdx.recordsView;
       const total = bIdx.totalInstances;
-
-      ctx9.fillStyle = 'rgba(182, 178, 166, 0.44)';
-      ctx9.strokeStyle = 'rgba(18, 22, 26, 0.34)';
-      ctx9.lineWidth = 0.6;
-
-      ctx3.fillStyle = 'rgba(196, 200, 210, 0.62)';
-      ctx3.strokeStyle = 'rgba(16, 20, 28, 0.50)';
-      ctx3.lineWidth = 0.65;
 
       for (let i = 0; i < total; i++) {
         const off = i * 56;
@@ -1095,15 +1563,11 @@ export class TacticalMinimapEngine {
         const sz = Math.hypot(m8, m10) || 1;
         const worldW = rawW * sx;
         const worldD = rawD * sz;
-        const pw = Math.max(1.5, worldW * scalePx);
-        const pd = Math.max(1.5, worldD * scalePx);
-        const px = (tx - b.minX) * scalePx;
-        const py = (tz - b.minZ) * scalePx;
         const yaw = Math.atan2(m8, m0);
 
         const bx = clamp(Math.floor(((tx - b.minX) / spanX) * bbN), 0, bbN - 1);
         const bz = clamp(Math.floor(((tz - b.minZ) / spanZ) * bbN), 0, bbN - 1);
-        this._buildingBuckets[bz * bbN + bx].push({
+        nextBuckets[bz * bbN + bx].push({
           x: tx,
           z: tz,
           w: worldW,
@@ -1112,70 +1576,35 @@ export class TacticalMinimapEngine {
           major: tier.tier9km,
         });
 
-        // 3KM 精细街区缓存（含描边）
-        if (pw <= 2.4 && pd <= 2.4) {
-          ctx3.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
-        } else {
-          ctx3.save();
-          ctx3.translate(px, py);
-          ctx3.rotate(yaw);
-          ctx3.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          ctx3.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          ctx3.restore();
-        }
         static3kmCount += 1;
-
-        // 9KM 宏观降噪缓存（仅大中型主建筑/机库）
-        if (tier.tier9km) {
-          ctx9.save();
-          ctx9.translate(px, py);
-          ctx9.rotate(yaw);
-          ctx9.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          if (pw >= 2.8 || pd >= 2.8) {
-            ctx9.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          }
-          ctx9.restore();
-          static9kmCount += 1;
-        }
+        if (tier.tier9km) static9kmCount += 1;
       }
     }
 
-    // 2) 编辑器动态放置建筑（双缓存 + R1 矢量队列同步亮琥珀标出）
     if (physicsEngine?.addedInstances instanceof Map && physicsEngine.addedInstances.size > 0) {
-      for (const targetCtx of [ctx9, ctx3]) {
-        targetCtx.fillStyle = 'rgba(246, 222, 134, 0.90)';
-        targetCtx.strokeStyle = 'rgba(10, 12, 18, 0.88)';
-        targetCtx.lineWidth = 0.9;
-      }
       for (const inst of physicsEngine.addedInstances.values()) {
         const obb = inst?.obb;
         if (!obb || !obb.center || !obb.halfExtents) continue;
-        const wx = obb.center[0];
-        const wz = obb.center[2];
-        const ww = obb.halfExtents[0] * 2;
-        const wd = obb.halfExtents[2] * 2;
-        const wyaw = obb.yawRad || 0;
-        this._dynamicBuildings.push({ x: wx, z: wz, w: ww, d: wd, yaw: wyaw });
-
-        const px = (wx - b.minX) * scalePx;
-        const py = (wz - b.minZ) * scalePx;
-        const pw = Math.max(3.2, ww * scalePx);
-        const pd = Math.max(3.2, wd * scalePx);
-        for (const targetCtx of [ctx9, ctx3]) {
-          targetCtx.save();
-          targetCtx.translate(px, py);
-          targetCtx.rotate(wyaw);
-          targetCtx.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          targetCtx.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          targetCtx.restore();
-        }
+        nextDynamic.push({
+          x: obb.center[0],
+          z: obb.center[2],
+          w: obb.halfExtents[0] * 2,
+          d: obb.halfExtents[2] * 2,
+          yaw: obb.yawRad || 0,
+        });
         dynamicDrawn += 1;
       }
     }
 
+    this._buildingBuckets = nextBuckets;
+    this._dynamicBuildings = nextDynamic;
     this._buildingVersion += 1;
     this._vectorCacheKey = '';
     this._lastVectorBuildMs = 0;
+
+    const entry = this._ensureThemeEntry(this.activeTheme);
+    this._syncCompatThemeCanvases(entry);
+
     this.stats.staticBuildings9kmCount = static9kmCount;
     this.stats.staticBuildings3kmCount = static3kmCount;
     this.stats.staticBuildingsDrawn = static9kmCount;
@@ -1189,40 +1618,38 @@ export class TacticalMinimapEngine {
   }
 
   /**
-   * 异步分片烘焙真实 9km 宏观底色军图、水域岸线、12m 等高线与公路/跑道骨架（每 ~8ms 让帧避免后台升级卡顿）。
-   * 原同步 bakeBaseLayer(...) 100% 保留兼容既有调用。
+   * 异步分片提取真实 9km 宏观中间掩码与 3×3 离屏柔光场（默认 6ms 分片预算对齐实战后台升级），
+   * 提交前核对数据版本并按提交时刻最新激活主题着色，杜绝分片期间按 M 切主题后的覆盖竞态。
    */
   async bakeBaseLayerAsync(
     { macroTint = null, support = null, bounds = null, roadsScene = null, splatCtrl = null } = {},
-    { yieldFn = null, budgetMs = 8, shouldAbort = null } = {},
+    { yieldFn = null, budgetMs = 6, shouldAbort = null } = {},
   ) {
     if (bounds) this.bounds = { ...this.bounds, ...bounds };
     const S = this.offscreenSize;
-    if (!this.terrainCanvas) this.terrainCanvas = createOffscreenCanvas(S);
-    if (!this.bakedCanvas9km) this.bakedCanvas9km = createOffscreenCanvas(S);
-    if (!this.bakedCanvas3km) this.bakedCanvas3km = createOffscreenCanvas(S);
-    this.bakedCanvas = this.bakedCanvas9km;
+    const total = S * S;
+    const myBaseGen = ++this._baseGeneration;
 
     const doYield = typeof yieldFn === 'function'
       ? yieldFn
       : () => new Promise(r => setTimeout(r, 0));
-    const maxSliceMs = Math.max(2, Number(budgetMs) || 8);
+    const maxSliceMs = Math.max(2, Number(budgetMs) || 6);
     let sliceStart = performance.now();
     const maybeYield = async () => {
-      if (shouldAbort?.()) return false;
+      if (shouldAbort?.() || myBaseGen !== this._baseGeneration) return false;
       if (performance.now() - sliceStart >= maxSliceMs) {
         await doYield();
-        if (shouldAbort?.()) return false;
+        if (shouldAbort?.() || myBaseGen !== this._baseGeneration) return false;
         sliceStart = performance.now();
       }
       return true;
     };
 
-    const workCanvas = createOffscreenCanvas(S);
-    const ctx = workCanvas.getContext('2d');
-    const outImg = ctx.createImageData(S, S);
-    const dst = outImg.data;
-    const roadMask = new Uint8Array(S * S);
+    const macroRgb = new Uint8Array(total * 3);
+    const waterMask = new Uint8Array(total);
+    const contourMask = new Uint8Array(total);
+    const roadMask = new Uint8Array(total);
+    let fallbackHeightNorm = null;
 
     const rawData = macroTint?.data || macroTint?.texture?.image?.data || null;
     const rawW = Number(macroTint?.width || macroTint?.texture?.image?.width || 0);
@@ -1249,42 +1676,30 @@ export class TacticalMinimapEngine {
         for (let px = 0; px < S; px++) {
           const sx = Math.min(rawW - 1, Math.floor((px + 0.5) * scaleX));
           const si = (srcRow + sx) * 4;
-          const [r, g, b] = stylizeTacticalTerrainRgb(rawData[si], rawData[si + 1], rawData[si + 2]);
-          const di = (dstRow + px) * 4;
-          dst[di] = r;
-          dst[di + 1] = g;
-          dst[di + 2] = b;
-          dst[di + 3] = 255;
+          const di = (dstRow + px) * 3;
+          macroRgb[di] = rawData[si];
+          macroRgb[di + 1] = rawData[si + 1];
+          macroRgb[di + 2] = rawData[si + 2];
         }
         if ((py & 63) === 63 && !(await maybeYield())) return this.stats;
       }
-      this.stats.usedMacroTintImage = true;
     } else if (isDomDrawable) {
-      ctx.clearRect(0, 0, S, S);
-      ctx.drawImage(img, 0, 0, S, S);
-      const srcImg = ctx.getImageData(0, 0, S, S).data;
+      const tmp = createOffscreenCanvas(S);
+      const tctx = tmp.getContext('2d');
+      tctx.drawImage(img, 0, 0, S, S);
+      const srcImg = tctx.getImageData(0, 0, S, S).data;
       for (let py = 0; py < S; py++) {
         const rowOff = py * S;
         for (let px = 0; px < S; px++) {
-          const o = (rowOff + px) * 4;
-          const [r, g, b] = stylizeTacticalTerrainRgb(srcImg[o], srcImg[o + 1], srcImg[o + 2]);
-          dst[o] = r;
-          dst[o + 1] = g;
-          dst[o + 2] = b;
-          dst[o + 3] = 255;
+          const pIdx = rowOff + px;
+          const si = pIdx * 4;
+          const di = pIdx * 3;
+          macroRgb[di] = srcImg[si];
+          macroRgb[di + 1] = srcImg[si + 1];
+          macroRgb[di + 2] = srcImg[si + 2];
         }
         if ((py & 63) === 63 && !(await maybeYield())) return this.stats;
       }
-      this.stats.usedMacroTintImage = true;
-    } else {
-      for (let i = 0; i < S * S; i++) {
-        const o = i * 4;
-        dst[o] = 24;
-        dst[o + 1] = 38;
-        dst[o + 2] = 34;
-        dst[o + 3] = 255;
-      }
-      this.stats.usedMacroTintImage = false;
     }
 
     if (!(await maybeYield())) return this.stats;
@@ -1323,10 +1738,13 @@ export class TacticalMinimapEngine {
         if ((iz & 31) === 31 && !(await maybeYield())) return this.stats;
       }
 
-      const contourInterval = 12.0;
-      const bandGrid = new Int16Array(N * N);
+      const band12 = new Int16Array(N * N);
+      const band6 = new Int16Array(N * N);
       const shoreGrid = new Uint8Array(N * N);
-      for (let i = 0; i < N * N; i++) bandGrid[i] = Math.floor(heights[i] / contourInterval);
+      for (let i = 0; i < N * N; i++) {
+        band12[i] = Math.floor(heights[i] / 12.0);
+        band6[i] = Math.floor(heights[i] / 6.0);
+      }
       for (let iz = 0; iz < N; iz++) {
         for (let ix = 0; ix < N; ix++) {
           const idx = iz * N + ix;
@@ -1342,6 +1760,7 @@ export class TacticalMinimapEngine {
         }
       }
 
+      if (!imgValid) fallbackHeightNorm = new Uint8Array(total);
       const ratio = N / S;
       for (let py = 0; py < S; py++) {
         const iz = Math.min(N - 1, Math.floor(py * ratio));
@@ -1351,25 +1770,13 @@ export class TacticalMinimapEngine {
           const ix = Math.min(N - 1, Math.floor(px * ratio));
           const gIdx = gRow + ix;
           const pIdx = pRow + px;
-          const o = pIdx * 4;
 
-          if (!imgValid) {
-            const t = clamp((heights[gIdx] + 5) / 65, 0, 1);
-            dst[o] = Math.round(24 + t * 28);
-            dst[o + 1] = Math.round(44 + t * 34);
-            dst[o + 2] = Math.round(36 + t * 20);
+          if (fallbackHeightNorm) {
+            fallbackHeightNorm[pIdx] = Math.round(clamp((heights[gIdx] + 5) / 65, 0, 1) * 255);
           }
 
           if (waters[gIdx]) {
-            if (shoreGrid[gIdx]) {
-              dst[o] = Math.round(dst[o] * 0.26 + 98 * 0.74);
-              dst[o + 1] = Math.round(dst[o + 1] * 0.26 + 196 * 0.74);
-              dst[o + 2] = Math.round(dst[o + 2] * 0.26 + 228 * 0.74);
-            } else {
-              dst[o] = Math.round(dst[o] * 0.14 + 18 * 0.86);
-              dst[o + 1] = Math.round(dst[o + 1] * 0.14 + 62 * 0.86);
-              dst[o + 2] = Math.round(dst[o + 2] * 0.14 + 114 * 0.86);
-            }
+            waterMask[pIdx] = shoreGrid[gIdx] ? 255 : 128;
             continue;
           }
 
@@ -1377,13 +1784,18 @@ export class TacticalMinimapEngine {
             roadMask[pIdx] = 1;
           }
 
-          const band = bandGrid[gIdx];
-          const rightDiff = ix + 1 < N && bandGrid[gIdx + 1] !== band && Math.floor((px + 1) * ratio) !== ix;
-          const downDiff = iz + 1 < N && bandGrid[gIdx + N] !== band && Math.floor((py + 1) * ratio) !== iz;
-          if (rightDiff || downDiff) {
-            dst[o] = clamp(Math.round(dst[o] * 0.84 + 178 * 0.16), 0, 255);
-            dst[o + 1] = clamp(Math.round(dst[o + 1] * 0.84 + 216 * 0.16), 0, 255);
-            dst[o + 2] = clamp(Math.round(dst[o + 2] * 0.84 + 192 * 0.16), 0, 255);
+          const rightEdge = ix + 1 < N && Math.floor((px + 1) * ratio) !== ix;
+          const downEdge = iz + 1 < N && Math.floor((py + 1) * ratio) !== iz;
+          if (
+            (rightEdge && band12[gIdx + 1] !== band12[gIdx]) ||
+            (downEdge && band12[gIdx + N] !== band12[gIdx])
+          ) {
+            contourMask[pIdx] = 2;
+          } else if (
+            (rightEdge && band6[gIdx + 1] !== band6[gIdx]) ||
+            (downEdge && band6[gIdx + N] !== band6[gIdx])
+          ) {
+            contourMask[pIdx] = 1;
           }
         }
         if ((py & 63) === 63 && !(await maybeYield())) return this.stats;
@@ -1415,7 +1827,6 @@ export class TacticalMinimapEngine {
         }
       });
 
-      // 紧凑 TypedArray 平面缓冲替代 ~42 万个 JS 三角形对象，将雷达路网索引 JS 堆占用从 ~100 MiB 压至 ~13 MiB
       const coords = new Float32Array(Math.max(1, totalTriCap) * 6);
       const vals = new Uint8Array(Math.max(1, totalTriCap));
       let triCursor = 0;
@@ -1459,7 +1870,6 @@ export class TacticalMinimapEngine {
         const val = /runway|apron|airfield|tarmac|marking|line/.test(meshName) ? 3 : 2;
         let meshTrisBaked = 0;
 
-        // 单遍分片执行：变换 + 边界裁剪 + 像素掩码光栅化 + 紧凑 TypedArray 8×8 空间分桶
         for (let t = 0; t < triCount; t++) {
           const t3 = t * 3;
           const i0 = (idxArr ? idxArr[t3] : t3) * 3;
@@ -1567,111 +1977,82 @@ export class TacticalMinimapEngine {
       }
     }
 
-    for (let py = 0; py < S; py++) {
-      const row = py * S;
-      for (let px = 0; px < S; px++) {
-        const idx = row + px;
-        const mv = roadMask[idx];
-        const o = idx * 4;
-        if (mv === 3) {
-          dst[o] = Math.round(dst[o] * 0.22 + 216 * 0.78);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.22 + 224 * 0.78);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.22 + 232 * 0.78);
-        } else if (mv === 2) {
-          dst[o] = Math.round(dst[o] * 0.28 + 198 * 0.72);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.28 + 206 * 0.72);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.28 + 214 * 0.72);
-        } else if (mv === 1) {
-          dst[o] = Math.round(dst[o] * 0.58 + 166 * 0.42);
-          dst[o + 1] = Math.round(dst[o + 1] * 0.58 + 176 * 0.42);
-          dst[o + 2] = Math.round(dst[o + 2] * 0.58 + 186 * 0.42);
-        } else {
-          const adjRoad =
-            (px > 0 && roadMask[idx - 1] >= 2) ||
-            (px + 1 < S && roadMask[idx + 1] >= 2) ||
-            (py > 0 && roadMask[idx - S] >= 2) ||
-            (py + 1 < S && roadMask[idx + S] >= 2);
-          if (adjRoad) {
-            dst[o] = Math.round(dst[o] * 0.68);
-            dst[o + 1] = Math.round(dst[o + 1] * 0.68);
-            dst[o + 2] = Math.round(dst[o + 2] * 0.68);
-          }
-        }
-      }
-      if ((py & 63) === 63 && !(await maybeYield())) return this.stats;
-    }
+    if (!(await maybeYield())) return this.stats;
 
-    ctx.putImageData(outImg, 0, 0);
+    let splatNoGrass = null;
     if (splatCtrl?.grassData && splatCtrl.width > 0 && splatCtrl.height > 0 && roadTrianglesBaked === 0 && roleRoadCells === 0) {
       const sw = splatCtrl.width;
       const sh = splatCtrl.height;
       const step = 4;
-      ctx.fillStyle = 'rgba(148, 158, 168, 0.16)';
+      const rects = [];
+      const rw = (step / sw) * S + 0.4;
+      const rh = (step / sh) * S + 0.4;
       for (let iz = 0; iz < sh; iz += step) {
         const py = (iz / sh) * S;
         const row = iz * sw;
         for (let ix = 0; ix < sw; ix += step) {
           if (splatCtrl.grassData[row + ix] === 0) {
-            ctx.fillRect((ix / sw) * S, py, (step / sw) * S + 0.4, (step / sh) * S + 0.4);
+            rects.push((ix / sw) * S, py, rw, rh);
           }
         }
       }
+      if (rects.length > 0) splatNoGrass = Float32Array.from(rects);
     }
 
-    if (shouldAbort?.()) return this.stats;
+    const roadGlow = computeRoadGlowField(roadMask, waterMask, S);
+    if (shouldAbort?.() || myBaseGen !== this._baseGeneration) return this.stats;
 
-    // 整张烘焙完成后一次性提交至 terrainCanvas 与 9KM / 3KM 双缓存，防止分片期间雷达出现半绘残影
-    const tCtx = this.terrainCanvas.getContext('2d');
-    tCtx.clearRect(0, 0, S, S);
-    tCtx.drawImage(workCanvas, 0, 0);
-    for (const targetCv of [this.bakedCanvas9km, this.bakedCanvas3km]) {
-      const bCtx = targetCv.getContext('2d');
-      bCtx.clearRect(0, 0, S, S);
-      bCtx.drawImage(this.terrainCanvas, 0, 0);
-    }
-
+    // 原子提交中间掩码，并按提交时刻最新的 this.activeTheme 着色（防止分片期间按 M 切主题被旧主题覆盖）
+    this._baseMasks = {
+      size: S,
+      hasMacro: imgValid,
+      macroRgb,
+      fallbackHeightNorm,
+      waterMask,
+      contourMask,
+      roadMask,
+      roadGlow,
+      splatNoGrass,
+    };
+    this._themeCache.clear();
     this._roadBuckets = nextRoadBuckets;
     this._roadStore = nextRoadStore;
+
+    this.stats.usedMacroTintImage = imgValid;
     this.stats.roleRoadCellsBaked = roleRoadCells;
     this.stats.roadMeshesBaked = roadMeshesBaked;
     this.stats.roadTrianglesBaked = roadTrianglesBaked;
     this.stats.roadsBaked = roadTrianglesBaked > 0 || roleRoadCells > 0;
+
     this._buildingVersion += 1;
     this._vectorCacheKey = '';
     this._lastVectorBuildMs = 0;
+    const entry = this._ensureThemeEntry(this.activeTheme);
+    this._syncCompatThemeCanvases(entry);
     this.stats.baseReady = true;
     return this.stats;
   }
 
   /**
-   * 异步分片刷新 9.3 万栋 SCVB 静态建筑与动态建筑至 9KM / 3KM 离屏缓存（零长任务阻塞，原同步接口保持兼容）。
+   * 异步分片刷新静态 SCVB 建筑与动态建筑索引（默认 6ms 分片预算），
+   * 先分片建立纯空间索引并核对数据版本，再按最新激活主题分片烘焙画布，杜绝后台升级覆盖用户切换后的主题。
    */
-  async refreshBuildingsAsync(physicsEngine, { yieldFn = null, budgetMs = 8, shouldAbort = null } = {}) {
-    if (!this.terrainCanvas || !this.bakedCanvas9km || !this.bakedCanvas3km) {
+  async refreshBuildingsAsync(physicsEngine, { yieldFn = null, budgetMs = 6, shouldAbort = null } = {}) {
+    if (!this._baseMasks) {
       await this.bakeBaseLayerAsync({ bounds: this.bounds }, { yieldFn, budgetMs, shouldAbort });
     }
     if (shouldAbort?.()) return null;
 
-    const S = this.offscreenSize;
-    const work9 = createOffscreenCanvas(S);
-    const work3 = createOffscreenCanvas(S);
-    const ctx9 = work9.getContext('2d');
-    const ctx3 = work3.getContext('2d');
-    ctx9.drawImage(this.terrainCanvas, 0, 0);
-    ctx3.drawImage(this.terrainCanvas, 0, 0);
-
+    const myBldgGen = ++this._buildingGeneration;
     const doYield = typeof yieldFn === 'function'
       ? yieldFn
       : () => new Promise(r => setTimeout(r, 0));
-    const maxSliceMs = Math.max(2, Number(budgetMs) || 8);
+    const maxSliceMs = Math.max(2, Number(budgetMs) || 6);
     let sliceStart = performance.now();
 
     const b = this.bounds;
     const spanX = Math.max(1, b.maxX - b.minX);
     const spanZ = Math.max(1, b.maxZ - b.minZ);
-    const mapSpan = Math.max(spanX, spanZ);
-    const scalePx = S / mapSpan;
-
     const bbN = this._bucketN;
     const nextBuckets = Array.from({ length: bbN * bbN }, () => []);
     const nextDynamic = [];
@@ -1685,14 +2066,6 @@ export class TacticalMinimapEngine {
     if (bIdx && bIdx.totalInstances > 0 && bIdx.recordsView && Array.isArray(protos)) {
       const rv = bIdx.recordsView;
       const total = bIdx.totalInstances;
-
-      ctx9.fillStyle = 'rgba(182, 178, 166, 0.44)';
-      ctx9.strokeStyle = 'rgba(18, 22, 26, 0.34)';
-      ctx9.lineWidth = 0.6;
-
-      ctx3.fillStyle = 'rgba(196, 200, 210, 0.62)';
-      ctx3.strokeStyle = 'rgba(16, 20, 28, 0.50)';
-      ctx3.lineWidth = 0.65;
 
       for (let i = 0; i < total; i++) {
         const off = i * 56;
@@ -1722,10 +2095,6 @@ export class TacticalMinimapEngine {
         const sz = Math.hypot(m8, m10) || 1;
         const worldW = rawW * sx;
         const worldD = rawD * sz;
-        const pw = Math.max(1.5, worldW * scalePx);
-        const pd = Math.max(1.5, worldD * scalePx);
-        const px = (tx - b.minX) * scalePx;
-        const py = (tz - b.minZ) * scalePx;
         const yaw = Math.atan2(m8, m0);
 
         const bx = clamp(Math.floor(((tx - b.minX) / spanX) * bbN), 0, bbN - 1);
@@ -1739,84 +2108,160 @@ export class TacticalMinimapEngine {
           major: tier.tier9km,
         });
 
-        if (pw <= 2.4 && pd <= 2.4) {
-          ctx3.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
-        } else {
-          ctx3.save();
-          ctx3.translate(px, py);
-          ctx3.rotate(yaw);
-          ctx3.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          ctx3.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          ctx3.restore();
-        }
         static3kmCount += 1;
-
-        if (tier.tier9km) {
-          ctx9.save();
-          ctx9.translate(px, py);
-          ctx9.rotate(yaw);
-          ctx9.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          if (pw >= 2.8 || pd >= 2.8) {
-            ctx9.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
-          }
-          ctx9.restore();
-          static9kmCount += 1;
-        }
+        if (tier.tier9km) static9kmCount += 1;
 
         if ((i & 511) === 511 && (performance.now() - sliceStart) >= maxSliceMs) {
           await doYield();
-          if (shouldAbort?.()) return null;
+          if (shouldAbort?.() || myBldgGen !== this._buildingGeneration) return null;
           sliceStart = performance.now();
         }
       }
     }
 
     if (physicsEngine?.addedInstances instanceof Map && physicsEngine.addedInstances.size > 0) {
+      for (const inst of physicsEngine.addedInstances.values()) {
+        const obb = inst?.obb;
+        if (!obb || !obb.center || !obb.halfExtents) continue;
+        nextDynamic.push({
+          x: obb.center[0],
+          z: obb.center[2],
+          w: obb.halfExtents[0] * 2,
+          d: obb.halfExtents[2] * 2,
+          yaw: obb.yawRad || 0,
+        });
+        dynamicDrawn += 1;
+      }
+    }
+
+    if (shouldAbort?.() || myBldgGen !== this._buildingGeneration) return null;
+
+    // 原子提交最新建筑分桶与版本号（其余未激活主题将在下次切换时自动按 buildingVersion 懒更新）
+    this._buildingBuckets = nextBuckets;
+    this._dynamicBuildings = nextDynamic;
+    this._buildingVersion += 1;
+    const targetBldgVer = this._buildingVersion;
+    const targetBaseGen = this._baseGeneration;
+    this._vectorCacheKey = '';
+    this._lastVectorBuildMs = 0;
+
+    // 按当前最新激活主题分片烘焙离屏建筑缓存，若分片期间用户切换主题则重锚最新主题提交，绝不回写旧主题
+    const S = this.offscreenSize;
+    const scalePx = S / Math.max(spanX, spanZ);
+    const bakeThemeId = this.activeTheme;
+    const spec = this._getThemeSpec(bakeThemeId);
+    const entry = this._themeCache.get(bakeThemeId) || {
+      terrainCanvas: createOffscreenCanvas(S),
+      bakedCanvas9km: createOffscreenCanvas(S),
+      bakedCanvas3km: createOffscreenCanvas(S),
+      baseGeneration: -1,
+      buildingVersion: -1,
+    };
+    if (!this._themeCache.has(bakeThemeId)) {
+      this._themeCache.set(bakeThemeId, entry);
+    }
+    if (this._baseMasks && entry.baseGeneration !== targetBaseGen) {
+      this._renderTerrainCanvasFromMasks(this._baseMasks, bakeThemeId, entry.terrainCanvas);
+      entry.baseGeneration = targetBaseGen;
+    }
+
+    const work9 = createOffscreenCanvas(S);
+    const work3 = createOffscreenCanvas(S);
+    const ctx9 = work9.getContext('2d');
+    const ctx3 = work3.getContext('2d');
+    ctx9.drawImage(entry.terrainCanvas, 0, 0);
+    ctx3.drawImage(entry.terrainCanvas, 0, 0);
+
+    ctx9.fillStyle = spec.bldg9Fill;
+    ctx9.strokeStyle = spec.bldg9Stroke;
+    ctx9.lineWidth = spec.id === 'phosphor_radar' ? 0.8 : 0.65;
+    ctx3.fillStyle = spec.bldg3Fill;
+    ctx3.strokeStyle = spec.bldg3Stroke;
+    ctx3.lineWidth = spec.id === 'phosphor_radar' ? 0.8 : 0.7;
+
+    sliceStart = performance.now();
+    let drawnCounter = 0;
+    for (let bi = 0; bi < nextBuckets.length; bi++) {
+      const list = nextBuckets[bi];
+      for (let i = 0; i < list.length; i++) {
+        const rec = list[i];
+        const px = (rec.x - b.minX) * scalePx;
+        const py = (rec.z - b.minZ) * scalePx;
+        const pw = Math.max(1.5, rec.w * scalePx);
+        const pd = Math.max(1.5, rec.d * scalePx);
+
+        if (pw <= 2.4 && pd <= 2.4) {
+          ctx3.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+        } else {
+          ctx3.save();
+          ctx3.translate(px, py);
+          ctx3.rotate(rec.yaw);
+          ctx3.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          ctx3.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          ctx3.restore();
+        }
+        if (rec.major) {
+          ctx9.save();
+          ctx9.translate(px, py);
+          ctx9.rotate(rec.yaw);
+          ctx9.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          if (spec.id === 'phosphor_radar' || pw >= 2.6 || pd >= 2.6) {
+            ctx9.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
+          }
+          ctx9.restore();
+        }
+
+        drawnCounter += 1;
+        if ((drawnCounter & 511) === 511 && (performance.now() - sliceStart) >= maxSliceMs) {
+          await doYield();
+          if (shouldAbort?.() || myBldgGen !== this._buildingGeneration || targetBaseGen !== this._baseGeneration) {
+            return null;
+          }
+          sliceStart = performance.now();
+        }
+      }
+    }
+
+    if (nextDynamic.length > 0) {
       for (const targetCtx of [ctx9, ctx3]) {
         targetCtx.fillStyle = 'rgba(246, 222, 134, 0.90)';
         targetCtx.strokeStyle = 'rgba(10, 12, 18, 0.88)';
         targetCtx.lineWidth = 0.9;
       }
-      for (const inst of physicsEngine.addedInstances.values()) {
-        const obb = inst?.obb;
-        if (!obb || !obb.center || !obb.halfExtents) continue;
-        const wx = obb.center[0];
-        const wz = obb.center[2];
-        const ww = obb.halfExtents[0] * 2;
-        const wd = obb.halfExtents[2] * 2;
-        const wyaw = obb.yawRad || 0;
-        nextDynamic.push({ x: wx, z: wz, w: ww, d: wd, yaw: wyaw });
-
-        const px = (wx - b.minX) * scalePx;
-        const py = (wz - b.minZ) * scalePx;
-        const pw = Math.max(3.2, ww * scalePx);
-        const pd = Math.max(3.2, wd * scalePx);
+      for (let i = 0; i < nextDynamic.length; i++) {
+        const rec = nextDynamic[i];
+        const px = (rec.x - b.minX) * scalePx;
+        const py = (rec.z - b.minZ) * scalePx;
+        const pw = Math.max(3.2, rec.w * scalePx);
+        const pd = Math.max(3.2, rec.d * scalePx);
         for (const targetCtx of [ctx9, ctx3]) {
           targetCtx.save();
           targetCtx.translate(px, py);
-          targetCtx.rotate(wyaw);
+          targetCtx.rotate(rec.yaw);
           targetCtx.fillRect(-pw * 0.5, -pd * 0.5, pw, pd);
           targetCtx.strokeRect(-pw * 0.5, -pd * 0.5, pw, pd);
           targetCtx.restore();
         }
-        dynamicDrawn += 1;
       }
     }
 
-    if (shouldAbort?.()) return null;
+    if (shouldAbort?.() || myBldgGen !== this._buildingGeneration || targetBaseGen !== this._baseGeneration) {
+      return null;
+    }
 
-    const dst9 = this.bakedCanvas9km.getContext('2d');
+    // 提交该主题烘焙产物至 _themeCache（该产物只写入 bakeThemeId 对应槽位，绝不误覆其他主题）
+    const dst9 = entry.bakedCanvas9km.getContext('2d');
     dst9.clearRect(0, 0, S, S);
     dst9.drawImage(work9, 0, 0);
-    const dst3 = this.bakedCanvas3km.getContext('2d');
+    const dst3 = entry.bakedCanvas3km.getContext('2d');
     dst3.clearRect(0, 0, S, S);
     dst3.drawImage(work3, 0, 0);
+    entry.buildingVersion = targetBldgVer;
 
-    this._buildingBuckets = nextBuckets;
-    this._dynamicBuildings = nextDynamic;
-    this._buildingVersion += 1;
-    this._vectorCacheKey = '';
-    this._lastVectorBuildMs = 0;
+    // 若分片期间用户切换了主题，自动确保最新激活主题已就绪并指向最新主题画布
+    const latestEntry = this._ensureThemeEntry(this.activeTheme);
+    this._syncCompatThemeCanvases(latestEntry);
+
     this.stats.staticBuildings9kmCount = static9kmCount;
     this.stats.staticBuildings3kmCount = static3kmCount;
     this.stats.staticBuildingsDrawn = static9kmCount;
@@ -1895,8 +2340,9 @@ export class TacticalMinimapEngine {
         }
       };
 
-      fillBatchPassPacked(roads, 'rgba(196, 206, 216, 0.88)');
-      fillBatchPassPacked(runways, 'rgba(220, 228, 236, 0.94)');
+      const spec = this._getThemeSpec(this.activeTheme);
+      fillBatchPassPacked(roads, spec.vecRoadFill);
+      fillBatchPassPacked(runways, spec.vecRunwayFill);
       return roads.length + runways.length;
     }
 
@@ -1938,13 +2384,15 @@ export class TacticalMinimapEngine {
       }
     };
 
-    fillBatchPass(roads, 'rgba(196, 206, 216, 0.88)');
-    fillBatchPass(runways, 'rgba(220, 228, 236, 0.94)');
+    const spec = this._getThemeSpec(this.activeTheme);
+    fillBatchPass(roads, spec.vecRoadFill);
+    fillBatchPass(runways, spec.vecRunwayFill);
     return roads.length + runways.length;
   }
 
   _drawVectorBuildingsInViewport(ctx, vp, W, H) {
     if (!this._buildingBuckets.length && !this._dynamicBuildings.length) return 0;
+    const spec = this._getThemeSpec(this.activeTheme);
     const pxPerM = W / Math.max(1, vp.viewRangeM);
     const padM = 80;
     const qMinX = vp.minX - padM;
@@ -1991,22 +2439,22 @@ export class TacticalMinimapEngine {
       }
 
       if (minorFast.length) {
-        ctx.fillStyle = 'rgba(188, 196, 208, 0.64)';
+        ctx.fillStyle = spec.vecBldgMinorFill;
         for (let i = 0; i < minorFast.length; i++) {
           const [px, py, pw, pd] = minorFast[i];
           ctx.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
         }
       }
       if (majorFast.length) {
-        ctx.fillStyle = 'rgba(214, 220, 232, 0.78)';
+        ctx.fillStyle = spec.vecBldgMajorFill;
         for (let i = 0; i < majorFast.length; i++) {
           const [px, py, pw, pd] = majorFast[i];
           ctx.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
         }
       }
 
-      ctx.strokeStyle = 'rgba(12, 16, 22, 0.68)';
-      ctx.lineWidth = clamp(pxPerM * 3.8, 0.75, 1.45);
+      ctx.strokeStyle = spec.vecBldgStroke;
+      ctx.lineWidth = clamp(pxPerM * 3.4, 0.75, 1.35);
       const drawRotList = (items, fillStyle) => {
         if (!items.length) return;
         ctx.fillStyle = fillStyle;
@@ -2020,8 +2468,8 @@ export class TacticalMinimapEngine {
           ctx.restore();
         }
       };
-      drawRotList(minorRot, 'rgba(188, 196, 208, 0.64)');
-      drawRotList(majorRot, 'rgba(214, 220, 232, 0.78)');
+      drawRotList(minorRot, spec.vecBldgMinorFill);
+      drawRotList(majorRot, spec.vecBldgMajorFill);
     }
 
     if (this._dynamicBuildings.length) {
@@ -2100,6 +2548,7 @@ export class TacticalMinimapEngine {
    */
   renderFrame({ canvas, state, combatSystem, host, nowMs = performance.now(), domRefs = null }) {
     if (!canvas || !state) return;
+    const frameT0 = performance.now();
 
     const cssW = Math.max(120, Math.round(canvas.clientWidth || 248));
     const cssH = Math.max(120, Math.round(canvas.clientHeight || cssW));
@@ -2113,6 +2562,12 @@ export class TacticalMinimapEngine {
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const themeSpec = this._getThemeSpec(this.activeTheme);
+    if (this._baseMasks) {
+      const themeEntry = this._ensureThemeEntry(this.activeTheme);
+      this._syncCompatThemeCanvases(themeEntry);
+    }
 
     const cx = state.center?.x ?? 0;
     const cz = state.center?.z ?? 0;
@@ -2162,8 +2617,8 @@ export class TacticalMinimapEngine {
     const vp = computeMinimapViewport(this.currentRangeM, this.currentCenterX, this.currentCenterZ, this.bounds);
     this.lastViewport = vp;
 
-    // 1) 按倍率选用离屏 9KM 烘焙或 R1 <=3600m 局部矢量高清缓存层
-    ctx.fillStyle = '#0f181a';
+    // 1) 按倍率选用当前主题的离屏 9KM 烘焙或 R1 <=3600m 局部矢量高清缓存层
+    ctx.fillStyle = themeSpec.bg;
     ctx.fillRect(0, 0, W, H);
     const useVectorLod = vp.viewRangeM <= MINIMAP_VECTOR_LOD_THRESHOLD_M
       && (this._buildingBuckets.length > 0 || this._roadBuckets.length > 0);
@@ -2187,7 +2642,7 @@ export class TacticalMinimapEngine {
         this.stats.vectorRoadsDrawn = 0;
         this.stats.vectorBuildingsDrawn = 0;
       } else {
-        const cacheKey = `${targetW}x${targetH}:${dpr}:${this._buildingVersion}:${Math.round(vp.minX * 2)},${Math.round(vp.minZ * 2)},${Math.round(vp.viewRangeM * 2)}`;
+        const cacheKey = `${this.activeTheme}:${targetW}x${targetH}:${dpr}:${this._baseGeneration}:${this._buildingVersion}:${Math.round(vp.minX * 2)},${Math.round(vp.minZ * 2)},${Math.round(vp.viewRangeM * 2)}`;
         const sizeMatched = Boolean(
           this.vectorCacheCanvas
           && this.vectorCacheCanvas.width === targetW
@@ -2266,14 +2721,14 @@ export class TacticalMinimapEngine {
       this.stats.vectorBuildingsDrawn = 0;
     }
 
-    // 2) 真实世界坐标绑定动态三级 MGRS 网格（1500m -> 500m -> 250m，避让顶部徽章防遮挡）
+    // 2) 真实世界坐标绑定动态三级 MGRS 网格（1500m -> 500m -> 250m，按主题配色并避让顶部徽章）
     if (this.layers.grid) {
       const gridSpec = computeDynamicMgrsGrid(vp);
       ctx.lineWidth = 1;
       for (const xl of gridSpec.xLines) {
         const px = Math.round(xl.norm * W) + 0.5;
         if (px < 0 || px > W) continue;
-        ctx.strokeStyle = xl.isMajor ? 'rgba(164, 212, 230, 0.17)' : 'rgba(164, 212, 230, 0.08)';
+        ctx.strokeStyle = xl.isMajor ? themeSpec.gridMajor : themeSpec.gridMinor;
         ctx.beginPath();
         ctx.moveTo(px, 0);
         ctx.lineTo(px, H);
@@ -2282,7 +2737,7 @@ export class TacticalMinimapEngine {
       for (const zl of gridSpec.zLines) {
         const py = Math.round(zl.norm * H) + 0.5;
         if (py < 0 || py > H) continue;
-        ctx.strokeStyle = zl.isMajor ? 'rgba(164, 212, 230, 0.17)' : 'rgba(164, 212, 230, 0.08)';
+        ctx.strokeStyle = zl.isMajor ? themeSpec.gridMajor : themeSpec.gridMinor;
         ctx.beginPath();
         ctx.moveTo(0, py);
         ctx.lineTo(W, py);
@@ -2294,24 +2749,25 @@ export class TacticalMinimapEngine {
         if (!xl.label) continue;
         const px = Math.round(xl.norm * W) + 4;
         if (px < 86 || px > W - 36) continue;
-        ctx.fillStyle = xl.isMajor ? 'rgba(216, 228, 238, 0.54)' : 'rgba(182, 204, 218, 0.34)';
+        ctx.fillStyle = xl.isMajor ? themeSpec.gridLabelMajor : themeSpec.gridLabelMinor;
         ctx.fillText(xl.label, px, 24);
       }
       for (const zl of gridSpec.zLines) {
         if (!zl.label) continue;
         const py = Math.round(zl.norm * H) + 11;
         if (py < 30 || py > H - 28) continue;
-        ctx.fillStyle = 'rgba(216, 228, 238, 0.50)';
+        ctx.fillStyle = themeSpec.gridLabelMajor;
         ctx.fillText(zl.label, 5, py);
       }
     }
 
-    // 2.5) 战争迷雾双通道遮罩层（10Hz 同步刷新离屏 256×256 迷雾画布，144Hz 裁切叠画，与 3D 视野边界严丝合缝）
+    // 2.5) 战争迷雾双通道遮罩层（10Hz 离屏软边遮罩 + 物理像素 targetW×targetH source-atop 锐利点阵，缩放 DPR1/1.25/2 永不拉伸发糊）
     const fogSnap = (this.layers.fog && !state?.editorMode)
       ? combatSystem?.getFogSnapshot?.()
       : null;
     const fogActive = Boolean(fogSnap && fogSnap.enabled && fogSnap.currRGBA && fogSnap.width > 0 && fogSnap.height > 0);
     this.stats.fogActive = fogActive;
+    this.stats.fogDotsActive = Boolean(fogActive && themeSpec.fogDotColor);
     this.stats.fogGridVersion = fogActive ? (fogSnap.gridVersion || 0) : 0;
     this.stats.fogEmitterCount = fogActive ? (fogSnap.emitters?.length || 0) : 0;
     this.stats.fogGhostCount = fogActive ? (fogSnap.ghostContacts?.length || 0) : 0;
@@ -2331,24 +2787,30 @@ export class TacticalMinimapEngine {
         this._lastFogH = fh;
         this._lastFogGridVersion = -1;
       }
-      if (this._fogCtx && this._fogImgData && this._lastFogGridVersion !== fogSnap.gridVersion) {
+      if (
+        this._fogCtx
+        && this._fogImgData
+        && (this._lastFogGridVersion !== fogSnap.gridVersion || this._lastFogTheme !== themeSpec.id)
+      ) {
         const src = fogSnap.currRGBA;
         const dst = this._fogImgData.data;
         const totalPx = fw * fh;
+        const [uR, uG, uB] = themeSpec.fogUnexploredRgb;
+        const [eR, eG, eB] = themeSpec.fogExploredRgb;
+        const uA = themeSpec.fogUnexploredAlpha;
+        const eA = themeSpec.fogExploredAlpha;
         for (let i = 0; i < totalPx; i += 1) {
           const off = i * 4;
           const live = src[off] / 255;
           const explored = src[off + 1] / 255;
           const ew = src[off + 3] / 255;
 
-          // 未探索深暗遮罩 (0.86) → 已探索半暗灰雾 (0.52) → 实时清晰 (0.0)
-          const baseAlpha = (0.86 * (1 - explored) + 0.52 * explored) * (1 - live);
-          let r = 6 + explored * 7;
-          let g = 11 + explored * 11;
-          let b = 18 + explored * 14;
+          const baseAlpha = (uA * (1 - explored) + eA * explored) * (1 - live);
+          let r = uR + (eR - uR) * explored;
+          let g = uG + (eG - uG) * explored;
+          let b = uB + (eB - uB) * explored;
           let a = baseAlpha;
 
-          // A 通道电战/声源宏观态势热区（不破除迷雾，仅在小地图叠绘柔和青琥珀信号）
           if (ew > 0.08 && live < 0.7) {
             const ewBoost = ew * (1 - live * 0.75);
             r = Math.min(255, r + ewBoost * 155);
@@ -2364,6 +2826,7 @@ export class TacticalMinimapEngine {
         }
         this._fogCtx.putImageData(this._fogImgData, 0, 0);
         this._lastFogGridVersion = fogSnap.gridVersion;
+        this._lastFogTheme = themeSpec.id;
       }
 
       if (this._fogCanvas) {
@@ -2374,11 +2837,80 @@ export class TacticalMinimapEngine {
         const sy = ((vp.minZ - fogBounds.minZ) / fogSpanZ) * fh;
         const sw = (vp.viewRangeM / fogSpanX) * fw;
         const sh = (vp.viewRangeM / fogSpanZ) * fh;
-        ctx.save();
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(this._fogCanvas, sx, sy, sw, sh, 0, 0, W, H);
-        ctx.restore();
+
+        if (themeSpec.fogDotColor) {
+          if (!this._fogScreenCanvas) {
+            this._fogScreenCanvas = document.createElement('canvas');
+            this._fogScreenCtx = this._fogScreenCanvas.getContext('2d');
+          }
+          if (this._fogScreenCanvas.width !== targetW) this._fogScreenCanvas.width = targetW;
+          if (this._fogScreenCanvas.height !== targetH) this._fogScreenCanvas.height = targetH;
+          const fctx = this._fogScreenCtx;
+          if (fctx) {
+            fctx.setTransform(1, 0, 0, 1, 0, 0);
+            fctx.globalCompositeOperation = 'source-over';
+            fctx.clearRect(0, 0, targetW, targetH);
+            fctx.imageSmoothingEnabled = true;
+            fctx.drawImage(this._fogCanvas, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+            // 物理像素对齐微点阵：仅写入迷雾 alpha>0 区域，实时亮窗 (alpha=0) 100% 保持透明零点阵遮挡
+            fctx.globalCompositeOperation = 'source-atop';
+            const dotStepPx = Math.max(4, Math.round((this.expanded ? 6 : 5) * dpr));
+            const dotSizePx = Math.max(1, Math.floor(dpr));
+            const dotPat = this._getPixelPattern(fctx, 'dot', themeSpec.fogDotColor, dotStepPx, dotSizePx);
+            if (dotPat) {
+              fctx.fillStyle = dotPat;
+              fctx.fillRect(0, 0, targetW, targetH);
+            }
+            fctx.globalCompositeOperation = 'source-over';
+
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(this._fogScreenCanvas, 0, 0);
+            ctx.restore();
+          }
+        } else {
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(this._fogCanvas, sx, sy, sw, sh, 0, 0, W, H);
+          ctx.restore();
+        }
       }
+    }
+
+    // 2.55) 暗 P31 磷光绿雷达物理像素微扫描线 + 展开态静态距圈微刻度（零假扫光，不误导战争迷雾）
+    const scanColor = this.expanded ? themeSpec.scanlineExpandedColor : themeSpec.scanlineCompactColor;
+    if (scanColor) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const scanStepPx = Math.max(3, Math.round(3 * dpr));
+      const scanLinePx = Math.max(1, Math.floor(dpr));
+      const scanPat = this._getPixelPattern(ctx, 'scan', scanColor, scanStepPx, scanLinePx);
+      if (scanPat) {
+        ctx.fillStyle = scanPat;
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
+      ctx.restore();
+    }
+    if (this.expanded && themeSpec.radarReticleColor) {
+      const rCx = W * 0.5;
+      const rCy = H * 0.5;
+      const rBase = Math.min(W, H) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = themeSpec.radarReticleColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(rCx, rCy, rBase * 0.44, 0, Math.PI * 2);
+      ctx.moveTo(rCx + rBase * 0.86, rCy);
+      ctx.arc(rCx, rCy, rBase * 0.86, 0, Math.PI * 2);
+      // 四向 7px 边缘微刻度
+      ctx.moveTo(rCx, 3); ctx.lineTo(rCx, 10);
+      ctx.moveTo(rCx, H - 10); ctx.lineTo(rCx, H - 3);
+      ctx.moveTo(3, rCy); ctx.lineTo(10, rCy);
+      ctx.moveTo(W - 10, rCy); ctx.lineTo(W - 3, rCy);
+      ctx.stroke();
+      ctx.restore();
     }
 
     const heroUnits = (combatSystem?.heroUnits || []).filter(u => !u?.evacuated);
@@ -2479,12 +3011,20 @@ export class TacticalMinimapEngine {
       }
     }
 
-    // 4) 单位矢量方向标（兼容 100 混编 squadUnits 与 G01 heroUnits）
+    // 4) 单位矢量方向标（全员强化硬黑底座描边；暗绿雷达下地面通道采用 SSOT 亮青白芯 #9bf5e0 拉爆色相与明度分离）
+    const unitStrokeColor = themeSpec.unitStroke || '#080b10';
+    const resolveUnitFill = (channel) => {
+      if (channel === 'heli') return '#68c8ff';
+      if (channel === 'plane') return '#b197fc';
+      return themeSpec.groundUnitFill || '#38e5c0';
+    };
     if (combatSystem && combatSystem.combatMode !== 'g01_vehicles') {
       for (const s of combatSystem.squadUnits || []) {
         const mp = worldToMinimapPx(s.x, s.z, vp, W, H);
         if (mp.x < -4 || mp.x > W + 4 || mp.y < -4 || mp.y > H + 4) continue;
-        ctx.fillStyle = s.kind === 'heli' ? '#68c8ff' : s.kind === 'jet' ? '#b197fc' : '#38e5c0';
+        ctx.fillStyle = unitStrokeColor;
+        ctx.fillRect(mp.x - 2.4, mp.y - 2.4, 4.8, 4.8);
+        ctx.fillStyle = s.kind === 'heli' ? '#68c8ff' : s.kind === 'jet' ? '#b197fc' : (themeSpec.groundUnitFill || '#38e5c0');
         ctx.fillRect(mp.x - 1.5, mp.y - 1.5, 3, 3);
       }
     }
@@ -2494,46 +3034,48 @@ export class TacticalMinimapEngine {
       const mp = worldToMinimapPx(u.node.position.x, u.node.position.z, vp, W, H);
       if (mp.x < -8 || mp.x > W + 8 || mp.y < -8 || mp.y > H + 8) continue;
       const isSel = selectedIds.has(u.id) || u.id === primaryId;
-      const col = isSel ? '#f0d372' : channelColorHex(u.channel);
+      const col = isSel ? '#f0d372' : resolveUnitFill(u.channel);
 
       ctx.save();
       ctx.translate(mp.x, mp.y);
       if (isSel) {
-        ctx.strokeStyle = 'rgba(240, 211, 114, 0.72)';
-        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(240, 211, 114, 0.84)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(0, 0, 6.0, 0, Math.PI * 2);
+        ctx.arc(0, 0, 6.4, 0, Math.PI * 2);
         ctx.stroke();
       }
       // 场景单位前向为 +Z，yaw=0 朝 +Z（地图下方）；将局部绘制朝向对齐为 +Z 方向
       const yaw = Number.isFinite(u.node.rotation?.y) ? u.node.rotation.y : 0;
       ctx.rotate(-yaw + Math.PI);
       ctx.fillStyle = col;
-      ctx.strokeStyle = '#090b10';
-      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = unitStrokeColor;
+      ctx.lineWidth = themeSpec.id === 'phosphor_radar' ? 1.65 : 1.5;
+      ctx.lineJoin = 'round';
 
       if (u.role === 'fixed_wing') {
         ctx.beginPath();
-        ctx.moveTo(0, -4.6);
-        ctx.lineTo(3.8, 3.2);
+        ctx.moveTo(0, -4.8);
+        ctx.lineTo(4.0, 3.2);
         ctx.lineTo(0, 1.5);
-        ctx.lineTo(-3.8, 3.2);
+        ctx.lineTo(-4.0, 3.2);
         ctx.closePath();
         ctx.stroke();
         ctx.fill();
       } else if (u.role === 'helicopter') {
         ctx.beginPath();
-        ctx.moveTo(0, -4.0);
-        ctx.lineTo(3.2, 0.4);
-        ctx.lineTo(0, 3.2);
-        ctx.lineTo(-3.2, 0.4);
+        ctx.moveTo(0, -4.2);
+        ctx.lineTo(3.4, 0.4);
+        ctx.lineTo(0, 3.3);
+        ctx.lineTo(-3.4, 0.4);
         ctx.closePath();
         ctx.stroke();
         ctx.fill();
       } else {
-        ctx.fillRect(-2.3, -2.3, 4.6, 4.6);
-        ctx.strokeRect(-2.3, -2.3, 4.6, 4.6);
-        ctx.fillRect(-0.8, -4.2, 1.6, 2.0);
+        ctx.strokeRect(-2.4, -2.4, 4.8, 4.8);
+        ctx.strokeRect(-0.85, -4.4, 1.7, 2.2);
+        ctx.fillRect(-2.4, -2.4, 4.8, 4.8);
+        ctx.fillRect(-0.85, -4.4, 1.7, 2.2);
       }
       ctx.restore();
     }
@@ -2578,15 +3120,15 @@ export class TacticalMinimapEngine {
     ctx.stroke();
     ctx.restore();
 
-    // 6) 右下角实时动态军用比例尺条（随无级缩放实时伸缩刻度长度与读数）
+    // 6) 右下角实时动态军用比例尺条（随无级缩放与主题实时同步）
     const scaleBar = computeMinimapScaleBar(vp.viewRangeM, W);
     const sbRight = W - 7;
     const sbLeft = sbRight - scaleBar.widthPx;
     const sbY = H - 9;
     ctx.save();
-    ctx.fillStyle = 'rgba(9, 12, 18, 0.78)';
+    ctx.fillStyle = themeSpec.scaleBarBg;
     ctx.fillRect(sbLeft - 5, sbY - 13, scaleBar.widthPx + 10, 17);
-    ctx.strokeStyle = 'rgba(210, 232, 240, 0.90)';
+    ctx.strokeStyle = themeSpec.scaleBarStroke;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(sbLeft, sbY - 4);
@@ -2595,12 +3137,14 @@ export class TacticalMinimapEngine {
     ctx.lineTo(sbRight, sbY - 4);
     ctx.stroke();
     ctx.font = '700 9.5px Consolas, monospace';
-    ctx.fillStyle = '#dbeaf0';
+    ctx.fillStyle = themeSpec.scaleBarText;
     ctx.textAlign = 'right';
     ctx.fillText(scaleBar.label, sbRight - 1, sbY - 4);
     ctx.restore();
 
     ctx.restore();
+
+    this.stats.lastFrameRenderMs = Number((performance.now() - frameT0).toFixed(2));
 
     // 实时同步指北针旋转角（每帧 144Hz）与节流/缩放实时文本角标更新
     this.stats.frameCount += 1;

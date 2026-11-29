@@ -1,0 +1,875 @@
+import {
+  GLOBAL_BALANCE_SCALES, VEHICLE_DAMAGE_STATE_BASE, VEHICLE_ARCHETYPE_PROFILES, FIXED_WING_FUEL_PROFILES,
+  VEHICLE_DETAIL_OVERRIDES, deriveHordeCombatRules, deriveVehicleCombatStats, resolveVehicleKindFromRecord,
+} from '../数值基底与倍率规范.mjs';
+import {FIXED_DT, HORDE_ROLE_TABLE, HORDE_ENTITY_FLAGS, HORDE_STATES, HORDE_CLIPS} from './尸群契约.mjs';
+
+export const COMBAT_EVENT_TYPES = Object.freeze({
+  HIT: 1, KILL: 2, BLOOD_BURST: 3, VEHICLE_STATE_CHANGE: 4, VEHICLE_DESTROYED: 5, WRECK_EXPIRED: 6, CRUSH_KILL: 7,
+});
+export const VEHICLE_DAMAGE_TIERS = Object.freeze({HEALTHY: 0, SMOKE: 1, FIRE: 2, DESTROYED: 3});
+export const DAMAGE_SOURCES = Object.freeze({GROUND: 'ground', HELI: 'heli', FIXED_WING: 'fixed_wing', CRUSH: 'crush', OTHER: 'other'});
+
+const {ALIVE, ACTIVE, AGGRO, IN_COVER, DYING} = HORDE_ENTITY_FLAGS;
+const {HEALTHY, SMOKE, FIRE, DESTROYED} = VEHICLE_DAMAGE_TIERS;
+const {HIT, KILL, BLOOD_BURST, VEHICLE_STATE_CHANGE, VEHICLE_DESTROYED, WRECK_EXPIRED, CRUSH_KILL} = COMBAT_EVENT_TYPES;
+const {GROUND, HELI, FIXED_WING, CRUSH, OTHER} = DAMAGE_SOURCES;
+const ACTIVE_CORPSE = DYING | ACTIVE;
+const ALWAYS_TRUE = () => true;
+const TAU = 2 * Math.PI;
+
+const EVENT_FIELDS = {
+  type: Uint8Array, tick: Float64Array, combatUnitId: Int32Array, zombieSlot: Int32Array, zombieId: Uint32Array,
+  from: Int8Array, to: Int8Array, x: Float64Array, y: Float64Array, z: Float64Array, yaw: Float64Array,
+  hp: Float64Array, maxHp: Float64Array, damage: Float64Array, expiresTick: Float64Array, sourceKind: Array,
+};
+const WRECK_FIELDS = {
+  combatUnitId: Int32Array, x: Float64Array, y: Float64Array, z: Float64Array, yaw: Float64Array,
+  destroyedTick: Float64Array, expiresTick: Float64Array,
+};
+const IMPACT_FIELDS = {
+  x: Float64Array, y: Float64Array, z: Float64Array, damage: Float64Array,
+  splashInnerM: Float64Array, splashOuterM: Float64Array, edgeMultiplier: Float64Array,
+  directSlot: Int32Array, directId: Float64Array, canBlastThroughWalls: Uint8Array, sourceKind: Array,
+};
+const VEHICLE_FIELDS = {
+  combatUnitId: Int32Array, slug: Array, role: Array,
+  maxHp: Float64Array, hp: Float64Array, smokeHp: Float64Array, fireHp: Float64Array, damageTier: Uint8Array,
+  x: Float64Array, y: Float64Array, z: Float64Array, yaw: Float64Array,
+  prevX: Float64Array, prevY: Float64Array, prevZ: Float64Array, prevYaw: Float64Array,
+  halfWidthM: Float64Array, halfLengthM: Float64Array, heightM: Float64Array, speedMps: Float64Array,
+  usesFuelConstraint: Uint8Array, canTrackedCrush: Uint8Array, alive: Uint8Array, active: Uint8Array, evacuated: Uint8Array,
+};
+const VEHICLE_BOOLEAN_FIELDS = ['usesFuelConstraint', 'canTrackedCrush', 'alive', 'active', 'evacuated'];
+
+function makeColumns(fields, capacity) {
+  return Object.fromEntries(Object.entries(fields).map(([key, Type]) => [key, new Type(capacity)]));
+}
+
+function makeRing(fields, capacity) {
+  return {capacity, keys: Object.keys(fields), columns: makeColumns(fields, capacity), head: 0, count: 0, view: {}, draining: false};
+}
+
+function tail(ring) { return (ring.head + ring.count) % ring.capacity; }
+
+function pop(ring) {
+  const slot = ring.head;
+  ring.head = (slot + 1) % ring.capacity;
+  ring.count--;
+  return slot;
+}
+
+function clearRing(ring) { ring.head = ring.count = 0; }
+
+function readRow(columns, keys, slot, out) {
+  for (let j = 0; j < keys.length; j++) {
+    const key = keys[j];
+    out[key] = columns[key][slot];
+  }
+  return out;
+}
+
+function copyRow(columns, keys, from, to) {
+  for (let j = 0; j < keys.length; j++) {
+    const column = columns[keys[j]];
+    column[to] = column[from];
+  }
+}
+
+// 事件视图仅在当前回调期间有效。需要跨步保留时由调用方复制标量。
+function drain(ring, consume) {
+  if (ring.draining) return 0;
+  let consumed = 0;
+  ring.draining = true;
+  try {
+    while (ring.count) {
+      const slot = pop(ring);
+      consume(readRow(ring.columns, ring.keys, slot, ring.view));
+      consumed++;
+    }
+  } finally {
+    ring.draining = false;
+  }
+  return consumed;
+}
+
+function requireCapacity(value, name) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(`${name} 须为非负整数`);
+  return value;
+}
+
+function nonnegative(value, fallback = 0) {
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+function clamp01(value) { return Math.min(1, nonnegative(value)); }
+
+function normalizeSource(kind) {
+  if (kind === 'helicopter') return HELI;
+  if (kind === 'plane' || kind === 'uav') return FIXED_WING;
+  return kind === GROUND || kind === HELI || kind === FIXED_WING || kind === CRUSH ? kind : OTHER;
+}
+
+function inferAirRole(kind) {
+  const key = String(kind ?? '').trim().toLowerCase();
+  const channel = Object.hasOwn(VEHICLE_ARCHETYPE_PROFILES, key) ? VEHICLE_ARCHETYPE_PROFILES[key].channel : undefined;
+  if (/uav|drone/.test(key)) return 'uav';
+  if (channel === 'heli' || /heli|rotor/.test(key)) return 'helicopter';
+  if (channel === 'plane' || Object.hasOwn(FIXED_WING_FUEL_PROFILES, key) ||
+      /bomber|fighter|cas|plane|fixed[_ -]?wing|gunship|(?:^|[^a-z])air/.test(key)) return 'fixed_wing';
+  return undefined;
+}
+
+function inferAirRoleFromSlug(slug) {
+  const override = Object.hasOwn(VEHICLE_DETAIL_OVERRIDES, slug) ? VEHICLE_DETAIL_OVERRIDES[slug] : undefined;
+  const fuelRole = inferAirRole(override?.fuelArchetype);
+  if (fuelRole) return fuelRole;
+
+  // 只用已知航空型号前缀开启空军解析，避免通用兵种解析器将未知地面型号回退为 CAS。
+  const model = String(slug ?? '').trim().toLowerCase().replace(/^[a-z]{2}_/, '');
+  const rotorcraft = /^(?:(?:[acmou]h|rah)[-_]?\d|[cm]?v[-_]?22)/.test(model);
+  if (!rotorcraft && !/^(?:a|ac|av|b|c|ea?|fa?|kc|mc|[mr]q)[-_]?\d/.test(model)) return undefined;
+  const kind = resolveVehicleKindFromRecord({slug, category: 'air', role: rotorcraft ? 'helicopter' : undefined});
+  return inferAirRole(kind);
+}
+
+function tierForHp(hp, smokeHp, fireHp) {
+  if (hp <= 0) return DESTROYED;
+  if (hp < fireHp) return FIRE;
+  if (hp < smokeHp) return SMOKE;
+  return HEALTHY;
+}
+
+function sphereEntry(x, y, z, dx, dy, dz, lengthSq, r2) {
+  const c = x * x + y * y + z * z - r2;
+  if (c <= 0) return 0;
+  const b = x * dx + y * dy + z * dz;
+  const disc = b * b - lengthSq * c;
+  if (b >= 0 || disc < 0) return Infinity;
+  return c / (-b + Math.sqrt(disc));
+}
+
+// 以两端球和圆柱求交。脚底与头顶是胶囊外轮廓，轴端各向内移一个半径。
+function capsuleEntry(x, y, z, dx, dy, dz, low, high, radius) {
+  const radiusSq = radius * radius;
+  const radialSq = x * x + z * z;
+  if (radialSq <= radiusSq && y >= low && y <= high) return 0;
+  const horizontalSq = dx * dx + dz * dz;
+  const lengthSq = horizontalSq + dy * dy;
+  let t = Math.min(sphereEntry(x, y - low, z, dx, dy, dz, lengthSq, radiusSq),
+    sphereEntry(x, y - high, z, dx, dy, dz, lengthSq, radiusSq));
+  const b = x * dx + z * dz, c = radialSq - radiusSq;
+  const disc = b * b - horizontalSq * c;
+  if (c > 0 && b < 0 && disc >= 0) {
+    const side = c / (-b + Math.sqrt(disc));
+    const hitY = y + dy * side;
+    if (hitY >= low && hitY <= high) t = Math.min(t, side);
+  }
+  return t;
+}
+
+// 在一段内用中点车体朝向做连续扫掠。三轴命中区间必须相交，且高速直行不会跳过窄目标。
+function sweptBoxContains(x, y, z, dx, dy, dz, halfWidth, halfHeight, halfLength) {
+  let enter = 0, exit = 1;
+  if (dx === 0) {
+    if (Math.abs(x) > halfWidth) return false;
+  } else {
+    const a = (x - halfWidth) / dx, b = (x + halfWidth) / dx;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+    if (enter > exit) return false;
+  }
+  if (dz === 0) {
+    if (Math.abs(z) > halfLength) return false;
+  } else {
+    const a = (z - halfLength) / dz, b = (z + halfLength) / dz;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+    if (enter > exit) return false;
+  }
+  if (dy === 0) return Math.abs(y) <= halfHeight;
+  const a = (y - halfHeight) / dy, b = (y + halfHeight) / dy;
+  return Math.max(enter, Math.min(a, b)) <= Math.min(exit, Math.max(a, b));
+}
+
+export function createHordeCombat({engine = null, state = null, rules = null, scales = GLOBAL_BALANCE_SCALES,
+  vehicleCapacity = 64, queries = {}, impactQueueCapacity = 128, eventCapacity = 512} = {}) {
+  if (engine) state = engine.getState();
+  if (!state) throw new TypeError('尸群结算需要 engine 或 state');
+  const capacity = state.capacity;
+  requireCapacity(vehicleCapacity, 'vehicleCapacity');
+  requireCapacity(impactQueueCapacity, 'impactQueueCapacity');
+  requireCapacity(eventCapacity, 'eventCapacity');
+  rules ??= deriveHordeCombatRules(FIXED_DT, capacity, vehicleCapacity, scales);
+  const hasLineOfSight = queries.hasLineOfSight ? queries.hasLineOfSight.bind(queries) : ALWAYS_TRUE;
+  const isPointVisible = queries.isPointVisible ? queries.isPointVisible.bind(queries) : ALWAYS_TRUE;
+  const clusters = engine?.getClusters?.();
+  const {x, y, z, hp, maxHp, flags, id, scale, roleIdx, hitFlash, stateUntilTick} = state;
+
+  const v = makeColumns(VEHICLE_FIELDS, vehicleCapacity);
+  const vehicleKeys = Object.keys(VEHICLE_FIELDS);
+  const vehicleView = {};
+  const meleeDamage = new Float64Array(vehicleCapacity);
+  const meleeDamageTick = new Float64Array(vehicleCapacity).fill(-1);
+  const meleeTick = new Float64Array(capacity).fill(-1);
+  const crushUntil = new Int32Array(vehicleCapacity * capacity);
+  const crushX = new Float64Array(16), crushY = new Float64Array(16), crushZ = new Float64Array(16);
+  const crushSin = new Float64Array(16), crushCos = new Float64Array(16);
+  const corpseSlots = new Uint16Array(capacity);
+  let corpseHead = 0, corpseCount = 0;
+  let maxCorpses = Math.min(capacity, requireCapacity(rules.corpses.maxCorpses, 'maxCorpses'));
+  let corpseTtlTicks = rules.corpses.ttlTicks;
+  let wreckTtlTicks = rules.wrecks.ttlTicks;
+  const wrecks = makeRing(WRECK_FIELDS, requireCapacity(rules.wrecks.maxWrecks, 'maxWrecks'));
+  const wreckViews = Array.from({length: wrecks.capacity}, () => ({}));
+  const presentation = makeRing(EVENT_FIELDS, eventCapacity);
+  // 预留每辆车的完整损毁周期，也为已注销载具的留场残骸保留到期事件。
+  const vehicleEvents = makeRing(EVENT_FIELDS, vehicleCapacity * (DESTROYED + 2) + wrecks.capacity);
+  let reservedVehicleEvents = 0;
+  const impacts = makeRing(IMPACT_FIELDS, impactQueueCapacity);
+  const killsBySource = {[GROUND]: 0, [HELI]: 0, [FIXED_WING]: 0, [CRUSH]: 0, [OTHER]: 0};
+  const statsView = {killsBySource: {}};
+  const directView = {};
+  let totalKills = 0, impactQueueRejected = 0, presentationEventsDropped = 0;
+  let corpsesEvictedByCap = 0, corpsesRecycledByTtl = 0, wrecksEvictedByCap = 0, wrecksRecycledByTtl = 0;
+  let disposed = false;
+
+  function slotOf(unitId) {
+    if (disposed || !Number.isInteger(unitId) || unitId <= 0 || unitId > 0x7fffffff) return -1;
+    for (let j = 0; j < vehicleCapacity; j++) if (v.combatUnitId[j] === unitId) return j;
+    return -1;
+  }
+
+  function isAlive(slot) {
+    return Number.isInteger(slot) && slot >= 0 && slot < state.count && (flags[slot] & ALIVE) !== 0;
+  }
+
+  function validDirectHit(slot, directId) {
+    return isAlive(slot) && (directId === undefined || directId === null || directId === 0 ||
+      (Number.isInteger(directId) && directId > 0 && id[slot] === directId));
+  }
+
+  function vehicleInCombat(slot) {
+    return v.alive[slot] && v.active[slot] && !v.evacuated[slot] && v.damageTier[slot] !== DESTROYED;
+  }
+
+  function reserveForTier(tier) {
+    return tier === DESTROYED ? 0 : DESTROYED - tier + 1 + Number(wrecks.capacity > 0);
+  }
+
+  function savePreviousPose(slot) {
+    v.prevX[slot] = v.x[slot];
+    v.prevY[slot] = v.y[slot];
+    v.prevZ[slot] = v.z[slot];
+    v.prevYaw[slot] = v.yaw[slot];
+  }
+
+  // 重复 ID 或容量不足返回 -1。权威事件暂未消费时，注册也可能返回 -1，消费后可重试。
+  function registerVehicle(options = {}) {
+    if (disposed) return -1;
+    const {combatUnitId, slug = '', iconKind = '', archetype = '', role: explicitRole, sourceRef = null,
+      maxHp: configuredMaxHp, hp: initialHp, x: px = 0, y: py = 0, z: pz = 0, yaw = 0,
+      halfWidthM = 1.8, halfLengthM = 3.8, heightM = 2.6, usesFuelConstraint, canTrackedCrush} = options;
+    if (!Number.isInteger(combatUnitId) || combatUnitId <= 0 || combatUnitId > 0x7fffffff || slotOf(combatUnitId) >= 0) return -1;
+    const slot = v.combatUnitId.indexOf(0);
+    if (slot < 0 || !Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(pz) || !Number.isFinite(yaw)) return -1;
+    const role = explicitRole === undefined
+      ? inferAirRole(archetype) ?? inferAirRole(iconKind) ?? inferAirRoleFromSlug(slug) ?? GROUND
+      : explicitRole;
+    const derived = deriveVehicleCombatStats(sourceRef, {slug, role, iconKind, archetype}, scales);
+    const max = nonnegative(configuredMaxHp, derived.maxHp);
+    const initial = Number.isFinite(initialHp) ? Math.min(max, Math.max(0, initialHp)) : max;
+    const {smokeRatio, fireRatio} = rules.damageState ?? VEHICLE_DAMAGE_STATE_BASE;
+    const smokeHp = Math.round(max * smokeRatio * 1000) / 1000;
+    const fireHp = Math.round(max * fireRatio * 1000) / 1000;
+    const tier = tierForHp(initial, smokeHp, fireHp);
+    const needed = reserveForTier(tier);
+    if (reservedVehicleEvents + vehicleEvents.count + needed > vehicleEvents.capacity) return -1;
+
+    reservedVehicleEvents += needed;
+    v.combatUnitId[slot] = combatUnitId;
+    v.slug[slot] = slug;
+    v.role[slot] = role;
+    v.x[slot] = px;
+    v.y[slot] = py;
+    v.z[slot] = pz;
+    v.yaw[slot] = yaw;
+    savePreviousPose(slot);
+    v.halfWidthM[slot] = nonnegative(halfWidthM);
+    v.halfLengthM[slot] = nonnegative(halfLengthM);
+    v.heightM[slot] = nonnegative(heightM);
+    v.maxHp[slot] = max;
+    v.hp[slot] = initial;
+    v.smokeHp[slot] = smokeHp;
+    v.fireHp[slot] = fireHp;
+    v.damageTier[slot] = tier;
+    v.usesFuelConstraint[slot] = Boolean(usesFuelConstraint ?? derived.usesFuelConstraint);
+    v.canTrackedCrush[slot] = Boolean(canTrackedCrush ?? derived.canTrackedCrush);
+    v.alive[slot] = Number(tier !== DESTROYED);
+    v.active[slot] = 1;
+    v.evacuated[slot] = 0;
+    v.speedMps[slot] = 0;
+    return slot;
+  }
+
+  function syncVehiclePose(combatUnitId, pose) {
+    const slot = slotOf(combatUnitId);
+    if (slot < 0 || !pose || v.damageTier[slot] === DESTROYED) return false;
+    const wasInCombat = vehicleInCombat(slot);
+    if (Number.isFinite(pose.x)) v.x[slot] = pose.x;
+    if (Number.isFinite(pose.y)) v.y[slot] = pose.y;
+    if (Number.isFinite(pose.z)) v.z[slot] = pose.z;
+    if (Number.isFinite(pose.yaw)) v.yaw[slot] = pose.yaw;
+    if (Number.isFinite(pose.speedMps)) v.speedMps[slot] = pose.speedMps;
+    if (pose.alive !== undefined) v.alive[slot] = Boolean(pose.alive);
+    if (pose.active !== undefined) v.active[slot] = Boolean(pose.active);
+    if (pose.evacuated !== undefined) v.evacuated[slot] = Boolean(pose.evacuated);
+    if (!wasInCombat || !vehicleInCombat(slot)) {
+      savePreviousPose(slot);
+      meleeDamage[slot] = 0;
+    }
+    return true;
+  }
+
+  function unregisterVehicle(combatUnitId) {
+    const slot = slotOf(combatUnitId);
+    if (slot < 0) return false;
+    reservedVehicleEvents -= reserveForTier(v.damageTier[slot]);
+    v.combatUnitId[slot] = 0;
+    v.slug[slot] = v.role[slot] = undefined;
+    meleeDamage[slot] = 0;
+    crushUntil.fill(0, slot * capacity, (slot + 1) * capacity);
+    return true;
+  }
+
+  function getVehicleState(combatUnitId, out = vehicleView) {
+    const slot = slotOf(combatUnitId);
+    if (slot < 0) return null;
+    readRow(v, vehicleKeys, slot, out);
+    for (let j = 0; j < VEHICLE_BOOLEAN_FIELDS.length; j++) {
+      const key = VEHICLE_BOOLEAN_FIELDS[j];
+      out[key] = Boolean(v[key][slot]);
+    }
+    out.slot = slot;
+    return out;
+  }
+
+  // 返回按入池时间排列的残骸视图，视图存储由结算层预分配并在下次读取时复用。
+  function getWrecks(outArray) {
+    outArray.length = wrecks.count;
+    for (let j = 0; j < wrecks.count; j++) {
+      outArray[j] = readRow(wrecks.columns, wrecks.keys, (wrecks.head + j) % wrecks.capacity, wreckViews[j]);
+    }
+    return outArray;
+  }
+
+  function writeEvent(ring, type, tick, unitId, slot, zombieId, sourceKind, px, py, pz,
+    damage = 0, from = -1, to = -1, yaw = 0, hp = 0, maxHp = 0, expiresTick = 0) {
+    if (ring.count === ring.capacity) {
+      if (ring !== presentation) throw new Error('权威车损事件预留容量失衡');
+      presentationEventsDropped++;
+      return;
+    }
+    const j = tail(ring), c = ring.columns;
+    c.type[j] = type;
+    c.tick[j] = tick;
+    c.combatUnitId[j] = unitId;
+    c.zombieSlot[j] = slot;
+    c.zombieId[j] = zombieId;
+    c.sourceKind[j] = sourceKind;
+    c.x[j] = px;
+    c.y[j] = py;
+    c.z[j] = pz;
+    c.damage[j] = damage;
+    c.from[j] = from;
+    c.to[j] = to;
+    c.yaw[j] = yaw;
+    c.hp[j] = hp;
+    c.maxHp[j] = maxHp;
+    c.expiresTick[j] = expiresTick;
+    ring.count++;
+  }
+
+  function addWreck(slot, tick) {
+    if (wrecks.capacity === 0) return 0;
+    if (wrecks.count === wrecks.capacity) {
+      pop(wrecks);
+      reservedVehicleEvents--;
+      wrecksEvictedByCap++;
+    }
+    const j = tail(wrecks), c = wrecks.columns;
+    c.combatUnitId[j] = v.combatUnitId[slot];
+    c.x[j] = v.x[slot];
+    c.y[j] = v.y[slot];
+    c.z[j] = v.z[slot];
+    c.yaw[j] = v.yaw[slot];
+    c.destroyedTick[j] = tick;
+    c.expiresTick[j] = tick + wreckTtlTicks;
+    wrecks.count++;
+    reservedVehicleEvents++;
+    return c.expiresTick[j];
+  }
+
+  function applyVehicleDamageAtSlot(slot, amount, tick) {
+    if (!Number.isFinite(amount) || amount <= 0 || !v.alive[slot] || v.damageTier[slot] === DESTROYED) return false;
+    const from = v.damageTier[slot];
+    const nextHp = Math.max(0, v.hp[slot] - amount);
+    const to = tierForHp(nextHp, v.smokeHp[slot], v.fireHp[slot]);
+    v.hp[slot] = nextHp;
+    if (from === to) return true;
+
+    v.damageTier[slot] = to;
+    reservedVehicleEvents += reserveForTier(to) - reserveForTier(from);
+    let expiresTick = 0;
+    if (to === DESTROYED) {
+      v.alive[slot] = v.active[slot] = 0;
+      meleeDamage[slot] = 0;
+      expiresTick = addWreck(slot, tick);
+    }
+    const unitId = v.combatUnitId[slot];
+    writeEvent(vehicleEvents, VEHICLE_STATE_CHANGE, tick, unitId, -1, 0, OTHER, v.x[slot], v.y[slot], v.z[slot],
+      amount, from, to, v.yaw[slot], nextHp, v.maxHp[slot], expiresTick);
+    if (to === DESTROYED) {
+      writeEvent(vehicleEvents, VEHICLE_DESTROYED, tick, unitId, -1, 0, OTHER, v.x[slot], v.y[slot], v.z[slot],
+        amount, from, to, v.yaw[slot], nextHp, v.maxHp[slot], expiresTick);
+    }
+    return true;
+  }
+
+  function applyVehicleDamage(combatUnitId, amount, tick = state.tick) {
+    const slot = slotOf(combatUnitId);
+    return slot >= 0 && applyVehicleDamageAtSlot(slot, amount, tick);
+  }
+
+  function retireCorpse(slot, tick) {
+    flags[slot] &= ~ACTIVE_CORPSE;
+    stateUntilTick[slot] = Math.max(tick, state.stateSinceTick[slot]);
+    state.dyingCount--;
+  }
+
+  function evictOldestCorpse(tick) {
+    retireCorpse(corpseSlots[corpseHead], tick);
+    corpseHead = (corpseHead + 1) % capacity;
+    corpseCount--;
+    corpsesEvictedByCap++;
+  }
+
+  function killZombie(slot, tick, sourceKind) {
+    if (!isAlive(slot)) return false;
+    hp[slot] = 0;
+    flags[slot] &= ~(ALIVE | AGGRO | IN_COVER);
+    state.state[slot] = HORDE_STATES.DEAD;
+    state.clipCode[slot] = HORDE_CLIPS.DEATH;
+    state.stateSinceTick[slot] = state.clipSinceTick[slot] = tick;
+    state.vx[slot] = state.vz[slot] = state.speed[slot] = 0;
+    state.aliveCount--;
+    const zone = state.zoneId[slot];
+    state.zoneAliveCounts[zone]--;
+    state.zoneDeadCounts[zone]++;
+    totalKills++;
+    killsBySource[sourceKind]++;
+    // 步外直接结算时簇计数也须立即一致。位置、半径等派生几何由流场步末更新。
+    if (clusters) {
+      for (let j = 0; j < clusters.clusterCount; j++) {
+        if (clusters.id[j] !== state.clusterId[slot]) continue;
+        clusters.representedCount[j]--;
+        if (--clusters.aliveCount[j] === 0) clusters.flags[j] = 0;
+        break;
+      }
+    }
+    if (maxCorpses === 0) {
+      flags[slot] &= ~ACTIVE_CORPSE;
+      stateUntilTick[slot] = tick;
+      corpsesEvictedByCap++;
+    } else {
+      if (corpseCount === maxCorpses) evictOldestCorpse(tick);
+      flags[slot] |= ACTIVE_CORPSE;
+      stateUntilTick[slot] = tick + corpseTtlTicks;
+      corpseSlots[(corpseHead + corpseCount) % capacity] = slot;
+      corpseCount++;
+      state.dyingCount++;
+    }
+    return true;
+  }
+
+  function damageZombie(slot, amount, tick, sourceKind, outFeedback = null, unitId = 0) {
+    hitFlash[slot] = 1;
+    hp[slot] = Math.max(0, hp[slot] - amount);
+    const killed = hp[slot] <= 0 && killZombie(slot, tick, sourceKind);
+    const px = x[slot], pz = z[slot];
+    const py = y[slot] + HORDE_ROLE_TABLE[roleIdx[slot]].heightM * scale[slot] * 0.5;
+    writeEvent(presentation, HIT, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+    if (killed) {
+      writeEvent(presentation, KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+      if (sourceKind === CRUSH) writeEvent(presentation, CRUSH_KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+    }
+    if (isPointVisible(px, pz) === false) return;
+    writeEvent(presentation, BLOOD_BURST, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+    if (!outFeedback || outFeedback.count >= outFeedback.maxPoints) return;
+    const index = outFeedback.count * 4, points = outFeedback.points;
+    if (index + 3 >= points.length) return;
+    points[index] = px;
+    points[index + 1] = py;
+    points[index + 2] = pz;
+    points[index + 3] = killed ? 1 : 0;
+    outFeedback.count++;
+  }
+
+  function queryDirectSegmentHit(x0, y0, z0, x1, y1, z1, outHit = directView) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    let best = -1, bestT = Infinity, bestId = 0;
+    if (!disposed && Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(dz)) {
+      for (let i = 0; i < state.count; i++) {
+        if (!(flags[i] & ALIVE)) continue;
+        const role = HORDE_ROLE_TABLE[roleIdx[i]];
+        const r = role.radiusM * scale[i], h = role.heightM * scale[i];
+        const t = capsuleEntry(x0 - x[i], y0 - y[i], z0 - z[i], dx, dy, dz, r, h - r, r);
+        if (t <= 1 && (t < bestT || (t === bestT && id[i] < bestId))) {
+          best = i;
+          bestT = t;
+          bestId = id[i];
+        }
+      }
+    }
+    // 递增遍历槽位，同一交点与稳定 ID 的候选保留先出现者。
+    outHit.slot = outHit.directSlot = best;
+    outHit.id = outHit.directId = bestId;
+    outHit.t = bestT;
+    outHit.x = best < 0 ? 0 : x0 + dx * bestT;
+    outHit.y = best < 0 ? 0 : y0 + dy * bestT;
+    outHit.z = best < 0 ? 0 : z0 + dz * bestT;
+    return best >= 0;
+  }
+
+  function validImpact(impact) {
+    return impact && impact.decorative !== true && impact.timedOut !== true && Number.isFinite(impact.damage) && impact.damage > 0;
+  }
+
+  function enqueueWeaponImpact(impact) {
+    if (disposed) return false;
+    if (!validImpact(impact)) return true;
+    if (impacts.count === impacts.capacity) {
+      impactQueueRejected++;
+      return false;
+    }
+    const j = tail(impacts), c = impacts.columns;
+    const ix = impact.x ?? impact.pos?.x, iy = impact.y ?? impact.pos?.y, iz = impact.z ?? impact.pos?.z;
+    c.x[j] = Number.isFinite(ix) ? ix : NaN;
+    c.y[j] = Number.isFinite(iy) ? iy : NaN;
+    c.z[j] = Number.isFinite(iz) ? iz : NaN;
+    c.damage[j] = impact.damage;
+    c.splashInnerM[j] = nonnegative(impact.splashInnerM ?? impact.innerRadius);
+    c.splashOuterM[j] = nonnegative(impact.splashOuterM ?? impact.radius);
+    c.edgeMultiplier[j] = clamp01(impact.edgeMultiplier);
+    const direct = impact.directSlot;
+    c.directSlot[j] = validDirectHit(direct, impact.directId) ? direct : -1;
+    // 未给 ID 时冻结入队时的槽位身份，避免延迟着弹命中复用该槽的新个体。
+    c.directId[j] = id[c.directSlot[j]] ?? 0;
+    c.canBlastThroughWalls[j] = Number(Boolean(impact.canBlastThroughWalls));
+    c.sourceKind[j] = normalizeSource(impact.sourceKind ?? impact.attackerRole);
+    impacts.count++;
+    return true;
+  }
+
+  function applyWeaponImpact(impact, tick = state.tick, outFeedback = null) {
+    if (disposed) return 0;
+    if (outFeedback) outFeedback.count = 0;
+    if (!validImpact(impact)) return 0;
+    const source = normalizeSource(impact.sourceKind ?? impact.attackerRole);
+    const damage = impact.damage;
+    const direct = impact.directSlot;
+    const directHit = validDirectHit(direct, impact.directId);
+    let hitCount = 0;
+    if (directHit) {
+      damageZombie(direct, damage, tick, source, outFeedback);
+      hitCount++;
+    }
+    const inner = nonnegative(impact.splashInnerM ?? impact.innerRadius);
+    const outer = Math.max(inner, nonnegative(impact.splashOuterM ?? impact.radius));
+    if (outer === 0) return hitCount;
+    const ix = impact.x ?? impact.pos?.x, iy = impact.y ?? impact.pos?.y, iz = impact.z ?? impact.pos?.z;
+    if (!Number.isFinite(ix) || !Number.isFinite(iy) || !Number.isFinite(iz)) return hitCount;
+    const edge = clamp01(impact.edgeMultiplier);
+    for (let i = 0; i < state.count; i++) {
+      if (!(flags[i] & ALIVE) || (directHit && i === direct)) continue;
+      const role = HORDE_ROLE_TABLE[roleIdx[i]], r = role.radiusM * scale[i], h = role.heightM * scale[i];
+      const dx = ix - x[i], dz = iz - z[i], limit = outer + r;
+      if (Math.abs(dx) > limit || Math.abs(dz) > limit) continue;
+      const py = iy - y[i], dy = py - Math.min(h - r, Math.max(r, py));
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > limit * limit) continue;
+      const innerLimit = inner + r;
+      let fraction = 1;
+      if (outer > inner && d2 > innerLimit * innerLimit) {
+        fraction = edge + (1 - edge) * (limit - Math.sqrt(d2)) / (outer - inner);
+      }
+      const amount = damage * fraction;
+      if (amount <= 0 || (!impact.canBlastThroughWalls && hasLineOfSight(ix, iy, iz, x[i], y[i] + h * 0.5, z[i]) === false)) continue;
+      damageZombie(i, amount, tick, source, outFeedback);
+      hitCount++;
+    }
+    return hitCount;
+  }
+
+  function recordMeleeContact(zombieSlot, combatUnitId, tick = state.tick) {
+    if (disposed || !isAlive(zombieSlot) || meleeTick[zombieSlot] === tick) return false;
+    const slot = slotOf(combatUnitId);
+    if (slot < 0 || !vehicleInCombat(slot) || v.usesFuelConstraint[slot] || v.role[slot] !== GROUND) return false;
+    meleeTick[zombieSlot] = tick;
+    if (meleeDamageTick[slot] !== tick) {
+      meleeDamageTick[slot] = tick;
+      meleeDamage[slot] = 0;
+    }
+    meleeDamage[slot] += rules.melee.dps * rules.fixedDt;
+    return true;
+  }
+
+  function commitMeleeDamage(tick = state.tick) {
+    if (disposed) return;
+    for (let j = 0; j < vehicleCapacity; j++) {
+      const damage = meleeDamage[j];
+      const recordedTick = meleeDamageTick[j];
+      if (damage <= 0 || recordedTick > tick) continue;
+      meleeDamage[j] = 0;
+      if (recordedTick === tick && vehicleInCombat(j)) applyVehicleDamageAtSlot(j, damage, tick);
+    }
+  }
+
+  function evaluateTrackedCrushAtSlot(slot, sweep, tick) {
+    if (!vehicleInCombat(slot) || v.role[slot] !== GROUND || !v.canTrackedCrush[slot] || v.usesFuelConstraint[slot]) return 0;
+    const px = sweep?.prevX ?? v.prevX[slot], py = sweep?.prevY ?? v.prevY[slot], pz = sweep?.prevZ ?? v.prevZ[slot];
+    const dx = (sweep?.x ?? v.x[slot]) - px, dy = (sweep?.y ?? v.y[slot]) - py, dz = (sweep?.z ?? v.z[slot]) - pz;
+    const dt = sweep?.dtSec ?? rules.fixedDt;
+    const distance = Math.hypot(dx, dz);
+    if (!Number.isFinite(dt) || dt <= 0 || !Number.isFinite(distance) || distance === 0 || distance / dt < rules.crush.minSpeedMps) return 0;
+
+    const fromYaw = sweep?.prevYaw ?? v.prevYaw[slot];
+    let yawDelta = ((sweep?.yaw ?? v.yaw[slot]) - fromYaw) % TAU;
+    if (yawDelta > Math.PI) yawDelta -= TAU;
+    if (yawDelta < -Math.PI) yawDelta += TAU;
+    if (!Number.isFinite(dy) || !Number.isFinite(yawDelta)) return 0;
+    const width = nonnegative(sweep?.halfWidthM, v.halfWidthM[slot]);
+    const length = nonnegative(sweep?.halfLengthM, v.halfLengthM[slot]);
+    const bodyReach = width + length;
+    const height = rules.crush.maxHeightDeltaM;
+    const segments = Math.max(1, Math.min(crushX.length, Math.ceil(Math.max(distance / 0.75, Math.abs(yawDelta) / 0.12))));
+    const sx = dx / segments, sy = dy / segments, sz = dz / segments;
+    const firstSin = Math.sin(fromYaw), firstCos = Math.cos(fromYaw);
+    const finalSin = Math.sin(fromYaw + yawDelta), finalCos = Math.cos(fromYaw + yawDelta);
+    for (let j = 0; j < segments; j++) {
+      crushX[j] = px + sx * j;
+      crushY[j] = py + sy * j;
+      crushZ[j] = pz + sz * j;
+      const yaw = fromYaw + yawDelta * (j + 0.5) / segments;
+      crushSin[j] = Math.sin(yaw);
+      crushCos[j] = Math.cos(yaw);
+    }
+    const offset = slot * capacity, unitId = v.combatUnitId[slot];
+    const minX = px + Math.min(0, dx) - bodyReach, maxX = px + Math.max(0, dx) + bodyReach;
+    const minZ = pz + Math.min(0, dz) - bodyReach, maxZ = pz + Math.max(0, dz) + bodyReach;
+    let hitCount = 0;
+    for (let i = 0; i < state.count; i++) {
+      if (!(flags[i] & ALIVE)) continue;
+      const cooldown = crushUntil[offset + i];
+      if (cooldown !== 0 && ((cooldown - tick) | 0) > 0) continue;
+      const r = HORDE_ROLE_TABLE[roleIdx[i]].radiusM * scale[i];
+      const xi = x[i], yi = y[i], zi = z[i];
+      if (xi < minX - 2 * r || xi > maxX + 2 * r || zi < minZ - 2 * r || zi > maxZ + 2 * r) continue;
+      const hw = width + r, hl = length + r;
+      let hit = false;
+      if (yawDelta !== 0) {
+        const bx = xi - px, bz = zi - pz, ex = bx - dx, ez = bz - dz;
+        hit = (Math.abs(yi - py) <= height && Math.abs(bx * firstCos - bz * firstSin) <= hw &&
+          Math.abs(bx * firstSin + bz * firstCos) <= hl) ||
+          (Math.abs(yi - py - dy) <= height && Math.abs(ex * finalCos - ez * finalSin) <= hw &&
+          Math.abs(ex * finalSin + ez * finalCos) <= hl);
+      }
+      for (let j = 0; j < segments && !hit; j++) {
+        const c = crushCos[j], s = crushSin[j], rx = xi - crushX[j], rz = zi - crushZ[j];
+        hit = sweptBoxContains(rx * c - rz * s, yi - crushY[j], rx * s + rz * c,
+          sx * c - sz * s, sy, sx * s + sz * c, hw, height, hl);
+      }
+      const damage = maxHp[i] * rules.crush.killHpMultiplier;
+      if (!hit || damage <= 0) continue;
+      crushUntil[offset + i] = tick + Math.max(1, rules.crush.cooldownTicks);
+      damageZombie(i, damage, tick, CRUSH, null, unitId);
+      hitCount++;
+    }
+    if (hitCount && rules.crush.selfDamageHp > 0) applyVehicleDamageAtSlot(slot, rules.crush.selfDamageHp, tick);
+    return hitCount;
+  }
+
+  function evaluateTrackedCrush(combatUnitId, sweep, tick = state.tick) {
+    const slot = slotOf(combatUnitId);
+    return slot < 0 ? 0 : evaluateTrackedCrushAtSlot(slot, sweep, tick);
+  }
+
+  function advanceRemains(tick = state.tick) {
+    if (disposed) return;
+    const decay = rules.hitFlashDecayPerSec * rules.fixedDt;
+    for (let i = 0; i < capacity; i++) if (hitFlash[i] > 0) hitFlash[i] = Math.max(0, hitFlash[i] - decay);
+    // 策略修改只影响新入池项，后入池项可能先到期。保留未到期项的 FIFO 顺序。
+    let retained = 0;
+    for (let j = 0; j < corpseCount; j++) {
+      const slot = corpseSlots[(corpseHead + j) % capacity];
+      if (tick >= stateUntilTick[slot]) {
+        retireCorpse(slot, tick);
+        corpsesRecycledByTtl++;
+      } else corpseSlots[(corpseHead + retained++) % capacity] = slot;
+    }
+    corpseCount = retained;
+    retained = 0;
+    const c = wrecks.columns;
+    for (let j = 0; j < wrecks.count; j++) {
+      const slot = (wrecks.head + j) % wrecks.capacity;
+      if (tick >= c.expiresTick[slot]) {
+        reservedVehicleEvents--;
+        wrecksRecycledByTtl++;
+        writeEvent(vehicleEvents, WRECK_EXPIRED, tick, c.combatUnitId[slot], -1, 0, OTHER, c.x[slot], c.y[slot],
+          c.z[slot], 0, -1, -1, c.yaw[slot], 0, 0, c.expiresTick[slot]);
+      } else {
+        const destination = (wrecks.head + retained++) % wrecks.capacity;
+        if (destination !== slot) copyRow(c, wrecks.keys, slot, destination);
+      }
+    }
+    wrecks.count = retained;
+  }
+
+  function ttlTicks(ttlSec) {
+    if (!Number.isFinite(ttlSec) || ttlSec < 0) throw new RangeError('残留寿命须为非负有限秒数');
+    const steps = ttlSec / rules.fixedDt;
+    return Math.max(1, Math.ceil(steps - steps * Number.EPSILON));
+  }
+
+  function setCorpsePolicy(policy = {}) {
+    if (disposed) return;
+    const {maxCorpses: limit = maxCorpses, ttlSec} = policy;
+    const newLimit = Math.min(capacity, requireCapacity(limit, 'maxCorpses'));
+    if (ttlSec !== undefined) corpseTtlTicks = ttlTicks(ttlSec);
+    maxCorpses = newLimit;
+    while (corpseCount > maxCorpses) evictOldestCorpse(state.tick);
+  }
+
+  function setWreckTtlSec(ttlSec) {
+    if (disposed) return;
+    wreckTtlTicks = ttlTicks(ttlSec);
+  }
+
+  function clearWrecks() {
+    if (disposed) return 0;
+    const cleared = wrecks.count;
+    if (cleared > 0) {
+      reservedVehicleEvents -= cleared;
+      clearRing(wrecks);
+    }
+    return cleared;
+  }
+
+  function beforeStep(stepCtx) {
+    if (disposed) return;
+    const tick = stepCtx.tick;
+    while (impacts.count) {
+      const slot = pop(impacts);
+      applyWeaponImpact(readRow(impacts.columns, impacts.keys, slot, impacts.view), tick);
+    }
+    for (let j = 0; j < vehicleCapacity; j++) {
+      if (!v.combatUnitId[j]) continue;
+      if (v.prevX[j] !== v.x[j] || v.prevZ[j] !== v.z[j]) evaluateTrackedCrushAtSlot(j, null, tick);
+      savePreviousPose(j);
+    }
+  }
+
+  function afterStep(stepCtx) {
+    if (disposed) return;
+    const tick = stepCtx.tick;
+    for (let j = 0; j < stepCtx.meleeCount; j++) recordMeleeContact(stepCtx.meleeSlots[j], stepCtx.meleeUnitIds[j], tick);
+    commitMeleeDamage(tick);
+    advanceRemains(tick);
+  }
+
+  function getCombatStats(out = statsView) {
+    out.totalKills = totalKills;
+    const sources = out.killsBySource ??= {};
+    sources[GROUND] = killsBySource[GROUND];
+    sources[HELI] = killsBySource[HELI];
+    sources[FIXED_WING] = killsBySource[FIXED_WING];
+    sources[CRUSH] = killsBySource[CRUSH];
+    sources[OTHER] = killsBySource[OTHER];
+    out.aliveCount = state.aliveCount;
+    out.dyingCount = state.dyingCount;
+    out.corpseCount = corpseCount;
+    out.wreckCount = wrecks.count;
+    out.maxCorpses = maxCorpses;
+    out.maxWrecks = wrecks.capacity;
+    out.corpseTtlTicks = corpseTtlTicks;
+    out.wreckTtlTicks = wreckTtlTicks;
+    out.impactQueueCount = impacts.count;
+    out.impactQueueRejected = impactQueueRejected;
+    out.presentationEventsDropped = presentationEventsDropped;
+    out.corpsesEvictedByCap = corpsesEvictedByCap;
+    out.corpsesRecycledByTtl = corpsesRecycledByTtl;
+    out.wrecksEvictedByCap = wrecksEvictedByCap;
+    out.wrecksRecycledByTtl = wrecksRecycledByTtl;
+    return out;
+  }
+
+  // 新时间线清空载具注册、待处理着弹、事件及冷却，运行配置继续生效。
+  function clearState() {
+    for (let i = 0; i < state.count; i++) if (flags[i] & DYING) {
+      flags[i] &= ~ACTIVE_CORPSE;
+      stateUntilTick[i] = state.tick;
+    }
+    hitFlash.fill(0);
+    state.dyingCount = 0;
+    corpseHead = corpseCount = 0;
+    reservedVehicleEvents = 0;
+    clearRing(wrecks);
+    clearRing(presentation);
+    clearRing(vehicleEvents);
+    clearRing(impacts);
+    v.combatUnitId.fill(0);
+    v.slug.fill(undefined);
+    v.role.fill(undefined);
+    meleeTick.fill(-1);
+    meleeDamage.fill(0);
+    meleeDamageTick.fill(-1);
+    crushUntil.fill(0);
+    totalKills = impactQueueRejected = presentationEventsDropped = 0;
+    corpsesEvictedByCap = corpsesRecycledByTtl = wrecksEvictedByCap = wrecksRecycledByTtl = 0;
+    killsBySource[GROUND] = killsBySource[HELI] = killsBySource[FIXED_WING] = killsBySource[CRUSH] = killsBySource[OTHER] = 0;
+  }
+
+  function reset() {
+    if (disposed) return;
+    clearState();
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    clearState();
+    engine?.setCombatHooks(null);
+  }
+
+  // 支持接管运行中的状态。旧行为引擎的活跃尸体可能还没有显式回收期限。
+  for (let i = 0; i < state.count; i++) {
+    if ((flags[i] & (ALIVE | ACTIVE_CORPSE)) !== ACTIVE_CORPSE) continue;
+    if (stateUntilTick[i] === 0) stateUntilTick[i] = state.stateSinceTick[i] + corpseTtlTicks;
+    corpseSlots[corpseCount++] = i;
+  }
+  state.dyingCount = corpseCount;
+  if (corpseCount > 1) corpseSlots.subarray(0, corpseCount).sort((a, b) => state.stateSinceTick[a] - state.stateSinceTick[b]);
+  while (corpseCount > maxCorpses) evictOldestCorpse(state.tick);
+
+  if (engine) engine.setCombatHooks({beforeStep, afterStep, onReset: reset, externalRemainsManaged: true,
+    meleeReachM: rules.melee.reachM, meleeMaxHeightDeltaM: rules.melee.maxHeightDeltaM});
+
+  return {
+    registerVehicle, syncVehiclePose, unregisterVehicle, getVehicleState, getWrecks, clearWrecks,
+    queryDirectSegmentHit, enqueueWeaponImpact, applyWeaponImpact, recordMeleeContact, commitMeleeDamage,
+    applyVehicleDamage, evaluateTrackedCrush, beforeStep, afterStep, advanceRemains, setCorpsePolicy, setWreckTtlSec,
+    drainPresentationEvents: consume => disposed ? 0 : drain(presentation, consume),
+    drainVehicleEvents: consume => disposed ? 0 : drain(vehicleEvents, consume),
+    getCombatStats, reset, dispose,
+  };
+}

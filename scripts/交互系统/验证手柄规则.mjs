@@ -11,7 +11,9 @@ import {
   createR2ReloadLock,
   computeSonarRadiusPx,
   resolveCancelKeyAction,
+  resolveDeployDrawerAction,
 } from '../../src/交互系统/手柄控制.mjs';
+import { resolveGamepadContextHints } from '../../src/界面规范/交互控件.mjs';
 import { createCameraController, ZOOM_PRESET_TIERS } from '../../src/交互系统/镜头控制.mjs';
 import { createSelectionAndGroupController } from '../../src/交互系统/选区与编组.mjs';
 
@@ -213,6 +215,41 @@ test('7. 声呐圆形刷选、簇内单机循环与编组槽位双击聚焦', ()
   const r2 = selCtrl.recallOrFocusGroupSlot('1', { nowMs: 1180 });
   assert.equal(r2.focused, true);
   assert.equal(flyCount, 1);
+});
+
+test('8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与底部动态情景提示条规则', () => {
+  assert.deepEqual(resolveDeployDrawerAction(GAMEPAD_BUTTON.L1), { kind: 'category', dir: -1 });
+  assert.deepEqual(resolveDeployDrawerAction(GAMEPAD_BUTTON.R1), { kind: 'category', dir: 1 });
+  assert.deepEqual(resolveDeployDrawerAction(GAMEPAD_BUTTON.WEST), { kind: 'pick_drop' });
+  assert.deepEqual(resolveDeployDrawerAction(GAMEPAD_BUTTON.SOUTH, { confirmIndex: GAMEPAD_BUTTON.SOUTH, cancelIndex: GAMEPAD_BUTTON.EAST }), { kind: 'confirm' });
+  assert.deepEqual(resolveDeployDrawerAction(GAMEPAD_BUTTON.EAST, { confirmIndex: GAMEPAD_BUTTON.SOUTH, cancelIndex: GAMEPAD_BUTTON.EAST }), { kind: 'cancel' });
+
+  // 底部情景提示条覆盖全部关键子状态
+  const playHints = resolveGamepadContextHints({ mode: 'play', selectedCount: 1, channel: 'plane', style: 'ps5', psConfirmSwap: false });
+  assert.equal(playHints.modeTag, '单车指挥');
+  assert.equal(playHints.tone, 'plane');
+  assert.ok(playHints.items.some(it => it.keys.includes('r2')));
+
+  const r2Hints = resolveGamepadContextHints({ mode: 'play', selectedCount: 1, r2LayerHeld: true, style: 'ps5', psConfirmSwap: true });
+  assert.equal(r2Hints.modeTag, 'R2 武器层');
+  assert.equal(r2Hints.psConfirmSwap, true);
+  assert.deepEqual(r2Hints.items[0].keys, ['face_north', 'face_east', 'face_west', 'face_south']);
+
+  const strafeHints = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'drag_line', selectedCount: 1 });
+  assert.equal(strafeHints.modeTag, '拖线扫射');
+  assert.equal(strafeHints.tone, 'plane');
+
+  const multiDropHints = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'multi_point', pendingDrops: 2 });
+  assert.equal(multiDropHints.modeTag, '多点投弹 (2)');
+
+  const drawerHints = resolveGamepadContextHints({ deployDrawerOpen: true, style: 'xbox' });
+  assert.equal(drawerHints.modeTag, '部署抽屉');
+  assert.equal(drawerHints.style, 'xbox');
+  assert.ok(drawerHints.items.some(it => it.keys.includes('l1') && it.keys.includes('r1')));
+  assert.ok(drawerHints.items.some(it => it.keys.includes('face_west')));
+
+  const idleHints = resolveGamepadContextHints({ mode: 'play', selectedCount: 0 });
+  assert.equal(idleHints.modeTag, '战场待命');
 });
 
 console.log(`\n[OK] 手柄操作交互规则单测全部通过（${passed}/${passed}）`);

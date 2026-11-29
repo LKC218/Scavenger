@@ -11,6 +11,13 @@ import {createHordeEngine} from '../../src/程序化地图/尸群/流场与行�
 import {HybridTerrainSupport, decodeSCVHHeightfield} from '../../src/程序化地图/高度支撑.mjs';
 import {AutoPhysicsAndNavEngine, decodeSCVCCollisions} from '../../src/程序化地图/自动物理派生.mjs';
 import {parseZombieIndex} from '../../src/程序化丧尸/归档与姿态契约.mjs';
+import {createA10WeaponsSpec} from '../../src/程序化地图/固定翼底座.mjs';
+import {
+  GLOBAL_BALANCE_SCALES, HORDE_MELEE_BASE_STATS, VEHICLE_DAMAGE_STATE_BASE, COMBAT_REMAINS_BASE,
+  TRACKED_CRUSH_BASE, WEAPON_BLAST_BASE_BY_ID, deriveVehicleCombatStats, deriveZombieTargetStats,
+  deriveHordeCombatRules, deriveGau8BurstPulseDamage, splitDamageAcrossImpacts, deriveWeaponStatsFromSourceRef,
+  deriveVehicleDetailSpec,
+} from '../../src/程序化地图/数值基底与倍率规范.mjs';
 
 const {ROAM, INVESTIGATE_SOUND, CHASE, SEARCH, RETURN_ZONE, DEAD} = HORDE_STATES;
 const {ALIVE, ACTIVE, DYING, IN_COVER} = HORDE_ENTITY_FLAGS;
@@ -710,4 +717,338 @@ test('盲审回归六：销毁清零余量、取消订阅并拒绝所有推进�
   assert.equal(engine.getStats().navVersion, nav);
   assert.deepEqual(readHordeSnapshot(state, createHordeSnapshotBuffer()), snapshot);
   assert.equal(clusters.clusterCount, clusterCount);
+});
+
+test('攻防基底和默认固定步参数冻结，尸体寿命精确为 349 步', () => {
+  for (const key of ['zombieMeleeDpsScale', 'splashRadiusScale', 'combatTimeScale',
+    'remainsCapacityScale', 'trackedCrushSpeedScale', 'closeCombatRangeScale']) {
+    assert.equal(GLOBAL_BALANCE_SCALES[key], 1);
+  }
+  for (const base of [GLOBAL_BALANCE_SCALES, HORDE_MELEE_BASE_STATS, VEHICLE_DAMAGE_STATE_BASE,
+    COMBAT_REMAINS_BASE, TRACKED_CRUSH_BASE, TRACKED_CRUSH_BASE.eligibleSlugs, WEAPON_BLAST_BASE_BY_ID,
+    ...Object.values(WEAPON_BLAST_BASE_BY_ID)]) assert.ok(Object.isFrozen(base));
+  assert.equal(GLOBAL_BALANCE_SCALES.specVersion, 'ba-source-ssot-v1');
+  assert.deepEqual(deriveZombieTargetStats(), {zombieHp: 1.5, staticTargetHp: 18});
+  const rules = deriveHordeCombatRules();
+  assert.equal(rules.fixedDt, FIXED_DT);
+  assert.deepEqual(rules.melee, {dps: 0.1, cooldownSec: 0.6, cooldownTicks: 18, reachM: 1.25, maxHeightDeltaM: 1.2});
+  assert.deepEqual(rules.damageState, {smokeRatio: 0.55, fireRatio: 0.25});
+  assert.deepEqual(rules.corpses, {maxCorpses: 192, ttlSec: 349 / 30, ttlTicks: 349, fadeSec: 1.2, fadeTicks: 36});
+  assert.deepEqual(rules.wrecks, {maxWrecks: 32, ttlSec: 18, ttlTicks: 540, fadeSec: 1.5, fadeTicks: 45});
+  assert.deepEqual(rules.crush, {minSpeedMps: 3, maxHeightDeltaM: 0.75, cooldownSec: 0.25,
+    cooldownTicks: 8, killHpMultiplier: 1, selfDamageHp: 0, eligibleSlugs: ['US_M1A2']});
+  assert.equal(rules.hitFlashSec, 0.18);
+  assert.equal(rules.hitFlashTicks, 6);
+  assert.equal(rules.hitFlashDecayPerSec, 1 / 0.18);
+  for (const part of [rules, rules.melee, rules.damageState, rules.corpses, rules.wrecks, rules.crush,
+    deriveZombieTargetStats()]) assert.ok(Object.isFrozen(part));
+});
+
+test('攻防倍率独立作用一次，容量和时间保留显式零值', () => {
+  const scales = {hpScale: 2, zombieMeleeDpsScale: 3, combatTimeScale: 2, remainsCapacityScale: 0.5,
+    trackedCrushSpeedScale: 4, closeCombatRangeScale: 2, splashRadiusScale: 3};
+  assert.deepEqual(deriveZombieTargetStats(scales), {zombieHp: 3, staticTargetHp: 36});
+  const rules = deriveHordeCombatRules(FIXED_DT, 1000, 12, scales);
+  assert.deepEqual(rules.melee, {dps: 0.1 * 3, cooldownSec: 1.2, cooldownTicks: 36,
+    reachM: 2.5, maxHeightDeltaM: 2.4});
+  assert.deepEqual(rules.corpses, {maxCorpses: 96, ttlSec: 698 / 30, ttlTicks: 698, fadeSec: 2.4, fadeTicks: 72});
+  assert.deepEqual(rules.wrecks, {maxWrecks: 12, ttlSec: 36, ttlTicks: 1080, fadeSec: 3, fadeTicks: 90});
+  assert.deepEqual(rules.crush, {minSpeedMps: 12, maxHeightDeltaM: 1.5, cooldownSec: 0.5,
+    cooldownTicks: 15, killHpMultiplier: 1, selfDamageHp: 0, eligibleSlugs: ['US_M1A2']});
+  assert.equal(rules.hitFlashSec, 0.36);
+  assert.equal(rules.hitFlashTicks, 11);
+  assert.equal(rules.hitFlashDecayPerSec, 1 / 0.36);
+  const blast = deriveWeaponStatsFromSourceRef({id: 'm256_he'}, {}, scales);
+  assert.deepEqual([blast.splashInnerM, blast.splashOuterM], [9, 27]);
+  const zero = deriveHordeCombatRules(FIXED_DT, 100, 60, {zombieMeleeDpsScale: 0, combatTimeScale: 0,
+    remainsCapacityScale: 0, trackedCrushSpeedScale: 0, closeCombatRangeScale: 0});
+  assert.deepEqual(zero.melee, {dps: 0, cooldownSec: 0, cooldownTicks: 1, reachM: 0, maxHeightDeltaM: 0});
+  assert.deepEqual(zero.corpses, {maxCorpses: 0, ttlSec: 0, ttlTicks: 1, fadeSec: 0, fadeTicks: 1});
+  assert.equal(zero.wrecks.maxWrecks, 0);
+  assert.equal(zero.crush.minSpeedMps, 0);
+  assert.equal(zero.crush.maxHeightDeltaM, 0);
+  assert.equal(zero.crush.cooldownTicks, 1);
+  assert.equal(zero.hitFlashSec, 0);
+  assert.equal(zero.hitFlashTicks, 1);
+  assert.equal(zero.hitFlashDecayPerSec, 1 / FIXED_DT);
+  const empty = deriveHordeCombatRules(FIXED_DT, 0, 0);
+  assert.equal(empty.corpses.maxCorpses, 0);
+  assert.equal(empty.wrecks.maxWrecks, 0);
+});
+
+test('载具血量依原值、精校、原型回退，空军保留正血量并排除履带碾压', () => {
+  const tank = {slug: 'US_M1A2', role: 'ground', archetype: 'recon'};
+  assert.deepEqual(deriveVehicleCombatStats({hp: 12.345}, tank, {hpScale: 2}), {
+    maxHp: 24.69, smokeHp: 13.58, fireHp: 6.173, usesFuelConstraint: false, canTrackedCrush: true,
+  });
+  assert.equal(deriveVehicleCombatStats({hp: 0}, tank).maxHp, 20, '型号优先于原型');
+  assert.equal(deriveVehicleCombatStats({hp: NaN}, {archetype: 'recon'}).maxHp, 10);
+  assert.equal(deriveVehicleCombatStats({}, {slug: 'US_M1151'}).canTrackedCrush, false);
+  assert.equal(deriveVehicleCombatStats({}, {...tank, role: 'helicopter'}).canTrackedCrush, false);
+  assert.equal(deriveVehicleCombatStats({}, {...tank, role: 'fixed_wing'}).canTrackedCrush, false);
+  assert.deepEqual(deriveVehicleCombatStats({}, {slug: 'US_A10'}), {
+    maxHp: 30, smokeHp: 16.5, fireHp: 7.5, usesFuelConstraint: true, canTrackedCrush: false,
+  });
+  for (const meta of [{role: 'fixed_wing'}, {role: 'uav'}, {archetype: 'fixed_wing_uav'}, {iconKind: 'fighter'}]) {
+    const vehicle = deriveVehicleCombatStats({hp: -10}, meta, {hpScale: 0});
+    assert.ok(vehicle.usesFuelConstraint && vehicle.maxHp > 0 && !vehicle.canTrackedCrush);
+  }
+});
+
+test('A-10C 与地面武器溅射统一，弹速及显式零值保持，GAU-8 脉冲拆分守恒', () => {
+  const expectedWeapons = [
+    ['gau8_30mm', 2.25, 2.2, 5.5], ['hydra70_rocket', 7.5, 3, 8.5],
+    ['agm65_maverick', 22, 6, 18], ['gbu31_jdam', 56, 12, 32],
+    ['m256_he', 12, 3, 9], ['ifv_ac', 2.2, 2, 5], ['heli_chain', 2.4, 2.5, 6], ['m240', 1.5, 0, 0],
+  ];
+  const fields = w => [w.damage, w.splashInnerM, w.splashOuterM];
+  for (const [weaponId, ...expected] of expectedWeapons) {
+    const derived = deriveWeaponStatsFromSourceRef({id: 'unknown'}, {weaponId});
+    assert.deepEqual(fields(derived), expected);
+    assert.equal(derived.edgeMultiplier, weaponId === 'm240' ? 0 : 0.25);
+    assert.equal(derived.canBlastThroughWalls, weaponId !== 'm240');
+  }
+  const expectedA10 = expectedWeapons.slice(0, 4).map(([, ...values]) => values);
+  assert.deepEqual(createA10WeaponsSpec().filter(weapon => weapon.canTargetGround).map(fields), expectedA10);
+  assert.deepEqual(deriveVehicleDetailSpec({slug: 'US_A10', role: 'fixed_wing'}, {mode: 'armory'}).weapons.map(fields), expectedA10);
+  const weapon = deriveWeaponStatsFromSourceRef({
+    id: 'gau8_30mm', damage: 0, groundRangeM: 0, projectileSpeedMps: 0, splashInnerM: 0, edgeMultiplier: 0,
+  }, {weaponId: 'gbu31_jdam', minRangeM: 0, projectileSpeedMps: 150, splashOuterM: 0, canBlastThroughWalls: false},
+  {damageScale: 2, splashRadiusScale: 3, projectileSpeedScale: 4, weaponRangeScale: 2});
+  for (const key of ['damage', 'minRangeM', 'maxRangeM', 'projectileSpeedMps', 'splashInnerM', 'splashOuterM', 'edgeMultiplier']) {
+    assert.equal(weapon[key], 0);
+  }
+  assert.equal(weapon.canBlastThroughWalls, false);
+  const scaled = deriveWeaponStatsFromSourceRef({id: 'gau8_30mm', groundRangeM: 800, minRangeM: 100},
+    {weaponId: 'gbu31_jdam', projectileSpeedMps: 125}, {damageScale: 2, weaponRangeScale: 2, projectileSpeedScale: 3});
+  assert.deepEqual(fields(scaled), [4.5, 2.2, 5.5]);
+  assert.deepEqual([scaled.maxRangeM, scaled.minRangeM, scaled.projectileSpeedMps], [1600, 200, 375]);
+  assert.equal(deriveWeaponStatsFromSourceRef({id: 'unknown'}, {projectileSpeedMps: 0}).projectileSpeedMps, 0);
+  assert.deepEqual(fields(deriveWeaponStatsFromSourceRef({id: 'unknown'})), [0, 0, 0]);
+  const clamped = deriveWeaponStatsFromSourceRef({}, {splashInnerM: 3, splashOuterM: -1, edgeMultiplier: 8});
+  assert.deepEqual([clamped.splashInnerM, clamped.splashOuterM, clamped.edgeMultiplier], [3, 3, 1]);
+  assert.deepEqual(fields(deriveWeaponStatsFromSourceRef({id: 'gau8_30mm'}, {}, {damageScale: 0, splashRadiusScale: 0})), [0, 0, 0]);
+  assert.equal(deriveGau8BurstPulseDamage(2.25, 0), 2.25);
+  assert.equal(deriveGau8BurstPulseDamage(2.25, 10, {damageScale: 0}), 0);
+  const damage = deriveGau8BurstPulseDamage(2.25, 15, {damageScale: 2});
+  assert.equal(damage, 33.75);
+  const impacts = new Float64Array(13).fill(-1);
+  for (const count of [1, 2, 7, 11]) {
+    assert.strictEqual(splitDamageAcrossImpacts(damage, count, impacts), impacts);
+    assert.equal(sum(impacts.subarray(0, count)), damage);
+    assert.equal(impacts[count], -1);
+  }
+});
+
+test('步前击杀剔除跨桶邻居的缓存排斥，并跳过死亡槽的近战接触', () => {
+  const survivor = {x: -8, z: -0.1};
+  const subject = makeFixture([survivor, {x: -7.6, z: 0.12}]);
+  const control = makeFixture([survivor]);
+  const target = [{combatUnitId: 810, x: -4, y: 0, z: -0.1}];
+  for (const {engine} of [subject, control]) {
+    engine.submitTargets(target);
+    steps(engine, 4);
+  }
+  assert.notEqual(subject.state.z[0], control.state.z[0], '第 4 步已形成邻居避让');
+  for (const {state} of [subject, control]) {
+    state.x[0] = -8;
+    state.z[0] = -0.1;
+  }
+  subject.state.x[1] = -7.6;
+  subject.state.z[1] = 0.12;
+  assert.ok(Math.hypot(subject.state.x[1] + 6.25, subject.state.z[1] + 0.1) < 1.25 + HORDE_ROLE_TABLE[0].radiusM);
+  target[0].x = -6.25;
+  let contacts = -1;
+  subject.engine.setCombatHooks({
+    beforeStep(ctx) {
+      assert.equal(ctx.tick, 5);
+      assert.equal(ctx.meleeCount, 0);
+      ctx.state.hp[1] = 0;
+      subject.engine.submitTargets(target);
+    },
+    afterStep(ctx) { contacts = ctx.meleeCount; },
+  });
+  control.engine.submitTargets(target);
+  control.engine.stepFixed();
+  subject.engine.stepFixed();
+  assert.equal(contacts, 0);
+  assert.equal(subject.state.state[1], DEAD);
+  assert.deepEqual([subject.state.x[0], subject.state.z[0]], [control.state.x[0], control.state.z[0]]);
+  assert.equal(subject.state.aliveCount, 1);
+  assert.equal(subject.state.dyingCount, 1);
+});
+
+test('旋转 8m 车体最近点支持同一步更新，接触 ID 稳定且每只尸群个体只登记一次', () => {
+  const {engine, state} = makeFixture([{x: -9, z: 0}]);
+  const target = {id: '旧显示标识', combatUnitId: 2147483647, x: -4, y: 0, z: 0,
+    halfWidthM: 1, halfLengthM: 4, yaw: 0, role: 'ground'};
+  const frame = [target];
+  const contacts = [];
+  let stepCtx, slots, ids;
+  engine.setCombatHooks({
+    beforeStep(ctx) {
+      assert.equal(ctx.meleeCount, 0);
+      assert.equal(ctx.fixedDt, FIXED_DT);
+      assert.equal(ctx.simTimeSec, ctx.tick * FIXED_DT);
+      if (ctx.tick === 2) {
+        target.id = '已变更显示标识';
+        target.yaw = Math.PI / 2;
+        engine.submitTargets(frame);
+      }
+    },
+    afterStep(ctx) {
+      stepCtx ??= ctx;
+      slots ??= ctx.meleeSlots;
+      ids ??= ctx.meleeUnitIds;
+      assert.strictEqual(ctx, stepCtx);
+      assert.strictEqual(ctx.meleeSlots, slots);
+      assert.strictEqual(ctx.meleeUnitIds, ids);
+      assert.ok(slots instanceof Int32Array && ids instanceof Int32Array && slots.length === state.capacity);
+      contacts.push([...ctx.meleeUnitIds.subarray(0, ctx.meleeCount)]);
+      if (ctx.meleeCount) assert.equal(slots[0], 0);
+    },
+  });
+  engine.submitTargets(frame);
+  engine.stepFixed();
+  assert.equal(state.state[0], CHASE);
+  assert.equal(state.targetId[0], target.combatUnitId);
+  assert.ok(state.nextSenseTick[0] > 2);
+  steps(engine, 2);
+  assert.deepEqual(contacts, [[], [target.combatUnitId], [target.combatUnitId]]);
+  assert.equal(state.clipCode[0], HORDE_CLIPS.ATTACK);
+  near(state.targetX[0], -8);
+  near(state.targetZ[0], 0);
+});
+
+test('车体近战拒绝隔墙、超高、空军、撤离或死亡目标，并遵守显式零距离和零高差', () => {
+  const target = {id: 51, x: -4, y: 0, z: 0, halfWidthM: 1, halfLengthM: 4, yaw: Math.PI / 2};
+  for (const [description, exclusions, environment, hooks] of [
+    ['隔墙', {}, {getObbsInBounds: () => [box('薄墙', -8.55, 0, 0.06, 3)]}],
+    ['高差超限', {y: 1.21}],
+    ['燃油制', {usesFuelConstraint: true}],
+    ['角色是固定翼', {role: 'fixed_wing', kind: 'ground'}],
+    ['类别是旋翼', {role: 'ground', kind: 'helicopter'}],
+    ['撤离', {status: 'evacuating'}],
+    ['死亡', {alive: false}],
+    ['零触及距离', {}, undefined, {meleeReachM: 0}],
+    ['零容许高差', {y: 0.05}, undefined, {meleeMaxHeightDeltaM: 0}],
+  ]) {
+    const {engine} = makeFixture([{x: -9, z: 0}], environment);
+    let measured = false;
+    engine.setCombatHooks({...hooks, afterStep(ctx) {
+      measured = true;
+      assert.equal(ctx.meleeCount, 0, description);
+    }});
+    engine.submitTargets([{...target, ...exclusions}]);
+    engine.stepFixed();
+    assert.ok(measured, description);
+  }
+  const {engine, state} = makeFixture([{x: -9, z: 0}]);
+  const frame = {count: 1, id: [51], combatUnitId: [52], x: [-4], y: [0], z: [0],
+    halfWidthM: [1], halfLengthM: [4], yaw: [Math.PI / 2], alive: [1]};
+  const counts = [];
+  engine.setCombatHooks({afterStep(ctx) { counts.push(ctx.meleeCount); }});
+  engine.submitTargets(frame);
+  engine.stepFixed();
+  assert.equal(state.targetId[0], 52);
+  frame.alive[0] = 0;
+  engine.submitTargets(frame);
+  engine.stepFixed();
+  assert.equal(state.state[0], SEARCH);
+  assert.deepEqual(counts, [1, 0]);
+});
+
+test('正数尸体期限与外部管理均保留尸体，直接写零血量仍在第 349 步回收', () => {
+  const ttl = deriveHordeCombatRules().corpses.ttlTicks;
+  const {engine, state} = makeFixture([{x: -9, z: 0}, {x: 10, z: 0}]);
+  state.hp[0] = state.hp[1] = 0;
+  state.stateUntilTick[1] = 2;
+  engine.stepFixed();
+  steps(engine, ttl - 1);
+  assert.equal(state.dyingCount, 2);
+  engine.stepFixed();
+  assert.equal(state.flags[0] & (DYING | ACTIVE), 0);
+  assert.equal(state.flags[1] & (DYING | ACTIVE), DYING | ACTIVE);
+  assert.equal(state.stateUntilTick[1], 2);
+  assert.equal(state.dyingCount, 1);
+  assert.deepEqual(state.zoneDeadCounts, state.zoneInitialCounts);
+
+  const external = makeFixture([{x: 5, z: 0}]);
+  let countAfterClear = -1;
+  external.engine.setCombatHooks({
+    externalRemainsManaged: true,
+    beforeStep({state, tick}) {
+      if (tick !== 1) return;
+      state.hp[0] = 0;
+      state.zoneDeadCounts[state.zoneId[0]]++;
+    },
+    afterStep({state, tick}) {
+      if (tick !== ttl + 3) return;
+      countAfterClear = state.dyingCount;
+      state.flags[0] &= ~(DYING | ACTIVE);
+    },
+  });
+  steps(external.engine, ttl + 2);
+  assert.equal(external.state.stateUntilTick[0], 0);
+  assert.equal(external.state.dyingCount, 1);
+  external.engine.stepFixed();
+  assert.equal(countAfterClear, 1);
+  assert.equal(external.state.dyingCount, 0);
+  assert.deepEqual(external.state.zoneDeadCounts, external.state.zoneInitialCounts);
+});
+
+test('四次单步与批步等价，步后死亡立即同步区计数与簇，重置和销毁通知正确', () => {
+  function run(batched) {
+    const points = [{x: -8, z: 0}, {x: 5, z: 0}, {x: 70, z: 0}];
+    const {engine, state, clusters} = makeFixture(points);
+    const targets = points.map(({x, z}, i) => ({id: 100 + i, combatUnitId: 300 + i, x: x + 1, z}));
+    let resets = 0;
+    const timeline = [];
+    engine.setCombatHooks({
+      externalRemainsManaged: true,
+      beforeStep(ctx) {
+        engine.submitTargets(targets);
+        assert.equal(sum(clusters.aliveCount.subarray(0, clusters.clusterCount)), state.aliveCount);
+        timeline.push(['前', ctx.tick, ctx.state.aliveCount]);
+      },
+      afterStep(ctx) {
+        timeline.push(['后', ctx.tick, ...ctx.meleeSlots.subarray(0, ctx.meleeCount)]);
+        if (ctx.tick === 2 || ctx.tick === 3) {
+          const slot = ctx.tick - 2;
+          state.hp[slot] = 0;
+          state.zoneDeadCounts[state.zoneId[slot]]++;
+        }
+      },
+      onReset(ctx) {
+        resets++;
+        assert.strictEqual(ctx.state, state);
+        assert.equal(ctx.tick, 0);
+        assert.equal(state.hp[0], 1.5);
+        assert.equal(state.maxHp[0], 1.5);
+        assert.equal(sum(state.zoneAliveCounts), state.count);
+      },
+    });
+    if (batched) assert.equal(engine.step(4 * FIXED_DT).stepsRun, 4);
+    else steps(engine, 4);
+    assert.equal(state.aliveCount, 1);
+    assert.equal(state.dyingCount, 2);
+    assert.equal(state.aliveCount, sum(state.zoneAliveCounts));
+    assert.equal(sum(clusters.aliveCount.subarray(0, clusters.clusterCount)), state.aliveCount);
+    state.zoneInitialCounts.forEach((initial, zone) => {
+      assert.equal(initial, state.zoneAliveCounts[zone] + state.zoneDeadCounts[zone]);
+    });
+    assert.deepEqual(timeline.filter(([phase]) => phase === '前').map(event => event[2]), [3, 3, 2, 1]);
+    const output = {timeline, state: readHordeSnapshot(state, createHordeSnapshotBuffer()), clusters: structuredClone(clusters)};
+    engine.spawnPreset({count: 1, seed: 100});
+    engine.reset({count: 2, seed: 101});
+    engine.setCombatHooks(null);
+    engine.reset({count: 1});
+    assert.equal(resets, 2);
+    engine.dispose();
+    engine.setCombatHooks({onReset() { assert.fail('已销毁的引擎注册了钩子'); }});
+    assert.equal(engine.reset({count: 0}), undefined);
+    assert.equal(engine.submitTargets(targets), undefined);
+    return output;
+  }
+  assert.deepEqual(run(true), run(false));
 });

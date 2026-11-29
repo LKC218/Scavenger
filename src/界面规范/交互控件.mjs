@@ -313,12 +313,14 @@ export function createUiSizeController(stageEl, options = {}) {
    ========================================================================== */
 export const UI_PREF_STORAGE_KEY = 'scavenger.ui.prefs.v2';
 const VALID_DOF_MODES = new Set(['off', 'soft', 'standard']);
+const VALID_MINIMAP_THEME_MODES = new Set(['auto', 'military_glow', 'phosphor_radar']);
 const VALID_INPUT_PROMPT_MODES = new Set(['auto', 'kbm', 'ps5', 'xbox']);
 export const DEFAULT_UI_PREFS = Object.freeze({
   uiSize: 'lg',
   aspect: '16:9',
   bloomEnabled: true,
   dofMode: 'soft',
+  minimapThemeMode: 'auto',
   sfxEnabled: true,
   volume: 0.35,
   vehicleAudioEnabled: true,
@@ -338,6 +340,11 @@ function normalizeUiPrefs(raw = {}) {
     aspect: raw.aspect === '21:9' ? '21:9' : '16:9',
     bloomEnabled: typeof raw.bloomEnabled === 'boolean' ? raw.bloomEnabled : DEFAULT_UI_PREFS.bloomEnabled,
     dofMode: VALID_DOF_MODES.has(raw.dofMode) ? raw.dofMode : DEFAULT_UI_PREFS.dofMode,
+    minimapThemeMode: raw.minimapThemeMode === 'amber_cic'
+      ? 'phosphor_radar'
+      : (VALID_MINIMAP_THEME_MODES.has(raw.minimapThemeMode)
+        ? raw.minimapThemeMode
+        : DEFAULT_UI_PREFS.minimapThemeMode),
     sfxEnabled: typeof raw.sfxEnabled === 'boolean' ? raw.sfxEnabled : DEFAULT_UI_PREFS.sfxEnabled,
     volume: clampUnit(raw.volume, DEFAULT_UI_PREFS.volume),
     vehicleAudioEnabled: typeof raw.vehicleAudioEnabled === 'boolean' ? raw.vehicleAudioEnabled : DEFAULT_UI_PREFS.vehicleAudioEnabled,
@@ -1867,4 +1874,237 @@ export function createFocusNavigator(options = {}) {
       active = false;
     },
   });
+}
+
+/* ==========================================================================
+   V2.2 主机手柄底部情景提示条（AoE IV 极简胶囊 · 方案 II 共享原语）
+   ========================================================================== */
+
+/**
+ * 纯规则：根据当前战场/交互状态解析主机手柄底部情景提示条数据模型。
+ * 语义确认/取消键（confirm/cancel）受 psConfirmSwap 控制；物理四键（face_*）永不翻转。
+ */
+export function resolveGamepadContextHints(ctx = {}) {
+  const mode = String(ctx.mode || 'play');
+  const style = ctx.style === 'xbox' ? 'xbox' : 'ps5';
+  const psConfirmSwap = Boolean(ctx.psConfirmSwap);
+  const r2LayerHeld = Boolean(ctx.r2LayerHeld);
+  const wheelOpen = Boolean(ctx.wheelOpen);
+  const sonarActive = Boolean(ctx.sonarActive);
+  const deployDrawerOpen = Boolean(ctx.deployDrawerOpen);
+  const unitDetailOpen = Boolean(ctx.unitDetailOpen);
+  const selectedCount = Math.max(0, Number(ctx.selectedCount) || 0);
+  const airInputMode = String(ctx.airInputMode || '');
+  const channel = String(ctx.channel || 'ground');
+  const pendingDrops = Math.max(0, Number(ctx.pendingDrops) || 0);
+
+  if (deployDrawerOpen) {
+    return {
+      modeTag: '部署抽屉',
+      tone: 'select',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['l1', 'r1'], label: '切换兵种' },
+        { keys: ['dpad_ud'], label: '选择载具' },
+        { keys: ['confirm'], label: '即时部署' },
+        { keys: ['face_west'], label: '地图落点' },
+        { keys: ['cancel'], label: '收起' },
+      ],
+    };
+  }
+
+  if (unitDetailOpen) {
+    return {
+      modeTag: '单位档案',
+      tone: channel === 'plane' || channel === 'heli' ? channel : 'select',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['dpad_ud'], label: '浏览武装' },
+        { keys: ['confirm'], label: '选用武器' },
+        { keys: ['cancel'], label: '收起详情' },
+      ],
+    };
+  }
+
+  if (wheelOpen) {
+    return {
+      modeTag: '战术轮盘',
+      tone: 'select',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['rs'], label: '甩选扇区' },
+        { keys: ['l1_r1'], label: '松开执行' },
+        { keys: ['cancel'], label: '取消' },
+      ],
+    };
+  }
+
+  if (sonarActive) {
+    return {
+      modeTag: '声呐刷选',
+      tone: 'select',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['confirm'], label: '按住扩圈 · 松开多选' },
+        { keys: ['l2'], label: '追加选区' },
+        { keys: ['cancel'], label: '取消' },
+      ],
+    };
+  }
+
+  if (mode === 'deploy') {
+    return {
+      modeTag: '地图落点',
+      tone: 'safe',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['ls'], label: '移动落点' },
+        { keys: ['confirm', 'r2'], label: '确认投放' },
+        { keys: ['l2'], label: '按住连投' },
+        { keys: ['cancel'], label: '返回抽屉' },
+      ],
+    };
+  }
+
+  if (mode === 'targeting') {
+    if (airInputMode === 'drag_line') {
+      return {
+        modeTag: '拖线扫射',
+        tone: 'plane',
+        style,
+        psConfirmSwap,
+        items: [
+          { keys: ['ls'], label: '定起点' },
+          { keys: ['r2'], label: '按住拉线 · 松手发射' },
+          { keys: ['l2'], label: '排队连打' },
+          { keys: ['cancel'], label: '退出瞄准' },
+        ],
+      };
+    }
+    if (airInputMode === 'multi_point') {
+      return {
+        modeTag: pendingDrops > 0 ? `多点投弹 (${pendingDrops})` : '多点投弹',
+        tone: 'plane',
+        style,
+        psConfirmSwap,
+        items: [
+          { keys: ['confirm', 'r2'], label: '标定弹着点' },
+          { keys: ['face_north'], label: '立即齐投' },
+          { keys: ['cancel'], label: '退出瞄准' },
+        ],
+      };
+    }
+    if (airInputMode === 'point_target') {
+      return {
+        modeTag: '精确打击',
+        tone: 'plane',
+        style,
+        psConfirmSwap,
+        items: [
+          { keys: ['ls'], label: '移动准星' },
+          { keys: ['r2'], label: '半压看射程 · 深压发射' },
+          { keys: ['l2'], label: '排队' },
+          { keys: ['cancel'], label: '退出瞄准' },
+        ],
+      };
+    }
+    return {
+      modeTag: '强制攻地',
+      tone: 'danger',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['ls'], label: '瞄准目标' },
+        { keys: ['confirm', 'r2'], label: '确认开火' },
+        { keys: ['cancel'], label: '退出瞄准' },
+      ],
+    };
+  }
+
+  if (r2LayerHeld) {
+    return {
+      modeTag: 'R2 武器层',
+      tone: 'select',
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['face_north', 'face_east', 'face_west', 'face_south'], label: '菱盘直出' },
+        { keys: ['l1', 'r1'], label: '辅助动作' },
+        { keys: ['dpad_lr'], label: '切换攻/机' },
+      ],
+    };
+  }
+
+  if (selectedCount > 0) {
+    const chTone = channel === 'plane' || channel === 'heli' || channel === 'ground' ? channel : 'select';
+    return {
+      modeTag: selectedCount > 1 ? `编队 ×${selectedCount}` : '单车指挥',
+      tone: chTone,
+      style,
+      psConfirmSwap,
+      items: [
+        { keys: ['l1', 'r1'], label: '切载具' },
+        { keys: ['l1_r1'], label: '轮盘' },
+        { keys: ['confirm'], label: '选/声呐' },
+        { keys: ['face_west'], label: '移/朝向' },
+        { keys: ['r2'], label: '武器菱盘' },
+        { keys: ['dpad_lr'], label: '编组' },
+      ],
+    };
+  }
+
+  return {
+    modeTag: '战场待命',
+    tone: 'neutral',
+    style,
+    psConfirmSwap,
+    items: [
+      { keys: ['ls'], label: '移动视野' },
+      { keys: ['confirm'], label: '点选/声呐' },
+      { keys: ['dpad_ud'], label: '三档视距' },
+      { keys: ['create'], label: '增援部署' },
+      { keys: ['dpad_lr'], label: '召回编组' },
+    ],
+  };
+}
+
+/**
+ * 渲染共享主机手柄底部极简情景提示条（.ui-gp-context-bar），带签名去重，零多余重排。
+ */
+function escapeCtxHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function renderGamepadContextBar(hostEl, ctx = {}) {
+  if (!hostEl) return null;
+  const model = resolveGamepadContextHints(ctx);
+  const sig = `${model.modeTag}|${model.tone}|${model.style}|${model.psConfirmSwap ? 1 : 0}|${model.items.map(it => `${it.keys.join('+')}:${it.label}`).join(';')}`;
+  if (hostEl.dataset.ctxSig === sig) return model;
+  hostEl.dataset.ctxSig = sig;
+  hostEl.dataset.tone = model.tone;
+
+  const parts = [
+    `<span class="ui-gp-ctx-mode" data-tone="${escapeCtxHtml(model.tone)}">${escapeCtxHtml(model.modeTag)}</span>`,
+  ];
+  for (const item of model.items) {
+    const glyphHtml = item.keys
+      .map(k => buildGamepadGlyphMarkup(k, {
+        style: model.style,
+        psConfirmSwap: model.psConfirmSwap,
+        size: 13,
+      }))
+      .join('<span class="ui-gp-ctx-sep">/</span>');
+    parts.push(`<span class="ui-gp-ctx-item"><span class="ui-gp-ctx-keys">${glyphHtml}</span><span class="ui-gp-ctx-lbl">${escapeCtxHtml(item.label)}</span></span>`);
+  }
+  hostEl.innerHTML = parts.join('');
+  return model;
 }

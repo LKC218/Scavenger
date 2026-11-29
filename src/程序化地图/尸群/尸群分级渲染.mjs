@@ -24,6 +24,12 @@ import {
   resolveRoleClipCode,
   validateHordeConfig,
 } from './尸群契约.mjs';
+import {
+  computeInstanceAnimProfile,
+  resolveClipCrossfadeSec,
+} from './尸群空间声学.mjs';
+
+export { computeInstanceAnimProfile, resolveClipCrossfadeSec };
 
 const ROLE_COUNT = HORDE_ROLE_IDS.length;
 const NEAR_BATCH_CAPACITY = 400;
@@ -35,6 +41,17 @@ const SCALE_MAX = 16.0;
 const ACTIVE_FLAG = HORDE_ENTITY_FLAGS.ACTIVE;
 const ALIVE_FLAG = HORDE_ENTITY_FLAGS.ALIVE;
 const IN_COVER_FLAG = HORDE_ENTITY_FLAGS.IN_COVER;
+const DYING_FLAG = HORDE_ENTITY_FLAGS.DYING;
+const CORPSE_SINK_WINDOW_SEC = 1.2;
+const CORPSE_DEFAULT_TTL_TICKS = 349;
+const CORPSE_TILT_RAD = (84 * Math.PI) / 180;
+const CORPSE_COS_TILT = Math.cos(CORPSE_TILT_RAD);
+const CORPSE_SIN_TILT = Math.sin(CORPSE_TILT_RAD);
+const CLIP_IDLE = HORDE_CLIPS.IDLE;
+const CLIP_MOVE = HORDE_CLIPS.MOVE;
+const CLIP_ATTACK = HORDE_CLIPS.ATTACK;
+const CLIP_DEATH = HORDE_CLIPS.DEATH;
+const CLIP_MOVE_FAST = HORDE_CLIPS.MOVE_FAST;
 
 // 预计算 14 款角色远替身线性 RGB，避免热路径分配 THREE.Color
 const ROLE_IMPOSTOR_RGB = new Float32Array(ROLE_COUNT * 3);
@@ -278,11 +295,13 @@ function makeNearRoleBatch(asset, capacity, envMap) {
   let style = null;
   try {
     const poseRows = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const prevPoseRows = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
     const hitFlash = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aPoseRows', poseRows);
+    geometry.setAttribute('aPrevPoseRows', prevPoseRows);
     geometry.setAttribute('aHitFlash', hitFlash);
 
-    style = createZombieMaterial(asset, envMap);
+    style = createZombieMaterial(asset, envMap, { clipBlend: true });
     const mesh = new THREE.InstancedMesh(geometry, style.material, capacity);
     mesh.name = `horde_${asset.role.id}:lod${asset.level}`;
     mesh.count = 0;
@@ -291,7 +310,7 @@ function makeNearRoleBatch(asset, capacity, envMap) {
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    return { mesh, style, poseRows, hitFlash, capacity };
+    return { mesh, style, poseRows, prevPoseRows, hitFlash, capacity };
   } catch (err) {
     try {
       style?.dispose?.();
@@ -396,9 +415,32 @@ export class HordeTieredRenderer {
     this._farTimeUniform = { value: 0 };
     this._farSilhouettePhase = new Float32Array(MAX_ZOMBIES);
     this._farSilhouettePhaseAttr = null;
+    this._farSilhouetteFreq = new Float32Array(MAX_ZOMBIES);
+    this._farSilhouetteFreq.fill(5.2);
+    this._farSilhouetteFreqAttr = null;
     this.farSilhouetteMesh = null;
     this._buildFarSilhouetteMesh();
     if (this.farSilhouetteMesh) this.farSilhouetteMesh.onAfterRender = this._boundOnHordeMeshAfterRender;
+
+    // SCAV-5：零分配实例错相与双剪辑平滑混合状态机缓冲（不修改 horde-v1 冻结 SoA 内存布局）
+    this._animSlotId = new Uint32Array(MAX_ZOMBIES);
+    this._animSlotId.fill(0xffffffff);
+    this._animCurClip = new Uint8Array(MAX_ZOMBIES);
+    this._animPrevClip = new Uint8Array(MAX_ZOMBIES);
+    this._animPrevSampleSec = new Float32Array(MAX_ZOMBIES);
+    this._animLastSampleSec = new Float32Array(MAX_ZOMBIES);
+    this._animBlendStartSec = new Float32Array(MAX_ZOMBIES);
+    this._animBlendDurSec = new Float32Array(MAX_ZOMBIES);
+    this._animLastSeenTick = new Int32Array(MAX_ZOMBIES);
+    this._animLastSeenTick.fill(-9999);
+    this._animSpeedScale = new Float32Array(MAX_ZOMBIES);
+    this._animSpeedScale.fill(1.0);
+    this._animAttackDelay = new Float32Array(MAX_ZOMBIES);
+    this._animDeathDelay = new Float32Array(MAX_ZOMBIES);
+    this._animFarFreqScale = new Float32Array(MAX_ZOMBIES);
+    this._animFarFreqScale.fill(1.0);
+    this._animProfileScratch = { speedScale: 1, attackDelaySec: 0, deathDelaySec: 0, farFreqScale: 1, phaseJitter: 0 };
+    this._animCrossfadeTransitions = 0;
 
     this._clusterDensityArr = new Float32Array(MAX_CLUSTERS);
     this._clusterDensityAttr = null;
@@ -516,6 +558,9 @@ export class HordeTieredRenderer {
       frustumCulledCount: 0,
       nonFiniteSkippedCount: 0,
       fogBoundaryLeakCount: 0,
+      activeAnimBlendCount: 0,
+      animCrossfadeTransitions: 0,
+      animBlendShaderVersion: 'v2',
       lastSyncMs: 0,
       syncCount: 0,
     };
@@ -527,6 +572,10 @@ export class HordeTieredRenderer {
     phaseAttr.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aFarPhase', phaseAttr);
     this._farSilhouettePhaseAttr = phaseAttr;
+    const freqAttr = new THREE.InstancedBufferAttribute(this._farSilhouetteFreq, 1);
+    freqAttr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aFarFreq', freqAttr);
+    this._farSilhouetteFreqAttr = freqAttr;
 
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -537,18 +586,19 @@ export class HordeTieredRenderer {
       flatShading: true,
     });
     const timeUniform = this._farTimeUniform;
-    mat.customProgramCacheKey = () => 'scv-horde-far-silhouette-v3';
+    mat.customProgramCacheKey = () => 'scv-horde-far-silhouette-v5';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uHordeTime = timeUniform;
       shader.vertexShader = `
         uniform float uHordeTime;
         attribute float aSwayWeight;
         attribute float aFarPhase;
+        attribute float aFarFreq;
       ` + shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-          float hordeGait = uHordeTime * 5.2 + aFarPhase;
-          float sway = aSwayWeight;
+          float hordeGait = uHordeTime * aFarFreq + aFarPhase;
+          float sway = aSwayWeight * step(-0.5, aFarPhase);
           transformed.x += sin(hordeGait) * 0.18 * sway;
           transformed.z += cos(hordeGait * 2.0) * 0.08 * sway;
           transformed.y += abs(sin(hordeGait)) * 0.032 * sway;
@@ -808,6 +858,10 @@ export class HordeTieredRenderer {
     this._lodScratch = createLodScratch(this.config.capacity);
     this._footprintActive = false;
     this._lastSyncedFogGridVersion = -1;
+    this._animSlotId.fill(0xffffffff);
+    this._animBlendDurSec.fill(0);
+    this._animLastSeenTick.fill(-9999);
+    this._animCrossfadeTransitions = 0;
   }
 
   _hideAllMeshes() {
@@ -1311,8 +1365,13 @@ export class HordeTieredRenderer {
     const sScale = state.scale;
     const sRole = state.roleIdx;
     const sFlags = state.flags;
+    const sId = state.id;
     const sClip = state.clipCode;
     const sClipSince = state.clipSinceTick;
+    const sStateSince = state.stateSinceTick;
+    const sStateUntil = state.stateUntilTick;
+    const sBehavior = state.state;
+    const currentTick = state.tick | 0;
     const sPhase = state.phase;
     const sHit = state.hitFlash;
     const sClusterId = state.clusterId;
@@ -1442,6 +1501,22 @@ export class HordeTieredRenderer {
     const farMatArr = farMesh.instanceMatrix.array;
     const farColArr = farMesh.instanceColor.array;
     const farPhaseArr = this._farSilhouettePhase;
+    const farFreqArr = this._farSilhouetteFreq;
+
+    const animSlotId = this._animSlotId;
+    const animCurClip = this._animCurClip;
+    const animPrevClip = this._animPrevClip;
+    const animPrevSampleSec = this._animPrevSampleSec;
+    const animLastSampleSec = this._animLastSampleSec;
+    const animBlendStartSec = this._animBlendStartSec;
+    const animBlendDurSec = this._animBlendDurSec;
+    const animLastSeenTick = this._animLastSeenTick;
+    const animSpeedScale = this._animSpeedScale;
+    const animAttackDelay = this._animAttackDelay;
+    const animDeathDelay = this._animDeathDelay;
+    const animFarFreqScale = this._animFarFreqScale;
+    const animProfileScratch = this._animProfileScratch;
+    let activeAnimBlendCount = 0;
 
     // 重置完整 ID 底纹聚合桶（零分配）
     this._fpUsedBuckets = 0;
@@ -1465,7 +1540,11 @@ export class HordeTieredRenderer {
       const tier = tiers[i];
       if (tier === CULLED) continue;
 
+      const fl = sFlags[i];
+      const isAlive = (fl & ALIVE_FLAG) !== 0;
+      const isDyingCorpse = !isAlive && (fl & DYING_FLAG) !== 0;
       const roleIdx = sRole[i];
+      const roleSpec = HORDE_ROLE_TABLE[roleIdx];
       const px = drawX[i];
       const py = drawY[i];
       const pz = drawZ[i];
@@ -1479,6 +1558,54 @@ export class HordeTieredRenderer {
         : 1.0;
       const phase = Number.isFinite(sPhase[i]) ? sPhase[i] : 0;
       const hitVal = Number.isFinite(sHit[i]) ? clamp(sHit[i], 0, 1) : 0;
+      const entityId = sId[i] >>> 0;
+      const resolvedCode = resolveRoleClipCode(roleIdx, sClip[i]);
+
+      // 零分配维护槽位确定性错相档案与跨剪辑平滑混合状态
+      const seenGap = currentTick - animLastSeenTick[i];
+      if (animSlotId[i] !== entityId) {
+        computeInstanceAnimProfile(entityId, roleIdx, animProfileScratch);
+        animSlotId[i] = entityId;
+        animSpeedScale[i] = animProfileScratch.speedScale;
+        animAttackDelay[i] = animProfileScratch.attackDelaySec;
+        animDeathDelay[i] = animProfileScratch.deathDelaySec;
+        animFarFreqScale[i] = animProfileScratch.farFreqScale;
+        animCurClip[i] = resolvedCode;
+        animPrevClip[i] = resolvedCode;
+        animBlendDurSec[i] = 0;
+        animLastSampleSec[i] = 0;
+      } else if (seenGap > 10 || seenGap < 0) {
+        animCurClip[i] = resolvedCode;
+        animPrevClip[i] = resolvedCode;
+        animBlendDurSec[i] = 0;
+      } else if (animCurClip[i] !== resolvedCode) {
+        const prevCode = animCurClip[i];
+        const blendDur = resolveClipCrossfadeSec(prevCode, resolvedCode);
+        animCurClip[i] = resolvedCode;
+        if (blendDur > 0) {
+          animPrevClip[i] = prevCode;
+          animPrevSampleSec[i] = animLastSampleSec[i];
+          animBlendStartSec[i] = simTimeSec;
+          animBlendDurSec[i] = blendDur;
+          this._animCrossfadeTransitions++;
+        } else {
+          animPrevClip[i] = resolvedCode;
+          animBlendDurSec[i] = 0;
+        }
+      }
+      animLastSeenTick[i] = currentTick;
+
+      let sinkEase = 0;
+      if (isDyingCorpse) {
+        const sinceTick = sStateSince[i];
+        const rawUntil = sStateUntil[i];
+        const untilTick = rawUntil > sinceTick ? rawUntil : (sinceTick + CORPSE_DEFAULT_TTL_TICKS);
+        const remSec = (untilTick - currentTick) * FIXED_DT;
+        if (remSec < CORPSE_SINK_WINDOW_SEC) {
+          const sinkU = clamp(1 - remSec / CORPSE_SINK_WINDOW_SEC, 0, 1);
+          sinkEase = sinkU * sinkU * (3 - 2 * sinkU);
+        }
+      }
 
       let drewNear = false;
       if (tier === NEAR_LOD1 || tier === NEAR_LOD2) {
@@ -1489,13 +1616,15 @@ export class HordeTieredRenderer {
           const dst = roleWriteCounts[roleIdx]++;
           const matArr = batch.mesh.instanceMatrix.array;
           const mOff = dst * 16;
+          const nearScaleY = isDyingCorpse ? indScale * (1 - sinkEase * 0.45) : indScale;
+          const nearPosY = isDyingCorpse ? (py - sinkEase * (roleSpec.heightM * 0.42)) : py;
           // 近个体 GLB 已烘焙 restScale，严禁二次乘 restScale，仅乘个体 scale[i]
           matArr[mOff] = cy * indScale;
           matArr[mOff + 1] = 0;
           matArr[mOff + 2] = -syaw * indScale;
           matArr[mOff + 3] = 0;
           matArr[mOff + 4] = 0;
-          matArr[mOff + 5] = indScale;
+          matArr[mOff + 5] = nearScaleY;
           matArr[mOff + 6] = 0;
           matArr[mOff + 7] = 0;
           matArr[mOff + 8] = syaw * indScale;
@@ -1503,16 +1632,71 @@ export class HordeTieredRenderer {
           matArr[mOff + 10] = cy * indScale;
           matArr[mOff + 11] = 0;
           matArr[mOff + 12] = px;
-          matArr[mOff + 13] = py;
+          matArr[mOff + 13] = nearPosY;
           matArr[mOff + 14] = pz;
           matArr[mOff + 15] = 1;
 
-          const resolvedCode = resolveRoleClipCode(roleIdx, sClip[i]);
           const clip = slot.clips[resolvedCode] || slot.clips[0];
-          let clipElapsed = simTimeSec - sClipSince[i] * FIXED_DT;
-          if (!Number.isFinite(clipElapsed) || clipElapsed < 0) clipElapsed = 0;
-          const sampleTime = clip.loop ? (clipElapsed + phase * clip.duration) : clipElapsed;
+          const speedScale = animSpeedScale[i];
+          let rawElapsed = simTimeSec - sClipSince[i] * FIXED_DT;
+          if (!Number.isFinite(rawElapsed) || rawElapsed < 0) rawElapsed = 0;
+
+          let sampleTime = 0;
+          let staggerHold = false;
+          if (resolvedCode === CLIP_DEATH) {
+            const dDelay = animDeathDelay[i];
+            if (rawElapsed < dDelay) {
+              sampleTime = 0;
+              staggerHold = true;
+            } else {
+              sampleTime = (rawElapsed - dDelay) * speedScale;
+            }
+          } else if (resolvedCode === CLIP_ATTACK) {
+            const aDelay = animAttackDelay[i];
+            if (rawElapsed < aDelay) {
+              sampleTime = 0;
+              staggerHold = true;
+            } else {
+              const atkElapsed = (rawElapsed - aDelay) * speedScale;
+              sampleTime = clip.loop ? (atkElapsed + phase * 0.25 * clip.duration) : atkElapsed;
+            }
+          } else if (clip.loop) {
+            sampleTime = simTimeSec * speedScale + phase * clip.duration;
+          } else {
+            sampleTime = rawElapsed * speedScale;
+          }
+
           writeClipSample(clip, sampleTime, batch.poseRows.array, dst * 3);
+          animLastSampleSec[i] = sampleTime;
+
+          const pOff = dst * 4;
+          const prevArr = batch.prevPoseRows.array;
+          const bDur = animBlendDurSec[i];
+          let blendW = 0;
+          if (bDur > 0) {
+            const bElapsed = simTimeSec - animBlendStartSec[i];
+            if (staggerHold) {
+              blendW = 0.92;
+            } else if (bElapsed < bDur) {
+              const u = clamp(bElapsed / bDur, 0, 1);
+              const smooth = u * u * (3 - 2 * u);
+              blendW = 1 - smooth;
+            } else {
+              animBlendDurSec[i] = 0;
+              blendW = 0;
+            }
+          }
+          if (blendW > 0.001) {
+            const prevClip = slot.clips[animPrevClip[i]] || clip;
+            writeClipSample(prevClip, animPrevSampleSec[i], prevArr, pOff);
+            prevArr[pOff + 3] = blendW;
+            activeAnimBlendCount++;
+          } else {
+            prevArr[pOff] = 0;
+            prevArr[pOff + 1] = 0;
+            prevArr[pOff + 2] = 0;
+            prevArr[pOff + 3] = 0;
+          }
           batch.hitFlash.array[dst] = hitVal;
 
           if (useDetail) actualNearLod1++;
@@ -1524,59 +1708,103 @@ export class HordeTieredRenderer {
       if (!drewNear) {
         // 远替身剪影：严格按归一化单位几何体 × baseRadiusM/baseHeightM × restScale × scale[i]（无额外 1.75x 畸变倍率）
         if (actualFarImpostor < MAX_ZOMBIES) {
-          const roleSpec = HORDE_ROLE_TABLE[roleIdx];
           const mul = roleSpec.restScale * indScale;
           let rScale = Math.fround(roleSpec.baseRadiusM * mul);
           let hScale = Math.fround(roleSpec.baseHeightM * mul);
           if (!Number.isFinite(rScale) || rScale <= 0) rScale = roleSpec.radiusM;
           if (!Number.isFinite(hScale) || hScale <= 0) hScale = roleSpec.heightM;
           const mOff = actualFarImpostor * 16;
-
-          farMatArr[mOff] = cy * rScale;
-          farMatArr[mOff + 1] = 0;
-          farMatArr[mOff + 2] = -syaw * rScale;
-          farMatArr[mOff + 3] = 0;
-          farMatArr[mOff + 4] = 0;
-          farMatArr[mOff + 5] = hScale;
-          farMatArr[mOff + 6] = 0;
-          farMatArr[mOff + 7] = 0;
-          farMatArr[mOff + 8] = syaw * rScale;
-          farMatArr[mOff + 9] = 0;
-          farMatArr[mOff + 10] = cy * rScale;
-          farMatArr[mOff + 11] = 0;
-          farMatArr[mOff + 12] = px;
-          farMatArr[mOff + 13] = py;
-          farMatArr[mOff + 14] = pz;
-          farMatArr[mOff + 15] = 1;
-
           const cOff = actualFarImpostor * 3;
           const rOff = roleIdx * 3;
-          farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff];
-          farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1];
-          farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2];
-          farPhaseArr[actualFarImpostor] = phase * 6.2831853 + (i & 31) * 0.19;
+
+          if (isDyingCorpse) {
+            // 倒地尸体贴平矩阵：将局部 +Y 身高轴倾倒 84° 贴地沿 yaw 展开 hScale * 0.88，竖直厚度压至 rScale * 0.44
+            const lenScale = hScale * 0.88;
+            const yCompress = 1 - sinkEase * 0.45;
+            const thickScale = rScale * 0.44 * yCompress;
+            const corpsePosY = py + 0.05 - sinkEase * (roleSpec.heightM * 0.42);
+            farMatArr[mOff] = cy * rScale;
+            farMatArr[mOff + 1] = 0;
+            farMatArr[mOff + 2] = -syaw * rScale;
+            farMatArr[mOff + 3] = 0;
+            farMatArr[mOff + 4] = syaw * CORPSE_SIN_TILT * lenScale;
+            farMatArr[mOff + 5] = CORPSE_COS_TILT * lenScale * yCompress;
+            farMatArr[mOff + 6] = cy * CORPSE_SIN_TILT * lenScale;
+            farMatArr[mOff + 7] = 0;
+            farMatArr[mOff + 8] = syaw * CORPSE_COS_TILT * thickScale;
+            farMatArr[mOff + 9] = -CORPSE_SIN_TILT * thickScale;
+            farMatArr[mOff + 10] = cy * CORPSE_COS_TILT * thickScale;
+            farMatArr[mOff + 11] = 0;
+            farMatArr[mOff + 12] = px;
+            farMatArr[mOff + 13] = corpsePosY;
+            farMatArr[mOff + 14] = pz;
+            farMatArr[mOff + 15] = 1;
+
+            farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff] * 0.62;
+            farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1] * 0.62;
+            farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2] * 0.62;
+            farPhaseArr[actualFarImpostor] = -1.0;
+            farFreqArr[actualFarImpostor] = 0.0;
+          } else {
+            farMatArr[mOff] = cy * rScale;
+            farMatArr[mOff + 1] = 0;
+            farMatArr[mOff + 2] = -syaw * rScale;
+            farMatArr[mOff + 3] = 0;
+            farMatArr[mOff + 4] = 0;
+            farMatArr[mOff + 5] = hScale;
+            farMatArr[mOff + 6] = 0;
+            farMatArr[mOff + 7] = 0;
+            farMatArr[mOff + 8] = syaw * rScale;
+            farMatArr[mOff + 9] = 0;
+            farMatArr[mOff + 10] = cy * rScale;
+            farMatArr[mOff + 11] = 0;
+            farMatArr[mOff + 12] = px;
+            farMatArr[mOff + 13] = py;
+            farMatArr[mOff + 14] = pz;
+            farMatArr[mOff + 15] = 1;
+
+            if (hitVal > 0.05) {
+              const mixT = hitVal * 0.65;
+              const invMixT = 1 - mixT;
+              farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff] * invMixT + 0.85 * mixT;
+              farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1] * invMixT + 0.36 * mixT;
+              farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2] * invMixT + 0.20 * mixT;
+            } else {
+              farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff];
+              farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1];
+              farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2];
+            }
+            farPhaseArr[actualFarImpostor] = phase * 6.2831853 + (entityId & 31) * 0.19;
+            const beh = sBehavior ? sBehavior[i] : 0;
+            const baseFreq = resolvedCode === CLIP_IDLE
+              ? 2.4
+              : (resolvedCode === CLIP_ATTACK || beh === HORDE_STATES.CHASE ? 6.6 : 5.2);
+            farFreqArr[actualFarImpostor] = baseFreq * animFarFreqScale[i];
+          }
           actualFarImpostor++;
 
-          // 按完整 clusterId 分槽仅聚合可见远替身成员（杜绝 % 64 碰撞与隐藏成员泄露）
-          const bucket = this._findOrAllocFootprintBucket(sClusterId[i]);
-          if (bucket >= 0) {
-            const prevCnt = fpCount[bucket];
-            if (prevCnt === 0) {
-              fpSumX[bucket] = px;
-              fpSumZ[bucket] = pz;
-              fpMinX[bucket] = px;
-              fpMaxX[bucket] = px;
-              fpMinZ[bucket] = pz;
-              fpMaxZ[bucket] = pz;
-            } else {
-              fpSumX[bucket] += px;
-              fpSumZ[bucket] += pz;
-              if (px < fpMinX[bucket]) fpMinX[bucket] = px;
-              if (px > fpMaxX[bucket]) fpMaxX[bucket] = px;
-              if (pz < fpMinZ[bucket]) fpMinZ[bucket] = pz;
-              if (pz > fpMaxZ[bucket]) fpMaxZ[bucket] = pz;
+          // 按完整 clusterId 分槽仅聚合可见活体远替身成员（死尸不再残留高空活体威胁底纹）
+          if (isAlive) {
+            const bucket = this._findOrAllocFootprintBucket(sClusterId[i]);
+            if (bucket >= 0) {
+              const prevCnt = fpCount[bucket];
+              if (prevCnt === 0) {
+                fpSumX[bucket] = px;
+                fpSumZ[bucket] = pz;
+                fpMinX[bucket] = px;
+                fpMaxX[bucket] = px;
+                fpMinZ[bucket] = pz;
+                fpMaxZ[bucket] = pz;
+              } else {
+                fpSumX[bucket] += px;
+                fpSumZ[bucket] += pz;
+                if (px < fpMinX[bucket]) fpMinX[bucket] = px;
+                if (px > fpMaxX[bucket]) fpMaxX[bucket] = px;
+                if (pz < fpMinZ[bucket]) fpMinZ[bucket] = pz;
+                if (pz > fpMaxZ[bucket]) fpMaxZ[bucket] = pz;
+              }
+              fpCount[bucket] = prevCnt + 1;
             }
-            fpCount[bucket] = prevCnt + 1;
           }
         }
       }
@@ -1595,6 +1823,7 @@ export class HordeTieredRenderer {
         if (showCore) {
           slot.coreBatch.mesh.instanceMatrix.needsUpdate = true;
           slot.coreBatch.poseRows.needsUpdate = true;
+          slot.coreBatch.prevPoseRows.needsUpdate = true;
           slot.coreBatch.hitFlash.needsUpdate = true;
           nearActiveDC++;
         }
@@ -1606,6 +1835,7 @@ export class HordeTieredRenderer {
         if (showDetail) {
           slot.detailBatch.mesh.instanceMatrix.needsUpdate = true;
           slot.detailBatch.poseRows.needsUpdate = true;
+          slot.detailBatch.prevPoseRows.needsUpdate = true;
           slot.detailBatch.hitFlash.needsUpdate = true;
           nearActiveDC++;
         }
@@ -1619,6 +1849,7 @@ export class HordeTieredRenderer {
       farMesh.instanceMatrix.needsUpdate = true;
       farMesh.instanceColor.needsUpdate = true;
       this._farSilhouettePhaseAttr.needsUpdate = true;
+      this._farSilhouetteFreqAttr.needsUpdate = true;
     }
 
     // 9) 提交宏观簇贴地底纹 DC #2（滞回带 360..420m，按完整 ID 仅绘制可见远替身包络 + 片元级权威迷雾 discard）
@@ -1721,6 +1952,8 @@ export class HordeTieredRenderer {
     d.frustumCulledCount = frustumCulled;
     d.nonFiniteSkippedCount = nonFiniteSkipped;
     d.fogBoundaryLeakCount = 0;
+    d.activeAnimBlendCount = activeAnimBlendCount;
+    d.animCrossfadeTransitions = this._animCrossfadeTransitions;
     d.lastSyncMs = performance.now() - tSyncStart;
     d.syncCount++;
     return d;
@@ -1762,12 +1995,35 @@ export class HordeTieredRenderer {
       }
     };
 
+    const posePhaseBuckets = new Set();
+    let nearBlendActiveCount = 0;
     for (let r = 0; r < ROLE_COUNT; r++) {
       const slot = this.roleSlots[r];
+      const activeBatch = (slot.detailBatch?.mesh?.visible && slot.detailBatch.mesh.count > 0)
+        ? slot.detailBatch
+        : ((slot.coreBatch?.mesh?.visible && slot.coreBatch.mesh.count > 0) ? slot.coreBatch : null);
+      if (activeBatch) {
+        const cnt = activeBatch.mesh.count;
+        const pArr = activeBatch.poseRows.array;
+        const prevArr = activeBatch.prevPoseRows?.array;
+        for (let i = 0; i < cnt; i++) {
+          const sampleRow = pArr[i * 3] + pArr[i * 3 + 2];
+          posePhaseBuckets.add(`${r}:${Math.round(sampleRow * 4)}`);
+          if (prevArr && prevArr[i * 4 + 3] > 0.001) nearBlendActiveCount++;
+        }
+      }
       checkMesh(slot.detailBatch?.mesh, true, true);
       checkMesh(slot.coreBatch?.mesh, false, true);
     }
     const farSubmitted = (this.farSilhouetteMesh?.visible && this.farSilhouetteMesh.count > 0) ? this.farSilhouetteMesh.count : 0;
+    const farFreqBuckets = new Set();
+    if (farSubmitted > 0) {
+      for (let i = 0; i < farSubmitted; i++) {
+        if (this._farSilhouettePhase[i] >= 0) {
+          farFreqBuckets.add(Math.round(this._farSilhouetteFreq[i] * 20));
+        }
+      }
+    }
     checkMesh(this.farSilhouetteMesh, false, false);
     const footprintSubmitted = (this.farFootprintMesh?.visible && this.farFootprintMesh.count > 0) ? this.farFootprintMesh.count : 0;
     checkMesh(this.farFootprintMesh, false, false);
@@ -1796,6 +2052,9 @@ export class HordeTieredRenderer {
       totalEntitySubmitted: nearSubmitted + farSubmitted,
       leakCount,
       hordeDrawCalls: this._hordeRenderedDrawCalls,
+      uniqueNearPoseBuckets: posePhaseBuckets.size,
+      nearBlendActiveCount,
+      uniqueFarFreqBuckets: farFreqBuckets.size,
       footprints,
     };
   }
@@ -1899,6 +2158,17 @@ export function createFallbackHordeEngine({
   let groundTargetCount = 0;
   let totalTargetCount = 0;
 
+  const activeSoundBuf = {
+    id: 0,
+    kind: 'explosion',
+    x: 0,
+    z: 0,
+    radiusM: 300,
+    radiusSq: 90000,
+    priority: 0,
+    weight: 1.0,
+    expireSec: -Infinity,
+  };
   let activeSound = null;
   let soundSerial = 0;
   let accumSec = 0;
@@ -2176,17 +2446,16 @@ export function createFallbackHordeEngine({
       return activeSound;
     }
     const id = Number.isSafeInteger(event.id) && event.id > 0 ? event.id : ++soundSerial;
-    activeSound = {
-      id,
-      kind,
-      x,
-      z,
-      radiusM,
-      radiusSq: radiusM * radiusM,
-      priority: profile.priority,
-      weight: clamp(Number(event.weight ?? event.intensity) || profile.weight, 0.05, 2.0),
-      expireSec: now + ttlSec,
-    };
+    activeSoundBuf.id = id;
+    activeSoundBuf.kind = kind;
+    activeSoundBuf.x = x;
+    activeSoundBuf.z = z;
+    activeSoundBuf.radiusM = radiusM;
+    activeSoundBuf.radiusSq = radiusM * radiusM;
+    activeSoundBuf.priority = profile.priority;
+    activeSoundBuf.weight = clamp(Number(event.weight ?? event.intensity) || profile.weight, 0.05, 2.0);
+    activeSoundBuf.expireSec = now + ttlSec;
+    activeSound = activeSoundBuf;
     return activeSound;
   }
 

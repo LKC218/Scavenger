@@ -6,6 +6,15 @@
  */
 import * as THREE from 'three';
 import { createStylizedVehicleEnvMaps } from '/src/程序化载具/载具风格化材质.mjs';
+import { RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
+
+const A1_SANDBOX_LIGHT = RENDER_STYLE_BASELINE.lighting || {
+  hemiSky: 0x9ec0e4,
+  hemiGround: 0x3e4542,
+  hemiIntensity: 0.86,
+  sunColor: 0xffdfae,
+  sunIntensity: 3.20,
+};
 
 function createGradientSkyMesh() {
   const geo = new THREE.SphereGeometry(260, 28, 18);
@@ -169,7 +178,7 @@ function createTaxiwayTexture() {
   cv.width = 512;
   cv.height = 512;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#757774';
+  ctx.fillStyle = '#5d6164';
   ctx.fillRect(0, 0, 512, 512);
   ctx.fillStyle = 'rgba(226, 192, 82, 0.85)';
   ctx.fillRect(14, 0, 8, 512);
@@ -223,9 +232,9 @@ function buildSupplyCluster(disposables) {
   const group = new THREE.Group();
   const drumGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.96, 10);
   const crateGeo = new THREE.BoxGeometry(1.4, 0.88, 1.1);
-  const palette = [0xbf4a34, 0xd4a438, 0x456b42, 0x3b6787];
-  const drumMats = palette.map(hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, metalness: 0.08 }));
-  const crateMat = new THREE.MeshStandardMaterial({ color: 0xaa8353, roughness: 0.88, metalness: 0.02 });
+  const palette = [0x6f4338, 0x8d7b4f, 0x435442, 0x465866];
+  const drumMats = palette.map(hex => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.06 }));
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x8b7252, roughness: 0.90, metalness: 0.02 });
   disposables.push(drumGeo, crateGeo, crateMat, ...drumMats);
 
   const offsets = [
@@ -258,8 +267,8 @@ function buildSupplyCluster(disposables) {
 function buildPineTree(scale, disposables) {
   const group = new THREE.Group();
   const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 1.6, 7);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 0.94, metalness: 0.0 });
-  const tierColors = [0x477a38, 0x568d41, 0x67a04b];
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3d30, roughness: 0.95, metalness: 0.0 });
+  const tierColors = [0x344c34, 0x3f5b3c, 0x4d6b46];
   disposables.push(trunkGeo, trunkMat);
 
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
@@ -298,9 +307,9 @@ export function createArmorySandboxStage(scene, renderer) {
   disposables.push(sky.geo, sky.mat);
   scene.add(sky.mesh);
 
-  const hemiLight = new THREE.HemisphereLight(0xeef4e2, 0x68765c, 1.55);
-  const keyLight = new THREE.DirectionalLight(0xffeacc, 3.25);
-  keyLight.position.set(-26, 44, 22);
+  const hemiLight = new THREE.HemisphereLight(A1_SANDBOX_LIGHT.hemiSky, A1_SANDBOX_LIGHT.hemiGround, A1_SANDBOX_LIGHT.hemiIntensity);
+  const keyLight = new THREE.DirectionalLight(A1_SANDBOX_LIGHT.sunColor, A1_SANDBOX_LIGHT.sunIntensity);
+  keyLight.position.set(-28, 40, 20);
   keyLight.castShadow = true;
   keyLight.shadow.mapSize.set(2048, 2048);
   keyLight.shadow.camera.near = 2;
@@ -426,22 +435,22 @@ export function createArmorySandboxStage(scene, renderer) {
     currentMode = isSand ? 'sandbox' : 'armory';
 
     if (isSand) {
-      sky.mat.uniforms.uTop.value.setHex(0x85b0d8);
-      sky.mat.uniforms.uMid.value.setHex(0xc7dbe6);
-      sky.mat.uniforms.uBot.value.setHex(0xe2dac7);
-      scene.background = new THREE.Color(0xc7dbe6);
-      scene.fog = new THREE.Fog(0xdcd4c1, 72, 225);
+      sky.mat.uniforms.uTop.value.setHex(0x6e9bc8);
+      sky.mat.uniforms.uMid.value.setHex(0xb4cadb);
+      sky.mat.uniforms.uBot.value.setHex(0xc9c6ba);
+      scene.background = new THREE.Color(0xb4cadb);
+      scene.fog = new THREE.Fog(0xc1c6c2, 76, 235);
       scene.environment = envMaps.sandboxEnv;
-      scene.environmentIntensity = 0.48;
-      hemiLight.color.setHex(0xeef4e2);
-      hemiLight.groundColor.setHex(0x68765c);
-      hemiLight.intensity = 1.55;
-      keyLight.color.setHex(0xffeacc);
-      keyLight.intensity = 3.25;
-      keyLight.position.set(-26, 44, 22);
-      rimLight.intensity = 0.25;
-      apronMat.color.setHex(0xffffff);
-      curbMat.color.setHex(0x9b9586);
+      scene.environmentIntensity = 0.44;
+      hemiLight.color.setHex(A1_SANDBOX_LIGHT.hemiSky);
+      hemiLight.groundColor.setHex(A1_SANDBOX_LIGHT.hemiGround);
+      hemiLight.intensity = A1_SANDBOX_LIGHT.hemiIntensity;
+      keyLight.color.setHex(A1_SANDBOX_LIGHT.sunColor);
+      keyLight.intensity = A1_SANDBOX_LIGHT.sunIntensity;
+      keyLight.position.set(-28, 40, 20);
+      rimLight.intensity = 0.34;
+      apronMat.color.setHex(0xeef0ec);
+      curbMat.color.setHex(0x88867d);
     } else {
       sky.mat.uniforms.uTop.value.setHex(0x121820);
       sky.mat.uniforms.uMid.value.setHex(0x1c242b);

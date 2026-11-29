@@ -69,14 +69,67 @@ VEH_TMP_ORIG_DIR = ROOT / "tmp" / "程序化载具-V001-b4570e71" / "originals"
 VEH_REPORT_DIR = ROOT / "reports" / "程序化载具"
 FORMAL_VEH_MODEL_DIR = ROOT / "local-data" / "资源库" / "当前资源" / "模型"
 AUDIO_BATCH_DIR = ROOT / "local-data" / "断箭" / "批次" / "BA-26273833-004" / "音效索引库"
+HORDE_AUDIO_BATCH_ID = "BA-26627577-002"
+HORDE_AUDIO_WAV_DIR = ROOT / "local-data" / "断箭" / "批次" / HORDE_AUDIO_BATCH_ID / "试听WAV"
 ZOM_DATA_DIR = ROOT / "local-data" / "程序化丧尸" / "SCAV-29-zombies-v1-1553a05b"
 PUBLIC_ASSETS_DIR = ROOT / "public" / "assets"
 PUBLIC_THREE_DIR = PUBLIC_ASSETS_DIR / "vendor" / "three"
 PUBLIC_MAP_B4_DIR = PUBLIC_ASSETS_DIR / "map-b4"
 PUBLIC_VEH_DIR = PUBLIC_ASSETS_DIR / "vehicles-v3"
 PUBLIC_AUDIO_DIR = PUBLIC_ASSETS_DIR / "audio"
+PUBLIC_HORDE_AUDIO_DIR = PUBLIC_AUDIO_DIR / "horde"
 PUBLIC_ZOM_DIR = PUBLIC_ASSETS_DIR / "zombies-v1"
 ZOM_V1_FILES = ("zombies-index.scvi", "zombies-core.scvzom", "zombies-detail.scvzom")
+HORDE_AUDIO_WHITELIST: dict[str, dict[str, object]] = {
+    "swarm_loop": {
+        "file": "Zomb_The-Swarm-默认-a93db0c6.wav",
+        "event": "Zomb_The Swarm",
+        "category": "ambience",
+        "loop": True,
+    },
+    "walker_move": {
+        "file": "Zomb_Walker-移动5-地表1-d00f2e0c.wav",
+        "event": "Zomb_Walker",
+        "category": "move",
+        "loop": True,
+    },
+    "runner_chase": {
+        "file": "Zomb_Runner-移动12-地表1-bc3f2259.wav",
+        "event": "Zomb_Runner",
+        "category": "chase",
+        "loop": True,
+    },
+    "crusher_loop": {
+        "file": "Zomb_Crusher-Tank-默认-1e6835aa.wav",
+        "event": "Zomb_Crusher-Tank",
+        "category": "heavy",
+        "loop": True,
+    },
+    "attack_roar": {
+        "file": "Zomb_Walker-Runner_Shooting-默认-9fa50890.wav",
+        "event": "Zomb_Walker-Runner_Shooting",
+        "category": "attack",
+        "loop": False,
+    },
+    "swarm_attack": {
+        "file": "Zomb_The-Swarm_Shooting-默认-3bd47542.wav",
+        "event": "Zomb_The Swarm_Shooting",
+        "category": "attack_swarm",
+        "loop": False,
+    },
+    "melee_hit": {
+        "file": "SFX_Zom_MELEE_HIT-历史基线-4cafedbe.wav",
+        "event": "SFX_Zom_MELEE_HIT",
+        "category": "melee",
+        "loop": False,
+    },
+    "death_fall": {
+        "file": "Zomb_Waalker-Runner_Death-历史基线-b8b562f0.wav",
+        "event": "Zomb_Waalker-Runner_Death",
+        "category": "death",
+        "loop": False,
+    },
+}
 VALID_ASSETS_SOURCES = ("auto", "local", "public")
 
 ROUTE_ALIASES: dict[str, str] = {
@@ -818,6 +871,20 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         if raw_path.startswith("/zombies-v1/"):
             base = _pick_zom_asset_dir(assets_src)
             return safe_under(base, raw_path[len("/zombies-v1/"):]) if base else None
+        if raw_path.startswith("/horde-audio/"):
+            key = raw_path[len("/horde-audio/"):].strip()
+            spec = HORDE_AUDIO_WHITELIST.get(key)
+            if not spec:
+                return None
+            fname = str(spec["file"])
+            local_cand = (HORDE_AUDIO_WAV_DIR / fname) if assets_src != "public" else None
+            if local_cand is not None and local_cand.is_file():
+                return local_cand
+            for ext_name in (f"{key}.ogg", f"{key}.wav", fname):
+                pub_cand = safe_under(PUBLIC_HORDE_AUDIO_DIR, ext_name)
+                if pub_cand is not None and pub_cand.is_file():
+                    return pub_cand
+            return None
         if raw_path.startswith("/orig/"):
             return None if assets_src == "public" else safe_under(VEH_TMP_ORIG_DIR, raw_path[6:])
         if raw_path.startswith("/reports/"):
@@ -964,6 +1031,52 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 self._send_json(payload, send_body=send_body)
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=500, send_body=send_body)
+            return
+
+        if raw_path == "/api/horde-audio-manifest":
+            assets_src = self.server.assets_source
+            tracks: dict[str, dict[str, object]] = {}
+            origin = "missing"
+            for key, spec in HORDE_AUDIO_WHITELIST.items():
+                fname = str(spec["file"])
+                resolved: Path | None = None
+                src_tag = None
+                if assets_src != "public":
+                    cand = HORDE_AUDIO_WAV_DIR / fname
+                    if cand.is_file():
+                        resolved = cand
+                        src_tag = "local"
+                if resolved is None:
+                    for ext_name in (f"{key}.ogg", f"{key}.wav", fname):
+                        cand = safe_under(PUBLIC_HORDE_AUDIO_DIR, ext_name)
+                        if cand is not None and cand.is_file():
+                            resolved = cand
+                            src_tag = "public"
+                            break
+                if resolved is not None:
+                    if origin == "missing":
+                        origin = src_tag or "local"
+                    elif origin != src_tag:
+                        origin = "mixed"
+                    tracks[key] = {
+                        "key": key,
+                        "url": f"/horde-audio/{key}",
+                        "event": spec["event"],
+                        "category": spec["category"],
+                        "loop": bool(spec["loop"]),
+                        "bytes": resolved.stat().st_size,
+                        "source": src_tag,
+                    }
+            self._send_json({
+                "ok": True,
+                "schema": "horde-audio-v1",
+                "batch_id": HORDE_AUDIO_BATCH_ID,
+                "available": len(tracks) > 0,
+                "degraded": len(tracks) == 0,
+                "source": origin,
+                "track_count": len(tracks),
+                "tracks": tracks,
+            }, send_body=send_body)
             return
 
         if raw_path == "/api/search":

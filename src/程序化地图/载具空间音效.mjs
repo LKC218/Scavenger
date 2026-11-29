@@ -549,6 +549,47 @@ export class VehicleSpatialAudioController {
     this.lastDuckDepth = 1.0;
     this.afterburnerAudioActive = false;
     this._engineVirtualListenerPos = { x: 0, y: 120, z: 0 };
+    this._cameraRightScratch = { x: 1, y: 0, z: 0 };
+  }
+
+  /**
+   * 零堆分配只读导出当前战场声学帧状态，供尸群空间声学等下游消费者共享唯一 battlefieldBus 与监听点。
+   */
+  getBattlefieldAcousticFrame(out = null) {
+    const target = out || {
+      ready: false,
+      enabled: false,
+      paused: false,
+      volume: 0,
+      spanGain: 0,
+      context: null,
+      bus: null,
+      listenerPos: { x: 0, y: 120, z: 0 },
+      cameraRight: { x: 1, y: 0, z: 0 },
+    };
+    const ctx = this.listener?.context || null;
+    const bus = this.battlefieldBus || null;
+    target.enabled = Boolean(this.enabled);
+    target.paused = Boolean(this.paused);
+    target.volume = this.volume;
+    target.spanGain = this.spanGain;
+    target.context = ctx;
+    target.bus = bus;
+    target.ready = Boolean(!this.disposed && this.enabled && !this.paused && ctx && bus && ctx.state === 'running');
+    target.listenerPos.x = this._engineVirtualListenerPos.x;
+    target.listenerPos.y = this._engineVirtualListenerPos.y;
+    target.listenerPos.z = this._engineVirtualListenerPos.z;
+    const m = this.camera?.matrixWorld?.elements;
+    if (m && Number.isFinite(m[0]) && Number.isFinite(m[2])) {
+      target.cameraRight.x = m[0];
+      target.cameraRight.y = m[1];
+      target.cameraRight.z = m[2];
+    } else {
+      target.cameraRight.x = 1;
+      target.cameraRight.y = 0;
+      target.cameraRight.z = 0;
+    }
+    return target;
   }
 
   async _ensureAudioMap() {

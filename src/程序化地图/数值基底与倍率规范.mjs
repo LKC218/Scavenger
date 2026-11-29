@@ -27,6 +27,12 @@ export const GLOBAL_BALANCE_SCALES = Object.freeze({
   costScale: 1.0,           // 单位部署造价倍率
   fuelDurationScale: 1.0,   // 固定翼基准留空燃油续航倍率（默认 1.0×）
   rearmCooldownScale: 1.0,  // 固定翼返航整备冷却倍率（默认 1.0×，约 30–45s）
+  zombieMeleeDpsScale: 1.0,
+  splashRadiusScale: 1.0,
+  combatTimeScale: 1.0,
+  remainsCapacityScale: 1.0,
+  trackedCrushSpeedScale: 1.0,
+  closeCombatRangeScale: 1.0,
 });
 
 /**
@@ -198,9 +204,115 @@ export const ZOMBIE_TARGET_BASE_STATS = Object.freeze({
   zombieHp: 1.5,      // 模拟普通丧尸个体血量（GAU-8 2.25 伤可单发贯穿清扫）
 });
 
+export const HORDE_MELEE_BASE_STATS = Object.freeze({
+  dps: 0.10, cooldownSec: 0.60, reachM: 1.25, maxHeightDeltaM: 1.20,
+});
+
+export const VEHICLE_DAMAGE_STATE_BASE = Object.freeze({smokeRatio: 0.55, fireRatio: 0.25});
+
+export const COMBAT_REMAINS_BASE = Object.freeze({
+  maxCorpses: 192, corpseTtlSec: 349 / 30, corpseFadeSec: 1.2,
+  maxWrecks: 32, wreckTtlSec: 18.0, wreckFadeSec: 1.5, hitFlashSec: 0.18,
+});
+
+export const TRACKED_CRUSH_BASE = Object.freeze({
+  minSpeedMps: 3.0, maxHeightDeltaM: 0.75, cooldownSec: 0.25,
+  killHpMultiplier: 1.0, selfDamageHp: 0, eligibleSlugs: Object.freeze(['US_M1A2']),
+});
+
+export const WEAPON_BLAST_BASE_BY_ID = Object.freeze({
+  gau8_30mm: Object.freeze({damage: 2.25, splashInnerM: 2.2, splashOuterM: 5.5, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  hydra70_rocket: Object.freeze({damage: 7.5, splashInnerM: 3.0, splashOuterM: 8.5, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  agm65_maverick: Object.freeze({damage: 22, splashInnerM: 6.0, splashOuterM: 18.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  gbu31_jdam: Object.freeze({damage: 56, splashInnerM: 12.0, splashOuterM: 32.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  m256_he: Object.freeze({damage: 12, splashInnerM: 3.0, splashOuterM: 9.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  ifv_ac: Object.freeze({damage: 2.2, splashInnerM: 2.0, splashOuterM: 5.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  heli_chain: Object.freeze({damage: 2.4, splashInnerM: 2.5, splashOuterM: 6.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
+  m240: Object.freeze({damage: 1.5, splashInnerM: 0, splashOuterM: 0, edgeMultiplier: 0, canBlastThroughWalls: false}),
+});
+
 function roundTo(val, digits = 2) {
   const f = 10 ** digits;
   return Math.round((Number(val) || 0) * f) / f;
+}
+
+function numericValue(value, fallback) {
+  const number = value == null || value === '' ? NaN : Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function balanceScale(scales, key) {
+  const scale = scales?.[key];
+  return Number.isFinite(scale) ? Math.max(0, scale) : GLOBAL_BALANCE_SCALES[key];
+}
+
+export function deriveZombieTargetStats(scales = GLOBAL_BALANCE_SCALES) {
+  const hpScale = balanceScale(scales, 'hpScale');
+  return Object.freeze({
+    zombieHp: ZOMBIE_TARGET_BASE_STATS.zombieHp * hpScale,
+    staticTargetHp: ZOMBIE_TARGET_BASE_STATS.staticTargetHp * hpScale,
+  });
+}
+
+export function deriveHordeCombatRules(fixedDt = 1 / 30, hordeCapacity = 2048, vehicleCapacity = 64, scales = GLOBAL_BALANCE_SCALES) {
+  if (!Number.isFinite(fixedDt) || fixedDt <= 0) throw new RangeError('固定步长须为正数');
+  const timeScale = balanceScale(scales, 'combatTimeScale');
+  const capacityScale = balanceScale(scales, 'remainsCapacityScale');
+  const rangeScale = balanceScale(scales, 'closeCombatRangeScale');
+  const toTicks = seconds => {
+    const steps = seconds / fixedDt;
+    // 消除整数步在浮点除法后多出的尾数。
+    return Math.max(1, Math.ceil(steps - steps * Number.EPSILON));
+  };
+  const remains = (capacityKey, max, capacity, ttl, fade) => {
+    const ttlSec = ttl * timeScale, fadeSec = fade * timeScale;
+    return Object.freeze({
+      [capacityKey]: Math.min(Math.max(0, Math.floor(numericValue(capacity, 0))), Math.floor(max * capacityScale)),
+      ttlSec, ttlTicks: toTicks(ttlSec), fadeSec, fadeTicks: toTicks(fadeSec),
+    });
+  };
+  const base = COMBAT_REMAINS_BASE;
+  const meleeCooldownSec = HORDE_MELEE_BASE_STATS.cooldownSec * timeScale;
+  const crushCooldownSec = TRACKED_CRUSH_BASE.cooldownSec * timeScale;
+  const hitFlashSec = base.hitFlashSec * timeScale;
+  return Object.freeze({
+    fixedDt,
+    melee: Object.freeze({
+      dps: HORDE_MELEE_BASE_STATS.dps * balanceScale(scales, 'zombieMeleeDpsScale'),
+      cooldownSec: meleeCooldownSec, cooldownTicks: toTicks(meleeCooldownSec),
+      reachM: HORDE_MELEE_BASE_STATS.reachM * rangeScale,
+      maxHeightDeltaM: HORDE_MELEE_BASE_STATS.maxHeightDeltaM * rangeScale,
+    }),
+    damageState: VEHICLE_DAMAGE_STATE_BASE,
+    corpses: remains('maxCorpses', base.maxCorpses, hordeCapacity, base.corpseTtlSec, base.corpseFadeSec),
+    wrecks: remains('maxWrecks', base.maxWrecks, vehicleCapacity, base.wreckTtlSec, base.wreckFadeSec),
+    crush: Object.freeze({
+      ...TRACKED_CRUSH_BASE,
+      minSpeedMps: TRACKED_CRUSH_BASE.minSpeedMps * balanceScale(scales, 'trackedCrushSpeedScale'),
+      maxHeightDeltaM: TRACKED_CRUSH_BASE.maxHeightDeltaM * rangeScale,
+      cooldownSec: crushCooldownSec, cooldownTicks: toTicks(crushCooldownSec),
+    }),
+    hitFlashSec, hitFlashTicks: toTicks(hitFlashSec),
+    hitFlashDecayPerSec: 1 / Math.max(fixedDt, hitFlashSec),
+  });
+}
+
+export function deriveGau8BurstPulseDamage(baseDamage, rounds, scales = GLOBAL_BALANCE_SCALES) {
+  return numericValue(baseDamage, 0) * balanceScale(scales, 'damageScale') * Math.max(1, numericValue(rounds, 0) * 0.5);
+}
+
+/** 复用调用方缓冲，末点补余。需要精确守恒时使用 Array 或 Float64Array。 */
+export function splitDamageAcrossImpacts(totalDamage, count, outArray) {
+  if (!Number.isInteger(count) || count < 0 || count > outArray.length) throw new RangeError('着弹点数超出缓冲容量');
+  if (count === 0) return outArray;
+  const share = totalDamage / count;
+  let distributed = 0;
+  for (let i = 0; i < count - 1; i++) {
+    outArray[i] = share;
+    distributed += outArray[i];
+  }
+  outArray[count - 1] = totalDamage - distributed;
+  return outArray;
 }
 
 /**
@@ -347,24 +459,27 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
  * @param {typeof GLOBAL_BALANCE_SCALES} [scales]
  */
 export function deriveWeaponStatsFromSourceRef(sourceRef = {}, supplements = {}, scales = GLOBAL_BALANCE_SCALES) {
-  const s = scales || GLOBAL_BALANCE_SCALES;
-  const rangeScale = Number.isFinite(s.weaponRangeScale) ? s.weaponRangeScale : 1.0;
-  const dmgScale = Number.isFinite(s.damageScale) ? s.damageScale : 1.0;
-  const projScale = Number.isFinite(s.projectileSpeedScale) ? s.projectileSpeedScale : 1.0;
+  const rangeScale = balanceScale(scales, 'weaponRangeScale');
+  const projScale = balanceScale(scales, 'projectileSpeedScale');
+  const splashScale = balanceScale(scales, 'splashRadiusScale');
+  const id = sourceRef?.id;
+  const supplementId = supplements?.weaponId;
+  const defaults = Object.hasOwn(WEAPON_BLAST_BASE_BY_ID, id) ? WEAPON_BLAST_BASE_BY_ID[id]
+    : Object.hasOwn(WEAPON_BLAST_BASE_BY_ID, supplementId) ? WEAPON_BLAST_BASE_BY_ID[supplementId]
+      : Object.hasOwn(WEAPON_BLAST_BASE_BY_ID, supplements?.id) ? WEAPON_BLAST_BASE_BY_ID[supplements.id] : undefined;
+  const field = name => numericValue(sourceRef?.[name], numericValue(supplements?.[name], defaults?.[name] ?? 0));
+  const range = numericValue(sourceRef?.groundRangeM, numericValue(supplements?.groundRangeM, 1000)) * rangeScale;
+  const maxRangeM = range === 0 ? 0 : Math.max(50, Math.round(range));
+  const minRange = numericValue(supplements?.minRangeM, numericValue(sourceRef?.minRangeM, 0)) * rangeScale;
+  const minRangeM = Math.min(Math.max(0, Math.round(minRange)), Math.max(0, maxRangeM - 40));
+  const damage = roundTo(field('damage') * balanceScale(scales, 'damageScale'), 2);
 
-  const baseRange = Number(sourceRef?.groundRangeM) || 1000;
-  const baseDamage = Number(sourceRef?.damage) || 0;
-  const baseMinRange = Number(sourceRef?.minRangeM) || 0;
-
-  const maxRangeM = Math.max(50, Math.round(baseRange * rangeScale));
-  const suppMin = Number.isFinite(supplements?.minRangeM) ? supplements.minRangeM : baseMinRange;
-  const minRangeM = Math.min(Math.max(0, Math.round(suppMin * rangeScale)), Math.max(0, maxRangeM - 40));
-  const damage = roundTo(baseDamage * dmgScale, 2);
-
-  const baseProjSpd = Number(sourceRef?.projectileSpeedMps);
-  const projectileSpeedMps = Number.isFinite(baseProjSpd) && baseProjSpd > 0
-    ? roundTo(Math.max(20, baseProjSpd * projScale), 1)
-    : (Number(supplements?.projectileSpeedMps) || 0);
+  const sourceSpeed = numericValue(sourceRef?.projectileSpeedMps, -1);
+  const supplementedSpeed = Math.max(0, numericValue(supplements?.projectileSpeedMps, 0));
+  const speed = (sourceSpeed >= 0 ? sourceSpeed : supplementedSpeed) * projScale;
+  const projectileSpeedMps = sourceSpeed > 0 && speed > 0 ? roundTo(Math.max(20, speed), 1) : speed;
+  const splashInnerM = Math.max(0, field('splashInnerM') * splashScale);
+  const splashOuterM = Math.max(splashInnerM, field('splashOuterM') * splashScale);
 
   return {
     ...supplements,
@@ -372,6 +487,10 @@ export function deriveWeaponStatsFromSourceRef(sourceRef = {}, supplements = {},
     maxRangeM,
     damage,
     projectileSpeedMps,
+    splashInnerM,
+    splashOuterM,
+    edgeMultiplier: Math.max(0, Math.min(1, field('edgeMultiplier'))),
+    canBlastThroughWalls: Boolean(sourceRef?.canBlastThroughWalls ?? supplements?.canBlastThroughWalls ?? defaults?.canBlastThroughWalls),
     sourceRef: Object.freeze({ ...sourceRef }),
   };
 }
@@ -422,7 +541,7 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
       { k: '反甲支援', score: 7, tone: 'danger' },
     ]),
     weapons: Object.freeze([
-      { id: 'ifv_ac', kind: 'cannon', name: '25mm 链炮', ammo: 600, maxAmmo: 600, groundRangeM: 1200, minRangeM: 0, splashInnerM: 2, splashOuterM: 5, damage: 2.2, roleTag: '持续清群' },
+      { id: 'ifv_ac', kind: 'cannon', name: '25mm 链炮', ammo: 600, maxAmmo: 600, groundRangeM: 1200, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.ifv_ac, roleTag: '持续清群' },
       { id: 'ifv_atgm', kind: 'missile', name: 'TOW-2B 反坦克导弹', ammo: 4, maxAmmo: 4, groundRangeM: 1600, minRangeM: 120, splashInnerM: 2.5, splashOuterM: 7, damage: 20, roleTag: '远程点杀' },
     ]),
   }),
@@ -546,7 +665,7 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
       { k: '立体机动', score: 8, tone: 'ground' },
     ]),
     weapons: Object.freeze([
-      { id: 'heli_chain', kind: 'cannon', name: 'M230 30mm 链炮', ammo: 1200, maxAmmo: 1200, groundRangeM: 1100, minRangeM: 0, splashInnerM: 2.5, splashOuterM: 6, damage: 2.4, roleTag: '压制清群' },
+      { id: 'heli_chain', kind: 'cannon', name: 'M230 30mm 链炮', ammo: 1200, maxAmmo: 1200, groundRangeM: 1100, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.heli_chain, roleTag: '压制清群' },
       { id: 'heli_atgm', kind: 'missile', name: 'AGM-114 地狱火', ammo: 8, maxAmmo: 8, groundRangeM: 1600, minRangeM: 260, splashInnerM: 4, splashOuterM: 10, damage: 26, roleTag: '精确点杀' },
       { id: 'heli_rocket', kind: 'rocket', name: 'Hydra 70 火箭巢', ammo: 38, maxAmmo: 38, groundRangeM: 1300, minRangeM: 200, splashInnerM: 5, splashOuterM: 14, damage: 7.5, roleTag: '面域覆盖' },
     ]),
@@ -660,9 +779,9 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
     opticsM: 1400,
     sourceBadge: '原站精校',
     weapons: Object.freeze([
-      { id: 'm256_he', kind: 'cannon', name: '120mm 高爆弹', ammo: 28, maxAmmo: 28, groundRangeM: 1400, minRangeM: 0, splashInnerM: 3, splashOuterM: 9, damage: 12, roleTag: '面伤清群' },
+      { id: 'm256_he', kind: 'cannon', name: '120mm 高爆弹', ammo: 28, maxAmmo: 28, groundRangeM: 1400, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.m256_he, roleTag: '面伤清群' },
       { id: 'm1028', kind: 'cannon', name: 'M1028 霰弹', ammo: 14, maxAmmo: 14, groundRangeM: 450, minRangeM: 0, splashInnerM: 6, splashOuterM: 18, damage: 18, roleTag: '近距尸潮' },
-      { id: 'm240', kind: 'cannon', name: '7.62mm 同轴机枪', ammo: 2000, maxAmmo: 2000, groundRangeM: 600, minRangeM: 0, splashInnerM: 0, splashOuterM: 0, damage: 1.5, roleTag: '持续补刀' },
+      { id: 'm240', kind: 'cannon', name: '7.62mm 同轴机枪', ammo: 2000, maxAmmo: 2000, groundRangeM: 600, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.m240, roleTag: '持续补刀' },
     ]),
   }),
   US_AH64D: Object.freeze({
@@ -695,10 +814,10 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
       { k: '重型爆破', score: 9, tone: 'danger' },
     ]),
     weapons: Object.freeze([
-      { id: 'gau8_30mm', kind: 'cannon', name: 'GAU-8/A 30mm', ammo: 1150, maxAmmo: 1150, groundRangeM: 1000, minRangeM: 0, splashInnerM: 3, splashOuterM: 7, damage: 2.25, roleTag: '拖线扫射', inputMode: 'drag_line', actionCmd: 'strafe' },
-      { id: 'hydra70_rocket', kind: 'rocket', name: 'Hydra 70 火箭', ammo: 42, maxAmmo: 42, groundRangeM: 1100, minRangeM: 140, splashInnerM: 5, splashOuterM: 14, damage: 7.5, roleTag: '拖线覆盖', inputMode: 'drag_line', actionCmd: 'rocket' },
-      { id: 'agm65_maverick', kind: 'missile', name: 'AGM-65 小牛', ammo: 6, maxAmmo: 6, groundRangeM: 1250, minRangeM: 200, splashInnerM: 4, splashOuterM: 11, damage: 22, roleTag: '点选精打', inputMode: 'point_target', actionCmd: 'missile' },
-      { id: 'gbu31_jdam', kind: 'bomb', name: 'GBU-31 JDAM', ammo: 4, maxAmmo: 4, groundRangeM: 1000, minRangeM: 180, splashInnerM: 12, splashOuterM: 28, damage: 56, roleTag: '连点轰炸', inputMode: 'multi_point', actionCmd: 'bomb' },
+      { id: 'gau8_30mm', kind: 'cannon', name: 'GAU-8/A 30mm', ammo: 1150, maxAmmo: 1150, groundRangeM: 1000, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.gau8_30mm, roleTag: '拖线扫射', inputMode: 'drag_line', actionCmd: 'strafe' },
+      { id: 'hydra70_rocket', kind: 'rocket', name: 'Hydra 70 火箭', ammo: 42, maxAmmo: 42, groundRangeM: 1100, minRangeM: 140, ...WEAPON_BLAST_BASE_BY_ID.hydra70_rocket, roleTag: '拖线覆盖', inputMode: 'drag_line', actionCmd: 'rocket' },
+      { id: 'agm65_maverick', kind: 'missile', name: 'AGM-65 小牛', ammo: 6, maxAmmo: 6, groundRangeM: 1250, minRangeM: 200, ...WEAPON_BLAST_BASE_BY_ID.agm65_maverick, roleTag: '点选精打', inputMode: 'point_target', actionCmd: 'missile' },
+      { id: 'gbu31_jdam', kind: 'bomb', name: 'GBU-31 JDAM', ammo: 4, maxAmmo: 4, groundRangeM: 1000, minRangeM: 180, ...WEAPON_BLAST_BASE_BY_ID.gbu31_jdam, roleTag: '连点轰炸', inputMode: 'multi_point', actionCmd: 'bomb' },
     ]),
   }),
   US_B1B: Object.freeze({
@@ -747,6 +866,31 @@ export function resolveVehicleKindFromRecord(rec = {}) {
   if (slug.includes('lmtv') || slug.includes('hemtt') || slug.includes('supply') || slug.includes('m548') || slug.includes('mtvr')) return 'supply';
   if (slug.includes('hmmwv') || slug.includes('m1151') || slug.includes('flyer') || slug.includes('isv') || slug.includes('matv')) return 'recon';
   return 'ifv';
+}
+
+export function deriveVehicleCombatStats(sourceRef = {}, {slug = '', role = 'ground', iconKind = '', archetype = ''} = {},
+  scales = GLOBAL_BALANCE_SCALES) {
+  const override = Object.hasOwn(VEHICLE_DETAIL_OVERRIDES, slug) ? VEHICLE_DETAIL_OVERRIDES[slug] : undefined;
+  const fuelArchetype = Object.hasOwn(FIXED_WING_FUEL_PROFILES, archetype) ? archetype : override?.fuelArchetype;
+  const inferredRole = fuelArchetype === 'fixed_wing_uav' ? 'uav' : fuelArchetype ? 'fixed_wing' : role;
+  const kind = resolveVehicleKindFromRecord({slug, role: inferredRole, iconKind});
+  const proto = Object.hasOwn(VEHICLE_ARCHETYPE_PROFILES, archetype)
+    ? VEHICLE_ARCHETYPE_PROFILES[archetype]
+    : Object.hasOwn(VEHICLE_ARCHETYPE_PROFILES, kind) ? VEHICLE_ARCHETYPE_PROFILES[kind] : VEHICLE_ARCHETYPE_PROFILES.ifv;
+  const usesFuelConstraint = Boolean(fuelArchetype) || proto.channel === 'plane' ||
+    role === 'fixed_wing' || role === 'uav' || role === 'plane';
+  const sourceHp = numericValue(sourceRef?.hp, 0);
+  const baseHp = sourceHp > 0 ? sourceHp : (override?.hp ?? proto.hp);
+  const scaledHp = baseHp * balanceScale(scales, 'hpScale');
+  const maxHp = usesFuelConstraint && scaledHp <= 0 ? baseHp : scaledHp;
+  return Object.freeze({
+    maxHp,
+    smokeHp: roundTo(maxHp * VEHICLE_DAMAGE_STATE_BASE.smokeRatio, 3),
+    fireHp: roundTo(maxHp * VEHICLE_DAMAGE_STATE_BASE.fireRatio, 3),
+    usesFuelConstraint,
+    canTrackedCrush: role === 'ground' && proto.channel === 'ground' && !usesFuelConstraint &&
+      TRACKED_CRUSH_BASE.eligibleSlugs.includes(slug),
+  });
 }
 
 function resolveFuelArchetypeForSlug(slug, iconKind, baseArch) {

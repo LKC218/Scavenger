@@ -438,15 +438,19 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
       // 炮塔、炮管与防空雷达动画
       const agPt = u.lastAttackGroundIntent?.point || null;
+      const hasAgPt = Boolean(agPt && Number.isFinite(agPt.x) && Number.isFinite(agPt.z) && (agPt.y === undefined || Number.isFinite(agPt.y)));
+      const cp = u.combatAimPoint;
+      const hasCombatAim = !hasAgPt && Boolean(cp && Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z));
+      const aimPt = hasAgPt ? agPt : (hasCombatAim ? cp : null);
       const hasWp = Array.isArray(u.waypoints) && u.wpIndex < u.waypoints.length;
       const wp = hasWp ? u.waypoints[u.wpIndex] : null;
       let targetRelTurretYaw = 0;
       let targetBarrelPitch = 0.025;
 
-      if (agPt && Number.isFinite(agPt.x) && Number.isFinite(agPt.z)) {
-        const worldAimYaw = Math.atan2(agPt.x - pose.x, agPt.z - pose.z);
+      if (aimPt) {
+        const worldAimYaw = Math.atan2(aimPt.x - pose.x, aimPt.z - pose.z);
         targetRelTurretYaw = wrapAngleRad(worldAimYaw - pose.yaw);
-        targetBarrelPitch = 0.14;
+        targetBarrelPitch = hasAgPt ? 0.14 : 0.08;
       } else if (u.iconKind === 'aa' && rig?.turretPivot) {
         // 含一体化雷达炮塔的防空车持续扇区/周向扫描
         targetRelTurretYaw = wrapAngleRad(st.turretYaw + 1.8 * safeDt);
@@ -463,7 +467,7 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         targetBarrelPitch = 0.03 + Math.sin(nowSec * 1.1 + phase) * 0.015;
       }
 
-      if (u.iconKind === 'aa' && !agPt && rig?.turretPivot) {
+      if (u.iconKind === 'aa' && !aimPt && rig?.turretPivot) {
         st.turretYaw = targetRelTurretYaw;
       } else {
         st.turretYaw = lerpAngle(st.turretYaw, targetRelTurretYaw, turretAlpha);
@@ -473,6 +477,10 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
       if (rig?.turretPivot) rig.turretPivot.rotation.y = st.turretYaw;
       if (rig?.barrelPivot) rig.barrelPivot.rotation.x = st.barrelPitch;
+      if (rig?.gunPivot && aimPt) {
+        st.gunYaw = st.turretYaw;
+        rig.gunPivot.rotation.y = st.gunYaw;
+      }
       if (rig?.radarPivot) rig.radarPivot.rotation.y = st.radarAngle;
     } else if (u.role === 'helicopter') {
       const hoverHeave = Math.sin(nowSec * Math.PI * 2 * 0.9 + phase) * 0.28;
@@ -489,7 +497,17 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
       st.mainRotorAngle = (st.mainRotorAngle + 26.0 * safeDt) % (Math.PI * 2);
       st.tailRotorAngle = (st.tailRotorAngle + 48.0 * safeDt) % (Math.PI * 2);
-      st.gunYaw = Math.sin(nowSec * 1.05 + phase) * 0.42;
+      const agPt = u.lastAttackGroundIntent?.point || null;
+      const hasAgPt = Boolean(agPt && Number.isFinite(agPt.x) && Number.isFinite(agPt.z) && (agPt.y === undefined || Number.isFinite(agPt.y)));
+      const cp = u.combatAimPoint;
+      const hasCombatAim = Boolean(cp && Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z));
+      const heliAimPt = hasAgPt ? agPt : (hasCombatAim ? cp : null);
+      if (heliAimPt) {
+        const aimYaw = wrapAngleRad(Math.atan2(heliAimPt.x - pose.x, heliAimPt.z - pose.z) - pose.yaw);
+        st.gunYaw = lerpAngle(st.gunYaw, clamp(aimYaw, -1.35, 1.35), turretAlpha);
+      } else {
+        st.gunYaw = Math.sin(nowSec * 1.05 + phase) * 0.42;
+      }
 
       if (rig?.mainRotorPivot) rig.mainRotorPivot.rotation.y = st.mainRotorAngle;
       if (rig?.tailRotorPivot) {

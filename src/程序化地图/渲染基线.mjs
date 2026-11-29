@@ -1,6 +1,6 @@
 /**
- * 项目唯一风格化渲染基线配置源（680p + 复古微缩 Stylized + 16:9 / 21:9 Hor+ 双画幅）。
- * 适用范围：程序化大地图及今后全部新开发、测试与实战 3D 场景模块（不回溯修改历史已冻结旧端口）。
+ * 项目唯一风格化渲染基线配置源（680p 冷硬微缩沙盘 Stylized A1 + 远景 3D 移轴景深 + 16:9 / 21:9 Hor+ 双画幅）。
+ * 适用范围：程序化大地图、4B 武器库及今后全部新开发、测试与实战 3D 场景模块（不回溯修改历史已冻结旧端口）。
  * 对应规范文档：docs/渲染风格与分辨率基线规范.md（由 scripts/检查项目结构.py 自动校验同步性）。
  */
 
@@ -8,7 +8,8 @@ export const ASPECT_CYCLE = Object.freeze(['16:9', '21:9', 'full']);
 
 export const RENDER_STYLE_BASELINE = Object.freeze({
   id: 'stylized-680p-v1',
-  name: '680p 复古微缩 Stylized',
+  styleRevision: 'a1-tactical-diorama-v2',
+  name: '680p 冷硬微缩沙盘 Stylized',
   verticalHeight: 680,
   defaultAspect: '16:9',
   aspects: Object.freeze({
@@ -41,7 +42,16 @@ export const RENDER_STYLE_BASELINE = Object.freeze({
     antialias: true,
     pixelRatio: 1,
     toneMapping: 'ACESFilmic',
-    exposure: 1.18,
+    exposure: 1.05,
+  }),
+  // A1 冷硬微缩军事沙盘统一晴日冷暖光照基底（暖金斜阳 × 清冷蓝灰阴影）
+  lighting: Object.freeze({
+    hemiSky: 0x9ec0e4,
+    hemiGround: 0x3e4542,
+    hemiIntensity: 0.86,
+    sunColor: 0xffdfae,
+    sunIntensity: 3.20,
+    sunDir: Object.freeze([-0.96, 1.32, 0.58]),
   }),
   postprocess: Object.freeze({
     bloomEnabledByDefault: true,
@@ -50,8 +60,8 @@ export const RENDER_STYLE_BASELINE = Object.freeze({
     bloomRadius: 0.36,
     msaaSamples: 4,
     tiltShiftDof: Object.freeze({
-      kind: 'far-depth-3d', // 仅远景 3D 深度自然景深（前景与高空固定翼 CoC=0 绝对锐利，同栋建筑零腰斩）
-      defaultMode: 'soft', // 'off' | 'soft' | 'standard'
+      kind: 'far-depth-3d', // 仅远景 3D 深度自然移轴景深（前景与高空固定翼 CoC=0 绝对锐利，同栋建筑零腰斩）
+      defaultMode: 'soft', // 'off' | 'soft' (A1+ 精致移轴) | 'standard' (A1-M 微距强移轴)
       modes: Object.freeze({
         off: Object.freeze({
           label: '关闭',
@@ -60,31 +70,53 @@ export const RENDER_STYLE_BASELINE = Object.freeze({
           farStartRatio: 1.0,
           farEndRatio: 1.0,
           farHazeStrength: 0.0,
+          farHazeColor: 0x86a1bb,
         }),
         soft: Object.freeze({
           label: '柔和',
-          maxBlurPx: 3.6,
-          blurSpread: 0.58,
-          farStartRatio: 0.22,
+          maxBlurPx: 3.2,
+          blurSpread: 0.48,
+          farStartRatio: 0.28,
           farEndRatio: 1.08,
-          farHazeStrength: 0.035,
+          farHazeStrength: 0.055,
+          farHazeColor: 0x86a1bb,
         }),
         standard: Object.freeze({
           label: '标准',
-          maxBlurPx: 6.2,
-          blurSpread: 0.98,
-          farStartRatio: 0.14,
+          maxBlurPx: 5.8,
+          blurSpread: 0.84,
+          farStartRatio: 0.16,
           farEndRatio: 0.88,
-          farHazeStrength: 0.055,
+          farHazeStrength: 0.065,
+          farHazeColor: 0x86a1bb,
         }),
       }),
-      spanFadeStartM: 360,  // <= 360m 近中景全效自然远景景深
+      spanFadeStartM: 360,  // <= 360m 近中景全效自然远景移轴景深
       spanFadeEndM: 1200,   // >= 1200m 全图战略视角平滑降至 0% 并自动旁路
+    }),
+    // A1 冷硬微缩沙盘单 Pass 调色与深度立体增强（随 DoF CoC 自动衰减防虚焦硬边穿帮）
+    dioramaGrade: Object.freeze({
+      enabled: true,
+      outlineStrength: 0.13,
+      creaseHighlight: 0.16,
+      groundAo: 0.36,
+      greenTame: 0.48,
+      autumnShift: 0.12,
+      vibranceCap: 0.56,
+      asphaltDarken: 0.22,
+      contrast: 1.08,
+      saturation: 0.93,
+      vignette: 0.08,
+      farHazeWhenNoDof: 0.10,
+      shadowTint: Object.freeze([-0.018, 0.002, 0.032]),
+      highlightTint: Object.freeze([1.03, 1.00, 0.95]),
+      outlineColor: 0x1c2126,
+      hazeColor: 0x86a1bb,
     }),
   }),
   canvasStyle: Object.freeze({
     imageRendering: 'pixelated',
-    filter: 'contrast(1.08) saturate(1.10) sepia(0.06)',
+    filter: 'none', // 去除旧版 sepia(0.06) 泛黄滤镜，由 TacticalDioramaGradePass 提供精准冷暖分离
   }),
   uiLayerIsolation: true,
 });
@@ -127,10 +159,10 @@ export function getStandardAspectSpec(aspectKey, viewportW = null, viewportH = n
 }
 
 /**
- * 将唯一 680p 复古微缩 Stylized 样式严格绑定至 3D WebGL <canvas>：
+ * 将唯一 680p 冷硬微缩沙盘 Stylized 样式严格绑定至 3D WebGL <canvas>：
  * - 开启硬件 MSAA (antialias: true) 抑制镜头平移闪烁，锁定 pixelRatio = 1；
- * - 3D 画布应用 pixelated 最近邻上采样与复古微缩调色滤镜；
- * - 上层 DOM HUD、按钮与载具名牌保持 100% 显示器原生超清且不叠加复古滤镜。
+ * - 3D 画布应用 pixelated 最近邻锐利上采样（调色统一由 TacticalDioramaGradePass 精确执行，不再叠加泛黄 CSS filter）；
+ * - 上层 DOM HUD、按钮与载具名牌保持 100% 显示器原生超清。
  */
 export function applyStylized680pCanvas(
   renderer,
@@ -152,6 +184,7 @@ export function applyStylized680pCanvas(
   cv.style.imageRendering = RENDER_STYLE_BASELINE.canvasStyle.imageRendering;
   cv.style.filter = RENDER_STYLE_BASELINE.canvasStyle.filter;
   cv.dataset.renderBaseline = RENDER_STYLE_BASELINE.id;
+  cv.dataset.styleRevision = RENDER_STYLE_BASELINE.styleRevision;
   cv.dataset.aspect = spec.key;
   return spec;
 }

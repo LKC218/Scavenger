@@ -227,19 +227,34 @@ export function enhanceFoliageMaterial(material, {
       : fadeMode === 'mid'
       ? `
         if (uDitherEnabled > 0.5 && (vFoliageMorph < -0.5 || vFoliageMorph >= 0.95)) discard;
-        vec3 canopyTint = max(uCalibratedTint * uCalibratedTint * 1.15, vec3(0.045, 0.095, 0.025));
-        diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.92, 1.16, vLocalHeightFrac), canopyTint, clamp(vFoliageMorph, 0.0, 1.0) * 0.65);
+        vec3 canopyTint = max(uCalibratedTint * uCalibratedTint * 1.08, vec3(0.042, 0.088, 0.024));
+        diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.78, 1.06, vLocalHeightFrac), canopyTint, clamp(vFoliageMorph, 0.0, 1.0) * 0.65);
         if (uDitherEnabled > 0.5 && uHazeStrength > 0.002) {
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.72, 0.64), clamp(uHazeStrength * 0.55, 0.0, 0.20));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.74), clamp(uHazeStrength * 0.55, 0.0, 0.20));
         }
       `
       : `
         if (uDitherEnabled > 0.5 && vFoliageMorph < 0.04) discard;
-        float canopyMicro = 0.92 + 0.14 * sin(vFoliageWorldPos.x * 0.22 + cos(vFoliageWorldPos.z * 0.19))
-                                  + 0.08 * cos(vFoliageWorldPos.z * 0.55 - vFoliageWorldPos.x * 0.47);
+        // 双尺度非周期旋转值噪点，彻底消除宏观集群林冠的周期性斜条纹（搓衣板感）
+        vec2 cpA = vFoliageWorldPos.xz * 0.048;
+        vec2 ciA = floor(cpA); vec2 cfA = cpA - ciA; cfA = cfA * cfA * (3.0 - 2.0 * cfA);
+        float h00 = fract(sin(dot(ciA, vec2(127.1, 311.7))) * 43758.5453);
+        float h10 = fract(sin(dot(ciA + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+        float h01 = fract(sin(dot(ciA + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+        float h11 = fract(sin(dot(ciA + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+        float nMacro = mix(mix(h00, h10, cfA.x), mix(h01, h11, cfA.x), cfA.y);
+        mat2 rotCanopy = mat2(0.80, -0.60, 0.60, 0.80);
+        vec2 cpB = (rotCanopy * vFoliageWorldPos.xz) * 0.135;
+        vec2 ciB = floor(cpB); vec2 cfB = cpB - ciB; cfB = cfB * cfB * (3.0 - 2.0 * cfB);
+        float g00 = fract(sin(dot(ciB, vec2(269.5, 183.3))) * 43758.5453);
+        float g10 = fract(sin(dot(ciB + vec2(1.0, 0.0), vec2(269.5, 183.3))) * 43758.5453);
+        float g01 = fract(sin(dot(ciB + vec2(0.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);
+        float g11 = fract(sin(dot(ciB + vec2(1.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);
+        float nDetail = mix(mix(g00, g10, cfB.x), mix(g01, g11, cfB.x), cfB.y);
+        float canopyMicro = 0.80 + 0.24 * nMacro + 0.14 * nDetail;
         diffuseColor.rgb *= canopyMicro;
         if (uDitherEnabled > 0.5 && uHazeStrength > 0.002) {
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.72, 0.64), clamp(uHazeStrength * 0.55, 0.0, 0.20));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.70, 0.74), clamp(uHazeStrength * 0.55, 0.0, 0.20));
         }
       `;
 

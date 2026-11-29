@@ -27,6 +27,10 @@
 | [验证网页性能基线.py](验证网页性能基线.py) | 网页性能基线与 Phase 1/3 门禁 | Playwright、Edge/Chrome 硬件 WebGL、`127.0.0.1:8800` 主服务 | 只读采集单次正常冷启动/全精度升级 LongTask 与 JS 堆峰值（`--check-phase3` 强制校验 `postCoreMaxLongTaskMs <= 60ms` 与 `peakJsHeapMiB <= 380MiB`）、`waitForFullPrecision` 单例锁与道面单次提交、热路径强制回流/CSS 查询/静止名牌写 DOM 归零、正式 50 车满编与 100 混编 10Hz 模拟耗时及帧率，以及 `/editor` 放楼/删楼/地形笔刷迷雾实时失效闭环 |
 | [验证尸群流场规则.mjs](验证尸群流场规则.mjs) | 9km 尸群流场与行为单测（SCAV-33） | Node.js ESM（无 Three.js/DOM 硬依赖） | 校验 `horde-v1` 契约守恒、连续贴地/拒水拒峭坡、四级声源抢占与返乡闭环、跨 125m 块旋转薄墙 OBB 扫掠绕障与动态增删失效、1000 只热态 P95 `< 1.5 ms` 及仓内真实 `SCVI/SCVC/SCVH/zombies-v1` 抽样 |
 | [验证尸群实战渲染.py](验证尸群实战渲染.py) | 9km 尸群 680p 实战验收（SCAV-34 / S5） | Node.js、Playwright、Edge/Chrome 硬件 WebGL、临时端口 0 或 `--base-url` | 支持 `--static` 运行 11+ 项 Node 敌对边界单测，完整模式执行 `16:9 / 21:9` 680p 双画幅、`500/1000/0` 实数与 WebGL DrawCall 净增（`≤+16 DC` / 远景 `1–2 DC`）、受控延迟 LOD1 租约生命周期、战争迷雾零泄露与同簇底纹收缩、`404` 优雅降级、`100_mixed_combat` 与 `air-lab / editor / fastboot` 隔离及 1000 只帧率耗时采集 |
+| [验证尸群攻防规则.mjs](验证尸群攻防规则.mjs) | 9km 尸群双向攻防与尸体池纯规则单测（SCAV-36） | Node.js ESM（无 Three.js/DOM 硬依赖） | 校验 3D 胶囊直击、溅射衰减与墙体遮挡、非 `1.0×` 倍率派生、防幽灵反咬、独立车损通道、`SMOKE→FIRE→DESTROYED` 分级、FIFO 尸体/残骸池与 `clearWrecks`、旋转 OBB 履带碾压及 1000 只联合 P95 `< 0.5 ms` |
+| [验证尸群攻防实战.py](验证尸群攻防实战.py) | 9km 实战全武器攻防、残骸防死锁与 680p 验收（SCAV-38） | Node.js、Playwright、Edge/Chrome 硬件 WebGL、临时端口 0 或 `--base-url` | 支持 `--static` 语法/挂载审计与全量 Node 规则回归；完整模式覆盖地/旋/固定翼真实清群与迷雾防盲射、血雾与 VFX `≤6 DC`/0 光源（`bloom=1/0`）、尸体池 FIFO/TTL、近战损毁→焦黑残骸→全灭清空→66 连毁槽位回收、重型履带碾压、弹丸寿命与地形遮挡/`return` ROE/桥面零分配采样、2 轮零 GPU 泄漏、1000 只 16:9+21:9 双画幅性能、四模式严格隔离及 `fallback_sim` 降级双向攻防闭环 |
+| [验证尸群错相与群声规则.mjs](验证尸群错相与群声规则.mjs) | 9km 尸群动作错相与 3D 空间群声纯规则单测（SCAV-5） | Node.js ESM（无 Three.js/DOM 硬依赖） | 校验 500 只个体错相/速率/攻死微扰分布与跨剪辑过渡表、64 团簇 `≤4` 路持续槽与 `1/√n` 并发响度守恒、对数规模与相机旋转声像随动、迷雾内模糊方位与 2 档人数脱敏、瞬态防抖/4 路硬上限、静音与引怪解耦及 1000 只调度 P95 `< 0.25 ms` |
+| [验证尸群错相与群声实战.py](验证尸群错相与群声实战.py) | 9km 尸群错相动画与 3D 群声有声长测验收（SCAV-5） | Node.js、Playwright、Edge/Chrome 硬件 WebGL + WebAudio、临时端口 0 或 `--base-url` | 支持 `--static` 全量语法与 4 套 Node 单测回归；完整模式校验 `/api/horde-audio-manifest` 与 `/horde-audio/*` 白名单防穿越、680p 近景错相与跨剪辑过渡/0 新增 DC、有声长测零爆音（`peak <= 0.98`）/镜头旋转声像随动、迷雾内脱敏方位、`/settings` 音量开关与底层引怪解耦、1000 只性能及四模式零请求隔离 |
 
 ## 常用命令
 

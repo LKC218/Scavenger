@@ -2814,6 +2814,308 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
   }
 }
 
+/* ==========================================================================
+   11. V2.2 主机手柄专属 HUD 共享基元（方案 II：物理菱形武器盘 + 焦点卡活化 + 情景提示条）
+       约束：常驻战斗 HUD 零 backdrop-filter、零 transform: scale()，支持 680p 三档物理尺码
+   ========================================================================== */
+.ui-cmd-wep-grid.is-diamond {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto auto;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 44px;
+  padding: 3px 4px;
+  text-align: center;
+}
+
+[data-ui-size="compact"] .ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card {
+  height: 40px;
+  padding: 2px 3px;
+}
+
+[data-ui-size="xl"] .ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card {
+  height: 48px;
+  padding: 4px 5px;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card[data-cmd-slot-index="0"] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card[data-cmd-slot-index="2"] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card[data-cmd-slot-index="1"] {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-card[data-cmd-slot-index="3"] {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-well {
+  width: 100%;
+  height: 18px;
+  border: 0;
+  background: transparent;
+  justify-content: center;
+  gap: 4px;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-well .c-kbd {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  border-radius: var(--ui-r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ui-text-secondary);
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-well .c-ico svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-info {
+  width: 100%;
+  gap: 0;
+  align-items: center;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-row1 {
+  width: 100%;
+  justify-content: center;
+  gap: 3px;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-row1 .c-txt {
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-row1 .c-charge {
+  font-size: 9.5px;
+}
+
+.ui-cmd-wep-grid.is-diamond .ui-cmd-wep-row2 {
+  display: none;
+}
+
+.ui-cmd-diamond-hub {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  border-radius: var(--ui-r-control);
+  border: 1px dashed var(--ui-line-subtle);
+  background: rgba(11, 13, 20, 0.72);
+  color: var(--ui-text-muted);
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-cmd-diamond-hub b {
+  font-family: var(--ui-font-sans);
+  font-size: 10.5px;
+  color: var(--ui-text-primary);
+  line-height: 1.1;
+}
+
+.is-r2-layer-active .ui-cmd-diamond-hub {
+  border-style: solid;
+  border-color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+}
+
+.is-r2-layer-active .ui-cmd-diamond-hub b {
+  color: var(--ui-state-select);
+}
+
+/* 卡片左上角编组微标 [1]~[6] 与多车聚合最低血量/燃油红刻度 */
+.ui-card-cg-badge {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  z-index: 4;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(240, 211, 114, 0.56);
+  background: rgba(10, 12, 18, 0.90);
+  color: var(--ui-state-select);
+  font-family: var(--ui-font-mono);
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.ui-card-min-tick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--ui-state-danger);
+  box-shadow: 0 0 4px rgba(255, 82, 102, 0.85);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 方案 II 焦点活化卡（原生 CSS 宽度伸展承接实时实况窗，严禁 transform: scale()） */
+.ui-banner-card.is-gp-live-focal {
+  flex: 0 0 218px;
+  min-width: 218px;
+  border-color: var(--ui-state-select);
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45), 0 8px 20px rgba(0, 0, 0, 0.62);
+}
+
+[data-ui-size="compact"] .ui-banner-card.is-gp-live-focal {
+  flex-basis: 196px;
+  min-width: 196px;
+}
+
+[data-ui-size="xl"] .ui-banner-card.is-gp-live-focal {
+  flex-basis: 236px;
+  min-width: 236px;
+}
+
+/* 底部 AoE IV 风格极简动态情景提示条（零 backdrop-filter，零容器缩放） */
+.ui-gp-context-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 24px;
+  max-width: min(920px, calc(100% - 24px));
+  padding: 2px 11px 2px 6px;
+  border-radius: var(--ui-r-pill);
+  border: 1px solid var(--ui-line-base);
+  background: var(--ui-bg-pod);
+  box-shadow: var(--ui-rim-top), 0 6px 18px rgba(0, 0, 0, 0.55);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 11px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-ui-size="compact"] .ui-gp-context-bar {
+  min-height: 22px;
+  gap: 8px;
+  padding: 1px 9px 1px 5px;
+  font-size: 10px;
+}
+
+.ui-gp-ctx-mode {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 7px;
+  border-radius: var(--ui-r-pill);
+  background: rgba(240, 211, 114, 0.16);
+  border: 1px solid rgba(240, 211, 114, 0.44);
+  color: var(--ui-state-select);
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex: 0 0 auto;
+}
+
+.ui-gp-ctx-mode[data-tone="ground"] {
+  background: var(--ui-ch-ground-fill);
+  border-color: rgba(56, 229, 192, 0.45);
+  color: var(--ui-ch-ground);
+}
+
+.ui-gp-ctx-mode[data-tone="heli"] {
+  background: var(--ui-ch-heli-fill);
+  border-color: rgba(104, 200, 255, 0.45);
+  color: var(--ui-ch-heli);
+}
+
+.ui-gp-ctx-mode[data-tone="plane"] {
+  background: var(--ui-ch-plane-fill);
+  border-color: rgba(177, 151, 252, 0.48);
+  color: var(--ui-ch-plane-inner);
+}
+
+.ui-gp-ctx-mode[data-tone="danger"] {
+  background: var(--ui-state-danger-fill);
+  border-color: rgba(255, 82, 102, 0.52);
+  color: var(--ui-state-danger);
+}
+
+.ui-gp-ctx-mode[data-tone="safe"] {
+  background: var(--ui-state-safe-fill);
+  border-color: rgba(60, 214, 159, 0.48);
+  color: var(--ui-state-safe);
+}
+
+.ui-gp-ctx-mode[data-tone="neutral"] {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--ui-line-base);
+  color: var(--ui-text-secondary);
+}
+
+.ui-gp-ctx-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.ui-gp-ctx-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ui-text-primary);
+}
+
+.ui-gp-ctx-sep {
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  color: var(--ui-text-muted);
+}
+
+.ui-gp-ctx-lbl {
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
 [hidden] {
   display: none !important;
 }

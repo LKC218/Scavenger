@@ -173,6 +173,18 @@ export function resolveCancelKeyAction({
   return 'noop';
 }
 
+/**
+ * 纯规则：部署抽屉手柄专属快捷键仲裁（L1/R1 切兵种页签，物理 □ 进入地图落点部署）。
+ */
+export function resolveDeployDrawerAction(buttonIndex, { confirmIndex = GAMEPAD_BUTTON.SOUTH, cancelIndex = GAMEPAD_BUTTON.EAST } = {}) {
+  if (buttonIndex === GAMEPAD_BUTTON.L1) return { kind: 'category', dir: -1 };
+  if (buttonIndex === GAMEPAD_BUTTON.R1) return { kind: 'category', dir: 1 };
+  if (buttonIndex === confirmIndex) return { kind: 'confirm' };
+  if (buttonIndex === cancelIndex) return { kind: 'cancel' };
+  if (buttonIndex === GAMEPAD_BUTTON.WEST) return { kind: 'pick_drop' };
+  return null;
+}
+
 function readButtonPressed(pad, idx, threshold = 0.5) {
   const b = pad?.buttons?.[idx];
   if (!b) return false;
@@ -474,7 +486,7 @@ export function createGamepadCombatController({
     return { active: true, state: rEval.state, distM };
   }
 
-  function stepOverlayFocus(pad, dtSec, nowMs, confirmIdx, cancelIdx) {
+  function stepOverlayFocus(pad, dtSec, nowMs, confirmIdx, cancelIdx, overlayContainer = null) {
     if (!overlayFocusNav.isActive()) {
       overlayFocusNav.setActive(true);
     }
@@ -499,6 +511,24 @@ export function createGamepadCombatController({
     const cancelDown = readButtonPressed(pad, cancelIdx);
     const optionsDown = readButtonPressed(pad, GAMEPAD_BUTTON.OPTIONS);
     const createDown = readButtonPressed(pad, GAMEPAD_BUTTON.CREATE);
+
+    if (overlayContainer?.id === 'deploy-drawer') {
+      const l1Down = readButtonPressed(pad, GAMEPAD_BUTTON.L1);
+      const r1Down = readButtonPressed(pad, GAMEPAD_BUTTON.R1);
+      const westDown = readButtonPressed(pad, GAMEPAD_BUTTON.WEST);
+      if (l1Down && !prevBtns[GAMEPAD_BUTTON.L1]) {
+        hudBridge.cycleDeployCategory?.(-1);
+        overlayFocusNav.ensureFocus();
+      } else if (r1Down && !prevBtns[GAMEPAD_BUTTON.R1]) {
+        hudBridge.cycleDeployCategory?.(1);
+        overlayFocusNav.ensureFocus();
+      } else if (westDown && !prevBtns[GAMEPAD_BUTTON.WEST] && GAMEPAD_BUTTON.WEST !== confirmIdx && GAMEPAD_BUTTON.WEST !== cancelIdx) {
+        const focused = overlayFocusNav.getFocused();
+        const itemRow = focused?.closest?.('.scv-deploy-item');
+        const pickBtn = itemRow?.querySelector?.('.scv-deploy-pick-btn:not(:disabled)');
+        if (pickBtn) pickBtn.click();
+      }
+    }
 
     if (confirmDown && !prevBtns[confirmIdx]) {
       overlayFocusNav.confirm();
@@ -566,7 +596,7 @@ export function createGamepadCombatController({
     if (overlayContainer) {
       clearR2CommandLayer();
       overlayLayer?.setGamepadOverlay?.({ visible: false });
-      stepOverlayFocus(pad, dtSec, nowMs, confirmIndex, cancelIndex);
+      stepOverlayFocus(pad, dtSec, nowMs, confirmIndex, cancelIndex, overlayContainer);
       for (let i = 0; i < 18; i += 1) prevBtns[i] = readButtonPressed(pad, i);
       return;
     }

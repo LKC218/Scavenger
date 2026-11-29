@@ -842,6 +842,15 @@ button, input {
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), var(--ui-rim-top);
 }
 
+#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] {
+  border-color: rgba(72, 224, 134, 0.44);
+}
+
+#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] .scv-radar-topbar {
+  background: rgba(10, 17, 14, 0.98);
+  border-bottom-color: rgba(72, 224, 134, 0.22);
+}
+
 .scv-radar-topbar {
   display: flex;
   align-items: center;
@@ -3301,4 +3310,543 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
 .scv-airlab-btn-grid.is-4col .scv-airlab-btn {
   font-size: 10px;
   padding: 0 2px;
+}
+
+/* ====== 方案 II：主机手柄专属战斗 HUD（零键鼠回归 · 焦点卡实时活化 Live PiP · 物理菱形武器盘） ====== */
+.scv-gp-only {
+  display: none;
+}
+
+.scv-gp-focal-panel {
+  display: none;
+}
+
+.scv-card-hp-track {
+  position: relative;
+}
+
+.scv-gp-deck-row {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.scv-gp-wing-cap {
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-base);
+  background: rgba(14, 16, 24, 0.88);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.scv-gp-top-pill {
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--ui-r-pill);
+  border: 1px solid var(--ui-line-base);
+  background: var(--ui-bg-pod);
+  box-shadow: var(--ui-rim-top);
+  color: var(--ui-text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.scv-gp-top-pill strong {
+  font-weight: 800;
+  color: var(--ui-text-primary);
+}
+
+.scv-gp-top-status.is-r2-on {
+  border-color: var(--ui-state-select);
+  color: var(--ui-state-select);
+}
+
+.scv-gp-top-status.is-r2-on strong {
+  color: var(--ui-state-select);
+}
+
+.scv-gp-top-status.is-aim-on {
+  border-color: var(--ui-ch-plane);
+  color: var(--ui-ch-plane-inner);
+}
+
+.scv-gp-top-status.is-aim-on strong {
+  color: var(--ui-ch-plane-inner);
+}
+
+.scv-gp-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--ui-line-base);
+  flex: 0 0 auto;
+}
+
+.scv-gp-chip-act,
+.scv-gp-glyph-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-gp-pad-head {
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 4px;
+  margin-bottom: 1px;
+  border-bottom: 1px solid var(--ui-line-subtle);
+  font-size: 10.5px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-gp-pad-head-l,
+.scv-gp-pad-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.scv-gp-pad-head strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+}
+
+.scv-gp-pad-page {
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: var(--ui-r-pill);
+  border: 1px solid rgba(240, 211, 114, 0.44);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+}
+
+.scv-gp-deploy-tab-hint {
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-gp-deploy-tab-hint span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scv-gp-ctx-row {
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 24px;
+  margin-top: -2px;
+  pointer-events: none;
+}
+
+/* ====== 激活态：body[data-input-mode="gamepad"] 切换至方案 II 主机专属 HUD ====== */
+body[data-input-mode="gamepad"] .scv-gp-only {
+  display: inline-flex;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-pad-head.scv-gp-only,
+body[data-input-mode="gamepad"] .scv-gp-deploy-tab-hint.scv-gp-only,
+body[data-input-mode="gamepad"] .scv-gp-ctx-row.scv-gp-only {
+  display: flex;
+}
+
+/* 1. 顶栏去键鼠化 + 隐藏键鼠提示条 */
+body[data-input-mode="gamepad"] #hud-back-lobby-btn,
+body[data-input-mode="gamepad"] .scv-tele-pod,
+body[data-input-mode="gamepad"] .scv-center-island,
+body[data-input-mode="gamepad"] .scv-top-right > .ui-prompt-btn,
+body[data-input-mode="gamepad"] #btn-native-fullscreen,
+body[data-input-mode="gamepad"] #btn-toggle-editor,
+body[data-input-mode="gamepad"] #hud-top-toast {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-hud-grid {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 5px;
+  padding-bottom: 6px;
+}
+
+/* 2. 左走廊：隐藏常驻鼠标部署轨，精简部署抽屉防手柄误操作 */
+body[data-input-mode="gamepad"] #hud-deploy-rail,
+body[data-input-mode="gamepad"] .scv-deploy-search,
+body[data-input-mode="gamepad"] #btn-deploy-clear-cat {
+  display: none !important;
+}
+
+/* 3. 左下雷达：剥离鼠标微按钮，瘦身至高净空比例，保留 1~6 编组条与只读 N▲/9KM */
+body[data-input-mode="gamepad"] .scv-radar-dock:not(.is-expanded-map) {
+  --scv-mm-size: 148px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-radar-dock:not(.is-expanded-map) {
+  --scv-mm-size: 132px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-radar-dock:not(.is-expanded-map) {
+  --scv-mm-size: 164px;
+}
+
+body[data-input-mode="gamepad"] .scv-radar-topbar,
+body[data-input-mode="gamepad"] .scv-mm-right-ctrls,
+body[data-input-mode="gamepad"] #hud-mm-hint {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-compass-btn {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  cursor: default;
+}
+
+body[data-input-mode="gamepad"] .scv-cg-strip {
+  padding: 3px 4px;
+  gap: 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-cg-btn {
+  height: 20px;
+  min-height: 20px;
+  font-size: 10px;
+}
+
+/* 4. 底中卡带：隐藏鼠标页签，L1/R1 翼标夹持，未选卡保持 3/4 立绘微卡，焦点卡原地活化 Live PiP */
+body[data-input-mode="gamepad"] .scv-deck-tabs {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-card-deck:not(.is-expanded) {
+  height: 112px;
+  padding: 5px 7px;
+  gap: 0;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-card-deck:not(.is-expanded) {
+  height: 102px;
+  padding: 4px 6px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-card-deck:not(.is-expanded) {
+  height: 122px;
+  padding: 6px 8px;
+}
+
+body[data-input-mode="gamepad"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
+  flex: 0 0 58px;
+  min-width: 58px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
+  flex: 0 0 52px;
+  min-width: 52px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
+  flex: 0 0 64px;
+  min-width: 64px;
+}
+
+/* 焦点卡活化内部双栏结构（左 Live PiP 实况窗 + 右实时遥测/ROE/双条） */
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .ui-banner-card-art,
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-top,
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-footer {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal .scv-gp-focal-panel {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 4px 6px 4px 4px;
+  align-items: stretch;
+  background: linear-gradient(135deg, rgba(28, 31, 44, 0.96) 0%, rgba(13, 15, 22, 0.98) 100%);
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-unit-card.is-gp-live-focal .scv-gp-focal-panel {
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 5px;
+  padding: 3px 5px 3px 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--ui-r-sm);
+  overflow: hidden;
+  background: #0a0c12;
+  display: flex;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot .scv-pip-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--ui-r-sm);
+  border-color: rgba(240, 211, 114, 0.55);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot .scv-pip-viewport {
+  height: 100% !important;
+  flex: 1 1 auto;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot #btn-pip-static,
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot #btn-pip-angle,
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot .scv-pip-hp-bar {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-pip-slot::after {
+  content: "LIVE";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  z-index: 4;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(9, 11, 17, 0.84);
+  border: 1px solid rgba(60, 214, 159, 0.55);
+  color: var(--ui-state-safe);
+  font-family: var(--ui-font-mono);
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 1px 0;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-cnt {
+  flex: 0 0 auto;
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(240, 211, 114, 0.18);
+  color: var(--ui-state-select);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-state {
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-roe {
+  flex: 0 0 auto;
+  font-family: var(--ui-font-mono);
+  font-size: 8.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  border: 1px solid var(--ui-line-base);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-roe[data-roe="free"] {
+  border-color: rgba(255, 82, 102, 0.48);
+  color: var(--ui-state-danger);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-roe[data-roe="return"] {
+  border-color: rgba(255, 184, 0, 0.48);
+  color: var(--ui-state-warn);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-roe[data-roe="hold"] {
+  border-color: rgba(56, 229, 192, 0.45);
+  color: var(--ui-ch-ground);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-roe[data-roe="manual"] {
+  border-color: rgba(177, 151, 252, 0.5);
+  color: var(--ui-ch-plane-inner);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-bar-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-bar-hd b {
+  color: var(--ui-text-primary);
+  font-weight: 800;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-track {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: visible;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 140ms;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-ammo-track {
+  height: 2.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+
+body[data-input-mode="gamepad"] .scv-gp-focal-ammo-fill {
+  height: 100%;
+  background: var(--ui-state-select);
+  transition: width 140ms;
+}
+
+/* 5. 右下舱：零重复，隐藏右侧 .scv-pip-hero，瘦身为纯物理菱形武器盘 */
+body[data-input-mode="gamepad"] .scv-right-dock {
+  width: 232px;
+  min-width: 212px;
+  padding: 6px 8px;
+  gap: 4px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-right-dock {
+  width: 210px;
+  min-width: 196px;
+  padding: 5px 6px;
+  gap: 3px;
+}
+
+body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-right-dock {
+  width: 252px;
+  min-width: 232px;
+  padding: 7px 9px;
+  gap: 5px;
+}
+
+body[data-input-mode="gamepad"] .scv-right-dock .scv-pip-hero,
+body[data-input-mode="gamepad"] #hud-cmd-pager {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged .ui-cmd-grid.is-partitioned {
+  gap: 4px;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged .ui-cmd-util-bar {
+  gap: 4px;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged .ui-cmd-util-btn {
+  height: 24px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged .ui-cmd-util-left .c-ico svg {
+  width: 13px;
+  height: 13px;
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged.is-r2-layer-active .ui-cmd-wep-card:not(.is-standby-slot):not(.is-empty) {
+  border-color: rgba(240, 211, 114, 0.72);
+  background: linear-gradient(180deg, rgba(44, 41, 30, 0.96), rgba(24, 24, 28, 0.98));
+}
+
+body[data-input-mode="gamepad"] #hud-cmd-paged.is-r2-layer-active .ui-cmd-wep-card .c-kbd,
+body[data-input-mode="gamepad"] #hud-cmd-paged.is-r2-layer-active .ui-cmd-util-btn .c-kbd {
+  min-width: 16px;
+  padding: 0 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-detail-card {
+  width: 356px;
 }

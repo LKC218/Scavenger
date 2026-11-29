@@ -740,6 +740,14 @@
                 <button type="button" class="ui-size-seg-btn" data-dof="standard">标准</button>
               </div>
             </div>
+            <div class="ui-field-row" style="gap:10px">
+              <span>战术雷达风格 (<code>minimapThemeMode</code>)</span>
+              <div class="ui-size-seg" id="v22-minimap-theme-seg" role="group" aria-label="战术雷达视觉风格偏好">
+                <button type="button" class="ui-size-seg-btn active" data-mm-theme="auto">双态</button>
+                <button type="button" class="ui-size-seg-btn" data-mm-theme="military_glow">军图微光</button>
+                <button type="button" class="ui-size-seg-btn" data-mm-theme="phosphor_radar">暗绿雷达</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -868,6 +876,44 @@
                 </div>
               </div>
               <p class="spec-section-desc" id="v22-fn-status">点击方向/确认/取消按钮演练二维空间焦点移动、滑块左右调节与定制 `.ui-select` 展开选择（全程零提示音）。</p>
+            </div>
+
+            <!-- 下：方案 II 主机手柄专属 HUD 共享基元演练（物理菱形武器盘 + 焦点活化兵牌 + 贴底情景提示条） -->
+            <div class="v22-gp-panel" style="grid-column:1 / -1">
+              <div class="v22-gp-subhead">
+                <strong>方案 II 主机手柄专属 HUD 共享基元（.ui-cmd-wep-grid.is-diamond · .ui-banner-card.is-gp-live-focal · .ui-gp-context-bar）</strong>
+                <div class="hud-row">
+                  <button type="button" class="ui-btn ui-btn--sm" id="v22-gp-r2-demo-btn" aria-pressed="false">模拟按住 R2 武器层</button>
+                  <div class="ui-seg" id="v22-gp-ctx-seg" role="group" aria-label="情景提示条状态切换">
+                    <button type="button" class="active" data-ctx-state="play">作战指挥</button>
+                    <button type="button" data-ctx-state="r2">R2 武器层</button>
+                    <button type="button" data-ctx-state="targeting">拖线扫射</button>
+                    <button type="button" data-ctx-state="deploy">部署抽屉</button>
+                  </div>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.1fr);gap:14px;align-items:center">
+                <div style="display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:4px 2px">
+                  <div class="ui-banner-card is-gp-live-focal" data-channel="plane" style="height:98px;padding:6px 8px;display:flex;flex-direction:column;justify-content:space-between;position:relative">
+                    <span class="ui-card-cg-badge">1</span>
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding-left:18px;font-size:11px;font-weight:800">
+                      <span>A-10C 雷电 II · LIVE 焦点卡</span>
+                      <span class="ui-badge" data-tone="plane">纯手操</span>
+                    </div>
+                    <div style="font-size:10px;color:var(--ui-text-secondary)">单上下文 Live PiP 活化入驻 · 零信息重复 · 原生宽度伸展无 scale()</div>
+                    <div style="position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,0.14)">
+                      <div style="width:76%;height:100%;border-radius:2px;background:var(--ui-ch-plane)"></div>
+                      <div class="ui-card-min-tick" style="left:22%"></div>
+                    </div>
+                  </div>
+                </div>
+                <div id="v22-gp-diamond-shell" style="max-width:256px;width:100%;justify-self:end">
+                  <div class="ui-cmd-wep-grid is-diamond" id="v22-gp-diamond-demo"></div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:center;padding-top:4px">
+                <div class="ui-gp-context-bar" id="v22-gp-context-demo" aria-live="polite"></div>
+              </div>
             </div>
           </div>
         </div>

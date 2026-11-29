@@ -18,7 +18,7 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".css", ".html"}
 PRIVATE_PATH = re.compile(r"\b[A-Za-z]:[\\/](?:SteamLibrary|Users)[\\/]", re.IGNORECASE)
 REMOTE_HTML_DEP = re.compile(r"<(?:script|link)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统"]  # 正式全仓防漂移门禁
+UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板"]  # 正式全仓防漂移门禁
 UI_SEMANTIC_VAR_DEF = re.compile(r"(--ui-(?:ch|state)-[a-z0-9-]+)\s*:")
 NATIVE_SELECT_TAG = re.compile(r"<select\b", re.IGNORECASE)
 SILHOUETTE_LITERAL_FINGERPRINT = "M2.2 14.4 L4.2 11.8"
@@ -171,7 +171,7 @@ def check_ui_spec_sync(errors, nav_text):
         # V2.2 三向同步防滞后门禁：核心源新增的实战基元、视距标绘原语与偏好键必须在 /ui-spec 与总规范文档同步呈现
         spec_combined = (spec_html.read_text(encoding="utf-8") if spec_html.is_file() else "") + "\n" + js_text
         ctrl_text = ctrl_js.read_text(encoding="utf-8") if ctrl_js.is_file() else ""
-        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-hover"):
+        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-hover"):
             if comp_cls not in spec_combined:
                 errors.append(f"活体规范台缺少 V2.2 实战基元演示（防滞后门禁）：{comp_cls}")
             if doc_text and comp_cls not in doc_text:
@@ -179,7 +179,7 @@ def check_ui_spec_sync(errors, nav_text):
         for brand_ref in ("BRAND_IDENTITY", "createBrandLogoSvg", "createBrandLockup", "drawBrandLogoCanvas"):
             if brand_ref not in spec_combined:
                 errors.append(f"活体规范台缺少品牌标识程序化体系同步引用（防滞后门禁）：{brand_ref}")
-        for ctrl_api in ("syncCmdPagerIndicator", "runCmdPageTransition", "renderTacticalWheel", "resolveWheelSectorFromVector", "clampWheelVisualCenter", "renderVehicleDetailCard", "renderVehicleHoverCard", "attachDeckHoverCardController", "createInputModeController", "applyInputKeycaps", "createFocusNavigator"):
+        for ctrl_api in ("syncCmdPagerIndicator", "runCmdPageTransition", "renderTacticalWheel", "resolveWheelSectorFromVector", "clampWheelVisualCenter", "renderVehicleDetailCard", "renderVehicleHoverCard", "attachDeckHoverCardController", "createInputModeController", "applyInputKeycaps", "createFocusNavigator", "resolveGamepadContextHints", "renderGamepadContextBar"):
             if ctrl_api not in ctrl_text:
                 errors.append(f"src/界面规范/交互控件.mjs 缺少翻页/轮盘交互工具导出：{ctrl_api}")
             if ctrl_api not in js_text:
@@ -199,7 +199,7 @@ def check_ui_spec_sync(errors, nav_text):
                 errors.append(f"活体规范台脚本缺少 V2.2 标绘原语同源演练（防滞后门禁）：{prim_fn}")
             if doc_text and prim_fn not in doc_text:
                 errors.append(f"docs/全局UI-UX规范.md 缺少 V2.2 标绘原语登记：{prim_fn}")
-        for pref_key in ("vehicleAudioEnabled", "dofMode", "inputPromptMode", "psConfirmSwap", "dualsenseTriggerIntensity", "dualsenseHapticIntensity", "dualsenseGyroEnabled", "dualsenseSpeakerEnabled"):
+        for pref_key in ("vehicleAudioEnabled", "dofMode", "minimapThemeMode", "inputPromptMode", "psConfirmSwap", "dualsenseTriggerIntensity", "dualsenseHapticIntensity", "dualsenseGyroEnabled", "dualsenseSpeakerEnabled"):
             if pref_key not in spec_combined:
                 errors.append(f"活体规范台缺少偏好键演示（防滞后门禁）：{pref_key}")
             if doc_text and pref_key not in doc_text:
@@ -265,7 +265,7 @@ def check_render_baseline_sync(errors, nav_text):
     html_text = play_html.read_text(encoding="utf-8")
     agents_text = agents_doc.read_text(encoding="utf-8") if agents_doc.is_file() else ""
 
-    for token in ("stylized-680p-v1", "680", "1208", "1588", "pixelated", "contrast(1.08) saturate(1.10) sepia(0.06)", "antialias: true", "bloomThreshold", "tiltShiftDof"):
+    for token in ("stylized-680p-v1", "a1-tactical-diorama-v2", "680", "1208", "1588", "pixelated", "exposure: 1.05", "antialias: true", "bloomThreshold", "tiltShiftDof", "dioramaGrade"):
         if token not in cfg_text:
             errors.append(f"渲染基线配置源缺少冻结参数 {token}：src/程序化地图/渲染基线.mjs")
         if token not in doc_text:
@@ -313,6 +313,46 @@ def check_balance_scales_sync(errors, nav_text):
         errors.append("docs/apps-code-map.md 缺少数值基底与全局倍率规范登记")
     if "GLOBAL_BALANCE_SCALES" not in agents_text or "docs/地图与载具/数值基底与全局倍率规范.md" not in agents_text:
         errors.append("AGENTS.md 缺少 GLOBAL_BALANCE_SCALES 全局数值基底强制条款")
+
+
+def check_dev_panel_sync(errors, nav_text):
+    """校验多页响应式开发者测试面板（dev-panel-v1）规范、核心源码、主入口挂载与协作条款同步性。"""
+    spec_doc = ROOT / "docs/开发者测试面板规范.md"
+    entry_src = ROOT / "src/调试面板/引导入口.mjs"
+    reg_src = ROOT / "src/调试面板/注册表与契约.mjs"
+    shell_src = ROOT / "src/调试面板/面板外壳.mjs"
+    play_html = ROOT / "src/程序化地图/预览入口.html"
+    main_js = ROOT / "src/主入口/主入口.mjs"
+    agents_doc = ROOT / "AGENTS.md"
+
+    for p in (spec_doc, entry_src, reg_src, shell_src):
+        if not p.is_file():
+            errors.append(f"缺少开发者测试面板核心文件：{p.relative_to(ROOT).as_posix()}")
+            return
+
+    doc_text = spec_doc.read_text(encoding="utf-8")
+    reg_text = reg_src.read_text(encoding="utf-8")
+    entry_text = entry_src.read_text(encoding="utf-8")
+    agents_text = agents_doc.read_text(encoding="utf-8") if agents_doc.is_file() else ""
+
+    for token in ("dev-panel-v1", "registerDevTab", "persistent", "experimental", "resolveDevPanelLayout"):
+        if token not in reg_text:
+            errors.append(f"src/调试面板/注册表与契约.mjs 缺少核心契约符号：{token}")
+        if token not in doc_text:
+            errors.append(f"docs/开发者测试面板规范.md 缺少核心契约登记：{token}")
+
+    if "mountDevPanelEntry" not in entry_text or "__SCV_DEV_PANEL__" not in entry_text:
+        errors.append("src/调试面板/引导入口.mjs 缺少 mountDevPanelEntry 或 __SCV_DEV_PANEL__ 公开接口")
+    if "面板外壳.mjs" in entry_text and "import('./面板外壳.mjs')" not in entry_text:
+        errors.append("src/调试面板/引导入口.mjs 必须通过动态 import('./面板外壳.mjs') 懒加载外壳以保证关闭态零开销")
+    if play_html.is_file() and "mountDevPanelEntry" not in play_html.read_text(encoding="utf-8"):
+        errors.append("主实战入口未挂载开发者测试面板引导入口：src/程序化地图/预览入口.html")
+    if main_js.is_file() and "mountDevPanelEntry" not in main_js.read_text(encoding="utf-8"):
+        errors.append("主入口未挂载开发者测试面板引导入口：src/主入口/主入口.mjs")
+    if "开发者测试面板规范.md" not in nav_text or "引导入口.mjs" not in nav_text:
+        errors.append("docs/apps-code-map.md 缺少开发者测试面板规范或引导入口登记")
+    if "dev-panel-v1" not in agents_text or "docs/开发者测试面板规范.md" not in agents_text:
+        errors.append("AGENTS.md 缺少 dev-panel-v1 开发者测试面板协作条款")
 
 
 def check_daily_worklog_naming(errors):
@@ -369,6 +409,11 @@ def main():
         "docs/项目结构与开发约定.md", "docs/界面预览/README.md",
         "docs/全局UI-UX规范.md", "docs/渲染风格与分辨率基线规范.md",
         "docs/地图与载具/数值基底与全局倍率规范.md",
+        "docs/开发者测试面板规范.md",
+        "src/调试面板/引导入口.mjs", "src/调试面板/注册表与契约.mjs",
+        "src/调试面板/标准积木.mjs", "src/调试面板/面板外壳.mjs",
+        "src/调试面板/面板样式.css", "src/调试面板/默认分页装配.mjs",
+        "src/调试面板/README.md",
         "src/程序化地图/渲染基线.mjs",
         "src/程序化地图/数值基底与倍率规范.mjs",
         "src/界面规范/令牌.css", "src/界面规范/组件.css", "src/界面规范/场内视觉.css",
@@ -394,6 +439,7 @@ def main():
     check_ui_spec_sync(errors, nav_text)
     check_render_baseline_sync(errors, nav_text)
     check_balance_scales_sync(errors, nav_text)
+    check_dev_panel_sync(errors, nav_text)
     check_daily_worklog_naming(errors)
     paths = list(formal_files(ROOT))
     links = 0

@@ -66,6 +66,12 @@ import {
   aggregateDeckUnitsBySlug,
   classifyBuildingRadarTier,
   stylizeTacticalTerrainRgb,
+  stylizeMilitaryGlowTerrainRgb,
+  stylizePhosphorRadarTerrainRgb,
+  computeRoadGlowField,
+  normalizeMinimapThemeMode,
+  resolveActiveMinimapTheme,
+  MINIMAP_THEMES,
   extractRoadTriangles2D,
   rasterizeRoadTrianglesToMask,
 } from '../../src/程序化地图/战术小地图.mjs';
@@ -1326,6 +1332,47 @@ test('44. 方案 A 轮盘 16:9/21:9 四角内推防裁切与槽位提交四态�
   assert.equal(canCommitWheelSlot({ id: 'c', status: 'cooling', cooldownSec: 2.5 }).ok, false);
   assert.equal(canCommitWheelSlot({ id: 'd', status: 'ready' }).ok, true);
   assert.equal(canCommitWheelSlot({ id: 'e', status: 'active' }).ok, true);
+});
+
+test('45. 战术小地图双态视觉主题（方案 B+ / 暗 P31 磷光绿雷达）、3×3 离屏柔光场与偏好默认校验', () => {
+  // 1) 偏好默认值、合法性收敛与旧值 amber_cic 平滑迁移
+  assert.equal(DEFAULT_UI_PREFS.minimapThemeMode, 'auto');
+  assert.equal(normalizeMinimapThemeMode('auto'), 'auto');
+  assert.equal(normalizeMinimapThemeMode('military_glow'), 'military_glow');
+  assert.equal(normalizeMinimapThemeMode('phosphor_radar'), 'phosphor_radar');
+  assert.equal(normalizeMinimapThemeMode('amber_cic'), 'phosphor_radar');
+  assert.equal(normalizeMinimapThemeMode('invalid_theme'), 'auto');
+
+  // 2) 双态联动与锁定模式路由
+  assert.equal(resolveActiveMinimapTheme('auto', false), 'military_glow');
+  assert.equal(resolveActiveMinimapTheme('auto', true), 'phosphor_radar');
+  assert.equal(resolveActiveMinimapTheme('military_glow', true), 'military_glow');
+  assert.equal(resolveActiveMinimapTheme('phosphor_radar', false), 'phosphor_radar');
+  assert.ok(MINIMAP_THEMES.military_glow && MINIMAP_THEMES.phosphor_radar);
+  assert.equal(MINIMAP_THEMES.phosphor_radar.groundUnitFill, '#9bf5e0');
+
+  // 3) 方案 B+ 压暗降饱和对比现状军图，且保持林地与裸土色相区分
+  const baseForest = stylizeTacticalTerrainRgb(65, 118, 60);
+  const bPlusForest = stylizeMilitaryGlowTerrainRgb(65, 118, 60);
+  const bPlusSoil = stylizeMilitaryGlowTerrainRgb(140, 120, 88);
+  assert.ok(bPlusForest[1] < baseForest[1], `方案 B+ 林地应比现状更克制压暗: ${bPlusForest} vs ${baseForest}`);
+  assert.ok(bPlusForest[1] > bPlusForest[0] && bPlusSoil[0] >= bPlusSoil[2], '方案 B+ 仍应保留林地青绿与裸土暖褐区分');
+
+  // 4) 暗 P31 磷光绿雷达：极深冷黑绿底 + 林地暗纹略高于开阔地（绝不出现高饱和荧光爆亮底）
+  const radarForest = stylizePhosphorRadarTerrainRgb(65, 118, 60);
+  const radarPlain = stylizePhosphorRadarTerrainRgb(140, 120, 88);
+  assert.ok(radarForest[1] <= 34 && radarPlain[1] <= 34 && radarForest[1] > radarForest[0], '暗绿雷达底图须压低明度保高信噪比');
+  assert.ok(radarForest[1] >= radarPlain[1], '暗绿雷达应保留 10% 林地起伏暗纹边界');
+
+  // 5) 3×3 离屏柔光扩散场：跑道核心强扩散，紧邻像素被点亮，远端纯陆地保持 0
+  const S = 16;
+  const rm = new Uint8Array(S * S);
+  const wm = new Uint8Array(S * S);
+  rm[8 * S + 8] = 3;
+  const glow = computeRoadGlowField(rm, wm, S);
+  assert.equal(glow.length, S * S);
+  assert.ok(glow[8 * S + 8] > 0 && glow[8 * S + 9] > 0 && glow[8 * S + 10] > 0, '跑道周边 2px 内应生成柔和扩散光晕');
+  assert.equal(glow[0], 0, '远端纯陆地光晕场应为 0');
 });
 
 let passed = 0;

@@ -3,8 +3,10 @@
  */
 
 import { DEFAULT_MAP_BOUNDS } from './契约与仲裁.mjs';
+import { RENDER_STYLE_BASELINE } from '../程序化地图/渲染基线.mjs';
 
 export const CAMERA_TILT_RAD = (48 * Math.PI) / 180;
+const BASELINE_SUN_DIR = RENDER_STYLE_BASELINE.lighting?.sunDir || [-0.96, 1.32, 0.58];
 export const ZOOM_PRESET_TIERS = Object.freeze([115, 460, 9000]);
 
 export function shortestAngleDiff(fromAngle, toAngle) {
@@ -197,9 +199,9 @@ export function createCameraController({
       const shadowHalf = Math.max(95, Math.min(360, state.span * 0.95));
       sun.target.position.copy(state.center);
       sun.position.set(
-        state.center.x - shadowHalf * 0.85,
-        state.center.y + shadowHalf * 1.45,
-        state.center.z + shadowHalf * 0.55,
+        state.center.x + shadowHalf * BASELINE_SUN_DIR[0],
+        state.center.y + shadowHalf * BASELINE_SUN_DIR[1],
+        state.center.z + shadowHalf * BASELINE_SUN_DIR[2],
       );
       sun.shadow.camera.left = -shadowHalf;
       sun.shadow.camera.right = shadowHalf;

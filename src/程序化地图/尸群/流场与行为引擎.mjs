@@ -2,6 +2,7 @@ import {
   FIXED_DT, MAX_CLUSTERS, HORDE_ROLE_TABLE, HORDE_STATES, HORDE_CLIPS, HORDE_ENTITY_FLAGS,
   createHordeState, createHordeClusterBuffer, resolveRoleClipCode, validateHordeConfig,
 } from './尸群契约.mjs';
+import {deriveHordeCombatRules, deriveZombieTargetStats} from '../数值基底与倍率规范.mjs';
 
 const {ROAM, INVESTIGATE_SOUND, CHASE, SEARCH, RETURN_ZONE, DEAD} = HORDE_STATES;
 const {IDLE, MOVE, MOVE_FAST, ATTACK, DEATH} = HORDE_CLIPS;
@@ -18,8 +19,10 @@ const NO_PATH = 65535;
 const ROLE_COUNT = HORDE_ROLE_TABLE.length;
 const MAX_SOUNDS = 64;
 const MAX_TARGETS = 1024;
+const TARGET_LOOKUP_MASK = MAX_TARGETS * 2 - 1;
 const SEARCH_TICKS = 180;
-const DEATH_TICKS = 349;
+const {melee: DEFAULT_MELEE, corpses: {ttlTicks: DEATH_TICKS}} = deriveHordeCombatRules(FIXED_DT);
+const {zombieHp: DEFAULT_ZOMBIE_HP} = deriveZombieTargetStats();
 const ACQUIRE_SQ = 30 ** 2;
 const RETAIN_SQ = 40 ** 2;
 const HASH_SIZE = 4096;
@@ -741,7 +744,12 @@ function earlierId(a, b) {
 }
 
 function airTarget(kind) {
-  return kind === 'air' || kind === 'fixed_wing' || kind === 'helicopter' || kind === 'uav' || kind === 'rotary_wing';
+  return kind === 'air' || kind === 'airborne' || kind === 'fixed_wing' || kind === 'plane' ||
+    kind === 'helicopter' || kind === 'heli' || kind === 'uav' || kind === 'rotary_wing' || kind === 'rotorcraft';
+}
+
+function inactiveTarget(status) {
+  return status === 'evacuated' || status === 'evacuating' || status === 'destroyed' || status === 'dead';
 }
 
 function supportsStep(newY, oldY) {
@@ -775,14 +783,22 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
   const planType = new Int8Array(capacity), detour = new Uint8Array(capacity);
   const turnSide = new Int8Array(capacity), lockUntil = new Uint32Array(capacity);
   const crowdX = new Float32Array(capacity), crowdZ = new Float32Array(capacity);
+  const crowdMembers = new Uint8Array(capacity);
   const occupantX = new Int32Array(capacity), occupantZ = new Int32Array(capacity);
   const head = new Int16Array(HASH_SIZE), next = new Int16Array(capacity);
   const soundSlot = new Int16Array(capacity).fill(-1);
   const heardSerial = new Float64Array(capacity);
-  const targetIds = new Uint32Array(MAX_TARGETS);
-  const targetKeys = new Array(MAX_TARGETS);
-  const txs = new Float64Array(MAX_TARGETS), tys = new Float64Array(MAX_TARGETS), tzs = new Float64Array(MAX_TARGETS);
+  const targetSlots = Array.from({length: MAX_TARGETS}, () => ({
+    id: 0, key: 0, combatUnitId: 0, explicitId: false, x: 0, y: 0, z: 0, halfWidth: 0, halfLength: 0, cos: 1, sin: 0,
+  }));
+  const targetLookup = new Int16Array(TARGET_LOOKUP_MASK + 1);
   let targetCount = 0;
+  let targetDx = 0, targetDz = 0;
+  const meleeSlots = new Int32Array(capacity), meleeUnitIds = new Int32Array(capacity);
+  const stepCtx = {state, tick: state.tick, fixedDt: FIXED_DT, simTimeSec: state.simTimeSec, meleeCount: 0, meleeSlots, meleeUnitIds};
+  const resetCtx = {state, tick: 0};
+  let combatHooks = null, meleeCount = 0;
+  let meleeReachM = DEFAULT_MELEE.reachM, meleeMaxHeightDeltaM = DEFAULT_MELEE.maxHeightDeltaM;
   const soundKeys = new Array(MAX_SOUNDS);
   const soundIds = new Uint32Array(MAX_SOUNDS);
   const soundX = new Float64Array(MAX_SOUNDS), soundZ = new Float64Array(MAX_SOUNDS);
@@ -928,8 +944,13 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     timeCarry = lastStepMs = 0;
     lastNow = NaN;
     state.count = state.aliveCount = desired;
+    state.defaultHp = DEFAULT_ZOMBIE_HP;
     state.dyingCount = 0;
     targetCount = soundCount = serial = unreachableCount = 0;
+    targetLookup.fill(0);
+    head.fill(-1);
+    crowdMembers.fill(0);
+    meleeCount = stepCtx.meleeCount = 0;
     soundIds.fill(0);
     soundKeys.fill(undefined);
     soundPriority.fill(0);
@@ -964,12 +985,23 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     }
     state.zoneAliveCounts.set(state.zoneInitialCounts);
     updateClusters();
+    resetCtx.tick = state.tick;
+    combatHooks?.onReset?.(resetCtx);
     return {count: desired, aliveCount: desired, clusterCount: clusters.clusterCount};
   }
 
-  function setTargets(frame) {
+  function setCombatHooks(hooks) {
+    if (disposed) return;
+    combatHooks = hooks;
+    meleeReachM = Number.isFinite(hooks?.meleeReachM) ? Math.max(0, hooks.meleeReachM) : DEFAULT_MELEE.reachM;
+    meleeMaxHeightDeltaM = Number.isFinite(hooks?.meleeMaxHeightDeltaM)
+      ? Math.max(0, hooks.meleeMaxHeightDeltaM) : DEFAULT_MELEE.maxHeightDeltaM;
+  }
+
+  function submitTargets(frame) {
     if (disposed) return;
     targetCount = 0;
+    targetLookup.fill(0);
     if (!frame) return;
     const objects = Array.isArray(frame);
     const count = objects ? frame.length : Math.min(frame.count ?? 0, frame.x?.length ?? 0, frame.z?.length ?? 0);
@@ -980,25 +1012,66 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
       const active = objects ? object.active : frame.active?.[i];
       const destroyed = objects ? object.destroyed : frame.destroyed?.[i];
       const status = objects ? object.status : frame.status?.[i];
-      if (evacuated || destroyed || active === false || active === 0 ||
-          status === 'evacuated' || status === 'destroyed' || status === 'evacuating') continue;
+      if (evacuated || destroyed || active === false || active === 0 || inactiveTarget(status)) continue;
       const alive = objects ? object.alive : frame.alive?.[i];
-      const kind = objects ? object.kind ?? object.role : frame.kind?.[i];
+      const kind = objects ? object.kind : frame.kind?.[i];
+      const role = objects ? object.role : frame.role?.[i];
+      const usesFuel = objects ? object.usesFuelConstraint : frame.usesFuelConstraint?.[i];
       const height = (objects ? object.heightM : frame.heightM?.[i]) ?? 0;
-      if (alive === false || alive === 0 || airTarget(kind) || kind === 'evacuated' || kind === 'evacuating' ||
+      if (alive === false || alive === 0 || usesFuel || airTarget(kind) || airTarget(role) ||
+          inactiveTarget(kind) || inactiveTarget(role) ||
           !Number.isFinite(height) || height > 8) continue;
-      const key = objects ? object.id : frame.id?.[i];
+      const combatId = objects ? object.combatUnitId : frame.combatUnitId?.[i];
+      const explicitId = Number.isInteger(combatId) && combatId > 0 && combatId <= 0x7fffffff;
+      const key = explicitId ? combatId : objects ? object.id : frame.id?.[i];
       const stableId = numericId(key);
       const px = objects ? object.x : frame.x[i], pz = objects ? object.z : frame.z[i];
       const py = (objects ? object.y : frame.y?.[i]) ?? 0;
       if (!stableId || !inBounds(bounds, px, pz) || !Number.isFinite(py)) continue;
-      const j = targetCount++;
-      targetIds[j] = stableId;
-      targetKeys[j] = key;
-      txs[j] = px;
-      tys[j] = py;
-      tzs[j] = pz;
+      const lookup = findTargetLookup(stableId);
+      if (targetLookup[lookup]) {
+        // 同一整数键优先保留显式战斗标识。
+        if (!explicitId || targetSlots[targetLookup[lookup] - 1].explicitId) continue;
+      } else targetLookup[lookup] = ++targetCount;
+      const target = targetSlots[targetLookup[lookup] - 1];
+      const halfWidth = objects ? object.halfWidthM : frame.halfWidthM?.[i];
+      const halfLength = objects ? object.halfLengthM : frame.halfLengthM?.[i];
+      const angle = (objects ? object.yaw : frame.yaw?.[i]) ?? 0;
+      target.id = stableId;
+      target.key = key;
+      target.combatUnitId = explicitId ? combatId : ((stableId & 0x7fffffff) || 1);
+      target.explicitId = explicitId;
+      target.x = px;
+      target.y = py;
+      target.z = pz;
+      target.halfWidth = positive(halfWidth, 0);
+      target.halfLength = positive(halfLength, 0);
+      if (target.halfWidth > 0 && target.halfLength > 0 && Number.isFinite(angle)) {
+        target.cos = Math.cos(angle);
+        target.sin = Math.sin(angle);
+      } else target.halfLength = 0;
     }
+  }
+
+  function findTargetLookup(stableId) {
+    let slot = stableId & TARGET_LOOKUP_MASK;
+    while (targetLookup[slot] && targetSlots[targetLookup[slot] - 1].id !== stableId) {
+      slot = (slot + 1) & TARGET_LOOKUP_MASK;
+    }
+    return slot;
+  }
+
+  function offsetToTarget(target, px, pz) {
+    targetDx = target.x - px;
+    targetDz = target.z - pz;
+    if (target.halfLength === 0) return;
+    const {cos, sin, halfWidth, halfLength} = target;
+    const localX = targetDx * cos - targetDz * sin;
+    const localZ = targetDx * sin + targetDz * cos;
+    const dx = localX - clamp(localX, -halfWidth, halfWidth);
+    const dz = localZ - clamp(localZ, -halfLength, halfLength);
+    targetDx = dx * cos + dz * sin;
+    targetDz = -dx * sin + dz * cos;
   }
 
   function emitSound(event) {
@@ -1069,15 +1142,17 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     let chosen = -1, best = ACQUIRE_SQ, occluded = false;
     flags[i] &= ~IN_COVER;
     for (let j = 0; j < targetCount; j++) {
-      const dx = txs[j] - px, dz = tzs[j] - pz, d2 = dx * dx + dz * dz;
-      const held = heldId === targetIds[j];
-      if (d2 > (held ? RETAIN_SQ : best) || Math.abs(tys[j] - py) > 8) continue;
-      if (obbs.hasObbs && obbs.sweep(px, eye, pz, dx, tys[j] + 0.75 - eye, dz, 0, 0) !== Infinity) {
+      const target = targetSlots[j];
+      offsetToTarget(target, px, pz);
+      const d2 = square(targetDx) + square(targetDz);
+      const held = heldId === target.id;
+      if (d2 > (held ? RETAIN_SQ : best) || Math.abs(target.y - py) > 8) continue;
+      if (obbs.hasObbs && obbs.sweep(px, eye, pz, targetDx, target.y + 0.75 - eye, targetDz, 0, 0) !== Infinity) {
         occluded = true;
         continue;
       }
       if (held) return j;
-      if (chosen < 0 || d2 < best || earlierId(targetKeys[j], targetKeys[chosen])) {
+      if (chosen < 0 || d2 < best || earlierId(target.key, targetSlots[chosen].key)) {
         best = d2;
         chosen = j;
       }
@@ -1133,10 +1208,9 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
       const j = findTarget(i, targetId[i]);
       if (j >= 0) {
         setBehavior(i, CHASE);
-        targetId[i] = targetIds[j];
+        targetId[i] = targetSlots[j].id;
         soundId[i] = 0;
         soundSlot[i] = -1;
-        setGoal(i, txs[j], tys[j], tzs[j]);
         return;
       }
       if (behavior[i] === CHASE) {
@@ -1186,8 +1260,10 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
 
   function rebuildCrowd() {
     head.fill(-1);
+    crowdMembers.fill(0);
     for (let i = 0; i < state.count; i++) {
-      if (!(flags[i] & ALIVE) || hp[i] <= 0) continue;
+      if (!isAlive(i)) continue;
+      crowdMembers[i] = 1;
       const ix = Math.floor(x[i] / NEIGHBOR_M), iz = Math.floor(z[i] / NEIGHBOR_M);
       occupantX[i] = ix;
       occupantZ[i] = iz;
@@ -1206,6 +1282,8 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     for (let iz = minZ; iz <= maxZ; iz++) {
       for (let ix = minX; ix <= maxX; ix++) {
         for (let j = head[hashCell(ix, iz)]; j >= 0 && visited < 18; j = next[j]) {
+          if (!(flags[j] & ALIVE)) continue;
+          if (hp[j] <= 0 || behavior[j] === DEAD) continue;
           if (i === j || occupantX[j] !== ix || occupantZ[j] !== iz || Math.abs(y[j] - py) > 1.5) continue;
           visited++;
           const dx = px - x[j], dz = pz - z[j], d2 = dx * dx + dz * dz;
@@ -1272,13 +1350,33 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
 
   function advance(i) {
     const px = x[i], py = y[i], pz = z[i];
-    const mode = behavior[i];
-    const tx = targetX[i], ty = targetY[i], tz = targetZ[i];
-    let dx = tx - px, dz = tz - pz, distanceSq = dx * dx + dz * dz;
-    const attack = mode === CHASE && distanceSq <= square(1.25 + radii[i]) && Math.abs(ty - py) <= 1.2 &&
+    let mode = behavior[i], unitId = 0;
+    let tx = targetX[i], ty = targetY[i], tz = targetZ[i];
+    if (mode === CHASE) {
+      const slot = targetLookup[findTargetLookup(targetId[i])];
+      if (slot > 0) {
+        const target = targetSlots[slot - 1];
+        unitId = target.combatUnitId;
+        offsetToTarget(target, px, pz);
+        tx = px + targetDx;
+        ty = target.y;
+        tz = pz + targetDz;
+        setGoal(i, tx, ty, tz);
+      } else {
+        targetId[i] = 0;
+        setBehavior(i, SEARCH);
+        mode = SEARCH;
+      }
+    }
+    let dx = unitId ? targetDx : tx - px, dz = unitId ? targetDz : tz - pz;
+    let distanceSq = dx * dx + dz * dz;
+    const attack = unitId > 0 && distanceSq <= square(meleeReachM + radii[i]) &&
+      Math.abs(ty - py) <= meleeMaxHeightDeltaM &&
       (!obbs.hasObbs || obbs.sweep(px, py + heights[i] * 0.74, pz, dx, ty + 0.75 - py - heights[i] * 0.74,
         dz, 0, 0) === Infinity);
     if (attack) {
+      meleeSlots[meleeCount] = i;
+      meleeUnitIds[meleeCount++] = unitId;
       if (distanceSq > 1e-8) yaw[i] = Math.atan2(dx, dz);
       setClip(i, ATTACK);
       vx[i] = vz[i] = speed[i] = 0;
@@ -1407,42 +1505,34 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     const started = performance.now();
     tick = state.tick + 1;
     simTime = tick * FIXED_DT;
+    meleeCount = stepCtx.meleeCount = 0;
+    stepCtx.tick = tick;
+    stepCtx.simTimeSec = simTime;
+    const hooks = combatHooks;
+    hooks?.beforeStep?.(stepCtx);
+    const externalRemainsManaged = hooks?.externalRemainsManaged === true;
     navigation.budget = 4;
     unreachableCount = 0;
     updateSoundPool();
-    const phase = tick & 3;
-    if (phase === 0) rebuildCrowd();
+    const refreshCrowd = (tick & 3) === 0 || hasDeadCrowdMember();
+    if (refreshCrowd) rebuildCrowd();
     const dirty = seenNav !== navigation.version;
     seenNav = navigation.version;
-    let alive = 0, dying = 0;
-    state.zoneAliveCounts.fill(0);
-    state.zoneDeadCounts.fill(0);
     for (let i = 0; i < state.count; i++) {
       prevX[i] = x[i];
       prevY[i] = y[i];
       prevZ[i] = z[i];
-      if (!(flags[i] & ALIVE) || hp[i] <= 0 || behavior[i] === DEAD) {
-        if (behavior[i] !== DEAD) {
-          if (flags[i] & (ALIVE | ACTIVE)) flags[i] |= DYING | ACTIVE;
-          setBehavior(i, DEAD);
-          setClip(i, DEATH);
-        }
-        flags[i] &= ~(ALIVE | AGGRO);
-        if (tick - stateSinceTick[i] >= DEATH_TICKS) flags[i] &= ~(DYING | ACTIVE);
-        vx[i] = vz[i] = speed[i] = 0;
-        if (flags[i] & DYING) dying++;
-        state.zoneDeadCounts[zoneId[i]]++;
+      if (!isAlive(i)) {
+        finishDeath(i, externalRemainsManaged);
         continue;
       }
       if (initializedId[i] !== id[i]) initializeSlot(i);
       else if (bodyScale[i] !== scale[i] || bodyRole[i] !== roleIdx[i]) updateBody(i);
-      alive++;
-      state.zoneAliveCounts[zoneId[i]]++;
       if (dirty) {
         planTick[i] = 0;
         planType[i] = detour[i] = 0;
       }
-      if (phase === 0) avoid(i);
+      if (refreshCrowd) avoid(i);
       sense(i);
       if (behavior[i] === CHASE || behavior[i] === INVESTIGATE_SOUND || behavior[i] === SEARCH) flags[i] |= AGGRO;
       else flags[i] &= ~AGGRO;
@@ -1450,10 +1540,55 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     }
     state.tick = tick;
     state.simTimeSec = simTime;
-    state.aliveCount = alive;
-    state.dyingCount = dying;
+    stepCtx.meleeCount = meleeCount;
+    hooks?.afterStep?.(stepCtx);
+    syncCombatCounts(externalRemainsManaged);
     updateClusters();
     lastStepMs = performance.now() - started;
+  }
+
+  function isAlive(i) {
+    return (flags[i] & ALIVE) !== 0 && hp[i] > 0 && behavior[i] !== DEAD;
+  }
+
+  function hasDeadCrowdMember() {
+    for (let i = 0; i < state.count; i++) if (crowdMembers[i] && !isAlive(i)) return true;
+    return false;
+  }
+
+  function finishDeath(i, externalRemainsManaged) {
+    if (behavior[i] !== DEAD) {
+      if (flags[i] & (ALIVE | ACTIVE)) flags[i] |= DYING | ACTIVE;
+      // 搜索态的计时属于行为机，转入死亡时须清除。
+      const searchUntilTick = behavior[i] === SEARCH ? stateSinceTick[i] + SEARCH_TICKS : 0;
+      const managedUntilTick = stateUntilTick[i] === searchUntilTick ? 0 : stateUntilTick[i];
+      setBehavior(i, DEAD);
+      stateUntilTick[i] = managedUntilTick;
+      setClip(i, DEATH);
+    }
+    flags[i] &= ~(ALIVE | AGGRO);
+    if (!externalRemainsManaged && stateUntilTick[i] === 0 && tick - stateSinceTick[i] >= DEATH_TICKS) {
+      flags[i] &= ~(DYING | ACTIVE);
+    }
+    vx[i] = vz[i] = speed[i] = 0;
+  }
+
+  function syncCombatCounts(externalRemainsManaged) {
+    let alive = 0, dying = 0;
+    state.zoneAliveCounts.fill(0);
+    if (!externalRemainsManaged) state.zoneDeadCounts.fill(0);
+    for (let i = 0; i < state.count; i++) {
+      if (isAlive(i)) {
+        alive++;
+        state.zoneAliveCounts[zoneId[i]]++;
+      } else {
+        if ((flags[i] & ALIVE) || behavior[i] !== DEAD) finishDeath(i, externalRemainsManaged);
+        if ((flags[i] & (DYING | ACTIVE)) === (DYING | ACTIVE)) dying++;
+        if (!externalRemainsManaged) state.zoneDeadCounts[zoneId[i]]++;
+      }
+    }
+    state.aliveCount = alive;
+    state.dyingCount = dying;
   }
 
   function step(dtSec, nowSec) {
@@ -1533,7 +1668,10 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
     obbs.projected.clear();
     obbs.hasObbs = false;
     targetCount = soundCount = 0;
-    targetKeys.fill(undefined);
+    combatHooks = null;
+    meleeCount = stepCtx.meleeCount = 0;
+    targetLookup.fill(0);
+    targetSlots.length = 0;
     soundKeys.fill(undefined);
     timeCarry = 0;
     syncFrameStats(0);
@@ -1543,6 +1681,7 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
   head.fill(-1);
   for (let i = 0; i < state.count; i++) if (flags[i] & ALIVE) initializeSlot(i);
   if (state.count > 0) updateClusters();
-  return {initPreset, spawnPreset: initPreset, setTargets, emitSound, pushSoundEvent: emitSound,
+  return {initPreset, spawnPreset: initPreset, reset: initPreset, setTargets: submitTargets, submitTargets, setCombatHooks,
+    emitSound, pushSoundEvent: emitSound,
     stepFixed, step, invalidateNavigation, getState, getSoAState: getState, getClusters, getMetrics, getStats, dispose};
 }

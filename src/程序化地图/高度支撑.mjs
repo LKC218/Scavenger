@@ -96,6 +96,18 @@ export async function decodeSCVPPatch(compressedBuffer, targetCellIndex = null) 
   return targetCellIndex !== null ? map.get(targetCellIndex) : map;
 }
 
+// 预建 72×72（9km / 125m）补丁格键冻结查找表，运行期零字符串拼接分配
+const PATCH_CHUNK_KEYS = Object.freeze(Array.from({ length: 72 * 72 }, (_, idx) => {
+  const cz = Math.floor(idx / 72);
+  const cx = idx - cz * 72;
+  return `${cx < 10 ? '0' : ''}${cx}-${cz < 10 ? '0' : ''}${cz}`;
+}));
+const PATCH_CHUNK_KEYS_RAW = Object.freeze(Array.from({ length: 72 * 72 }, (_, idx) => {
+  const cz = Math.floor(idx / 72);
+  const cx = idx - cz * 72;
+  return `${cx}-${cz}`;
+}));
+
 /**
  * 混合高程与多层/道路 3D 支撑查询器：
  * - 主地面常驻 2m uint16 高度场双线性插值（精度 ~2.4mm）；
@@ -107,6 +119,7 @@ export class HybridTerrainSupport {
     this.scaleH = (hf.maxH - hf.minH) / 65534.0;
     this.waterLevel = -0.6999969482421875;
     this.patchTiles = new Map();
+    this._zeroAllocHint = { referenceY: undefined };
   }
 
   setPatchTile(chunkId, tile) {
@@ -237,6 +250,255 @@ export class HybridTerrainSupport {
 
   querySupport(x, z, hint) {
     return this.query(x, z, hint);
+  }
+
+  _writeUnsupportedZeroAlloc(out) {
+    out.state = 'unsupported';
+    out.supported = false;
+    out.y = NaN;
+    out.height = NaN;
+    out.role = 0;
+    out.normalY = 0;
+    out.waterHeight = NaN;
+    out.waterDepth = 0;
+    out.isWater = false;
+    return false;
+  }
+
+  _getPatchTileZeroAlloc(x, z) {
+    const tiles = this.patchTiles;
+    const hf = this.hf;
+    if (!tiles || tiles.size === 0 || !hf) return null;
+    if (x < hf.minX || x > hf.maxX || z < hf.minZ || z > hf.maxZ) return null;
+    const cx = Math.min(71, Math.max(0, Math.floor((x - hf.minX) / 125)));
+    const cz = Math.min(71, Math.max(0, Math.floor((z - hf.minZ) / 125)));
+    const idx = cz * 72 + cx;
+    const hit = tiles.get(PATCH_CHUNK_KEYS[idx]);
+    if (hit !== undefined) return hit;
+    if (cx < 10 || cz < 10) {
+      const rawHit = tiles.get(PATCH_CHUNK_KEYS_RAW[idx]);
+      if (rawHit !== undefined) return rawHit;
+    }
+    return null;
+  }
+
+  _sampleHeightGridZeroAlloc(x, z, out) {
+    const hf = this.hf;
+    if (!hf || !hf.qGrid) return this._writeUnsupportedZeroAlloc(out);
+    const {width, height, minX, minZ, stepX, stepZ, minH, qGrid, roleGrid, roleGridHalf, halfWidth, nyGrid} = hf;
+    const px = (x - minX) / stepX;
+    const pz = (z - minZ) / stepZ;
+    if (!Number.isFinite(px) || !Number.isFinite(pz) || px < -1e-5 || pz < -1e-5 || px > width - 1 + 1e-5 || pz > height - 1 + 1e-5) {
+      return this._writeUnsupportedZeroAlloc(out);
+    }
+    const cpx = px < 0 ? 0 : (px > width - 1 ? width - 1 : px);
+    const cpz = pz < 0 ? 0 : (pz > height - 1 ? height - 1 : pz);
+    const ix = Math.min(width - 2, Math.floor(cpx));
+    const iz = Math.min(height - 2, Math.floor(cpz));
+    const ax = cpx - ix;
+    const az = cpz - iz;
+    const i00 = iz * width + ix;
+    const q00 = qGrid[i00];
+    const q10 = qGrid[i00 + 1];
+    const q01 = qGrid[i00 + width];
+    const q11 = qGrid[i00 + width + 1];
+    if (q00 === 65535 || q10 === 65535 || q01 === 65535 || q11 === 65535) {
+      return this._writeUnsupportedZeroAlloc(out);
+    }
+    const scaleH = this.scaleH ?? ((hf.maxH - minH) / 65534.0);
+    const h00 = minH + q00 * scaleH;
+    const h10 = minH + q10 * scaleH;
+    const h01 = minH + q01 * scaleH;
+    const h11 = minH + q11 * scaleH;
+    const h = (h00 * (1 - ax) + h10 * ax) * (1 - az) + (h01 * (1 - ax) + h11 * ax) * az;
+
+    let role = 1;
+    let normalY = 0.98;
+    if (roleGrid) {
+      const rIdx = (az < 0.5 ? iz : iz + 1) * width + (ax < 0.5 ? ix : ix + 1);
+      role = roleGrid[rIdx] || 1;
+      normalY = Math.max(0.1, (nyGrid ? nyGrid[rIdx] : 250) / 255.0);
+    } else if (roleGridHalf) {
+      const hix = Math.min(halfWidth - 1, (ax < 0.5 ? ix : ix + 1) >> 1);
+      const hiz = Math.min(halfWidth - 1, (az < 0.5 ? iz : iz + 1) >> 1);
+      role = roleGridHalf[hiz * halfWidth + hix] || 1;
+      const gx = (h10 - h00) / stepX;
+      const gz = (h01 - h00) / stepZ;
+      normalY = 1.0 / Math.sqrt(1.0 + gx * gx + gz * gz);
+    }
+    out.state = 'ready';
+    out.supported = true;
+    out.y = h;
+    out.height = h;
+    out.role = role;
+    out.normalY = normalY;
+    out.waterHeight = NaN;
+    out.waterDepth = 0;
+    out.isWater = role === 5;
+    return true;
+  }
+
+  _samplePatchTileZeroAlloc(tile, x, z, referenceY, out) {
+    const data = tile.data;
+    const offsets = tile.offsets;
+    const references = tile.references;
+    const size = tile.size;
+    const px = x - tile.x;
+    const pz = z - tile.z;
+    const half = size * 0.5;
+    const hasRefArg = referenceY !== undefined;
+    const hasRefY = Number.isFinite(referenceY);
+
+    let hasPrimary = false;
+    let pH = -Infinity;
+    let pRole = 99;
+    let pNormY = 0.98;
+    let pDiff = Infinity;
+
+    let hasSecondary = false;
+    let sH = -Infinity;
+    let sRole = 99;
+    let sNormY = 0.98;
+    let sDiff = Infinity;
+
+    let hasWater = false;
+    let waterH = -Infinity;
+
+    if (px >= -half - 1e-6 && px <= half + 1e-6 && pz >= -half - 1e-6 && pz <= half + 1e-6) {
+      const ix = Math.max(0, Math.min(7, Math.floor(((px + half) / size) * 8)));
+      const iz = Math.max(0, Math.min(7, Math.floor(((pz + half) / size) * 8)));
+      const cell = iz * 8 + ix;
+      const end = offsets[cell + 1];
+      for (let i = offsets[cell]; i < end; i++) {
+        const tri = references[i];
+        const start = 32 + tri * 44;
+        const role = data.getUint32(start + 40, true);
+        if (role < 1 || role > 5) continue;
+        const ax = data.getFloat32(start, true);
+        const ay = data.getFloat32(start + 4, true);
+        const az = data.getFloat32(start + 8, true);
+        const bx = data.getFloat32(start + 12, true);
+        const by = data.getFloat32(start + 16, true);
+        const bz = data.getFloat32(start + 20, true);
+        const cx = data.getFloat32(start + 24, true);
+        const cy = data.getFloat32(start + 28, true);
+        const cz = data.getFloat32(start + 32, true);
+        const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+        if (Math.abs(area) < 1e-10) continue;
+        const b = ((px - ax) * (cz - az) - (pz - az) * (cx - ax)) / area;
+        const c = ((bx - ax) * (pz - az) - (bz - az) * (px - ax)) / area;
+        const a = 1 - b - c;
+        if (a < -1e-7 || b < -1e-7 || c < -1e-7) continue;
+        const h = a * ay + b * by + c * cy;
+        if (role === 5) {
+          if (!hasWater || h > waterH) {
+            hasWater = true;
+            waterH = h;
+          }
+          continue;
+        }
+        const nx = (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+        const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+        const nz = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        const normLen = Math.hypot(nx, ny, nz);
+        const normY = normLen > 1e-12 ? Math.abs(ny) / normLen : 0.98;
+        if (role !== 4) {
+          const diff = hasRefY ? Math.abs(h - referenceY) : 0;
+          const better = !hasPrimary || (hasRefY
+            ? (diff < pDiff || (diff === pDiff && (h > pH || (h === pH && role < pRole))))
+            : (h > pH || (h === pH && role < pRole)));
+          if (better) {
+            hasPrimary = true;
+            pH = h;
+            pRole = role;
+            pNormY = normY;
+            pDiff = diff;
+          }
+        } else if (!hasPrimary) {
+          const diff = hasRefY ? Math.abs(h - referenceY) : 0;
+          const better = !hasSecondary || (hasRefY
+            ? (diff < sDiff || (diff === sDiff && (h > sH || (h === sH && role < sRole))))
+            : (h > sH || (h === sH && role < sRole)));
+          if (better) {
+            hasSecondary = true;
+            sH = h;
+            sRole = role;
+            sNormY = normY;
+            sDiff = diff;
+          }
+        }
+      }
+    }
+
+    if (hasPrimary || hasSecondary) {
+      const chosenH = hasPrimary ? pH : sH;
+      const chosenRole = hasPrimary ? pRole : sRole;
+      const chosenNormY = hasPrimary ? pNormY : sNormY;
+      if (!hasRefArg && chosenRole === 4 && this.hf?.qGrid) {
+        if (this._sampleHeightGridZeroAlloc(x, z, out) && out.role !== 4) {
+          if (hasWater) {
+            out.waterHeight = waterH;
+            out.waterDepth = Math.max(0, waterH - out.height);
+            out.isWater = out.role === 5 || out.waterDepth > 0.15;
+          }
+          return true;
+        }
+      }
+      const wDepth = hasWater ? Math.max(0, waterH - chosenH) : 0;
+      out.state = 'ready';
+      out.supported = true;
+      out.y = chosenH;
+      out.height = chosenH;
+      out.role = chosenRole || 1;
+      out.normalY = Number.isFinite(chosenNormY) ? chosenNormY : 0.98;
+      out.waterHeight = hasWater ? waterH : NaN;
+      out.waterDepth = wDepth;
+      out.isWater = chosenRole === 5 || wDepth > 0.15;
+      return true;
+    }
+
+    if (this.hf?.qGrid) {
+      const ok = this._sampleHeightGridZeroAlloc(x, z, out);
+      if (ok && hasWater) {
+        out.waterHeight = waterH;
+        out.waterDepth = Math.max(0, waterH - out.height);
+        out.isWater = out.role === 5 || out.waterDepth > 0.15;
+      }
+      return ok;
+    }
+    return this._writeUnsupportedZeroAlloc(out);
+  }
+
+  /**
+   * 热路径零堆分配支撑查询（主高度场与 BAGE 立体/桥面支撑页均纯标量读取，不创建字符串与结果对象）。
+   */
+  queryZeroAlloc(x, z, referenceY, out) {
+    if (!out || !Number.isFinite(x) || !Number.isFinite(z)) {
+      return out ? this._writeUnsupportedZeroAlloc(out) : false;
+    }
+    const patchTile = this._getPatchTileZeroAlloc(x, z);
+    if (!patchTile) {
+      return this._sampleHeightGridZeroAlloc(x, z, out);
+    }
+    if (patchTile.data && patchTile.offsets && patchTile.references && Number.isFinite(patchTile.size)) {
+      return this._samplePatchTileZeroAlloc(patchTile, x, z, referenceY, out);
+    }
+    this._zeroAllocHint.referenceY = referenceY;
+    const res = this.query(x, z, this._zeroAllocHint);
+    if (!res || res.state !== 'ready' || !Number.isFinite(res.height)) {
+      return this._writeUnsupportedZeroAlloc(out);
+    }
+    const wDepth = Number.isFinite(res.waterDepth) ? res.waterDepth : 0;
+    out.state = 'ready';
+    out.supported = true;
+    out.y = res.height;
+    out.height = res.height;
+    out.role = res.role || 1;
+    out.normalY = Number.isFinite(res.normalY) ? res.normalY : 0.98;
+    out.waterHeight = Number.isFinite(res.waterHeight) ? res.waterHeight : NaN;
+    out.waterDepth = wDepth;
+    out.isWater = res.role === 5 || wDepth > 0.15;
+    return true;
   }
 
   heightAt(x, z, hint) {

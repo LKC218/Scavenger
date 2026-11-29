@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { applyStylized680pCanvas } from '/src/程序化地图/渲染基线.mjs';
+import { applyStylized680pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
 import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs';
 import { buildVehicleRigHierarchy } from '/src/程序化地图/载具动效控制.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
@@ -33,6 +33,7 @@ import {
   getSharedDualSenseDriver,
   detectSteamInputHeuristic,
 } from '/src/交互系统/DualSense驱动.mjs';
+import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
 
 const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
 const DEV_WORKBENCH_STORAGE_KEY = 'scavenger.lobby.devOpen.v1';
@@ -237,6 +238,15 @@ function syncPrefBadges() {
     const activeDof = prefs.dofMode || 'soft';
     dofSeg.querySelectorAll('[data-dof]').forEach(btn => {
       const hit = btn.dataset.dof === activeDof;
+      btn.classList.toggle('active', hit);
+      btn.setAttribute('aria-pressed', String(hit));
+    });
+  }
+  const mmThemeSeg = document.getElementById('set-minimap-theme-seg');
+  if (mmThemeSeg) {
+    const activeMmTheme = prefs.minimapThemeMode || 'auto';
+    mmThemeSeg.querySelectorAll('[data-mm-theme]').forEach(btn => {
+      const hit = btn.dataset.mmTheme === activeMmTheme;
       btn.classList.toggle('active', hit);
       btn.setAttribute('aria-pressed', String(hit));
     });
@@ -571,7 +581,7 @@ const armoryStage = (() => {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = RENDER_STYLE_BASELINE.webgl.exposure;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -1404,6 +1414,33 @@ document.getElementById('set-dof-seg')?.addEventListener('click', e => {
   );
 });
 
+document.getElementById('set-minimap-theme-seg')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-mm-theme]');
+  if (!btn) return;
+  const mode = ['auto', 'military_glow', 'phosphor_radar'].includes(btn.dataset.mmTheme) ? btn.dataset.mmTheme : 'auto';
+  const labels = { auto: '双态联动', military_glow: '军图微光', phosphor_radar: '暗绿雷达' };
+  const hints = {
+    auto: '小窗军图微光（B+） · 按 M 展开大地图自动切换暗 P31 磷光绿雷达',
+    military_glow: '小窗与展开大地图均锁定军图微光（B+）',
+    phosphor_radar: '小窗与展开大地图均锁定暗 P31 磷光绿军用雷达屏',
+  };
+  prefs = saveUiPrefs({ minimapThemeMode: mode });
+  syncPrefBadges();
+  playUiSfx('toggle', { resume: true });
+  toastCtrl.push(`战术雷达风格已设为：${labels[mode]}`, hints[mode], 'select');
+});
+
+window.addEventListener('scv-ui-prefs-change', e => {
+  prefs = e?.detail ? { ...prefs, ...e.detail } : loadUiPrefs();
+  syncPrefBadges();
+});
+window.addEventListener('storage', e => {
+  if (!e || e.key === null || e.key === 'scavenger.ui.prefs.v2') {
+    prefs = loadUiPrefs();
+    syncPrefBadges();
+  }
+});
+
 document.getElementById('set-sfx-toggle')?.addEventListener('click', e => {
   const btn = e.currentTarget;
   const next = btn.getAttribute('aria-checked') !== 'true';
@@ -1654,4 +1691,12 @@ window.__SCV_APP__ = Object.freeze({
     focusedTag: shellFocusNav.getFocused()?.tagName || null,
     armoryHasMovableParts: armoryStage.hasMovableParts(),
   }),
+});
+
+// [SCAV-40 dev-panel mount] 全站 8800 通用零开销开发者测试面板引导入口（F8 / Ctrl+` / ?dev=1）
+mountDevPanelEntry({
+  getRoute: () => (currentView === '/armory' ? 'armory' : (currentView === '/settings' ? 'settings' : 'lobby')),
+  routeKind: 'shell',
+  escStack,
+  topbarHost: document.querySelector('.app-top-actions'),
 });

@@ -9,12 +9,34 @@ import { FogOfWarEngine } from '/src/程序化地图/战争迷雾引擎.mjs';
 import {
   DEFAULT_HORDE_CONFIG,
   FIXED_DT,
+  HORDE_CLIPS,
   HORDE_CONTRACT_VERSION,
+  HORDE_ENTITY_FLAGS,
+  HORDE_ROLE_TABLE,
   HORDE_SOUND_KINDS,
+  HORDE_STATES,
   createHordeClusterBuffer,
   createHordeState,
 } from '/src/程序化地图/尸群/尸群契约.mjs';
-import { HordeTieredRenderer, createFallbackHordeEngine } from '/src/程序化地图/尸群/尸群分级渲染.mjs';
+import {
+  HordeTieredRenderer,
+  createFallbackHordeEngine,
+  sampleFogVisibleExact,
+} from '/src/程序化地图/尸群/尸群分级渲染.mjs';
+import {
+  GLOBAL_BALANCE_SCALES,
+  WEAPON_BLAST_BASE_BY_ID,
+  deriveVehicleCombatStats,
+  deriveWeaponStatsFromSourceRef,
+  deriveHordeCombatRules,
+} from './数值基底与倍率规范.mjs';
+import {
+  createHordeCombat,
+  COMBAT_EVENT_TYPES,
+  VEHICLE_DAMAGE_TIERS,
+  DAMAGE_SOURCES,
+} from './尸群/攻防与尸体结算.mjs';
+import { HordeSpatialAudioEngine } from './尸群/尸群空间声学.mjs';
 import {
   DEFAULT_ROSTER_SLUGS,
   MAX_HERO_UNITS,
@@ -101,6 +123,15 @@ export function buildCoarseHeightfieldFallback(bachBuffer, bounds) {
   };
 }
 
+function normalizeHordeSoundKind(k) {
+  return (
+    k === HORDE_SOUND_KINDS.DECOY ||
+    k === HORDE_SOUND_KINDS.GUNFIRE ||
+    k === HORDE_SOUND_KINDS.EXPLOSION ||
+    k === HORDE_SOUND_KINDS.ENGINE
+  ) ? k : HORDE_SOUND_KINDS.EXPLOSION;
+}
+
 const FW_STATE_LABELS = Object.freeze({
   orbit: '盘旋',
   approach: '进场',
@@ -163,7 +194,7 @@ const DEFAULT_HERO_PRESETS = Object.freeze({
  * - 集成 GroundNameplateCollision 贴身名牌避让与 100 混编性能隔离。
  */
 export class TacticalVehicleAndCombatSystem {
-  constructor({ scene, camera, hostElement, support, physicsEngine, loader, renderer = null, vehicleEnvMap = null, renderResolution = null, hordeOptions = null }) {
+  constructor({ scene, camera, hostElement, support, physicsEngine, loader, renderer = null, vehicleEnvMap = null, renderResolution = null, hordeOptions = null, vfxEngine = null }) {
     this.scene = scene;
     this.camera = camera;
     this.hostElement = hostElement;
@@ -172,6 +203,7 @@ export class TacticalVehicleAndCombatSystem {
     this.loader = loader;
     this.renderer = renderer;
     this.vehicleEnvMap = vehicleEnvMap;
+    this.vfxEngine = vfxEngine || null;
     this._renderResolution = {
       width: Math.max(1, Number(renderResolution?.width) || 1208),
       height: Math.max(1, Number(renderResolution?.height) || 680),
@@ -297,15 +329,190 @@ export class TacticalVehicleAndCombatSystem {
     this._hordeNavDirtyListeners = new Set();
     this._hordeSupportHint = { referenceY: 0 };
     this._hordeSupportOut = { state: 'ready', supported: true, y: 0, height: 0, role: 1, normalY: 1, waterHeight: NaN, waterDepth: 0, isWater: false };
-    this._hordePatchCellKeys = new Array(72 * 72);
+    this._hordeSoundScratch = {
+      id: 0,
+      kind: HORDE_SOUND_KINDS.EXPLOSION,
+      x: 0,
+      z: 0,
+      radiusM: 300,
+      weight: 1.0,
+      intensity: 1.0,
+      durationSec: 6,
+      ttlSec: 6,
+      nowSec: 0,
+    };
+    this._drainNowSec = 0;
+    this._drainLastKilledSlot = -1;
+    this._drainDeathCount = 0;
+    this._drainDeathSumX = 0;
+    this._drainDeathSumZ = 0;
+    this._drainMeleeHitCount = 0;
+    this._drainMeleeSumX = 0;
+    this._drainMeleeSumZ = 0;
+    this.hordeAudio = null;
+    this._hordeAudioStepArgs = {
+      state: null,
+      clusters: null,
+      fogSnapshot: null,
+      fogRevealOverride: false,
+      nowSec: 0,
+      active: false,
+    };
+    this._hordeAudioBurstArgs = {
+      kind: 'death',
+      x: 0,
+      z: 0,
+      count: 0,
+      nowSec: 0,
+      fogSnapshot: null,
+      fogRevealOverride: false,
+    };
+    this._onDrainPresentationEvent = (evt) => {
+      if (evt.type === COMBAT_EVENT_TYPES.KILL || evt.type === COMBAT_EVENT_TYPES.CRUSH_KILL) {
+        this._drainLastKilledSlot = evt.zombieSlot;
+        if (Number.isFinite(evt.x) && Number.isFinite(evt.z)) {
+          this._drainDeathCount++;
+          this._drainDeathSumX += evt.x;
+          this._drainDeathSumZ += evt.z;
+        }
+        return;
+      }
+      if (evt.type === COMBAT_EVENT_TYPES.BLOOD_BURST && this.vfxEngine) {
+        this._vfxTmpPos.set(evt.x, evt.y, evt.z);
+        const opts = this._bloodBurstOpts;
+        if (evt.sourceKind === DAMAGE_SOURCES.FIXED_WING || evt.damage >= 7.0) {
+          opts.kind = 'blast_group';
+        } else if (evt.zombieSlot === this._drainLastKilledSlot) {
+          opts.kind = 'kill';
+        } else {
+          opts.kind = 'hit';
+        }
+        opts.dir = null;
+        opts.scale = evt.sourceKind === DAMAGE_SOURCES.CRUSH ? 1.2 : 1.0;
+        opts.simNowSec = this._drainNowSec;
+        this.vfxEngine.spawnBloodBurst?.(this._vfxTmpPos, opts);
+      }
+    };
+    this._onDrainVehicleEvent = (evt) => {
+      const u = this._hordeCombatUnitById.get(evt.combatUnitId) || null;
+      if (evt.type === COMBAT_EVENT_TYPES.VEHICLE_STATE_CHANGE) {
+        if (u && u.alive && !u.destroyed) {
+          if (evt.hp < u.hp - 1e-9) u._lastDamagedSec = this._drainNowSec;
+          u.hp = evt.hp;
+          u.damageTier = evt.to;
+        }
+      } else if (evt.type === COMBAT_EVENT_TYPES.VEHICLE_DESTROYED) {
+        if (u && u.alive && !u.destroyed) {
+          u.hp = 0;
+          u.damageTier = VEHICLE_DAMAGE_TIERS.DESTROYED;
+          this._handleUnitDestroyed(u, this._drainNowSec);
+        }
+      }
+    };
     this._boundSampleSupportZeroAlloc = (x, z, referenceY, out) => this._sampleSupportZeroAlloc(x, z, referenceY, out);
     this._hordeTargetPool = Array.from({ length: 64 }, () => ({
-      id: '', x: 0, y: 0, z: 0, kind: 'ground', role: 'ground', heightM: 0, alive: true, destroyed: false, evacuated: false,
+      id: '',
+      combatUnitId: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      halfWidthM: 1.8,
+      halfLengthM: 3.8,
+      speedMps: 0,
+      kind: 'ground',
+      role: 'ground',
+      heightM: 0,
+      usesFuelConstraint: false,
+      alive: true,
+      active: true,
+      destroyed: false,
+      evacuated: false,
     }));
     this._hordeTargetsBuf = [];
     this._hordeTargetsBuf.targets = this._hordeTargetsBuf;
     this._hordeTargetsBuf.count = 0;
     this._hordeTargetsBuf.nowSec = 0;
+
+    // SCAV-38：全武器实战攻防、尸体池结算、96 槽地面/旋翼实弹池与唯一共享残骸（热路径零堆分配）
+    this._nextCombatUnitId = 0;
+    this._hordeCombat = null;
+    this._hordeCombatRules = deriveHordeCombatRules(FIXED_DT, DEFAULT_HORDE_CONFIG.capacity, 64, GLOBAL_BALANCE_SCALES);
+    this._hordeCombatUnitById = new Map();
+    this.wreckUnits = [];
+    this._maxWrecks = this._hordeCombatRules.wrecks.maxWrecks;
+    this._wreckTtlSec = this._hordeCombatRules.wrecks.ttlSec;
+    this._wreckFadeSec = this._hordeCombatRules.wrecks.fadeSec;
+    this._vehiclesDestroyedCount = 0;
+    this._sharedWreckMaterial = new THREE.MeshStandardMaterial({
+      color: 0x262320,
+      roughness: 0.92,
+      metalness: 0.12,
+    });
+    this._vfxTmpPos = new THREE.Vector3();
+    this._vfxTmpDir = new THREE.Vector3();
+    this._muzzleTmpPos = new THREE.Vector3();
+    this._directHitScratch = {
+      hit: false,
+      slot: -1,
+      directSlot: -1,
+      id: 0,
+      directId: 0,
+      entityId: 0,
+      t: Infinity,
+      x: 0,
+      y: 0,
+      z: 0,
+    };
+    this._bloodBurstOpts = { kind: 'hit', dir: null, scale: 1.0, simNowSec: 0 };
+    this._dmgSmokeOpts = { isCrashWreck: false, scale: 1.0, flameIntensity: 0.0, simNowSec: 0 };
+    this._poseSyncScratch = { x: 0, y: 0, z: 0, yaw: 0, speedMps: 0, alive: true, active: true, evacuated: false };
+    this._groundImpactScratch = {
+      x: 0,
+      y: 0,
+      z: 0,
+      damage: 0,
+      splashInnerM: 0,
+      splashOuterM: 0,
+      edgeMultiplier: 0,
+      directSlot: -1,
+      directId: 0,
+      canBlastThroughWalls: false,
+      sourceKind: DAMAGE_SOURCES.GROUND,
+      tier: 'none',
+    };
+    this._groundProjectilePoolSize = 96;
+    this._groundProjectiles = Array.from({ length: 96 }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      prevX: 0,
+      prevY: 0,
+      prevZ: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      age: 0,
+      maxLife: 0,
+      traveledDist: 0,
+      weaponId: '',
+      kind: 'tracer30mm',
+      visualKind: 'tracer30mm',
+      sourceKind: DAMAGE_SOURCES.GROUND,
+      attackerId: '',
+      damage: 0,
+      splashInnerM: 0,
+      splashOuterM: 0,
+      edgeMultiplier: 0,
+      canBlastThroughWalls: false,
+      explosionTier: 'none',
+      isTracer: true,
+      roundIndex: 0,
+      tracerColor: 'red',
+    }));
+    this._groundProjectileRoundSeq = 0;
+    this._groundProjectilesActive = 0;
     this._hordeFogSnapView = {
       width: 0,
       height: 0,
@@ -360,12 +567,23 @@ export class TacticalVehicleAndCombatSystem {
     if (this._disposed) return;
     this._disposed = true;
     this._hordeBootDeferred = false;
+    this._clearGroundProjectiles();
+    this._clearAllWrecks();
     this._unsubPhysicsOcclusionDirty?.();
     this._unsubPhysicsOcclusionDirty = null;
     this._hordeNavDirtyListeners.clear();
+    if (this._hordeCombat) {
+      this._hordeCombat.dispose?.();
+      this._hordeCombat = null;
+    }
+    this._hordeCombatUnitById.clear();
     if (this.hordeRenderer) {
       this.hordeRenderer.dispose();
       this.hordeRenderer = null;
+    }
+    if (this.hordeAudio) {
+      this.hordeAudio.dispose();
+      this.hordeAudio = null;
     }
     if (this.hordeEngine) {
       this.hordeEngine.dispose?.();
@@ -373,6 +591,10 @@ export class TacticalVehicleAndCombatSystem {
     }
     this._hordeSharedState = null;
     this._hordeSharedClusters = null;
+    if (this._sharedWreckMaterial) {
+      this._sharedWreckMaterial.dispose?.();
+      this._sharedWreckMaterial = null;
+    }
     if (this._hostResizeObserver) {
       this._hostResizeObserver.disconnect();
       this._hostResizeObserver = null;
@@ -391,127 +613,49 @@ export class TacticalVehicleAndCombatSystem {
     );
   }
 
-  _hasHordePatchTileAt(sup, hf, x, z) {
-    const tiles = sup?.patchTiles;
-    if (!tiles || tiles.size === 0 || !hf) return false;
-    if (x < hf.minX || x > hf.maxX || z < hf.minZ || z > hf.maxZ) return false;
-    const cx = Math.min(71, Math.max(0, Math.floor((x - hf.minX) / 125)));
-    const cz = Math.min(71, Math.max(0, Math.floor((z - hf.minZ) / 125)));
-    const idx = cz * 72 + cx;
-    let key = this._hordePatchCellKeys[idx];
-    if (key === undefined) {
-      key = `${cx}-${cz}`;
-      this._hordePatchCellKeys[idx] = key;
+  isHordeCombatActive() {
+    return Boolean(this._isHordeActive() && this._hordeCombat);
+  }
+
+  attachSpatialAudio(spatialAudio) {
+    if (this._disposed || !this._hordeAllowed || !spatialAudio) return null;
+    if (!this.hordeAudio) {
+      this.hordeAudio = new HordeSpatialAudioEngine({ spatialAudio });
+    } else {
+      this.hordeAudio.attachSpatialAudio(spatialAudio);
     }
-    return tiles.has(key);
+    return this.hordeAudio;
+  }
+
+  _writeUnsupportedSupportOut(target) {
+    target.state = 'unsupported';
+    target.supported = false;
+    target.y = NaN;
+    target.height = NaN;
+    target.role = 0;
+    target.normalY = 0;
+    target.waterHeight = NaN;
+    target.waterDepth = 0;
+    target.isWater = false;
+    return false;
   }
 
   _sampleSupportZeroAlloc(x, z, referenceY, out) {
-    const target = out || {};
+    const target = out || this._hordeSupportOut;
     const sup = this.support;
     if (!sup || !Number.isFinite(x) || !Number.isFinite(z)) {
-      target.state = 'unsupported';
-      target.supported = false;
-      target.y = NaN;
-      target.height = NaN;
-      target.role = 0;
-      target.normalY = 0;
-      target.waterHeight = NaN;
-      target.waterDepth = 0;
-      target.isWater = false;
-      return false;
+      return this._writeUnsupportedSupportOut(target);
+    }
+    if (typeof sup.queryZeroAlloc === 'function') {
+      return sup.queryZeroAlloc(x, z, referenceY, target);
     }
 
-    const hf = sup.hf;
-    // 使用惰性预缓存的 72×72 格键数组实时直查 patchTiles.has(key)：零热路径字符串分配且永不因等量换格过期
-    const hasPatchTile = hf ? this._hasHordePatchTileAt(sup, hf, x, z) : false;
-    if (hf && !hasPatchTile) {
-      const { width, height, minX, minZ, stepX, stepZ, minH, qGrid, roleGrid, roleGridHalf, halfWidth, nyGrid } = hf;
-      const px = (x - minX) / stepX;
-      const pz = (z - minZ) / stepZ;
-      if (!Number.isFinite(px) || !Number.isFinite(pz) || px < -1e-5 || pz < -1e-5 || px > width - 1 + 1e-5 || pz > height - 1 + 1e-5) {
-        target.state = 'unsupported';
-        target.supported = false;
-        target.y = NaN;
-        target.height = NaN;
-        target.role = 0;
-        target.normalY = 0;
-        target.waterHeight = NaN;
-        target.waterDepth = 0;
-        target.isWater = false;
-        return false;
-      }
-      const cpx = px < 0 ? 0 : (px > width - 1 ? width - 1 : px);
-      const cpz = pz < 0 ? 0 : (pz > height - 1 ? height - 1 : pz);
-      const ix = Math.min(width - 2, Math.floor(cpx));
-      const iz = Math.min(height - 2, Math.floor(cpz));
-      const ax = cpx - ix;
-      const az = cpz - iz;
-      const i00 = iz * width + ix;
-      const q00 = qGrid[i00];
-      const q10 = qGrid[i00 + 1];
-      const q01 = qGrid[i00 + width];
-      const q11 = qGrid[i00 + width + 1];
-      if (q00 === 65535 || q10 === 65535 || q01 === 65535 || q11 === 65535) {
-        target.state = 'unsupported';
-        target.supported = false;
-        target.y = NaN;
-        target.height = NaN;
-        target.role = 0;
-        target.normalY = 0;
-        target.waterHeight = NaN;
-        target.waterDepth = 0;
-        target.isWater = false;
-        return false;
-      }
-      const scaleH = sup.scaleH ?? ((hf.maxH - minH) / 65534.0);
-      const h00 = minH + q00 * scaleH;
-      const h10 = minH + q10 * scaleH;
-      const h01 = minH + q01 * scaleH;
-      const h11 = minH + q11 * scaleH;
-      const h = (h00 * (1 - ax) + h10 * ax) * (1 - az) + (h01 * (1 - ax) + h11 * ax) * az;
-
-      let role = 1;
-      let normalY = 0.98;
-      if (roleGrid) {
-        const rIdx = (az < 0.5 ? iz : iz + 1) * width + (ax < 0.5 ? ix : ix + 1);
-        role = roleGrid[rIdx] || 1;
-        normalY = Math.max(0.1, (nyGrid ? nyGrid[rIdx] : 250) / 255.0);
-      } else if (roleGridHalf) {
-        const hix = Math.min(halfWidth - 1, (ax < 0.5 ? ix : ix + 1) >> 1);
-        const hiz = Math.min(halfWidth - 1, (az < 0.5 ? iz : iz + 1) >> 1);
-        role = roleGridHalf[hiz * halfWidth + hix] || 1;
-        const gx = (h10 - h00) / stepX;
-        const gz = (h01 - h00) / stepZ;
-        normalY = 1.0 / Math.sqrt(1.0 + gx * gx + gz * gz);
-      }
-      target.state = 'ready';
-      target.supported = true;
-      target.y = h;
-      target.height = h;
-      target.role = role;
-      target.normalY = normalY;
-      target.waterHeight = NaN;
-      target.waterDepth = 0;
-      target.isWater = role === 5;
-      return true;
-    }
-
-    // 命中立体双层/桥梁补丁块时回落至 querySupport
+    // 仅在非标准桩对象未实现 queryZeroAlloc 时回退 querySupport/query
     const hint = this._hordeSupportHint;
-    hint.referenceY = Number.isFinite(referenceY) ? referenceY : undefined;
+    hint.referenceY = referenceY;
     const res = sup.querySupport ? sup.querySupport(x, z, hint) : sup.query?.(x, z, hint);
     if (!res || res.state !== 'ready' || !Number.isFinite(res.height)) {
-      target.state = 'unsupported';
-      target.supported = false;
-      target.y = NaN;
-      target.height = NaN;
-      target.role = 0;
-      target.normalY = 0;
-      target.waterHeight = NaN;
-      target.waterDepth = 0;
-      target.isWater = false;
-      return false;
+      return this._writeUnsupportedSupportOut(target);
     }
     const wDepth = Number.isFinite(res.waterDepth) ? res.waterDepth : 0;
     target.state = 'ready';
@@ -578,6 +722,281 @@ export class TacticalVehicleAndCombatSystem {
     return normalized;
   }
 
+  _adaptFallbackHordeEngine(rawEngine) {
+    if (!rawEngine || typeof rawEngine.setCombatHooks === 'function') return rawEngine;
+    const self = this;
+    const state = rawEngine.getState();
+    const ALIVE_BIT = HORDE_ENTITY_FLAGS.ALIVE;
+    const ACTIVE_BIT = HORDE_ENTITY_FLAGS.ACTIVE;
+    const CHASE_STATE = HORDE_STATES.CHASE;
+    const ATTACK_CLIP = HORDE_CLIPS.ATTACK;
+    const MOVE_CLIP = HORDE_CLIPS.MOVE;
+    const meleeSlots = new Int32Array(state.capacity);
+    const meleeUnitIds = new Int32Array(state.capacity);
+    const stepCtx = { tick: 0, simTimeSec: 0, meleeSlots, meleeUnitIds, meleeCount: 0 };
+    const resetCtx = { tick: 0 };
+    const suppressedCorpses = new Uint16Array(state.capacity);
+    const stepResult = { stepsRun: 0, stepSeq: 0, lastStepMs: 0, alpha: 0, remainderSec: 0 };
+    const MAX_FT = 64;
+    const tCombatId = new Int32Array(MAX_FT);
+    const tX = new Float64Array(MAX_FT);
+    const tY = new Float64Array(MAX_FT);
+    const tZ = new Float64Array(MAX_FT);
+    const tHW = new Float64Array(MAX_FT);
+    const tHL = new Float64Array(MAX_FT);
+    const tCos = new Float64Array(MAX_FT);
+    const tSin = new Float64Array(MAX_FT);
+    let tCount = 0;
+    let meleeReachM = this._hordeCombatRules.melee.reachM;
+    let meleeMaxHeightDeltaM = this._hordeCombatRules.melee.maxHeightDeltaM;
+    let combatHooks = null;
+    let accumSec = 0;
+    let disposed = false;
+
+    const runSpawn = (opts) => {
+      if (disposed) return null;
+      accumSec = 0;
+      tCount = 0;
+      const fn = rawEngine.initPreset || rawEngine.spawnPreset;
+      const res = fn?.(opts);
+      resetCtx.tick = state.tick;
+      combatHooks?.onReset?.(resetCtx);
+      return res;
+    };
+
+    const runSetTargets = (frame) => {
+      tCount = 0;
+      const list = Array.isArray(frame) ? frame : (Array.isArray(frame?.targets) ? frame.targets : null);
+      const count = list ? Math.min(list.length, Number.isFinite(frame?.count) ? frame.count : list.length) : 0;
+      if (list) {
+        for (let i = 0; i < count && tCount < MAX_FT; i++) {
+          const t = list[i];
+          if (!t || t.alive === false || t.destroyed || t.evacuated || t.active === false || t.usesFuelConstraint) continue;
+          const kind = t.kind || t.role || 'ground';
+          const hM = Number.isFinite(t.heightM) ? t.heightM : 0;
+          if (kind !== 'ground' || hM > 8.0) continue;
+          const cid = t.combatUnitId;
+          if (!Number.isInteger(cid) || cid <= 0 || !Number.isFinite(t.x) || !Number.isFinite(t.z)) continue;
+          tCombatId[tCount] = cid;
+          tX[tCount] = t.x;
+          tY[tCount] = Number.isFinite(t.y) ? t.y : 0;
+          tZ[tCount] = t.z;
+          const hw = Number.isFinite(t.halfWidthM) && t.halfWidthM > 0 ? t.halfWidthM : 0;
+          const hl = Number.isFinite(t.halfLengthM) && t.halfLengthM > 0 ? t.halfLengthM : 0;
+          tHW[tCount] = hw;
+          tHL[tCount] = (hw > 0 && hl > 0 && Number.isFinite(t.yaw)) ? hl : 0;
+          if (tHL[tCount] > 0) {
+            tCos[tCount] = Math.cos(t.yaw);
+            tSin[tCount] = Math.sin(t.yaw);
+          } else {
+            tCos[tCount] = 1;
+            tSin[tCount] = 0;
+          }
+          tCount++;
+        }
+      }
+      return rawEngine.setTargets?.(frame);
+    };
+
+    const runStepFixed = (dt = FIXED_DT) => {
+      if (disposed) return;
+      const nextTick = state.tick + 1;
+      stepCtx.tick = nextTick;
+      stepCtx.simTimeSec = nextTick * FIXED_DT;
+      stepCtx.meleeCount = 0;
+      combatHooks?.beforeStep?.(stepCtx);
+
+      const n = state.count;
+      if (n === 0) {
+        state.tick = nextTick;
+        state.simTimeSec = nextTick * FIXED_DT;
+      } else {
+        // 阻止备用引擎驱使倒地尸体继续行走：步进期间暂隐非活体 ACTIVE 位，步后恢复
+        const flags = state.flags;
+        let suppressedCount = 0;
+        for (let i = 0; i < n; i++) {
+          const fl = flags[i];
+          if ((fl & ACTIVE_BIT) !== 0 && (fl & ALIVE_BIT) === 0) {
+            flags[i] = fl & ~ACTIVE_BIT;
+            suppressedCorpses[suppressedCount++] = i;
+          }
+        }
+        rawEngine.stepFixed(dt);
+        for (let k = 0; k < suppressedCount; k++) {
+          flags[suppressedCorpses[k]] |= ACTIVE_BIT;
+        }
+      }
+
+      // 降级模式双向近战接触采集与 4m 停步环补进（零堆分配，复用正式近战结算管线）
+      let meleeCount = 0;
+      if (tCount > 0 && n > 0) {
+        const zFlags = state.flags;
+        const zHp = state.hp;
+        const zX = state.x;
+        const zY = state.y;
+        const zZ = state.z;
+        const zPrevX = state.prevX;
+        const zPrevZ = state.prevZ;
+        const zVx = state.vx;
+        const zVz = state.vz;
+        const zSpeed = state.speed;
+        const zYaw = state.yaw;
+        const zState = state.state;
+        const zClip = state.clipCode;
+        const zRole = state.roleIdx;
+        const zScale = state.scale;
+        const checkBldg = typeof self.physics?.isPointBlockedByBuildingOBB === 'function';
+        for (let i = 0; i < n; i++) {
+          if ((zFlags[i] & ALIVE_BIT) === 0 || zHp[i] <= 0) continue;
+          const zx = zX[i];
+          const zy = zY[i];
+          const zz = zZ[i];
+          const bodyR = HORDE_ROLE_TABLE[zRole[i]].radiusM * zScale[i];
+          const reach = meleeReachM + bodyR;
+          const reachSq = reach * reach;
+          let bestT = -1;
+          let bestSurfD2 = Infinity;
+          let bestDx = 0;
+          let bestDz = 0;
+          let bestCenterD2 = Infinity;
+          for (let t = 0; t < tCount; t++) {
+            if (Math.abs(tY[t] - zy) > meleeMaxHeightDeltaM) continue;
+            const cdx = tX[t] - zx;
+            const cdz = tZ[t] - zz;
+            const cd2 = cdx * cdx + cdz * cdz;
+            if (cd2 > 900) continue;
+            let sdx = cdx;
+            let sdz = cdz;
+            if (tHL[t] > 0) {
+              const c = tCos[t];
+              const s = tSin[t];
+              const lx = cdx * c - cdz * s;
+              const lz = cdx * s + cdz * c;
+              const cx = lx < -tHW[t] ? -tHW[t] : (lx > tHW[t] ? tHW[t] : lx);
+              const cz = lz < -tHL[t] ? -tHL[t] : (lz > tHL[t] ? tHL[t] : lz);
+              const dlx = lx - cx;
+              const dlz = lz - cz;
+              sdx = dlx * c + dlz * s;
+              sdz = -dlx * s + dlz * c;
+            }
+            const sd2 = sdx * sdx + sdz * sdz;
+            if (sd2 < bestSurfD2) {
+              bestSurfD2 = sd2;
+              bestDx = sdx;
+              bestDz = sdz;
+              bestCenterD2 = cd2;
+              bestT = t;
+            }
+          }
+          if (bestT < 0) continue;
+          if (bestSurfD2 <= reachSq) {
+            if (checkBldg && self.physics.isPointBlockedByBuildingOBB(zx + bestDx * 0.5, zz + bestDz * 0.5, 0.15)) {
+              continue;
+            }
+            meleeSlots[meleeCount] = i;
+            meleeUnitIds[meleeCount++] = tCombatId[bestT];
+            zX[i] = zPrevX[i];
+            zZ[i] = zPrevZ[i];
+            zVx[i] = 0;
+            zVz[i] = 0;
+            zSpeed[i] = 0;
+            if (bestSurfD2 > 1e-8) zYaw[i] = Math.atan2(bestDx, bestDz);
+            zState[i] = CHASE_STATE;
+            zClip[i] = ATTACK_CLIP;
+          } else if (bestCenterD2 <= 17.5) {
+            const surfD = Math.sqrt(bestSurfD2);
+            const pull = Math.min(surfD, 3.2 * dt);
+            const invD = surfD > 1e-6 ? (1 / surfD) : 0;
+            const nx = zx + bestDx * invD * pull;
+            const nz = zz + bestDz * invD * pull;
+            if (!checkBldg || !self.physics.isPointBlockedByBuildingOBB(nx, nz, bodyR)) {
+              zX[i] = nx;
+              zZ[i] = nz;
+              if (self._sampleSupportZeroAlloc(nx, nz, zy, self._hordeSupportOut)) {
+                zY[i] = self._hordeSupportOut.y;
+              }
+              zYaw[i] = Math.atan2(bestDx, bestDz);
+              zState[i] = CHASE_STATE;
+              zClip[i] = MOVE_CLIP;
+              const remD = Math.max(0, surfD - pull);
+              if (remD <= reach) {
+                meleeSlots[meleeCount] = i;
+                meleeUnitIds[meleeCount++] = tCombatId[bestT];
+                zVx[i] = 0;
+                zVz[i] = 0;
+                zSpeed[i] = 0;
+                zClip[i] = ATTACK_CLIP;
+              }
+            }
+          }
+        }
+      }
+
+      stepCtx.tick = state.tick;
+      stepCtx.simTimeSec = state.simTimeSec;
+      stepCtx.meleeCount = meleeCount;
+      combatHooks?.afterStep?.(stepCtx);
+    };
+
+    const runStep = (dtSec = FIXED_DT) => {
+      if (disposed) {
+        stepResult.stepsRun = 0;
+        stepResult.stepSeq = state.tick;
+        stepResult.lastStepMs = 0;
+        stepResult.alpha = 1.0;
+        stepResult.remainderSec = 0;
+        return stepResult;
+      }
+      const t0 = performance.now();
+      const dt = Number.isFinite(dtSec) && dtSec > 0 ? dtSec : 0;
+      accumSec += dt;
+      const due = Math.floor((accumSec + 1e-9) / FIXED_DT);
+      const run = Math.min(4, due);
+      accumSec = Math.max(0, accumSec - due * FIXED_DT);
+      for (let i = 0; i < run; i++) {
+        runStepFixed(FIXED_DT);
+      }
+      stepResult.stepsRun = run;
+      stepResult.stepSeq = state.tick;
+      stepResult.lastStepMs = performance.now() - t0;
+      const rawAlpha = accumSec / FIXED_DT;
+      stepResult.alpha = rawAlpha < 0 ? 0 : (rawAlpha > 1 ? 1 : rawAlpha);
+      stepResult.remainderSec = accumSec;
+      return stepResult;
+    };
+
+    return {
+      initPreset: runSpawn,
+      spawnPreset: runSpawn,
+      setCombatHooks(hooks) {
+        if (disposed) return;
+        combatHooks = hooks || null;
+        meleeReachM = Number.isFinite(hooks?.meleeReachM) ? Math.max(0, hooks.meleeReachM) : self._hordeCombatRules.melee.reachM;
+        meleeMaxHeightDeltaM = Number.isFinite(hooks?.meleeMaxHeightDeltaM)
+          ? Math.max(0, hooks.meleeMaxHeightDeltaM)
+          : self._hordeCombatRules.melee.maxHeightDeltaM;
+      },
+      setTargets: runSetTargets,
+      submitTargets: runSetTargets,
+      emitSound: rawEngine.emitSound,
+      pushSoundEvent: rawEngine.pushSoundEvent || rawEngine.emitSound,
+      stepFixed: runStepFixed,
+      step: runStep,
+      invalidateNavigation: rawEngine.invalidateNavigation,
+      getState: rawEngine.getState,
+      getSoAState: rawEngine.getSoAState || rawEngine.getState,
+      getClusters: rawEngine.getClusters,
+      getMetrics: rawEngine.getMetrics,
+      getStats: rawEngine.getStats,
+      dispose() {
+        disposed = true;
+        combatHooks = null;
+        tCount = 0;
+        rawEngine.dispose?.();
+      },
+    };
+  }
+
   async _ensureHordeEngine() {
     if (this.hordeEngine) return this.hordeEngine;
     if (this._hordeEngineInitPromise) return this._hordeEngineInitPromise;
@@ -604,14 +1023,14 @@ export class TacticalVehicleAndCombatSystem {
         engine = null;
       }
       if (!engine) {
-        engine = createFallbackHordeEngine({
+        engine = this._adaptFallbackHordeEngine(createFallbackHordeEngine({
           state: this._hordeSharedState,
           clusters: this._hordeSharedClusters,
           config,
           environment,
           terrainSupport: this.support,
           physicsEngine: this.physics,
-        });
+        }));
         engineKind = 'fallback_sim';
       }
       if (this._disposed) {
@@ -627,6 +1046,19 @@ export class TacticalVehicleAndCombatSystem {
       }
       this.hordeEngine = engine;
       this._hordeEngineKind = engineKind;
+      this._hordeCombat?.dispose?.();
+      this._hordeCombat = createHordeCombat({
+        engine,
+        rules: this._hordeCombatRules,
+        scales: GLOBAL_BALANCE_SCALES,
+        vehicleCapacity: 64,
+        queries: {
+          hasLineOfSight: (x0, y0, z0, x1, y1, z1) => this._hasCombatLineOfSight(x0, y0, z0, x1, y1, z1),
+          isPointVisible: (x, z) => this._isHordePointVisible(x, z),
+        },
+      });
+      this._hordeCombat.setWreckTtlSec(this._wreckTtlSec);
+      this._syncAllHeroUnitsToHordeCombat();
       return engine;
     })();
     this._hordeEngineInitPromise = initPromise;
@@ -681,6 +1113,8 @@ export class TacticalVehicleAndCombatSystem {
         // 启动失败立即清理受损句柄并允许后续重试，绝不锁死 rejected Promise
         if (this.hordeEngine && !this.hordeRenderer) {
           try {
+            this._hordeCombat?.dispose?.();
+            this._hordeCombat = null;
             this.hordeEngine.dispose?.();
           } catch {
             // 忽略释放异常
@@ -717,6 +1151,13 @@ export class TacticalVehicleAndCombatSystem {
       if (!active) {
         this.syncFogEnemies([], this._fogLastNowSec);
       }
+    }
+    if (!active) {
+      this._clearGroundProjectiles();
+    }
+    for (let i = 0; i < this.wreckUnits.length; i++) {
+      const wn = this.wreckUnits[i]?.unit?.node;
+      if (wn) wn.visible = active;
     }
     if (active && !this._hordeBootPromise && (this._hordeBootDeferred || (this.hordeRenderer && this.hordeRenderer.assetStatus === 'idle'))) {
       this._hordeBootDeferred = false;
@@ -776,21 +1217,14 @@ export class TacticalVehicleAndCombatSystem {
     if (typeof emitFn !== 'function') return null;
 
     const nowSec = Number.isFinite(this._fogLastNowSec) ? this._fogLastNowSec : 0;
-    const validKind = (k) => (
-      k === HORDE_SOUND_KINDS.DECOY ||
-      k === HORDE_SOUND_KINDS.GUNFIRE ||
-      k === HORDE_SOUND_KINDS.EXPLOSION ||
-      k === HORDE_SOUND_KINDS.ENGINE
-    ) ? k : HORDE_SOUND_KINDS.EXPLOSION;
-
-    let evt;
+    const evt = this._hordeSoundScratch;
     if (typeof x === 'object' && x !== null) {
-      const k = validKind(x.kind);
+      const k = normalizeHordeSoundKind(x.kind);
       const prof = DEFAULT_HORDE_CONFIG.soundProfiles[k];
-      const w = Number.isFinite(Number(x.weight ?? x.intensity)) ? Math.max(0, Math.min(1, Number(x.weight ?? x.intensity))) : prof.weight;
-      const dur = Number.isFinite(Number(x.durationSec ?? x.ttlSec)) && Number(x.durationSec ?? x.ttlSec) > 0
-        ? Number(x.durationSec ?? x.ttlSec)
-        : prof.ttlSec;
+      const wRaw = Number(x.weight ?? x.intensity);
+      const w = Number.isFinite(wRaw) ? Math.max(0, Math.min(1, wRaw)) : prof.weight;
+      const durRaw = Number(x.durationSec ?? x.ttlSec);
+      const dur = Number.isFinite(durRaw) && durRaw > 0 ? durRaw : prof.ttlSec;
       let id;
       if (Number.isInteger(x.id) && x.id >= 1 && x.id <= 0xFFFFFFFF) {
         id = x.id;
@@ -800,34 +1234,33 @@ export class TacticalVehicleAndCombatSystem {
       } else {
         id = this._allocAutoHordeSoundId();
       }
-      evt = {
-        id,
-        kind: k,
-        x: Number(x.x),
-        z: Number(x.z),
-        radiusM: Number.isFinite(Number(x.radiusM)) && Number(x.radiusM) > 0 ? Number(x.radiusM) : prof.radiusM,
-        weight: w,
-        intensity: w,
-        durationSec: dur,
-        ttlSec: dur,
-        nowSec: Number.isFinite(Number(x.nowSec)) ? Number(x.nowSec) : nowSec,
-      };
+      const rRaw = Number(x.radiusM);
+      evt.id = id;
+      evt.kind = k;
+      evt.x = Number(x.x);
+      evt.z = Number(x.z);
+      evt.radiusM = Number.isFinite(rRaw) && rRaw > 0 ? rRaw : prof.radiusM;
+      evt.weight = w;
+      evt.intensity = w;
+      evt.durationSec = dur;
+      evt.ttlSec = dur;
+      evt.nowSec = Number.isFinite(Number(x.nowSec)) ? Number(x.nowSec) : nowSec;
     } else {
-      const k = validKind(kind);
+      const k = normalizeHordeSoundKind(kind);
       const prof = DEFAULT_HORDE_CONFIG.soundProfiles[k];
-      const w = Number.isFinite(Number(intensity)) ? Math.max(0, Math.min(1, Number(intensity))) : prof.weight;
-      evt = {
-        id: this._allocAutoHordeSoundId(),
-        kind: k,
-        x: Number(x),
-        z: Number(z),
-        radiusM: Number.isFinite(Number(radiusM)) && Number(radiusM) > 0 ? Number(radiusM) : prof.radiusM,
-        weight: w,
-        intensity: w,
-        durationSec: prof.ttlSec,
-        ttlSec: prof.ttlSec,
-        nowSec,
-      };
+      const wRaw = Number(intensity);
+      const w = Number.isFinite(wRaw) ? Math.max(0, Math.min(1, wRaw)) : prof.weight;
+      const rRaw = Number(radiusM);
+      evt.id = this._allocAutoHordeSoundId();
+      evt.kind = k;
+      evt.x = Number(x);
+      evt.z = Number(z);
+      evt.radiusM = Number.isFinite(rRaw) && rRaw > 0 ? rRaw : prof.radiusM;
+      evt.weight = w;
+      evt.intensity = w;
+      evt.durationSec = prof.ttlSec;
+      evt.ttlSec = prof.ttlSec;
+      evt.nowSec = nowSec;
     }
     if (!Number.isFinite(evt.x) || !Number.isFinite(evt.z)) return null;
     return emitFn(evt);
@@ -844,6 +1277,829 @@ export class TacticalVehicleAndCombatSystem {
     return 'ground';
   }
 
+  _isCombatFogVisible(wx, wz, inCover = false) {
+    const fog = this.fogOfWar;
+    if (!fog || !fog.enabled || fog.revealAllDebug) return true;
+    if (!fog.currRGBA || fog.width < 2 || fog.height < 2) return false;
+    const b = fog.bounds;
+    const bMinX = b?.minX ?? -4425;
+    const bMinZ = b?.minZ ?? -4150;
+    const spanX = Math.max(1, (b?.maxX ?? 4575) - bMinX);
+    const spanZ = Math.max(1, (b?.maxZ ?? 4850) - bMinZ);
+    return sampleFogVisibleExact(wx, wz, inCover, fog.currRGBA, fog.width, fog.height, bMinX, bMinZ, spanX, spanZ);
+  }
+
+  _isHordePointVisible(wx, wz) {
+    if (this._hordeFogRevealOverride) return true;
+    return this._isCombatFogVisible(wx, wz, false);
+  }
+
+  _hasCombatLineOfSight(x0, y0, z0, x1, y1, z1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const dz = z1 - z0;
+    const distXZ = Math.hypot(dx, dz);
+    if (!Number.isFinite(distXZ) || distXZ < 1.5) return true;
+    const steps = Math.min(24, Math.max(2, Math.ceil(distXZ / 4.0)));
+    const checkBldg = typeof this.physics?.isPointBlockedByBuildingOBB === 'function';
+    for (let k = 1; k < steps; k++) {
+      const t = k / steps;
+      const sx = x0 + dx * t;
+      const sy = y0 + dy * t;
+      const sz = z0 + dz * t;
+      const gy = this._sampleSupportZeroAlloc(sx, sz, sy, this._hordeSupportOut) ? this._hordeSupportOut.y : NaN;
+      if (Number.isFinite(gy) && gy > sy + 0.65) return false;
+      if (checkBldg && (!Number.isFinite(gy) || sy < gy + 8.0)) {
+        if (this.physics.isPointBlockedByBuildingOBB(sx, sz, 0.25)) return false;
+      }
+    }
+    return true;
+  }
+
+  _buildUnitCombatWeapons(arch, slug) {
+    if (!arch || arch.role === 'fixed_wing' || arch.iconKind === 'supply') return [];
+    const list = [];
+    const mk = (weaponId, groundRangeM, projectileSpeedMps, extra) => {
+      const base = WEAPON_BLAST_BASE_BY_ID[weaponId];
+      if (!base) return null;
+      return deriveWeaponStatsFromSourceRef(
+        { id: weaponId, groundRangeM, projectileSpeedMps },
+        { weaponId, ...extra, nextFireSec: 0 },
+        GLOBAL_BALANCE_SCALES,
+      );
+    };
+    if (arch.role === 'helicopter') {
+      if (arch.iconKind === 'attack_heli') {
+        const w = mk('heli_chain', 1100, 520, {
+          cooldownSec: 0.22,
+          explosionTier: 'light_api',
+          caliberTier: 'light',
+          tracerColor: 'red',
+          visualKind: 'tracer30mm',
+          sourceKind: DAMAGE_SOURCES.HELI,
+        });
+        if (w) list.push(w);
+      } else {
+        const w = mk('m240', 750, 520, {
+          cooldownSec: 0.18,
+          explosionTier: 'none',
+          caliberTier: 'light',
+          tracerColor: 'red',
+          visualKind: 'tracer30mm',
+          sourceKind: DAMAGE_SOURCES.HELI,
+        });
+        if (w) list.push(w);
+      }
+      return list;
+    }
+    if (arch.iconKind === 'mbt') {
+      const main = mk('m256_he', 1400, 420, {
+        cooldownSec: 3.6,
+        explosionTier: 'medium',
+        caliberTier: 'heavy',
+        tracerColor: 'red',
+        visualKind: 'shell',
+        sourceKind: DAMAGE_SOURCES.GROUND,
+      });
+      const coax = mk('m240', 600, 520, {
+        cooldownSec: 0.16,
+        explosionTier: 'none',
+        caliberTier: 'light',
+        tracerColor: 'red',
+        visualKind: 'tracer30mm',
+        sourceKind: DAMAGE_SOURCES.GROUND,
+      });
+      if (main) list.push(main);
+      if (coax) list.push(coax);
+      return list;
+    }
+    if (arch.iconKind === 'ifv') {
+      const ac = mk('ifv_ac', 1200, 540, {
+        cooldownSec: 0.26,
+        explosionTier: 'light_api',
+        caliberTier: 'light',
+        tracerColor: 'red',
+        visualKind: 'tracer30mm',
+        sourceKind: DAMAGE_SOURCES.GROUND,
+      });
+      if (ac) list.push(ac);
+      return list;
+    }
+    const mg = mk('m240', 600, 520, {
+      cooldownSec: 0.18,
+      explosionTier: 'none',
+      caliberTier: 'light',
+      tracerColor: 'red',
+      visualKind: 'tracer30mm',
+      sourceKind: DAMAGE_SOURCES.GROUND,
+    });
+    if (mg) list.push(mg);
+    return list;
+  }
+
+  _registerUnitInHordeCombat(u) {
+    if (!u || !u.combatUnitId || !u.alive || u.destroyed) return false;
+    this._hordeCombatUnitById.set(u.combatUnitId, u);
+    if (!this._hordeCombat) {
+      u._hordeCombatRegistered = false;
+      return false;
+    }
+    const pos = u.node?.position;
+    const role = this._resolveHordeTargetKind(u);
+    const desc = {
+      combatUnitId: u.combatUnitId,
+      slug: u.slug || '',
+      iconKind: u.iconKind || '',
+      archetype: u.archetype || '',
+      role,
+      maxHp: u.maxHp,
+      hp: u.hp,
+      x: pos?.x ?? 0,
+      y: pos?.y ?? 0,
+      z: pos?.z ?? 0,
+      yaw: u.node?.rotation?.y ?? 0,
+      halfWidthM: u.halfWidthM,
+      halfLengthM: u.halfLengthM,
+      heightM: u.heightM,
+      usesFuelConstraint: u.usesFuelConstraint,
+      canTrackedCrush: u.canTrackedCrush,
+    };
+    let slot = this._hordeCombat.registerVehicle(desc);
+    if (slot < 0) {
+      // 权威车损事件未消费可能导致保留事件水位短暂满载，先排空事件并清理已毁槽后重试一次
+      this._drainHordeCombatEvents(this._fogLastNowSec);
+      if (this._hordeCombat.getVehicleState(u.combatUnitId)) {
+        slot = 0;
+      } else {
+        slot = this._hordeCombat.registerVehicle(desc);
+      }
+    }
+    u._hordeCombatRegistered = slot >= 0;
+    u._lastCombatSyncX = pos?.x ?? 0;
+    u._lastCombatSyncZ = pos?.z ?? 0;
+    return slot >= 0;
+  }
+
+  _unregisterUnitFromHordeCombat(u) {
+    if (!u || !u.combatUnitId) return;
+    this._hordeCombat?.unregisterVehicle?.(u.combatUnitId);
+    this._hordeCombatUnitById.delete(u.combatUnitId);
+    u._hordeCombatRegistered = false;
+  }
+
+  _syncAllHeroUnitsToHordeCombat() {
+    for (let i = 0; i < this.heroUnits.length; i++) {
+      this._registerUnitInHordeCombat(this.heroUnits[i]);
+    }
+  }
+
+  _clearGroundProjectiles() {
+    for (let i = 0; i < this._groundProjectilePoolSize; i++) {
+      this._groundProjectiles[i].active = false;
+    }
+    this._groundProjectilesActive = 0;
+  }
+
+  handleWeaponImpact(impact, simNowSec = this._fogLastNowSec) {
+    if (!this._isHordeActive() || !this._hordeCombat || !impact) return false;
+    const ok = this._hordeCombat.enqueueWeaponImpact(impact);
+    if (impact.decorative !== true && impact.timedOut !== true && Number.isFinite(impact.damage) && impact.damage > 0) {
+      const ix = impact.x ?? impact.pos?.x;
+      const iz = impact.z ?? impact.pos?.z;
+      if (Number.isFinite(ix) && Number.isFinite(iz)) {
+        const splashOuter = Number(impact.splashOuterM ?? impact.radius ?? 0);
+        const isBlast = splashOuter >= 4.0 || impact.tier === 'heavy' || impact.tier === 'medium';
+        this.triggerHordeSoundEvent(
+          ix,
+          iz,
+          isBlast ? 300 : 210,
+          isBlast ? 0.85 : 0.65,
+          isBlast ? HORDE_SOUND_KINDS.EXPLOSION : HORDE_SOUND_KINDS.GUNFIRE,
+        );
+      }
+    }
+    return ok;
+  }
+
+  resolveDirectSegmentHit(x0, y0, z0, x1, y1, z1, proj = null, outHit = null) {
+    if (!this._isHordeActive() || !this._hordeCombat) {
+      if (outHit) {
+        outHit.hit = false;
+        outHit.slot = -1;
+        outHit.entityId = 0;
+      }
+      return null;
+    }
+    const target = outHit || this._directHitScratch;
+    const hit = this._hordeCombat.queryDirectSegmentHit(x0, y0, z0, x1, y1, z1, target);
+    if (!hit) {
+      target.hit = false;
+      target.slot = -1;
+      target.entityId = 0;
+      return null;
+    }
+    target.hit = true;
+    target.entityId = target.id || target.directId || 0;
+    return target;
+  }
+
+  _computeUnitMuzzlePosition(u, w, dirX, dirY, dirZ, outPos) {
+    const piv = w.caliberTier === 'heavy'
+      ? (u.rig?.barrelPivot || u.rig?.turretPivot)
+      : (u.rig?.gunPivot || u.rig?.barrelPivot || u.rig?.turretPivot);
+    if (piv && typeof piv.getWorldPosition === 'function') {
+      piv.getWorldPosition(outPos);
+      const fwd = w.caliberTier === 'heavy' ? 2.4 : 1.15;
+      outPos.x += dirX * fwd;
+      outPos.y += dirY * fwd;
+      outPos.z += dirZ * fwd;
+      return outPos;
+    }
+    const p = u.node.position;
+    const yOff = u.role === 'helicopter' ? -0.6 : 1.85;
+    outPos.set(p.x + dirX * 2.0, p.y + yOff, p.z + dirZ * 2.0);
+    return outPos;
+  }
+
+  _allocGroundProjectile() {
+    for (let i = 0; i < this._groundProjectilePoolSize; i++) {
+      if (!this._groundProjectiles[i].active) return this._groundProjectiles[i];
+    }
+    return null;
+  }
+
+  _stepGroundAndHeliWeapons(dt, nowSeconds) {
+    if (!this._isHordeActive() || !this._hordeCombat || !this.hordeEngine) {
+      if (this._groundProjectilesActive > 0) this._clearGroundProjectiles();
+      return;
+    }
+    const soa = this.hordeEngine.getState ? this.hordeEngine.getState() : this.hordeEngine.getSoAState?.();
+    const zCount = soa ? soa.count : 0;
+    const zX = soa?.x;
+    const zY = soa?.y;
+    const zZ = soa?.z;
+    const zHp = soa?.hp;
+    const zFlags = soa?.flags;
+    const zState = soa?.state;
+    const zTargetId = soa?.targetId;
+    const zRoleIdx = soa?.roleIdx;
+    const zScale = soa?.scale;
+    const ALIVE_BIT = HORDE_ENTITY_FLAGS.ALIVE;
+    const COVER_BIT = HORDE_ENTITY_FLAGS.IN_COVER;
+    const CHASE_STATE = HORDE_STATES.CHASE;
+    const isFlowEngine = this._hordeEngineKind === 'flow_engine';
+
+    // 1) 地面/旋翼单位索敌与按 ROE / 战争迷雾开火（热路径零堆分配）
+    for (let ui = 0; ui < this.heroUnits.length; ui++) {
+      const u = this.heroUnits[ui];
+      if (!u || u.role === 'fixed_wing' || u.usesFuelConstraint || !u.alive || u.destroyed || u.evacuated || !u.node?.visible) {
+        if (u) u.combatAimPoint = null;
+        continue;
+      }
+      const weapons = u.combatWeapons;
+      if (!weapons || weapons.length === 0) {
+        u.combatAimPoint = null;
+        continue;
+      }
+      const ux = u.node.position.x;
+      const uy = u.node.position.y;
+      const uz = u.node.position.z;
+      let maxWepRange = 0;
+      for (let wi = 0; wi < weapons.length; wi++) {
+        if (weapons[wi].maxRangeM > maxWepRange) maxWepRange = weapons[wi].maxRangeM;
+      }
+      if (maxWepRange <= 0) {
+        u.combatAimPoint = null;
+        continue;
+      }
+
+      const roe = u.roe || 'free';
+      const agPt = u.lastAttackGroundIntent?.point || null;
+      const hasManualAg = Boolean(agPt && Number.isFinite(agPt.x) && Number.isFinite(agPt.z));
+
+      let hasTarget = false;
+      let tx = 0;
+      let ty = 0;
+      let tz = 0;
+      let targetDist = Infinity;
+
+      if (hasManualAg) {
+        const dx = agPt.x - ux;
+        const dz = agPt.z - uz;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= maxWepRange) {
+          hasTarget = true;
+          tx = agPt.x;
+          tz = agPt.z;
+          const gy = Number.isFinite(agPt.y) ? agPt.y : (this._sampleSupportZeroAlloc(tx, tz, uy, this._hordeSupportOut) ? this._hordeSupportOut.y : 0);
+          ty = (Number.isFinite(gy) ? gy : 0) + 0.65;
+          targetDist = dist;
+        }
+      } else if (roe !== 'hold' && zCount > 0) {
+        const isReturn = roe === 'return';
+        const searchRange = isReturn ? Math.min(maxWepRange, 72) : maxWepRange;
+        let bestD2 = searchRange * searchRange;
+        let bestSlot = -1;
+        const eyeY = uy + (u.role === 'helicopter' ? -0.4 : 2.0);
+        const uCombatId = u.combatUnitId;
+        const recentlyDamaged = isReturn && (nowSeconds - (u._lastDamagedSec ?? -Infinity)) <= 4.0;
+        for (let zi = 0; zi < zCount; zi++) {
+          const fl = zFlags[zi];
+          if ((fl & ALIVE_BIT) === 0 || zHp[zi] <= 0) continue;
+          const zx = zX[zi];
+          const zz = zZ[zi];
+          const dx = zx - ux;
+          const dz = zz - uz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > bestD2) continue;
+          if (isReturn) {
+            // 流场模式还击追击本车的威胁目标或本车近期受击时的 18m 近身威胁；降级模式严格仅还击 30m 内 CHASE 追击目标
+            const chasingThisUnit = isFlowEngine
+              ? Boolean(zState && zState[zi] === CHASE_STATE && zTargetId && zTargetId[zi] === uCombatId)
+              : Boolean(u.role === 'ground' && zState && zState[zi] === CHASE_STATE && d2 <= 30 * 30);
+            const closeRetaliation = isFlowEngine && recentlyDamaged && d2 <= 18 * 18;
+            if (!chasingThisUnit && !closeRetaliation) continue;
+          }
+          // 严格遵守战争迷雾可见性阈值（sampleFogVisibleExact >= 0.22），绝不隔雾自动开火
+          if (!this._isCombatFogVisible(zx, zz, (fl & COVER_BIT) !== 0)) continue;
+          const role = HORDE_ROLE_TABLE[zRoleIdx[zi]];
+          const zy = zY[zi] + role.heightM * zScale[zi] * 0.5;
+          if (u.role === 'ground' && !this._hasCombatLineOfSight(ux, eyeY, uz, zx, zy, zz)) continue;
+          bestD2 = d2;
+          bestSlot = zi;
+        }
+        if (bestSlot >= 0) {
+          const role = HORDE_ROLE_TABLE[zRoleIdx[bestSlot]];
+          hasTarget = true;
+          tx = zX[bestSlot];
+          ty = zY[bestSlot] + role.heightM * zScale[bestSlot] * 0.5;
+          tz = zZ[bestSlot];
+          targetDist = Math.sqrt(bestD2);
+        }
+      }
+
+      if (!hasTarget) {
+        u.combatAimPoint = null;
+        continue;
+      }
+
+      u._combatAimScratch.x = tx;
+      u._combatAimScratch.y = ty;
+      u._combatAimScratch.z = tz;
+      u.combatAimPoint = u._combatAimScratch;
+
+      for (let wi = 0; wi < weapons.length; wi++) {
+        const w = weapons[wi];
+        if (targetDist < w.minRangeM || targetDist > w.maxRangeM) continue;
+        if (w.nextFireSec - nowSeconds > w.cooldownSec * 2.0 + 1.0) w.nextFireSec = nowSeconds;
+        if (nowSeconds < w.nextFireSec - 1e-6) continue;
+        const proj = this._allocGroundProjectile();
+        if (!proj) break;
+
+        const baseDx = tx - ux;
+        const baseDy = ty - (uy + (u.role === 'helicopter' ? -0.5 : 1.8));
+        const baseDz = tz - uz;
+        const baseLen = Math.max(0.01, Math.hypot(baseDx, baseDy, baseDz));
+        const dirX = baseDx / baseLen;
+        const dirY = baseDy / baseLen;
+        const dirZ = baseDz / baseLen;
+
+        this._computeUnitMuzzlePosition(u, w, dirX, dirY, dirZ, this._muzzleTmpPos);
+        const mx = this._muzzleTmpPos.x;
+        const my = this._muzzleTmpPos.y;
+        const mz = this._muzzleTmpPos.z;
+        const shotDx = tx - mx;
+        const shotDy = ty - my;
+        const shotDz = tz - mz;
+        const shotLen = Math.max(0.01, Math.hypot(shotDx, shotDy, shotDz));
+        const spd = Math.max(40, w.projectileSpeedMps || 420);
+
+        w.nextFireSec = nowSeconds + w.cooldownSec;
+        proj.active = true;
+        proj.x = proj.prevX = mx;
+        proj.y = proj.prevY = my;
+        proj.z = proj.prevZ = mz;
+        proj.vx = (shotDx / shotLen) * spd;
+        proj.vy = (shotDy / shotLen) * spd;
+        proj.vz = (shotDz / shotLen) * spd;
+        proj.age = 0;
+        proj.maxLife = Math.min(4.5, (w.maxRangeM / spd) + 0.45);
+        proj.traveledDist = 0;
+        proj.weaponId = w.weaponId;
+        proj.kind = w.visualKind;
+        proj.visualKind = w.visualKind;
+        proj.sourceKind = w.sourceKind;
+        proj.attackerId = u.id;
+        proj.damage = w.damage;
+        proj.splashInnerM = w.splashInnerM;
+        proj.splashOuterM = w.splashOuterM;
+        proj.edgeMultiplier = w.edgeMultiplier;
+        proj.canBlastThroughWalls = w.canBlastThroughWalls;
+        proj.explosionTier = w.explosionTier;
+        proj.roundIndex = ++this._groundProjectileRoundSeq;
+        proj.isTracer = true;
+        proj.tracerColor = w.tracerColor || 'red';
+
+        this._vfxTmpDir.set(shotDx / shotLen, shotDy / shotLen, shotDz / shotLen);
+        this.vfxEngine?.spawnGroundMuzzleFlash?.(this._muzzleTmpPos, this._vfxTmpDir, w.caliberTier, nowSeconds);
+        this.triggerHordeSoundEvent(
+          ux,
+          uz,
+          w.caliberTier === 'heavy' ? 300 : 210,
+          w.caliberTier === 'heavy' ? 0.85 : 0.65,
+          HORDE_SOUND_KINDS.GUNFIRE,
+        );
+      }
+    }
+
+    // 2) 步进 96 槽在飞地面/旋翼弹丸并做严格寿命截断后的线段直击 / 地形着弹结算
+    let activeCount = 0;
+    const impact = this._groundImpactScratch;
+    for (let i = 0; i < this._groundProjectilePoolSize; i++) {
+      const p = this._groundProjectiles[i];
+      if (!p.active) continue;
+      const remainingLife = p.maxLife - p.age;
+      if (!Number.isFinite(remainingLife) || remainingLife <= 1e-12) {
+        p.active = false;
+        continue;
+      }
+      const expiredInStep = remainingLife <= dt + 1e-12;
+      const stepDt = expiredInStep ? Math.max(0, remainingLife) : dt;
+      if (stepDt <= 1e-12) {
+        p.active = false;
+        continue;
+      }
+      p.prevX = p.x;
+      p.prevY = p.y;
+      p.prevZ = p.z;
+      p.age += stepDt;
+      const sx = p.vx * stepDt;
+      const sy = p.vy * stepDt;
+      const sz = p.vz * stepDt;
+      p.x += sx;
+      p.y += sy;
+      p.z += sz;
+      p.traveledDist += Math.hypot(sx, sy, sz);
+
+      const segDx = p.x - p.prevX;
+      const segDy = p.y - p.prevY;
+      const segDz = p.z - p.prevZ;
+      const segLen = Math.hypot(segDx, segDy, segDz);
+      // 沿有效存活段 [0, 1] 扫描中途地形遮挡（<=0.25m 步距覆盖 IFV 54m 长帧弹段 + 5 轮二分精修），直击检测严格沿原弹道截断
+      const hfCeiling = this.support?.hf
+        && (!this.support.patchTiles || this.support.patchTiles.size === 0)
+        && Number.isFinite(this.support.hf.maxH)
+        ? this.support.hf.maxH + 0.25
+        : Infinity;
+      const aboveAllTerrain = Math.min(p.prevY, p.y) > hfCeiling;
+      let hasTerrainHit = false;
+      let terrainT = 1.0;
+      let terrainHitX = p.x;
+      let terrainHitY = p.y;
+      let terrainHitZ = p.z;
+      if (!aboveAllTerrain) {
+        const gy0 = this._sampleSupportZeroAlloc(p.prevX, p.prevZ, p.prevY, this._hordeSupportOut)
+          ? this._hordeSupportOut.y
+          : NaN;
+        if (Number.isFinite(gy0) && p.prevY <= gy0 + 0.14) {
+          hasTerrainHit = true;
+          terrainT = 0.0;
+          terrainHitX = p.prevX;
+          terrainHitY = gy0 + 0.14;
+          terrainHitZ = p.prevZ;
+        } else {
+          const steps = segLen > 1e-4 ? Math.max(1, Math.min(256, Math.ceil(segLen / 0.25))) : 1;
+          let prevT = 0;
+          for (let s = 1; s <= steps; s++) {
+            const t = s / steps;
+            const sxm = p.prevX + segDx * t;
+            const sym = p.prevY + segDy * t;
+            const szm = p.prevZ + segDz * t;
+            const gym = this._sampleSupportZeroAlloc(sxm, szm, sym, this._hordeSupportOut)
+              ? this._hordeSupportOut.y
+              : NaN;
+            if (Number.isFinite(gym) && sym <= gym + 0.14) {
+              let lo = prevT;
+              let hi = t;
+              let hitGy = gym;
+              for (let b = 0; b < 5; b++) {
+                const mid = (lo + hi) * 0.5;
+                const bx = p.prevX + segDx * mid;
+                const by = p.prevY + segDy * mid;
+                const bz = p.prevZ + segDz * mid;
+                const bgy = this._sampleSupportZeroAlloc(bx, bz, by, this._hordeSupportOut)
+                  ? this._hordeSupportOut.y
+                  : NaN;
+                if (Number.isFinite(bgy) && by <= bgy + 0.14) {
+                  hi = mid;
+                  hitGy = bgy;
+                } else {
+                  lo = mid;
+                }
+              }
+              hasTerrainHit = true;
+              terrainT = hi;
+              terrainHitX = p.prevX + segDx * hi;
+              terrainHitY = hitGy + 0.14;
+              terrainHitZ = p.prevZ + segDz * hi;
+              break;
+            }
+            prevT = t;
+          }
+        }
+      }
+
+      const rayEndX = hasTerrainHit ? (p.prevX + segDx * terrainT) : p.x;
+      const rayEndY = hasTerrainHit ? (p.prevY + segDy * terrainT) : p.y;
+      const rayEndZ = hasTerrainHit ? (p.prevZ + segDz * terrainT) : p.z;
+      const direct = this.resolveDirectSegmentHit(
+        p.prevX, p.prevY, p.prevZ,
+        rayEndX, rayEndY, rayEndZ,
+        p,
+        this._directHitScratch,
+      );
+      const hitGround = hasTerrainHit;
+
+      if (direct || hitGround) {
+        const ix = direct ? direct.x : terrainHitX;
+        const iy = direct ? direct.y : terrainHitY;
+        const iz = direct ? direct.z : terrainHitZ;
+        if (p.explosionTier && p.explosionTier !== 'none') {
+          this._vfxTmpPos.set(ix, iy, iz);
+          this._vfxTmpDir.set(p.vx, p.vy, p.vz);
+          this.vfxEngine?.spawnExplosion?.(this._vfxTmpPos, p.explosionTier, this._vfxTmpDir, nowSeconds);
+        }
+        impact.x = ix;
+        impact.y = iy;
+        impact.z = iz;
+        impact.damage = p.damage;
+        impact.splashInnerM = p.splashInnerM;
+        impact.splashOuterM = p.splashOuterM;
+        impact.edgeMultiplier = p.edgeMultiplier;
+        impact.directSlot = direct ? direct.slot : -1;
+        impact.directId = direct ? direct.entityId : 0;
+        impact.canBlastThroughWalls = p.canBlastThroughWalls;
+        impact.sourceKind = p.sourceKind;
+        impact.tier = p.explosionTier;
+        this.handleWeaponImpact(impact, nowSeconds);
+        p.active = false;
+        continue;
+      }
+
+      if (expiredInStep || p.age >= p.maxLife - 1e-12) {
+        p.active = false;
+        continue;
+      }
+
+      activeCount++;
+      const tLen = Math.min(18, Math.max(3.0, p.traveledDist * 0.45));
+      if (p.visualKind === 'shell') {
+        this.vfxEngine?.pushActiveOrdnanceInstance?.(p);
+        this.vfxEngine?.pushGroundTracer?.(p.x, p.y, p.z, p.vx, p.vy, p.vz, tLen, p.tracerColor);
+      } else {
+        this.vfxEngine?.pushGroundTracer?.(p.x, p.y, p.z, p.vx, p.vy, p.vz, tLen, p.tracerColor);
+      }
+    }
+    this._groundProjectilesActive = activeCount;
+  }
+
+  _drainHordeCombatEvents(nowSeconds) {
+    if (!this._hordeCombat) return;
+    this._drainNowSec = nowSeconds;
+    this._drainLastKilledSlot = -1;
+    this._hordeCombat.drainPresentationEvents(this._onDrainPresentationEvent);
+    this._hordeCombat.drainVehicleEvents(this._onDrainVehicleEvent);
+  }
+
+  _stepDamagedUnitSmoke(dt, nowSeconds) {
+    if (this.combatMode !== 'g01_vehicles' || this._editorActive || !this.vfxEngine) return;
+    const opts = this._dmgSmokeOpts;
+    for (let i = 0; i < this.heroUnits.length; i++) {
+      const u = this.heroUnits[i];
+      if (!u || !u.alive || u.destroyed || u.evacuated || u.usesFuelConstraint || !u.node?.visible) continue;
+      if (u.damageTier === VEHICLE_DAMAGE_TIERS.SMOKE) {
+        u._dmgSmokeAccSec += dt;
+        if (u._dmgSmokeAccSec >= 0.38) {
+          u._dmgSmokeAccSec = Math.min(0.37, u._dmgSmokeAccSec - 0.38);
+          this._vfxTmpPos.set(u.node.position.x, u.node.position.y + 1.2, u.node.position.z);
+          opts.isCrashWreck = false;
+          opts.scale = 0.85;
+          opts.flameIntensity = 0.0;
+          opts.simNowSec = nowSeconds;
+          this.vfxEngine.spawnDamageSmokePuff?.(this._vfxTmpPos, false, opts);
+        }
+      } else if (u.damageTier === VEHICLE_DAMAGE_TIERS.FIRE) {
+        u._dmgSmokeAccSec += dt;
+        if (u._dmgSmokeAccSec >= 0.24) {
+          u._dmgSmokeAccSec = Math.min(0.23, u._dmgSmokeAccSec - 0.24);
+          this._vfxTmpPos.set(u.node.position.x, u.node.position.y + 1.2, u.node.position.z);
+          opts.isCrashWreck = false;
+          opts.scale = 1.05;
+          opts.flameIntensity = 0.75;
+          opts.simNowSec = nowSeconds;
+          this.vfxEngine.spawnDamageSmokePuff?.(this._vfxTmpPos, true, opts);
+        }
+      }
+    }
+  }
+
+  _disposeWreckResources(wreckEntry) {
+    if (!wreckEntry) return;
+    const u = wreckEntry.unit;
+    if (u?.node) {
+      this.root.remove(u.node);
+      u.labelEl?.remove?.();
+      u.labelEl = null;
+      u.node.traverse(obj => {
+        if (!obj.isMesh) return;
+        if (u._ownsDisposables || obj.userData?.ownsGeoMat) {
+          obj.geometry?.dispose?.();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const m of mats) {
+            if (m && m !== this._sharedWreckMaterial) m.dispose?.();
+          }
+        }
+      });
+    }
+    if (wreckEntry._ownedOrigMats) {
+      for (const m of wreckEntry._ownedOrigMats) {
+        if (m && m !== this._sharedWreckMaterial) m.dispose?.();
+      }
+      wreckEntry._ownedOrigMats = null;
+    }
+  }
+
+  _clearAllWrecks() {
+    for (let i = 0; i < this.wreckUnits.length; i++) {
+      this._disposeWreckResources(this.wreckUnits[i]);
+    }
+    this.wreckUnits.length = 0;
+    this._hordeCombat?.clearWrecks?.();
+  }
+
+  _handleUnitDestroyed(unit, nowSec = this._fogLastNowSec) {
+    if (!unit || unit.destroyed) return;
+    const wasSoleSelected = this.selectedIds.has(unit.id) && this.selectedIds.size === 1;
+    unit.hp = 0;
+    unit.alive = false;
+    unit.destroyed = true;
+    unit.wreck = true;
+    unit.damageTier = VEHICLE_DAMAGE_TIERS.DESTROYED;
+    unit.combatAimPoint = null;
+    unit.waypoints = [];
+    unit.wpIndex = 0;
+    unit.job = null;
+    unit.queue = [];
+    unit.targetFacing = null;
+
+    const idx = this.heroUnits.indexOf(unit);
+    if (idx >= 0) this.heroUnits.splice(idx, 1);
+    this._unregisterUnitFromHordeCombat(unit);
+    this._vehiclesDestroyedCount++;
+
+    while (this.wreckUnits.length >= this._maxWrecks && this.wreckUnits.length > 0) {
+      const oldest = this.wreckUnits.shift();
+      this._disposeWreckResources(oldest);
+    }
+
+    // 纯视觉焦黑残骸：绝不写入 physicsEngine / A* / 尸群 OBB，绝不克隆材质或改写共享流式材质
+    const ownedOrigMats = unit._ownsDisposables ? new Set() : null;
+    unit.node?.traverse?.(obj => {
+      if (!obj.isMesh) return;
+      if (obj.userData?.isStylizedOutline || obj.name === 'rotor_blur_disc') {
+        obj.visible = false;
+        return;
+      }
+      if (ownedOrigMats || obj.userData?.ownsGeoMat) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && m !== this._sharedWreckMaterial) {
+            if (ownedOrigMats) ownedOrigMats.add(m);
+            else m.dispose?.();
+          }
+        }
+      }
+      if (this._sharedWreckMaterial) {
+        obj.material = this._sharedWreckMaterial;
+      }
+    });
+
+    const sign = (unit.combatUnitId & 1) ? 1 : -1;
+    if (unit.rig?.rigBodyGroup) {
+      unit.rig.rigBodyGroup.rotation.z += sign * 0.12;
+      unit.rig.rigBodyGroup.rotation.x += -sign * 0.08;
+    }
+    if (unit.rig?.turretPivot) {
+      unit.rig.turretPivot.rotation.y += sign * 0.35;
+    }
+    const px = unit.node.position.x;
+    const pz = unit.node.position.z;
+    if (unit.role === 'helicopter') {
+      const gy = this._sampleSupportZeroAlloc(px, pz, unit.node.position.y, this._hordeSupportOut)
+        ? this._hordeSupportOut.y
+        : 0;
+      unit.node.position.y = (Number.isFinite(gy) ? gy : 0) - 0.12;
+    } else {
+      unit.node.position.y -= 0.12;
+    }
+    unit.node.visible = this.combatMode === 'g01_vehicles' && !this._editorActive;
+
+    const ttl = Math.max(0.5, this._wreckTtlSec);
+    const fade = Math.min(this._wreckFadeSec, ttl * 0.5);
+    this.wreckUnits.push({
+      unit,
+      id: unit.id,
+      combatUnitId: unit.combatUnitId,
+      slug: unit.slug,
+      x: px,
+      baseY: unit.node.position.y,
+      z: pz,
+      yaw: unit.node.rotation.y,
+      createdSec: nowSec,
+      ttlSec: ttl,
+      fadeSec: fade,
+      ageSec: 0,
+      smokeAccSec: 0,
+      _ownedOrigMats: ownedOrigMats,
+    });
+
+    const isHeavy = unit.iconKind === 'mbt';
+    this._vfxTmpPos.set(px, unit.node.position.y + 1.0, pz);
+    this._vfxTmpDir.set(0, 1, 0);
+    this.vfxEngine?.spawnExplosion?.(this._vfxTmpPos, isHeavy ? 'medium' : 'vehicle_light', this._vfxTmpDir, nowSec);
+    this.triggerHordeSoundEvent(px, pz, isHeavy ? 340 : 280, 1.0, HORDE_SOUND_KINDS.EXPLOSION);
+
+    unit.labelEl?.remove?.();
+    unit.labelEl = null;
+    if (this.hoveredUnitId === unit.id) this.hoveredUnitId = null;
+    this.selectedIds.delete(unit.id);
+    if (this.selectedUnitId === unit.id || !this.heroUnits.some(u => u.id === this.selectedUnitId)) {
+      this.selectedUnitId = this.selectedIds.values().next().value || this.heroUnits[0]?.id || null;
+    }
+    if (this.selectedUnitId && this.selectedIds.size === 0) {
+      this.selectedIds.add(this.selectedUnitId);
+    }
+    this._refreshSameSlugDisplayNames();
+
+    if (this.fogOfWar) {
+      this.fogOfWar.update({
+        units: this._getActiveFogUnits(),
+        nowSec,
+        force: true,
+      });
+    }
+
+    this.onRosterChanged?.({
+      action: 'destroyed',
+      removedId: unit.id,
+      removedName: unit.shortName || unit.name,
+      unitId: this.selectedUnitId,
+      ids: [...this.selectedIds],
+      wasSoleSelected,
+    });
+  }
+
+  _stepWrecks(dt, nowSeconds) {
+    if (this.wreckUnits.length === 0) return;
+    const active = this.combatMode === 'g01_vehicles' && !this._editorActive;
+    if (!active) {
+      for (let i = 0; i < this.wreckUnits.length; i++) {
+        const wn = this.wreckUnits[i]?.unit?.node;
+        if (wn) wn.visible = false;
+      }
+      return;
+    }
+    const opts = this._dmgSmokeOpts;
+    for (let i = this.wreckUnits.length - 1; i >= 0; i--) {
+      const w = this.wreckUnits[i];
+      if (w.unit?.node) w.unit.node.visible = true;
+      w.ageSec += dt;
+      const rem = w.ttlSec - w.ageSec;
+      if (rem <= 0) {
+        this.wreckUnits.splice(i, 1);
+        this._disposeWreckResources(w);
+        continue;
+      }
+      if (rem <= w.fadeSec) {
+        const sinkT = Math.min(1, Math.max(0, 1 - rem / Math.max(0.05, w.fadeSec)));
+        if (w.unit?.node) w.unit.node.position.y = w.baseY - sinkT * 2.2;
+      } else {
+        w.smokeAccSec += dt;
+        if (w.smokeAccSec >= 0.42) {
+          w.smokeAccSec = Math.min(0.41, w.smokeAccSec - 0.42);
+          if (this.vfxEngine) {
+            this._vfxTmpPos.set(w.x, w.baseY + 1.0, w.z);
+            opts.isCrashWreck = false;
+            opts.scale = 0.95;
+            opts.flameIntensity = rem > w.fadeSec + 2.0 ? 0.35 : 0.0;
+            opts.simNowSec = nowSeconds;
+            this.vfxEngine.spawnDamageSmokePuff?.(this._vfxTmpPos, false, opts);
+          }
+        }
+      }
+    }
+  }
+
   _stepHorde(dt, nowSeconds, currentSpan, focusCenter) {
     if (!this.hordeRenderer || !this.hordeEngine) return;
     const active = this._isHordeActive();
@@ -851,6 +2107,15 @@ export class TacticalVehicleAndCombatSystem {
       if (this.hordeRenderer.enabled) {
         this.hordeRenderer.setEnabled(false);
         this.syncFogEnemies([], nowSeconds);
+      }
+      if (this.hordeAudio) {
+        const a = this._hordeAudioStepArgs;
+        a.state = null;
+        a.clusters = null;
+        a.fogSnapshot = null;
+        a.nowSec = nowSeconds;
+        a.active = false;
+        this.hordeAudio.step(a);
       }
       return;
     }
@@ -863,11 +2128,11 @@ export class TacticalVehicleAndCombatSystem {
       this._hordeFocus.z = focusCenter.z;
     }
 
-    // 从预分配对象池复用目标槽位（人数波动零重建对象），按 SCAV-33 契约写入 kind 与 heightM
+    // 从预分配对象池复用目标槽位（人数波动零重建对象），按 SCAV-33 / SCAV-36 契约写入完整姿态与稳定 combatUnitId
     const targets = this._hordeTargetsBuf;
     const pool = this._hordeTargetPool;
+    const poseScratch = this._poseSyncScratch;
     let tCount = 0;
-    const sup = this.support;
     for (let i = 0; i < this.heroUnits.length; i++) {
       const u = this.heroUnits[i];
       if (!u || u.evacuated || u.destroyed || u.alive === false || !u.node?.visible) continue;
@@ -875,7 +2140,9 @@ export class TacticalVehicleAndCombatSystem {
       if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
       const kind = this._resolveHordeTargetKind(u);
       let heightM = 0;
-      let py = Number.isFinite(pos.y) ? pos.y : 0;
+      const py = Number.isFinite(pos.y) ? pos.y : 0;
+      const yaw = Number.isFinite(u.node.rotation?.y) ? u.node.rotation.y : 0;
+      const speedMps = Number.isFinite(u._anim?.speedMps) ? u._anim.speedMps : 0;
       if (kind !== 'ground') {
         const gy = this._sampleSupportZeroAlloc(pos.x, pos.z, py, this._hordeSupportOut) ? this._hordeSupportOut.y : 0;
         heightM = Math.max(0, py - (Number.isFinite(gy) ? gy : 0));
@@ -883,28 +2150,65 @@ export class TacticalVehicleAndCombatSystem {
 
       let slot = pool[tCount];
       if (!slot) {
-        slot = { id: '', x: 0, y: 0, z: 0, kind: 'ground', role: 'ground', heightM: 0, alive: true, destroyed: false, evacuated: false };
+        slot = {
+          id: '', combatUnitId: 0, x: 0, y: 0, z: 0, yaw: 0,
+          halfWidthM: 1.8, halfLengthM: 3.8, speedMps: 0,
+          kind: 'ground', role: 'ground', heightM: 0, usesFuelConstraint: false,
+          alive: true, active: true, destroyed: false, evacuated: false,
+        };
         pool[tCount] = slot;
       }
       slot.id = u.id;
+      slot.combatUnitId = u.combatUnitId;
       slot.x = pos.x;
       slot.y = py;
       slot.z = pos.z;
+      slot.yaw = yaw;
+      slot.halfWidthM = u.halfWidthM;
+      slot.halfLengthM = u.halfLengthM;
+      slot.speedMps = speedMps;
       slot.kind = kind;
       slot.role = kind;
       slot.heightM = heightM;
+      slot.usesFuelConstraint = Boolean(u.usesFuelConstraint);
       slot.alive = true;
+      slot.active = true;
       slot.destroyed = false;
       slot.evacuated = false;
       targets[tCount] = slot;
       tCount++;
+
+      if (this._hordeCombat && u.combatUnitId) {
+        // 检测瞬移（如 resetHeroVehiclePos），避免瞬移距离被误判为高速碾压扫掠
+        const jumpDist = Number.isFinite(u._lastCombatSyncX) && Number.isFinite(u._lastCombatSyncZ)
+          ? Math.hypot(pos.x - u._lastCombatSyncX, pos.z - u._lastCombatSyncZ)
+          : 0;
+        const isTeleport = jumpDist > 35 || (jumpDist > 2.5 && (!u.waypoints || u.wpIndex >= u.waypoints.length) && speedMps < 0.5);
+        poseScratch.x = pos.x;
+        poseScratch.y = py;
+        poseScratch.z = pos.z;
+        poseScratch.yaw = yaw;
+        poseScratch.speedMps = speedMps;
+        poseScratch.alive = true;
+        poseScratch.evacuated = false;
+        if (isTeleport) {
+          poseScratch.active = false;
+          this._hordeCombat.syncVehiclePose(u.combatUnitId, poseScratch);
+        }
+        poseScratch.active = true;
+        if (!this._hordeCombat.syncVehiclePose(u.combatUnitId, poseScratch)) {
+          this._registerUnitInHordeCombat(u);
+        }
+        u._lastCombatSyncX = pos.x;
+        u._lastCombatSyncZ = pos.z;
+      }
     }
     targets.length = tCount;
     targets.count = tCount;
     targets.nowSec = nowSeconds;
 
     const t0 = performance.now();
-    this.hordeEngine.setTargets?.(targets);
+    (this.hordeEngine.submitTargets || this.hordeEngine.setTargets)?.(targets);
 
     const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
     let interpAlpha = 1.0;
@@ -940,6 +2244,33 @@ export class TacticalVehicleAndCombatSystem {
       }
       interpAlpha = Math.max(0, Math.min(1, this._hordeSimAccumSec / FIXED_DT));
     }
+
+    // 同步连续受击 HP 并消费表现/车损权威事件（含血雾、冒烟起火分级与原子爆毁）
+    this._drainDeathCount = 0;
+    this._drainDeathSumX = 0;
+    this._drainDeathSumZ = 0;
+    this._drainMeleeHitCount = 0;
+    this._drainMeleeSumX = 0;
+    this._drainMeleeSumZ = 0;
+    if (this._hordeCombat) {
+      for (let i = 0; i < this.heroUnits.length; i++) {
+        const u = this.heroUnits[i];
+        if (!u || !u.alive || u.destroyed || !u.combatUnitId) continue;
+        const vs = this._hordeCombat.getVehicleState(u.combatUnitId);
+        if (vs) {
+          if (vs.hp < u.hp - 1e-9) {
+            u._lastDamagedSec = nowSeconds;
+            this._drainMeleeHitCount++;
+            this._drainMeleeSumX += u.node.position.x;
+            this._drainMeleeSumZ += u.node.position.z;
+          }
+          u.hp = vs.hp;
+          u.damageTier = vs.damageTier;
+        }
+      }
+      this._drainHordeCombatEvents(nowSeconds);
+    }
+
     const t1 = performance.now();
 
     const soa = this.hordeEngine.getState ? this.hordeEngine.getState() : this.hordeEngine.getSoAState?.();
@@ -973,6 +2304,42 @@ export class TacticalVehicleAndCombatSystem {
     syncArgs.interpAlpha = interpAlpha;
     syncArgs.fogSnapshot = fog ? fogView : null;
     this.hordeRenderer.syncFrame(syncArgs);
+
+    // 驱动 SCAV-5 团簇聚合 3D 空间群声（严格单向消费状态，绝不影响底层声源引怪规则）
+    if (this.hordeAudio) {
+      const fogReveal = Boolean(this.hordeRenderer?.fogRevealOverride);
+      const activeFog = fog ? fogView : null;
+      if (this._drainDeathCount > 0) {
+        const b = this._hordeAudioBurstArgs;
+        b.kind = 'death';
+        b.x = this._drainDeathSumX / this._drainDeathCount;
+        b.z = this._drainDeathSumZ / this._drainDeathCount;
+        b.count = this._drainDeathCount;
+        b.nowSec = nowSeconds;
+        b.fogSnapshot = activeFog;
+        b.fogRevealOverride = fogReveal;
+        this.hordeAudio.notifyCombatBurst(b);
+      }
+      if (this._drainMeleeHitCount > 0) {
+        const b = this._hordeAudioBurstArgs;
+        b.kind = 'melee';
+        b.x = this._drainMeleeSumX / this._drainMeleeHitCount;
+        b.z = this._drainMeleeSumZ / this._drainMeleeHitCount;
+        b.count = this._drainMeleeHitCount;
+        b.nowSec = nowSeconds;
+        b.fogSnapshot = activeFog;
+        b.fogRevealOverride = fogReveal;
+        this.hordeAudio.notifyCombatBurst(b);
+      }
+      const a = this._hordeAudioStepArgs;
+      a.state = soa;
+      a.clusters = clusters;
+      a.fogSnapshot = activeFog;
+      a.fogRevealOverride = fogReveal;
+      a.nowSec = nowSeconds;
+      a.active = true;
+      this.hordeAudio.step(a);
+    }
 
     const t2 = performance.now();
     this._hordeLastSimMs = t1 - t0;
@@ -1118,6 +2485,8 @@ export class TacticalVehicleAndCombatSystem {
         const normalized = self._normalizeHordeSpawnOpts(opts);
         const res = spawnFn?.(normalized);
         self._hordeSimAccumSec = 0;
+        self._clearGroundProjectiles();
+        self._syncAllHeroUnitsToHordeCombat();
         self.hordeRenderer?.resetTimeline();
         return res || null;
       },
@@ -1126,6 +2495,202 @@ export class TacticalVehicleAndCombatSystem {
       },
       setSpanDebug(spanOrNull) {
         return self.hordeRenderer ? self.hordeRenderer.setSpanDebug(spanOrNull) : null;
+      },
+      getAudioStats() {
+        if (self.hordeAudio) return self.hordeAudio.getDebugStats();
+        return {
+          version: 'horde-audio-v1',
+          disposed: Boolean(self._disposed),
+          attachedToBattlefieldBus: false,
+          enabled: false,
+          audioEnabled: false,
+          audioPaused: false,
+          audioVolume: 0,
+          spanGain: 0,
+          contextState: 'uninitialized',
+          manifestStatus: 'disabled',
+          loadedTrackCount: 0,
+          loadedTracks: [],
+          maxAmbienceVoices: 4,
+          maxEventVoices: 4,
+          activeAmbienceVoices: 0,
+          activeClusterSlots: 0,
+          activeEventVoices: 0,
+          activeVoices: 0,
+          totalActiveVoices: 0,
+          plannedVoiceCount: 0,
+          visibleVoiceCount: 0,
+          fogObfuscatedVoiceCount: 0,
+          plannedVoices: [],
+          eventsPlayed: 0,
+          eventsThrottled: 0,
+          fogEventsObfuscated: 0,
+          liveNodeCount: 0,
+          masterRms: 0,
+          masterPeak: 0,
+          maxObservedPeak: 0,
+          stepCalls: 0,
+          lastError: null,
+        };
+      },
+      getCombatStats() {
+        const cs = self._hordeCombat ? self._hordeCombat.getCombatStats() : null;
+        const soa = self.hordeEngine?.getState?.() || null;
+        return {
+          totalKills: cs ? cs.totalKills : 0,
+          killsBySource: cs
+            ? { ...cs.killsBySource }
+            : { ground: 0, heli: 0, fixed_wing: 0, crush: 0, other: 0 },
+          activeCorpses: cs ? cs.corpseCount : 0,
+          maxCorpses: cs ? cs.maxCorpses : self._hordeCombatRules.corpses.maxCorpses,
+          corpsesEvictedByCap: cs ? cs.corpsesEvictedByCap : 0,
+          corpsesRecycledByTtl: cs ? cs.corpsesRecycledByTtl : 0,
+          activeWrecks: self.wreckUnits.length,
+          authoritativeWrecks: cs ? cs.wreckCount : 0,
+          maxWrecks: self._maxWrecks,
+          vehiclesDestroyed: self._vehiclesDestroyedCount,
+          bloodBurstsEmitted: self.vfxEngine?.bloodBurstEmittedCount || 0,
+          activeBloodChunks: self.vfxEngine?._activeBloodChunkCount || 0,
+          groundProjectilesActive: self._groundProjectilesActive,
+          engineKind: self._hordeEngineKind,
+          aliveCount: soa ? soa.aliveCount : 0,
+          dyingCount: soa ? soa.dyingCount : 0,
+          zoneDeadCounts: soa ? Array.from(soa.zoneDeadCounts) : [0, 0, 0],
+          zoneAliveCounts: soa ? Array.from(soa.zoneAliveCounts) : [0, 0, 0],
+        };
+      },
+      setCorpsePolicy({ maxCorpses, ttlSec } = {}) {
+        self._hordeCombat?.setCorpsePolicy?.({ maxCorpses, ttlSec });
+        return self._hordeCombat ? { ...self._hordeCombat.getCombatStats() } : null;
+      },
+      setWreckTtlSec(sec) {
+        const val = Number(sec);
+        if (!Number.isFinite(val) || val <= 0) return self._wreckTtlSec;
+        self._wreckTtlSec = val;
+        self._hordeCombat?.setWreckTtlSec?.(val);
+        return self._wreckTtlSec;
+      },
+      getWrecksSnapshot() {
+        return self.wreckUnits.map(w => ({
+          id: w.id,
+          combatUnitId: w.combatUnitId,
+          slug: w.slug,
+          x: Number(w.x.toFixed(2)),
+          y: Number((w.unit?.node?.position?.y ?? w.baseY).toFixed(2)),
+          z: Number(w.z.toFixed(2)),
+          yaw: Number(w.yaw.toFixed(4)),
+          ageSec: Number(w.ageSec.toFixed(3)),
+          ttlSec: w.ttlSec,
+          visible: Boolean(w.unit?.node?.visible),
+        }));
+      },
+      triggerDebugImpact(impact) {
+        if (!self._isHordeActive() || !self._hordeCombat || !impact) return false;
+        const simNow = Number.isFinite(impact.simNowSec) ? impact.simNowSec : self._fogLastNowSec;
+        const ix = Number.isFinite(impact.x) ? impact.x : (Number.isFinite(impact.pos?.x) ? impact.pos.x : 0);
+        const iz = Number.isFinite(impact.z) ? impact.z : (Number.isFinite(impact.pos?.z) ? impact.pos.z : 0);
+        const rawIy = impact.y ?? impact.pos?.y;
+        const iy = Number.isFinite(rawIy) ? rawIy : ((self.support?.heightAt?.(ix, iz) ?? 0) + 0.15);
+        if (impact.tier && impact.tier !== 'none' && self.vfxEngine) {
+          self._vfxTmpPos.set(ix, iy, iz);
+          self._vfxTmpDir.set(0, 1, 0);
+          self.vfxEngine.spawnExplosion?.(self._vfxTmpPos, impact.tier, self._vfxTmpDir, simNow);
+        }
+        return self.handleWeaponImpact({ ...impact, x: ix, y: iy, z: iz }, simNow);
+      },
+      getUnitsCombatSnapshot() {
+        return self.heroUnits.map(u => ({
+          id: u.id,
+          combatUnitId: u.combatUnitId,
+          slug: u.slug,
+          role: u.role,
+          iconKind: u.iconKind,
+          hp: Number((u.hp ?? 0).toFixed(3)),
+          maxHp: u.maxHp,
+          smokeHp: u.smokeHp,
+          fireHp: u.fireHp,
+          damageTier: u.damageTier,
+          usesFuelConstraint: Boolean(u.usesFuelConstraint),
+          canTrackedCrush: Boolean(u.canTrackedCrush),
+          roe: u.roe || 'free',
+          x: Number(u.node.position.x.toFixed(2)),
+          y: Number(u.node.position.y.toFixed(2)),
+          z: Number(u.node.position.z.toFixed(2)),
+          hasLabelEl: Boolean(u.labelEl && u.labelEl.isConnected),
+          hasAimPoint: Boolean(u.combatAimPoint),
+        }));
+      },
+      damageHeroUnit(unitId, amount) {
+        return self.damageUnit(unitId, amount);
+      },
+      setHeroUnitRoe(unitId, roe) {
+        const u = self.heroUnits.find(it => it.id === unitId);
+        if (!u) return null;
+        u.roe = roe;
+        return u.roe;
+      },
+      checkNavThroughPoint(startX, startZ, goalX, goalZ, checkX, checkZ) {
+        const blockedAtCheck = Boolean(self.physics?.isPointBlocked?.(checkX, checkZ, 5.5));
+        const nav = self.physics?.findLocalPath4m?.(startX, startZ, goalX, goalZ, 5.5);
+        return {
+          blockedAtCheck,
+          pathFound: Boolean(nav?.found),
+          waypointCount: nav?.waypoints?.length || 0,
+        };
+      },
+      inspectVfxLights() {
+        let pointLightCount = 0;
+        let spotLightCount = 0;
+        let vfxRootLightCount = 0;
+        self.vfxEngine?.vfxRoot?.traverse?.(obj => {
+          if (obj.isLight) vfxRootLightCount++;
+          if (obj.isPointLight) pointLightCount++;
+          if (obj.isSpotLight) spotLightCount++;
+        });
+        return {
+          pointLightCount,
+          spotLightCount,
+          vfxRootLightCount,
+          vfxVersion: self.vfxEngine?.vfxVersion || null,
+        };
+      },
+      triggerFixedWingStrike(unitId, weaponCmd, targetPos, extraOpts = null) {
+        const u = self.heroUnits.find(it => it.id === unitId && it.role === 'fixed_wing');
+        if (!u || !u.fixedWingController) return { ok: false, reason: 'fixed_wing_not_found' };
+        return u.fixedWingController.triggerCommand?.(u, weaponCmd, targetPos, {
+          simNowSec: self._fogLastNowSec,
+          terrainSupport: self.support,
+          vfxEngine: self.vfxEngine,
+          fastApproach: true,
+          ...(extraOpts || {}),
+        }) || { ok: false };
+      },
+      getSampleZombiePos({ fogVisible = null, nearX = null, nearZ = null } = {}) {
+        const soa = self.hordeEngine?.getState?.();
+        if (!soa) return null;
+        let best = -1;
+        let bestD2 = Infinity;
+        for (let i = 0; i < soa.count; i++) {
+          if ((soa.flags[i] & HORDE_ENTITY_FLAGS.ALIVE) === 0 || soa.hp[i] <= 0) continue;
+          const zx = soa.x[i];
+          const zz = soa.z[i];
+          if (fogVisible !== null) {
+            const vis = self._isCombatFogVisible(zx, zz, (soa.flags[i] & HORDE_ENTITY_FLAGS.IN_COVER) !== 0);
+            if (vis !== fogVisible) continue;
+          }
+          if (Number.isFinite(nearX) && Number.isFinite(nearZ)) {
+            const d2 = (zx - nearX) ** 2 + (zz - nearZ) ** 2;
+            if (d2 < bestD2) {
+              bestD2 = d2;
+              best = i;
+            }
+          } else {
+            best = i;
+            break;
+          }
+        }
+        if (best < 0) return null;
+        return { slot: best, id: soa.id[best], x: soa.x[best], y: soa.y[best], z: soa.z[best] };
       },
     };
   }
@@ -1434,17 +2999,25 @@ export class TacticalVehicleAndCombatSystem {
   clearDeployCategory(categoryKey = 'all') {
     const normCat = normalizeDeployCategoryKey(categoryKey);
     const toRemove = this.heroUnits.filter(u => normCat === 'all' || resolveDeployCategory(u) === normCat);
+    let clearedWrecksCount = 0;
+    if (normCat === 'all') {
+      clearedWrecksCount = this.wreckUnits.length;
+      this._clearGroundProjectiles();
+      this._clearAllWrecks();
+    }
     if (!toRemove.length) {
       return {
         ok: true,
         category: normCat,
         removedCount: 0,
+        clearedWrecksCount,
         heroCount: this.heroUnits.length,
         quota: this.getDeployQuotaSummary(),
       };
     }
     const removeIds = new Set(toRemove.map(u => u.id));
     for (const u of toRemove) {
+      this._unregisterUnitFromHordeCombat(u);
       this._disposeHeroUnitResources(u);
       this.selectedIds.delete(u.id);
     }
@@ -1527,7 +3100,9 @@ export class TacticalVehicleAndCombatSystem {
       if (u._ownsDisposables || obj.userData?.ownsGeoMat) {
         obj.geometry?.dispose?.();
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) m?.dispose?.();
+        for (const m of mats) {
+          if (m && m !== this._sharedWreckMaterial) m.dispose?.();
+        }
       }
     });
   }
@@ -1674,6 +3249,9 @@ export class TacticalVehicleAndCombatSystem {
     );
 
     let boundingRadius = arch.role === 'fixed_wing' ? 11.5 : (arch.role === 'helicopter' ? 8.2 : 5.6);
+    let halfWidthM = arch.role === 'fixed_wing' ? 8.8 : (arch.role === 'helicopter' ? 2.2 : 1.8);
+    let halfLengthM = arch.role === 'fixed_wing' ? 8.1 : (arch.role === 'helicopter' ? 5.8 : 3.8);
+    let heightM = arch.role === 'fixed_wing' ? 4.4 : (arch.role === 'helicopter' ? 3.4 : 2.6);
     try {
       const box = new THREE.Box3().setFromObject(rig.rigBodyGroup);
       if (!box.isEmpty()) {
@@ -1682,18 +3260,39 @@ export class TacticalVehicleAndCombatSystem {
         if (Number.isFinite(sph.radius) && sph.radius > 1.2) {
           boundingRadius = Math.max(3.5, Math.min(22.0, sph.radius));
         }
+        const sz = new THREE.Vector3();
+        box.getSize(sz);
+        if (arch.role !== 'fixed_wing' && Number.isFinite(sz.x) && sz.x > 0.5 && Number.isFinite(sz.z) && sz.z > 0.5) {
+          halfWidthM = Math.max(1.1, Math.min(4.5, sz.x * 0.5));
+          halfLengthM = Math.max(2.0, Math.min(8.0, sz.z * 0.5));
+          heightM = Math.max(1.6, Math.min(6.0, sz.y));
+        }
       }
     } catch {
-      // 保底半径即可
+      // 保底半径与尺寸即可
     }
+
+    const combatUnitId = ++this._nextCombatUnitId;
+    const combatStats = deriveVehicleCombatStats(null, {
+      slug,
+      role: arch.role,
+      iconKind: arch.iconKind,
+      archetype: catalogRec.archetype || '',
+    }, GLOBAL_BALANCE_SCALES);
+    const combatWeapons = this._buildUnitCombatWeapons(arch, slug);
 
     const unit = {
       id: unitId,
+      combatUnitId,
       slug,
       modelCode: designation.shortModel,
       fullModelName: designation.fullModel,
       archLabel: arch.label,
+      archetype: catalogRec.archetype || '',
       boundingRadius,
+      halfWidthM,
+      halfLengthM,
+      heightM,
       name: displayName,
       shortName,
       role: arch.role,
@@ -1706,7 +3305,24 @@ export class TacticalVehicleAndCombatSystem {
       pickRadius: arch.pickRadius,
       weaponRangeM: preset?.weaponRangeM ?? (arch.role === 'ground' ? 160 : 220),
       color: preset?.color ?? 0x6f7c61,
-      hp: 100,
+      maxHp: combatStats.maxHp,
+      hp: combatStats.maxHp,
+      smokeHp: combatStats.smokeHp,
+      fireHp: combatStats.fireHp,
+      usesFuelConstraint: combatStats.usesFuelConstraint,
+      canTrackedCrush: combatStats.canTrackedCrush,
+      damageTier: VEHICLE_DAMAGE_TIERS.HEALTHY,
+      alive: true,
+      destroyed: false,
+      wreck: false,
+      _dmgSmokeAccSec: 0,
+      _lastDamagedSec: -Infinity,
+      _hordeCombatRegistered: false,
+      combatWeapons,
+      combatAimPoint: null,
+      _combatAimScratch: { x: 0, y: 0, z: 0 },
+      _lastCombatSyncX: spawn.x,
+      _lastCombatSyncZ: spawn.z,
       bonus: preset?.bonus ?? 0,
       weapons: defaultWeapons,
       roe: 'free',
@@ -1736,6 +3352,7 @@ export class TacticalVehicleAndCombatSystem {
       _ownsDisposables: ownsDisposables,
     };
     this.heroUnits.push(unit);
+    this._registerUnitInHordeCombat(unit);
     this._refreshSameSlugDisplayNames();
     return unit;
   }
@@ -1902,6 +3519,7 @@ export class TacticalVehicleAndCombatSystem {
     if (idx === -1) return { ok: false, reason: `未找到载具 ${targetId}` };
 
     const [removed] = this.heroUnits.splice(idx, 1);
+    this._unregisterUnitFromHordeCombat(removed);
     this._disposeHeroUnitResources(removed);
     this._refreshSameSlugDisplayNames();
     this.selectedIds.delete(targetId);
@@ -1946,7 +3564,10 @@ export class TacticalVehicleAndCombatSystem {
   }
 
   async initHeroVehicles(loadRealGlb = true, rosterSlugsOverride = null) {
+    this._clearGroundProjectiles();
+    this._clearAllWrecks();
     for (const u of this.heroUnits) {
+      this._unregisterUnitFromHordeCombat(u);
       this._disposeHeroUnitResources(u);
     }
     this.heroUnits = [];
@@ -2102,10 +3723,40 @@ export class TacticalVehicleAndCombatSystem {
     return stopped.length > 0;
   }
 
-  damageUnit(unitId, delta = 28) {
+  damageUnit(unitId, delta = 5) {
     const unit = this.heroUnits.find(u => u.id === unitId);
-    if (!unit) return null;
-    unit.hp = Math.max(10, Math.min(100, (unit.hp ?? 100) - delta));
+    if (!unit || !unit.alive || unit.destroyed) return null;
+    const dmg = Number(delta);
+    if (!Number.isFinite(dmg) || dmg <= 0) return unit.hp;
+    if (this._hordeCombat && unit.combatUnitId) {
+      if (!this._hordeCombat.getVehicleState(unit.combatUnitId)) {
+        this._registerUnitInHordeCombat(unit);
+      }
+      const applied = this._hordeCombat.applyVehicleDamage(unit.combatUnitId, dmg);
+      if (applied) {
+        unit._lastDamagedSec = this._fogLastNowSec;
+        const vs = this._hordeCombat.getVehicleState(unit.combatUnitId);
+        if (vs) {
+          unit.hp = vs.hp;
+          unit.damageTier = vs.damageTier;
+        }
+        this._drainHordeCombatEvents(this._fogLastNowSec);
+        return unit.hp;
+      }
+    }
+    unit._lastDamagedSec = this._fogLastNowSec;
+    const nextHp = Math.max(0, (unit.hp ?? unit.maxHp ?? 20) - dmg);
+    unit.hp = nextHp;
+    if (nextHp <= 0) {
+      unit.damageTier = VEHICLE_DAMAGE_TIERS.DESTROYED;
+      this._handleUnitDestroyed(unit, this._fogLastNowSec);
+    } else if (nextHp < unit.fireHp) {
+      unit.damageTier = VEHICLE_DAMAGE_TIERS.FIRE;
+    } else if (nextHp < unit.smokeHp) {
+      unit.damageTier = VEHICLE_DAMAGE_TIERS.SMOKE;
+    } else {
+      unit.damageTier = VEHICLE_DAMAGE_TIERS.HEALTHY;
+    }
     return unit.hp;
   }
 
@@ -2210,12 +3861,19 @@ export class TacticalVehicleAndCombatSystem {
     this.projectiles = [];
 
     const showHeroes = mode === 'g01_vehicles';
+    if (!showHeroes) {
+      this._clearGroundProjectiles();
+    }
     for (const u of this.heroUnits) {
       u.node.visible = showHeroes;
       if (u.labelEl) {
         u.labelEl.style.display = showHeroes ? 'inline-flex' : 'none';
         if (u._lblCache) u._lblCache.visible = showHeroes;
       }
+    }
+    for (let i = 0; i < this.wreckUnits.length; i++) {
+      const wn = this.wreckUnits[i]?.unit?.node;
+      if (wn) wn.visible = showHeroes && !this._editorActive;
     }
 
     if (mode === 'empty' || mode === 'g01_vehicles') {
@@ -2606,8 +4264,11 @@ export class TacticalVehicleAndCombatSystem {
       });
     }
 
-    // 1.6 驱动 9km 尸群行为仿真与近个体/远替身分级渲染（紧跟迷雾同帧消费 currRGBA）
+    // 1.6 驱动地面/旋翼 96 槽实弹池与 9km 尸群攻防仿真、分级渲染、受损冒烟起火与焦黑残骸定时回收
+    this._stepGroundAndHeliWeapons(dt, nowSeconds);
     this._stepHorde(dt, nowSeconds, currentSpan, focusCenter);
+    this._stepDamagedUnitSmoke(dt, nowSeconds);
+    this._stepWrecks(dt, nowSeconds);
 
     // 2. 更新 10 / 100 混编单位连续机动与弹道（严密隔离，不运行逐车名牌）
     if (this.squadUnits.length > 0) {

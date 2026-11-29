@@ -63,6 +63,8 @@ import {
   createInputModeController,
   applyInputKeycaps,
   createFocusNavigator,
+  resolveGamepadContextHints,
+  renderGamepadContextBar,
   UI_SIZE_LABELS,
 } from '/ui/交互控件.mjs';
 
@@ -2566,6 +2568,27 @@ function initV22CombatHudSection() {
     showToast(`移轴微缩景深偏好已保存：${mode}`);
   });
 
+  // 战术雷达双态视觉偏好键（minimapThemeMode: 'auto' | 'military_glow' | 'phosphor_radar'）
+  const mmThemeSeg = document.getElementById('v22-minimap-theme-seg');
+  const syncV22MinimapThemeSeg = (mode) => {
+    if (!mmThemeSeg) return;
+    mmThemeSeg.querySelectorAll('[data-mm-theme]').forEach(btn => {
+      const hit = btn.dataset.mmTheme === mode;
+      btn.classList.toggle('active', hit);
+      btn.setAttribute('aria-pressed', String(hit));
+    });
+  };
+  syncV22MinimapThemeSeg(initPrefs.minimapThemeMode || 'auto');
+  mmThemeSeg?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-mm-theme]');
+    if (!btn) return;
+    const mode = ['auto', 'military_glow', 'phosphor_radar'].includes(btn.dataset.mmTheme) ? btn.dataset.mmTheme : 'auto';
+    saveUiPrefs({ minimapThemeMode: mode });
+    syncV22MinimapThemeSeg(mode);
+    playUiSfx('toggle', { resume: true });
+    showToast(`战术雷达视觉风格已保存：${mode}`);
+  });
+
   // 8.5 跨页共享载具参数详情组件（.ui-vd-card + .ui-vd-hover，覆盖地面/旋翼/固定翼无血量燃油制）
   const vdUnitSeg = document.getElementById('v22-vd-unit-seg');
   const vdBingoBtn = document.getElementById('v22-vd-bingo-btn');
@@ -2804,7 +2827,81 @@ function initV22CombatHudSection() {
 
   let demoPromptMode = 'kbm';
   let demoSwap = Boolean(loadUiPrefs().psConfirmSwap);
+  let demoR2Active = false;
+  let demoCtxState = 'play';
   if (gpSwapToggle) gpSwapToggle.setAttribute('aria-checked', String(demoSwap));
+
+  const gpDiamondShell = document.getElementById('v22-gp-diamond-shell');
+  const gpDiamondMount = document.getElementById('v22-gp-diamond-demo');
+  const gpContextDemo = document.getElementById('v22-gp-context-demo');
+  const gpR2DemoBtn = document.getElementById('v22-gp-r2-demo-btn');
+  const gpCtxSeg = document.getElementById('v22-gp-ctx-seg');
+
+  function renderScheme2ConsoleDemo(style = 'ps5', swap = false) {
+    if (gpDiamondShell) gpDiamondShell.classList.toggle('is-r2-layer-active', demoR2Active);
+    if (gpDiamondMount) {
+      const slots = [
+        { idx: 0, glyph: 'face_north', icon: 'cannon', txt: 'GAU-8', charge: '1150', tone: 'is-plane-cmd' },
+        { idx: 1, glyph: 'face_east', icon: 'missile', txt: 'AGM-65', charge: '6', tone: 'is-plane-cmd' },
+        { idx: 2, glyph: 'face_west', icon: 'rocket', txt: 'Hydra', charge: '42', tone: 'is-plane-cmd' },
+        { idx: 3, glyph: 'face_south', icon: 'bomb', txt: 'JDAM', charge: '4', tone: 'is-plane-cmd' },
+      ];
+      gpDiamondMount.replaceChildren();
+      for (const s of slots) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ui-cmd-wep-card ${s.tone}`;
+        btn.dataset.cmdSlotIndex = String(s.idx);
+        const well = document.createElement('div');
+        well.className = 'ui-cmd-wep-well';
+        const kbd = document.createElement('span');
+        kbd.className = 'c-kbd';
+        kbd.innerHTML = buildGamepadGlyphMarkup(s.glyph, { style, psConfirmSwap: false, size: 13 });
+        const ico = document.createElement('span');
+        ico.className = 'c-ico';
+        ico.append(createWeaponIconSvg(s.icon, { size: 15 }));
+        well.append(kbd, ico);
+        const info = document.createElement('div');
+        info.className = 'ui-cmd-wep-info';
+        info.innerHTML = `<div class="ui-cmd-wep-row1"><span class="c-txt">${s.txt}</span><span class="c-charge">${s.charge}</span></div>`;
+        btn.append(well, info);
+        gpDiamondMount.append(btn);
+      }
+      const hub = document.createElement('div');
+      hub.className = 'ui-cmd-diamond-hub';
+      hub.innerHTML = `<span>${demoR2Active ? 'R2 激活' : '按住 R2'}</span><b>攻击页</b>`;
+      gpDiamondMount.append(hub);
+    }
+    if (gpContextDemo) {
+      const ctxMap = {
+        play: { mode: 'play', selectedCount: 1, channel: 'plane' },
+        r2: { mode: 'play', selectedCount: 1, r2LayerHeld: true, channel: 'plane' },
+        targeting: { mode: 'targeting', selectedCount: 1, airInputMode: 'drag_line', channel: 'plane' },
+        deploy: { mode: 'play', deployDrawerOpen: true },
+      };
+      const baseCtx = ctxMap[demoCtxState] || ctxMap.play;
+      // 同时调用 resolveGamepadContextHints 确保纯规则函数在规范页同源校验
+      resolveGamepadContextHints({ ...baseCtx, style, psConfirmSwap: swap });
+      renderGamepadContextBar(gpContextDemo, { ...baseCtx, style, psConfirmSwap: swap });
+    }
+  }
+
+  gpR2DemoBtn?.addEventListener('click', () => {
+    demoR2Active = !demoR2Active;
+    gpR2DemoBtn.setAttribute('aria-pressed', String(demoR2Active));
+    gpR2DemoBtn.classList.toggle('ui-btn--primary', demoR2Active);
+    const activeStyle = demoPromptMode === 'xbox' ? 'xbox' : 'ps5';
+    renderScheme2ConsoleDemo(activeStyle, demoSwap);
+  });
+
+  gpCtxSeg?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-ctx-state]');
+    if (!btn) return;
+    demoCtxState = btn.dataset.ctxState || 'play';
+    gpCtxSeg.querySelectorAll('button[data-ctx-state]').forEach(b => b.classList.toggle('active', b === btn));
+    const activeStyle = demoPromptMode === 'xbox' ? 'xbox' : 'ps5';
+    renderScheme2ConsoleDemo(activeStyle, demoSwap);
+  });
 
   function applyDemoInputPrompt(modeKey, swap = demoSwap) {
     demoPromptMode = modeKey;
@@ -2820,6 +2917,7 @@ function initV22CombatHudSection() {
       applyInputKeycaps(document, { mode: 'kbm', style: 'ps5', psConfirmSwap: demoSwap });
       if (gpModeBadge) gpModeBadge.textContent = 'mode=kbm';
       renderGamepadGlyphGallery('ps5', demoSwap);
+      renderScheme2ConsoleDemo('ps5', demoSwap);
     } else {
       const style = modeKey === 'xbox' ? 'xbox' : 'ps5';
       inputModeCtrl.setDetectedMode('gamepad', style);
@@ -2829,6 +2927,7 @@ function initV22CombatHudSection() {
       applyInputKeycaps(document, { mode: 'gamepad', style, psConfirmSwap: demoSwap });
       if (gpModeBadge) gpModeBadge.textContent = `mode=${style}${demoSwap ? ' · swap' : ''}`;
       renderGamepadGlyphGallery(style, demoSwap);
+      renderScheme2ConsoleDemo(style, demoSwap);
     }
     // 同步演示 8 槽战术轮盘内键帽与底部文案
     const wheelMount = document.getElementById('v22-wheel');
@@ -2904,6 +3003,7 @@ function initV22CombatHudSection() {
   });
 
   renderGamepadGlyphGallery('ps5', demoSwap);
+  renderScheme2ConsoleDemo('ps5', demoSwap);
 
   return Object.freeze({
     applyDemoInputPrompt,
@@ -2945,6 +3045,7 @@ function initV22CombatHudSection() {
       orbitHighlighted,
       vehicleAudioEnabled: loadUiPrefs().vehicleAudioEnabled,
       dofMode: loadUiPrefs().dofMode,
+      minimapThemeMode: loadUiPrefs().minimapThemeMode,
       inputPromptMode: loadUiPrefs().inputPromptMode,
       psConfirmSwap: loadUiPrefs().psConfirmSwap,
     }),
@@ -3034,5 +3135,11 @@ window.uiSpec = Object.freeze({
     && document.querySelector('#v22-vd-armory-mount .ui-vd-card.is-narrow')
     && document.querySelectorAll('#v22-gp-glyph-gallery svg[data-gp-glyph]').length >= 20
     && document.getElementById('v22-focus-sandbox')
+    && document.querySelector('#v22-gp-diamond-demo.ui-cmd-wep-grid.is-diamond')
+    && document.querySelector('#v22-gp-diamond-demo .ui-cmd-diamond-hub')
+    && document.querySelector('#v22-gp-context-demo.ui-gp-context-bar')
+    && document.querySelector('#v22-gamepad-spec-card .ui-banner-card.is-gp-live-focal')
+    && document.querySelector('#v22-gamepad-spec-card .ui-card-cg-badge')
+    && document.querySelector('#v22-gamepad-spec-card .ui-card-min-tick')
   ),
 });
