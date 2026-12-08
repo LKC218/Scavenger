@@ -27,6 +27,8 @@ const WORK_DIR = path.join(ROOT, 'local-data/程序化载具', BATCH_ID);
 const V0_DIR = path.join(WORK_DIR, 'V0-基线与规则');
 const TMP_DIR = path.join(ROOT, 'tmp', `程序化载具-${BATCH_ID}`);
 const TEX_CACHE_DIR = path.join(TMP_DIR, 'tex-cache');
+let activeTexCacheDir = TEX_CACHE_DIR;
+let customOrigDir = null;
 
 const MODULES = path.join(ROOT, 'local-data/tools/网页资源优化/1/node_modules');
 const loadMod = async p => import(pathToFileURL(path.join(MODULES, p)).href);
@@ -385,6 +387,175 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
   return out;
 }
 
+// ---------------- 倾转旋翼（MV-22 / CV-22）纯索引连通分量拆分器 ----------------
+function splitTiltrotorComponents(chunks, anchors) {
+  const leftRot = anchors.tilt_nacelle_left;
+  const rightRot = anchors.tilt_nacelle_right;
+  const leftProp = anchors.rotor_left;
+  const rightProp = anchors.rotor_right;
+  if (!leftRot || !rightRot || !leftProp || !rightProp) return chunks;
+
+  const rotX = (Math.abs(leftRot[0]) + Math.abs(rightRot[0])) * 0.5;
+  const propZ = (leftProp[2] + rightProp[2]) * 0.5;
+  const out = [];
+
+  for (const ch of chunks) {
+    if (ch.slot !== 'hull' || ch.indices.length < 30) {
+      out.push(ch);
+      continue;
+    }
+    const pos = ch.positions;
+    const idx = ch.indices;
+    const triCount = idx.length / 3;
+
+    // 检查整体是否跨越翼尖外侧，否则跳过
+    const chBounds = computePositionsBounds(pos);
+    if (Math.max(Math.abs(chBounds.min[0]), Math.abs(chBounds.max[0])) <= rotX - 0.5) {
+      out.push(ch);
+      continue;
+    }
+
+    // 必须基于纯顶点索引连通分量（不做空间焊接），避免固定翼尖整流罩与倾转短舱在 2 个近似重合顶点处粘连
+    const vCount = pos.length / 3;
+    const parent = new Int32Array(vCount);
+    for (let i = 0; i < vCount; i++) parent[i] = i;
+    const find = x => {
+      let r = x;
+      while (parent[r] !== r) r = parent[r];
+      let c = x;
+      while (parent[c] !== r) {
+        const nxt = parent[c];
+        parent[c] = r;
+        c = nxt;
+      }
+      return r;
+    };
+    const unite = (a, b) => {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra !== rb) parent[rb] = ra;
+    };
+    for (let t = 0; t < triCount; t++) {
+      unite(idx[t * 3], idx[t * 3 + 1]);
+      unite(idx[t * 3 + 1], idx[t * 3 + 2]);
+    }
+
+    const comps = new Map();
+    for (let t = 0; t < triCount; t++) {
+      const a = idx[t * 3];
+      const b = idx[t * 3 + 1];
+      const c = idx[t * 3 + 2];
+      const root = find(a);
+      let comp = comps.get(root);
+      if (!comp) {
+        comp = {
+          tris: [],
+          minX: Infinity, minY: Infinity, minZ: Infinity,
+          maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity,
+        };
+        comps.set(root, comp);
+      }
+      comp.tris.push(t);
+      for (const vi of [a, b, c]) {
+        const x = pos[vi * 3], y = pos[vi * 3 + 1], z = pos[vi * 3 + 2];
+        if (x < comp.minX) comp.minX = x;
+        if (y < comp.minY) comp.minY = y;
+        if (z < comp.minZ) comp.minZ = z;
+        if (x > comp.maxX) comp.maxX = x;
+        if (y > comp.maxY) comp.maxY = y;
+        if (z > comp.maxZ) comp.maxZ = z;
+      }
+    }
+
+    const triTargetSlot = new Array(triCount).fill('hull');
+    let splitTris = 0;
+    for (const comp of comps.values()) {
+      const cx = (comp.minX + comp.maxX) * 0.5;
+      const cy = (comp.minY + comp.maxY) * 0.5;
+      let targetSlot = 'hull';
+
+      // 1) 左右旋翼桨叶/桨毂整流罩（水平巡航态均严格位于 propZ 平面前方）
+      if (comp.maxZ <= propZ + 1.25 && comp.minZ >= propZ - 0.15 && Math.abs(cx) >= 1.5) {
+        if (cx < 0 && Math.hypot(cx - leftProp[0], cy - leftProp[1]) <= 6.2) {
+          targetSlot = 'rotor_left';
+        } else if (cx > 0 && Math.hypot(cx - rightProp[0], cy - rightProp[1]) <= 6.2) {
+          targetSlot = 'rotor_right';
+        }
+      } else if (comp.maxX < 0 || comp.minX > 0) {
+        // 2) 左右倾转短舱（排除机翼襟副翼端盖，保留固定翼尖整流罩于 hull）
+        const isLeft = comp.maxX < 0;
+        const minAbsX = isLeft ? -comp.maxX : comp.minX;
+        const maxAbsX = isLeft ? -comp.minX : comp.maxX;
+        const isFlaperonCap =
+          minAbsX >= rotX + 0.245 &&
+          maxAbsX <= rotX + 0.298 &&
+          comp.minZ >= 0.22 &&
+          comp.maxZ <= 1.14 &&
+          comp.minY >= 4.02 &&
+          comp.maxY <= 4.34;
+        if (
+          !isFlaperonCap &&
+          (
+            minAbsX >= rotX + 0.295 ||
+            (minAbsX >= rotX + 0.020 && maxAbsX >= rotX + 0.390) ||
+            (minAbsX >= rotX + 0.020 && comp.maxZ > 0.45)
+          )
+        ) {
+          targetSlot = isLeft ? 'tilt_nacelle_left' : 'tilt_nacelle_right';
+        }
+      }
+
+      if (targetSlot !== 'hull') {
+        for (const ti of comp.tris) triTargetSlot[ti] = targetSlot;
+        splitTris += comp.tris.length;
+      }
+    }
+
+    if (splitTris === 0) {
+      out.push(ch);
+      continue;
+    }
+
+    const bySlot = new Map();
+    for (let t = 0; t < triCount; t++) {
+      const s = triTargetSlot[t];
+      let bucket = bySlot.get(s);
+      if (!bucket) {
+        bucket = [];
+        bySlot.set(s, bucket);
+      }
+      bucket.push(t);
+    }
+    for (const [slotName, tList] of bySlot.entries()) {
+      const vMap = new Map();
+      const nPos = [], nNorm = [], nUv = [], nIdx = [];
+      for (const t of tList) {
+        for (let k = 0; k < 3; k++) {
+          const oi = idx[t * 3 + k];
+          let ni = vMap.get(oi);
+          if (ni === undefined) {
+            ni = nPos.length / 3;
+            vMap.set(oi, ni);
+            nPos.push(pos[oi * 3], pos[oi * 3 + 1], pos[oi * 3 + 2]);
+            nNorm.push(ch.normals[oi * 3], ch.normals[oi * 3 + 1], ch.normals[oi * 3 + 2]);
+            nUv.push(ch.uvs[oi * 2], ch.uvs[oi * 2 + 1]);
+          }
+          nIdx.push(ni);
+        }
+      }
+      out.push({
+        slot: slotName,
+        matIndex: ch.matIndex,
+        positions: new Float32Array(nPos),
+        normals: new Float32Array(nNorm),
+        uvs: new Float32Array(nUv),
+        indices: new Uint32Array(nIdx),
+      });
+    }
+  }
+  return out;
+}
+
 // ---------------- 图像打包、Edge Padding 与 KTX2 编码 ----------------
 function padTileRGBA(srcRGBA, w, h, pad) {
   const pw = w + pad * 2;
@@ -406,10 +577,10 @@ function padTileRGBA(srcRGBA, w, h, pad) {
 }
 
 async function encodeCachedKTX2(pngBuf, isLinear, outTexDir, texKey) {
-  fs.mkdirSync(TEX_CACHE_DIR, {recursive: true});
+  fs.mkdirSync(activeTexCacheDir, {recursive: true});
   fs.mkdirSync(outTexDir, {recursive: true});
   const cacheKey = sha256(Buffer.concat([pngBuf, Buffer.from(isLinear ? '|uastc-lin-v1' : '|etc1s-srgb-v1')]));
-  const cachePath = path.join(TEX_CACHE_DIR, `${cacheKey}.ktx2`);
+  const cachePath = path.join(activeTexCacheDir, `${cacheKey}.ktx2`);
   let ktxBuf;
   if (fs.existsSync(cachePath)) {
     ktxBuf = fs.readFileSync(cachePath);
@@ -442,7 +613,7 @@ async function encodeCachedKTX2(pngBuf, isLinear, outTexDir, texKey) {
         .png()
         .toBuffer();
       const mipCacheKey = sha256(Buffer.concat([m256Png, Buffer.from('|etc1s-srgb-m256-v1')]));
-      const mipCachePath = path.join(TEX_CACHE_DIR, `${mipCacheKey}.ktx2`);
+      const mipCachePath = path.join(activeTexCacheDir, `${mipCacheKey}.ktx2`);
       let mipBuf;
       if (fs.existsSync(mipCachePath)) {
         mipBuf = fs.readFileSync(mipCachePath);
@@ -1046,7 +1217,11 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
   const role = vEntry.role;
 
   const isGoldenAssembly = Boolean(GOLDEN_ASSEMBLY_SOURCES[vid] && fs.existsSync(GOLDEN_ASSEMBLY_SOURCES[vid]));
-  const srcPath = isGoldenAssembly ? GOLDEN_ASSEMBLY_SOURCES[vid] : path.join(ROOT, vEntry.original_cache_path);
+  const defaultOrigPath = path.join(ROOT, vEntry.original_cache_path);
+  const customOrigPath = customOrigDir ? path.join(customOrigDir, path.basename(vEntry.original_cache_path)) : null;
+  const srcPath = isGoldenAssembly
+    ? GOLDEN_ASSEMBLY_SOURCES[vid]
+    : (customOrigPath && fs.existsSync(customOrigPath) ? customOrigPath : defaultOrigPath);
   const srcDoc = await io.read(srcPath);
   const srcRoot = srcDoc.getRoot();
   const srcScene = srcRoot.getDefaultScene() || srcRoot.listScenes()[0];
@@ -1081,6 +1256,10 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
         if (!anchors.blades) anchors.blades = [];
         anchors.blades.push(wp);
       }
+      if (low === 'lrot') anchors.tilt_nacelle_left = wp;
+      if (low === 'rrot') anchors.tilt_nacelle_right = wp;
+      if (low === 'lprop') anchors.rotor_left = wp;
+      if (low === 'rprop') anchors.rotor_right = wp;
       if (role === 'rotorcraft' && low === 'turret_0' && !anchors.gun) anchors.gun = wp;
       if (low.includes('muzzle') || low.includes('fire_point') || low.includes('shot_point')) {
         hardpoints.muzzles.push({name: nm, pos: wp.map(x => Number(x.toFixed(4)))});
@@ -1181,10 +1360,15 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
 
   const totalOrigTris = rawChunks.reduce((a, c) => a + c.indices.length / 3, 0);
 
-  // 2. 旋翼机独立连通分量安全剥离（针对非黄金装配源的其他旋翼机）
+  // 2. 旋翼机独立连通分量安全剥离（含倾转旋翼 5 槽位拆分与非黄金装配源直升机剥离）
+  const hasTiltAnchors = Boolean(
+    anchors.tilt_nacelle_left && anchors.tilt_nacelle_right && anchors.rotor_left && anchors.rotor_right,
+  );
   const chunks =
     role === 'rotorcraft' && !isGoldenAssembly
-      ? splitRotorcraftComponents(rawChunks, anchors, totalOrigTris)
+      ? (hasTiltAnchors
+          ? splitTiltrotorComponents(rawChunks, anchors)
+          : splitRotorcraftComponents(rawChunks, anchors, totalOrigTris))
       : rawChunks;
 
   // 2b. 过滤不可见/过小/内藏假可动槽位（如运输机舱门微枪、迫击炮车内藏炮管、微小传感器），归并回有效父槽或 hull
@@ -1642,7 +1826,7 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
       colors: cols,
       indices: ch.indices,
     };
-    if (ch.slot === 'main_rotor' || ch.slot === 'tail_rotor') {
+    if (['main_rotor', 'tail_rotor', 'rotor_left', 'rotor_right'].includes(ch.slot)) {
       lod2RotorList.push(l2Item);
     } else {
       lod2HullList.push(l2Item);
@@ -1687,7 +1871,11 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
   for (const wp of weldedParts) {
     const partTris = wp.geo.indices.length / 3;
     const share = partTris / Math.max(1, weldedTotalTris);
-    const minKeep0 = wp.slot !== 'hull' || wp.matKey === 'm_glass' ? Math.min(partTris, 520) : 120;
+    const isTiltNacelleSlot = wp.slot === 'tilt_nacelle_left' || wp.slot === 'tilt_nacelle_right';
+    const isRotorSlot = ['main_rotor', 'tail_rotor', 'rotor_left', 'rotor_right'].includes(wp.slot);
+    const minKeep0 = isTiltNacelleSlot
+      ? Math.min(partTris, 950)
+      : (wp.slot !== 'hull' || wp.matKey === 'm_glass' ? Math.min(partTris, 520) : 120);
     const target0 = Math.max(minKeep0, Math.round(lod0Budget * share));
     const g0 = simplifyGeo(wp.geo, target0, lod0Error, {
       lockBorder: false,
@@ -1697,10 +1885,15 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
     });
 
     // LOD1 严格使用带属性保轮廓减面，严禁无属性二刀流破坏垂尾与旋翼，旋翼槽位进一步收紧误差
-    const isRotorSlot = wp.slot === 'main_rotor' || wp.slot === 'tail_rotor';
-    const minKeep1 = isRotorSlot ? Math.min(g0.indices.length / 3, 460) : wp.slot !== 'hull' ? Math.min(g0.indices.length / 3, 300) : 140;
+    const minKeep1 = isRotorSlot
+      ? Math.min(g0.indices.length / 3, 460)
+      : isTiltNacelleSlot
+        ? Math.min(g0.indices.length / 3, 420)
+        : wp.slot !== 'hull'
+          ? Math.min(g0.indices.length / 3, 300)
+          : 140;
     const target1 = Math.max(minKeep1, Math.round(lod1Budget * share));
-    const g1 = simplifyGeo(g0, target1, isRotorSlot ? 0.007 : 0.019, {
+    const g1 = simplifyGeo(g0, target1, isRotorSlot ? 0.007 : (isTiltNacelleSlot ? 0.014 : 0.019), {
       lockBorder: false,
       useAttributes: true,
       skipSimplify: false,
@@ -1745,7 +1938,7 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
   const lod1HullColorParts = [];
   const lod1RotorColorParts = [];
   for (const [slotName, sg1] of lod1SlotMap.entries()) {
-    const isRotor = slotName === 'main_rotor' || slotName === 'tail_rotor';
+    const isRotor = ['main_rotor', 'tail_rotor', 'rotor_left', 'rotor_right'].includes(slotName);
     const piv = sg1.pivot || [0, 0, 0];
     for (const part of sg1.parts) {
       const g = part.geo;
@@ -1912,6 +2105,10 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
     radar: 'y',
     main_rotor: 'y',
     tail_rotor: anchors.isTandem ? 'y' : 'x',
+    tilt_nacelle_left: 'x',
+    tilt_nacelle_right: 'x',
+    rotor_left: 'z',
+    rotor_right: 'z',
     gun: 'y',
   };
   const slotsMeta = [...lod0SlotMap.values()].map(sg => ({
@@ -2000,6 +2197,10 @@ const rules = readJson(path.join(V0_DIR, 'vehicle-rig-rules.json'));
 const sharedDoc = readJson(path.join(V0_DIR, '全库贴图哈希表.json'));
 
 const outDir = path.resolve(ROOT, opt('--out', flag('--v1-samples') ? `local-data/程序化载具/${BATCH_ID}/V1-样本验证` : `local-data/程序化载具/${BATCH_ID}/V2-全库编译`));
+const origDirArg = opt('--orig-dir', null);
+if (origDirArg) customOrigDir = path.resolve(ROOT, origDirArg);
+const texCacheArg = opt('--tex-cache', null);
+if (texCacheArg) activeTexCacheDir = path.resolve(ROOT, texCacheArg);
 const retryLevel = Number(opt('--retry-level', '0'));
 const force = flag('--force');
 const onlyMip = flag('--only-mip');

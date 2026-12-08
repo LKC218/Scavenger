@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scavenger 全局 UI/UX 活体规范台 · V2.2</title>
+  <title>Scavenger 全局 UI/UX 活体规范台 · V2.3</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/ui/令牌.css">
   <link rel="stylesheet" href="/ui/组件.css">
@@ -14,12 +14,12 @@
   <header class="spec-topbar">
     <div class="spec-brand">
       <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
-        <span class="ui-back-home-arrow" aria-hidden="true">←</span><span>返回大厅</span>
+        <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span>
       </a>
       <span class="spec-sigil" id="brand-sigil" aria-hidden="true"></span>
       <div>
-        <h1>SCAVENGER 全局 UI/UX 活体规范台 · V2.2</h1>
-        <p>暗夜映画高反差 × 生化警戒黄黑（A3 烟炭双金 · B2 微描边 · C4 外柔内锐 · 680p 复古微缩）· 全组件单源同源</p>
+        <h1>SCAVENGER 全局 UI/UX 活体规范台 · V2.3</h1>
+        <p>暗夜映画高反差 × 生化警戒黄黑（A3 烟炭双金 · B2 微描边 · C4 外柔内锐 · M2 物理弹力流体 Kinetic Spring · 540p 复古微缩）· 全组件单源同源</p>
       </div>
     </div>
 
@@ -32,14 +32,11 @@
       <a href="#sec-cluster">06 防叠字试验</a>
       <a href="#sec-hud-scale">07 尺码与安全区</a>
       <a href="#sec-combat-hud">08 实战扩展</a>
+      <a href="#sec-motion-lab">09 动效实验室</a>
     </nav>
 
     <div class="spec-topbar-right">
-      <span class="ui-badge" id="spec-sha-badge" data-tone="select">同源校验中…</span>
-      <button type="button" class="ui-btn ui-btn--sm" id="btn-toggle-drawer" aria-expanded="false" aria-controls="debug-drawer">
-        <span>演训与调试抽屉</span>
-        <kbd class="ui-kbd">`</kbd>
-      </button>
+      <button type="button" class="ui-badge" id="spec-sha-badge" data-tone="select" style="cursor:pointer" title="点击复制共享源码 SHA-256 指纹">同源校验中…</button>
     </div>
   </header>
 
@@ -88,9 +85,9 @@
       <div class="spec-section-head">
         <div>
           <span class="ui-eyebrow">Section 03 / Brand Identity · Arsenal Silhouettes · Universal Weapons · ISO Hazards · HUD Actions</span>
-          <h2 id="title-icons">03 品牌标识（生化肃清三楔盾）与 5 大程序化矢量资产族（47 项导出）</h2>
+          <h2 id="title-icons">03 品牌标识（生化肃清三楔盾）与程序化矢量资产族</h2>
         </div>
-        <p class="spec-section-desc">全站唯一程序化矢量体系：正式品牌标识 <code>bio-purge-triad-shield</code>（4 级光学尺码 + 3 种语义色调 + <code>Path2D</code> 贴花绘制 + <code>/favicon.svg</code> 单源）＋ 12 大武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚 ISO 情景警示 ＋ 26 枚统一圆角线宽功能图标，全部源自 <code>图标与标绘.mjs</code>。</p>
+        <p class="spec-section-desc">全站唯一程序化矢量体系：正式品牌标识 <code>bio-purge-triad-shield</code>（4 级光学尺码 + 4 种语义色调 + <code>Path2D</code> 贴花绘制 + <code>/favicon.svg</code> 单源）＋ 12 大武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚 ISO 情景警示 ＋ 28 枚统一圆角线宽功能图标（另含 8.6 节 PS5/Xbox 双套手柄键标），全部源自 <code>图标与标绘.mjs</code>。</p>
       </div>
       <div class="icon-toolbar">
         <div class="sandbox-ctrl-group">
@@ -102,7 +99,7 @@
             <button type="button" data-bg="paper">暖米图纸</button>
           </div>
         </div>
-        <span class="ui-badge" data-tone="select">品牌标识 4 档光学尺码 + 12 兵种 + 4 武器 + 4 情景 + 26 功能图标</span>
+        <span class="ui-badge" data-tone="select">品牌标识 4 档光学尺码 + 12 兵种 + 4 武器 + 4 情景 + 28 功能图标</span>
       </div>
       <div class="brand-spec-panel" id="brand-identity-panel">
         <div class="brand-spec-bar">
@@ -135,7 +132,7 @@
           <span class="ui-eyebrow">Section 04 / B2 Crisp-Rim · C4 Outer-Soft Inner-Sharp · Game States</span>
           <h2 id="title-comp">04 战斗 HUD 组件、游戏专属状态机与键鼠光标</h2>
         </div>
-        <p class="spec-section-desc">战斗常驻 HUD 强制高透暗实底（零 backdrop-filter 保 60FPS），暂停与模态浮层允许毛玻璃；按钮采用 L1 无底框硬描边 / L2 微描边 / L3 香槟金唯一主 CTA 三档分层。</p>
+        <p class="spec-section-desc">常驻 HUD 统一采用 L1 轻烟炭毛玻璃（<code>blur(10px)</code> + 1px 顶部微光边，支持 <code>hudGlassMode</code> 切换极速实底），暂停与模态浮层采用 L2 深景深毛玻璃；按钮采用 L1 无底框硬描边 / L2 微描边 / L3 香槟金唯一主 CTA 三档分层。</p>
       </div>
       <div class="hud-showcase-grid">
         <div class="ui-pod hud-showcase-card">
@@ -148,7 +145,6 @@
             <button type="button" class="ui-btn" aria-pressed="true">激活保持</button>
             <button type="button" class="ui-btn">L2 标准按钮</button>
             <button type="button" class="ui-btn ui-btn--danger">危险 / 清空</button>
-            <button type="button" class="ui-btn ui-btn--toxic">生化洗消</button>
             <button type="button" class="ui-btn" disabled>禁用态</button>
           </div>
           <div class="hud-row">
@@ -192,32 +188,23 @@
                 </button>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:12px;font-size:11.5px;color:var(--ui-text-secondary)">
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="ui-check" checked> 移动射击</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" class="ui-radio" name="spec-nav" checked> 常驻小地图</label>
-              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" class="ui-radio" name="spec-nav"> 动态隐退</label>
-            </div>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ui-text-secondary)">
+              <span>UI 交互音效</span>
+              <button type="button" class="ui-toggle" id="v22-sfx-toggle" role="switch" aria-checked="true" aria-label="切换 UI 交互音效"></button>
+            </label>
           </div>
           <div class="v22-form-row">
             <div style="flex:1;min-width:190px">
               <input type="text" class="ui-input" id="v22-callsign-input" value="铁砧 01 · 主战群" aria-label="编队呼号输入示例" placeholder="输入呼号（不含非法字符）">
               <span class="ui-field-error" id="v22-input-err" hidden>无效坐标/呼号：不可为空或超过 20 字符</span>
             </div>
-            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ui-text-secondary)">
-              <span>UI 交互音效</span>
-              <button type="button" class="ui-toggle" id="v22-sfx-toggle" role="switch" aria-checked="true" aria-label="切换 UI 交互音效"></button>
-            </label>
-            <span class="ui-tip-host">
-              <button type="button" class="ui-btn ui-btn--sm">悬停 Tooltip</button>
-              <span class="ui-tip-bubble">B2 微描边 · 5px 控件圆角 · 100ms 响应</span>
-            </span>
           </div>
         </div>
 
         <div class="ui-pod hud-showcase-card">
           <div class="ui-pod-head">
             <span class="ui-eyebrow">编队单位卡 · 5 类光标 · 6 类交互音效</span>
-            <span class="ui-badge" data-tone="ground">零模糊实底</span>
+            <span class="ui-badge" data-tone="ground">L1 轻烟炭毛玻璃</span>
           </div>
           <div class="hud-unit-grid" id="unit-card-mount"></div>
           <div class="hud-row" style="margin-top:4px">
@@ -241,8 +228,8 @@
 
         <div class="ui-pod hud-showcase-card">
           <div class="ui-pod-head">
-            <span class="ui-eyebrow">指令队列 · 延迟双段血条 · 5 态指令槽 · 夺点条</span>
-            <button type="button" class="ui-btn ui-btn--sm" id="btn-demo-drawer-inline">打开调试抽屉</button>
+            <span class="ui-eyebrow">延迟双段血条 · 4A 扫光菜单 · 空态与骨架屏</span>
+            <button type="button" class="ui-btn ui-btn--danger ui-btn--sm" id="v22-open-modal">打开模态确认窗</button>
           </div>
           <div class="v22-hp-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
@@ -257,46 +244,31 @@
               <div class="ui-hp-fill" id="v22-hp-fill" style="width:76%;background:var(--ui-ch-ground)"></div>
               <div class="ui-hp-bonus" id="v22-hp-bonus" style="left:76%;width:14%"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ui-text-secondary);margin-top:4px;">
-              <span>A 停机坪夺点进度</span>
-              <span class="ui-mono" id="v22-cap-pct">68%</span>
-            </div>
-            <div class="ui-cap-bar"><div class="ui-cap-fill" id="v22-cap-fill" style="width:68%"></div></div>
           </div>
-          <div class="v22-slot-strip">
-            <div class="ui-cmd-slot"><span class="ui-kbd ui-slot-key">Q</span><span class="ui-slot-charge">×3</span><strong>齐射</strong></div>
-            <div class="ui-cmd-slot is-low"><span class="ui-kbd ui-slot-key">W</span><span class="ui-slot-charge">×1</span><strong>烟雾</strong></div>
-            <div class="ui-cmd-slot is-empty"><span class="ui-kbd ui-slot-key">E</span><span class="ui-slot-charge">×0</span><strong>耗尽</strong></div>
-            <div class="ui-cmd-slot is-cooling"><span class="ui-kbd ui-slot-key">R</span><strong>冷却</strong><div class="ui-cd-mask" style="--cd-deg:145deg"><span class="ui-cd-sec">4s</span></div></div>
-            <div class="ui-cmd-slot is-alerting"><span class="ui-kbd ui-slot-key">F</span><strong>拦截告警</strong></div>
+          <div class="ui-sweep-list">
+            <button type="button" class="ui-sweep-row is-focus"><span>继续作战演训</span><kbd class="ui-kbd">ENTER</kbd></button>
+            <button type="button" class="ui-sweep-row"><span>前往 129 车武器库</span><kbd class="ui-kbd">B</kbd></button>
+            <button type="button" class="ui-sweep-row"><span>系统与 540p 渲染设置</span><kbd class="ui-kbd">S</kbd></button>
           </div>
-          <ul class="ui-command-list">
-            <li><strong>铁砧 01 · 移动中</strong><span>当前：移动（18, -18米） · 已设朝向 → 后续1：移动（34, -2米）</span></li>
-            <li class="is-pending"><strong>游隼 02 · 准备路径</strong><span>正在解析分区支撑与局部 30m 避障包络…</span></li>
-            <li class="is-rejected"><strong>铁砧 02 · 不可达</strong><span>地面目的地被机库静态障碍占用 · 已保留原任务</span></li>
-          </ul>
-          <div class="hud-row">
-            <span class="ui-eyebrow">右下控制胶囊：</span>
-            <div class="ui-capsule" aria-label="示例镜头控制胶囊">
-              <button type="button" title="逆时针旋转">↺</button>
-              <button type="button" title="顺时针旋转">↻</button>
-              <span class="ui-capsule-sep"></span>
-              <button type="button" title="拉远">－</button>
-              <span class="ui-capsule-readout">中景 220m</span>
-              <button type="button" title="拉近">＋</button>
-            </div>
+          <div class="ui-empty">
+            <strong>未检索到匹配单位</strong>
+            <span>当前过滤条件下无在库载具，请清空关键词或切换分类条件。</span>
+          </div>
+          <div class="ui-skeleton" aria-label="流式资产加载骨架屏">
+            <div class="ui-skel-line" style="width:58%"></div>
+            <div class="ui-skel-line" style="width:86%"></div>
+            <div class="ui-skel-line" style="width:42%"></div>
           </div>
         </div>
 
         <div class="ui-pod hud-showcase-card">
           <div class="ui-pod-head">
-            <span class="ui-eyebrow">8 槽战术轮盘 · 4A/4B 导航 · 模态窗 · 空态/骨架屏</span>
-            <button type="button" class="ui-btn ui-btn--danger ui-btn--sm" id="v22-open-modal">打开模态确认窗</button>
+            <span class="ui-eyebrow">8 槽连续扇区战术轮盘（方案 A）· 4A 斜切页签</span>
+            <span class="ui-badge" data-tone="select">零提示音</span>
           </div>
           <div class="ui-skew-tabs" id="v22-skew-tabs" role="tablist">
             <button type="button" class="ui-skew-tab is-active" role="tab" aria-selected="true" data-tab="wheel"><span>8 槽轮盘</span></button>
-            <button type="button" class="ui-skew-tab" role="tab" aria-selected="false" data-tab="menu"><span>4A 扫光菜单</span></button>
-            <button type="button" class="ui-skew-tab" role="tab" aria-selected="false" data-tab="empty"><span>空态与骨架屏</span></button>
+            <button type="button" class="ui-skew-tab" role="tab" aria-selected="false" data-tab="menu"><span>轮盘边角契约</span></button>
           </div>
           <div id="v22-panel-wheel">
             <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:8px;">
@@ -315,22 +287,7 @@
             <div class="ui-wheel" id="v22-wheel" aria-label="8 槽战术指令轮盘"></div>
           </div>
           <div id="v22-panel-menu" hidden>
-            <div class="ui-sweep-list">
-              <button type="button" class="ui-sweep-row is-focus"><span>继续作战演训</span><kbd class="ui-kbd">ENTER</kbd></button>
-              <button type="button" class="ui-sweep-row"><span>前往 129 车武器库</span><kbd class="ui-kbd">B</kbd></button>
-              <button type="button" class="ui-sweep-row"><span>系统与 680p 渲染设置</span><kbd class="ui-kbd">S</kbd></button>
-            </div>
-          </div>
-          <div id="v22-panel-empty" hidden style="display:flex;flex-direction:column;gap:10px;">
-            <div class="ui-empty">
-              <strong>未检索到匹配单位</strong>
-              <span>当前过滤条件下无在库载具，请清空关键词或切换分类条件。</span>
-            </div>
-            <div class="ui-skeleton" aria-label="流式资产加载骨架屏">
-              <div class="ui-skel-line" style="width:58%"></div>
-              <div class="ui-skel-line" style="width:86%"></div>
-              <div class="ui-skel-line" style="width:42%"></div>
-            </div>
+            <p class="spec-section-desc">长按 <code>Space</code> 或中键原位呼出，采用连续八扇区军工仪表盘，边角按 <code>clampWheelVisualCenter</code> 自动向视口内推防裁切；常规/激活/冷却/禁用/空槽五态由 <code>renderTacticalWheel</code> 同源生成。</p>
           </div>
         </div>
       </div>
@@ -340,10 +297,10 @@
     <section id="sec-sandbox" class="ui-pod spec-section" aria-labelledby="title-sandbox">
       <div class="spec-section-head">
         <div>
-          <span class="ui-eyebrow">Section 05 / Diegetic Sandbox &amp; 680p Stylized Dual-Layer HiDPI</span>
-          <h2 id="title-sandbox">05 世界内贴地 UI、线框幽灵与 680p 双层分离高清沙盒</h2>
+          <span class="ui-eyebrow">Section 05 / Diegetic Sandbox &amp; 540p Stylized Dual-Layer HiDPI</span>
+          <h2 id="title-sandbox">05 世界内贴地 UI、线框幽灵与 540p 双层分离高清沙盒</h2>
         </div>
-        <p class="spec-section-desc">地面与直升机保留正交贴地双环，固定翼仅留地面十字锚点＋垂直高度虚线＋100m 高空盘旋轨＋选中四角框；开启「680p 复古微缩暖滤镜模拟」后，仅底层 3D 画布锁定 680p 像素化与暖调微缩滤镜，场内贴地双环、名牌与幽灵叠加层始终保持原生 DPR 高清无滤镜锐利。</p>
+        <p class="spec-section-desc">地面与直升机保留正交贴地双环，固定翼仅留地面十字锚点＋垂直高度虚线＋100m 高空盘旋轨＋选中四角框；开启「540p 复古微缩模拟」后，仅底层 3D 画布锁定 540p 像素化微缩层，场内贴地双环、名牌与幽灵叠加层始终保持原生 DPR 高清无滤镜锐利。</p>
       </div>
 
       <div class="sandbox-controls">
@@ -372,7 +329,7 @@
             <button type="button" data-span="540">远景 540m</button>
           </div>
         </div>
-        <button type="button" class="ui-btn ui-btn--sm" id="sandbox-pixel-toggle" aria-pressed="false">680p 复古微缩暖滤镜模拟：关</button>
+        <button type="button" class="ui-btn ui-btn--sm" id="sandbox-pixel-toggle" aria-pressed="false">540p 复古微缩模拟：关</button>
         <button type="button" class="ui-btn ui-btn--sm" id="sb-reset">重置示范编队</button>
       </div>
 
@@ -397,14 +354,14 @@
             <strong id="sb-status-line">就绪 · 左键点选/框选，右键按住拖动预览线框幽灵与朝向</strong>
             <small><kbd class="ui-kbd">1</kbd>/<kbd class="ui-kbd">2</kbd>/<kbd class="ui-kbd">3</kbd> 图层 · <kbd class="ui-kbd">左键</kbd> 选择 · <kbd class="ui-kbd">右键拖动</kbd> 混选下令 · <kbd class="ui-kbd">Shift</kbd> 排队 · <kbd class="ui-kbd">X</kbd> 停止 · <kbd class="ui-kbd">WASD</kbd>/<kbd class="ui-kbd">Q</kbd><kbd class="ui-kbd">E</kbd>/<kbd class="ui-kbd">滚轮</kbd> 观察</small>
           </div>
-          <div class="ui-capsule" aria-label="沙盒镜头控制">
+          <div class="ui-pod sb-cam-bar" aria-label="沙盒镜头控制">
             <button type="button" id="sb-rot-l" title="逆时针旋转 Q">↺</button>
             <button type="button" id="sb-rot-r" title="顺时针旋转 E">↻</button>
-            <span class="ui-capsule-sep"></span>
+            <span class="sb-cam-sep"></span>
             <button type="button" id="sb-zoom-out" title="拉远">－</button>
-            <span class="ui-capsule-readout" id="sb-span-badge">中景 220m</span>
+            <span class="sb-cam-readout" id="sb-span-badge">中景 220m</span>
             <button type="button" id="sb-zoom-in" title="拉近">＋</button>
-            <span class="ui-capsule-sep"></span>
+            <span class="sb-cam-sep"></span>
             <button type="button" id="sb-north" title="复位视角">北</button>
           </div>
         </div>
@@ -472,7 +429,7 @@
           <div class="scale-ctrl-left">
             <span class="scale-ctrl-lbl">物理尺码档位：</span>
             <div class="ui-size-seg" id="spec-size-seg" role="group" aria-label="HUD 物理尺码三档切换">
-              <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑 680p</button>
+              <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑 540p</button>
               <button type="button" class="ui-size-seg-btn active" data-size="lg">标准大号</button>
               <button type="button" class="ui-size-seg-btn" data-size="xl">超大高分</button>
             </div>
@@ -482,38 +439,32 @@
         </div>
 
         <div class="ui-hud-grid scale-demo-hud" id="scale-demo-hud">
-          <!-- ROW 1 示范顶栏 -->
+          <!-- ROW 1 现役顶栏与增援入口测高样本 -->
           <div class="scale-hud-top">
-            <div class="ui-pod scale-pts-pod">
-              <span class="ui-display scale-pts-num">420</span>
-              <span class="ui-mono scale-pts-meta">点数 PTS · 1850 物资 · 6/8</span>
+            <div class="ui-pod ui-topbar-ops">
+              <span class="ui-topbar-sector">AIRBASE</span>
+              <span class="ui-topbar-sep"></span>
+              <span class="ui-topbar-metric"><span class="ui-topbar-metric-lbl">编制</span><b class="ui-mono ui-topbar-metric-val">3/50</b></span>
             </div>
             <div class="scale-hud-actions">
-              <button type="button" class="ui-prompt-btn" id="scale-demo-prompt">
-                <span class="ui-outlined-text">轮盘</span><span class="ui-keycap ui-keycap--circle">V</span>
-              </button>
-              <button type="button" class="ui-btn scale-accent-btn" id="scale-demo-btn">⊕ 增援 [P]</button>
+              <button type="button" class="ui-btn scale-accent-btn" id="scale-demo-btn">+ 呼叫增援 [B]</button>
+              <span class="ui-mono ui-fps-whisper is-good"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num">142</b><span class="ui-fps-unit">FPS</span></span>
             </div>
           </div>
 
-          <!-- ROW 2 示范中间安全走廊 -->
+          <!-- ROW 2 中央安全走廊（已移除旧左竖轨，收起态全屏零遮挡） -->
           <div class="scale-hud-middle">
-            <aside class="ui-pod ui-cat-rail" aria-label="极窄兵种分类轨示范">
-              <div class="scale-rail-item is-active"><span>全部</span><b class="ui-mono">6</b></div>
-              <div class="scale-rail-item"><span>重甲</span><b class="ui-mono">2</b></div>
-              <div class="scale-rail-item"><span>旋翼</span><b class="ui-mono">2</b></div>
-            </aside>
             <div class="scale-corridor-hint">
               <span id="scale-aspect-hint">全屏自由安全区 · 中央 60% 严禁常驻实心面板</span>
             </div>
           </div>
 
-          <!-- ROW 3 示范底中净空双翼 -->
+          <!-- ROW 3 底中净空双翼（左下雷达 + 右下现役状态卡与方案 B 命令卡测高样本） -->
           <div class="ui-hud-bottom">
             <div class="ui-pod scale-mm-pod" id="scale-demo-minimap">
               <div class="scale-mm-head">
-                <span class="ui-mono">RADAR · MINIMAP</span>
-                <span>全地/空</span>
+                <span class="ui-mono">RADAR · 1:1 MINIMAP</span>
+                <span>9KM / 1KM</span>
               </div>
               <div class="scale-mm-canvas-sim">
                 <span class="scale-zone-dot" style="left:24%;top:62%;color:var(--ui-ch-ground)"></span>
@@ -570,41 +521,30 @@
 
               <div class="ui-pod scale-cmd-shell" id="scale-cmd-shell">
                 <div class="scale-cmd-head">
-                  <span style="color:var(--ui-state-select);font-weight:800">COMMAND · 3×2 HUD</span>
+                  <span style="color:var(--ui-state-select);font-weight:800">COMMAND · 方案 B 等高分区卡</span>
                   <span class="ui-mono">无缩放失真</span>
                 </div>
-                <div class="ui-cmd-grid">
-                  <button type="button" class="ui-cmd-cell" id="scale-demo-cmd">
-                    <span class="c-kbd">M</span>
-                    <span class="c-txt">机动部署</span>
-                    <span class="c-sub">右键预览</span>
+                <div class="scale-cmd-b-grid">
+                  <button type="button" class="ui-cmd-wep-card scale-cmd-b-sample" id="scale-demo-cmd">
+                    <span class="c-kbd">K</span>
+                    <span class="c-txt">强制攻地</span>
+                    <span class="c-sub">点选落点火力压制</span>
                   </button>
-                  <button type="button" class="ui-cmd-cell is-active-mode">
-                    <span class="c-kbd">G</span>
-                    <span class="c-txt">地面警戒</span>
-                    <span class="c-sub">已开启</span>
+                  <button type="button" class="ui-cmd-wep-card scale-cmd-b-sample is-active-mode">
+                    <span class="c-kbd">Z</span>
+                    <span class="c-txt">警戒中</span>
+                    <span class="c-sub">展开主武器射程圈</span>
                   </button>
-                  <button type="button" class="ui-cmd-cell">
-                    <span class="c-kbd">R</span>
-                    <span class="c-charge">×3</span>
-                    <span class="c-txt">声源诱饵</span>
-                    <span class="c-sub">4s 延时</span>
-                  </button>
-                  <button type="button" class="ui-cmd-cell is-cooling" id="scale-cmd-cool">
-                    <span class="c-kbd">E</span>
-                    <span class="c-txt">停稳补给</span>
-                    <span class="c-sub">回弹修甲</span>
+                  <button type="button" class="ui-cmd-wep-card scale-cmd-b-sample is-cooling">
+                    <span class="c-kbd">X</span>
+                    <span class="c-txt">停航待命</span>
+                    <span class="c-sub">清空航路队列</span>
                     <div class="ui-cd-mask" style="--cd-deg:150deg"><span class="ui-cd-sec">3s</span></div>
                   </button>
-                  <button type="button" class="ui-cmd-cell">
-                    <span class="c-kbd">Q</span>
-                    <span class="c-txt">空中舔地</span>
-                    <span class="c-sub">A-10C</span>
-                  </button>
-                  <button type="button" class="ui-cmd-cell is-locked" disabled>
-                    <span class="c-kbd">B</span>
-                    <span class="c-txt">饱和轰炸</span>
-                    <span class="c-sub">未解锁</span>
+                  <button type="button" class="ui-cmd-wep-card scale-cmd-b-sample">
+                    <span class="c-kbd">SPC</span>
+                    <span class="c-txt">战术轮盘</span>
+                    <span class="c-sub">8 槽快捷指令</span>
                   </button>
                 </div>
               </div>
@@ -650,8 +590,8 @@
         <div class="v22-combat-card">
           <div class="ui-pod-head">
             <div>
-              <span class="ui-eyebrow">.ui-banner-card + .ui-rating-pips</span>
-              <h3>全战竖长条兵牌与 10 格火力评定条</h3>
+              <span class="ui-eyebrow">.ui-banner-card + .ui-veh-sprite-stage + .ui-veh-sprite(.is-poster) + .ui-rating-pips</span>
+              <h3>8.1 全战竖长条兵牌（双图集：全库 129 车 2:3 流派 B 海报 ＋ 3/4 银白微浮雕兼容回退）与 10 格火力评定条</h3>
             </div>
             <span class="ui-badge" id="v22-banner-selected-badge" data-tone="select">M1A2 SEP v3</span>
           </div>
@@ -672,7 +612,7 @@
           <div class="ui-pod-head">
             <div>
               <span class="ui-eyebrow">.ui-cmd-shell-paged + .ui-cmd-viewport + .ui-cmd-pager-indicator + .ui-cmd-wep-grid + .ui-cmd-util-bar</span>
-              <h3>右下竖向翻页命令栏（全页统一方案 B + 切页动效）</h3>
+              <h3>8.2 右下竖向翻页命令栏（全页统一方案 B + 切页动效）</h3>
             </div>
             <span class="ui-badge" id="v22-pager-badge" data-tone="select">当前页：攻击</span>
           </div>
@@ -695,7 +635,7 @@
           <div class="ui-pod-head">
             <div>
               <span class="ui-eyebrow">resolveZoomIconTier + clusterScreenUnits + drawZoomTierUnitIcon</span>
-              <h3>4 级视距战术图标分层与同通道簇聚合</h3>
+              <h3>8.3 4 级视距战术图标分层与同通道簇聚合</h3>
             </div>
             <span class="ui-badge" id="v22-zoom-tier-badge" data-tone="ground">L2 · 战术筹码</span>
           </div>
@@ -716,7 +656,7 @@
           <div class="ui-pod-head">
             <div>
               <span class="ui-eyebrow">drawGroundOrbitZone + drawAirTurnArc + vehicleAudioEnabled</span>
-              <h3>固定翼贴地范围圈、35°转向虚弧与空间音效偏好</h3>
+              <h3>8.4 固定翼贴地范围圈、35°转向虚弧与空间音效偏好</h3>
             </div>
             <button type="button" class="ui-btn ui-btn--sm" id="v22-orbit-hl-btn" aria-pressed="true">选中高亮：开</button>
           </div>
@@ -755,8 +695,8 @@
         <div class="v22-combat-card" style="grid-column:1 / -1">
           <div class="ui-pod-head">
             <div>
-              <span class="ui-eyebrow">.ui-vd-card + .ui-vd-hover + renderVehicleDetailCard + renderVehicleHoverCard + attachDeckHoverCardController</span>
-              <h3>跨页共享载具参数详情组件（/play 右下舱上浮宽体 · 兵牌悬停精简浮卡 · /armory 右栏同源）</h3>
+              <span class="ui-eyebrow">.ui-vd-card + .ui-vd-card--dossier + .ui-vd-hover + renderVehicleDetailCard + renderVehicleHoverCard + attachDeckHoverCardController</span>
+              <h3>8.5 跨页共享载具参数详情组件（/play 右下舱上浮宽体 · 兵牌悬停精简浮卡 · /armory 右栏同源）</h3>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
               <div class="ui-seg" id="v22-vd-unit-seg" aria-label="切换载具兵种模板">
@@ -777,18 +717,18 @@
               <div id="v22-vd-hover-mount"></div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-              <span class="ui-eyebrow">/armory 4B 武器库右侧参数卡（静态满编窄栏）</span>
+              <span class="ui-eyebrow">/armory 4B 武器库右侧档案（.ui-vd-card--dossier 高可读无框档）</span>
               <div id="v22-vd-armory-mount"></div>
             </div>
           </div>
         </div>
 
-        <!-- 8.6 PS5/Xbox 双套矢量键标、5 类键帽原语 680p 容积检视与共享 DOM 二维焦点导航器（SCAV-18） -->
+        <!-- 8.6 PS5/Xbox 双套矢量键标、5 类键帽原语 540p 容积检视与共享 DOM 二维焦点导航器（SCAV-18） -->
         <div class="v22-combat-card" id="v22-gamepad-spec-card" style="grid-column:1 / -1">
           <div class="ui-pod-head">
             <div>
               <span class="ui-eyebrow">GAMEPAD_GLYPHS + createInputModeController + applyInputKeycaps + createFocusNavigator</span>
-              <h3>PS5 / Xbox 双套矢量键标（语义/物理双轨）、5 类键帽无裁切切换与共享 DOM 二维焦点导航</h3>
+              <h3>8.6 PS5 / Xbox 双套矢量键标（语义/物理双轨）、5 类键帽无裁切切换与共享 DOM 二维焦点导航</h3>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
               <div class="ui-seg" id="v22-gp-mode-seg" role="group" aria-label="输入键标模态切换">
@@ -804,10 +744,10 @@
           </div>
 
           <div class="v22-gp-layout">
-            <!-- 左：语义 vs 物理双轨对照 + 5 类键帽原语 680p compact 容积校验 -->
+            <!-- 左：语义 vs 物理双轨对照 + 5 类键帽原语 540p compact 容积校验 -->
             <div class="v22-gp-panel" data-ui-size="compact" id="v22-gp-compact-box">
               <div class="v22-gp-subhead">
-                <strong>5 类键帽原语与 680p 紧凑态无裁切校验</strong>
+                <strong>5 类键帽原语与 540p 紧凑态无裁切校验</strong>
                 <span class="ui-badge" id="v22-gp-mode-badge" data-tone="select">mode=kbm</span>
               </div>
               <div class="v22-gp-dual-track">
@@ -917,84 +857,534 @@
             </div>
           </div>
         </div>
+
+        <!-- 8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast -->
+        <div class="spec-card" id="v22-topbar-tri-card" style="grid-column:1 / -1">
+          <div class="spec-card-head">
+            <div>
+              <h3>8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast（.ui-topbar-tri / .ui-topbar-notch / .ui-topbar-fillet / .ui-topbar-ops / .ui-topbar-center / .ui-topbar-ring / .ui-zone-chip / .ui-topbar-sys / .ui-topbar-drawer / .ui-topbar-sat / .ui-topbar-arc-handle / .ui-fps-whisper / .ui-hud-toast）</h3>
+              <p class="spec-section-desc">零顶缝贴顶 L1 轻烟炭毛玻璃（--ui-bg-hud-glass + 单层 ::before 6 段 mask-image 裁切无缝反圆角，严禁容器 transform: scale()，原生物理高度 compact 36px / lg 44px / xl 52px，支持 hudGlassMode 切换极速实底）：左翼独立圆形返回卫星钮，中岛聚合三楔盾、战区代号、编制坦克剪影微环、可点暂停时钟、A/B/C 三区圆形进度环、尸潮消耗微环与低噪常显 FPS（≥55 极简降噪 / 35–54 琥珀黄 / &lt;35 警戒红）；右翼由贴顶 ESC 菜单半岛与左下同心弧线拉手弹吐 3 枚圆形卫星钮（静音 / 全屏 / F5 隐界面，静音态半岛保留红点提醒）；中岛正下方悬浮子岛高质感 Toast（.ui-hud-toast）内置 34px SVG 倒计时退减弧、悬停暂停与四类单源语义图标。</p>
+            </div>
+            <div class="hud-row">
+              <div class="ui-seg" id="v22-topbar-glass-seg" role="group" aria-label="HUD 材质分层切换（hudGlassMode）">
+                <button type="button" class="active" data-glass="glass">L1 毛玻璃</button>
+                <button type="button" data-glass="solid">极速实底</button>
+              </div>
+              <div class="ui-seg" id="v22-topbar-preset-seg" role="group" aria-label="三区态势演示预设">
+                <button type="button" class="active" data-tb-preset="battle">三区激战</button>
+                <button type="button" data-tb-preset="pending">开局待侦察</button>
+                <button type="button" data-tb-preset="cleared">全域肃清</button>
+              </div>
+              <div class="ui-seg" id="v22-topbar-fps-seg" role="group" aria-label="FPS 稳定性三档演示">
+                <button type="button" class="active" data-tb-fps="good">142 流畅</button>
+                <button type="button" data-tb-fps="warn">46 波动</button>
+                <button type="button" data-tb-fps="low">24 掉帧</button>
+              </div>
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-topbar-pause-toggle" aria-pressed="false">切换暂停态</button>
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-topbar-drawer-btn" aria-pressed="false">展开卫星钮</button>
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-topbar-toast-btn">切换悬浮 Toast</button>
+            </div>
+          </div>
+          <div style="border-radius:var(--ui-r-control);border:1px solid var(--ui-line-subtle);background:linear-gradient(90deg,rgba(255,255,255,0.06) 1px,transparent 1px),linear-gradient(rgba(255,255,255,0.05) 1px,transparent 1px),radial-gradient(circle at 26% 24%,rgba(240,211,114,0.44) 0%,transparent 32%),radial-gradient(circle at 52% 20%,rgba(186,216,178,0.52) 0%,transparent 36%),radial-gradient(circle at 78% 28%,rgba(104,200,255,0.40) 0%,transparent 34%),linear-gradient(125deg,#8d947b 0%,#5f784c 48%,#3c4d60 100%);background-size:32px 32px,32px 32px,auto,auto,auto,auto;overflow:visible">
+            <div style="position:relative;padding:0 22px 78px;min-height:130px;overflow:visible">
+              <div class="ui-topbar-tri" id="v22-topbar-demo">
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="ui-back-home ui-back-home--hud ui-topbar-sat" title="返回作战大厅 (/)" aria-label="返回作战大厅">
+                    <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 3.5L5.2 8l4.6 4.5"/></svg></span>
+                  </span>
+                </div>
+                <div class="ui-topbar-notch is-center">
+                  <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
+                    <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
+                  </svg>
+                  <div class="ui-topbar-center">
+                    <div class="ui-topbar-ops">
+                      <span class="ui-topbar-sigil" id="v22-tb-sigil" aria-hidden="true"></span>
+                      <span class="ui-topbar-sector">AIRBASE</span>
+                      <span class="ui-topbar-sep"></span>
+                      <span class="ui-topbar-metric" title="在场作战单位 / 战区上限">
+                        <span class="ui-topbar-ring" id="v22-tb-roster-ring" style="color:var(--ui-state-select)">
+                          <svg class="ui-topbar-ring-svg" viewBox="0 0 22 22" aria-hidden="true">
+                            <circle class="ui-topbar-ring-track" cx="11" cy="11" r="9"/>
+                            <circle class="ui-topbar-ring-arc" id="v22-tb-roster-arc" cx="11" cy="11" r="9" stroke-dasharray="56.55" stroke-dashoffset="38.45"/>
+                          </svg>
+                          <span class="ui-topbar-ring-ico" id="v22-tb-roster-ico" aria-hidden="true"></span>
+                        </span>
+                        <b class="ui-mono ui-topbar-metric-val">16<span class="ui-topbar-metric-sub">/50</span></b>
+                      </span>
+                      <span class="ui-topbar-sep"></span>
+                      <span class="ui-topbar-metric"><span class="ui-topbar-metric-lbl">物资</span><b class="ui-mono ui-topbar-metric-val is-gold" id="v22-tb-supply">1,250</b></span>
+                    </div>
+                    <span class="ui-topbar-sep"></span>
+                    <button type="button" class="ui-topbar-clock" id="v22-tb-clock-btn" title="点击切换运行 / 暂停演示">
+                      <i class="ui-topbar-dot" aria-hidden="true"></i>
+                      <span class="ui-mono">04:18</span>
+                    </button>
+                    <span class="ui-topbar-sep"></span>
+                    <div class="ui-zones-strip" id="v22-tb-zones">
+                      <span class="ui-zone-chip is-safe" data-zone="A" title="占领区 A · 已肃清控制">
+                        <svg class="ui-zone-ring-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="ui-zone-ring-track" cx="12" cy="12" r="9.5"/><circle class="ui-zone-ring-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="0"/></svg>
+                        <span class="ui-zone-code">A</span><span class="ui-mono ui-zone-meta">已控</span>
+                      </span>
+                      <span class="ui-zone-chip is-warn" data-zone="B" title="占领区 B · 肃清进度 64%">
+                        <svg class="ui-zone-ring-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="ui-zone-ring-track" cx="12" cy="12" r="9.5"/><circle class="ui-zone-ring-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="21.49"/></svg>
+                        <span class="ui-zone-code">B</span><span class="ui-mono ui-zone-meta">64%</span>
+                      </span>
+                      <span class="ui-zone-chip is-hostile" data-zone="C" title="占领区 C · 42 只敌群盘踞">
+                        <svg class="ui-zone-ring-svg" viewBox="0 0 24 24" aria-hidden="true"><circle class="ui-zone-ring-track" cx="12" cy="12" r="9.5"/><circle class="ui-zone-ring-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="0"/></svg>
+                        <span class="ui-zone-code">C</span><span class="ui-mono ui-zone-meta">42</span>
+                      </span>
+                    </div>
+                    <span class="ui-topbar-sep"></span>
+                    <div class="ui-horde-pill" id="v22-tb-horde" title="战区存活尸群消耗微环">
+                      <span class="ui-topbar-ring" id="v22-tb-horde-ring">
+                        <svg class="ui-topbar-ring-svg" viewBox="0 0 22 22" aria-hidden="true">
+                          <circle class="ui-topbar-ring-track" cx="11" cy="11" r="9"/>
+                          <circle class="ui-topbar-ring-arc" id="v22-tb-horde-arc" cx="11" cy="11" r="9" stroke-dasharray="56.55" stroke-dashoffset="50.52"/>
+                        </svg>
+                        <span class="ui-topbar-ring-ico" id="v22-tb-horde-ico" aria-hidden="true"></span>
+                      </span>
+                      <span class="ui-mono" id="v22-tb-horde-val">128</span>
+                    </div>
+                    <span class="ui-topbar-sep"></span>
+                    <button type="button" class="ui-mono ui-fps-whisper is-good" id="v22-tb-fps-demo" style="cursor:pointer" title="点击循环切换 FPS 稳定性三档演示（≥55 极简降噪 / 35–54 琥珀黄 / <35 警戒红）"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num" id="v22-tb-fps-num">142</b><span class="ui-fps-unit">FPS</span></button>
+                  </div>
+                  <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
+                    <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
+                  </svg>
+                </div>
+                <div class="ui-topbar-drawer-cluster" id="v22-tb-drawer-cluster">
+                  <div class="ui-topbar-drawer" role="group" aria-label="卫星快捷按钮组示例">
+                    <button type="button" class="ui-topbar-sat" id="v22-tb-audio-btn" title="一键静音演示" aria-pressed="true"></button>
+                    <button type="button" class="ui-topbar-sat" title="浏览器真全屏" aria-label="浏览器真全屏"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
+                    <button type="button" class="ui-topbar-sat" id="v22-tb-eye-btn" title="隐界面 F5" aria-label="隐界面"></button>
+                  </div>
+                  <div class="ui-topbar-notch">
+                    <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                      <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
+                      <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
+                    </svg>
+                    <button type="button" class="ui-topbar-arc-handle" id="v22-tb-arc-btn" title="展开 / 收起卫星快捷钮" aria-label="展开卫星快捷钮" aria-expanded="false">
+                      <svg viewBox="0 0 30 30" aria-hidden="true">
+                        <path class="ui-arc-halo" d="M 5.72 9.13 A 22.5 22.5 0 0 0 23.32 28.01"/>
+                        <path class="ui-arc-core" d="M 5.72 9.13 A 22.5 22.5 0 0 0 23.32 28.01"/>
+                      </svg>
+                    </button>
+                    <div class="ui-topbar-sys" role="group" aria-label="系统快捷按钮组示例">
+                      <button type="button" class="ui-topbar-muted-pip" id="v22-tb-muted-pip" hidden title="静音提醒 · 点击恢复音量" aria-label="当前已静音，点击恢复音量"></button>
+                      <button type="button" class="ui-topbar-sys-btn ui-topbar-menu-btn" title="战局菜单 ESC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="ui-mono" style="font-size:10px;font-weight:800;color:var(--ui-state-select)">ESC</span></button>
+                    </div>
+                    <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                      <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
+                      <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div class="ui-hud-toast-anchor is-tethering" id="v22-tb-toast-anchor" aria-live="polite">
+                <span class="ui-hud-toast-tether" aria-hidden="true"></span>
+                <div class="ui-hud-toast is-visible" id="v22-tb-toast-demo" data-tone="airdrop" role="status">
+                  <span class="ui-hud-toast-sheen" aria-hidden="true"></span>
+                  <span class="ui-hud-toast-ring" aria-hidden="true">
+                    <svg class="ui-hud-toast-cd-svg" viewBox="0 0 34 34">
+                      <circle class="ui-hud-toast-cd-track" cx="17" cy="17" r="14"/>
+                      <circle class="ui-hud-toast-cd-arc" id="v22-tb-toast-arc" cx="17" cy="17" r="14" stroke-dasharray="87.96" stroke-dashoffset="22"/>
+                    </svg>
+                    <span class="ui-hud-toast-ico" id="v22-tb-toast-ico"></span>
+                  </span>
+                  <div class="ui-hud-toast-copy">
+                    <div class="ui-hud-toast-title-row">
+                      <span class="ui-hud-toast-kicker" id="v22-tb-toast-kicker">空投增援</span>
+                      <span class="ui-hud-toast-title" id="v22-tb-toast-title">C-17 已切入空投走廊</span>
+                    </div>
+                    <div class="ui-hud-toast-sub" id="v22-tb-toast-sub">M1A2 SEP v3 ×2 · 预计 6.4s 触地解伞</div>
+                  </div>
+                  <span class="ui-mono ui-hud-toast-metric" id="v22-tb-toast-metric">ETA 6s</span>
+                  <button type="button" class="ui-hud-toast-close" id="v22-tb-toast-close" title="关闭演示提示" aria-label="关闭演示提示">
+                    <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="v22-topbar-fps-trio" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;padding:10px 16px 12px;border-top:1px dashed rgba(255,255,255,0.12)">
+              <span class="ui-mono" style="font-size:11px;color:var(--ui-text-secondary);margin-right:auto">FPS 监控胶囊三档语义对照（点击顶栏 FPS 读数或上方分段钮可交互切换）：</span>
+              <span class="ui-mono ui-fps-whisper is-good" title="≥55 FPS 极简降噪常显"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num">142</b><span class="ui-fps-unit">FPS</span></span>
+              <span class="ui-mono ui-fps-whisper is-warn" title="35–54 FPS 轻微波动（琥珀黄唤醒）"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num">46</b><span class="ui-fps-unit">FPS</span></span>
+              <span class="ui-mono ui-fps-whisper is-low" title="<35 FPS 明显掉帧（警戒红脉冲）"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num">24</b><span class="ui-fps-unit">FPS</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8.8 方案 B 横向增援部署托盘、发牌桌厚重动效与选点退避原语（SCAV-67 / SCAV-68） -->
+        <div class="spec-card" id="v22-deploy-tray-card" style="grid-column:1 / -1">
+          <div class="spec-card-head">
+            <div>
+              <h3>8.8 方案 B 发牌桌托盘、180° 卡背波浪入场、右侧速览舱、多选待发空运舱与炉石厚重发收牌（.ui-deploy-trigger / .ui-deploy-tray / .ui-portrait-info-btn / .ui-portrait-add-btn / .ui-portrait-cargo-stepper / .ui-deploy-cargo-bar / .ui-deploy-cargo-chip / .ui-deploy-inspect-pane / .ui-deploy-pick-banner / .ui-deploy-qty-seg / .ui-deploy-recall-veil / .ui-card-recall-btn / .ui-card-inbound-badge / resolveCardWeightProfile / createHeavyCardAnimator / runDeployCardsFlipEntrance）</h3>
+              <p class="spec-section-desc">左上烟炭双金发光空投伞胶囊单钮（.ui-deploy-trigger + 亮金空投伞圆章 .ui-deploy-trigger-dot 复用 createHudIconSvg('airdrop') + 金框立体键帽 .ui-deploy-trigger-kbd）释放左半视野，兼顾暗绿/阴影/机场底色高对比可辨与 L1 轻毛玻璃/实底双态切换；展开发牌桌隐藏重复收起钮、退避双底角并按视口实时高度动态均摊整行满高贴底，纯 GPU 瞬滑入场（零逐帧 height 重排）+ L1 轻毛玻璃（--ui-blur-hud + contain: layout style），展开期间跳过隐藏 PiP/小地图与右下舱轮询，静止态背后 3D 限频 ~30fps，翻牌/飞卡/拖拽短窗 0 FPS 静态冻结让毛玻璃 100% 命中静态缓存，收起或选点瞬回满帧且支持 hudGlassMode 切换极速实底；展开与切分类时仅首屏可见卡单遍建树挂载 180° 三楔盾金属卡背对角波浪翻面（15ms / 460ms，CSS Data-URI 零 SVG DOM + 分帧拆包，屏外 content-visibility: auto），搜索过滤降级 120ms 轻淡入；卡内右上双微钮按「左悬停空投伞 + 右常显紧贴角 i 速览钮」排布，点击 i 在右侧以方案 A 整舱滑轨 + 左侧首屏 FLIP 让位展开 336px 完整参数速览舱（.ui-deploy-inspect-pane，底部直出双钮、LIFO ESC 优先收起）；托盘底栏移除演训管理折叠条改为一键快捷删除钮（清空全部/清空本类），支持三档重量炉石厚重发收牌、底部猩红 × 撤编与左键 34px 选点退避条，搭配三通道极简落点（地面四角框+运输机航线 / 旋翼垂直高度线 / 固定翼紫色切线盘旋环，无坐标黑框）与单手左键拖拽矢量。</p>
+            </div>
+            <div class="hud-row">
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-deploy-flip-enter-btn">▶ 演示 180° 翻牌入场</button>
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-deploy-heavy-deal-btn">▶ 演示重锤发牌</button>
+              <button type="button" class="ui-deploy-trigger" id="v22-deploy-trigger-idle-demo" aria-expanded="false" title="默认收起待呼叫态示例（亮金实心空投伞章 + 金边扫光）">
+                <span class="ui-deploy-trigger-dot" aria-hidden="true"></span><span class="ui-deploy-trigger-label">呼叫增援</span><span class="ui-deploy-trigger-kbd">B</span>
+              </button>
+              <button type="button" class="ui-deploy-trigger is-open" id="v22-deploy-trigger-demo" aria-expanded="true">
+                <span class="ui-deploy-trigger-dot" aria-hidden="true">−</span><span class="ui-deploy-trigger-label">收起增援托盘</span><span class="ui-deploy-trigger-kbd">B</span>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:var(--ui-r-control);border:1px solid var(--ui-line-subtle);background:linear-gradient(140deg,rgba(26,33,38,0.88) 0%,rgba(14,17,24,0.96) 100%)">
+            <div class="ui-deploy-pick-banner" id="v22-deploy-pick-banner-demo">
+              <div class="ui-deploy-pick-left">
+                <span class="ui-deploy-pick-dot" style="background:var(--ui-ch-ground)"></span>
+                <span class="ui-deploy-pick-title" id="v22-deploy-pick-title-demo">地图落点预览：M1A2 SEP v3</span>
+                <span class="ui-deploy-pick-hint">左键呼叫 · 按住拖定方向 · 点击切换单机数量 · 右键返回发牌桌</span>
+              </div>
+              <div class="ui-deploy-qty-seg" id="v22-deploy-qty-seg-demo" role="group" aria-label="单机投放数量示例">
+                <span class="ui-deploy-qty-aircraft" id="v22-deploy-qty-aircraft-demo">C-17 ×2</span>
+                <button type="button" class="ui-deploy-qty-btn" data-demo-qty="1">×1</button>
+                <button type="button" class="ui-deploy-qty-btn active" data-demo-qty="2">×2</button>
+                <button type="button" class="ui-deploy-qty-btn" data-demo-qty="3" disabled title="重甲单机上限 2 辆">×3</button>
+              </div>
+              <button type="button" class="ui-btn ui-btn--sm" id="v22-deploy-pick-back-demo">返回发牌桌</button>
+            </div>
+            <div class="ui-deploy-tray has-cargo" id="v22-deploy-tray-demo">
+              <div class="ui-deploy-recall-veil" aria-hidden="true">↑ 松手收牌撤编（-1 退回战区牌库）</div>
+              <div class="ui-deploy-tray-head">
+                <div class="ui-deploy-tray-cats" id="v22-deploy-cat-demo" role="group" aria-label="演示分类过滤">
+                  <button type="button" class="ui-deploy-cat-pill active" data-demo-cat="all">全部示例 <span class="ui-cat-quota">6</span></button>
+                  <button type="button" class="ui-deploy-cat-pill" data-demo-cat="ground">地面 <span class="ui-cat-quota">2</span></button>
+                  <button type="button" class="ui-deploy-cat-pill" data-demo-cat="air">空中与整备 <span class="ui-cat-quota">4</span></button>
+                </div>
+                <div class="ui-deploy-tray-right">
+                  <span class="ui-mono" style="font-size:11px;color:var(--ui-state-select);font-weight:800" id="v22-deploy-demo-status">点卡角 + 加选入舱 · 支持同型或跨车型混编同机空投</span>
+                </div>
+              </div>
+              <div class="ui-deploy-tray-body" style="max-height:310px">
+                <div class="ui-deploy-tray-grid ui-scroll" id="v22-deploy-cards-demo" style="max-height:296px"></div>
+                <aside class="ui-deploy-inspect-pane" id="v22-deploy-inspect-demo" hidden aria-label="演示右侧载具速览舱">
+                  <div class="ui-deploy-inspect-hero" id="v22-deploy-inspect-hero"></div>
+                  <div class="ui-deploy-inspect-body ui-scroll" id="v22-deploy-inspect-body"></div>
+                  <div class="ui-deploy-inspect-foot">
+                    <button type="button" class="ui-btn ui-btn--primary ui-btn--sm" id="v22-deploy-inspect-pick">地图选点部署</button>
+                    <button type="button" class="ui-btn ui-btn--sm" id="v22-deploy-inspect-deal">呼叫快速投放</button>
+                  </div>
+                </aside>
+              </div>
+              <div class="ui-deploy-tray-foot has-cargo">
+                <div class="ui-deploy-cargo-bar" id="v22-deploy-cargo-bar-demo">
+                  <div class="ui-deploy-cargo-meter is-heavy">
+                    <span class="ui-deploy-cargo-carrier">C-17</span>
+                    <span class="ui-deploy-cargo-fill-track"><span class="ui-deploy-cargo-fill-bar" style="width:87.5%"></span></span>
+                    <span class="ui-deploy-cargo-slots">3.5/4 格</span>
+                  </div>
+                  <div class="ui-deploy-cargo-chips">
+                    <button type="button" class="ui-deploy-cargo-chip" title="演示移除 1 辆">M1A2 SEP <span class="ui-deploy-cargo-chip-qty">×1</span><span class="ui-deploy-cargo-chip-x">×</span></button>
+                    <button type="button" class="ui-deploy-cargo-chip" title="演示移除 1 辆">ACV <span class="ui-deploy-cargo-chip-qty">×1</span><span class="ui-deploy-cargo-chip-x">×</span></button>
+                  </div>
+                  <div class="ui-deploy-cargo-actions">
+                    <span class="ui-portrait-cargo-stepper" aria-label="卡片内步进器示例">
+                      <button type="button" class="ui-portrait-cargo-step-btn" tabindex="-1">−</button>
+                      <span class="ui-portrait-cargo-step-val">×2</span>
+                      <button type="button" class="ui-portrait-cargo-step-btn" tabindex="-1">+</button>
+                    </span>
+                    <button type="button" class="ui-portrait-add-btn" style="opacity:1;pointer-events:auto" title="卡片加舱按钮示例">+</button>
+                    <button type="button" class="ui-btn ui-btn--sm">镜头快投 (2)</button>
+                    <button type="button" class="ui-btn ui-btn--sm ui-btn--primary">地图选点 (2)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="ui-pod" id="v22-deploy-hand-shell" style="padding:8px 10px;display:flex;align-items:center;gap:8px;overflow-x:auto">
+              <span class="ui-mono" style="font-size:10.5px;color:var(--ui-text-muted);flex:0 0 auto">发牌槽示例</span>
+              <div id="v22-deploy-hand-strip" style="display:flex;gap:8px;align-items:stretch;flex:1 1 auto;min-height:92px"></div>
+            </div>
+            <div class="ui-pod" id="v22-deploy-inbound-demo" style="padding:8px 10px;display:flex;align-items:center;gap:8px;overflow-x:auto">
+              <span class="ui-mono" style="font-size:10.5px;color:var(--ui-text-muted);flex:0 0 auto">空投/进场占位兵牌</span>
+              <div style="display:flex;gap:8px;align-items:stretch;flex:1 1 auto">
+                <div class="ui-banner-card is-inbound is-inbound-locked" data-channel="ground" style="width:82px;height:92px;flex:0 0 82px;padding:4px">
+                  <div class="ui-banner-card-art" data-atlas-slug="US_M1A2SEP2" data-atlas-kind="mbt"></div>
+                  <span class="ui-card-inbound-badge">C-17 7s</span>
+                  <div style="position:relative;z-index:2;padding:2px 4px;font-size:9.5px;font-weight:700;color:var(--ui-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">M1A2 SEP</div>
+                </div>
+                <div class="ui-banner-card is-inbound" data-channel="heli" style="width:82px;height:92px;flex:0 0 82px;padding:4px">
+                  <div class="ui-banner-card-art" data-atlas-slug="US_AH64D" data-atlas-kind="attack_heli"></div>
+                  <span class="ui-card-inbound-badge">进场 5s</span>
+                  <div style="position:relative;z-index:2;padding:2px 4px;font-size:9.5px;font-weight:700;color:var(--ui-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">AH-64D</div>
+                </div>
+                <div class="ui-banner-card is-inbound" data-channel="plane" style="width:82px;height:92px;flex:0 0 82px;padding:4px">
+                  <div class="ui-banner-card-art" data-atlas-slug="US_A10" data-atlas-kind="cas"></div>
+                  <span class="ui-card-inbound-badge">切入 4s</span>
+                  <div style="position:relative;z-index:2;padding:2px 4px;font-size:9.5px;font-weight:700;color:var(--ui-text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">A-10C</div>
+                </div>
+                <div class="ui-banner-card is-just-arrived" data-channel="ground" style="width:82px;height:92px;flex:0 0 82px;padding:4px">
+                  <div class="ui-banner-card-art" data-atlas-slug="US_M1A2SEP2" data-atlas-kind="mbt"></div>
+                  <div style="position:relative;z-index:2;margin-top:auto;padding:2px 4px;font-size:9.5px;font-weight:700;color:var(--ui-state-select);white-space:nowrap">着陆解锁</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8.9 方案 1/A 左侧指挥刃、暂停子面板、贴右态势刃、零折行操作指南与研发弹窗基元（SCAV-70） -->
+        <div class="spec-card" id="v22-menu-blade-card" style="grid-column:1 / -1">
+          <div class="spec-card-head">
+            <div>
+              <h3>8.9 方案 A 左渐隐指挥刃、贴右态势刃与居中操作指南（.ui-cmd-blade / .ui-pause-blade / .ui-pause-sitrep-blade / .ui-pause-drawer / .ui-ctrl-grid / .ui-dev-modal）</h3>
+              <p class="spec-section-desc">面向 `/` 作战大厅与 `/play` 战局暂停（`ESC`）的全屏遮罩态共享基元：左侧贴边渐隐电影指挥刃（无硬边框与副标堆砌，接入双轨滚轮文字 `.ui-slot-roll` 与高光 `.ui-spotlight`）、右侧对称贴边渐隐实时态势刃（`.ui-pause-sitrep-blade`，`34px` 时钟 + 无框 A/B/C 与兵力清单）、按需居中弹出的通透操作指南图层（`.ui-pause-drawer` + 顶部细线无框 `.ui-ctrl-grid`）及 `.ui-settings-shell` 全站共享系统设置双刃，并将研发/测试台统一收折至 `.ui-dev-modal` 弹窗中。</p>
+            </div>
+            <span class="ui-badge" data-tone="select">SCAV-70 · 方案 A 电影双刃</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+            <div style="position:relative;min-height:220px;border-radius:var(--ui-r-control);overflow:hidden;border:1px solid var(--ui-line-subtle);background:linear-gradient(125deg,rgba(24,32,44,0.92),rgba(12,16,24,0.96));display:flex">
+              <div class="ui-cmd-blade" style="width:220px;padding:14px 16px;height:auto">
+                <div>
+                  <span class="ui-eyebrow">MAIN LOBBY BLADE</span>
+                  <div class="ui-display" style="font-size:16px;margin-top:4px">SCAVENGER</div>
+                  <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+                    <span class="ui-btn ui-btn--sm ui-btn--primary" style="justify-content:space-between"><span>开始作战</span><kbd class="ui-kbd">ENTER</kbd></span>
+                    <span class="ui-btn ui-btn--sm" style="justify-content:space-between"><span>武器库与编队</span><span class="ui-mono">129</span></span>
+                  </div>
+                </div>
+                <div style="font-size:11px;color:var(--ui-text-muted);border-top:1px solid var(--ui-line-subtle);padding-top:8px">⚙ 研发工具箱 (10) · 弹窗收折</div>
+              </div>
+              <div style="flex:1;padding:14px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end">
+                <span class="ui-badge" data-tone="ground">AIRBASE 9KM 沉浸实景舞台</span>
+                <div class="ui-dev-modal" style="width:100%;max-height:none;padding:10px 12px">
+                  <span class="ui-eyebrow">DEV MODAL PREVIEW (.ui-dev-modal)</span>
+                  <p style="margin:4px 0 0;font-size:11.5px;color:var(--ui-text-secondary)">10 项研发/测试工作台统一收纳，玩家主视角零后台杂讯。</p>
+                </div>
+              </div>
+            </div>
+            <div style="position:relative;min-height:220px;border-radius:var(--ui-r-control);overflow:hidden;border:1px solid var(--ui-line-subtle);background:linear-gradient(125deg,rgba(18,24,34,0.92),rgba(10,13,20,0.96));display:flex;gap:8px;align-items:stretch;justify-content:space-between">
+              <div class="ui-pause-blade" style="width:152px;padding:12px 14px;height:auto;animation:none">
+                <div>
+                  <span class="ui-eyebrow">PAUSE BLADE</span>
+                  <div class="ui-display" style="font-size:15px;margin-top:3px">战局已暂停</div>
+                  <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px">
+                    <span class="ui-btn ui-btn--sm ui-btn--primary" style="justify-content:space-between"><span>继续作战</span><kbd class="ui-kbd">ESC</kbd></span>
+                    <span class="ui-btn ui-btn--sm" style="justify-content:space-between"><span>系统设置</span></span>
+                    <span class="ui-btn ui-btn--sm" style="justify-content:space-between"><span>操作指南</span></span>
+                  </div>
+                </div>
+                <span class="ui-mono" style="font-size:10px;color:var(--ui-text-secondary)">540P · V2.3</span>
+              </div>
+              <div class="ui-pause-drawer" style="width:auto;flex:1;min-width:0;margin:10px 0;padding:10px 12px;animation:none">
+                <span class="ui-eyebrow">CONTROLS OVERLAY (.ui-ctrl-grid)</span>
+                <div class="ui-ctrl-grid" style="margin-top:8px;gap:10px 12px">
+                  <div class="ui-ctrl-box">
+                    <h4>镜头操控</h4>
+                    <div class="ui-ctrl-line"><kbd class="ui-kbd">WASD</kbd><span>平移</span></div>
+                    <div class="ui-ctrl-line"><kbd class="ui-kbd">Q / E</kbd><span>旋转</span></div>
+                  </div>
+                  <div class="ui-ctrl-box">
+                    <h4>增援系统</h4>
+                    <div class="ui-ctrl-line"><kbd class="ui-kbd">B</kbd><span>发牌桌</span></div>
+                    <div class="ui-ctrl-line"><kbd class="ui-kbd">ESC</kbd><span>撤退</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="ui-pause-sitrep-blade" style="width:138px;padding:12px 14px;height:auto;animation:none">
+                <div>
+                  <span class="ui-eyebrow">SITREP BLADE</span>
+                  <div class="ui-mono" style="font-size:18px;font-weight:900;margin-top:3px;color:var(--ui-text-primary)">04:18</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--ui-text-secondary)">
+                  <div style="display:flex;justify-content:space-between"><span>A 北跑道</span><b style="color:var(--ui-ch-ground)">100%</b></div>
+                  <div style="display:flex;justify-content:space-between"><span>B 停机坪</span><b style="color:var(--ui-state-select)">58%</b></div>
+                  <div style="display:flex;justify-content:space-between"><span>C 指挥塔</span><b style="color:var(--ui-state-danger)">敌控</b></div>
+                </div>
+                <div class="ui-mono" style="font-size:10.5px;color:var(--ui-text-secondary);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px">编制 12/50</div>
+              </div>
+            </div>
+          </div>
+          <div class="ui-settings-shell" style="margin-top:12px;height:auto;border-radius:var(--ui-r-control);border:1px solid var(--ui-line-subtle);background:rgba(10,13,20,0.72);padding:10px 14px;flex-direction:row;align-items:center;justify-content:space-between;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              <span class="ui-badge" data-tone="select">.ui-settings-shell</span>
+              <span style="font-size:12px;color:var(--ui-text-secondary)">主入口 <code>/settings</code> 与 <code>/play</code> 暂停菜单共享 <code>系统设置面板.mjs</code>：4 模块 16 项偏好（含 <code>hudGlassMode</code>） + 贴右渐隐预览刃 + DualSense 五态诊断 + 三级 LIFO <code>ESC</code></span>
+            </div>
+            <span class="ui-settings-context-tag ui-mono">单源 1:1 挂载</span>
+          </div>
+        </div>
       </div>
     </section>
-  </main>
 
-  <!-- 默认隐藏的「演训与调试抽屉」 -->
-  <div class="ui-drawer-backdrop" id="drawer-backdrop" hidden></div>
-  <aside class="ui-drawer" id="debug-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
-    <div class="ui-pod-head">
-      <div>
-        <span class="ui-eyebrow">Training &amp; Debug Drawer</span>
-        <h2 id="drawer-title" style="margin:2px 0 0;font-size:15px;">演训与调试抽屉</h2>
+    <!-- 09 V2.3 物理弹力流体动效实验室（M2 Kinetic Spring） -->
+    <section id="sec-motion-lab" class="ui-pod spec-section" aria-labelledby="title-motion-lab">
+      <div class="spec-section-head">
+        <div>
+          <span class="ui-eyebrow">Section 09 / V2.3 M2 Kinetic Spring Motion System · motionLevel</span>
+          <h2 id="title-motion-lab">09 V2.3 物理弹力流体动效规范与活体实验室（Kinetic Spring）</h2>
+        </div>
+        <p class="spec-section-desc">
+          全局唯一动效基因锁定为<strong>方案 2 · M2 物理弹力流体（Kinetic Spring）</strong>：受控物理微过冲入场（<code>--ui-ease-enter</code> / <code>--ui-ease-flip</code> / <code>--ui-ease-mech</code>）叠加 65% 快撤离场（<code>--ui-dur-exit: 185ms</code>），全链路仅驱动 GPU 合成属性（<code>translate3d / opacity</code>，严禁容器 <code>transform: scale()</code>）；支持用户偏好键 <code>motionLevel</code>（<code>spring</code> 物理弹力 / <code>esports</code> 电竞极速 / <code>reduced</code> 极简无障碍）与 9km 实战高频 HUD <code>data-motion-tier="productive"</code> 零阻滞护栏。
+        </p>
       </div>
-      <button type="button" class="ui-btn ui-btn--sm" id="drawer-close" aria-label="关闭调试抽屉">关闭 Esc</button>
-    </div>
-    <div class="ui-drawer-body">
-      <div class="ui-drawer-section">
-        <h3>渲染基线与 680p 复古微缩对照</h3>
-        <div class="ui-field-row">
-          <span>3D 内部画质</span>
-          <div class="ui-select" id="drawer-quality" data-value="native" style="max-width:196px">
-            <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="3D 内部画质">
-              <span class="ui-select-val"><span class="ui-select-txt">原生高清对照</span></span>
-              <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-            </button>
-            <div class="ui-select-menu" role="listbox" hidden>
-              <button type="button" class="ui-select-option" role="option" data-val="native" aria-selected="true"><span class="ui-select-option-title">原生高清对照</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="680p-16x9" aria-selected="false"><span class="ui-select-option-title">680p 16:9 (1208×680)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="680p-21x9" aria-selected="false"><span class="ui-select-option-title">680p 21:9 (1588×680)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-            </div>
+
+      <div class="v23-motion-toolbar">
+        <div class="sandbox-ctrl-group">
+          <span>全局动效档位（<code>motionLevel</code>）：</span>
+          <div class="ui-size-seg" id="v23-motion-seg" role="group" aria-label="全局动效档位切换">
+            <button type="button" class="ui-size-seg-btn active" data-motion="spring" aria-pressed="true">物理弹力</button>
+            <button type="button" class="ui-size-seg-btn" data-motion="esports" aria-pressed="false">电竞极速</button>
+            <button type="button" class="ui-size-seg-btn" data-motion="reduced" aria-pressed="false">极简无障碍</button>
           </div>
         </div>
-        <div class="ui-field-row">
-          <span>阴影模式</span>
-          <div class="ui-select" id="drawer-shadow" data-value="realtime" style="max-width:196px">
-            <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="阴影模式">
-              <span class="ui-select-val"><span class="ui-select-txt">实时 · 自动分级</span></span>
-              <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-            </button>
-            <div class="ui-select-menu" role="listbox" hidden>
-              <button type="button" class="ui-select-option" role="option" data-val="realtime" aria-selected="true"><span class="ui-select-option-title">实时 · 自动分级</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="simple" aria-selected="false"><span class="ui-select-option-title">简化 · 性能优先</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-            </div>
+        <div class="sandbox-ctrl-group">
+          <span>实验室慢放倍率：</span>
+          <div class="ui-seg" id="v23-slowmo-seg" role="group" aria-label="动效慢放倍率">
+            <button type="button" class="active" data-slow="1">1.0× 实战原速</button>
+            <button type="button" data-slow="2.85">0.35× 慢放鉴赏</button>
           </div>
         </div>
-        <p class="spec-section-desc">外围 HUD、贴地双环、剪影 SVG 与线框幽灵层始终脱离此档位保持原生 DPR 矢量锐利。</p>
+        <span class="ui-badge" id="v23-motion-status-badge" data-tone="select">M2 Kinetic Spring · 1.0×</span>
       </div>
-      <div class="ui-drawer-section">
-        <h3>负载与采样（实机演训预留槽）</h3>
-        <div class="ui-field-row">
-          <span>场内单位数量</span>
-          <div class="ui-select" id="drawer-count" data-value="30" style="max-width:196px">
-            <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="场内单位数量">
-              <span class="ui-select-val"><span class="ui-select-txt">30 单位</span></span>
-              <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-            </button>
-            <div class="ui-select-menu" role="listbox" hidden>
-              <button type="button" class="ui-select-option" role="option" data-val="10" aria-selected="false"><span class="ui-select-option-title">10 单位</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="30" aria-selected="true"><span class="ui-select-option-title">30 单位</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="100" aria-selected="false"><span class="ui-select-option-title">100 单位</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-              <button type="button" class="ui-select-option" role="option" data-val="200" aria-selected="false"><span class="ui-select-option-title">200 单位</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+
+      <div class="v23-motion-stage" id="v23-motion-stage" data-ui-motion="spring">
+        <!-- 9.1 贝塞尔曲线可视化与时长令牌表 -->
+        <article class="v23-lab-card">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">09.1 EASING CURVES &amp; DURATION SCALE</span>
+              <h3>非对称弹力曲线与 6 档时长标尺</h3>
+            </div>
+            <span class="ui-badge" data-tone="ground">零 scale()</span>
+          </div>
+          <div class="v23-curve-wrap">
+            <svg class="v23-curve-svg" viewBox="0 0 260 132" aria-label="Kinetic Spring 入场过冲与离场快撤曲线图">
+              <line x1="26" y1="30" x2="242" y2="30" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 3" />
+              <line x1="26" y1="110" x2="242" y2="110" stroke="rgba(255,255,255,0.22)" />
+              <line x1="26" y1="14" x2="26" y2="110" stroke="rgba(255,255,255,0.22)" />
+              <text x="4" y="33" fill="#838896" font-size="9" font-family="monospace">1.0</text>
+              <text x="4" y="16" fill="#f0d372" font-size="9" font-family="monospace">1.1</text>
+              <text x="4" y="113" fill="#838896" font-size="9" font-family="monospace">0.0</text>
+              <!-- Enter spring curve (overshoot above y=30) -->
+              <path d="M 26 110 C 73 8, 104 30, 242 30" fill="none" stroke="#f0d372" stroke-width="2.6" stroke-linecap="round" />
+              <!-- FLIP spring curve -->
+              <path d="M 26 110 C 95 4, 121 30, 242 30" fill="none" stroke="#38e5c0" stroke-width="1.8" stroke-dasharray="5 3" stroke-linecap="round" />
+              <!-- Exit crisp curve -->
+              <path d="M 26 110 C 116 110, 181 30, 242 30" fill="none" stroke="#ff5266" stroke-width="1.8" stroke-linecap="round" />
+              <text x="148" y="18" fill="#f0d372" font-size="9" font-family="monospace">Enter (0.22,1.28,0.36,1)</text>
+              <text x="150" y="54" fill="#38e5c0" font-size="9" font-family="monospace">FLIP (0.32,1.32,0.44,1)</text>
+              <text x="152" y="96" fill="#ff5266" font-size="9" font-family="monospace">Exit (0.42,0,0.72,1)</text>
+            </svg>
+            <div class="v23-token-list ui-mono" id="v23-token-list">
+              <div><span>--ui-dur-instant</span><b>90ms</b></div>
+              <div><span>--ui-dur-micro</span><b>150ms</b></div>
+              <div><span>--ui-dur-standard</span><b>290ms</b></div>
+              <div><span>--ui-dur-panel</span><b>420ms</b></div>
+              <div><span>--ui-dur-exit</span><b>185ms</b></div>
+              <div><span>--ui-dur-cinematic</span><b>580ms</b></div>
             </div>
           </div>
-        </div>
-        <label class="ui-field-row">
-          <span>总音量</span>
-          <input type="range" class="ui-range" id="drawer-vol" min="0" max="100" value="35">
-        </label>
-        <div class="hud-row" style="margin-top:10px;">
-          <button type="button" class="ui-btn ui-btn--sm" id="drawer-sync-pixel">切换沙盒 680p 模拟</button>
-          <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="drawer-copy-sha">复制源码摘要</button>
-        </div>
+        </article>
+
+        <!-- 9.2 FLIP 弹力滑块 + 双轨滚轮 CTA + 数值与字符解码 -->
+        <article class="v23-lab-card">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">09.2 FLIP · SLOT ROLL · SCRAMBLE · DELTA</span>
+              <h3>共享 FLIP 滑块、双轨滚轮与数据跳动</h3>
+            </div>
+            <span class="ui-badge" data-tone="select">Expressive</span>
+          </div>
+
+          <div class="v23-demo-stack">
+            <div class="ui-flip-strip" id="v23-flip-strip" role="tablist" aria-label="FLIP 弹力切换演示">
+              <span class="ui-flip-ink" aria-hidden="true"></span>
+              <button type="button" class="is-active" role="tab" aria-selected="true" data-mode="clearance" data-readout="SECTOR CLEARANCE // A-B-C" data-power="129">三区肃清</button>
+              <button type="button" role="tab" aria-selected="false" data-mode="sandbox" data-readout="FREE TACTICAL SANDBOX" data-power="256">自由演训</button>
+              <button type="button" role="tab" aria-selected="false" data-mode="airstrike" data-readout="A-10C CAS STRIKE WING" data-power="390">近距空袭</button>
+            </div>
+
+            <div class="v23-readout-row">
+              <div>
+                <span class="ui-eyebrow">scrambleText 战术解码</span>
+                <strong class="ui-mono v23-scramble-val" id="v23-scramble-out">SECTOR CLEARANCE // A-B-C</strong>
+              </div>
+              <div style="text-align:right">
+                <span class="ui-eyebrow">animateNumberDelta 战力读数</span>
+                <strong class="ui-mono v23-delta-val" id="v23-delta-out">129 PTS</strong>
+              </div>
+            </div>
+
+            <div class="v23-cta-row">
+              <button type="button" class="ui-btn ui-btn--primary" id="v23-slot-roll-btn">
+                <span class="ui-slot-roll">
+                  <span class="ui-slot-roll-track">
+                    <span>悬停体验双轨滚动主 CTA</span>
+                    <span class="ui-slot-roll-clone" aria-hidden="true">悬停体验双轨滚动主 CTA</span>
+                  </span>
+                </span>
+                <kbd class="ui-kbd">ENTER</kbd>
+              </button>
+              <button type="button" class="ui-btn ui-btn--sm" id="v23-toast-trigger">弹出弹力 Toast</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 9.3 四角锁框 + 鼠标跟随高光 + 弹力抬升卡 -->
+        <article class="v23-lab-card">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">09.3 RETICLE BRACKETS · SPOTLIGHT · LIFT CARD</span>
+              <h3>四角弹簧锁框、鼠标光晕与纯位移抬升</h3>
+            </div>
+            <span class="ui-badge" data-tone="plane">GPU Only</span>
+          </div>
+
+          <div class="v23-card-pair" id="v23-card-pair">
+            <button type="button" class="v23-unit-tile ui-motion-card ui-spotlight" style="--hc-col: var(--ui-ch-ground);" data-unit="M1A2 SEPv3">
+              <span class="ui-reticle-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="ui-eyebrow" style="color:var(--ui-ch-ground)">GROUND // MBT</span>
+              <strong>M1A2 SEPv3 艾布拉姆斯</strong>
+              <small>悬停触发 -4px 弹力抬升、四角咬合与径向光晕，按下垂直下沉 +2px（零 scale）</small>
+            </button>
+            <button type="button" class="v23-unit-tile ui-motion-card ui-spotlight" style="--hc-col: var(--ui-ch-plane);" data-unit="A-10C">
+              <span class="ui-reticle-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="ui-eyebrow" style="color:var(--ui-ch-plane)">FIXED-WING // CAS</span>
+              <strong>A-10C 雷电 II 攻击机</strong>
+              <small>点击触发 Toast 与数值跳动反馈，支持 0.35× 慢放逐帧检视弹簧过冲</small>
+            </button>
+          </div>
+        </article>
+
+        <!-- 9.4 可中断弹力抽屉与模态弹窗实操箱 -->
+        <article class="v23-lab-card">
+          <div class="ui-pod-head">
+            <div>
+              <span class="ui-eyebrow">09.4 INTERRUPTIBLE DRAWER &amp; MODAL</span>
+              <h3>非对称入场弹力 / 离场快撤（可随时打断）</h3>
+            </div>
+            <span class="ui-badge" data-tone="warn">420ms / 185ms</span>
+          </div>
+
+          <div class="v23-overlay-controls">
+            <button type="button" class="ui-btn ui-btn--sm" id="v23-toggle-drawer">展开/收起右侧弹力抽屉</button>
+            <button type="button" class="ui-btn ui-btn--sm" id="v23-toggle-modal">展开/收起居中弹力弹窗</button>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="v23-open-overlay-modal">测试全屏弹窗退场 (toggleOverlayMotion)</button>
+          </div>
+
+          <div class="v23-overlay-arena">
+            <div class="v23-arena-hint ui-mono">连点上方按钮验证半途反向打断零跳变 · .ui-motion-drawer / .ui-motion-modal / .is-flip-enhanced</div>
+            <div class="v23-demo-drawer ui-motion-drawer" id="v23-demo-drawer">
+              <span class="ui-eyebrow">UI-MOTION-DRAWER</span>
+              <strong>战术侧滑抽屉</strong>
+              <small>入场 420ms --ui-ease-mech；离场 185ms --ui-ease-exit。</small>
+            </div>
+            <div class="v23-demo-modal ui-motion-modal" id="v23-demo-modal">
+              <span class="ui-eyebrow">UI-MOTION-MODAL</span>
+              <strong>战术确认弹窗</strong>
+              <small>底部 +28px 弹簧顶入，无 clip-path 裁切过冲。</small>
+            </div>
+          </div>
+        </article>
       </div>
-      <div class="ui-drawer-section">
-        <h3>规范同源信息</h3>
-        <p class="spec-section-desc" id="drawer-status-detail">正在核对共享源码指纹…</p>
-      </div>
-    </div>
-  </aside>
+      <div class="ui-toast-stack" id="v23-motion-toast-stack" aria-live="polite"></div>
+    </section>
+  </main>
 
   <!-- V2.2 模态二次确认弹窗演示 -->
   <div class="ui-modal-backdrop" id="v22-modal-backdrop" hidden>

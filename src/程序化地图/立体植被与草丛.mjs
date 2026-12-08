@@ -585,6 +585,11 @@ export class ProceduralGrassField {
     this._ownsGrassFieldTex = !grassFieldTex;
     this.grassFieldTex = grassFieldTex || createPrebakedGrassFieldTexture(256);
 
+    this._craterZones = Array.from({ length: 32 }, () => new THREE.Vector4(0, 0, 0, 0));
+    this._lastCraterZoneVersion = -1;
+    this._lastCraterFocusX = NaN;
+    this._lastCraterFocusZ = NaN;
+
     this.uniforms = {
       uCameraCenter: sharedUniforms.uCameraCenter,
       uCameraSpan: sharedUniforms.uCameraSpan,
@@ -598,6 +603,8 @@ export class ProceduralGrassField {
       uGrassFieldTex: {value: this.grassFieldTex},
       uBladeWindowSize: {value: LOD_TRANSITION_CONFIG.grass.fixedWindowSize},
       uLinearOutput: {value: this.linearOutput ? 1.0 : 0.0},
+      uCraterZoneCount: {value: 0},
+      uCraterZones: {value: this._craterZones},
     };
 
     this._buildClusteredBladeMesh();
@@ -689,6 +696,8 @@ export class ProceduralGrassField {
         uniform sampler2D uMacroTint;
         uniform sampler2D uGrassFieldTex;
         uniform float uBladeWindowSize;
+        uniform int uCraterZoneCount;
+        uniform vec4 uCraterZones[32];
 
         varying float vHeightFrac;
         varying vec3 vBaseLin;
@@ -746,6 +755,22 @@ export class ProceduralGrassField {
           float distFade = 1.0 - smoothstep(safeMaxR * 0.66, safeMaxR, dist);
           float spanFade = 1.0 - smoothstep(${LOD_TRANSITION_CONFIG.grass.fadeSpan[0].toFixed(1)}, ${LOD_TRANSITION_CONFIG.grass.fadeSpan[1].toFixed(1)}, uCameraSpan);
           float activeScale = smoothstep(0.28, 0.56, grassWeight) * distFade * spanFade;
+
+          // SCAV-69 炸坑清草：命中近景主弹坑内圈直接剔除绿草，焦缘平滑压低，杜绝焦黑弹坑内长嫩草
+          if (uCraterZoneCount > 0 && activeScale >= 0.04) {
+            float craterKeep = 1.0;
+            for (int ci = 0; ci < 32; ci += 1) {
+              if (ci >= uCraterZoneCount) break;
+              vec4 cz = uCraterZones[ci];
+              vec2 dCr = wxz - cz.xy;
+              float dCr2 = dot(dCr, dCr);
+              if (dCr2 < cz.w) {
+                craterKeep = min(craterKeep, smoothstep(cz.z, cz.w, dCr2));
+                if (craterKeep < 0.04) break;
+              }
+            }
+            activeScale *= craterKeep;
+          }
 
           if (activeScale < 0.04) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -850,6 +875,32 @@ export class ProceduralGrassField {
    */
   setGrassMaskTexture(tex) {
     this.uniforms.uGrassMask.value = tex;
+  }
+
+  /**
+   * 零堆分配同步近景弹坑清草半径区（仅在弹坑变更或镜头移动超过 2.5m 时刷新）。
+   */
+  syncCraterZonesFromSystem(craterSystem, center) {
+    if (!craterSystem || typeof craterSystem.fillNearestGrassCraterZones !== 'function') {
+      if (this.uniforms.uCraterZoneCount.value !== 0) {
+        this.uniforms.uCraterZoneCount.value = 0;
+      }
+      return 0;
+    }
+    const ver = craterSystem.getCraterZoneVersion?.() ?? 0;
+    const fx = Number(center?.x) || 0;
+    const fz = Number(center?.z) || 0;
+    const moved = !Number.isFinite(this._lastCraterFocusX)
+      || (Math.abs(fx - this._lastCraterFocusX) > 2.5 || Math.abs(fz - this._lastCraterFocusZ) > 2.5);
+    if (ver === this._lastCraterZoneVersion && !moved) {
+      return this.uniforms.uCraterZoneCount.value;
+    }
+    this._lastCraterZoneVersion = ver;
+    this._lastCraterFocusX = fx;
+    this._lastCraterFocusZ = fz;
+    const count = craterSystem.fillNearestGrassCraterZones(this._craterZones, 32, fx, fz, 140);
+    this.uniforms.uCraterZoneCount.value = count;
+    return count;
   }
 
   /**

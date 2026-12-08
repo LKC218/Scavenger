@@ -22,7 +22,10 @@ import {
 } from './尸群契约.mjs';
 
 export const HORDE_AUDIO_VERSION = 'horde-audio-v1';
+export const HORDE_SOUNDSCAPE_MODE = 'humanoid-layered-v2';
 export const MAX_CLUSTER_AMBIENCE_VOICES = 4;
+export const MAX_VISIBLE_BED_VOICES = 1;
+export const MAX_FOG_AMBIENCE_VOICES = 2;
 export const MAX_HORDE_EVENT_VOICES = 4;
 export const HORDE_AUDIBLE_MAX_M = 760;
 export const HORDE_FOG_AUDIBLE_MAX_M = 520;
@@ -30,6 +33,8 @@ export const HORDE_FOG_EVENT_MAX_M = 420;
 export const HORDE_FOG_PAN_MAX = 0.39;
 export const HORDE_FOG_ANGLE_JITTER_DEG = 22;
 export const HORDE_STATIC_PAN_LANES = Object.freeze([-0.68, -0.34, 0, 0.34, 0.68]);
+export const HORDE_DRY_ROUTE_MAX_DIST_M = 520;
+export const HORDE_AMBIENT_ACCENT_MAX_DIST_M = 260;
 
 const ALIVE_FLAG = HORDE_ENTITY_FLAGS.ALIVE;
 const IN_COVER_FLAG = HORDE_ENTITY_FLAGS.IN_COVER;
@@ -88,14 +93,13 @@ const STATE_CHASE = HORDE_STATES.CHASE;
 const STATE_INVESTIGATE = HORDE_STATES.INVESTIGATE_SOUND;
 const STATE_SEARCH = HORDE_STATES.SEARCH;
 
-const HEAVY_ROLE_START_IDX = 7; // Fatty1/2, Smoker1, Spitter1/2, CorpseThrowers1, ArmouredZombie1
 const DEG_TO_RAD = Math.PI / 180;
 const FOG_COARSE_SECTORS = 6; // 60° 粗扇区量化
 
 const EVENT_COOLDOWN_SEC = Object.freeze({
-  attack: 0.18,
-  melee: 0.11,
-  death: 0.14,
+  attack: 0.32,
+  melee: 0.16,
+  death: 0.20,
 });
 
 function clamp(v, lo, hi) {
@@ -262,10 +266,9 @@ export function createHordeAcousticPlanScratch(maxClusters = MAX_CLUSTERS) {
     clusterRoam: new Uint16Array(cap),
     clusterChase: new Uint16Array(cap),
     clusterAttack: new Uint16Array(cap),
-    clusterHeavy: new Uint16Array(cap),
     clusterIdMap: new Int32Array(cap),
-    candScores: new Float32Array(cap),
-    candIndices: new Int32Array(cap),
+    fogCandScores: new Float32Array(cap),
+    fogCandIndices: new Int32Array(cap),
     fogHintTmp: {
       audible: false,
       bucket: 'far',
@@ -282,11 +285,13 @@ export function createHordeAcousticPlanScratch(maxClusters = MAX_CLUSTERS) {
       trackKey: 'swarm_loop',
       behaviorKind: 'roam',
       bucket: 'mid',
+      dryRoute: false,
       pan: 0,
       panLane: 2,
       gain: 0,
       playbackRate: 1.0,
-      lpfHz: 6000,
+      hpfHz: 150,
+      lpfHz: 1850,
       fogObfuscated: false,
       sizeTier: 'low',
       coarseSector: -1,
@@ -296,16 +301,24 @@ export function createHordeAcousticPlanScratch(maxClusters = MAX_CLUSTERS) {
     visibleVoiceCount: 0,
     fogObfuscatedVoiceCount: 0,
     totalAliveConsidered: 0,
+    totalVisibleAlive: 0,
+    visibleActiveRatio: 0,
+    visibleRestingOnly: false,
+    nearestVisibleDist3D: Infinity,
+    accentPan: 0,
+    accentPanLane: 2,
+    accentBehaviorKind: 'roam',
+    accentGain: 0,
   };
 }
 
 function computeVisibleDistGain(distM) {
-  if (distM <= 110) return 1.0;
+  if (distM <= 90) return 1.0;
   if (distM >= HORDE_AUDIBLE_MAX_M) return 0.0;
-  const t = clamp01((distM - 110) / (HORDE_AUDIBLE_MAX_M - 110));
-  const inv = 110 / Math.max(110, distM);
-  const tail = 1 - smoothstep01((t - 0.68) / 0.32);
-  return clamp01(Math.pow(inv, 0.72) * tail);
+  const t = clamp01((distM - 90) / (HORDE_AUDIBLE_MAX_M - 90));
+  const inv = 90 / Math.max(90, distM);
+  const tail = 1 - smoothstep01((t - 0.65) / 0.35);
+  return clamp01(Math.pow(inv, 0.78) * tail);
 }
 
 function selectBucketByDist(distM) {
@@ -314,41 +327,40 @@ function selectBucketByDist(distM) {
   return 'far';
 }
 
-function selectTrackAndRate(behaviorKind, aliveCount, fogObfuscated) {
+function selectBedParams(behaviorKind, dist3D, fogObfuscated) {
   if (fogObfuscated) {
-    return { trackKey: 'swarm_loop', rate: 0.90, lpfHz: 950 };
+    return { trackKey: 'swarm_loop', rate: 0.90, hpfHz: 120, lpfHz: 880 };
   }
+  const distNorm = clamp01((dist3D - 90) / Math.max(1, HORDE_AUDIBLE_MAX_M - 90));
   if (behaviorKind === 'attack') {
     return {
-      trackKey: aliveCount >= 16 ? 'swarm_loop' : 'runner_chase',
-      rate: 1.07,
-      lpfHz: 7200,
+      trackKey: 'swarm_loop',
+      rate: 1.03,
+      hpfHz: 150,
+      lpfHz: Math.round(2650 - distNorm * 1150),
     };
   }
   if (behaviorKind === 'chase') {
     return {
-      trackKey: 'runner_chase',
-      rate: 1.03,
-      lpfHz: 6400,
-    };
-  }
-  if (behaviorKind === 'heavy') {
-    return {
-      trackKey: 'crusher_loop',
-      rate: 0.95,
-      lpfHz: 4200,
+      trackKey: 'swarm_loop',
+      rate: 1.00,
+      hpfHz: 150,
+      lpfHz: Math.round(2250 - distNorm * 950),
     };
   }
   return {
-    trackKey: aliveCount >= 18 ? 'swarm_loop' : 'walker_move',
-    rate: 0.96,
-    lpfHz: 5200,
+    trackKey: 'swarm_loop',
+    rate: 0.95,
+    hpfHz: 155,
+    lpfHz: Math.round(1850 - distNorm * 700),
   };
 }
 
 /**
- * 纯规则：将全图 64 个团簇聚合调度至最多 4 路持续空间群声槽（零堆分配）。
- * 严禁逐只建声源；严格遵守迷雾信息边界与 1/√n 并发守恒。
+ * 纯规则：三层克制声景调度（零堆分配）：
+ * - 所有视野内可见团簇统一收敛为至多 1 路平稳群落底床（加权听觉质心 + 总可见人数 log2 增益 + 干声直通），
+ *   彻底根除近距离 4 路循环互相撞车、排名切台与 3.6s 滚雷混响发糊；
+ * - 迷雾不可见团簇最多保留 MAX_FOG_AMBIENCE_VOICES(2) 路 far 低通脱敏闷响，严守迷雾信息边界与 1.18x 滞回。
  */
 export function planHordeAcousticVoices({
   clusters,
@@ -363,14 +375,25 @@ export function planHordeAcousticVoices({
 } = {}, scratch = null) {
   const work = scratch || createHordeAcousticPlanScratch();
   for (let v = 0; v < MAX_CLUSTER_AMBIENCE_VOICES; v++) {
-    work.voices[v].active = false;
-    work.voices[v].clusterId = -1;
-    work.voices[v].gain = 0;
+    const slot = work.voices[v];
+    slot.active = false;
+    slot.clusterId = -1;
+    slot.gain = 0;
+    slot.dryRoute = false;
+    slot.fogObfuscated = false;
   }
   work.activeCount = 0;
   work.visibleVoiceCount = 0;
   work.fogObfuscatedVoiceCount = 0;
   work.totalAliveConsidered = 0;
+  work.totalVisibleAlive = 0;
+  work.visibleActiveRatio = 0;
+  work.visibleRestingOnly = false;
+  work.nearestVisibleDist3D = Infinity;
+  work.accentPan = 0;
+  work.accentPanLane = 2;
+  work.accentBehaviorKind = 'roam';
+  work.accentGain = 0;
 
   const sGain = Number.isFinite(spanGain) ? clamp01(spanGain) : 1.0;
   if (!clusters || !(clusters.clusterCount > 0) || sGain <= 0.005) {
@@ -383,34 +406,30 @@ export function planHordeAcousticVoices({
   const cZ = clusters.centerZ;
   const cAlive = clusters.aliveCount;
   const cFlags = clusters.flags;
-  const cDomRole = clusters.dominantRoleIdx;
 
-  // 建立 clusterId -> 数组索引 O(cCount) 映射并清零行为计数
   const idMap = work.clusterIdMap;
   const cRoam = work.clusterRoam;
   const cChase = work.clusterChase;
   const cAttack = work.clusterAttack;
-  const cHeavy = work.clusterHeavy;
   for (let c = 0; c < cCount; c++) {
     idMap[c] = cId[c];
     cRoam[c] = 0;
     cChase[c] = 0;
     cAttack[c] = 0;
-    cHeavy[c] = 0;
   }
 
-  // 单遍统计每个团簇内各行为与重型成员数（零分配）
+  // 单遍统计每个团簇内各行为与静止待机计数（已移除巨型怪重型声判定，零分配）
+  let hasStateData = false;
   if (state && state.count > 0) {
+    hasStateData = true;
     const n = state.count | 0;
     const sFlags = state.flags;
     const sBeh = state.state;
     const sClip = state.clipCode;
-    const sRole = state.roleIdx;
     const sCid = state.clusterId;
     for (let i = 0; i < n; i++) {
       if ((sFlags[i] & ALIVE_FLAG) === 0) continue;
       const cid = sCid[i];
-      // 快速路径：多数情况下 clusterId 直接对应 c，否则线性查（cCount <= 64）
       let idx = (cid >= 0 && cid < cCount && idMap[cid] === cid) ? cid : -1;
       if (idx < 0) {
         for (let c = 0; c < cCount; c++) {
@@ -421,10 +440,9 @@ export function planHordeAcousticVoices({
         }
       }
       if (idx < 0) continue;
-      if (sRole[i] >= HEAVY_ROLE_START_IDX) cHeavy[idx]++;
       if (sClip[i] === CLIP_ATTACK) cAttack[idx]++;
       else if (sBeh[i] === STATE_CHASE || sBeh[i] === STATE_INVESTIGATE || sBeh[i] === STATE_SEARCH) cChase[idx]++;
-      else cRoam[idx]++;
+      else if (sClip[i] !== CLIP_IDLE) cRoam[idx]++;
     }
   }
 
@@ -449,9 +467,25 @@ export function planHordeAcousticVoices({
   const fogSpanX = Math.max(1, (b.maxX ?? 4575) - bMinX);
   const fogSpanZ = Math.max(1, (b.maxZ ?? 4850) - bMinZ);
 
-  let candLen = 0;
-  const candScores = work.candScores;
-  const candIndices = work.candIndices;
+  // 可见群落聚合累加器（收敛为 1 路统一底床）
+  let visWeightSum = 0;
+  let visWeightedX = 0;
+  let visWeightedZ = 0;
+  let visWeightedDistGain = 0;
+  let visTotalAlive = 0;
+  let visTotalAttack = 0;
+  let visTotalChase = 0;
+  let visTotalMovingRoam = 0;
+  let visHasAggro = false;
+  let nearestVisDist3D = Infinity;
+  let nearestVisDx = 0;
+  let nearestVisDz = 0;
+  let nearestVisBeh = 'roam';
+
+  // 迷雾内候选团簇（保留脱敏远距闷响，最多取 MAX_FOG_AMBIENCE_VOICES）
+  let fogCandLen = 0;
+  const fogCandScores = work.fogCandScores;
+  const fogCandIndices = work.fogCandIndices;
 
   for (let c = 0; c < cCount; c++) {
     const alive = cAlive[c];
@@ -472,124 +506,156 @@ export function planHordeAcousticVoices({
     const maxDist = visible ? HORDE_AUDIBLE_MAX_M : HORDE_FOG_AUDIBLE_MAX_M;
     if (dist2D > maxDist) continue;
 
-    let score = 0;
     if (visible) {
       const dist3D = Math.hypot(dx, ly * 0.45, dz);
       const distGain = computeVisibleDistGain(dist3D);
       if (distGain <= 0.01) continue;
-      const sizeFactor = clamp(0.32 + 0.16 * Math.log2(alive), 0.32, 1.15);
       const isAtk = cAttack[c] > 0;
       const isChs = cChase[c] > 0 || (cFlags[c] & AGGRO_FLAG) !== 0;
-      const isHvy = cHeavy[c] >= Math.max(2, alive * 0.35) || (cDomRole && cDomRole[c] >= HEAVY_ROLE_START_IDX);
-      const behWeight = isAtk ? 1.28 : isChs ? 1.12 : isHvy ? 1.08 : 0.78;
-      score = distGain * sizeFactor * behWeight;
+      const behWeight = isAtk ? 1.22 : isChs ? 1.08 : 0.85;
+      const w = distGain * Math.sqrt(alive) * behWeight;
+
+      visWeightSum += w;
+      visWeightedX += cx * w;
+      visWeightedZ += cz * w;
+      visWeightedDistGain += distGain * w;
+      visTotalAlive += alive;
+      visTotalAttack += cAttack[c];
+      visTotalChase += cChase[c];
+      visTotalMovingRoam += cRoam[c];
+      if (isChs) visHasAggro = true;
+
+      if (dist3D < nearestVisDist3D) {
+        nearestVisDist3D = dist3D;
+        nearestVisDx = dx;
+        nearestVisDz = dz;
+        nearestVisBeh = isAtk ? 'attack' : isChs ? 'chase' : 'roam';
+      }
     } else {
       const hint = computeFogObfuscatedAudioHint(
         cId[c], cx, cz, listenerPos, cameraRight, timeSec, alive, work.fogHintTmp,
       );
       if (!hint.audible) continue;
-      score = hint.gain * 0.85;
+      let score = hint.gain * 0.85;
+      if (prevActiveIds && prevActiveIds.has(cId[c])) {
+        score *= 1.18;
+      }
+      fogCandScores[fogCandLen] = score;
+      fogCandIndices[fogCandLen] = c;
+      fogCandLen++;
     }
-
-    // 已在播槽位赋予 1.18× 滞回加权，防止边界频繁切换产生杂音
-    if (prevActiveIds && prevActiveIds.has(cId[c])) {
-      score *= 1.18;
-    }
-
-    candScores[candLen] = score;
-    candIndices[candLen] = c;
-    candLen++;
   }
 
-  // 无分配部分选择 Top 4
-  const pickCount = Math.min(MAX_CLUSTER_AMBIENCE_VOICES, candLen);
-  for (let k = 0; k < pickCount; k++) {
+  const hasVisibleBed = visTotalAlive > 0 && visWeightSum > 1e-6;
+  const fogPickLimit = Math.min(MAX_FOG_AMBIENCE_VOICES, MAX_CLUSTER_AMBIENCE_VOICES - (hasVisibleBed ? 1 : 0));
+  const fogPickCount = Math.min(fogPickLimit, fogCandLen);
+
+  // 无分配部分选择迷雾 Top K
+  for (let k = 0; k < fogPickCount; k++) {
     let bestPos = k;
-    let bestScore = candScores[k];
-    for (let j = k + 1; j < candLen; j++) {
-      if (candScores[j] > bestScore) {
-        bestScore = candScores[j];
+    let bestScore = fogCandScores[k];
+    for (let j = k + 1; j < fogCandLen; j++) {
+      if (fogCandScores[j] > bestScore) {
+        bestScore = fogCandScores[j];
         bestPos = j;
       }
     }
     if (bestPos !== k) {
-      const tmpS = candScores[k]; candScores[k] = candScores[bestPos]; candScores[bestPos] = tmpS;
-      const tmpI = candIndices[k]; candIndices[k] = candIndices[bestPos]; candIndices[bestPos] = tmpI;
+      const tmpS = fogCandScores[k]; fogCandScores[k] = fogCandScores[bestPos]; fogCandScores[bestPos] = tmpS;
+      const tmpI = fogCandIndices[k]; fogCandIndices[k] = fogCandIndices[bestPos]; fogCandIndices[bestPos] = tmpI;
     }
   }
 
-  // 1 / sqrt(n) 并发响度守恒，防多路团簇叠加削波
-  const polyphonyNorm = 1 / Math.sqrt(Math.max(1, pickCount));
-  let visibleVoices = 0;
-  let fogVoices = 0;
+  const totalPicked = (hasVisibleBed ? 1 : 0) + fogPickCount;
+  const polyphonyNorm = 1 / Math.sqrt(Math.max(1, totalPicked));
+  let writeIdx = 0;
 
-  for (let k = 0; k < pickCount; k++) {
-    const c = candIndices[k];
+  if (hasVisibleBed) {
+    const meanX = visWeightedX / visWeightSum;
+    const meanZ = visWeightedZ / visWeightSum;
+    const meanDistGain = visWeightedDistGain / visWeightSum;
+    const dx = meanX - lx;
+    const dz = meanZ - lz;
+    const bedDist3D = Math.hypot(dx, ly * 0.45, dz);
+    const effDist3D = Math.min(bedDist3D, nearestVisDist3D * 1.15);
+    const behaviorKind = visTotalAttack > 0 ? 'attack' : (visTotalChase > 0 || visHasAggro) ? 'chase' : 'roam';
+    const activeMembers = visTotalAttack + visTotalChase;
+    const activeRatio = hasStateData
+      ? clamp01(activeMembers / Math.max(1, visTotalAlive))
+      : (visHasAggro ? 0.5 : 0.0);
+    const restingOnly = hasStateData && activeMembers === 0 && visTotalMovingRoam === 0 && !visHasAggro;
+    // 静默聚堆期将底床压至 0.38× 死寂低喘，惊醒冲锋后随活跃比例平滑抬升至 1.0×
+    const restAtten = restingOnly
+      ? 0.38
+      : (hasStateData ? (0.58 + 0.42 * smoothstep01(activeRatio * 4.0)) : 1.0);
+    const sizeFactor = clamp(0.26 + 0.13 * Math.log2(visTotalAlive), 0.26, 0.92);
+    const behGain = behaviorKind === 'attack' ? 1.12 : behaviorKind === 'chase' ? 1.02 : 0.78;
+    const farNarrow = 1.0 - 0.42 * smoothstep01((effDist3D - 240) / 860);
+    const rawPan = ((dx * normRx + dz * normRz) / Math.max(120, effDist3D)) * 0.74 * farNarrow;
+    const pan = clamp(rawPan, -0.65, 0.65);
+    const params = selectBedParams(behaviorKind, effDist3D, false);
+    const dryRoute = effDist3D <= HORDE_DRY_ROUTE_MAX_DIST_M;
+
+    const outV = work.voices[writeIdx++];
+    outV.active = true;
+    outV.clusterId = -100; // 统一可见群落底床固定 ID，防止切台
+    outV.fogObfuscated = false;
+    outV.behaviorKind = behaviorKind;
+    outV.trackKey = params.trackKey;
+    outV.bucket = selectBucketByDist(effDist3D);
+    outV.dryRoute = dryRoute;
+    outV.pan = Number(pan.toFixed(4));
+    outV.panLane = selectPanLane(pan);
+    outV.gain = clamp(meanDistGain * sizeFactor * behGain * restAtten * polyphonyNorm * 0.28, 0, 0.26);
+    outV.playbackRate = restingOnly ? 0.91 : params.rate;
+    outV.hpfHz = params.hpfHz;
+    outV.lpfHz = restingOnly ? Math.min(params.lpfHz, 1280) : params.lpfHz;
+    outV.sizeTier = visTotalAlive >= 40 ? 'large' : visTotalAlive >= 15 ? 'medium' : 'low';
+    outV.coarseSector = -1;
+    outV.score = Number((meanDistGain * sizeFactor).toFixed(4));
+
+    // 为第 2 层“近景稀疏单发点缀”记录最近活跃可见团簇方位
+    const nearPan = clamp(((nearestVisDx * normRx + nearestVisDz * normRz) / Math.max(90, nearestVisDist3D)) * 0.76, -0.68, 0.68);
+    work.totalVisibleAlive = visTotalAlive;
+    work.visibleActiveRatio = Number(activeRatio.toFixed(4));
+    work.visibleRestingOnly = restingOnly;
+    work.nearestVisibleDist3D = nearestVisDist3D;
+    work.accentPan = Number(nearPan.toFixed(4));
+    work.accentPanLane = selectPanLane(nearPan);
+    work.accentBehaviorKind = nearestVisBeh;
+    work.accentGain = clamp(computeVisibleDistGain(nearestVisDist3D) * 0.14, 0, 0.14);
+    work.visibleVoiceCount = 1;
+  }
+
+  for (let k = 0; k < fogPickCount; k++) {
+    const c = fogCandIndices[k];
     const cid = cId[c];
     const alive = cAlive[c];
-    const cx = cX[c];
-    const cz = cZ[c];
-    const inCover = (cFlags[c] & IN_COVER_FLAG) !== 0;
-    const visible = !useFog || sampleHordeFogVisibleExact(
-      cx, cz, inCover, fogRGBA, fw, fh, bMinX, bMinZ, fogSpanX, fogSpanZ,
+    const hint = computeFogObfuscatedAudioHint(
+      cid, cX[c], cZ[c], listenerPos, cameraRight, timeSec, alive, work.fogHintTmp,
     );
-
-    const outV = work.voices[k];
+    const params = selectBedParams('roam', HORDE_FOG_AUDIBLE_MAX_M, true);
+    const outV = work.voices[writeIdx++];
     outV.active = true;
     outV.clusterId = cid;
-    outV.score = Number(candScores[k].toFixed(4));
-
-    if (visible) {
-      const dx = cx - lx;
-      const dz = cz - lz;
-      const dist3D = Math.hypot(dx, ly * 0.45, dz);
-      const distGain = computeVisibleDistGain(dist3D);
-      const sizeFactor = clamp(0.32 + 0.16 * Math.log2(alive), 0.32, 1.15);
-      const isAtk = cAttack[c] > 0;
-      const isChs = cChase[c] > 0 || (cFlags[c] & AGGRO_FLAG) !== 0;
-      const isHvy = cHeavy[c] >= Math.max(2, alive * 0.35) || (cDomRole && cDomRole[c] >= HEAVY_ROLE_START_IDX);
-      const behaviorKind = isAtk ? 'attack' : isChs ? 'chase' : isHvy ? 'heavy' : 'roam';
-      const behGain = isAtk ? 1.12 : isChs ? 1.0 : isHvy ? 0.96 : 0.72;
-      const farNarrow = 1.0 - 0.45 * smoothstep01((dist3D - 260) / 940);
-      const rawPan = ((dx * normRx + dz * normRz) / Math.max(140, dist3D)) * 0.80 * farNarrow;
-      const pan = clamp(rawPan, -0.72, 0.72);
-      const tr = selectTrackAndRate(behaviorKind, alive, false);
-
-      outV.fogObfuscated = false;
-      outV.behaviorKind = behaviorKind;
-      outV.trackKey = tr.trackKey;
-      outV.bucket = selectBucketByDist(dist3D);
-      outV.pan = Number(pan.toFixed(4));
-      outV.panLane = selectPanLane(pan);
-      outV.gain = clamp(distGain * sizeFactor * behGain * polyphonyNorm * 0.46, 0, 0.56);
-      outV.playbackRate = tr.rate;
-      outV.lpfHz = tr.lpfHz;
-      outV.sizeTier = alive >= 40 ? 'large' : alive >= 15 ? 'medium' : 'low';
-      outV.coarseSector = -1;
-      visibleVoices++;
-    } else {
-      const hint = computeFogObfuscatedAudioHint(
-        cid, cx, cz, listenerPos, cameraRight, timeSec, alive, work.fogHintTmp,
-      );
-      const tr = selectTrackAndRate('roam', alive, true);
-      outV.fogObfuscated = true;
-      outV.behaviorKind = 'fog_murmur';
-      outV.trackKey = tr.trackKey;
-      outV.bucket = 'far';
-      outV.pan = hint.pan;
-      outV.panLane = hint.panLane;
-      outV.gain = clamp(hint.gain * polyphonyNorm * 0.82, 0, 0.30);
-      outV.playbackRate = tr.rate;
-      outV.lpfHz = tr.lpfHz;
-      outV.sizeTier = hint.sizeTier;
-      outV.coarseSector = hint.coarseSector;
-      fogVoices++;
-    }
+    outV.fogObfuscated = true;
+    outV.behaviorKind = 'fog_murmur';
+    outV.trackKey = params.trackKey;
+    outV.bucket = 'far';
+    outV.dryRoute = false;
+    outV.pan = hint.pan;
+    outV.panLane = hint.panLane;
+    outV.gain = clamp(hint.gain * polyphonyNorm * 0.62, 0, 0.22);
+    outV.playbackRate = params.rate;
+    outV.hpfHz = params.hpfHz;
+    outV.lpfHz = params.lpfHz;
+    outV.sizeTier = hint.sizeTier;
+    outV.coarseSector = hint.coarseSector;
+    outV.score = Number(fogCandScores[k].toFixed(4));
+    work.fogObfuscatedVoiceCount++;
   }
 
-  work.activeCount = pickCount;
-  work.visibleVoiceCount = visibleVoices;
-  work.fogObfuscatedVoiceCount = fogVoices;
+  work.activeCount = writeIdx;
   return work;
 }
 
@@ -670,20 +736,22 @@ export function evaluateHordeTransientEvent(
     const rx = Number.isFinite(cameraRight?.x) ? cameraRight.x : 1;
     const rz = Number.isFinite(cameraRight?.z) ? cameraRight.z : 0;
     const rLen = Math.hypot(rx, rz) || 1;
-    const pan = clamp(((dx * rx + dz * rz) / (rLen * Math.max(140, dist3D))) * 0.80, -0.72, 0.72);
-    const baseGain = kind === 'melee' ? 0.44 : kind === 'death' ? 0.40 : 0.38;
-    const gain = clamp(baseGain * distGain * burstBoost * polyAtten, 0, 0.52);
+    const pan = clamp(((dx * rx + dz * rz) / (rLen * Math.max(120, dist3D))) * 0.76, -0.68, 0.68);
+    const baseGain = kind === 'melee' ? 0.34 : kind === 'death' ? 0.30 : 0.24;
+    const gain = clamp(baseGain * distGain * burstBoost * polyAtten, 0, 0.38);
     if (lastPlayedByKind) lastPlayedByKind[kind] = nowSec;
     return {
       allowed: true,
       trackKey,
       bucket: selectBucketByDist(dist3D),
+      dryRoute: dist3D <= HORDE_DRY_ROUTE_MAX_DIST_M,
+      lpfHz: kind === 'melee' ? 3200 : kind === 'death' ? 2800 : 2400,
       pan: Number(pan.toFixed(4)),
       panLane: selectPanLane(pan),
       gain,
-      rate: 0.94 + (((hashUint32(Math.floor(nowSec * 1000) ^ cnt) & 0xff) / 255) * 0.12),
+      rate: 0.92 + (((hashUint32(Math.floor(nowSec * 1000) ^ cnt) & 0xff) / 255) * 0.14),
       fogObfuscated: false,
-      maxDurSec: kind === 'melee' ? 1.1 : kind === 'death' ? 1.55 : 1.45,
+      maxDurSec: kind === 'melee' ? 0.95 : kind === 'death' ? 1.35 : 1.05,
     };
   }
 
@@ -703,28 +771,41 @@ export function evaluateHordeTransientEvent(
     allowed: true,
     trackKey: kind === 'melee' ? 'melee_hit' : 'attack_roar',
     bucket: 'far',
+    dryRoute: false,
+    lpfHz: 950,
     pan: hint.pan,
     panLane: hint.panLane,
-    gain: clamp(hint.gain * 0.55 * polyAtten, 0, 0.22),
+    gain: clamp(hint.gain * 0.48 * polyAtten, 0, 0.20),
     rate: 0.90,
     fogObfuscated: true,
-    maxDurSec: 1.15,
+    maxDurSec: 1.05,
   };
 }
 
 /**
- * 裁剪首尾静音并为循环样本做首尾等功率交叉淡化，彻底消除循环接缝咔哒声。
+ * 裁剪首尾静音、对局部突刺做轻柔软膝盖压制，并为循环样本做长窗等功率交叉淡化（默认 0.75s），
+ * 彻底消除短循环复读、硬切咔哒声与刺耳突刺。
  */
-function prepareHordeAudioBuffer(ctx, srcBuf, { loop = false, maxSec = 4.2, crossfadeSec = 0.045 } = {}) {
+function softClipSample(v, knee = 0.30) {
+  const av = Math.abs(v);
+  if (av <= knee) return v;
+  const excess = av - knee;
+  const compressed = knee + (1 - knee) * Math.tanh(excess / Math.max(0.05, 1 - knee));
+  return v < 0 ? -compressed : compressed;
+}
+
+function prepareHordeAudioBuffer(ctx, srcBuf, { loop = false, maxSec = 8.2, crossfadeSec = 0.75, downmixMono = true } = {}) {
   if (!ctx || !srcBuf || srcBuf.length <= 0) return srcBuf;
   const sr = srcBuf.sampleRate;
-  const chs = Math.min(2, srcBuf.numberOfChannels);
+  const srcChs = Math.max(1, Math.min(2, srcBuf.numberOfChannels));
+  const outChs = downmixMono ? 1 : srcChs;
   const len = srcBuf.length;
-  const threshold = 0.008;
+  const threshold = 0.006;
 
   let start = 0;
   let end = len - 1;
   const ch0 = srcBuf.getChannelData(0);
+  const ch1 = srcChs > 1 ? srcBuf.getChannelData(1) : null;
   while (start < len - 1 && Math.abs(ch0[start]) < threshold) start++;
   while (end > start + 1 && Math.abs(ch0[end]) < threshold) end--;
   // 留 5ms 前导防止切掉起音瞬态
@@ -732,14 +813,17 @@ function prepareHordeAudioBuffer(ctx, srcBuf, { loop = false, maxSec = 4.2, cros
   const maxFrames = Math.floor(sr * maxSec);
   const sliceLen = Math.max(Math.min(len - start, Math.floor(sr * 0.35)), Math.min(end - start + 1, maxFrames));
 
-  if (!loop || sliceLen < Math.floor(sr * 0.4)) {
-    const out = ctx.createBuffer(chs, sliceLen, sr);
-    const fadeEdge = Math.min(Math.floor(sr * 0.015), Math.floor(sliceLen * 0.15));
-    for (let c = 0; c < chs; c++) {
-      const s = srcBuf.getChannelData(c);
+  const readSample = (c, idx) => (outChs === 1 && ch1)
+    ? (ch0[idx] + ch1[idx]) * 0.5
+    : srcBuf.getChannelData(c)[idx];
+
+  if (!loop || sliceLen < Math.floor(sr * 0.5)) {
+    const out = ctx.createBuffer(outChs, sliceLen, sr);
+    const fadeEdge = Math.min(Math.floor(sr * 0.018), Math.floor(sliceLen * 0.15));
+    for (let c = 0; c < outChs; c++) {
       const d = out.getChannelData(c);
       for (let i = 0; i < sliceLen; i++) {
-        let v = s[start + i];
+        let v = softClipSample(readSample(c, start + i), 0.34);
         if (i < fadeEdge) v *= i / Math.max(1, fadeEdge);
         if (i >= sliceLen - fadeEdge) v *= (sliceLen - 1 - i) / Math.max(1, fadeEdge);
         d[i] = v;
@@ -748,29 +832,31 @@ function prepareHordeAudioBuffer(ctx, srcBuf, { loop = false, maxSec = 4.2, cros
     return out;
   }
 
-  // 循环样本：尾端 crossfadeSec 折返叠加到头部实现无缝循环
-  const xf = Math.min(Math.floor(sr * crossfadeSec), Math.floor(sliceLen * 0.12));
-  const loopLen = Math.max(Math.floor(sr * 0.25), sliceLen - xf);
-  const out = ctx.createBuffer(chs, loopLen, sr);
-  for (let c = 0; c < chs; c++) {
-    const s = srcBuf.getChannelData(c);
+  // 循环样本：尾端长窗 crossfadeSec（上限 18%）折返叠加到头部，实现无感平滑长循环
+  const xf = Math.min(Math.floor(sr * crossfadeSec), Math.floor(sliceLen * 0.18));
+  const loopLen = Math.max(Math.floor(sr * 0.35), sliceLen - xf);
+  const out = ctx.createBuffer(outChs, loopLen, sr);
+  for (let c = 0; c < outChs; c++) {
     const d = out.getChannelData(c);
     for (let i = 0; i < loopLen; i++) {
-      d[i] = s[start + i];
+      d[i] = softClipSample(readSample(c, start + i), 0.28);
     }
     for (let i = 0; i < xf; i++) {
       const a = i / Math.max(1, xf);
       const headW = Math.sin(a * Math.PI * 0.5);
       const tailW = Math.cos(a * Math.PI * 0.5);
-      d[i] = s[start + i] * headW + s[start + loopLen + i] * tailW;
+      const headV = softClipSample(readSample(c, start + i), 0.28);
+      const tailV = softClipSample(readSample(c, start + loopLen + i), 0.28);
+      d[i] = headV * headW + tailV * tailW;
     }
   }
   return out;
 }
 
 /**
- * 9km 尸群 3D 空间群声 WebAudio 执行器。
+ * 9km 尸群 3D 空间群声 WebAudio 执行器（三层克制声景：1 路统一可见底床 + 近景稀疏单发点缀 + 迷雾远距脱敏闷响）。
  * 严格寄生于 VehicleSpatialAudioController.battlefieldBus，零自建 AudioContext，零逐只建声源。
+ * 可见近/中景走 hordeDryInput 绕开 3.6s 滚雷混响，直接汇入统一压缩限幅母线。
  */
 export class HordeSpatialAudioEngine {
   constructor({ spatialAudio = null, manifestUrl = '/api/horde-audio-manifest', fetchImpl = null } = {}) {
@@ -804,15 +890,18 @@ export class HordeSpatialAudioEngine {
       cameraRight: { x: 1, y: 0, z: 0 },
     };
 
-    // 4 个持久化团簇声槽（按需惰性创建 AudioNode，关闭/销毁彻底断开）
+    // 4 个持久化声槽：Slot 0 专供统一可见底床（零切台），其余槽供迷雾远距模糊声按 ID 复用
     this._clusterVoices = Array.from({ length: MAX_CLUSTER_AMBIENCE_VOICES }, () => ({
       active: false,
       clusterId: -1,
       trackKey: '',
       bucket: '',
+      dryRoute: false,
       panLane: -1,
       source: null,
+      hpf: null,
       filter: null,
+      panner: null,
       gainNode: null,
       connectedDest: null,
       targetGain: 0,
@@ -822,10 +911,16 @@ export class HordeSpatialAudioEngine {
     this._activeEventNodes = new Set();
     this._eventsPlayed = 0;
     this._eventsThrottled = 0;
+    this._ambientAccentsPlayed = 0;
     this._fogEventsObfuscated = 0;
     this._lastError = null;
     this._stepCalls = 0;
     this._lastAttackPulseSec = -Infinity;
+    this._lastWakeRoarSec = -Infinity;
+    this._lastGibImpactSec = -Infinity;
+    this._gibImpactPlayed = 0;
+    this._prevVisibleActiveRatio = 0;
+    this._nextAmbientAccentSec = 1.6;
   }
 
   attachSpatialAudio(spatialAudio) {
@@ -891,9 +986,9 @@ export class HordeSpatialAudioEngine {
           if (this.manifestStatus === 'ready') {
             const frame = this._readFrame();
             if (frame.ready && frame.context) {
-              // 后台轻柔预热核心 4 轨，确保首波接敌与首击倒地不丢首音
+              // 后台预热核心 4 轨：统一底床 + 稀疏点缀 + 死亡 + 砸车命中
               this._ensureTrackBuffer('swarm_loop', frame.context);
-              this._ensureTrackBuffer('walker_move', frame.context);
+              this._ensureTrackBuffer('attack_roar', frame.context);
               this._ensureTrackBuffer('death_fall', frame.context);
               this._ensureTrackBuffer('melee_hit', frame.context);
             }
@@ -910,8 +1005,40 @@ export class HordeSpatialAudioEngine {
     return this._manifestPromise;
   }
 
+  _ensureGibImpactBuffer(ctx) {
+    if (this.disposed || !ctx || typeof ctx.createBuffer !== 'function') return null;
+    const cached = this.buffers.get('gib_impact');
+    if (cached) return cached;
+    const sr = Math.max(16000, Math.min(48000, Math.round(ctx.sampleRate || 44100)));
+    const len = Math.floor(sr * 0.16);
+    const buf = ctx.createBuffer(1, len, sr);
+    const ch = buf.getChannelData(0);
+    // 确定性合成：低频闷击冲量 (145Hz -> 46Hz) + 湿润脆裂滤波噪声（零外部音频依赖）
+    let lp = 0;
+    let seed = 0x51a7c3d1;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const white = ((seed >>> 8) / 16777216) * 2 - 1;
+      // 湿润中低频噪声（简易一阶低通）
+      lp += (white - lp) * 0.24;
+      const thumpEnv = Math.exp(-t * 34.0);
+      const freq = 46 + 102 * Math.exp(-t * 42.0);
+      const thump = Math.sin(2 * Math.PI * freq * t) * thumpEnv * 0.72;
+      // 两段极短脆裂颗粒感（首击 0ms + 次溅 38ms）
+      const crunch1 = Math.exp(-t * 48.0) * (white * 0.35 + lp * 0.65) * 0.75;
+      const dt2 = t - 0.038;
+      const crunch2 = dt2 > 0 ? Math.exp(-dt2 * 52.0) * (lp * 0.85) * 0.42 : 0;
+      const fadeOut = i > len - 640 ? (len - i) / 640 : 1.0;
+      ch[i] = clamp((thump + crunch1 + crunch2) * fadeOut, -0.92, 0.92);
+    }
+    this.buffers.set('gib_impact', buf);
+    return buf;
+  }
+
   _ensureTrackBuffer(trackKey, ctx) {
     if (this.disposed || !ctx || !trackKey) return null;
+    if (trackKey === 'gib_impact') return this._ensureGibImpactBuffer(ctx);
     const cached = this.buffers.get(trackKey);
     if (cached) return cached;
     if (this.manifestStatus !== 'ready') {
@@ -932,8 +1059,8 @@ export class HordeSpatialAudioEngine {
         if (this.disposed) return null;
         const prepared = prepareHordeAudioBuffer(ctx, rawBuf, {
           loop: Boolean(spec.loop),
-          maxSec: spec.loop ? 4.4 : 2.2,
-          crossfadeSec: 0.045,
+          maxSec: spec.loop ? 8.2 : 1.9,
+          crossfadeSec: 0.75,
         });
         this.buffers.set(trackKey, prepared);
         return prepared;
@@ -949,9 +1076,14 @@ export class HordeSpatialAudioEngine {
     return null;
   }
 
-  _resolveBusInput(bus, bucket, panLane) {
+  _resolveBusInput(bus, bucket, panLane, dryRoute = false, hasLocalPanner = false) {
+    if (dryRoute) {
+      const dry = bus?.hordeDryInput || bus?.gunDryInput;
+      if (dry) return dry;
+    }
     const b = bus?.[bucket] || bus?.mid || bus?.far;
     if (!b) return null;
+    if (hasLocalPanner && b.input) return b.input;
     const lane = clamp(panLane | 0, 0, (b.panInputs?.length || 1) - 1);
     return b.panInputs?.[lane] || b.input || null;
   }
@@ -959,21 +1091,21 @@ export class HordeSpatialAudioEngine {
   _releaseClusterVoice(v) {
     if (!v) return;
     if (v.source) {
-      try {
-        v.source.stop();
-      } catch {
-        // 已停止
-      }
-      try {
-        v.source.disconnect();
-      } catch {
-        // 忽略断开异常
-      }
+      try { v.source.stop(); } catch {}
+      try { v.source.disconnect(); } catch {}
       v.source = null;
+    }
+    if (v.hpf) {
+      try { v.hpf.disconnect(); } catch {}
+      v.hpf = null;
     }
     if (v.filter) {
       try { v.filter.disconnect(); } catch {}
       v.filter = null;
+    }
+    if (v.panner) {
+      try { v.panner.disconnect(); } catch {}
+      v.panner = null;
     }
     if (v.gainNode) {
       try { v.gainNode.disconnect(); } catch {}
@@ -984,6 +1116,7 @@ export class HordeSpatialAudioEngine {
     v.clusterId = -1;
     v.trackKey = '';
     v.bucket = '';
+    v.dryRoute = false;
     v.panLane = -1;
     v.targetGain = 0;
     v.fogObfuscated = false;
@@ -998,9 +1131,7 @@ export class HordeSpatialAudioEngine {
       if (v.gainNode && ctx) {
         try {
           v.gainNode.gain.setTargetAtTime(0, now, 0.06);
-        } catch {
-          // 忽略参数调度异常
-        }
+        } catch {}
       }
     }
   }
@@ -1012,6 +1143,8 @@ export class HordeSpatialAudioEngine {
     for (const ev of [...this._activeEventNodes]) {
       try { ev.source?.stop?.(); } catch {}
       try { ev.source?.disconnect?.(); } catch {}
+      try { ev.filter?.disconnect?.(); } catch {}
+      try { ev.panner?.disconnect?.(); } catch {}
       try { ev.gainNode?.disconnect?.(); } catch {}
       this._activeEventNodes.delete(ev);
     }
@@ -1030,7 +1163,7 @@ export class HordeSpatialAudioEngine {
       return;
     }
 
-    // 10Hz 调度节流（每 0.10s 更新一次团簇声槽，零主循环负担）
+    // 10Hz 调度节流（每 0.10s 更新一次声景参数，零主循环负担）
     const safeNow = Number.isFinite(nowSec) ? nowSec : 0;
     if (safeNow >= this._lastStepSec && safeNow - this._lastStepSec < 0.095) {
       return;
@@ -1068,8 +1201,8 @@ export class HordeSpatialAudioEngine {
     const ctx = frame.context;
     const bus = frame.bus;
     const clock = ctx.currentTime;
+    const canLocalPan = typeof ctx.createStereoPanner === 'function';
 
-    // 首次就绪时懒拉取清单
     if (this.manifestStatus === 'idle') {
       this._ensureManifest();
     }
@@ -1091,39 +1224,56 @@ export class HordeSpatialAudioEngine {
       const buf = this._ensureTrackBuffer(desired.trackKey, ctx);
       if (!buf) continue;
 
-      const dest = this._resolveBusInput(bus, desired.bucket, desired.panLane);
+      const useLocalPan = canLocalPan && !desired.fogObfuscated;
+      const dest = this._resolveBusInput(bus, desired.bucket, desired.panLane, desired.dryRoute, useLocalPan);
       if (!dest) continue;
 
-      // 若音轨变更或尚未起播，重建该槽的轻量 BufferSource（<= 4 槽）
-      if (!v.source || v.trackKey !== desired.trackKey) {
+      // 仅首次起播或音轨/声像模式切换时建链，日常运行全靠参数平滑调制，彻底消除切台噗声
+      if (!v.source || v.trackKey !== desired.trackKey || Boolean(v.panner) !== useLocalPan) {
         this._releaseClusterVoice(v);
         const src = ctx.createBufferSource();
         src.buffer = buf;
         src.loop = true;
         src.playbackRate.value = desired.playbackRate;
 
+        const hpf = ctx.createBiquadFilter();
+        hpf.type = 'highpass';
+        hpf.Q.value = 0.707;
+        hpf.frequency.value = desired.hpfHz || 150;
+
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
         filter.Q.value = 0.707;
         filter.frequency.value = desired.lpfHz;
 
+        const panner = useLocalPan ? ctx.createStereoPanner() : null;
+        if (panner) panner.pan.value = desired.pan;
+
         const gainNode = ctx.createGain();
         gainNode.gain.value = 0.0001;
 
-        src.connect(filter);
-        filter.connect(gainNode);
+        src.connect(hpf);
+        hpf.connect(filter);
+        if (panner) {
+          filter.connect(panner);
+          panner.connect(gainNode);
+        } else {
+          filter.connect(gainNode);
+        }
         gainNode.connect(dest);
 
-        // 按团簇 ID 错开循环起播偏移，防止多团簇相位相干叠加
-        const offset = ((hashUint32(desired.clusterId + slotIdx * 17) & 0xffff) / 65535) * Math.max(0.05, buf.duration - 0.05);
+        const offset = ((hashUint32((desired.clusterId | 0) + slotIdx * 17) & 0xffff) / 65535) * Math.max(0.05, buf.duration - 0.05);
         src.start(clock, offset);
 
         v.source = src;
+        v.hpf = hpf;
         v.filter = filter;
+        v.panner = panner;
         v.gainNode = gainNode;
         v.connectedDest = dest;
         v.trackKey = desired.trackKey;
         v.bucket = desired.bucket;
+        v.dryRoute = desired.dryRoute;
         v.panLane = desired.panLane;
         v.active = true;
       } else if (v.connectedDest !== dest) {
@@ -1132,37 +1282,92 @@ export class HordeSpatialAudioEngine {
           v.gainNode.connect(dest);
           v.connectedDest = dest;
           v.bucket = desired.bucket;
+          v.dryRoute = desired.dryRoute;
           v.panLane = desired.panLane;
-        } catch {
-          // 忽略瞬时重连异常
-        }
+        } catch {}
       }
 
       v.clusterId = desired.clusterId;
       v.targetGain = desired.gain;
       v.fogObfuscated = desired.fogObfuscated;
       try {
-        v.gainNode.gain.setTargetAtTime(desired.gain, clock, 0.11);
-        v.filter.frequency.setTargetAtTime(desired.lpfHz, clock, 0.12);
-        v.source.playbackRate.setTargetAtTime(desired.playbackRate, clock, 0.12);
-      } catch {
-        // 忽略参数平滑异常
-      }
+        v.gainNode.gain.setTargetAtTime(desired.gain, clock, 0.14);
+        if (v.hpf) v.hpf.frequency.setTargetAtTime(desired.hpfHz || 150, clock, 0.16);
+        v.filter.frequency.setTargetAtTime(desired.lpfHz, clock, 0.16);
+        v.source.playbackRate.setTargetAtTime(desired.playbackRate, clock, 0.16);
+        if (v.panner) v.panner.pan.setTargetAtTime(desired.pan, clock, 0.12);
+      } catch {}
 
-      // 若视野内团簇正处于近战攻击态，按冷却触发 1 次瞬态嘶吼点缀
-      if (!desired.fogObfuscated && desired.behaviorKind === 'attack' && safeNow - this._lastAttackPulseSec >= 0.85) {
+      // 若视野内团簇处于近战攻击态，按克制冷却（1.45s）触发 1 次干声短促嘶吼点缀
+      if (!desired.fogObfuscated && desired.behaviorKind === 'attack' && safeNow - this._lastAttackPulseSec >= 1.45) {
         this._lastAttackPulseSec = safeNow;
         this._spawnTransientFromPlan({
           kind: 'attack',
-          trackKey: desired.sizeTier === 'large' ? 'swarm_attack' : 'attack_roar',
+          trackKey: 'attack_roar',
           bucket: desired.bucket,
+          dryRoute: desired.dryRoute,
+          lpfHz: 2400,
+          pan: desired.pan,
           panLane: desired.panLane,
-          gain: clamp(desired.gain * 0.72, 0.04, 0.34),
-          rate: 0.96 + ((hashUint32(slotIdx + Math.floor(safeNow * 10)) & 0xff) / 255) * 0.10,
-          maxDurSec: 1.35,
+          gain: clamp(desired.gain * 0.78, 0.05, 0.20),
+          rate: 0.94 + ((hashUint32(slotIdx + Math.floor(safeNow * 10)) & 0xff) / 255) * 0.12,
+          maxDurSec: 0.95,
           fogObfuscated: false,
         }, ctx, bus);
       }
+    }
+
+    // 惊醒脉冲：当可见尸群从静默待机瞬间跃迁为大规模惊醒冲锋时，触发 1 声干净干声惊醒低吼
+    if (
+      plan.visibleVoiceCount > 0 &&
+      this._prevVisibleActiveRatio <= 0.04 &&
+      plan.visibleActiveRatio >= 0.12 &&
+      safeNow - this._lastWakeRoarSec >= 3.5
+    ) {
+      this._lastWakeRoarSec = safeNow;
+      this._spawnTransientFromPlan({
+        kind: 'wake_roar',
+        trackKey: 'attack_roar',
+        bucket: 'near',
+        dryRoute: true,
+        lpfHz: 2400,
+        pan: plan.accentPan,
+        panLane: plan.accentPanLane,
+        gain: clamp(plan.accentGain * 1.15, 0.08, 0.18),
+        rate: 0.92,
+        maxDurSec: 1.05,
+        fogObfuscated: false,
+      }, ctx, bus);
+    }
+    this._prevVisibleActiveRatio = plan.visibleActiveRatio;
+
+    // 第 2 层：近景稀疏偶发单发点缀（仅拉近且非纯静止待机时，每 2.4s ~ 4.4s 轻柔点缀 1 声短低吼）
+    if (
+      plan.visibleVoiceCount > 0 &&
+      !plan.visibleRestingOnly &&
+      plan.totalVisibleAlive >= 3 &&
+      plan.nearestVisibleDist3D <= HORDE_AMBIENT_ACCENT_MAX_DIST_M &&
+      frame.spanGain > 0.30 &&
+      safeNow >= this._nextAmbientAccentSec
+    ) {
+      const h = hashUint32(Math.floor(safeNow * 100) ^ (plan.totalVisibleAlive * 31));
+      const jitterSec = 2.4 + ((h & 0xff) / 255) * 2.0; // 2.4s ~ 4.4s 稀疏随机间隔
+      this._nextAmbientAccentSec = safeNow + jitterSec;
+      const accentGain = clamp(plan.accentGain * (plan.accentBehaviorKind === 'chase' ? 1.0 : 0.75), 0.04, 0.13);
+      const played = this._spawnTransientFromPlan({
+        kind: 'ambient_accent',
+        trackKey: 'attack_roar',
+        bucket: 'near',
+        dryRoute: true,
+        lpfHz: plan.accentBehaviorKind === 'chase' ? 2250 : 1900,
+        pan: plan.accentPan,
+        panLane: plan.accentPanLane,
+        gain: accentGain,
+        rate: 0.88 + (((h >>> 8) & 0xff) / 255) * 0.18,
+        maxDurSec: 0.72 + (((h >>> 16) & 0xff) / 255) * 0.30,
+        fogObfuscated: false,
+      }, ctx, bus);
+      if (played) this._ambientAccentsPlayed++;
     }
   }
 
@@ -1174,7 +1379,8 @@ export class HordeSpatialAudioEngine {
     }
     const buf = this._ensureTrackBuffer(evPlan.trackKey, ctx);
     if (!buf) return false;
-    const dest = this._resolveBusInput(bus, evPlan.bucket, evPlan.panLane);
+    const useLocalPan = typeof ctx.createStereoPanner === 'function' && !evPlan.fogObfuscated;
+    const dest = this._resolveBusInput(bus, evPlan.bucket, evPlan.panLane, Boolean(evPlan.dryRoute), useLocalPan);
     if (!dest) return false;
 
     const clock = ctx.currentTime;
@@ -1183,23 +1389,46 @@ export class HordeSpatialAudioEngine {
     src.loop = false;
     src.playbackRate.value = evPlan.rate || 1.0;
 
-    const gainNode = ctx.createGain();
-    const dur = Math.min(buf.duration / Math.max(0.5, evPlan.rate || 1), evPlan.maxDurSec || 1.4);
-    gainNode.gain.setValueAtTime(0.0001, clock);
-    gainNode.gain.linearRampToValueAtTime(evPlan.gain, clock + 0.018);
-    gainNode.gain.setValueAtTime(evPlan.gain, clock + Math.max(0.04, dur - 0.12));
-    gainNode.gain.exponentialRampToValueAtTime(0.0001, clock + Math.max(0.08, dur));
+    let filter = null;
+    if (typeof ctx.createBiquadFilter === 'function' && Number.isFinite(evPlan.lpfHz)) {
+      filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.value = 0.707;
+      filter.frequency.value = evPlan.lpfHz;
+    }
 
-    src.connect(gainNode);
+    const panner = useLocalPan ? ctx.createStereoPanner() : null;
+    if (panner) panner.pan.value = clamp(Number(evPlan.pan) || 0, -0.72, 0.72);
+
+    const gainNode = ctx.createGain();
+    const dur = Math.min(buf.duration / Math.max(0.5, evPlan.rate || 1), evPlan.maxDurSec || 1.15);
+    gainNode.gain.setValueAtTime(0.0001, clock);
+    gainNode.gain.linearRampToValueAtTime(evPlan.gain, clock + 0.025);
+    gainNode.gain.setValueAtTime(evPlan.gain, clock + Math.max(0.05, dur - 0.16));
+    gainNode.gain.exponentialRampToValueAtTime(0.0001, clock + Math.max(0.10, dur));
+
+    let chain = src;
+    if (filter) {
+      chain.connect(filter);
+      chain = filter;
+    }
+    if (panner) {
+      chain.connect(panner);
+      chain = panner;
+    }
+    chain.connect(gainNode);
     gainNode.connect(dest);
 
-    const record = { source: src, gainNode };
+    const record = { source: src, filter, panner, gainNode };
     this._activeEventNodes.add(record);
-    src.onended = () => {
+    const cleanup = () => {
       try { src.disconnect(); } catch {}
+      try { filter?.disconnect?.(); } catch {}
+      try { panner?.disconnect?.(); } catch {}
       try { gainNode.disconnect(); } catch {}
       this._activeEventNodes.delete(record);
     };
+    src.onended = cleanup;
 
     try {
       src.start(clock, 0, dur + 0.02);
@@ -1207,9 +1436,7 @@ export class HordeSpatialAudioEngine {
       if (evPlan.fogObfuscated) this._fogEventsObfuscated++;
       return true;
     } catch {
-      try { src.disconnect(); } catch {}
-      try { gainNode.disconnect(); } catch {}
-      this._activeEventNodes.delete(record);
+      cleanup();
       return false;
     }
   }
@@ -1222,6 +1449,7 @@ export class HordeSpatialAudioEngine {
     x = 0,
     z = 0,
     count = 1,
+    gibCount = 0,
     nowSec = 0,
     fogSnapshot = null,
     fogRevealOverride = false,
@@ -1246,7 +1474,33 @@ export class HordeSpatialAudioEngine {
       if (ev.reason === 'throttled' || ev.reason === 'voice_cap') this._eventsThrottled++;
       return false;
     }
-    return this._spawnTransientFromPlan(ev, frame.context, frame.bus);
+    const played = this._spawnTransientFromPlan(ev, frame.context, frame.bus);
+    // SCAV-61：可见区集群击杀 / 爆浆解体叠加低频闷脆打击瞬态层（严格不越过迷雾与声道硬顶）
+    if (
+      kind === 'death' &&
+      !ev.fogObfuscated &&
+      (gibCount > 0 || count >= 3) &&
+      nowSec - this._lastGibImpactSec >= 0.11 &&
+      this._activeEventNodes.size < MAX_HORDE_EVENT_VOICES
+    ) {
+      this._lastGibImpactSec = nowSec;
+      const gibWeight = Math.min(1.0, (gibCount > 0 ? 0.55 + Math.log2(1 + gibCount) * 0.22 : 0.38));
+      const crunchPlayed = this._spawnTransientFromPlan({
+        kind: 'gib_impact',
+        trackKey: 'gib_impact',
+        bucket: ev.bucket,
+        dryRoute: ev.dryRoute,
+        lpfHz: gibCount > 0 ? 1850 : 1450,
+        pan: ev.pan,
+        panLane: ev.panLane,
+        gain: clamp(ev.gain * (0.72 + gibWeight * 0.55), 0.06, 0.24),
+        rate: clamp(0.86 + ((hashUint32(Math.floor(nowSec * 60) ^ (count * 17)) & 0xff) / 255) * 0.28, 0.82, 1.18),
+        maxDurSec: 0.18,
+        fogObfuscated: false,
+      }, frame.context, frame.bus);
+      if (crunchPlayed) this._gibImpactPlayed++;
+    }
+    return played;
   }
 
   getDebugStats() {
@@ -1256,13 +1510,26 @@ export class HordeSpatialAudioEngine {
       sp.sampleAnalyserPeak();
     }
     let activeAmbience = 0;
+    let dryRouteActive = false;
     let liveNodeCount = 0;
     for (let i = 0; i < this._clusterVoices.length; i++) {
       const v = this._clusterVoices[i];
-      if (v.active && v.targetGain > 0.004) activeAmbience++;
-      if (v.source) liveNodeCount += 3; // source + filter + gain
+      if (v.active && v.targetGain > 0.004) {
+        activeAmbience++;
+        if (v.dryRoute) dryRouteActive = true;
+      }
+      if (v.source) liveNodeCount++;
+      if (v.hpf) liveNodeCount++;
+      if (v.filter) liveNodeCount++;
+      if (v.panner) liveNodeCount++;
+      if (v.gainNode) liveNodeCount++;
     }
-    liveNodeCount += this._activeEventNodes.size * 2;
+    for (const ev of this._activeEventNodes) {
+      if (ev.source) liveNodeCount++;
+      if (ev.filter) liveNodeCount++;
+      if (ev.panner) liveNodeCount++;
+      if (ev.gainNode) liveNodeCount++;
+    }
 
     // 对外遥测严格脱敏：迷雾内槽位绝不暴露真实坐标或人数，只暴露模糊属性
     const plannedVoices = [];
@@ -1271,12 +1538,14 @@ export class HordeSpatialAudioEngine {
       plannedVoices.push({
         slot: i,
         fogObfuscated: pv.fogObfuscated,
+        dryRoute: pv.dryRoute,
         behaviorKind: pv.behaviorKind,
         trackKey: pv.trackKey,
         bucket: pv.bucket,
         pan: pv.pan,
         panLane: pv.panLane,
         gain: Number(pv.gain.toFixed(4)),
+        lpfHz: pv.lpfHz,
         sizeTier: pv.sizeTier,
         coarseSector: pv.coarseSector,
       });
@@ -1284,8 +1553,10 @@ export class HordeSpatialAudioEngine {
 
     return {
       version: HORDE_AUDIO_VERSION,
+      soundscapeMode: HORDE_SOUNDSCAPE_MODE,
       disposed: this.disposed,
       attachedToBattlefieldBus: Boolean(frame.bus),
+      dryRouteActive,
       enabled: frame.enabled,
       audioEnabled: frame.enabled,
       audioPaused: frame.paused,
@@ -1296,6 +1567,7 @@ export class HordeSpatialAudioEngine {
       loadedTrackCount: this.buffers.size,
       loadedTracks: Array.from(this.buffers.keys()),
       maxAmbienceVoices: MAX_CLUSTER_AMBIENCE_VOICES,
+      maxVisibleBedVoices: MAX_VISIBLE_BED_VOICES,
       maxEventVoices: MAX_HORDE_EVENT_VOICES,
       activeAmbienceVoices: activeAmbience,
       activeClusterSlots: activeAmbience,
@@ -1307,6 +1579,7 @@ export class HordeSpatialAudioEngine {
       fogObfuscatedVoiceCount: this._planScratch.fogObfuscatedVoiceCount,
       plannedVoices,
       eventsPlayed: this._eventsPlayed,
+      ambientAccentsPlayed: this._ambientAccentsPlayed,
       eventsThrottled: this._eventsThrottled,
       fogEventsObfuscated: this._fogEventsObfuscated,
       liveNodeCount,

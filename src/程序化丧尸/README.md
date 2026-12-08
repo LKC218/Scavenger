@@ -6,7 +6,7 @@
 | --- | --- |
 | [归档与姿态契约.mjs](归档与姿态契约.mjs) | SCVI、SCVZ、CRC32、zlib 和原生 Float32 帧时间 |
 | [丧尸流式加载器.mjs](丧尸流式加载器.mjs) | Range、`scv-zom-archive-v1` Cache Storage 命名空间和外置贴图绑定 |
-| [丧尸风格化材质.mjs](丧尸风格化材质.mjs) | `miniature_sand` 暗部提亮、沙盘环境贴图和 DQ 时间插值后的四骨 LBS |
+| [丧尸风格化材质.mjs](丧尸风格化材质.mjs) | 独立丧尸写实压暗材质（`light/standard/heavy` 三档零重编切换）、沙盘环境贴图和 DQ 时间插值后的四骨 LBS |
 | [丧尸实例化渲染器.mjs](丧尸实例化渲染器.mjs) | 每款角色一个可见批次、错相播放、受击实例属性和 LOD 切换 |
 | [index.html](index.html) | 共享 UI 控件与 680p 双画幅检视入口 |
 

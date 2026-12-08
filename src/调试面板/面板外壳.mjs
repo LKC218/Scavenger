@@ -15,9 +15,10 @@ import {
   resolveDevPanelLayout,
 } from './注册表与契约.mjs';
 import { ensureDefaultDevTabsRegistered } from './默认分页装配.mjs';
+import { enhanceSegmentedFlip, toggleOverlayMotion } from '/ui/交互控件.mjs';
 
 const STYLE_LINK_ID = 'scv-dev-panel-stylesheet';
-const STYLE_HREF = '/src/调试面板/面板样式.css';
+const STYLE_HREF = '/src/调试面板/面板样式.css?v=v2-layout';
 const REFRESH_INTERVAL_MS = 250; // 4Hz 节流只读遥测
 const POS_STORAGE_PREFIX = 'scavenger.devPanel.pos.v1.';
 const VIEWPORT_MARGIN_PX = 8;
@@ -85,11 +86,13 @@ export function createDevPanelShell(options = {}) {
   let refreshTimer = null;
   let unsubRegistry = null;
   let resizeHandler = null;
+  let tabsFlipCtrl = null;
+  let bodyAnimTimer = 0;
   let lastErrorByTab = new Map();
 
   function clampPosToViewport(x, y, el = rootEl) {
-    const rect = el ? el.getBoundingClientRect() : { width: 348, height: 320 };
-    const w = Math.max(120, Math.round(rect.width || 348));
+    const rect = el ? el.getBoundingClientRect() : { width: 384, height: 320 };
+    const w = Math.max(120, Math.round(rect.width || 384));
     const h = Math.max(40, Math.round(rect.height || 44));
     const maxX = Math.max(VIEWPORT_MARGIN_PX, window.innerWidth - w - VIEWPORT_MARGIN_PX);
     const maxY = Math.max(VIEWPORT_MARGIN_PX, window.innerHeight - h - VIEWPORT_MARGIN_PX);
@@ -223,7 +226,7 @@ export function createDevPanelShell(options = {}) {
 
   function renderTabsBar(tabs) {
     if (!tabsEl) return;
-    tabsEl.innerHTML = '';
+    tabsEl.querySelectorAll('.devp-tab').forEach(node => node.remove());
     for (const tab of tabs) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -244,6 +247,14 @@ export function createDevPanelShell(options = {}) {
       btn.addEventListener('click', () => selectTab(tab.id));
       tabsEl.appendChild(btn);
     }
+    if (!tabsFlipCtrl) {
+      tabsFlipCtrl = enhanceSegmentedFlip(tabsEl, {
+        itemSelector: '.devp-tab',
+        activeSelector: '.is-active',
+      });
+    }
+    tabsFlipCtrl?.update();
+    requestAnimationFrame(() => tabsFlipCtrl?.update());
   }
 
   function renderActiveTab() {
@@ -296,8 +307,24 @@ export function createDevPanelShell(options = {}) {
   function selectTab(tabId) {
     const tabs = getVisibleTabs();
     if (!tabs.some(t => t.id === tabId)) return false;
+    const changed = activeTabId !== tabId;
     activeTabId = tabId;
-    if (isOpenFlag) renderActiveTab();
+    if (isOpenFlag) {
+      renderActiveTab();
+      if (changed && bodyEl) {
+        if (bodyAnimTimer) {
+          window.clearTimeout(bodyAnimTimer);
+          bodyAnimTimer = 0;
+        }
+        bodyEl.classList.remove('is-tab-entering');
+        void bodyEl.offsetWidth;
+        bodyEl.classList.add('is-tab-entering');
+        bodyAnimTimer = window.setTimeout(() => {
+          bodyAnimTimer = 0;
+          bodyEl?.classList.remove('is-tab-entering');
+        }, 240);
+      }
+    }
     return true;
   }
 
@@ -378,9 +405,30 @@ export function createDevPanelShell(options = {}) {
   function open(tabId = null) {
     ensureStylesheetLoaded();
     if (tabId) activeTabId = tabId;
-    if (isOpenFlag && rootEl) {
+    if (rootEl && rootEl.isConnected) {
+      const wasClosedOrLeaving = !isOpenFlag || rootEl.classList.contains('is-leaving');
+      isOpenFlag = true;
+      toggleOverlayMotion(null, rootEl, true);
       setCollapsed(false);
-      if (tabId) renderActiveTab();
+      if (wasClosedOrLeaving) {
+        syncLayoutMode();
+        if (!resizeHandler) {
+          resizeHandler = () => syncLayoutMode();
+          window.addEventListener('resize', resizeHandler);
+        }
+        if (!unsubRegistry) {
+          unsubRegistry = subscribeDevRegistry(() => {
+            if (isOpenFlag) renderActiveTab();
+          });
+        }
+        renderActiveTab();
+        if (customPos) applyCustomPos({ clamp: true });
+        startRefreshTimer();
+        onOpenStateChange?.(true);
+      } else if (tabId) {
+        renderActiveTab();
+      }
+      tabsFlipCtrl?.update();
       return true;
     }
 
@@ -530,10 +578,32 @@ export function createDevPanelShell(options = {}) {
     return true;
   }
 
-  function close() {
+  function destroyPanelDom(targetEl) {
+    if (!targetEl) return;
+    if (rootEl === targetEl) {
+      tabsFlipCtrl?.destroy?.();
+      tabsFlipCtrl = null;
+      targetEl.remove();
+      rootEl = null;
+      tabsEl = null;
+      bodyEl = null;
+      statusEl = null;
+      collapseBtn = null;
+      resetPosBtn = null;
+      diagPreviewEl = null;
+    } else if (targetEl.isConnected) {
+      targetEl.remove();
+    }
+  }
+
+  function close({ immediate = false } = {}) {
     if (!isOpenFlag && !rootEl) return false;
     isOpenFlag = false;
     stopRefreshTimer();
+    if (bodyAnimTimer) {
+      window.clearTimeout(bodyAnimTimer);
+      bodyAnimTimer = 0;
+    }
     clearActiveTabCleanup();
     if (resizeHandler) {
       window.removeEventListener('resize', resizeHandler);
@@ -543,16 +613,15 @@ export function createDevPanelShell(options = {}) {
       unsubRegistry();
       unsubRegistry = null;
     }
-    if (rootEl) {
-      rootEl.remove();
-      rootEl = null;
+    const leavingEl = rootEl;
+    if (leavingEl) {
+      toggleOverlayMotion(null, leavingEl, false, {
+        immediate,
+        onClosed: () => {
+          if (!isOpenFlag) destroyPanelDom(leavingEl);
+        },
+      });
     }
-    tabsEl = null;
-    bodyEl = null;
-    statusEl = null;
-    collapseBtn = null;
-    resetPosBtn = null;
-    diagPreviewEl = null;
     onOpenStateChange?.(false);
     return true;
   }

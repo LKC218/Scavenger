@@ -205,7 +205,7 @@ export const stylizeAmberCicTerrainRgb = stylizePhosphorRadarTerrainRgb;
 /**
  * 一次性离屏 3×3 可分离盒状扩散柔光场（覆盖跑道、主干道与水域岸线），返回紧凑 Uint8Array(S*S)，运行期每帧 0ms。
  */
-export function computeRoadGlowField(roadMask, waterMask = null, S = 1024) {
+export function computeRoadGlowField(roadMask, waterMask = null, S = 512) {
   const size = Math.max(0, Number(S) | 0);
   const total = size * size;
   const out = new Uint8Array(total);
@@ -685,9 +685,10 @@ function createOffscreenCanvas(size) {
  * 1:1 真实 9km 离屏烘焙 + 无级阻尼缩放 + R1 局部矢量高清 LOD + 144Hz 同步旋转雷达引擎。
  */
 export class TacticalMinimapEngine {
-  constructor({ bounds = DEFAULT_MINIMAP_BOUNDS, offscreenSize = 1024, themeMode = 'auto' } = {}) {
+  constructor({ bounds = DEFAULT_MINIMAP_BOUNDS, offscreenSize = 512, themeMode = 'auto', maxCachedThemes = 1 } = {}) {
     this.bounds = { ...DEFAULT_MINIMAP_BOUNDS, ...(bounds || {}) };
     this.offscreenSize = Math.max(256, Math.min(1536, offscreenSize));
+    this.maxCachedThemes = Math.max(1, Number(maxCachedThemes) || 1);
     const spanX = Math.max(1, this.bounds.maxX - this.bounds.minX);
     const spanZ = Math.max(1, this.bounds.maxZ - this.bounds.minZ);
     this.mapSpan = Math.max(spanX, spanZ);
@@ -753,6 +754,8 @@ export class TacticalMinimapEngine {
     this._lastTextSyncMs = 0;
     this._hzAccFrames = 0;
     this._hzAccStartMs = 0;
+    this._hordeClusterScratch = [];
+    this._dropZonePings = [];
 
     this.stats = {
       baseReady: false,
@@ -764,6 +767,9 @@ export class TacticalMinimapEngine {
       fogGridVersion: 0,
       fogEmitterCount: 0,
       fogGhostCount: 0,
+      extraAirEntitiesDrawn: 0,
+      activeDropZonePings: 0,
+      visibleHordeClusters: 0,
       roadTrianglesBaked: 0,
       roleRoadCellsBaked: 0,
       staticBuildings9kmCount: 0,
@@ -1053,6 +1059,28 @@ export class TacticalMinimapEngine {
     entry.buildingVersion = this._buildingVersion;
   }
 
+  _releaseThemeEntryCanvases(entry) {
+    if (!entry) return;
+    for (const key of ['terrainCanvas', 'bakedCanvas9km', 'bakedCanvas3km']) {
+      const cv = entry[key];
+      if (cv) {
+        cv.width = 0;
+        cv.height = 0;
+        entry[key] = null;
+      }
+    }
+  }
+
+  _pruneThemeCache(keepThemeId) {
+    if (this._themeCache.size <= this.maxCachedThemes) return;
+    for (const [tid, ent] of Array.from(this._themeCache.entries())) {
+      if (tid === keepThemeId) continue;
+      if (this._themeCache.size <= this.maxCachedThemes) break;
+      this._releaseThemeEntryCanvases(ent);
+      this._themeCache.delete(tid);
+    }
+  }
+
   _ensureThemeEntry(themeId = this.activeTheme) {
     const tid = MINIMAP_THEMES[themeId] ? themeId : 'military_glow';
     let entry = this._themeCache.get(tid);
@@ -1067,6 +1095,7 @@ export class TacticalMinimapEngine {
 
     const t0 = performance.now();
     if (!entry) {
+      this._pruneThemeCache(tid);
       entry = {
         terrainCanvas: createOffscreenCanvas(S),
         bakedCanvas9km: createOffscreenCanvas(S),
@@ -1075,6 +1104,7 @@ export class TacticalMinimapEngine {
         buildingVersion: -1,
       };
       this._themeCache.set(tid, entry);
+      this._pruneThemeCache(tid);
     }
 
     if (masks && entry.baseGeneration !== this._baseGeneration) {
@@ -1229,6 +1259,36 @@ export class TacticalMinimapEngine {
       return this.layers[layerName];
     }
     return false;
+  }
+
+  /**
+   * 触发空投区 2.5s 小地图脉冲光圈（支持单点或多车一字排布点阵），快投或批量呼叫时立即反馈落点方位。
+   */
+  triggerDropZonePing(points, color = '#38e5c0', durationMs = 2500) {
+    const list = Array.isArray(points) ? points : (points ? [points] : []);
+    if (!list.length) return 0;
+    const now = performance.now();
+    const dur = Math.max(600, Number(durationMs) || 2500);
+    let added = 0;
+    for (let i = 0; i < list.length; i += 1) {
+      const pt = list[i];
+      const wx = Number(pt?.x);
+      const wz = Number(pt?.z);
+      if (!Number.isFinite(wx) || !Number.isFinite(wz)) continue;
+      this._dropZonePings.push({
+        x: wx,
+        z: wz,
+        color: String(color || '#38e5c0'),
+        startMs: now + i * 85,
+        durationMs: dur,
+      });
+      added += 1;
+    }
+    if (this._dropZonePings.length > 24) {
+      this._dropZonePings.splice(0, this._dropZonePings.length - 24);
+    }
+    this.stats.activeDropZonePings = this._dropZonePings.length;
+    return added;
   }
 
   getState() {
@@ -2159,6 +2219,7 @@ export class TacticalMinimapEngine {
     };
     if (!this._themeCache.has(bakeThemeId)) {
       this._themeCache.set(bakeThemeId, entry);
+      this._pruneThemeCache(bakeThemeId);
     }
     if (this._baseMasks && entry.baseGeneration !== targetBaseGen) {
       this._renderTerrainCanvasFromMasks(this._baseMasks, bakeThemeId, entry.terrainCanvas);
@@ -2546,7 +2607,7 @@ export class TacticalMinimapEngine {
   /**
    * 每帧 144Hz 前景实时渲染（接入主 requestAnimationFrame，零 140ms 节流，支持无级阻尼缩放与 R1 矢量高清层）。
    */
-  renderFrame({ canvas, state, combatSystem, host, nowMs = performance.now(), domRefs = null }) {
+  renderFrame({ canvas, state, combatSystem, host, nowMs = performance.now(), domRefs = null, extraAirEntities = null }) {
     if (!canvas || !state) return;
     const frameT0 = performance.now();
 
@@ -2970,6 +3031,100 @@ export class TacticalMinimapEngine {
       }
     }
 
+    // 2.7) 实时可见尸群团簇态势标（SCAV-43 方案 A + 方案 1：零文字三档军标威胁菱形，严格复用同源战争迷雾可见团簇）
+    const hordeClusters = combatSystem?.getVisibleHordeClusters?.(this._hordeClusterScratch) || null;
+    let drawnHordeClusters = 0;
+    if (hordeClusters && hordeClusters.length > 0) {
+      const dangerFill = '#ff5266';
+      const dangerAggro = '#ff6b7d';
+      const darkOutline = themeSpec.unitStroke || '#080b10';
+
+      const drawDiamondPath = (radius) => {
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius, 0);
+        ctx.lineTo(0, radius);
+        ctx.lineTo(-radius, 0);
+        ctx.closePath();
+      };
+
+      for (let i = 0; i < hordeClusters.length; i += 1) {
+        const c = hordeClusters[i];
+        if (!c || !(c.visibleCount > 0) || !Number.isFinite(c.cx) || !Number.isFinite(c.cz)) continue;
+        const cp = worldToMinimapPx(c.cx, c.cz, vp, W, H);
+        if (cp.x < -12 || cp.x > W + 12 || cp.y < -12 || cp.y > H + 12) continue;
+
+        const rPx = ((c.radiusM || 14) / vp.viewRangeM) * W;
+        const threatTier = c.visibleCount >= 50 ? 3 : (c.visibleCount >= 15 ? 2 : 1);
+        const col = c.aggro ? dangerAggro : dangerFill;
+
+        ctx.save();
+        if (rPx >= 5) {
+          const clampR = Math.min(rPx, Math.max(W, H) * 0.45);
+          ctx.fillStyle = c.aggro ? 'rgba(255, 82, 102, 0.11)' : 'rgba(255, 82, 102, 0.07)';
+          ctx.strokeStyle = c.aggro ? 'rgba(255, 107, 125, 0.48)' : 'rgba(255, 82, 102, 0.34)';
+          ctx.lineWidth = this.expanded ? 1.05 : 0.85;
+          ctx.setLineDash([2.5, 2.5]);
+          ctx.beginPath();
+          ctx.arc(cp.x, cp.y, clampR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // 三档无文字军标菱形（小股单菱形 / 中群标准菱形+2微点 / 大潮双层嵌套菱形+3微点）
+        ctx.translate(cp.x, cp.y);
+        if (threatTier === 3) {
+          const outerR = this.expanded ? 6.6 : 5.4;
+          const innerR = this.expanded ? 3.8 : 3.1;
+          drawDiamondPath(outerR);
+          ctx.strokeStyle = darkOutline;
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+
+          drawDiamondPath(innerR);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.strokeStyle = darkOutline;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        } else {
+          const sizePx = threatTier === 2 ? (this.expanded ? 4.3 : 3.8) : (this.expanded ? 3.3 : 2.9);
+          drawDiamondPath(sizePx);
+          ctx.fillStyle = col;
+          ctx.strokeStyle = darkOutline;
+          ctx.lineWidth = 1.35;
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 展开态大地图仅绘制极细建制微点（•• / •••），彻底零数字文字
+        if (this.expanded && threatTier >= 2) {
+          const dotCnt = threatTier === 3 ? 3 : 2;
+          const spacing = 3.2;
+          const startX = -((dotCnt - 1) * spacing) * 0.5;
+          const dotY = threatTier === 3 ? -9.2 : -6.8;
+          for (let d = 0; d < dotCnt; d += 1) {
+            const dx = startX + d * spacing;
+            ctx.beginPath();
+            ctx.arc(dx, dotY, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = darkOutline;
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(dx, dotY, 0.95, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff9aa6';
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        drawnHordeClusters += 1;
+      }
+    }
+    this.stats.visibleHordeClusters = drawnHordeClusters;
+
     // 3) 选中单位半透航线与固定翼盘旋圈图层
     if (this.layers.routes && combatSystem?.combatMode === 'g01_vehicles') {
       for (const u of heroUnits) {
@@ -3080,6 +3235,346 @@ export class TacticalMinimapEngine {
       ctx.restore();
     }
 
+    // 4B) 战区空运多机型（固定翼 C-17/C-130、旋翼 CH-53/CH-47/MH-47G、倾转 V-22）矢量标、待投虚线航线与离场折返轨迹
+    let drawnExtraAir = 0;
+    let drawnEgressAir = 0;
+    const drawnAirByClass = { fixed_wing: 0, rotorcraft: 0, tiltrotor: 0 };
+    const isPhosphorRadar = themeSpec.id === 'phosphor_radar';
+    if (Array.isArray(extraAirEntities) && extraAirEntities.length > 0) {
+      for (let i = 0; i < extraAirEntities.length; i += 1) {
+        const ent = extraAirEntities[i];
+        if (!ent || !Number.isFinite(ent.x) || !Number.isFinite(ent.z)) continue;
+        const mp = worldToMinimapPx(ent.x, ent.z, vp, W, H);
+        const tier = String(ent.tier || 'c130').toLowerCase();
+        const acClass = ent.aircraftClass
+          || (tier === 'v22' ? 'tiltrotor' : ((tier === 'ch53' || tier === 'ch47') ? 'rotorcraft' : 'fixed_wing'));
+        const isEgressing = Boolean(ent.isEgressing || ent.phase === 'egress');
+        const curYaw = Number.isFinite(ent.yaw) ? ent.yaw : 0;
+
+        // 投送进场阶段：绘制待投虚线航线与落点标（固定翼十字环 / 旋翼与鱼鹰精准 LZ 双环）
+        if (!isEgressing && Array.isArray(ent.drops) && ent.drops.length > 0) {
+          const pending = ent.drops.filter(d => d && !d.released && Number.isFinite(d.x) && Number.isFinite(d.z));
+          if (pending.length > 0) {
+            ctx.save();
+            ctx.strokeStyle = acClass === 'fixed_wing'
+              ? (isPhosphorRadar ? 'rgba(246, 222, 134, 0.88)' : 'rgba(246, 222, 134, 0.84)')
+              : (acClass === 'tiltrotor' ? 'rgba(158, 240, 216, 0.84)' : 'rgba(127, 212, 255, 0.86)');
+            ctx.lineWidth = 1.25;
+            ctx.setLineDash(acClass === 'fixed_wing' ? [4, 3] : [3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(mp.x, mp.y);
+            for (let k = 0; k < pending.length; k += 1) {
+              const dp = worldToMinimapPx(pending[k].x, pending[k].z, vp, W, H);
+              ctx.lineTo(dp.x, dp.y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const lzColor = acClass === 'fixed_wing'
+              ? (isPhosphorRadar ? '#9bf5e0' : '#38e5c0')
+              : (acClass === 'tiltrotor' ? '#9ef0d8' : '#68c8ff');
+            for (let k = 0; k < pending.length; k += 1) {
+              const dp = worldToMinimapPx(pending[k].x, pending[k].z, vp, W, H);
+              if (dp.x < -8 || dp.x > W + 8 || dp.y < -8 || dp.y > H + 8) continue;
+              ctx.strokeStyle = unitStrokeColor;
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.arc(dp.x, dp.y, acClass === 'fixed_wing' ? 3.4 : 3.9, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.strokeStyle = lzColor;
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.arc(dp.x, dp.y, acClass === 'fixed_wing' ? 3.4 : 3.9, 0, Math.PI * 2);
+              ctx.moveTo(dp.x - 2.6, dp.y);
+              ctx.lineTo(dp.x + 2.6, dp.y);
+              ctx.moveTo(dp.x, dp.y - 2.6);
+              ctx.lineTo(dp.x, dp.y + 2.6);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // 离场折返阶段：按实时航向 → egressHeading 叠加淡虚线转弯折返外推航迹
+        if (isEgressing) {
+          const targetHeading = Number.isFinite(ent.egressHeading) ? ent.egressHeading : curYaw;
+          let dYaw = (targetHeading - curYaw) % (Math.PI * 2);
+          if (dYaw > Math.PI) dYaw -= Math.PI * 2;
+          if (dYaw < -Math.PI) dYaw += Math.PI * 2;
+          if (Math.abs(dYaw) > 2.65 && Number.isFinite(ent.egressTurnSign) && ent.egressTurnSign !== 0) {
+            const sign = ent.egressTurnSign > 0 ? 1 : -1;
+            if (Math.sign(dYaw) !== sign) {
+              dYaw += sign * Math.PI * 2;
+            }
+          }
+          const segCount = 6;
+          const stepM = acClass === 'fixed_wing' ? 115 : 85;
+          let wx = ent.x;
+          let wz = ent.z;
+          const trailPts = [{ x: mp.x, y: mp.y }];
+          for (let s = 1; s <= segCount; s += 1) {
+            const blend = Math.min(1, s / 3.5);
+            const hdg = curYaw + dYaw * blend;
+            wx += Math.sin(hdg) * stepM;
+            wz += Math.cos(hdg) * stepM;
+            const sp = worldToMinimapPx(wx, wz, vp, W, H);
+            trailPts.push(sp);
+          }
+          const anyInBounds = trailPts.some(p => p.x >= -14 && p.x <= W + 14 && p.y >= -14 && p.y <= H + 14);
+          if (anyInBounds && trailPts.length >= 2) {
+            ctx.save();
+            ctx.strokeStyle = isPhosphorRadar
+              ? 'rgba(138, 238, 206, 0.56)'
+              : 'rgba(182, 226, 255, 0.60)';
+            ctx.lineWidth = 1.15;
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(trailPts[0].x, trailPts[0].y);
+            for (let s = 1; s < trailPts.length; s += 1) {
+              ctx.lineTo(trailPts[s].x, trailPts[s].y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+            // 折返航迹末端小箭标
+            const pPrev = trailPts[trailPts.length - 2];
+            const pTip = trailPts[trailPts.length - 1];
+            const vx = pTip.x - pPrev.x;
+            const vy = pTip.y - pPrev.y;
+            const vLen = Math.hypot(vx, vy);
+            if (vLen > 1.5 && pTip.x >= -4 && pTip.x <= W + 4 && pTip.y >= -4 && pTip.y <= H + 4) {
+              const ux = vx / vLen;
+              const uy = vy / vLen;
+              ctx.beginPath();
+              ctx.moveTo(pTip.x - ux * 4.2 - uy * 2.4, pTip.y - uy * 4.2 + ux * 2.4);
+              ctx.lineTo(pTip.x, pTip.y);
+              ctx.lineTo(pTip.x - ux * 4.2 + uy * 2.4, pTip.y - uy * 4.2 - ux * 2.4);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        if (mp.x < -18 || mp.x > W + 18 || mp.y < -18 || mp.y > H + 18) continue;
+
+        let airColor = '#f6de86';
+        if (isEgressing) {
+          airColor = isPhosphorRadar ? '#9be8cb' : '#bfe8ff';
+        } else if (acClass === 'tiltrotor') {
+          airColor = isPhosphorRadar ? '#b2ffe4' : '#9ef0d8';
+        } else if (acClass === 'rotorcraft') {
+          airColor = isPhosphorRadar ? '#8ce2ff' : '#74d2ff';
+        } else {
+          airColor = isPhosphorRadar ? '#ffe78f' : '#f6de86';
+        }
+
+        const bankAbs = Math.min(52, Math.abs(Number(ent.bankDeg) || 0));
+        const bankWingScale = bankAbs > 6 ? Math.max(0.64, Math.cos((bankAbs * Math.PI) / 180)) : 1.0;
+
+        ctx.save();
+        ctx.translate(mp.x, mp.y);
+        ctx.rotate(-curYaw + Math.PI);
+        if (isEgressing) ctx.globalAlpha = 0.88;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (acClass === 'tiltrotor') {
+          // 倾转旋翼 V-22：直机翼 + 机身 + H 尾 + 双翼尖旋翼短舱圈
+          const wx = 6.6 * bankWingScale;
+          const drawTiltrotor = () => {
+            ctx.beginPath();
+            ctx.moveTo(-wx, -0.5);
+            ctx.lineTo(wx, -0.5);
+            ctx.moveTo(0, -5.2);
+            ctx.lineTo(0, 4.9);
+            ctx.moveTo(-2.7, 4.2);
+            ctx.lineTo(2.7, 4.2);
+          };
+          const drawNacelles = () => {
+            ctx.beginPath();
+            ctx.arc(-wx, -1.0, 2.35, 0, Math.PI * 2);
+            ctx.moveTo(wx + 2.35, -1.0);
+            ctx.arc(wx, -1.0, 2.35, 0, Math.PI * 2);
+          };
+          ctx.strokeStyle = unitStrokeColor;
+          ctx.lineWidth = 3.4;
+          drawTiltrotor();
+          ctx.stroke();
+          ctx.lineWidth = 2.6;
+          drawNacelles();
+          ctx.stroke();
+
+          ctx.strokeStyle = airColor;
+          ctx.lineWidth = 1.75;
+          drawTiltrotor();
+          ctx.stroke();
+          ctx.lineWidth = 1.25;
+          drawNacelles();
+          ctx.stroke();
+
+          ctx.fillStyle = airColor;
+          ctx.beginPath();
+          ctx.arc(0, -5.2, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (acClass === 'rotorcraft') {
+          const isTandem = tier === 'ch47';
+          if (isTandem) {
+            // CH-47 / MH-47G：纵列双旋翼十字 + 长机身
+            const drawTandem = () => {
+              ctx.beginPath();
+              ctx.moveTo(0, -5.8);
+              ctx.lineTo(0, 5.8);
+              for (const cy of [-3.3, 3.3]) {
+                const r = 3.5;
+                ctx.moveTo(-r, cy - r * 0.72);
+                ctx.lineTo(r, cy + r * 0.72);
+                ctx.moveTo(r, cy - r * 0.72);
+                ctx.lineTo(-r, cy + r * 0.72);
+              }
+            };
+            ctx.strokeStyle = unitStrokeColor;
+            ctx.lineWidth = 3.3;
+            drawTandem();
+            ctx.stroke();
+            ctx.strokeStyle = airColor;
+            ctx.lineWidth = 1.65;
+            drawTandem();
+            ctx.stroke();
+
+            ctx.strokeStyle = airColor;
+            ctx.globalAlpha = isEgressing ? 0.34 : 0.44;
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.arc(0, -3.3, 3.6, 0, Math.PI * 2);
+            ctx.moveTo(3.6, 3.3);
+            ctx.arc(0, 3.3, 3.6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = isEgressing ? 0.88 : 1.0;
+            ctx.fillStyle = airColor;
+            ctx.beginPath();
+            ctx.arc(0, -5.8, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // CH-53K / E：单大重型主旋翼十字 + 长尾梁 + 尾桨横杠
+            const drawSingleHeavyHeli = () => {
+              ctx.beginPath();
+              ctx.moveTo(0, -4.4);
+              ctx.lineTo(0, 6.4);
+              ctx.moveTo(-2.2, 5.9);
+              ctx.lineTo(2.2, 5.9);
+              const r = 4.6;
+              ctx.moveTo(-r, -1.0 - r);
+              ctx.lineTo(r, -1.0 + r);
+              ctx.moveTo(r, -1.0 - r);
+              ctx.lineTo(-r, -1.0 + r);
+            };
+            ctx.strokeStyle = unitStrokeColor;
+            ctx.lineWidth = 3.4;
+            drawSingleHeavyHeli();
+            ctx.stroke();
+            ctx.strokeStyle = airColor;
+            ctx.lineWidth = 1.7;
+            drawSingleHeavyHeli();
+            ctx.stroke();
+
+            ctx.strokeStyle = airColor;
+            ctx.globalAlpha = isEgressing ? 0.34 : 0.44;
+            ctx.lineWidth = 0.95;
+            ctx.beginPath();
+            ctx.arc(0, -1.0, 5.4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = isEgressing ? 0.88 : 1.0;
+            ctx.fillStyle = airColor;
+            ctx.beginPath();
+            ctx.arc(0, -4.4, 1.25, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          // 固定翼运输机：C-17（大尺寸）与 C-130（中型）大翼 T 尾矢量标
+          const isHeavy = tier === 'c17' || tier === 'heavy';
+          const sc = isHeavy ? 1.18 : 0.96;
+          const wingHalf = 8.2 * sc * bankWingScale;
+          const tailHalf = 3.6 * sc * bankWingScale;
+          const drawTransportSilhouette = () => {
+            ctx.beginPath();
+            // 宽平直大翼
+            ctx.moveTo(-wingHalf, -0.5 * sc);
+            ctx.lineTo(wingHalf, -0.5 * sc);
+            // 细长机身
+            ctx.moveTo(0, -6.2 * sc);
+            ctx.lineTo(0, 6.0 * sc);
+            // T 型高平尾
+            ctx.moveTo(-tailHalf, 5.1 * sc);
+            ctx.lineTo(tailHalf, 5.1 * sc);
+          };
+
+          ctx.strokeStyle = unitStrokeColor;
+          ctx.lineWidth = 3.8;
+          drawTransportSilhouette();
+          ctx.stroke();
+
+          ctx.strokeStyle = airColor;
+          ctx.lineWidth = 2.0;
+          drawTransportSilhouette();
+          ctx.stroke();
+
+          // 机头高亮圆点强化航向识别
+          ctx.fillStyle = airColor;
+          ctx.beginPath();
+          ctx.arc(0, -6.2 * sc, 1.35 * sc, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        drawnExtraAir += 1;
+        if (isEgressing) drawnEgressAir += 1;
+        if (drawnAirByClass[acClass] !== undefined) drawnAirByClass[acClass] += 1;
+      }
+    }
+    this.stats.extraAirEntitiesDrawn = drawnExtraAir;
+    this.stats.extraAirEgressingDrawn = drawnEgressAir;
+    this.stats.extraAirByClass = drawnAirByClass;
+
+    if (this._dropZonePings.length > 0) {
+      for (let i = this._dropZonePings.length - 1; i >= 0; i -= 1) {
+        const ping = this._dropZonePings[i];
+        const ageMs = nowMs - ping.startMs;
+        if (ageMs < 0) continue;
+        if (ageMs >= ping.durationMs) {
+          this._dropZonePings.splice(i, 1);
+          continue;
+        }
+        const mp = worldToMinimapPx(ping.x, ping.z, vp, W, H);
+        if (mp.x < -22 || mp.x > W + 22 || mp.y < -22 || mp.y > H + 22) continue;
+        const p = ageMs / ping.durationMs;
+        const pulse1 = (p * 2.2) % 1;
+        const pulse2 = ((p * 2.2) + 0.5) % 1;
+        const fadeOut = 1 - p * 0.72;
+        ctx.save();
+        for (const ph of [pulse1, pulse2]) {
+          const r = 3.5 + ph * 14.5;
+          const alpha = (1 - ph) * 0.88 * fadeOut;
+          if (alpha <= 0.02) continue;
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = unitStrokeColor;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(mp.x, mp.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = ping.color;
+          ctx.lineWidth = 1.45;
+          ctx.beginPath();
+          ctx.arc(mp.x, mp.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = Math.max(0.25, (1 - p) * 0.95);
+        ctx.fillStyle = ping.color;
+        ctx.beginPath();
+        ctx.arc(mp.x, mp.y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    this.stats.activeDropZonePings = this._dropZonePings.length;
+
     // 5) 144Hz 同步旋转聚焦视野黄框（随 state.angle 实时旋转，内透高光 + L 型四角靶标 + 微十字）
     const cp = worldToMinimapPx(cx, cz, vp, W, H);
     const aspect = state.forcedAspect || ((host?.clientWidth || 1280) / Math.max(1, host?.clientHeight || 720));
@@ -3120,14 +3615,14 @@ export class TacticalMinimapEngine {
     ctx.stroke();
     ctx.restore();
 
-    // 6) 右下角实时动态军用比例尺条（随无级缩放与主题实时同步）
+    // 6) 左下角实时动态军用比例尺条（避让右下角 Hover 缩放微钮，随无级缩放与主题实时同步）
     const scaleBar = computeMinimapScaleBar(vp.viewRangeM, W);
-    const sbRight = W - 7;
-    const sbLeft = sbRight - scaleBar.widthPx;
+    const sbLeft = 8;
+    const sbRight = sbLeft + scaleBar.widthPx;
     const sbY = H - 9;
     ctx.save();
     ctx.fillStyle = themeSpec.scaleBarBg;
-    ctx.fillRect(sbLeft - 5, sbY - 13, scaleBar.widthPx + 10, 17);
+    ctx.fillRect(sbLeft - 4, sbY - 13, scaleBar.widthPx + 8, 17);
     ctx.strokeStyle = themeSpec.scaleBarStroke;
     ctx.lineWidth = 1.25;
     ctx.beginPath();
@@ -3138,8 +3633,8 @@ export class TacticalMinimapEngine {
     ctx.stroke();
     ctx.font = '700 9.5px Consolas, monospace';
     ctx.fillStyle = themeSpec.scaleBarText;
-    ctx.textAlign = 'right';
-    ctx.fillText(scaleBar.label, sbRight - 1, sbY - 4);
+    ctx.textAlign = 'left';
+    ctx.fillText(scaleBar.label, sbLeft + 1, sbY - 4);
     ctx.restore();
 
     ctx.restore();
@@ -3161,14 +3656,24 @@ export class TacticalMinimapEngine {
       const deg = ((-state.angle || 0) * 180) / Math.PI;
       domRefs.compassSvg.style.transform = `rotate(${deg.toFixed(1)}deg)`;
     }
+    if (domRefs?.compassBtn) {
+      const absDeg = Math.abs((((state.angle || 0) * 180) / Math.PI) % 360);
+      const normDeg = absDeg > 180 ? 360 - absDeg : absDeg;
+      const isQuiet = normDeg < 1.2;
+      domRefs.compassBtn.classList.toggle('is-north-quiet', isQuiet);
+      domRefs.compassBtn.classList.toggle('is-rotated', !isQuiet);
+    }
     if (nowMs - this._lastTextSyncMs >= 110) {
       this._lastTextSyncMs = nowMs;
+      const rangeKm = vp.viewRangeM >= this.mapSpan - 40
+        ? '9KM'
+        : `${(vp.viewRangeM / 1000).toFixed(1)}KM`;
+      const ratioTxt = (this.mapSpan / Math.max(1, vp.viewRangeM)).toFixed(1);
       if (domRefs?.modeLbl) {
-        const rangeKm = vp.viewRangeM >= this.mapSpan - 40
-          ? '9KM'
-          : `${(vp.viewRangeM / 1000).toFixed(1)}KM`;
-        const ratioTxt = (this.mapSpan / Math.max(1, vp.viewRangeM)).toFixed(1);
         domRefs.modeLbl.textContent = `${rangeKm} · ${ratioTxt}×`;
+      }
+      if (domRefs?.hoverCoordEl && !domRefs.hoverCoordEl.dataset.hoverActive) {
+        domRefs.hoverCoordEl.textContent = `${rangeKm} · ${ratioTxt}×`;
       }
       if (domRefs?.hintEl) {
         domRefs.hintEl.textContent = `(${cx.toFixed(0)}, ${cz.toFixed(0)}) · ${state.span.toFixed(0)}m`;

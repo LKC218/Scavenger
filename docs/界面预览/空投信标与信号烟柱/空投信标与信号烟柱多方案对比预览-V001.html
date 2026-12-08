@@ -1,0 +1,2449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>空投信标与彩色信号烟柱多方案对比预览 V001 — 现状 0 vs 方案 A/B/C</title>
+<style>
+  :root {
+    --bg: #0a0e13;
+    --panel: rgba(13, 18, 24, 0.90);
+    --border: rgba(160, 178, 198, 0.20);
+    --border-hi: rgba(216, 162, 74, 0.58);
+    --text: #dfe7ef;
+    --muted: #8a9bad;
+    --accent: #d8a24a;
+    --green: #6bc08e;
+    --cyan: #59b4d8;
+    --danger: #df645e;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Microsoft YaHei UI", "Segoe UI", "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 12px; }
+
+  #stage-wrap {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #080c10;
+  }
+  #gl-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #gl-canvas:active { cursor: grabbing; }
+  #gl-canvas.pixelated { image-rendering: pixelated; }
+
+  .topbar {
+    position: fixed; top: 10px; left: 12px; right: 12px; height: 40px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    backdrop-filter: blur(8px); z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .brand-tag {
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    color: #0d1218; background: var(--accent); padding: 2px 7px; border-radius: 2px; flex-shrink: 0;
+  }
+  .brand-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .brand-sub { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-metrics { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; flex-shrink: 0; }
+  .metric-chip {
+    color: var(--muted); padding: 2px 7px; background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(160,178,198,0.16); border-radius: 2px; white-space: nowrap;
+  }
+  .metric-chip strong { color: var(--text); }
+  .metric-chip.ok strong { color: var(--green); }
+  .metric-chip.warn strong { color: var(--accent); }
+  .btn-toggle-panel {
+    background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: var(--text);
+    padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 11px; flex-shrink: 0;
+  }
+  .btn-toggle-panel:hover { border-color: var(--accent); color: var(--accent); }
+
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+  .world-label {
+    position: absolute; transform: translate(-50%, -100%);
+    padding: 4px 8px; background: rgba(11, 16, 22, 0.86); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 3px; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .world-label.s0 { border-left-color: var(--danger); }
+  .world-label.sA { border-left-color: var(--green); }
+  .world-label.sB { border-left-color: var(--cyan); }
+  .world-label.sC { border-left-color: var(--accent); }
+  .world-label .wl-title { font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .world-label .wl-badge { font-family: var(--mono); font-size: 9.5px; padding: 1px 4px; border-radius: 2px; }
+  .world-label.s0 .wl-badge { background: rgba(223, 100, 94, 0.24); color: #f6aaa6; }
+  .world-label.sA .wl-badge { background: rgba(107, 192, 142, 0.22); color: #9de8bd; }
+  .world-label.sB .wl-badge { background: rgba(89, 180, 216, 0.22); color: #a7def4; }
+  .world-label.sC .wl-badge { background: rgba(216, 162, 74, 0.22); color: #f7d99e; }
+  .world-label .wl-sub { margin-top: 2px; font-size: 10px; color: var(--muted); }
+
+  .sidebar {
+    position: fixed; top: 58px; right: 12px; bottom: 48px; width: 318px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    backdrop-filter: blur(10px); z-index: 20; display: flex; flex-direction: column; overflow: hidden;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .sidebar.collapsed { transform: translateX(338px); opacity: 0; pointer-events: none; }
+  .sidebar-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
+  .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(160,178,198,0.25); border-radius: 3px; }
+
+  .sec { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(160,178,198,0.12); }
+  .sec:last-child { border-bottom: none; margin-bottom: 0; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .sec-title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
+  .sec-hint { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  .seg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .seg-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .seg-btn {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(160,178,198,0.16); color: var(--text);
+    padding: 5.5px 4px; border-radius: 3px; cursor: pointer; font-size: 10.5px; text-align: center; line-height: 1.25;
+  }
+  .seg-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(160,178,198,0.34); }
+  .seg-btn.active { background: rgba(216,162,74,0.18); border-color: var(--accent); color: #f7d99e; font-weight: 600; }
+  .seg-btn.green.active { background: rgba(107,192,142,0.18); border-color: var(--green); color: #a7ebc3; }
+  .seg-btn.cyan.active { background: rgba(89,180,216,0.18); border-color: var(--cyan); color: #b5e7fa; }
+  .seg-btn.danger.active { background: rgba(223,100,94,0.20); border-color: var(--danger); color: #f8b3af; }
+
+  .slider-row { margin-top: 7px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .slider-head strong { font-family: var(--mono); color: var(--text); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .action-btn {
+    width: 100%; padding: 6px 8px; border-radius: 3px; border: 1px solid var(--border-hi);
+    background: rgba(216,162,74,0.15); color: #f6d799; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .action-btn:hover { background: rgba(216,162,74,0.28); }
+  .action-btn.sec-btn { border-color: var(--border); background: rgba(255,255,255,0.05); color: var(--text); }
+  .action-btn.sec-btn:hover { border-color: var(--cyan); color: #bfe8f7; }
+  .action-btn.hot { border-color: rgba(107,192,142,0.65); background: rgba(107,192,142,0.18); color: #b5f0ce; }
+
+  .note-box {
+    margin-top: 7px; padding: 7px 8px; background: rgba(255,255,255,0.028);
+    border: 1px solid rgba(160,178,198,0.14); border-radius: 3px; font-size: 10.5px; line-height: 1.48; color: var(--muted);
+  }
+  .note-box strong { color: var(--text); }
+
+  .help-footer {
+    position: fixed; bottom: 10px; left: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 5px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    backdrop-filter: blur(8px); z-index: 20; font-size: 10.5px; color: var(--muted);
+  }
+  .help-footer kbd {
+    font-family: var(--mono); font-size: 9.5px; padding: 1px 4px; margin-right: 3px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(160,178,198,0.22); border-radius: 2px; color: var(--text);
+  }
+  #split-divider {
+    position: fixed; top: 0; bottom: 0; left: 50%; width: 2px;
+    background: linear-gradient(180deg, transparent 0%, rgba(216,162,74,0.75) 14%, rgba(216,162,74,0.75) 86%, transparent 100%);
+    z-index: 9; pointer-events: none; display: none;
+  }
+  #fallback-msg {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: #0b0f14; color: #f4b2ae; font-size: 14px; z-index: 50;
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="gl-canvas" class="pixelated"></canvas>
+</div>
+<div id="split-divider"></div>
+<div id="labels-layer"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-tag">DZ/LZ 信号重构 V001</span>
+    <span class="brand-title">空投信标与彩色信号烟柱多方案对比</span>
+    <span class="brand-sub">FM 3-21.220 / AFMAN 13-217 · 8×8 真体积云法线 · 地面软投影 · 旋翼下洗混尘</span>
+  </div>
+  <div class="top-metrics">
+    <span class="metric-chip ok">基线 <strong id="m-res">540p · A1</strong></span>
+    <span class="metric-chip warn">合批 <strong id="m-dc">≤ 3 DC / 方案</strong></span>
+    <span class="metric-chip">粒子 <strong id="m-puffs">0</strong></span>
+    <span class="metric-chip">图集烘焙 <strong id="m-bake">-</strong></span>
+  </div>
+  <button class="btn-toggle-panel" id="btn-panel">收起控制台 [H]</button>
+</header>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-scroll">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">1. 对比视图与方案选择</span>
+        <span class="sec-hint">0 / 1 / 2 / 3 · V切屏</span>
+      </div>
+      <div class="seg-grid cols-3" id="view-group">
+        <button class="seg-btn active" data-view="quad">四方案同屏</button>
+        <button class="seg-btn" data-view="split">左右双屏对比</button>
+        <button class="seg-btn" data-view="single">单方案特写</button>
+      </div>
+      <div class="seg-grid cols-4" id="scheme-group" style="margin-top:6px;">
+        <button class="seg-btn danger" data-scheme="0">0 现状</button>
+        <button class="seg-btn green active" data-scheme="A">A 极简</button>
+        <button class="seg-btn cyan" data-scheme="B">B 布阵</button>
+        <button class="seg-btn" data-scheme="C">C 动态</button>
+      </div>
+      <div class="note-box" id="scheme-desc">
+        <strong>方案 A（推荐底座 · Broken Arrow 风）</strong>：真实小尺寸侧躺 M18 发烟罐 + 罐口贴地彩粉/焦灰痕，彻底移除「橘色门垫」；启用 8×8 体积云图集三段流体、高反差军绿明暗与烟柱地面动态软投影。
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">2. 信号烟色板与空投类型</span>
+        <span class="sec-hint">Bloom &lt; 1.35</span>
+      </div>
+      <div class="seg-grid cols-2" id="preset-group">
+        <button class="seg-btn green active" data-preset="dz_green">DZ 信号绿 (伞降)</button>
+        <button class="seg-btn" data-preset="dz_violet">DZ 信号紫 (伞降)</button>
+        <button class="seg-btn" data-preset="lz_orange">LZ 信号橘 (机降)</button>
+        <button class="seg-btn" data-preset="lz_amber">LZ 信号琥珀 (吊运)</button>
+      </div>
+      <div class="seg-grid cols-4" id="pattern-group" style="margin-top:6px;">
+        <button class="seg-btn active" data-pattern="auto">B随DZ/LZ</button>
+        <button class="seg-btn" data-pattern="T">T字布阵</button>
+        <button class="seg-btn" data-pattern="X">X十字标</button>
+        <button class="seg-btn" data-pattern="Y">倒Y(HLZ)</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">3. 战场工况与动画节拍</span>
+        <span class="sec-hint">W 下洗 · R 重播</span>
+      </div>
+      <div class="seg-grid cols-2" id="state-group">
+        <button class="seg-btn active" data-mode="calm">常规顺风信号烟</button>
+        <button class="seg-btn" data-mode="downwash">旋翼悬停下洗(混尘)</button>
+      </div>
+      <div class="btn-row">
+        <button class="action-btn" id="btn-ignite">重播点火初喷 [R]</button>
+        <button class="action-btn sec-btn" id="btn-touchdown">触地平滑消隐</button>
+      </div>
+      <div class="btn-row">
+        <button class="action-btn sec-btn" id="btn-pause">暂停 / 定格 [Space]</button>
+        <button class="action-btn sec-btn" id="btn-slow">1.0× 正常速率</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">4. 流体、地面投影与基线</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>环境风速（贴地卷涌/顺风拉丝）</span><strong id="v-wind">4.5 m/s</strong></div>
+        <input type="range" id="r-wind" min="0" max="14" step="0.5" value="4.5" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>风向方位角（防烟柱互遮）</span><strong id="v-wdir">-42°</strong></div>
+        <input type="range" id="r-wdir" min="-180" max="180" step="2" value="-42" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>阵风成簇湍流（消除均匀直管）</span><strong id="v-clump">0.85</strong></div>
+        <input type="range" id="r-clump" min="0" max="1.5" step="0.05" value="0.85" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>烟柱地面动态软投影强度</span><strong id="v-shadow">0.82</strong></div>
+        <input type="range" id="r-shadow" min="0" max="1.2" step="0.05" value="0.82" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>贴地角标克制度（新方案）</span><strong id="v-mark">极淡微标</strong></div>
+        <input type="range" id="r-mark" min="0" max="2" step="1" value="0" />
+      </div>
+      <div class="seg-grid cols-2" id="res-group" style="margin-top:8px;">
+        <button class="seg-btn active" data-res="540p">540p A1 微缩基线</button>
+        <button class="seg-btn" data-res="hd">原生高清审视</button>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="help-footer">
+  <span><kbd>左键</kbd>旋转视角</span>
+  <span><kbd>右/中键</kbd>平移</span>
+  <span><kbd>滚轮</kbd>缩放</span>
+  <span><kbd>0~3</kbd>选方案 A/B/C</span>
+  <span><kbd>V</kbd>切四屏/双屏/单屏</span>
+  <span><kbd>W</kbd>旋翼下洗</span>
+  <span><kbd>R</kbd>重播点火</span>
+  <span><kbd>Space</kbd>暂停</span>
+  <span><kbd>H</kbd>隐藏面板</span>
+</div>
+
+<div id="fallback-msg">当前浏览器未启用 WebGL2，无法运行离线对比预览。</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: true });
+  if (!gl) {
+    document.getElementById('fallback-msg').style.display = 'flex';
+    return;
+  }
+
+  const DEG2RAD = Math.PI / 180;
+  const TWO_PI = Math.PI * 2;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+  const smoothstep = (e0, e1, x) => {
+    if (e0 > e1) {
+      const t = clamp((x - e1) / Math.max(1e-6, e0 - e1), 0, 1);
+      return 1 - t * t * (3 - 2 * t);
+    }
+    const t = clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  // ==================== 零依赖矩阵与相机工具 ====================
+  const M4 = {
+    create: () => new Float32Array(16),
+    identity(o) {
+      o.fill(0); o[0] = o[5] = o[10] = o[15] = 1; return o;
+    },
+    ortho(o, l, r, b, t, n, f) {
+      o.fill(0);
+      o[0] = 2 / (r - l);
+      o[5] = 2 / (t - b);
+      o[10] = -2 / (f - n);
+      o[12] = -(r + l) / (r - l);
+      o[13] = -(t + b) / (t - b);
+      o[14] = -(f + n) / (f - n);
+      o[15] = 1;
+      return o;
+    },
+    lookAt(o, eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+      let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+      l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+      const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+      o[0] = xx; o[4] = xy; o[8] = xz; o[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      o[1] = yx; o[5] = yy; o[9] = yz; o[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      o[2] = zx; o[6] = zy; o[10] = zz; o[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      o[3] = 0; o[7] = 0; o[11] = 0; o[15] = 1;
+      return o;
+    },
+    mul(o, a, b) {
+      const r = new Float32Array(16);
+      for (let c = 0; c < 4; c += 1) {
+        for (let i = 0; i < 4; i += 1) {
+          r[c * 4 + i] = a[i] * b[c * 4] + a[4 + i] * b[c * 4 + 1] + a[8 + i] * b[c * 4 + 2] + a[12 + i] * b[c * 4 + 3];
+        }
+      }
+      o.set(r);
+      return o;
+    },
+    project(vp, wx, wy, wz, vx, vy, vw, vh) {
+      const x = vp[0] * wx + vp[4] * wy + vp[8] * wz + vp[12];
+      const y = vp[1] * wx + vp[5] * wy + vp[9] * wz + vp[13];
+      const w = vp[3] * wx + vp[7] * wy + vp[11] * wz + vp[15];
+      if (Math.abs(w) < 1e-5) return null;
+      return [
+        vx + (x / w * 0.5 + 0.5) * vw,
+        vy + (1 - (y / w * 0.5 + 0.5)) * vh,
+      ];
+    },
+  };
+
+  function compileShader(type, src, label) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const info = gl.getShaderInfoLog(sh) || 'unknown';
+      console.error(`[ShaderCompile:${label}]`, info);
+      throw new Error(`Shader 编译失败 (${label}): ${info}`);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc, label) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc, `${label}.VS`);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc, `${label}.FS`);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const info = gl.getProgramInfoLog(prog) || 'unknown';
+      console.error(`[ProgramLink:${label}]`, info);
+      throw new Error(`Program 链接失败 (${label}): ${info}`);
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return prog;
+  }
+
+  // ==================== 启动内联烘焙 8×8 (512×512) 真体积云多通道图集 ====================
+  function bakeVolumetricSmokeAtlases() {
+    const t0 = performance.now();
+    const GRID = 8;
+    const CELL = 64;
+    const SIZE = GRID * CELL; // 512
+    const normAlpha = new Uint8Array(SIZE * SIZE * 4);
+    const thickErode = new Uint8Array(SIZE * SIZE * 4);
+
+    // 预生成 64x64 周期性可平铺 2D fBM 噪声查表
+    const NT = 64;
+    const hash2 = (ix, iy, seed) => {
+      let n = Math.imul(ix & 63, 374761393) + Math.imul(iy & 63, 668265263) + Math.imul(seed, 1442695041);
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+    };
+    const periodicNoise = (x, y, freq, seed) => {
+      const px = x * freq;
+      const py = y * freq;
+      const ix = Math.floor(px);
+      const iy = Math.floor(py);
+      const fx = px - ix;
+      const fy = py - iy;
+      const u = fx * fx * (3 - 2 * fx);
+      const v = fy * fy * (3 - 2 * fy);
+      const x0 = ((ix % freq) + freq) % freq;
+      const x1 = (x0 + 1) % freq;
+      const y0 = ((iy % freq) + freq) % freq;
+      const y1 = (y0 + 1) % freq;
+      const a = hash2(x0, y0, seed);
+      const b = hash2(x1, y0, seed);
+      const c = hash2(x0, y1, seed);
+      const d = hash2(x1, y1, seed);
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    };
+    const fbmLow = new Float32Array(NT * NT);
+    const fbmHi = new Float32Array(NT * NT);
+    for (let y = 0; y < NT; y += 1) {
+      const ny = y / NT;
+      for (let x = 0; x < NT; x += 1) {
+        const nx = x / NT;
+        fbmLow[y * NT + x] = (
+          periodicNoise(nx, ny, 3, 11) * 0.56
+          + periodicNoise(nx, ny, 6, 29) * 0.30
+          + periodicNoise(nx, ny, 12, 47) * 0.14
+        );
+        fbmHi[y * NT + x] = (
+          periodicNoise(nx, ny, 5, 73) * 0.48
+          + periodicNoise(nx, ny, 11, 101) * 0.34
+          + periodicNoise(nx, ny, 22, 137) * 0.18
+        );
+      }
+    }
+    const sampleTile = (arr, u, v) => {
+      const px = ((u % 1) + 1) % 1 * NT;
+      const py = ((v % 1) + 1) % 1 * NT;
+      const ix = Math.floor(px) & 63;
+      const iy = Math.floor(py) & 63;
+      const ix1 = (ix + 1) & 63;
+      const iy1 = (iy + 1) & 63;
+      const fx = px - Math.floor(px);
+      const fy = py - Math.floor(py);
+      const a = arr[iy * NT + ix];
+      const b = arr[iy * NT + ix1];
+      const c = arr[iy1 * NT + ix];
+      const d = arr[iy1 * NT + ix1];
+      return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+    };
+
+    // 9 颗黄金螺旋分布亚球，用 Smooth-Min 融合体积高度场（三段图集节律：紧凑 -> 翻滚菜花 -> 絮状撕裂）
+    const heightBuf = new Float32Array(CELL * CELL);
+    const lobeCount = 9;
+    const lobeX = new Float32Array(lobeCount);
+    const lobeY = new Float32Array(lobeCount);
+    const lobeR = new Float32Array(lobeCount);
+    const smin = (a, b, k) => {
+      const h = Math.max(k - Math.abs(a - b), 0) / k;
+      return Math.min(a, b) - h * h * k * 0.25;
+    };
+
+    for (let f = 0; f < 64; f += 1) {
+      const gx = f % GRID;
+      const gy = Math.floor(f / GRID);
+      const t01 = f / 63;
+      const spin = t01 * 2.1 + (f * 0.618034) * 0.15;
+      const spread = lerp(0.18, 0.36, t01);
+
+      for (let l = 0; l < lobeCount; l += 1) {
+        const ang = l * 2.399963 + spin + Math.sin(t01 * 6.28 + l) * 0.22;
+        const rad = spread * Math.sqrt((l + 0.3) / lobeCount);
+        lobeX[l] = Math.cos(ang) * rad;
+        lobeY[l] = Math.sin(ang) * rad;
+        lobeR[l] = (l === 0 ? 0.44 : (0.28 + 0.08 * Math.sin(l * 1.9 + f * 0.3))) * lerp(0.92, 1.04, t01);
+      }
+
+      const ox = (f * 0.173) % 1;
+      const oy = (f * 0.317) % 1;
+
+      for (let py = 0; py < CELL; py += 1) {
+        const v = (py + 0.5) / CELL;
+        const qy = v * 2 - 1;
+        for (let px = 0; px < CELL; px += 1) {
+          const u = (px + 0.5) / CELL;
+          const qx = u * 2 - 1;
+          const r2d = Math.hypot(qx, qy);
+          if (r2d > 0.90) {
+            heightBuf[py * CELL + px] = 0;
+            continue;
+          }
+
+          // 多球体 Smooth-Min SDF
+          let d = 10.0;
+          for (let l = 0; l < lobeCount; l += 1) {
+            const dl = Math.hypot(qx - lobeX[l], qy - lobeY[l]) - lobeR[l];
+            d = l === 0 ? dl : smin(d, dl, 0.20);
+          }
+
+          const nLow = sampleTile(fbmLow, u * 0.88 + ox, v * 0.88 + oy);
+          const nHi = sampleTile(fbmHi, u * 1.35 - oy * 0.7, v * 1.35 + ox * 0.7);
+          const disp = (nLow - 0.5) * 0.26 + (nHi - 0.5) * 0.12;
+          const edgeFade = 1.0 - smoothstep(0.62, 0.86, r2d);
+          const sdf = d + disp * (0.7 + 0.5 * t01);
+          const dens = clamp(-sdf * 2.55, 0, 1.35) * edgeFade;
+          heightBuf[py * CELL + px] = dens;
+        }
+      }
+
+      // 中心差分法线 + 厚度 + 侵蚀通道写入纹理像素
+      for (let py = 0; py < CELL; py += 1) {
+        const ax = gx * CELL;
+        const ay = gy * CELL + py;
+        const pm = Math.max(0, py - 1);
+        const pp = Math.min(CELL - 1, py + 1);
+        for (let px = 0; px < CELL; px += 1) {
+          const lm = Math.max(0, px - 1);
+          const lp = Math.min(CELL - 1, px + 1);
+          const hC = heightBuf[py * CELL + px];
+          const idx = (ay * SIZE + ax + px) * 4;
+
+          const u = (px + 0.5) / CELL;
+          const v = (py + 0.5) / CELL;
+          const erodeVal = clamp(sampleTile(fbmHi, u * 1.15 + oy, v * 1.15 - ox) * 0.72 + sampleTile(fbmLow, u + ox, v + oy) * 0.28, 0.08, 0.96);
+
+          if (hC <= 0.002) {
+            normAlpha[idx] = 128;
+            normAlpha[idx + 1] = 128;
+            normAlpha[idx + 2] = 255;
+            normAlpha[idx + 3] = 0;
+            thickErode[idx] = 30;
+            thickErode[idx + 1] = Math.round(erodeVal * 255);
+            thickErode[idx + 2] = 128;
+            thickErode[idx + 3] = 255;
+            continue;
+          }
+
+          const dhdx = (heightBuf[py * CELL + lp] - heightBuf[py * CELL + lm]) * 6.5;
+          const dhdy = (heightBuf[pp * CELL + px] - heightBuf[pm * CELL + px]) * 6.5;
+          let nx = -dhdx;
+          let ny = dhdy;
+          let nz = 1.05;
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          nx /= nl; ny /= nl; nz /= nl;
+
+          const alpha = clamp(Math.pow(clamp(hC, 0, 1), 0.78), 0, 1);
+          const thick = clamp(0.28 + hC * 0.62, 0.08, 1.0);
+          normAlpha[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+          normAlpha[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          normAlpha[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          normAlpha[idx + 3] = Math.round(alpha * 255);
+
+          thickErode[idx] = Math.round(thick * 255);
+          thickErode[idx + 1] = Math.round(erodeVal * 255);
+          thickErode[idx + 2] = Math.round(clamp(hC * 0.8, 0, 1) * 255);
+          thickErode[idx + 3] = 255;
+        }
+      }
+    }
+
+    const mkTex = (data) => {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SIZE, SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    };
+
+    const elapsed = performance.now() - t0;
+    document.getElementById('m-bake').textContent = `${elapsed.toFixed(1)} ms`;
+    return {
+      texNormAlpha: mkTex(normAlpha),
+      texThickErode: mkTex(thickErode),
+      bakeMs: elapsed,
+    };
+  }
+
+  const ATLASES = bakeVolumetricSmokeAtlases();
+
+  // ==================== 预设色板（针对 A1 调色与真实日光 M18 校准） ====================
+  const PRESETS = {
+    dz_green: {
+      key: 'dz_green',
+      kind: 'dz',
+      label: 'DZ 信号绿',
+      oldSmokeCore: [0.11, 0.56, 0.28],
+      oldSmokeMid: [0.18, 0.67, 0.35],
+      oldSmokeTail: [0.33, 0.64, 0.43],
+      smokeCore: [0.020, 0.38, 0.068],
+      smokeMid: [0.048, 0.56, 0.115],
+      smokeTail: [0.15, 0.52, 0.19],
+      markerCol: [0.22, 0.50, 0.30],
+      etaCol: [0.36, 0.68, 0.42],
+      bandCol: [0.06, 0.50, 0.15],
+      dustTint: [0.22, 0.30, 0.15],
+    },
+    dz_violet: {
+      key: 'dz_violet',
+      kind: 'dz',
+      label: 'DZ 信号紫',
+      oldSmokeCore: [0.42, 0.14, 0.54],
+      oldSmokeMid: [0.54, 0.24, 0.66],
+      oldSmokeTail: [0.58, 0.40, 0.66],
+      smokeCore: [0.28, 0.036, 0.42],
+      smokeMid: [0.42, 0.085, 0.56],
+      smokeTail: [0.44, 0.22, 0.52],
+      markerCol: [0.44, 0.28, 0.52],
+      etaCol: [0.60, 0.40, 0.70],
+      bandCol: [0.40, 0.10, 0.54],
+      dustTint: [0.32, 0.22, 0.30],
+    },
+    lz_orange: {
+      key: 'lz_orange',
+      kind: 'lz',
+      label: 'LZ 信号橘红',
+      oldSmokeCore: [0.76, 0.22, 0.06],
+      oldSmokeMid: [0.85, 0.33, 0.11],
+      oldSmokeTail: [0.78, 0.47, 0.28],
+      smokeCore: [0.72, 0.085, 0.015],
+      smokeMid: [0.86, 0.18, 0.028],
+      smokeTail: [0.68, 0.28, 0.11],
+      markerCol: [0.62, 0.32, 0.12],
+      etaCol: [0.82, 0.44, 0.16],
+      bandCol: [0.78, 0.16, 0.03],
+      dustTint: [0.42, 0.28, 0.16],
+    },
+    lz_amber: {
+      key: 'lz_amber',
+      kind: 'lz',
+      label: 'LZ 信号琥珀',
+      oldSmokeCore: [0.74, 0.48, 0.08],
+      oldSmokeMid: [0.82, 0.58, 0.16],
+      oldSmokeTail: [0.76, 0.64, 0.36],
+      smokeCore: [0.64, 0.34, 0.015],
+      smokeMid: [0.80, 0.48, 0.032],
+      smokeTail: [0.64, 0.48, 0.14],
+      markerCol: [0.60, 0.46, 0.18],
+      etaCol: [0.78, 0.60, 0.24],
+      bandCol: [0.76, 0.50, 0.05],
+      dustTint: [0.42, 0.34, 0.18],
+    },
+  };
+
+  const SCHEME_DESCS = {
+    '0': '<strong>0 现状（痛点复现）</strong>：放大的竖立大绿罐（像储油桶）+ 单块橘色长方形布板（像门垫/折叠床）+ 偏粗贴地箭标 + 简易程序化薄荷青均匀“牙膏管”烟柱 + 无地面软影。',
+    'A': '<strong>方案 A（推荐底座 · Broken Arrow 风）</strong>：去除橘色大长方布板，改为贴近真实比例的侧躺 M18 金属发烟罐 + 罐口贴地焦粉痕；复用 8×8 体积云法线图集 + 三段脉动流体 + 地面动态软投影 + 高反差日光绿明暗。',
+    'B': '<strong>方案 B（北约先锋考据布阵 · AFMAN 13-217）</strong>：保留方案 A 全套体积云烟柱、小罐与地面软影；将门垫替换为真正可读的细长条状 VS-17 布带与防风沙袋（DZ「T/X」标、LZ NATO「倒 Y」标）。',
+    'C': '<strong>方案 C（强战场动态 · 点火混尘版）</strong>：叠加 0~0.7s 点火爆喷初舌、旋翼下洗外环 30% 泥尘混色（Brownout/Greenout）、下洗吹弯草簇及触地余烟袅袅收尾。',
+  };
+
+  // ==================== 地形高度与程序化网格 ====================
+  const SUN_RAW = [-0.96, 1.32, 0.58];
+  const sunL = Math.hypot(...SUN_RAW);
+  const SUN_DIR = [SUN_RAW[0] / sunL, SUN_RAW[1] / sunL, SUN_RAW[2] / sunL];
+
+  function terrainY(x, z) {
+    // 四处信标位保持平缓微丘地形，最右侧方案 C（x=+16.5）临近水泥停机坪边缘
+    const apron = smoothstep(10.0, 15.0, x);
+    const hill = (
+      0.55 * Math.sin(x * 0.085 + 0.3) * Math.cos(z * 0.105 - 0.15)
+      + 0.24 * Math.sin((x + z) * 0.18)
+      + 0.12 * Math.cos(x * 0.27 - z * 0.22)
+    );
+    return hill * (1 - apron * 0.85) + 0.18 * apron;
+  }
+
+  function terrainNormal(x, z) {
+    const e = 0.35;
+    const hL = terrainY(x - e, z);
+    const hR = terrainY(x + e, z);
+    const hD = terrainY(x, z - e);
+    const hU = terrainY(x, z + e);
+    let nx = (hL - hR) / (2 * e);
+    let ny = 1.0;
+    let nz = (hD - hU) / (2 * e);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    return [nx / l, ny / l, nz / l];
+  }
+
+  // ==================== 着色器程序 ====================
+  // 1. 地形与刚体道具通用前向着色（输出至线性 HDR 颜色缓冲区，随后统一过 A1 调色 PostPass）
+  const TERRAIN_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec3 aCol;
+    uniform mat4 uVP;
+    out vec3 vPos;
+    out vec3 vNorm;
+    out vec3 vCol;
+    void main() {
+      vPos = aPos;
+      vNorm = aNorm;
+      vCol = aCol;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const TERRAIN_FS = `#version 300 es
+    precision highp float;
+    in vec3 vPos;
+    in vec3 vNorm;
+    in vec3 vCol;
+    uniform vec3 uSunDir;
+    uniform float uIsTerrain;
+    out vec4 outCol;
+
+    float h2(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+    float vn(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x),
+                 mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      vec3 skyAmb = mix(vec3(0.24, 0.28, 0.34), vec3(0.46, 0.56, 0.68), N.y * 0.5 + 0.5);
+      vec3 col = vCol;
+
+      if (uIsTerrain > 0.5) {
+        float n1 = vn(vPos.xz * 0.22);
+        float n2 = vn(vPos.xz * 0.85);
+        float n3 = vn(vPos.xz * 2.4);
+        float g = n1 * 0.5 + n2 * 0.32 + n3 * 0.18;
+        vec3 grass = vec3(0.11, 0.155, 0.058) * (0.82 + 0.38 * g);
+        vec3 dirt = vec3(0.21, 0.165, 0.095) * (0.85 + 0.30 * n2);
+        float dirtMask = smoothstep(0.55, 0.78, vn(vPos.xz * 0.13 + vec2(4.2, -2.7)));
+        col = mix(grass, dirt, dirtMask * 0.72);
+
+        // 东侧机场混凝土停机坪与警戒线 (x > 14.2)
+        float apron = smoothstep(13.6, 14.6, vPos.x);
+        if (apron > 0.001) {
+          float sx = abs(mod(vPos.x + 1.5, 4.5) - 2.25) < 0.06 ? 1.0 : 0.0;
+          float sz = abs(mod(vPos.z + 1.5, 4.5) - 2.25) < 0.06 ? 1.0 : 0.0;
+          float seam = max(sx, sz);
+          vec3 conc = vec3(0.22, 0.23, 0.22) * (0.90 + 0.20 * g) * (1.0 - seam * 0.22);
+          if (abs(vPos.x - 14.9) < 0.15) conc = vec3(0.46, 0.34, 0.09);
+          col = mix(col, conc, apron);
+        }
+      }
+
+      vec3 lit = col * (skyAmb * 0.58 + vec3(1.12, 1.01, 0.88) * (ndl * 0.88 + 0.12));
+      outCol = vec4(lit, 1.0);
+    }
+  `;
+
+  // 2. 动态道具 / 小草 / 地面烟影 / 焦粉痕着色（支持 Bayer 淡出 + 软圆地面影）
+  const PROP_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec3 aCol;
+    layout(location=3) in vec2 aMeta; // x = fade/alpha, y = shadeMode (0=litProp, 1=softShadowBlob, 2=scorchPowderDecal)
+    uniform mat4 uVP;
+    out vec3 vNorm;
+    out vec3 vCol;
+    out vec2 vMeta;
+    out vec2 vLocalUv;
+    void main() {
+      vNorm = aNorm;
+      vCol = aCol;
+      vMeta = aMeta;
+      vLocalUv = aNorm.xy;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const PROP_FS = `#version 300 es
+    precision highp float;
+    in vec3 vNorm;
+    in vec3 vCol;
+    in vec2 vMeta;
+    in vec2 vLocalUv;
+    uniform vec3 uSunDir;
+    out vec4 outCol;
+
+    float bayer4(vec2 fc) {
+      vec2 p = mod(floor(fc), 4.0);
+      float ix = abs(mod(p.x, 2.0) - mod(p.y, 2.0)) * 8.0 + mod(p.y, 2.0) * 4.0 + abs(floor(p.x * 0.5) - floor(p.y * 0.5)) * 2.0 + floor(p.y * 0.5);
+      return (ix + 0.5) / 16.0;
+    }
+
+    void main() {
+      float fade = vMeta.x;
+      float mode = vMeta.y;
+      if (fade <= 0.004) discard;
+
+      if (mode > 0.5) {
+        // 1 = 地面烟柱软投影 / 2 = 罐口焦粉溅斑（利用 vLocalUv 存储 [-1, 1] 径向距离场）
+        float r = length(vLocalUv);
+        if (r >= 1.0) discard;
+        float soft = 1.0 - smoothstep(0.14, 1.0, r);
+        soft *= soft;
+        if (mode > 1.5) {
+          float ring = 1.0 - smoothstep(0.22, 0.95, r);
+          outCol = vec4(vCol, fade * ring);
+        } else {
+          outCol = vec4(vCol, fade * soft);
+        }
+        return;
+      }
+
+      if (fade < 0.995 && bayer4(gl_FragCoord.xy) > fade) discard;
+      vec3 N = normalize(vNorm);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      float wrapNdl = max(0.0, (dot(N, uSunDir) + 0.25) / 1.25);
+      vec3 skyAmb = mix(vec3(0.24, 0.28, 0.34), vec3(0.45, 0.54, 0.65), N.y * 0.5 + 0.5);
+      vec3 lit = vCol * (skyAmb * 0.58 + vec3(1.10, 1.00, 0.87) * (wrapNdl * 0.72 + ndl * 0.28));
+      outCol = vec4(lit, 1.0);
+    }
+  `;
+
+  // 3. 贴地战术角标着色（现状粗 V/虚线 vs 新版极细收敛角标）
+  const MARKER_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec2 aLocal;
+    layout(location=2) in vec4 aCol;
+    layout(location=3) in vec4 aEta; // rgb + progress
+    layout(location=4) in vec4 aParams; // x=mode(0=old,1=cleanThin), y=isLZ, z=downwash, w=timeSeed
+    uniform mat4 uVP;
+    out vec2 vLocal;
+    out vec4 vCol;
+    out vec4 vEta;
+    out vec4 vParams;
+    void main() {
+      vLocal = aLocal;
+      vCol = aCol;
+      vEta = aEta;
+      vParams = aParams;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const MARKER_FS = `#version 300 es
+    precision highp float;
+    in vec2 vLocal;
+    in vec4 vCol;
+    in vec4 vEta;
+    in vec4 vParams;
+    uniform float uTime;
+    uniform float uMarkLevel; // 0=极淡, 1=标准, 2=隐藏
+    out vec4 outCol;
+
+    float sdSeg(vec2 p, vec2 a, vec2 b) {
+      vec2 pa = p - a, ba = b - a;
+      float h = clamp(dot(pa, ba) / max(1e-6, dot(ba, ba)), 0.0, 1.0);
+      return length(pa - ba * h);
+    }
+
+    void main() {
+      float baseA = vCol.a;
+      if (baseA <= 0.004) discard;
+      float isOld = step(vParams.x, 0.5);
+      if (isOld < 0.5 && uMarkLevel > 1.5) discard;
+
+      vec2 p = vLocal;
+      float fw = max(max(fwidth(p.x), fwidth(p.y)), 0.004);
+      vec2 ap = abs(p);
+      float isLZ = vParams.y;
+      float prog = vEta.a;
+
+      float cornerR = isOld > 0.5 ? 0.68 : 0.76;
+      float arm = isOld > 0.5 ? 0.21 : 0.12;
+      float strokeB = isOld > 0.5 ? max(0.024, fw * 1.15) : max(0.0085, fw * 0.58);
+
+      float dH = sdSeg(ap, vec2(cornerR - arm, cornerR), vec2(cornerR, cornerR));
+      float dV = sdSeg(ap, vec2(cornerR, cornerR - arm), vec2(cornerR, cornerR));
+      float dBracket = min(dH, dV);
+      if (isOld > 0.5 && isLZ > 0.5) {
+        dBracket = min(dBracket, sdSeg(ap, vec2(cornerR - 0.13, cornerR - 0.05), vec2(cornerR - 0.05, cornerR - 0.13)));
+      }
+
+      float bracketMask = (1.0 - smoothstep(strokeB - fw * 0.4, strokeB + fw * 0.7, dBracket)) * (isOld > 0.5 ? 1.0 : 0.72);
+
+      // 中心极细刻度
+      float strokeC = max(0.008, fw * 0.52);
+      float dCross = min(sdSeg(ap, vec2(0.16, 0.0), vec2(0.26, 0.0)), sdSeg(ap, vec2(0.0, 0.16), vec2(0.0, 0.26)));
+      float crossMask = (1.0 - smoothstep(strokeC - fw * 0.35, strokeC + fw * 0.6, dCross)) * (isOld > 0.5 ? 0.42 : 0.20);
+
+      // 外圈极细 ETA 进度弧（新方案仅保留极细虚刻弧 + 进度游标，彻底杜绝实心圆环感）
+      float etaR = isOld > 0.5 ? 1.06 : 1.14;
+      float strokeE = isOld > 0.5 ? max(0.017, fw * 0.90) : max(0.0075, fw * 0.48);
+      float dRing = abs(length(p) - etaR);
+      float ang = mod(atan(p.x, -p.y) + 6.2831853, 6.2831853) / 6.2831853;
+      float dash = smoothstep(-0.15, 0.15, sin(ang * 6.2831853 * 36.0));
+      float trackMask = (1.0 - smoothstep(strokeE * 0.7, strokeE * 0.7 + fw * 0.75, dRing)) * dash * (isOld > 0.5 ? 0.24 : 0.04);
+
+      float arcMask = 0.0;
+      if (prog > 0.004) {
+        float aa = max(0.004, fw / max(0.3, etaR * 6.2831853));
+        float inArc = 1.0 - smoothstep(prog - aa, prog + aa, ang);
+        float cleanDash = isOld > 0.5 ? 1.0 : mix(0.28, 1.0, smoothstep(-0.1, 0.25, sin(ang * 6.2831853 * 48.0)));
+        arcMask = (1.0 - smoothstep(strokeE - fw * 0.35, strokeE + fw * 0.7, dRing)) * inArc * cleanDash * (isOld > 0.5 ? 0.85 : 0.42);
+      }
+
+      float dCard = min(sdSeg(ap, vec2(etaR - 0.02, 0.0), vec2(etaR + 0.05, 0.0)), sdSeg(ap, vec2(0.0, etaR - 0.02), vec2(0.0, etaR + 0.05)));
+      float cardMask = (1.0 - smoothstep(strokeC - fw * 0.3, strokeC + fw * 0.6, dCard)) * (isOld > 0.5 ? 0.45 : 0.28);
+
+      float levelGain = (isOld < 0.5 && uMarkLevel < 0.5) ? 0.52 : 1.0;
+      float fgAlpha = clamp(max(max(bracketMask, crossMask), max(max(trackMask, arcMask), cardMask)) * baseA * levelGain, 0.0, 0.88);
+      float backAlpha = (1.0 - smoothstep(strokeB * 1.6, strokeB * 2.4 + fw, dBracket)) * 0.18 * baseA * levelGain;
+      float totalA = clamp(fgAlpha + backAlpha * (1.0 - fgAlpha), 0.0, 0.92);
+      float patchFade = 1.0 - smoothstep(1.18, 1.30, max(ap.x, ap.y));
+      totalA *= patchFade;
+      if (totalA <= 0.004) discard;
+
+      vec3 col = mix(vCol.rgb, vEta.rgb, clamp(arcMask / max(0.001, bracketMask + arcMask), 0.0, 1.0));
+      col = mix(vec3(0.03, 0.035, 0.04), col, clamp(fgAlpha / max(0.001, totalA), 0.0, 1.0));
+      outCol = vec4(col, totalA);
+    }
+  `;
+
+  // 4. 信号烟雾粒子着色（xMode=0 旧版程序化均匀薄荷牙膏；xMode=1 8×8 真体积云法线 + 厚度自遮蔽 + 尾段絮丝侵蚀）
+  const SMOKE_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec2 aUv;
+    layout(location=2) in vec4 aCol;
+    layout(location=3) in vec4 aMeta; // x=frame01, y=rotRad, z=mode(0=old,1=volAtlas), w=life01
+    uniform mat4 uVP;
+    uniform mat4 uView;
+    uniform vec3 uSunDir;
+    out vec4 vCol;
+    out vec2 vUv;
+    out vec4 vMeta;
+    out vec3 vSunBill;
+    void main() {
+      vCol = aCol;
+      vUv = aUv;
+      vMeta = aMeta;
+      vec3 sv = normalize((uView * vec4(uSunDir, 0.0)).xyz);
+      vSunBill = normalize(vec3(sv.x, sv.y, max(0.32, sv.z * 0.65 + 0.45)));
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const SMOKE_FS = `#version 300 es
+    precision highp float;
+    in vec4 vCol;
+    in vec2 vUv;
+    in vec4 vMeta;
+    in vec3 vSunBill;
+    uniform sampler2D uAtlasNormAlpha;
+    uniform sampler2D uAtlasThickErode;
+    uniform vec3 uSunDir;
+    uniform float uTime;
+    out vec4 outCol;
+
+    vec4 sampleAtlas(sampler2D tex, float frameIdx, vec2 uv) {
+      float f = clamp(floor(frameIdx), 0.0, 63.0);
+      float gx = mod(f, 8.0);
+      float gy = floor(f / 8.0);
+      vec2 cellUv = (vec2(gx, gy) + clamp(uv, 0.015, 0.985)) / 8.0;
+      return texture(tex, cellUv);
+    }
+
+    void main() {
+      float alpha = vCol.a;
+      if (alpha <= 0.004) discard;
+
+      float mode = vMeta.z;
+      float life01 = vMeta.w;
+
+      if (mode < 0.5) {
+        // 0 现状：简陋 2D sin 球面烟团（偏平偏灰青）
+        vec2 q = vUv * 2.0 - 1.0;
+        float r2 = dot(q, q);
+        if (r2 >= 1.0) discard;
+        float rad = sqrt(r2);
+        float boxFade = 1.0 - smoothstep(0.60, 0.98, max(abs(q.x), abs(q.y)));
+        float wobble = 0.09 * sin(atan(q.y, q.x) * 3.0 + vMeta.y * 5.0 + uTime * 0.5);
+        float puff = (1.0 - smoothstep(0.30, 0.95, rad + wobble)) * boxFade;
+        vec3 sn = normalize(vec3(q.x, q.y, sqrt(max(0.10, 1.0 - min(r2, 0.94)))));
+        float lm = clamp((dot(sn, vSunBill) + 0.45) / 1.45, 0.0, 1.0);
+        vec3 rgb = mix(vCol.rgb * vec3(0.45, 0.50, 0.56), vCol.rgb * 1.15, lm);
+        float aOut = alpha * puff;
+        if (aOut < 0.005) discard;
+        outCol = vec4(rgb, aOut);
+        return;
+      }
+
+      // 新方案：8×8 体积云图集帧间插值 + 切线法线受光 + 凹谷自阴影 + 尾段絮状侵蚀
+      float rot = vMeta.y;
+      float cs = cos(rot), sn = sin(rot);
+      vec2 qc = vUv - 0.5;
+      vec2 ruv = vec2(qc.x * cs - qc.y * sn, qc.x * sn + qc.y * cs) + 0.5;
+      if (ruv.x < 0.01 || ruv.x > 0.99 || ruv.y < 0.01 || ruv.y > 0.99) discard;
+
+      float fFloat = clamp(vMeta.x, 0.0, 62.999);
+      float f0 = floor(fFloat);
+      float f1 = min(63.0, f0 + 1.0);
+      float ft = fract(fFloat);
+
+      vec4 na0 = sampleAtlas(uAtlasNormAlpha, f0, ruv);
+      vec4 na1 = sampleAtlas(uAtlasNormAlpha, f1, ruv);
+      vec4 na = mix(na0, na1, ft);
+
+      vec4 te0 = sampleAtlas(uAtlasThickErode, f0, ruv);
+      vec4 te1 = sampleAtlas(uAtlasThickErode, f1, ruv);
+      vec4 te = mix(te0, te1, ft);
+
+      float boxFade = 1.0 - smoothstep(0.62, 0.96, max(abs(qc.x) * 2.0, abs(qc.y) * 2.0));
+      float rawDens = na.a * boxFade;
+      if (rawDens <= 0.01) discard;
+
+      // 尾段随寿命提高侵蚀阈值，把平滑团块自然撕成丝缕薄雾
+      float erodeCut = smoothstep(0.38, 0.98, life01) * 0.66;
+      float erodeMask = smoothstep(erodeCut - 0.14, erodeCut + 0.18, te.g + rawDens * 0.45);
+      float puff = rawDens * erodeMask;
+      if (puff <= 0.006) discard;
+
+      // 从贴图旋转切线空间恢复观察平面立体法线
+      vec3 tNorm = na.rgb * 2.0 - 1.0;
+      vec3 wBillNorm = normalize(vec3(
+        tNorm.x * cs + tNorm.y * sn,
+        -tNorm.x * sn + tNorm.y * cs,
+        max(0.18, tNorm.z)
+      ));
+
+      float ndl = clamp(dot(wBillNorm, vSunBill) * 0.85 + 0.22, 0.0, 1.0);
+      float cavityAo = mix(0.38, 1.12, te.r);
+      float rimTerm = max(1e-4, clamp(1.0 - wBillNorm.z, 0.0, 1.0));
+      float wrapRim = pow(rimTerm, 1.8) * max(0.0, dot(vec2(wBillNorm.x, wBillNorm.y), normalize(vSunBill.xy + vec2(1e-4)))) * 0.28;
+
+      // 强烈日光立体对比：背阴深沉冷暗 vs 受光暖润粉脊
+      vec3 shadowCol = vCol.rgb * vec3(0.20, 0.25, 0.34);
+      vec3 litCol = vCol.rgb * vec3(1.38, 1.24, 1.08) + vCol.rgb * 0.12;
+      float lMix = clamp(ndl * cavityAo + wrapRim, 0.0, 1.0);
+      vec3 rgb = mix(shadowCol, litCol, lMix);
+
+      float aOut = alpha * puff;
+      if (aOut < 0.005) discard;
+      outCol = vec4(rgb, aOut);
+    }
+  `;
+
+  // 5. 全屏 A1 微缩沙盘调色 PostPass（ACESFilmic exposure=1.05 + greenTame=0.48 + vibranceCap=0.56 + 冷影暖阳）
+  const POST_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec2 aPos;
+    out vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  const POST_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tColor;
+    out vec4 outCol;
+
+    vec3 acesFilm(vec3 x) {
+      x *= 1.05;
+      float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 lin = texture(tColor, vUv).rgb;
+      vec3 col = pow(acesFilm(max(lin, vec3(0.0))), vec3(1.0 / 2.2));
+
+      // 1) 高饱和彩桶抑艳 (vibranceCap = 0.56)
+      float luma0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      float maxC = max(col.r, max(col.g, col.b));
+      float minC = min(col.r, min(col.g, col.b));
+      float sat = (maxC - minC) / max(0.001, maxC);
+      float excessSat = smoothstep(0.42, 0.82, sat) * (1.0 - smoothstep(0.76, 0.95, luma0));
+      col = mix(col, vec3(luma0) * 0.92 + col * 0.08, excessSat * 0.56 * 0.65);
+
+      // 2) 草地去荧光绿 (greenTame = 0.48, autumnShift = 0.12)
+      float greenDom = clamp((col.g - max(col.r, col.b) * 0.90) * 3.4, 0.0, 1.0);
+      float warmGreen = clamp((col.g + col.r * 0.45 - col.b * 1.35) * 1.4, 0.0, 1.0) * greenDom;
+      vec3 militaryOlive = vec3(col.r * 0.86 + col.g * 0.07, col.g * 0.82, col.b * 0.94 + col.g * 0.09);
+      col = mix(col, militaryOlive, warmGreen * 0.48);
+      vec3 autumnDry = vec3(col.r * 1.06 + col.g * 0.14, col.g * 0.84 + col.r * 0.04, col.b * 0.90 + col.g * 0.05);
+      col = mix(col, autumnDry, greenDom * 0.12 * 0.78);
+
+      // 3) 柏油/灰面微压沉
+      float maxC2 = max(col.r, max(col.g, col.b));
+      float minC2 = min(col.r, min(col.g, col.b));
+      float chroma = maxC2 - minC2;
+      float neutralMask = (1.0 - smoothstep(0.04, 0.16, chroma)) * smoothstep(0.18, 0.62, luma0) * (1.0 - smoothstep(0.76, 0.92, luma0));
+      col *= (1.0 - neutralMask * 0.22 * 0.32);
+
+      // 4) 冷暖影调分离与收边暗角
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, 0.93);
+      col = (col - 0.5) * 1.08 + 0.5;
+      col += vec3(-0.018, 0.002, 0.032) * (1.0 - smoothstep(0.05, 0.58, luma));
+      col *= mix(vec3(1.0), vec3(1.03, 1.00, 0.95), smoothstep(0.45, 0.95, luma));
+      vec2 dv = (vUv - 0.5) * vec2(1.15, 1.0);
+      col *= (1.0 - smoothstep(0.32, 0.86, length(dv)) * 0.08 * 0.52);
+
+      outCol = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  const progTerrain = createProgram(TERRAIN_VS, TERRAIN_FS, 'Terrain');
+  const progProp = createProgram(PROP_VS, PROP_FS, 'Props');
+  const progMarker = createProgram(MARKER_VS, MARKER_FS, 'Markers');
+  const progSmoke = createProgram(SMOKE_VS, SMOKE_FS, 'Smoke');
+  const progPost = createProgram(POST_VS, POST_FS, 'PostA1');
+
+  // ==================== 静态地形与尺度参照箱几何体 ====================
+  function buildTerrainVAO() {
+    const SEGS = 110;
+    const SPAN = 72;
+    const verts = [];
+    const indices = [];
+    for (let z = 0; z <= SEGS; z += 1) {
+      const wz = (z / SEGS - 0.5) * SPAN;
+      for (let x = 0; x <= SEGS; x += 1) {
+        const wx = (x / SEGS - 0.5) * SPAN;
+        const wy = terrainY(wx, wz);
+        const n = terrainNormal(wx, wz);
+        verts.push(wx, wy, wz, n[0], n[1], n[2], 1, 1, 1);
+      }
+    }
+    for (let z = 0; z < SEGS; z += 1) {
+      for (let x = 0; x < SEGS; x += 1) {
+        const a = z * (SEGS + 1) + x;
+        const b = a + 1;
+        const c = a + (SEGS + 1) + 1;
+        const d = a + (SEGS + 1);
+        indices.push(a, d, c, a, c, b);
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
+
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: indices.length };
+  }
+
+  function buildRefPropsVAO() {
+    // 若干 1:1 比例军用补给箱 + 沙袋低墙，供四方案视觉尺寸校验
+    const verts = [];
+    const pushBox = (cx, cz, w, h, d, cr, cg, cb, yaw) => {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const gy = terrainY(cx, cz);
+      const hx = w * 0.5, hz = d * 0.5;
+      const pt = (lx, ly, lz) => [cx + lx * cy + lz * sy, gy + ly, cz - lx * sy + lz * cy];
+      const p000 = pt(-hx, 0, -hz), p100 = pt(hx, 0, -hz), p101 = pt(hx, 0, hz), p001 = pt(-hx, 0, hz);
+      const p010 = pt(-hx, h, -hz), p110 = pt(hx, h, -hz), p111 = pt(hx, h, hz), p011 = pt(-hx, h, hz);
+      const quad = (a, b, c, e, s) => {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+        for (const p of [a, b, c, a, c, e]) verts.push(p[0], p[1], p[2], nx, ny, nz, cr * s, cg * s, cb * s);
+      };
+      quad(p010, p011, p111, p110, 1.05);
+      quad(p001, p101, p111, p011, 0.94);
+      quad(p100, p000, p010, p110, 0.88);
+      quad(p000, p001, p011, p010, 0.92);
+      quad(p101, p100, p110, p111, 0.96);
+    };
+    pushBox(-20.5, -5.8, 1.4, 0.75, 0.9, 0.16, 0.18, 0.12, 0.25);
+    pushBox(-19.2, -6.3, 0.9, 0.52, 0.7, 0.22, 0.18, 0.13, -0.30);
+    pushBox(19.6, -5.4, 2.2, 1.15, 1.4, 0.22, 0.23, 0.23, 0.08);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: verts.length / 9 };
+  }
+
+  const terrainMesh = buildTerrainVAO();
+  const refPropsMesh = buildRefPropsVAO();
+
+  // 全屏 PostQuad VAO
+  const postVAO = gl.createVertexArray();
+  gl.bindVertexArray(postVAO);
+  const postVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, postVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ==================== 1:1 真实草地簇点位（随下洗气流弯曲伏倒） ====================
+  const GRASS_CLUSTERS = [];
+  {
+    let seed = 0x594406bd;
+    const rnd = () => {
+      seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+      return ((seed >>> 0) % 100000) / 100000;
+    };
+    const anchors = [-14.4, -4.8, 4.8, 14.4];
+    for (const ax of anchors) {
+      for (let i = 0; i < 34; i += 1) {
+        const ang = rnd() * TWO_PI;
+        const rad = 1.6 + rnd() * 7.8;
+        const gx = ax + Math.cos(ang) * rad;
+        const gz = Math.sin(ang) * rad;
+        if (gx > 13.8) continue; // 水泥停机坪区不长草
+        GRASS_CLUSTERS.push({
+          x: gx,
+          z: gz,
+          y: terrainY(gx, gz),
+          h: 0.16 + rnd() * 0.14,
+          w: 0.08 + rnd() * 0.06,
+          yaw: rnd() * TWO_PI,
+          tone: 0.85 + rnd() * 0.30,
+          anchorX: ax,
+        });
+      }
+    }
+  }
+
+  // ==================== 动态 GPU 流式缓冲池 ====================
+  function createDynamicBatch(strideFloats, maxVerts, attrs) {
+    const data = new Float32Array(maxVerts * strideFloats);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    const strideBytes = strideFloats * 4;
+    let offset = 0;
+    for (let i = 0; i < attrs.length; i += 1) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, attrs[i], gl.FLOAT, false, strideBytes, offset);
+      offset += attrs[i] * 4;
+    }
+    gl.bindVertexArray(null);
+    return { vao, vbo, data, stride: strideFloats, maxVerts, count: 0 };
+  }
+
+  const propBatch = createDynamicBatch(11, 28000, [3, 3, 3, 2]);
+  const shadowBatch = createDynamicBatch(11, 14000, [3, 3, 3, 2]);
+  const markerBatch = createDynamicBatch(17, 6000, [3, 2, 4, 4, 4]);
+  const smokeBatch = createDynamicBatch(13, 18000, [3, 2, 4, 4]);
+
+  function uploadAndDraw(batch, drawMode = gl.TRIANGLES) {
+    if (batch.count <= 0) return 0;
+    gl.bindVertexArray(batch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, batch.vbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, batch.data.subarray(0, batch.count * batch.stride));
+    gl.drawArrays(drawMode, 0, batch.count);
+    gl.bindVertexArray(null);
+    return 1;
+  }
+
+  // ==================== 离线 FBO 渲染目标（兼容 HalfFloat / RGBA8 + Depth） ====================
+  let fbo = null, fboTex = null, fboDepth = null, fboW = 0, fboH = 0;
+  const hasColorBufferFloat = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  function ensureFBO(w, h) {
+    if (fbo && fboW === w && fboH === h) return;
+    if (fboTex) gl.deleteTexture(fboTex);
+    if (fboDepth) gl.deleteRenderbuffer(fboDepth);
+    if (fbo) gl.deleteFramebuffer(fbo);
+
+    fboW = w; fboH = h;
+    fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+
+    fboTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    if (hasColorBufferFloat) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+
+    fboDepth = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fboDepth);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDepth);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  // ==================== 状态、相机与 4 个对比站位 ====================
+  const SCHEME_ORDER = ['0', 'A', 'B', 'C'];
+  const STATIONS = [
+    { scheme: '0', x: -14.4, z: 0, label: '0 现状对照', badge: '旧版痛点', cls: 's0' },
+    { scheme: 'A', x: -4.8, z: 0, label: '方案 A · 极简硬核', badge: '推荐底座', cls: 'sA' },
+    { scheme: 'B', x: 4.8, z: 0, label: '方案 B · 北约布阵', badge: 'T / 倒Y标', cls: 'sB' },
+    { scheme: 'C', x: 14.4, z: 0, label: '方案 C · 强战场动态', badge: '初喷+混尘', cls: 'sC' },
+  ];
+
+  const appState = {
+    viewMode: 'quad',       // 'quad' | 'split' | 'single'
+    activeScheme: 'A',      // '0' | 'A' | 'B' | 'C'
+    presetKey: 'dz_green',
+    bPattern: 'auto',       // 'auto' | 'T' | 'X' | 'Y'
+    downwashMode: false,
+    windSpeed: 4.5,
+    windDirDeg: -42,
+    clumpGain: 0.85,
+    shadowGain: 0.82,
+    markLevel: 0,           // 0=极淡微标(默认最干净), 1=标准, 2=隐藏
+    resMode: '540p',        // '540p' | 'hd'
+    paused: false,
+    slowMo: false,
+    simTime: 0,
+    etaProgress: 0.64,
+    panelCollapsed: false,
+  };
+
+  const cam = {
+    cx: 0.0,
+    cz: -0.6,
+    span: 21.5,
+    yawDeg: 14,
+    pitchDeg: 46,
+  };
+
+  // ==================== 信标实例与烟粒子物理池 ====================
+  const SMOKE_POOL_CAP = 1200;
+  const smokePool = Array.from({ length: SMOKE_POOL_CAP }, () => ({
+    active: false,
+    stationIdx: -1,
+    isOld: false,
+    isDust: false,
+    x: 0, y: 0, z: 0,
+    vx: 0, vy: 0, vz: 0,
+    groundY: 0,
+    size: 0.2,
+    maxSize: 2.0,
+    growRate: 0.6,
+    rot: 0,
+    rotVel: 0,
+    frameIdx: 0,
+    frameRate: 11,
+    alpha: 0.88,
+    age: 0,
+    ttl: 3.6,
+    cr0: 0, cg0: 0, cb0: 0,
+    cr1: 0, cg1: 0, cb1: 0,
+    cr2: 0, cg2: 0, cb2: 0,
+    spawnAzCos: 1, spawnAzSin: 0,
+  }));
+  const sortIdx = new Int32Array(SMOKE_POOL_CAP);
+  const sortDist = new Float32Array(SMOKE_POOL_CAP);
+
+  const stationRun = STATIONS.map((s) => ({
+    scheme: s.scheme,
+    x: s.x,
+    z: s.z,
+    y: terrainY(s.x, s.z),
+    yaw: 0.18,
+    age: 0,
+    emitAcc: 0.02,
+    dwSmoothed: 0,
+    touchdown: false,
+    tdAge: 0,
+    markerFade: 1,
+    propFade: 1,
+    emitGain: 1,
+    canisterX: s.x, canisterY: 0, canisterZ: s.z,
+    canisterNx: 0, canisterNy: 1, canisterNz: 0,
+    nozzleX: s.x, nozzleY: 0, nozzleZ: s.z,
+  }));
+
+  let rngSeed = 0x9e3779b9;
+  const nextRand = () => {
+    rngSeed ^= rngSeed << 13; rngSeed ^= rngSeed >>> 17; rngSeed ^= rngSeed << 5;
+    return ((rngSeed >>> 0) % 1000003) / 1000003;
+  };
+
+  function recomputeStationAnchors() {
+    for (let i = 0; i < stationRun.length; i += 1) {
+      const st = stationRun[i];
+      const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+      if (st.scheme === '0') {
+        // 现状：竖立粗绿大罐偏右下方
+        st.canisterX = st.x + 0.56 * cy + 0.40 * sy;
+        st.canisterZ = st.z - 0.56 * sy + 0.40 * cy;
+        st.canisterY = terrainY(st.canisterX, st.canisterZ);
+        const n = terrainNormal(st.canisterX, st.canisterZ);
+        st.canisterNx = n[0]; st.canisterNy = n[1]; st.canisterNz = n[2];
+        st.nozzleX = st.canisterX + st.canisterNx * 0.64;
+        st.nozzleY = st.canisterY + st.canisterNy * 0.64;
+        st.nozzleZ = st.canisterZ + st.canisterNz * 0.64;
+      } else {
+        // 新方案 A/B/C：贴近真实比例的侧躺 M18 小罐，置于下风偏侧
+        const off = st.scheme === 'A' ? 0.15 : 1.05;
+        st.canisterX = st.x + off * cy + 0.42 * sy;
+        st.canisterZ = st.z - off * sy + 0.42 * cy;
+        st.canisterY = terrainY(st.canisterX, st.canisterZ);
+        // 轴向平躺偏向风向切线
+        const layAng = st.yaw + 0.65;
+        st.canisterNx = Math.cos(layAng);
+        st.canisterNy = 0.18;
+        st.canisterNz = Math.sin(layAng);
+        const l = Math.hypot(st.canisterNx, st.canisterNy, st.canisterNz) || 1;
+        st.canisterNx /= l; st.canisterNy /= l; st.canisterNz /= l;
+        // 罐体长 0.28m，喷口在顶盖中心偏侧
+        st.nozzleX = st.canisterX + st.canisterNx * 0.14;
+        st.nozzleY = st.canisterY + 0.12;
+        st.nozzleZ = st.canisterZ + st.canisterNz * 0.14;
+      }
+    }
+  }
+  recomputeStationAnchors();
+
+  function allocSmoke() {
+    let oldestIdx = -1, oldestRatio = -1;
+    for (let i = 0; i < SMOKE_POOL_CAP; i += 1) {
+      if (!smokePool[i].active) return smokePool[i];
+      const r = smokePool[i].age / Math.max(0.1, smokePool[i].ttl);
+      if (r > oldestRatio) { oldestRatio = r; oldestIdx = i; }
+    }
+    return oldestIdx >= 0 ? smokePool[oldestIdx] : null;
+  }
+
+  function resetAllSim({ replayIgnite = false } = {}) {
+    for (let i = 0; i < SMOKE_POOL_CAP; i += 1) smokePool[i].active = false;
+    for (const st of stationRun) {
+      st.age = 0;
+      st.emitAcc = 0.04;
+      st.dwSmoothed = appState.downwashMode ? 1.35 : 0;
+      st.touchdown = false;
+      st.tdAge = 0;
+      st.markerFade = 1;
+      st.propFade = 1;
+      st.emitGain = 1;
+    }
+    appState.simTime = 0;
+    appState.etaProgress = replayIgnite ? 0.88 : 0.64;
+    if (!replayIgnite) {
+      // 预热 3.2s，确保初始打开画面烟柱已充盈完整
+      for (let i = 0; i < 192; i += 1) stepSimulation(1 / 60);
+    } else {
+      for (let i = 0; i < 10; i += 1) stepSimulation(1 / 60);
+    }
+  }
+
+  function spawnPuff(stIdx, st, simT) {
+    const p = allocSmoke();
+    if (!p) return;
+    const preset = PRESETS[appState.presetKey];
+    const isOld = st.scheme === '0';
+    const isC = st.scheme === 'C';
+    const dw = st.dwSmoothed;
+    const r1 = nextRand(), r2 = nextRand(), r3 = nextRand(), r4 = nextRand();
+    const az = r1 * TWO_PI;
+    const azCos = Math.cos(az), azSin = Math.sin(az);
+    const wRad = appState.windDirDeg * DEG2RAD;
+    const wx = Math.cos(wRad) * appState.windSpeed;
+    const wz = Math.sin(wRad) * appState.windSpeed;
+
+    p.active = true;
+    p.stationIdx = stIdx;
+    p.isOld = isOld;
+    p.isDust = false;
+    p.age = 0;
+    p.groundY = st.canisterY;
+    p.spawnAzCos = azCos;
+    p.spawnAzSin = azSin;
+
+    if (isOld) {
+      // 现状：均匀直线、少脉冲的薄荷管
+      p.x = st.nozzleX + azCos * 0.05;
+      p.y = st.nozzleY + 0.02;
+      p.z = st.nozzleZ + azSin * 0.05;
+      p.vx = st.canisterNx * 0.4 + azCos * (0.28 + dw * 2.5) + wx * 0.22;
+      p.vy = Math.max(0.25, (2.1 + r2 * 0.8) * (1 - 0.65 * clamp(dw, 0, 1.4)));
+      p.vz = st.canisterNz * 0.4 + azSin * (0.28 + dw * 2.5) + wz * 0.22;
+      p.size = 0.28 + r3 * 0.08;
+      p.maxSize = 1.65 + r4 * 0.45 + dw * 0.55;
+      p.growRate = 0.60 + r4 * 0.20;
+      p.ttl = 3.2 + r4 * 0.6;
+      p.alpha = 0.86 * st.emitGain;
+      p.rot = r1 * TWO_PI;
+      p.rotVel = (r2 - 0.5) * 1.1;
+      p.cr0 = preset.oldSmokeCore[0]; p.cg0 = preset.oldSmokeCore[1]; p.cb0 = preset.oldSmokeCore[2];
+      p.cr1 = preset.oldSmokeMid[0]; p.cg1 = preset.oldSmokeMid[1]; p.cb1 = preset.oldSmokeMid[2];
+      p.cr2 = preset.oldSmokeTail[0]; p.cg2 = preset.oldSmokeTail[1]; p.cb2 = preset.oldSmokeTail[2];
+      return;
+    }
+
+    // 方案 C 点火爆喷前 0.75s：高压紧凑斜射舌
+    const igniteBurst = isC ? Math.max(0, 1 - st.age / 0.78) : 0;
+    // 方案 C 强旋翼下洗外环有 30% 几率喷起棕色枯草/泥土混尘粒子
+    const spawnDust = isC && dw > 0.35 && r4 < 0.30;
+    p.isDust = spawnDust;
+
+    // 真实 M18 三段式流体：罐口极紧致贴地喷涌（0.13m 起）+ 成簇脉动
+    const clumpPulse = 1.0 + appState.clumpGain * 0.42 * Math.sin(simT * 3.1 + stIdx * 1.7);
+    const jetSpeed = (1.9 + r2 * 1.2 + igniteBurst * 4.2) * (1.0 - 0.55 * clamp(dw, 0, 1.35));
+
+    if (spawnDust) {
+      const dr = 1.8 + r3 * 2.2;
+      p.x = st.x + azCos * dr;
+      p.z = st.z + azSin * dr;
+      p.y = terrainY(p.x, p.z) + 0.22;
+      p.vx = azCos * (3.2 + r2 * 1.8) * dw + wx * 0.3;
+      p.vy = 0.8 + r1 * 0.6;
+      p.vz = azSin * (3.2 + r2 * 1.8) * dw + wz * 0.3;
+      p.size = 0.32 + r2 * 0.18;
+      p.maxSize = 2.0 + r3 * 0.85;
+      p.growRate = 0.88 + r4 * 0.35;
+      p.ttl = 1.7 + r3 * 0.7;
+      p.alpha = 0.52 * clamp(dw, 0.3, 1.3) * st.emitGain;
+      p.cr0 = preset.dustTint[0]; p.cg0 = preset.dustTint[1]; p.cb0 = preset.dustTint[2];
+      p.cr1 = 0.30; p.cg1 = 0.26; p.cb1 = 0.18;
+      p.cr2 = 0.28; p.cg2 = 0.25; p.cb2 = 0.19;
+    } else {
+      p.x = st.nozzleX + azCos * (0.04 + 0.06 * igniteBurst);
+      p.y = st.nozzleY + 0.04;
+      p.z = st.nozzleZ + azSin * (0.04 + 0.06 * igniteBurst);
+      const radialBase = (0.18 + r3 * 0.38) * clumpPulse + dw * 2.8;
+      p.vx = Math.cos(wRad) * (0.95 + igniteBurst * 2.2) + azCos * radialBase + wx * 0.22;
+      p.vy = Math.max(0.18, (0.95 + r2 * 0.75 + igniteBurst * 0.8) * (1 - 0.68 * clamp(dw, 0, 1.35)));
+      p.vz = Math.sin(wRad) * (0.95 + igniteBurst * 2.2) + azSin * radialBase + wz * 0.22;
+      p.size = (0.14 + r3 * 0.06 + igniteBurst * 0.06) * clumpPulse;
+      p.maxSize = (1.95 + r4 * 1.10 + dw * 0.70) * (0.85 + 0.28 * clumpPulse);
+      p.growRate = (0.66 + r4 * 0.34 + dw * 0.42) * clumpPulse;
+      p.ttl = (3.3 + r4 * 1.45) * (1 - 0.20 * clamp(dw, 0, 1.2));
+      const dwThin = 1.0 - 0.34 * clamp(dw, 0, 1.35);
+      p.alpha = (0.92 + igniteBurst * 0.06) * dwThin * st.emitGain;
+      p.cr0 = preset.smokeCore[0]; p.cg0 = preset.smokeCore[1]; p.cb0 = preset.smokeCore[2];
+      p.cr1 = preset.smokeMid[0]; p.cg1 = preset.smokeMid[1]; p.cb1 = preset.smokeMid[2];
+      p.cr2 = preset.smokeTail[0]; p.cg2 = preset.smokeTail[1]; p.cb2 = preset.smokeTail[2];
+    }
+
+    p.rot = r1 * TWO_PI;
+    p.rotVel = (r2 - 0.5) * 1.45;
+    p.frameIdx = Math.floor(r3 * 12);
+    p.frameRate = lerp(12, 16, r4);
+  }
+
+  function stepSimulation(dt) {
+    appState.simTime += dt;
+    const simT = appState.simTime;
+    const wRad = appState.windDirDeg * DEG2RAD;
+    const dirX = Math.cos(wRad), dirZ = Math.sin(wRad);
+    const dwTarget = appState.downwashMode ? 1.40 : 0.0;
+
+    if (!appState.paused) {
+      appState.etaProgress = (appState.etaProgress + dt * 0.035) % 1.0;
+    }
+
+    for (let si = 0; si < stationRun.length; si += 1) {
+      const st = stationRun[si];
+      st.age += dt;
+      st.dwSmoothed = lerp(st.dwSmoothed, dwTarget, Math.min(1, dt * (dwTarget > st.dwSmoothed ? 6.0 : 2.8)));
+
+      if (st.touchdown) {
+        st.tdAge += dt;
+        st.markerFade = 1.0 - smoothstep(0.0, 0.85, st.tdAge);
+        // 方案 C 留一缕极细余烟渐灭，其余前 0.38s 断流
+        if (st.scheme === 'C' && st.tdAge < 3.0) {
+          st.emitGain = lerp(0.28, 0.0, smoothstep(0.35, 3.0, st.tdAge));
+        } else {
+          st.emitGain = 1.0 - smoothstep(0.0, 0.38, st.tdAge);
+        }
+        st.propFade = 1.0 - smoothstep(1.8, 3.4, st.tdAge);
+      } else {
+        st.markerFade = smoothstep(0.0, 0.25, st.age);
+        st.propFade = 1.0;
+        st.emitGain = 1.0;
+      }
+
+      if (st.emitGain > 0.03) {
+        // 新方案中注入节拍成簇感：阵风脉动使每秒喷团数周期微幅呼吸（打破光滑等距直线感）
+        const burstWave = st.scheme === '0'
+          ? 1.0
+          : (0.76 + 0.42 * appState.clumpGain * Math.sin(simT * 3.8 + si * 2.1));
+        const baseInterval = st.scheme === '0' ? 0.046 : 0.038;
+        const interval = baseInterval / Math.max(0.45, burstWave * (1 + 0.55 * clamp(st.dwSmoothed, 0, 1.5)));
+        st.emitAcc += dt;
+        let cap = 0;
+        while (st.emitAcc >= interval && cap < 4) {
+          st.emitAcc -= interval;
+          spawnPuff(si, st, simT);
+          cap += 1;
+        }
+      }
+    }
+
+    for (let i = 0; i < SMOKE_POOL_CAP; i += 1) {
+      const p = smokePool[i];
+      if (!p.active) continue;
+      const st = stationRun[p.stationIdx];
+      p.age += dt * (st && st.touchdown ? 1.35 : 1.0);
+      if (p.age >= p.ttl) {
+        p.active = false;
+        continue;
+      }
+      const life01 = clamp(p.age / p.ttl, 0, 1);
+      const hAbove = Math.max(0, p.y - p.groundY);
+
+      if (p.isOld) {
+        const gust = 1 + 0.18 * Math.sin(simT * 1.4 - p.x * 0.05);
+        const spd = appState.windSpeed * (1 + 0.45 * clamp(hAbove / 80, 0, 1)) * gust;
+        const curlX = Math.sin(simT * 1.7 + p.rot * 2 + life01 * 4) * 0.55;
+        const curlZ = Math.cos(simT * 1.5 + p.rot * 2 + life01 * 4) * 0.55;
+        p.vx = lerp(p.vx, dirX * spd * 0.8 + curlX, Math.min(1, dt * 2.4));
+        p.vz = lerp(p.vz, dirZ * spd * 0.8 + curlZ, Math.min(1, dt * 2.4));
+        p.vy = lerp(p.vy, lerp(2.0, 0.45, smoothstep(0, 0.85, life01)), Math.min(1, dt * 1.8));
+      } else {
+        // 三段式 M18 流体：近地贴滚(0~0.24 life01) -> 阵风卷涡抬升撕扯(0.24~0.68) -> 高空横向蓬松飘散
+        const gustWave = 1 + 0.34 * appState.clumpGain * (
+          Math.sin(simT * 2.1 - (p.x * dirX + p.z * dirZ) * 0.28) * 0.6
+          + Math.sin(simT * 3.7 + p.rot) * 0.4
+        );
+        const hGain = 0.72 + 0.52 * smoothstep(0.08, 0.55, life01);
+        const spd = appState.windSpeed * hGain * Math.max(0.25, gustWave);
+        const swirlAmp = (0.35 + 1.35 * life01) * (0.4 + 0.65 * appState.clumpGain);
+        const curlX = Math.sin(simT * 2.3 + p.frameIdx * 1.1 + life01 * 6.0) * swirlAmp;
+        const curlZ = Math.cos(simT * 2.0 - p.frameIdx * 0.9 + life01 * 5.2) * swirlAmp;
+        const riseCurve = p.isDust
+          ? lerp(1.1, -0.35, life01)
+          : lerp(0.45, 2.35, smoothstep(0.05, 0.32, life01)) * lerp(1.0, 0.25, smoothstep(0.45, 1.0, life01));
+        const perpX = -dirZ * Math.sin(life01 * 5.5 + p.frameIdx) * 0.55 * appState.clumpGain;
+        const perpZ = dirX * Math.sin(life01 * 5.5 + p.frameIdx) * 0.55 * appState.clumpGain;
+
+        p.vx = lerp(p.vx, dirX * spd + curlX + perpX, Math.min(1, dt * 2.8));
+        p.vz = lerp(p.vz, dirZ * spd + curlZ + perpZ, Math.min(1, dt * 2.8));
+        p.vy = lerp(p.vy, riseCurve, Math.min(1, dt * 2.4));
+      }
+
+      // 旋翼悬停下洗力学（局部于该站位）
+      let dwHere = 0;
+      if (st && st.dwSmoothed > 0.01) {
+        const dx = p.x - st.x, dz = p.z - st.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 14.0) {
+          const dw = st.dwSmoothed;
+          dwHere = dw;
+          const radBlend = smoothstep(0.55, 2.4, dist);
+          let rdx = p.spawnAzCos, rdz = p.spawnAzSin;
+          if (dist > 0.25) {
+            const bx = lerp(p.spawnAzCos, dx / dist, radBlend);
+            const bz = lerp(p.spawnAzSin, dz / dist, radBlend);
+            const bl = Math.hypot(bx, bz) || 1;
+            rdx = bx / bl; rdz = bz / bl;
+          }
+          const corePress = 1 - smoothstep(0, 7.5, dist);
+          const radialReach = 1 - smoothstep(1.0, 12.5, dist);
+          const groundF = 1 - smoothstep(0.5, 4.5, hAbove);
+          p.vy -= dw * (10.2 + 7.2 * corePress) * radialReach * dt;
+          const eyePush = (1 - smoothstep(0, 4.2, dist)) * 7.5;
+          const outAccel = dw * (5.4 + 4.8 * (1 - clamp(dist / 10.5, 0, 1)) + eyePush) * radialReach * (0.4 + 0.6 * groundF);
+          p.vx += (rdx * outAccel - rdz * dw * 2.0 * radialReach * groundF) * dt;
+          p.vz += (rdz * outAccel + rdx * dw * 2.0 * radialReach * groundF) * dt;
+          if (dist > 3.6 && dist < 11.2 && hAbove < 3.0) {
+            p.vy += Math.sin(clamp((dist - 3.6) / 7.6, 0, 1) * Math.PI) * dw * 2.3 * dt;
+          }
+        }
+      }
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.groundY = terrainY(p.x, p.z);
+      const floorY = p.groundY + Math.max(0.18, p.size * 0.56);
+      if (p.y < floorY) {
+        p.y = floorY;
+        if (p.vy < 0) p.vy = -p.vy * 0.06;
+      }
+
+      p.size = Math.min(p.maxSize, p.size + p.growRate * (1 - 0.42 * life01) * (1 + 0.70 * dwHere) * dt);
+      p.rot += p.rotVel * (1 + 1.5 * dwHere) * dt;
+      p.frameIdx = Math.min(62.9, p.frameIdx + p.frameRate * dt);
+    }
+  }
+
+  // ==================== 写入道具、布阵、草簇、地面烟影与角标 ====================
+  function pushPropVert(batch, x, y, z, nx, ny, nz, r, g, b, metaX, metaY) {
+    if (batch.count >= batch.maxVerts) return;
+    const o = batch.count * batch.stride;
+    const d = batch.data;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z;
+    d[o + 3] = nx; d[o + 4] = ny; d[o + 5] = nz;
+    d[o + 6] = r; d[o + 7] = g; d[o + 8] = b;
+    d[o + 9] = metaX; d[o + 10] = metaY;
+    batch.count += 1;
+  }
+
+  function pushPropTri(batch, a, b, c, cr, cg, cb, fade, shade = 1, mode = 0) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    pushPropVert(batch, a[0], a[1], a[2], nx, ny, nz, cr * shade, cg * shade, cb * shade, fade, mode);
+    pushPropVert(batch, b[0], b[1], b[2], nx, ny, nz, cr * shade, cg * shade, cb * shade, fade, mode);
+    pushPropVert(batch, c[0], c[1], c[2], nx, ny, nz, cr * shade, cg * shade, cb * shade, fade, mode);
+  }
+
+  function pushPropQuad(batch, a, b, c, d, cr, cg, cb, fade, shade = 1, mode = 0) {
+    pushPropTri(batch, a, b, c, cr, cg, cb, fade, shade, mode);
+    pushPropTri(batch, a, c, d, cr, cg, cb, fade, shade, mode);
+  }
+
+  const OCT_C = Array.from({ length: 9 }, (_, i) => Math.cos(i / 8 * TWO_PI));
+  const OCT_S = Array.from({ length: 9 }, (_, i) => Math.sin(i / 8 * TWO_PI));
+
+  function pushCylinder(ox, oy, oz, tx, ty, tz, ux, uy, uz, fx, fy, fz, rb, rt, y0, y1, cr, cg, cb, fade) {
+    for (let s = 0; s < 8; s += 1) {
+      const c0 = OCT_C[s], s0 = OCT_S[s], c1 = OCT_C[s + 1], s1 = OCT_S[s + 1];
+      const p0 = [ox + ux * y0 + (tx * c0 + fx * s0) * rb, oy + uy * y0 + (ty * c0 + fy * s0) * rb, oz + uz * y0 + (tz * c0 + fz * s0) * rb];
+      const p1 = [ox + ux * y0 + (tx * c1 + fx * s1) * rb, oy + uy * y0 + (ty * c1 + fy * s1) * rb, oz + uz * y0 + (tz * c1 + fz * s1) * rb];
+      const p2 = [ox + ux * y1 + (tx * c1 + fx * s1) * rt, oy + uy * y1 + (ty * c1 + fy * s1) * rt, oz + uz * y1 + (tz * c1 + fz * s1) * rt];
+      const p3 = [ox + ux * y1 + (tx * c0 + fx * s0) * rt, oy + uy * y1 + (ty * c0 + fy * s0) * rt, oz + uz * y1 + (tz * c0 + fz * s0) * rt];
+      pushPropQuad(propBatch, p0, p1, p2, p3, cr, cg, cb, fade, 0.88 + 0.12 * c0, 0);
+      const topC = [ox + ux * y1, oy + uy * y1, oz + uz * y1];
+      pushPropTri(propBatch, topC, p3, p2, cr, cg, cb, fade, 1.04, 0);
+    }
+  }
+
+  function pushGroundDecal(wx, wz, rx, rz, yaw, cr, cg, cb, fade, mode) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const pt = (lx, lz) => {
+      const x = wx + lx * cy + lz * sy;
+      const z = wz - lx * sy + lz * cy;
+      return [x, terrainY(x, z) + (mode === 1 ? 0.042 : 0.052), z];
+    };
+    const p0 = pt(-rx, -rz), p1 = pt(rx, -rz), p2 = pt(rx, rz), p3 = pt(-rx, rz);
+    const b = shadowBatch;
+    if (b.count + 6 > b.maxVerts) return;
+    // 用法线 xy 承载 [-1, 1] 局部径向紫外
+    const write = (pos, uvx, uvy) => pushPropVert(b, pos[0], pos[1], pos[2], uvx, uvy, 1, cr, cg, cb, fade, mode);
+    write(p0, -1, -1); write(p1, 1, -1); write(p2, 1, 1);
+    write(p0, -1, -1); write(p2, 1, 1); write(p3, -1, 1);
+  }
+
+  function pushStripPanel(cx, cz, len, wid, yaw, col, fade) {
+    // 细长 VS-17 条状引导布带（注意 CCW 顶点顺序保持 +Y 朝上法线以全额接受太阳光！）
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const hw = wid * 0.5, hl = len * 0.5;
+    const pad = 0.022;
+    const pt = (lx, lz, lift = 0.068) => {
+      const x = cx + lx * cy + lz * sy;
+      const z = cz - lx * sy + lz * cy;
+      return [x, terrainY(x, z) + lift, z];
+    };
+    pushPropQuad(propBatch, pt(-hl - pad, -hw - pad, 0.056), pt(-hl - pad, hw + pad, 0.056),
+      pt(hl + pad, hw + pad, 0.056), pt(hl + pad, -hw - pad, 0.056), 0.14, 0.13, 0.11, fade, 1.0, 0);
+
+    for (let i = 0; i < 4; i += 1) {
+      const x0 = lerp(-hl, hl, i / 4), x1 = lerp(-hl, hl, (i + 1) / 4);
+      const lift = 0.072 + ((i % 2) * 0.012);
+      pushPropQuad(propBatch, pt(x0, -hw, lift), pt(x0, hw, lift), pt(x1, hw, lift), pt(x1, -hw, lift),
+        col[0], col[1], col[2], fade, 0.94 + (i % 2) * 0.10, 0);
+    }
+
+    for (const sgn of [-1, 1]) {
+      const sx = sgn * (hl - 0.13);
+      const pA = pt(sx - 0.08, -hw * 0.68, 0.074), pB = pt(sx + 0.08, -hw * 0.68, 0.074);
+      const pC = pt(sx + 0.08, hw * 0.68, 0.074), pD = pt(sx - 0.08, hw * 0.68, 0.074);
+      const pAt = [pA[0], pA[1] + 0.055, pA[2]], pBt = [pB[0], pB[1] + 0.055, pB[2]];
+      const pCt = [pC[0], pC[1] + 0.055, pC[2]], pDt = [pD[0], pD[1] + 0.055, pD[2]];
+      pushPropQuad(propBatch, pAt, pDt, pCt, pBt, 0.22, 0.21, 0.13, fade, 1.02, 0);
+      pushPropQuad(propBatch, pA, pB, pBt, pAt, 0.18, 0.17, 0.11, fade, 0.90, 0);
+      pushPropQuad(propBatch, pD, pDt, pCt, pC, 0.18, 0.17, 0.11, fade, 0.90, 0);
+    }
+  }
+
+  function writeStationProps(st, simT) {
+    const fade = st.propFade;
+    if (fade <= 0.005) return;
+    const preset = PRESETS[appState.presetKey];
+    const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+
+    if (st.scheme === '0') {
+      // 现状：竖立粗大 M18 筒 + 单块橘色大门垫
+      const ux = st.canisterNx, uy = st.canisterNy, uz = st.canisterNz;
+      let tx = uy * cy, ty = uz * sy - ux * cy, tz = -uy * sy;
+      let tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+      const fx = uy * tz - uz * ty, fy = uz * tx - ux * tz, fz = ux * ty - uy * tx;
+      const cx = st.canisterX, cy0 = st.canisterY + 0.02, cz = st.canisterZ;
+
+      pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.23, 0.23, 0, 0.38, 0.13, 0.18, 0.10, fade);
+      pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.24, 0.24, 0.38, 0.54, preset.bandCol[0], preset.bandCol[1], preset.bandCol[2], fade);
+      pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.15, 0.12, 0.54, 0.62, 0.10, 0.11, 0.12, fade);
+
+      const panX = -0.58, panZ = -0.36, hw = 1.12, hd = 0.62;
+      const pt = (lx, lz, lift = 0.09) => {
+        const wx = st.x + (panX + lx) * cy + (panZ + lz) * sy;
+        const wz = st.z - (panX + lx) * sy + (panZ + lz) * cy;
+        return [wx, terrainY(wx, wz) + lift, wz];
+      };
+      pushPropQuad(propBatch, pt(-hw - 0.06, -hd - 0.06, 0.07), pt(-hw - 0.06, hd + 0.06, 0.07),
+        pt(hw + 0.06, hd + 0.06, 0.07), pt(hw + 0.06, -hd - 0.06, 0.07), 0.06, 0.065, 0.058, fade, 1.0, 0);
+      pushPropQuad(propBatch, pt(-hw, -hd, 0.095), pt(-hw, hd, 0.095), pt(hw, hd, 0.095), pt(hw, -hd, 0.095),
+        0.62, 0.19, 0.04, fade, 1.0, 0);
+      return;
+    }
+
+    // 新方案 A / B / C：贴近真实比例的侧躺 M18 小罐（直径 0.12m × 长 0.28m）+ 罐口焦粉溅斑
+    const ux = st.canisterNx, uy = st.canisterNy, uz = st.canisterNz;
+    let tx = -uz, ty = 0, tz = ux;
+    let tl = Math.hypot(tx, ty, tz);
+    if (tl < 1e-4) { tx = 1; ty = 0; tz = 0; tl = 1; }
+    tx /= tl; tz /= tl;
+    const fx = uy * tz - uz * ty, fy = uz * tx - ux * tz, fz = ux * ty - uy * tx;
+    const cx = st.canisterX - ux * 0.12, cy0 = st.canisterY + 0.075, cz = st.canisterZ - uz * 0.12;
+
+    pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.062, 0.062, 0, 0.17, 0.12, 0.16, 0.09, fade);
+    pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.065, 0.065, 0.17, 0.24, preset.bandCol[0], preset.bandCol[1], preset.bandCol[2], fade);
+    pushCylinder(cx, cy0, cz, tx, ty, tz, ux, uy, uz, fx, fy, fz, 0.048, 0.042, 0.24, 0.29, 0.09, 0.10, 0.11, fade);
+
+    // 贴地焦灰 + 彩粉喷溅痕（清晰交代地面出烟点，彻底摆脱悬空/杂物感）
+    const wRad = appState.windDirDeg * DEG2RAD;
+    const sx = st.nozzleX + Math.cos(wRad) * 0.35;
+    const sz = st.nozzleZ + Math.sin(wRad) * 0.35;
+    pushGroundDecal(sx, sz, 0.62, 0.38, -wRad, 0.04, 0.04, 0.038, fade * 0.52, 2.0);
+    pushGroundDecal(sx + Math.cos(wRad) * 0.18, sz + Math.sin(wRad) * 0.18, 0.45, 0.28, -wRad,
+      preset.bandCol[0] * 0.55, preset.bandCol[1] * 0.55, preset.bandCol[2] * 0.55, fade * 0.44, 2.0);
+
+    // 方案 C 点火初喷微弱电火点 (前 0.55s)
+    if (st.scheme === 'C' && st.age < 0.55 && !st.touchdown) {
+      const spk = (1 - st.age / 0.55) * 0.9;
+      pushGroundDecal(st.nozzleX, st.nozzleZ, 0.22 * spk, 0.22 * spk, 0, 0.95, 0.48, 0.12, spk * 0.8, 2.0);
+    }
+
+    // 方案 B（以及方案 C 也默认叠加细长条状北约识别标便于对比，可随 pattern 切换）
+    if (st.scheme === 'B' || st.scheme === 'C') {
+      const pat = appState.bPattern === 'auto'
+        ? (preset.kind === 'lz' ? 'Y' : 'T')
+        : appState.bPattern;
+      const stripCol = [0.88, 0.26, 0.04];
+      if (pat === 'T') {
+        pushStripPanel(st.x + sy * 0.85, st.z + cy * 0.85, 2.5, 0.28, st.yaw, stripCol, fade);
+        pushStripPanel(st.x - sy * 0.35, st.z - cy * 0.35, 2.1, 0.28, st.yaw + Math.PI * 0.5, stripCol, fade);
+      } else if (pat === 'X') {
+        pushStripPanel(st.x, st.z, 2.7, 0.28, st.yaw + Math.PI * 0.25, stripCol, fade);
+        pushStripPanel(st.x, st.z, 2.7, 0.28, st.yaw - Math.PI * 0.25, stripCol, fade);
+      } else {
+        // NATO 经典「倒 Y」（Inverted Y）：前向轴线 + 后方左右 36° 双翼，清晰指示直升机逆风进场轴线
+        pushStripPanel(st.x + cy * 0.65, st.z - sy * 0.65, 1.55, 0.26, st.yaw, stripCol, fade);
+        pushStripPanel(st.x - cy * 0.65 + sy * 0.48, st.z + sy * 0.65 + cy * 0.48, 1.45, 0.26, st.yaw - 0.58, stripCol, fade);
+        pushStripPanel(st.x - cy * 0.65 - sy * 0.48, st.z + sy * 0.65 - cy * 0.48, 1.45, 0.26, st.yaw + 0.58, stripCol, fade);
+      }
+    }
+  }
+
+  function writeGrassClusters(simT) {
+    for (let i = 0; i < GRASS_CLUSTERS.length; i += 1) {
+      const g = GRASS_CLUSTERS[i];
+      // 找到归属信标检测下洗吹弯
+      const st = stationRun.find((s) => Math.abs(s.x - g.anchorX) < 0.1);
+      const dw = st && st.scheme === 'C' ? st.dwSmoothed : 0;
+      const dx = g.x - g.anchorX, dz = g.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      const push = dw * (1.0 - smoothstep(1.2, 9.0, dist)) * 0.24;
+      const bendX = (dx / dist) * push + Math.sin(simT * 3.1 + g.yaw) * (0.03 + dw * 0.09);
+      const bendZ = (dz / dist) * push + Math.cos(simT * 2.7 + g.yaw) * (0.03 + dw * 0.09);
+
+      const cr = 0.13 * g.tone, cg = 0.18 * g.tone, cb = 0.062 * g.tone;
+      for (let b = 0; b < 2; b += 1) {
+        const a = g.yaw + b * 1.57;
+        const dxw = Math.cos(a) * g.w * 1.15, dzw = Math.sin(a) * g.w * 1.15;
+        const p0 = [g.x - dxw, g.y, g.z - dzw];
+        const p1 = [g.x + dxw, g.y, g.z + dzw];
+        const tip = [g.x + bendX, g.y + g.h * (1 - clamp(push * 1.4, 0, 0.6)), g.z + bendZ];
+        // 统一朝上法线 (0, 1, 0)，避免薄片背阳成黑点
+        pushPropVert(propBatch, p0[0], p0[1], p0[2], 0, 1, 0, cr * 0.85, cg * 0.85, cb * 0.85, 1.0, 0);
+        pushPropVert(propBatch, p1[0], p1[1], p1[2], 0, 1, 0, cr * 0.85, cg * 0.85, cb * 0.85, 1.0, 0);
+        pushPropVert(propBatch, tip[0], tip[1], tip[2], 0, 1, 0, cr * 1.25, cg * 1.25, cb * 1.25, 1.0, 0);
+      }
+    }
+  }
+
+  function writeStationMarker(st) {
+    const preset = PRESETS[appState.presetKey];
+    const alpha = (st.scheme === '0' ? 0.62 : 0.44) * st.markerFade;
+    if (alpha <= 0.004) return;
+    const radM = st.scheme === '0' ? 3.4 : (preset.kind === 'lz' ? 4.0 : 3.5);
+    const half = radM * 1.32;
+    const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
+    const SEGS = 5;
+    const mr = preset.markerCol[0], mg = preset.markerCol[1], mb = preset.markerCol[2];
+    const er = preset.etaCol[0], eg = preset.etaCol[1], eb = preset.etaCol[2];
+    const mode = st.scheme === '0' ? 0.0 : 1.0;
+    const isLZ = preset.kind === 'lz' ? 1.0 : 0.0;
+
+    const pushV = (x, y, z, lx, lz) => {
+      if (markerBatch.count >= markerBatch.maxVerts) return;
+      const o = markerBatch.count * markerBatch.stride;
+      const d = markerBatch.data;
+      d[o] = x; d[o + 1] = y; d[o + 2] = z;
+      d[o + 3] = lx; d[o + 4] = lz;
+      d[o + 5] = mr; d[o + 6] = mg; d[o + 7] = mb; d[o + 8] = alpha;
+      d[o + 9] = er; d[o + 10] = eg; d[o + 11] = eb; d[o + 12] = appState.etaProgress;
+      d[o + 13] = mode; d[o + 14] = isLZ; d[o + 15] = st.dwSmoothed; d[o + 16] = 0;
+      markerBatch.count += 1;
+    };
+
+    for (let rz = 0; rz < SEGS; rz += 1) {
+      const nz0 = rz / SEGS * 2 - 1, nz1 = (rz + 1) / SEGS * 2 - 1;
+      const uz0 = nz0 * 1.32, uz1 = nz1 * 1.32, lz0 = nz0 * half, lz1 = nz1 * half;
+      for (let rx = 0; rx < SEGS; rx += 1) {
+        const nx0 = rx / SEGS * 2 - 1, nx1 = (rx + 1) / SEGS * 2 - 1;
+        const ux0 = nx0 * 1.32, ux1 = nx1 * 1.32, lx0 = nx0 * half, lx1 = nx1 * half;
+        const pt = (lx, lz) => {
+          const x = st.x + lx * cy + lz * sy, z = st.z - lx * sy + lz * cy;
+          return [x, terrainY(x, z) + 0.055, z];
+        };
+        const a = pt(lx0, lz0), b = pt(lx1, lz0), c = pt(lx1, lz1), e = pt(lx0, lz1);
+        pushV(a[0], a[1], a[2], ux0, uz0);
+        pushV(e[0], e[1], e[2], ux0, uz1);
+        pushV(c[0], c[1], c[2], ux1, uz1);
+        pushV(a[0], a[1], a[2], ux0, uz0);
+        pushV(c[0], c[1], c[2], ux1, uz1);
+        pushV(b[0], b[1], b[2], ux1, uz0);
+      }
+    }
+  }
+
+  function pushSmokeQuad(p, cr, cg, cb, alpha, life01, camRight, camUp) {
+    if (smokeBatch.count + 6 > smokeBatch.maxVerts) return;
+    const cs = Math.cos(p.rot), sn = Math.sin(p.rot), sz = p.size;
+    const rx = (camRight[0] * cs + camUp[0] * sn) * sz;
+    const ry = (camRight[1] * cs + camUp[1] * sn) * sz;
+    const rz = (camRight[2] * cs + camUp[2] * sn) * sz;
+    const ux = (-camRight[0] * sn + camUp[0] * cs) * sz;
+    const uy = (-camRight[1] * sn + camUp[1] * cs) * sz;
+    const uz = (-camRight[2] * sn + camUp[2] * cs) * sz;
+
+    const p0 = [p.x - rx - ux, p.y - ry - uy, p.z - rz - uz];
+    const p1 = [p.x + rx - ux, p.y + ry - uy, p.z + rz - uz];
+    const p2 = [p.x + rx + ux, p.y + ry + uy, p.z + rz + uz];
+    const p3 = [p.x - rx + ux, p.y - ry + uy, p.z - rz + uz];
+    const mode = p.isOld ? 0.0 : 1.0;
+
+    const w = (pos, u, v) => {
+      const o = smokeBatch.count * smokeBatch.stride;
+      const d = smokeBatch.data;
+      d[o] = pos[0]; d[o + 1] = pos[1]; d[o + 2] = pos[2];
+      d[o + 3] = u; d[o + 4] = v;
+      d[o + 5] = cr; d[o + 6] = cg; d[o + 7] = cb; d[o + 8] = alpha;
+      d[o + 9] = p.frameIdx; d[o + 10] = p.rot; d[o + 11] = mode; d[o + 12] = life01;
+      smokeBatch.count += 1;
+    };
+    w(p0, 0, 0); w(p1, 1, 0); w(p2, 1, 1);
+    w(p0, 0, 0); w(p2, 1, 1); w(p3, 0, 1);
+  }
+
+  // ==================== 视口渲染 + A1 调色 + 浮动标签 ====================
+  const mProj = M4.create(), mView = M4.create(), mVP = M4.create();
+
+  function buildCameraMatrices(cx, cz, span, vw, vh) {
+    const aspect = vw / Math.max(1, vh);
+    const halfH = span * 0.5, halfW = halfH * aspect;
+    M4.ortho(mProj, -halfW, halfW, -halfH, halfH, 0.1, 400);
+
+    const gy = terrainY(cx, cz);
+    const dist = 120;
+    const tilt = cam.pitchDeg * DEG2RAD;
+    const az = cam.yawDeg * DEG2RAD;
+    const horiz = Math.cos(tilt) * dist;
+    const eye = [cx + Math.sin(az) * horiz, gy + Math.sin(tilt) * dist, cz + Math.cos(az) * horiz];
+    M4.lookAt(mView, eye, [cx, gy + 0.5, cz], [0, 1, 0]);
+    M4.mul(mVP, mProj, mView);
+
+    return {
+      eye,
+      camRight: [mView[0], mView[4], mView[8]],
+      camUp: [mView[1], mView[5], mView[9]],
+      vp: new Float32Array(mVP),
+    };
+  }
+
+  function renderWorldViewport(vx, vy, vw, vh, cx, cz, span, stationFilterFn) {
+    const camInfo = buildCameraMatrices(cx, cz, span, vw, vh);
+    gl.viewport(vx, vy, vw, vh);
+    gl.scissor(vx, vy, vw, vh);
+
+    // 组装本视口涉及站位的道具、草簇、地面烟影、角标与排序粒子
+    propBatch.count = 0;
+    shadowBatch.count = 0;
+    markerBatch.count = 0;
+    smokeBatch.count = 0;
+
+    for (let i = 0; i < stationRun.length; i += 1) {
+      if (!stationFilterFn(i)) continue;
+      writeStationProps(stationRun[i], appState.simTime);
+      writeStationMarker(stationRun[i]);
+    }
+    writeGrassClusters(appState.simTime);
+
+    let activeCount = 0;
+    const ex = camInfo.eye[0], ey = camInfo.eye[1], ez = camInfo.eye[2];
+    for (let i = 0; i < SMOKE_POOL_CAP; i += 1) {
+      const p = smokePool[i];
+      if (!p.active || !stationFilterFn(p.stationIdx)) continue;
+      sortIdx[activeCount] = i;
+      const dx = p.x - ex, dy = p.y - ey, dz = p.z - ez;
+      sortDist[activeCount] = dx * dx + dy * dy + dz * dz;
+      activeCount += 1;
+
+      // 方案 A/B/C 浓烟粒子向地面投射沿太阳方向偏移的柔和动态投影
+      if (!p.isOld && appState.shadowGain > 0.02 && !p.isDust) {
+        const life01 = clamp(p.age / p.ttl, 0, 1);
+        const fade = smoothstep(0.0, 0.10, life01) * (1 - smoothstep(0.35, 1.0, life01));
+        const h = Math.max(0.1, p.y - p.groundY);
+        const k = h / Math.max(0.35, SUN_DIR[1]);
+        const sx = p.x - SUN_DIR[0] * k;
+        const sz = p.z - SUN_DIR[2] * k;
+        const rad = p.size * (0.95 + 0.15 * life01);
+        const shAlpha = 0.095 * appState.shadowGain * fade * p.alpha;
+        if (shAlpha > 0.004) {
+          pushGroundDecal(sx, sz, rad, rad * 0.92, p.rot, 0.015, 0.018, 0.024, shAlpha, 1.0);
+        }
+      }
+    }
+
+    // 远及近零分配插入排序
+    for (let i = 1; i < activeCount; i += 1) {
+      const ki = sortIdx[i], kd = sortDist[i];
+      let j = i - 1;
+      while (j >= 0 && sortDist[j] < kd) {
+        sortIdx[j + 1] = sortIdx[j];
+        sortDist[j + 1] = sortDist[j];
+        j -= 1;
+      }
+      sortIdx[j + 1] = ki;
+      sortDist[j + 1] = kd;
+    }
+
+    for (let s = 0; s < activeCount; s += 1) {
+      const p = smokePool[sortIdx[s]];
+      const life01 = clamp(p.age / p.ttl, 0, 1);
+      const fadeIn = smoothstep(0.0, 0.07, life01);
+      const fadeOut = 1 - smoothstep(0.45, 1.0, life01);
+      const alpha = p.alpha * fadeIn * fadeOut;
+      if (alpha <= 0.004) continue;
+      let cr, cg, cb;
+      if (life01 < 0.35) {
+        const t = smoothstep(0.0, 0.35, life01);
+        cr = lerp(p.cr0, p.cr1, t); cg = lerp(p.cg0, p.cg1, t); cb = lerp(p.cb0, p.cb1, t);
+      } else {
+        const t = smoothstep(0.35, 1.0, life01);
+        cr = lerp(p.cr1, p.cr2, t); cg = lerp(p.cg1, p.cg2, t); cb = lerp(p.cb1, p.cb2, t);
+      }
+      pushSmokeQuad(p, cr, cg, cb, alpha, life01, camInfo.camRight, camInfo.camUp);
+    }
+
+    // 1. 地形与刚体参照箱
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.useProgram(progTerrain);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progTerrain, 'uVP'), false, camInfo.vp);
+    gl.uniform3fv(gl.getUniformLocation(progTerrain, 'uSunDir'), SUN_DIR);
+    gl.uniform1f(gl.getUniformLocation(progTerrain, 'uIsTerrain'), 1.0);
+    gl.bindVertexArray(terrainMesh.vao);
+    gl.drawElements(gl.TRIANGLES, terrainMesh.count, gl.UNSIGNED_INT, 0);
+
+    gl.uniform1f(gl.getUniformLocation(progTerrain, 'uIsTerrain'), 0.0);
+    gl.bindVertexArray(refPropsMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, refPropsMesh.count);
+    gl.bindVertexArray(null);
+
+    // 2. 地面焦粉斑 & 烟柱软投影（透明混色于角标之下）
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(progProp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progProp, 'uVP'), false, camInfo.vp);
+    gl.uniform3fv(gl.getUniformLocation(progProp, 'uSunDir'), SUN_DIR);
+    uploadAndDraw(shadowBatch);
+
+    // 3. 贴地战术角标（fwidth AA）
+    gl.useProgram(progMarker);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progMarker, 'uVP'), false, camInfo.vp);
+    gl.uniform1f(gl.getUniformLocation(progMarker, 'uTime'), appState.simTime);
+    gl.uniform1f(gl.getUniformLocation(progMarker, 'uMarkLevel'), appState.markLevel);
+    uploadAndDraw(markerBatch);
+
+    // 4. 3D 实体道具（M18 发烟罐 + 条状 VS-17 布带 + 草簇）
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.useProgram(progProp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progProp, 'uVP'), false, camInfo.vp);
+    gl.uniform3fv(gl.getUniformLocation(progProp, 'uSunDir'), SUN_DIR);
+    uploadAndDraw(propBatch);
+
+    // 5. 彩色信号烟柱（半透明 8×8 体积云合批）
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(progSmoke);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progSmoke, 'uVP'), false, camInfo.vp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progSmoke, 'uView'), false, mView);
+    gl.uniform3fv(gl.getUniformLocation(progSmoke, 'uSunDir'), SUN_DIR);
+    gl.uniform1f(gl.getUniformLocation(progSmoke, 'uTime'), appState.simTime);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, ATLASES.texNormAlpha);
+    gl.uniform1i(gl.getUniformLocation(progSmoke, 'uAtlasNormAlpha'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, ATLASES.texThickErode);
+    gl.uniform1i(gl.getUniformLocation(progSmoke, 'uAtlasThickErode'), 1);
+    uploadAndDraw(smokeBatch);
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    return { camInfo, activeCount };
+  }
+
+  const labelsLayer = document.getElementById('labels-layer');
+  const splitDivider = document.getElementById('split-divider');
+  const labelEls = STATIONS.map((s) => {
+    const el = document.createElement('div');
+    el.className = `world-label ${s.cls}`;
+    el.innerHTML = `<div class="wl-title"><span>${s.label}</span><span class="wl-badge">${s.badge}</span></div><div class="wl-sub"></div>`;
+    labelsLayer.appendChild(el);
+    return el;
+  });
+
+  function updateFloatingLabels(viewResults, internalW, internalH) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / Math.max(1, internalW);
+    const scaleY = rect.height / Math.max(1, internalH);
+    const preset = PRESETS[appState.presetKey];
+
+    for (let i = 0; i < labelEls.length; i += 1) {
+      labelEls[i].style.display = 'none';
+    }
+
+    for (const vr of viewResults) {
+      for (const idx of vr.stationIndices) {
+        const st = stationRun[idx];
+        const screenPt = M4.project(
+          vr.camInfo.vp,
+          st.x, st.y + (st.scheme === '0' ? 2.8 : 2.3), st.z - 1.35,
+          vr.cssX, vr.cssY, vr.cssW, vr.cssH,
+        );
+        if (!screenPt) continue;
+        const el = labelEls[idx];
+        el.style.display = 'block';
+        el.style.left = `${(screenPt[0] * scaleX).toFixed(1)}px`;
+        el.style.top = `${(screenPt[1] * scaleY).toFixed(1)}px`;
+        const sub = el.querySelector('.wl-sub');
+        if (st.scheme === '0') sub.textContent = '大绿筒+门垫 · 均匀薄荷管 · 无地面影';
+        else if (st.scheme === 'A') sub.textContent = `真实小罐+焦粉 · 8×8立体云 · 软地面影`;
+        else if (st.scheme === 'B') sub.textContent = `${preset.kind === 'lz' ? '倒Y布阵' : 'T/X布阵'} + 防风沙袋 · 8×8立体云`;
+        else sub.textContent = st.dwSmoothed > 0.2 ? '强下洗压扁 + 30%泥尘翻滚吹散' : '点火爆喷节拍 + 触地余烟 + 烟影';
+      }
+    }
+  }
+
+  function renderFrame() {
+    const cw = Math.max(320, canvas.clientWidth || window.innerWidth);
+    const ch = Math.max(200, canvas.clientHeight || window.innerHeight);
+    let rw, rh;
+    if (appState.resMode === '540p') {
+      rh = 540;
+      rw = Math.max(320, Math.round(540 * (cw / ch) * 0.5) * 2);
+      canvas.classList.add('pixelated');
+    } else {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      rw = Math.round(cw * dpr);
+      rh = Math.round(ch * dpr);
+      canvas.classList.remove('pixelated');
+    }
+    if (canvas.width !== rw || canvas.height !== rh) {
+      canvas.width = rw; canvas.height = rh;
+    }
+    ensureFBO(rw, rh);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, rw, rh);
+    gl.scissor(0, 0, rw, rh);
+    gl.clearColor(0.24, 0.30, 0.35, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const viewResults = [];
+    let totalPuffs = 0;
+
+    if (appState.viewMode === 'quad') {
+      splitDivider.style.display = 'none';
+      const r = renderWorldViewport(0, 0, rw, rh, cam.cx, cam.cz, cam.span, () => true);
+      totalPuffs = r.activeCount;
+      viewResults.push({ camInfo: r.camInfo, stationIndices: [0, 1, 2, 3], cssX: 0, cssY: 0, cssW: rw, cssH: rh });
+    } else if (appState.viewMode === 'split') {
+      splitDivider.style.display = 'block';
+      const rightIdx = Math.max(1, SCHEME_ORDER.indexOf(appState.activeScheme));
+      const halfW = Math.floor(rw / 2);
+      const rL = renderWorldViewport(0, 0, halfW, rh, stationRun[0].x + cam.cx * 0.15, cam.cz, cam.span * 0.72, (i) => i === 0);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const rR = renderWorldViewport(halfW, 0, rw - halfW, rh, stationRun[rightIdx].x + cam.cx * 0.15, cam.cz, cam.span * 0.72, (i) => i === rightIdx);
+      totalPuffs = rL.activeCount + rR.activeCount;
+      viewResults.push({ camInfo: rL.camInfo, stationIndices: [0], cssX: 0, cssY: 0, cssW: halfW, cssH: rh });
+      viewResults.push({ camInfo: rR.camInfo, stationIndices: [rightIdx], cssX: halfW, cssY: 0, cssW: rw - halfW, cssH: rh });
+    } else {
+      splitDivider.style.display = 'none';
+      const idx = Math.max(0, SCHEME_ORDER.indexOf(appState.activeScheme));
+      const st = stationRun[idx];
+      const r = renderWorldViewport(0, 0, rw, rh, st.x + cam.cx * 0.18, cam.cz, cam.span * 0.62, (i) => i === idx);
+      totalPuffs = r.activeCount;
+      viewResults.push({ camInfo: r.camInfo, stationIndices: [idx], cssX: 0, cssY: 0, cssW: rw, cssH: rh });
+    }
+
+    // 末端 A1 调色 PostPass 输出到默认屏幕帧缓冲
+    gl.disable(gl.SCISSOR_TEST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, rw, rh);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(progPost);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    gl.uniform1i(gl.getUniformLocation(progPost, 'tColor'), 0);
+    gl.bindVertexArray(postVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindVertexArray(null);
+
+    updateFloatingLabels(viewResults, rw, rh);
+    document.getElementById('m-res').textContent = `${appState.resMode === '540p' ? `${rw}×540 · A1` : `${rw}×${rh} · HD`}`;
+    document.getElementById('m-puffs').textContent = `${totalPuffs}`;
+  }
+
+  // ==================== UI 控制与事件绑定 ====================
+  function syncUI() {
+    document.querySelectorAll('#view-group .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === appState.viewMode));
+    document.querySelectorAll('#scheme-group .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.scheme === appState.activeScheme));
+    document.querySelectorAll('#preset-group .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === appState.presetKey));
+    document.querySelectorAll('#pattern-group .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.pattern === appState.bPattern));
+    document.querySelectorAll('#res-group .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.res === appState.resMode));
+    document.querySelectorAll('#state-group .seg-btn').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.mode === 'downwash') === appState.downwashMode);
+    });
+    document.getElementById('scheme-desc').innerHTML = SCHEME_DESCS[appState.activeScheme] || SCHEME_DESCS.A;
+    document.getElementById('btn-pause').textContent = appState.paused ? '继续播放 [Space]' : '暂停 / 定格 [Space]';
+    document.getElementById('btn-slow').textContent = appState.slowMo ? '0.35× 慢放观察中' : '1.0× 正常速率';
+    document.getElementById('sidebar').classList.toggle('collapsed', appState.panelCollapsed);
+    document.getElementById('btn-panel').textContent = appState.panelCollapsed ? '展开控制台 [H]' : '收起控制台 [H]';
+  }
+
+  document.getElementById('view-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.viewMode = btn.dataset.view;
+    if (appState.viewMode === 'split' && appState.activeScheme === '0') appState.activeScheme = 'A';
+    syncUI();
+  });
+
+  document.getElementById('scheme-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.activeScheme = btn.dataset.scheme;
+    if (appState.viewMode === 'quad') appState.viewMode = 'single';
+    if (appState.viewMode === 'split' && appState.activeScheme === '0') appState.activeScheme = 'A';
+    syncUI();
+  });
+
+  document.getElementById('preset-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.presetKey = btn.dataset.preset;
+    resetAllSim();
+    syncUI();
+  });
+
+  document.getElementById('pattern-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.bPattern = btn.dataset.pattern;
+    syncUI();
+  });
+
+  document.getElementById('state-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.downwashMode = btn.dataset.mode === 'downwash';
+    syncUI();
+  });
+
+  document.getElementById('res-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    appState.resMode = btn.dataset.res;
+    syncUI();
+  });
+
+  document.getElementById('btn-ignite').addEventListener('click', () => {
+    appState.paused = false;
+    resetAllSim({ replayIgnite: true });
+    syncUI();
+  });
+  document.getElementById('btn-touchdown').addEventListener('click', () => {
+    for (const st of stationRun) st.touchdown = true;
+  });
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    appState.paused = !appState.paused;
+    syncUI();
+  });
+  document.getElementById('btn-slow').addEventListener('click', () => {
+    appState.slowMo = !appState.slowMo;
+    syncUI();
+  });
+  document.getElementById('btn-panel').addEventListener('click', () => {
+    appState.panelCollapsed = !appState.panelCollapsed;
+    syncUI();
+  });
+
+  const bindSlider = (id, labelId, fmt, onChange) => {
+    const inp = document.getElementById(id);
+    const out = document.getElementById(labelId);
+    inp.addEventListener('input', () => {
+      const v = Number(inp.value);
+      out.textContent = fmt(v);
+      onChange(v);
+    });
+  };
+  bindSlider('r-wind', 'v-wind', (v) => `${v.toFixed(1)} m/s`, (v) => { appState.windSpeed = v; });
+  bindSlider('r-wdir', 'v-wdir', (v) => `${v}°`, (v) => { appState.windDirDeg = v; });
+  bindSlider('r-clump', 'v-clump', (v) => `${v.toFixed(2)}`, (v) => { appState.clumpGain = v; });
+  bindSlider('r-shadow', 'v-shadow', (v) => `${v.toFixed(2)}`, (v) => { appState.shadowGain = v; });
+  bindSlider('r-mark', 'v-mark', (v) => (v === 0 ? '极淡微标' : v === 1 ? '标准收敛' : '彻底隐藏'), (v) => { appState.markLevel = v; });
+
+  // 鼠标轨道 / 平移 / 滚轮缩放
+  let dragMode = 0, lastX = 0, lastY = 0;
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    dragMode = e.button === 0 ? 1 : 2;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if (dragMode === 1) {
+      cam.yawDeg = ((cam.yawDeg - dx * 0.35 + 540) % 360) - 180;
+      cam.pitchDeg = clamp(cam.pitchDeg + dy * 0.25, 18, 82);
+    } else {
+      const spd = cam.span * 0.0022;
+      const az = cam.yawDeg * DEG2RAD;
+      cam.cx -= (Math.cos(az) * dx + Math.sin(az) * dy) * spd;
+      cam.cz -= (-Math.sin(az) * dx + Math.cos(az) * dy) * spd;
+      cam.cx = clamp(cam.cx, -24, 24);
+      cam.cz = clamp(cam.cz, -16, 16);
+    }
+  });
+  canvas.addEventListener('pointerup', () => { dragMode = 0; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    cam.span = clamp(cam.span * (1 + Math.sign(e.deltaY) * 0.10), 6.5, 42.0);
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '0') { appState.activeScheme = '0'; if (appState.viewMode === 'quad') appState.viewMode = 'single'; syncUI(); }
+    else if (e.key === '1') { appState.activeScheme = 'A'; if (appState.viewMode === 'quad') appState.viewMode = 'single'; syncUI(); }
+    else if (e.key === '2') { appState.activeScheme = 'B'; if (appState.viewMode === 'quad') appState.viewMode = 'single'; syncUI(); }
+    else if (e.key === '3') { appState.activeScheme = 'C'; if (appState.viewMode === 'quad') appState.viewMode = 'single'; syncUI(); }
+    else if (e.key.toLowerCase() === 'v') {
+      const order = ['quad', 'split', 'single'];
+      appState.viewMode = order[(order.indexOf(appState.viewMode) + 1) % order.length];
+      if (appState.viewMode === 'split' && appState.activeScheme === '0') appState.activeScheme = 'A';
+      syncUI();
+    } else if (e.key.toLowerCase() === 'w') {
+      appState.downwashMode = !appState.downwashMode; syncUI();
+    } else if (e.key.toLowerCase() === 'r') {
+      resetAllSim({ replayIgnite: true }); syncUI();
+    } else if (e.code === 'Space') {
+      e.preventDefault(); appState.paused = !appState.paused; syncUI();
+    } else if (e.key.toLowerCase() === 'h') {
+      appState.panelCollapsed = !appState.panelCollapsed; syncUI();
+    }
+  });
+
+  // 供 Playwright 自动化验证脚本控帧的轻量句柄
+  let manualLoop = false;
+  window.__BEACON_PREVIEW__ = {
+    getInfo: () => ({ ready: true, bakeMs: ATLASES.bakeMs, simTime: appState.simTime }),
+    setState(patch) {
+      if (patch.viewMode !== undefined) appState.viewMode = patch.viewMode;
+      if (patch.activeScheme !== undefined) appState.activeScheme = patch.activeScheme;
+      if (patch.presetKey !== undefined) appState.presetKey = patch.presetKey;
+      if (patch.bPattern !== undefined) appState.bPattern = patch.bPattern;
+      if (patch.downwashMode !== undefined) appState.downwashMode = Boolean(patch.downwashMode);
+      if (patch.windSpeed !== undefined) appState.windSpeed = patch.windSpeed;
+      if (patch.windDirDeg !== undefined) appState.windDirDeg = patch.windDirDeg;
+      if (patch.clumpGain !== undefined) appState.clumpGain = patch.clumpGain;
+      if (patch.shadowGain !== undefined) appState.shadowGain = patch.shadowGain;
+      if (patch.markLevel !== undefined) appState.markLevel = patch.markLevel;
+      if (patch.resMode !== undefined) appState.resMode = patch.resMode;
+      if (patch.panelCollapsed !== undefined) appState.panelCollapsed = Boolean(patch.panelCollapsed);
+      if (patch.cam) Object.assign(cam, patch.cam);
+      if (patch.reset) resetAllSim({ replayIgnite: Boolean(patch.replayIgnite) });
+      syncUI();
+      renderFrame();
+    },
+    stepAndRender(frames = 60, dt = 1 / 60) {
+      manualLoop = true;
+      for (let i = 0; i < frames; i += 1) stepSimulation(dt);
+      renderFrame();
+      gl.finish();
+    },
+  };
+
+  resetAllSim();
+  syncUI();
+  renderFrame();
+
+  let prevTs = performance.now();
+  function tick(ts) {
+    const rawDt = clamp((ts - prevTs) * 0.001, 0, 0.05);
+    prevTs = ts;
+    if (!manualLoop) {
+      if (!appState.paused) {
+        stepSimulation(rawDt * (appState.slowMo ? 0.35 : 1.0));
+      }
+      renderFrame();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

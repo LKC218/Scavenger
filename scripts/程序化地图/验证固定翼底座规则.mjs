@@ -5,15 +5,25 @@
 import assert from 'node:assert/strict';
 import {
   FixedWingBaseController,
+  DEFAULT_BATTLEFIELD_BOUNDS,
+  computeNearestEdgeInbound,
+  computeRayBoundsExitDist,
+  resolveFixedWingInboundSpeedMps,
   computeL1OrbitCommand,
   computeEnergyManeuverDeltaMps,
   sampleAheadMaxTerrainY,
+  evaluateWeaponFogAccess,
 } from '../../src/程序化地图/固定翼底座.mjs';
 import {
   GLOBAL_BALANCE_SCALES,
   deriveGau8BurstPulseDamage,
 } from '../../src/程序化地图/数值基底与倍率规范.mjs';
-import { computeEngineMotionState } from '../../src/程序化地图/载具空间音效.mjs';
+import { HybridTerrainSupport, safeTerrainHeightAt } from '../../src/程序化地图/高度支撑.mjs';
+import {
+  computeEngineMotionState,
+  chooseSpatialEngines,
+  VehicleSpatialAudioController,
+} from '../../src/程序化地图/载具空间音效.mjs';
 import { formatDragLineAmmoPreview } from '../../src/交互系统/指令与标绘层.mjs';
 
 function makeMockPlaneUnit(slug = 'US_A10', id = 'fw_test_1') {
@@ -42,7 +52,7 @@ function makeMockPlaneUnit(slug = 'US_A10', id = 'fw_test_1') {
   };
 }
 
-function runTests() {
+async function runTests() {
   const flatTerrain = {
     baseY: 2.0,
     heightAt() {
@@ -919,7 +929,432 @@ function runTests() {
     assert.equal(queryCalls, 0, 'HybridTerrainSupport 无补丁区域扫描必须走零分配标量快路径（0 次 heightAt/query 对象分配）');
   }
 
-  console.log('ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (18/18)');
+  // 19. SCAV-26 制导锁定视野校验、飞行途中目标脱锁不耗弹与坐标盲射放行
+  {
+    const fogVisible = () => ({ visible: true, explored: true });
+    const fogGray = () => ({ visible: false, explored: true });
+    const fogDark = () => ({ visible: false, explored: false });
+
+    const agmSpec = { id: 'agm65_maverick', name: 'AGM-65E2', actionCmd: 'missile', kind: 'missile' };
+    const jdamSpec = { id: 'gbu31_jdam', name: 'GBU-31 JDAM', actionCmd: 'bomb', kind: 'bomb' };
+    const strafeSpec = { id: 'gau8_30mm', name: 'GAU-8/A', actionCmd: 'strafe', kind: 'autocannon' };
+
+    const agmDark = evaluateWeaponFogAccess(agmSpec, { x: 1000, z: 1000 }, fogDark);
+    assert.equal(agmDark.allowed, false, 'AGM-65 对未探索区必须禁锁');
+    assert.equal(agmDark.fogBlocked, true);
+    assert.equal(agmDark.fogState, 'unexplored');
+
+    const agmGray = evaluateWeaponFogAccess(agmSpec, { x: 1000, z: 1000 }, fogGray);
+    assert.equal(agmGray.allowed, false, 'AGM-65 对已探索冷灰雾区同样必须禁锁');
+    assert.equal(agmGray.fogState, 'explored');
+
+    const agmLit = evaluateWeaponFogAccess(agmSpec, { x: 1000, z: 1000 }, fogVisible);
+    assert.equal(agmLit.allowed, true, 'AGM-65 对实时视野区应允许锁定');
+    assert.equal(agmLit.fogBlocked, false);
+
+    const jdamBlind = evaluateWeaponFogAccess(jdamSpec, { x: 1000, z: 1000 }, fogDark);
+    assert.equal(jdamBlind.allowed, true, 'JDAM 对迷雾区必须允许坐标盲射');
+    assert.equal(jdamBlind.blindFire, true);
+
+    const strafeBlind = evaluateWeaponFogAccess(strafeSpec, { x: 1000, z: 1000 }, fogGray);
+    assert.equal(strafeBlind.allowed, true, 'GAU-8 机炮对迷雾区必须允许坐标盲射');
+    assert.equal(strafeBlind.blindFire, true);
+
+    // 飞行途中目标失锁校验：先在点亮态下令，入航进入发射窗口后模拟 UAV 撤离导致失锁 -> 绝不扣弹、触发 onStrikeLockLost 并转 egress
+    let targetLit = true;
+    const ctrl = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: 0 } });
+    ctrl.fogQuery = () => ({ visible: targetLit, explored: true });
+    const unit = makeMockPlaneUnit('US_A10', 'fw_lock_lost');
+    unit.node.position.set(0, 215, 0);
+    unit.node.rotation.y = 0; // 机头直指 +Z
+    const st = ctrl.attachUnit(unit, { orbitCenter: { x: 0, z: 0 } });
+    const maverick = st.weapons.find(w => w.id === 'agm65_maverick');
+    const ammoBefore = maverick.ammo;
+
+    const cmdRes = ctrl.issueStrikeCommand(unit, {
+      cmd: 'missile',
+      weaponId: 'agm65_maverick',
+      targetPos: { x: 0, z: 900 },
+      fastApproach: true,
+    }, { simNowSec: 10.0, terrainSupport: flatTerrain });
+    assert.equal(cmdRes.ok, true, '点亮态下达 AGM-65 应成功');
+
+    // 直接切入 run 并置于射程窗口内且机头对准，同时熄灭目标视野模拟 UAV 撤离失锁
+    st.activeStrike.phase = 'run';
+    unit.node.position.set(0, 215, 100);
+    unit.node.rotation.y = 0;
+    targetLit = false;
+
+    const lockLostEvents = [];
+    let simT = 10.0;
+    // 先步进 0.5s：处于 1.2s 宽限期内，必须标记 lockLost=true 且未扣弹
+    for (let i = 0; i < 10; i += 1) {
+      simT += 0.05;
+      ctrl.step(unit, 0.05, simT, {
+        terrainSupport: flatTerrain,
+        onStrikeLockLost: (_u, evt) => lockLostEvents.push(evt),
+      });
+    }
+    assert.equal(maverick.ammo, ammoBefore, '宽限失锁期间绝不能盲发扣弹');
+    assert.equal(ctrl.getPredictedFlightPath(unit)?.lockLost, true, '失锁宽限期间应向标绘层暴露 lockLost=true');
+    assert.equal(lockLostEvents.length, 0, '未满 1.2s 宽限前暂不中止（给 UAV 复照窗口）');
+
+    // 继续步进 1.0s 超过宽限 -> 触发 missile_lock_lost 并脱离，全程 0 耗弹
+    for (let i = 0; i < 25 && st.flightState === 'missile'; i += 1) {
+      simT += 0.05;
+      ctrl.step(unit, 0.05, simT, {
+        terrainSupport: flatTerrain,
+        onStrikeLockLost: (_u, evt) => lockLostEvents.push(evt),
+      });
+    }
+    assert.equal(maverick.ammo, ammoBefore, '超时失锁中止后 AGM-65 必须 0 耗弹');
+    assert.equal(lockLostEvents.length, 1, '超时失锁必须精确触发 1 次 onStrikeLockLost 回调');
+    assert.equal(lockLostEvents[0].type, 'missile_lock_lost');
+    assert.equal(st.flightState, 'egress', '失锁中止后应平稳转入 egress 脱离');
+
+    // 宽限期内 UAV 重新点亮恢复锁定 -> 应正常发射并扣减 1 枚导弹
+    targetLit = true;
+    const cmdRes2 = ctrl.issueStrikeCommand(unit, {
+      cmd: 'missile',
+      weaponId: 'agm65_maverick',
+      targetPos: { x: 0, z: 950 },
+      fastApproach: true,
+    }, { simNowSec: 20.0, terrainSupport: flatTerrain });
+    assert.equal(cmdRes2.ok, true);
+    st.activeStrike.phase = 'run';
+    unit.node.position.set(0, 215, 100);
+    unit.node.rotation.y = 0;
+    targetLit = false;
+    ctrl.step(unit, 0.1, 20.1, { terrainSupport: flatTerrain });
+    assert.equal(st.activeStrike.lockLost, true, '短时遮蔽应先进入失锁等待');
+    assert.equal(maverick.ammo, ammoBefore);
+    targetLit = true;
+    ctrl.step(unit, 0.1, 20.2, { terrainSupport: flatTerrain });
+    assert.equal(maverick.ammo, ammoBefore - 1, '宽限期内重新点亮后应立即恢复锁定并成功发射 1 枚');
+  }
+
+  // 20. SCAV-75 9km 真实边界射线求交、写实入航航速与长距进场不触发 14s 提前切轨
+  {
+    const b = DEFAULT_BATTLEFIELD_BOUNDS;
+    // (a) 投向地图中心 (0, 0) 未指定方向：必须从最近真实边界北侧外 >=280m 出生（绝不截断在 1400m 内）
+    const centerDrop = computeNearestEdgeInbound(0, 0, b, { kind: 'airdrop', cruiseSpeedMps: 165 });
+    assert.equal(centerDrop.edge, 'N');
+    assert.ok(centerDrop.spawnZ <= b.minZ - 280 + 1e-3, `C-17 必须从北侧真实边界外出生: spawnZ=${centerDrop.spawnZ}`);
+    assert.ok(centerDrop.distM >= 4400, `中心点真实进场航程应 >= 4400m，实际 ${centerDrop.distM}m`);
+    assert.ok(centerDrop.etaSec >= 30 && centerDrop.etaSec <= 44, `C-17 中心点写实分段 ETA 应约 35~38s，实际 ${centerDrop.etaSec}s`);
+
+    // (b) 自定义航向 customYaw = Math.PI/2 (+X 飞行 → 反向射线命中西侧 W 边界)
+    const customDrop = computeNearestEdgeInbound(0, 0, b, { kind: 'airdrop', customYaw: Math.PI / 2, cruiseSpeedMps: 135 });
+    assert.equal(customDrop.edge, 'W');
+    assert.ok(customDrop.spawnX <= b.minX - 280 + 1e-3, `自定义 +X 航向应从西侧边界外出生: spawnX=${customDrop.spawnX}`);
+
+    // (c) 贴边目标与零退化保护：即使目标贴近东侧边界也不得零距或 Infinity
+    const edgeNear = computeNearestEdgeInbound(b.maxX - 5, 0, b, { kind: 'airdrop', customYaw: -Math.PI / 2 });
+    assert.equal(edgeNear.edge, 'E');
+    assert.ok(Number.isFinite(edgeNear.spawnX) && edgeNear.distM >= 450, `贴边目标应保底 >=450m 走廊: ${edgeNear.distM}`);
+    const exitInfo = computeRayBoundsExitDist(0, 0, 1, 0, b);
+    assert.equal(exitInfo.edge, 'E');
+    assert.ok(Math.abs(exitInfo.distM - 4575) < 1, `从原点向 +X 出界距离应为 4575m，实际 ${exitInfo.distM}`);
+
+    // (d) 固定翼写实航速（去除 240 m/s 假下限）与长距 36s 入航不在 14s 提前切轨
+    const a10Spd = resolveFixedWingInboundSpeedMps('US_A10');
+    const f15Spd = resolveFixedWingInboundSpeedMps('US_F15E');
+    const uavSpd = resolveFixedWingInboundSpeedMps('US_MQ9');
+    assert.ok(a10Spd >= 115 && a10Spd <= 140, `A-10C 写实入航速应约 125 m/s，实际 ${a10Spd}`);
+    assert.ok(f15Spd <= 180 && f15Spd >= 150, `F-15E 写实入航速应 <=180 m/s，实际 ${f15Spd}`);
+    assert.ok(uavSpd >= 70 && uavSpd <= 140, `MQ-9 写实入航速应约 70~120 m/s，实际 ${uavSpd}`);
+
+    const inboundA10 = computeNearestEdgeInbound(0, 0, b, { kind: 'fixed_wing', cruiseSpeedMps: a10Spd });
+    const ctrl = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: 0 } });
+    const unit = makeMockPlaneUnit('US_A10', 'fw_long_edge_inbound');
+    unit.node.position.set(inboundA10.spawnX, 215, inboundA10.spawnZ);
+    unit.node.rotation.y = inboundA10.entryYaw;
+    const st = ctrl.attachUnit(unit, { orbitCenter: { x: 0, z: 0 }, inboundEntry: inboundA10 });
+    assert.equal(st.flightState, 'approach');
+
+    // 推进 16 秒（超过旧 14s 硬超时坑）：A-10C 距圆心仍 > 2000m，绝不能提前切入 orbit
+    let simT = 0;
+    for (let i = 0; i < 160; i += 1) {
+      simT += 0.1;
+      ctrl.step(unit, 0.1, simT, { terrainSupport: flatTerrain });
+    }
+    assert.equal(st.flightState, 'approach', '长距 9km 边缘进场满 16s 时不得触发旧 14s 提前切轨 Bug');
+    assert.ok(st.speedMps < 160, `A-10C 入航速不得被假超频至 240 m/s，实际 ${st.speedMps}`);
+
+    // 继续推进至满 42 秒：应正常飞抵盘旋圈并平稳切换为 orbit
+    for (let i = 0; i < 260 && st.flightState === 'approach'; i += 1) {
+      simT += 0.1;
+      ctrl.step(unit, 0.1, simT, { terrainSupport: flatTerrain });
+    }
+    assert.equal(st.flightState, 'orbit', '飞抵切点/盘旋圈后应正常并轨为 orbit');
+    assert.equal(st.inboundFreeFuel, false, '入轨后应关闭进场免油标记');
+  }
+
+  // 21. SCAV-75 HybridTerrainSupport.safeHeightAt 与 safeTerrainHeightAt 边界钳位与非有限兜底
+  {
+    const hf = {
+      width: 4,
+      height: 4,
+      minX: -100,
+      maxX: 100,
+      minZ: -100,
+      maxZ: 100,
+      stepX: 200 / 3,
+      stepZ: 200 / 3,
+      minH: 10,
+      maxH: 50,
+      qGrid: new Uint16Array(16).fill(32767),
+      roleGrid: new Uint8Array(16).fill(1),
+    };
+    const sup = new HybridTerrainSupport(hf);
+    const inH = sup.heightAt(0, 0);
+    assert.ok(Number.isFinite(inH) && Math.abs(inH - 30) < 0.05, `图内高度应约为 30m，实际 ${inH}`);
+    assert.ok(Number.isNaN(sup.heightAt(0, -500)), 'heightAt 越界返回 NaN 的既有契约必须保持不变');
+    assert.ok(Number.isNaN(sup.heightAt(500, 500)), 'heightAt 对角越界必须保持返回 NaN');
+
+    const clampN = sup.safeHeightAt(0, -500, 2.0);
+    const clampSE = sup.safeHeightAt(500, 500, 2.0);
+    assert.ok(Number.isFinite(clampN) && Math.abs(clampN - 30) < 0.05, `safeHeightAt 越界默认钳位边界高度，实际 ${clampN}`);
+    assert.ok(Number.isFinite(clampSE) && Math.abs(clampSE - 30) < 0.05, `safeHeightAt 对角越界默认钳位边界高度，实际 ${clampSE}`);
+    assert.equal(sup.safeHeightAt(0, -500, 2.0, { clampEdge: false }), 2.0, 'clampEdge=false 时越界应返回 fallback');
+
+    assert.equal(sup.safeHeightAt(NaN, 0, 7.5), 7.5, 'safeHeightAt 对 NaN 坐标必须返回有限 fallback');
+    assert.equal(sup.safeHeightAt(0, Infinity, 7.5), 7.5, 'safeHeightAt 对 Infinity 坐标必须返回有限 fallback');
+    assert.equal(safeTerrainHeightAt(null, 0, 0, 7.5), 7.5, 'safeTerrainHeightAt 空支持对象应返回有限 fallback');
+    assert.equal(safeTerrainHeightAt({ heightAt: () => NaN }, 0, 0, 7.5), 7.5, 'safeTerrainHeightAt 对只实现 heightAt 且返回 NaN 的对象必须返回有限 fallback');
+    assert.ok(Math.abs(safeTerrainHeightAt(sup, 0, -500, 2.0) - 30) < 0.05, 'safeTerrainHeightAt 应优先代理至 safeHeightAt');
+  }
+
+  // 22. 真实越界返回 NaN 地形下的固定翼四向进场 / RTB 出界 / 坠毁 / 边界打击计划与外部 NaN 注入自愈
+  {
+    const b = DEFAULT_BATTLEFIELD_BOUNDS;
+    const assertFiniteFlightState = (unit, st, ctxLabel) => {
+      const p = unit.node.position;
+      assert.ok(
+        Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z),
+        `${ctxLabel}: 单位位置出现非有限值 (${p.x}, ${p.y}, ${p.z})`,
+      );
+      assert.ok(
+        Number.isFinite(st.pitchDeg) && Number.isFinite(st.rollDeg) && Number.isFinite(unit.node.rotation.y),
+        `${ctxLabel}: 姿态角出现非有限值 (pitch=${st.pitchDeg}, roll=${st.rollDeg}, yaw=${unit.node.rotation.y})`,
+      );
+    };
+
+    const edgeNanHeightOnlyTerrain = {
+      heightAt(x, z) {
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return NaN;
+        if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return NaN;
+        return 18.5;
+      },
+    };
+    const edgeNanWithSafeTerrain = {
+      heightAt: edgeNanHeightOnlyTerrain.heightAt,
+      safeHeightAt(x, z, fallback = 0) {
+        const cx = Math.max(b.minX, Math.min(b.maxX, x));
+        const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
+        const h = this.heightAt(cx, cz);
+        return Number.isFinite(h) ? h : fallback;
+      },
+    };
+
+    const edgeTargets = [
+      { edge: 'N', tx: 0, tz: b.minZ + 220 },
+      { edge: 'S', tx: 0, tz: b.maxZ - 220 },
+      { edge: 'W', tx: b.minX + 220, tz: 0 },
+      { edge: 'E', tx: b.maxX - 220, tz: 0 },
+    ];
+
+    for (const [label, terrain] of [
+      ['heightAt-only-edgeNan', edgeNanHeightOnlyTerrain],
+      ['safeHeightAt-edgeClamped', edgeNanWithSafeTerrain],
+    ]) {
+      for (const spec of edgeTargets) {
+        const inbound = computeNearestEdgeInbound(spec.tx, spec.tz, b, {
+          kind: 'fixed_wing',
+          cruiseSpeedMps: resolveFixedWingInboundSpeedMps('US_A10'),
+        });
+        assert.equal(inbound.edge, spec.edge);
+        const ctrl = new FixedWingBaseController({ defaultTargetPos: { x: spec.tx, z: spec.tz } });
+        const unit = makeMockPlaneUnit('US_A10', `fw_${label}_${spec.edge}`);
+        unit.node.position.set(inbound.spawnX, 220, inbound.spawnZ);
+        unit.node.rotation.y = inbound.entryYaw;
+        const st = ctrl.attachUnit(unit, { orbitCenter: { x: spec.tx, z: spec.tz }, inboundEntry: inbound });
+        let simT = 0;
+        for (let i = 0; i < 45; i += 1) {
+          simT += 0.1;
+          ctrl.step(unit, 0.1, simT, { terrainSupport: terrain });
+          assertFiniteFlightState(unit, st, `${label}-${spec.edge}-approach-${i}`);
+        }
+      }
+    }
+
+    // 边界贴边打击计划 + RTB 出界 + 越界坠毁 + 外部 NaN 注入自愈
+    const ctrl = new FixedWingBaseController({ defaultTargetPos: { x: b.maxX - 180, z: 0 } });
+    const unit = makeMockPlaneUnit('US_A10', 'fw_nan_resilient');
+    unit.node.position.set(b.maxX - 180, 220, -300);
+    unit.node.rotation.y = 0;
+    const st = ctrl.attachUnit(unit, { orbitCenter: { x: b.maxX - 180, z: 0 } });
+
+    const strikeRes = ctrl.issueStrikeCommand(unit, {
+      cmd: 'bomb',
+      weaponId: 'gbu31_jdam',
+      targetPos: { x: b.maxX - 20, z: 0 },
+    }, { simNowSec: 1.0, terrainSupport: edgeNanHeightOnlyTerrain });
+    assert.equal(strikeRes.ok, true, '贴边打击下令应成功');
+    let simT = 1.0;
+    for (let i = 0; i < 30; i += 1) {
+      simT += 0.1;
+      ctrl.step(unit, 0.1, simT, { terrainSupport: edgeNanHeightOnlyTerrain });
+      assertFiniteFlightState(unit, st, `boundary-strike-${i}`);
+    }
+
+    // RTB 飞越 4600m 战区退出边界
+    const rtbRes = ctrl.issueEvacuate(unit, { simNowSec: simT });
+    assert.equal(rtbRes.ok, true);
+    unit.node.position.set(4520, 320, 0);
+    unit.node.rotation.y = Math.PI * 0.5;
+    for (let i = 0; i < 25 && !st.evacuated; i += 1) {
+      simT += 0.1;
+      ctrl.step(unit, 0.1, simT, { terrainSupport: edgeNanHeightOnlyTerrain });
+      assertFiniteFlightState(unit, st, `rtb-exit-${i}`);
+    }
+    assert.equal(st.evacuated, true, 'RTB 飞越 4600m 边界应安全完成撤离而不产生 NaN');
+
+    // 重新测试边界外 crashing 俯冲
+    const crashCtrl = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: b.minZ + 120 } });
+    const crashUnit = makeMockPlaneUnit('US_A10', 'fw_oob_crash');
+    crashUnit.node.position.set(0, 210, b.minZ - 320);
+    crashUnit.node.rotation.y = 0;
+    const crashSt = crashCtrl.attachUnit(crashUnit, { orbitCenter: { x: 0, z: b.minZ + 120 } });
+    crashCtrl.triggerCommand(crashUnit, 'crash', { x: 0, z: b.minZ + 120 }, {
+      simNowSec: 10.0,
+      terrainSupport: edgeNanHeightOnlyTerrain,
+    });
+    assert.equal(crashSt.flightState, 'crashing');
+    let crashT = 10.0;
+    for (let i = 0; i < 80 && !crashSt.crashed; i += 1) {
+      crashT += 0.1;
+      crashCtrl.step(crashUnit, 0.1, crashT, { terrainSupport: edgeNanHeightOnlyTerrain });
+      assertFiniteFlightState(crashUnit, crashSt, `oob-crash-${i}`);
+    }
+    assert.equal(crashSt.crashed, true, '越界坠毁应在安全地形下限触地并保持全有限坐标');
+
+    // 外部直接污染 position.y = NaN 时，step() 必须自愈并递增 nanRecoveryCount
+    const healCtrl = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: 0 } });
+    const healUnit = makeMockPlaneUnit('US_A10', 'fw_nan_heal');
+    const healSt = healCtrl.attachUnit(healUnit, { orbitCenter: { x: 0, z: 0 } });
+    healCtrl.step(healUnit, 0.1, 1.0, { terrainSupport: edgeNanHeightOnlyTerrain });
+    assert.equal(healSt.nanRecoveryCount, 0);
+    healUnit.node.position.y = NaN;
+    healCtrl.step(healUnit, 0.1, 1.1, { terrainSupport: edgeNanHeightOnlyTerrain });
+    assert.ok(healSt.nanRecoveryCount >= 1, `外部注入 NaN 必须触发自愈计数，实际 ${healSt.nanRecoveryCount}`);
+    assertFiniteFlightState(healUnit, healSt, 'nan-self-heal');
+  }
+
+  // 23. 空间音频边界墙：chooseSpatialEngines 防 NaN >= 700 绕过 & 控制器拒挂/隔离非有限坐标单位
+  {
+    const center = { x: 0, z: 0 };
+    const nanYUnit = { id: 'u_nan_y', role: 'fixed_wing', alive: true, node: { position: { x: 10, y: NaN, z: 10 } } };
+    const nanXUnit = { id: 'u_nan_x', role: 'fixed_wing', alive: true, node: { position: { x: NaN, y: 200, z: 10 } } };
+    const validUnit = { id: 'u_valid', role: 'fixed_wing', alive: true, node: { position: { x: 120, y: 210, z: 80 } } };
+    const chosen = chooseSpatialEngines([nanYUnit, nanXUnit, validUnit], [], center, new Set(), 8);
+    assert.deepEqual(chosen.map(u => u.id), ['u_valid'], 'chooseSpatialEngines 必须彻底过滤含 NaN 的单位（修复 NaN >= 700 为 false 的绕过）');
+
+    const sceneAdded = [];
+    class MockObject3D {
+      constructor() {
+        this.position = {
+          x: 0, y: 0, z: 0,
+          set(nx, ny, nz) { this.x = nx; this.y = ny; this.z = nz; },
+        };
+      }
+      add() {}
+      removeFromParent() {}
+    }
+    class MockPositionalAudio {}
+    const mockTHREE = { Object3D: MockObject3D, PositionalAudio: MockPositionalAudio };
+    const mockScene = { add(obj) { sceneAdded.push(obj); } };
+    const mockCamera = { position: { x: 0, y: 140, z: 0 }, quaternion: null, matrixWorld: { elements: [1, 0, 0, 0] } };
+
+    const audioCtrl = new VehicleSpatialAudioController({ THREE: mockTHREE, scene: mockScene, camera: mockCamera });
+    audioCtrl.runtime = { unlocked: true, setMuted() {}, masterVolume: 0.45, muted: false };
+    audioCtrl.enabled = true;
+    audioCtrl.audioMap = { US_AC130_Base: { audio_id: 'ac130', url: '/ac130.ogg' } };
+    const targetCalls = [];
+    audioCtrl.listener = {
+      context: { currentTime: 1.0, state: 'running' },
+      position: { set() {} },
+      quaternion: { copy() {} },
+      updateMatrixWorld() {},
+      gain: {
+        gain: {
+          cancelAndHoldAtTime() {},
+          cancelScheduledValues() {},
+          setTargetAtTime(v, t, tc) { targetCalls.push([v, t, tc]); },
+        },
+      },
+    };
+
+    await audioCtrl._startEngine({
+      id: 'ac130_nan',
+      slug: 'US_AC130_Base',
+      role: 'fixed_wing',
+      node: { position: { x: 10, y: NaN, z: 20 } },
+    });
+    assert.equal(sceneAdded.length, 0, '非有限坐标单位严禁向 scene 挂接 Object3D/PositionalAudio');
+    assert.equal(audioCtrl.engines.size, 0, '非有限坐标单位严禁写入 engines 映射表');
+    assert.equal(audioCtrl.nonFinitePositionSkips, 1, '拒挂非有限坐标单位应记录 nonFinitePositionSkips');
+
+    // 验证已挂接声部的单位后续被污染为 NaN 时，step() 隔离位置并平滑静音而不抛错
+    const anchor = new MockObject3D();
+    anchor.position.set(10, 21, 30);
+    const voiceTargetCalls = [];
+    audioCtrl.engines.set('ac130_polluted', {
+      id: 'ac130_polluted',
+      slug: 'US_AC130_Base',
+      kind: 'plane',
+      anchor,
+      sound: {
+        isPlaying: true,
+        gain: {
+          gain: {
+            setTargetAtTime(v, t, tc) { voiceTargetCalls.push([v, t, tc]); },
+          },
+        },
+      },
+      filter: null,
+      cancelled: false,
+      state: '巡航盘旋',
+      targetGain: 0.36,
+      targetRate: 1.0,
+      filterHz: 3200,
+      retireAt: 0,
+      prevX: 10, prevY: 20, prevZ: 30, prevMs: 1000,
+      vx: 0, vy: 0, vz: 0,
+    });
+    const pollutedUnit = {
+      id: 'ac130_polluted',
+      slug: 'US_AC130_Base',
+      role: 'fixed_wing',
+      alive: true,
+      node: { position: { x: 10, y: NaN, z: 30 } },
+    };
+    audioCtrl.nextScheduleMs = 1e9; // 聚焦验证位置隔离分支，不退订既有槽位
+    audioCtrl.step({
+      combatSystem: { combatMode: 'g01_vehicles', heroUnits: [pollutedUnit], selectedIds: [] },
+      center: { x: 10, z: 30 },
+      span: 400,
+      nowMs: 2000,
+    });
+    assert.equal(anchor.position.y, 21, '隔离分支必须保留上一有效 anchor 位置而不写入 NaN');
+    assert.equal(audioCtrl.nonFinitePositionSkips, 2, '运行期发现非有限坐标必须递增 nonFinitePositionSkips');
+    assert.ok(voiceTargetCalls.length === 1 && voiceTargetCalls[0][0] === 0, '运行期非有限坐标必须把对应声部增益压向 0');
+  }
+
+  console.log('ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (23/23)');
 }
 
-runTests();
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

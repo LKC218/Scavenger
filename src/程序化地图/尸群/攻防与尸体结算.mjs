@@ -22,6 +22,8 @@ const EVENT_FIELDS = {
   type: Uint8Array, tick: Float64Array, combatUnitId: Int32Array, zombieSlot: Int32Array, zombieId: Uint32Array,
   from: Int8Array, to: Int8Array, x: Float64Array, y: Float64Array, z: Float64Array, yaw: Float64Array,
   hp: Float64Array, maxHp: Float64Array, damage: Float64Array, expiresTick: Float64Array, sourceKind: Array,
+  dirX: Float32Array, dirY: Float32Array, dirZ: Float32Array, impulse: Float32Array, gibbed: Uint8Array,
+  blastDistM: Float32Array, blastOuterM: Float32Array,
 };
 const WRECK_FIELDS = {
   combatUnitId: Int32Array, x: Float64Array, y: Float64Array, z: Float64Array, yaw: Float64Array,
@@ -31,6 +33,7 @@ const IMPACT_FIELDS = {
   x: Float64Array, y: Float64Array, z: Float64Array, damage: Float64Array,
   splashInnerM: Float64Array, splashOuterM: Float64Array, edgeMultiplier: Float64Array,
   directSlot: Int32Array, directId: Float64Array, canBlastThroughWalls: Uint8Array, sourceKind: Array,
+  dirX: Float32Array, dirY: Float32Array, dirZ: Float32Array,
 };
 const VEHICLE_FIELDS = {
   combatUnitId: Int32Array, slug: Array, role: Array,
@@ -212,7 +215,8 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   const meleeDamage = new Float64Array(vehicleCapacity);
   const meleeDamageTick = new Float64Array(vehicleCapacity).fill(-1);
   const meleeTick = new Float64Array(capacity).fill(-1);
-  const crushUntil = new Int32Array(vehicleCapacity * capacity);
+  // SCAV-56：稀疏按载具槽分桶存储碾压冷却，替代固定 64×24576（6.00 MiB）稠密 Int32Array
+  const crushUntilBySlot = Array.from({length: vehicleCapacity}, () => new Map());
   const crushX = new Float64Array(16), crushY = new Float64Array(16), crushZ = new Float64Array(16);
   const crushSin = new Float64Array(16), crushCos = new Float64Array(16);
   const corpseSlots = new Uint16Array(capacity);
@@ -230,7 +234,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   const killsBySource = {[GROUND]: 0, [HELI]: 0, [FIXED_WING]: 0, [CRUSH]: 0, [OTHER]: 0};
   const statsView = {killsBySource: {}};
   const directView = {};
-  let totalKills = 0, impactQueueRejected = 0, presentationEventsDropped = 0;
+  let totalKills = 0, gibKills = 0, impactQueueRejected = 0, presentationEventsDropped = 0;
   let corpsesEvictedByCap = 0, corpsesRecycledByTtl = 0, wrecksEvictedByCap = 0, wrecksRecycledByTtl = 0;
   let disposed = false;
 
@@ -338,7 +342,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     v.combatUnitId[slot] = 0;
     v.slug[slot] = v.role[slot] = undefined;
     meleeDamage[slot] = 0;
-    crushUntil.fill(0, slot * capacity, (slot + 1) * capacity);
+    crushUntilBySlot[slot].clear();
     return true;
   }
 
@@ -364,7 +368,8 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   }
 
   function writeEvent(ring, type, tick, unitId, slot, zombieId, sourceKind, px, py, pz,
-    damage = 0, from = -1, to = -1, yaw = 0, hp = 0, maxHp = 0, expiresTick = 0) {
+    damage = 0, from = -1, to = -1, yaw = 0, hp = 0, maxHp = 0, expiresTick = 0,
+    dirX = 0, dirY = 0, dirZ = 0, impulse = 0, gibbed = 0, blastDistM = 0, blastOuterM = 0) {
     if (ring.count === ring.capacity) {
       if (ring !== presentation) throw new Error('权威车损事件预留容量失衡');
       presentationEventsDropped++;
@@ -387,6 +392,13 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     c.hp[j] = hp;
     c.maxHp[j] = maxHp;
     c.expiresTick[j] = expiresTick;
+    c.dirX[j] = dirX;
+    c.dirY[j] = dirY;
+    c.dirZ[j] = dirZ;
+    c.impulse[j] = impulse;
+    c.gibbed[j] = gibbed | 0;
+    c.blastDistM[j] = blastDistM;
+    c.blastOuterM[j] = blastOuterM;
     ring.count++;
   }
 
@@ -492,19 +504,39 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     return true;
   }
 
-  function damageZombie(slot, amount, tick, sourceKind, outFeedback = null, unitId = 0) {
+  // V2：全员死亡均跳过慢倒地动画直接爆开成血块；返回值 1=轻武器紧凑脆爆，2=重火力/爆炸/碾压剧烈爆散
+  function resolveKillGibTier(amount, slotMaxHp, sourceKind, isBlastCore = false) {
+    if (sourceKind === CRUSH) return 2;
+    const baseMax = slotMaxHp > 1e-6 ? slotMaxHp : state.defaultHp;
+    if (sourceKind === FIXED_WING && amount >= baseMax * 0.9) return 2;
+    if (amount >= baseMax * 1.8) return 2;
+    if (isBlastCore && amount >= baseMax * 1.15) return 2;
+    return 1;
+  }
+
+  function damageZombie(slot, amount, tick, sourceKind, outFeedback = null, unitId = 0,
+    dirX = 0, dirY = 0, dirZ = 0, impulse = 0, isBlastCore = false, blastDistM = 0, blastOuterM = 0) {
     hitFlash[slot] = 1;
     hp[slot] = Math.max(0, hp[slot] - amount);
     const killed = hp[slot] <= 0 && killZombie(slot, tick, sourceKind);
+    const gibTier = killed ? resolveKillGibTier(amount, maxHp[slot], sourceKind, isBlastCore) : 0;
+    if (gibTier > 0) gibKills++;
     const px = x[slot], pz = z[slot];
     const py = y[slot] + HORDE_ROLE_TABLE[roleIdx[slot]].heightM * scale[slot] * 0.5;
-    writeEvent(presentation, HIT, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+    const yawVal = state.yaw[slot];
+    writeEvent(presentation, HIT, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount,
+      -1, -1, yawVal, hp[slot], maxHp[slot], 0, dirX, dirY, dirZ, impulse, gibTier, blastDistM, blastOuterM);
     if (killed) {
-      writeEvent(presentation, KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
-      if (sourceKind === CRUSH) writeEvent(presentation, CRUSH_KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+      writeEvent(presentation, KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount,
+        -1, -1, yawVal, 0, maxHp[slot], 0, dirX, dirY, dirZ, impulse, gibTier, blastDistM, blastOuterM);
+      if (sourceKind === CRUSH) {
+        writeEvent(presentation, CRUSH_KILL, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount,
+          -1, -1, yawVal, 0, maxHp[slot], 0, dirX, dirY, dirZ, impulse, 2, blastDistM, blastOuterM);
+      }
     }
     if (isPointVisible(px, pz) === false) return;
-    writeEvent(presentation, BLOOD_BURST, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount);
+    writeEvent(presentation, BLOOD_BURST, tick, unitId, slot, id[slot], sourceKind, px, py, pz, amount,
+      -1, -1, yawVal, hp[slot], maxHp[slot], 0, dirX, dirY, dirZ, impulse, gibTier, blastDistM, blastOuterM);
     if (!outFeedback || outFeedback.count >= outFeedback.maxPoints) return;
     const index = outFeedback.count * 4, points = outFeedback.points;
     if (index + 3 >= points.length) return;
@@ -567,6 +599,12 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     c.directId[j] = id[c.directSlot[j]] ?? 0;
     c.canBlastThroughWalls[j] = Number(Boolean(impact.canBlastThroughWalls));
     c.sourceKind[j] = normalizeSource(impact.sourceKind ?? impact.attackerRole);
+    const rdx = impact.dirX ?? impact.dir?.x ?? 0;
+    const rdy = impact.dirY ?? impact.dir?.y ?? 0;
+    const rdz = impact.dirZ ?? impact.dir?.z ?? 0;
+    c.dirX[j] = Number.isFinite(rdx) ? rdx : 0;
+    c.dirY[j] = Number.isFinite(rdy) ? rdy : 0;
+    c.dirZ[j] = Number.isFinite(rdz) ? rdz : 0;
     impacts.count++;
     return true;
   }
@@ -579,33 +617,112 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     const damage = impact.damage;
     const direct = impact.directSlot;
     const directHit = validDirectHit(direct, impact.directId);
-    let hitCount = 0;
-    if (directHit) {
-      damageZombie(direct, damage, tick, source, outFeedback);
-      hitCount++;
+    let inDirX = Number.isFinite(impact.dirX ?? impact.dir?.x) ? (impact.dirX ?? impact.dir?.x) : 0;
+    let inDirY = Number.isFinite(impact.dirY ?? impact.dir?.y) ? (impact.dirY ?? impact.dir?.y) : 0;
+    let inDirZ = Number.isFinite(impact.dirZ ?? impact.dir?.z) ? (impact.dirZ ?? impact.dir?.z) : 0;
+    const inDirLen = Math.hypot(inDirX, inDirY, inDirZ);
+    if (inDirLen > 1e-4) {
+      inDirX /= inDirLen;
+      inDirY /= inDirLen;
+      inDirZ /= inDirLen;
+    } else {
+      inDirX = inDirY = inDirZ = 0;
     }
     const inner = nonnegative(impact.splashInnerM ?? impact.innerRadius);
     const outer = Math.max(inner, nonnegative(impact.splashOuterM ?? impact.radius));
+    let hitCount = 0;
+    if (directHit) {
+      const directImpulse = Math.min(2.2, 0.35 + (damage / Math.max(0.5, maxHp[direct])) * 0.45);
+      const directCore = outer >= 4.0;
+      damageZombie(direct, damage, tick, source, outFeedback, 0, inDirX, inDirY, inDirZ, directImpulse, directCore);
+      hitCount++;
+    }
     if (outer === 0) return hitCount;
     const ix = impact.x ?? impact.pos?.x, iy = impact.y ?? impact.pos?.y, iz = impact.z ?? impact.pos?.z;
     if (!Number.isFinite(ix) || !Number.isFinite(iy) || !Number.isFinite(iz)) return hitCount;
     const edge = clamp01(impact.edgeMultiplier);
+    // 重型爆炸（>=10m：重炮/导弹/航弹）启用四区多瓣破片锯齿过渡带，彻底消除“31.9m必死/32.1m满血”正圆橡皮擦硬切；
+    // 小半径爆炸（<10m）保持原线性精确契约，兼容所有轻火力与单测边界。
+    const useJaggedFrag = outer >= 10.0;
+    const scanOuter = useJaggedFrag ? outer * 1.44 : outer;
+    const lobePhase = useJaggedFrag
+      ? ((((Math.imul(Math.round(ix * 10), 2246822519) ^ Math.imul(Math.round(iz * 10), 3266489917)) >>> 0) % 6283) * 0.001)
+      : 0;
     for (let i = 0; i < state.count; i++) {
       if (!(flags[i] & ALIVE) || (directHit && i === direct)) continue;
       const role = HORDE_ROLE_TABLE[roleIdx[i]], r = role.radiusM * scale[i], h = role.heightM * scale[i];
-      const dx = ix - x[i], dz = iz - z[i], limit = outer + r;
-      if (Math.abs(dx) > limit || Math.abs(dz) > limit) continue;
+      const dx = ix - x[i], dz = iz - z[i], scanLimit = scanOuter + r;
+      if (Math.abs(dx) > scanLimit || Math.abs(dz) > scanLimit) continue;
       const py = iy - y[i], dy = py - Math.min(h - r, Math.max(r, py));
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > limit * limit) continue;
+      if (d2 > scanLimit * scanLimit) continue;
       const innerLimit = inner + r;
+      const dist = Math.sqrt(d2);
+      const outX = x[i] - ix;
+      const outZ = z[i] - iz;
       let fraction = 1;
-      if (outer > inner && d2 > innerLimit * innerLimit) {
-        fraction = edge + (1 - edge) * (limit - Math.sqrt(d2)) / (outer - inner);
+      let effOuterForEvent = outer;
+      let blastCore = false;
+      if (useJaggedFrag) {
+        const ang = Math.atan2(outZ, outX);
+        const lobe =
+          0.52 * Math.sin(ang * 5 + lobePhase) +
+          0.33 * Math.cos(ang * 9 - lobePhase * 1.7) +
+          0.22 * Math.sin(ang * 13 + lobePhase * 0.6);
+        const effInnerVapor = outer * 0.36 * (1 + lobe * 0.14);
+        const effCoreKill = Math.max(innerLimit, outer * 0.72 * (1 + lobe * 0.20));
+        const effFragOuter = Math.max(effCoreKill + 1.5, outer * 1.24 * (1 + lobe * 0.24));
+        if (dist > effFragOuter + r) continue;
+        effOuterForEvent = effFragOuter;
+        if (dist <= effCoreKill) {
+          blastCore = dist <= effInnerVapor;
+          if (effCoreKill > innerLimit && dist > innerLimit) {
+            const coreT = clamp01((dist - innerLimit) / Math.max(1e-3, effCoreKill - innerLimit));
+            fraction = 1 - coreT * (1 - Math.max(0.42, edge));
+          } else {
+            fraction = 1;
+          }
+        } else {
+          // 破片稀疏锯齿过渡带：按确定性个体哈希决定吃破片重创还是仅受轻微气浪震伤幸存
+          const tFrag = clamp01((dist - effCoreKill) / Math.max(1.0, effFragOuter - effCoreKill));
+          const killProb = Math.pow(1 - tFrag, 1.45) * 0.84;
+          let hFrag = Math.imul((id[i] >>> 0) ^ ((Math.round(ix * 7) * 73856093) ^ (Math.round(iz * 7) * 19349663)), 2246822519) >>> 0;
+          hFrag = Math.imul(hFrag ^ (hFrag >>> 13), 3266489917) >>> 0;
+          const roll = ((hFrag ^ (hFrag >>> 16)) >>> 0) / 4294967296;
+          if (roll < killProb) {
+            fraction = Math.max(edge, 0.22 * (1 - tFrag * 0.6));
+          } else {
+            // 未中致命破片的边缘幸存者：不秒杀（仅做气浪轻擦伤或零伤），留待波前麦浪顺滑推退
+            const grazeDmg = Math.min(hp[i] * 0.35, damage * 0.025 * (1 - tFrag));
+            if (grazeDmg <= 0.01) continue;
+            fraction = grazeDmg / damage;
+          }
+        }
+      } else {
+        const limit = outer + r;
+        if (d2 > limit * limit) continue;
+        if (outer > inner && d2 > innerLimit * innerLimit) {
+          fraction = edge + (1 - edge) * (limit - dist) / (outer - inner);
+        }
+        const distNorm = outer > 1e-3 ? clamp01(dist / outer) : 0;
+        blastCore = outer >= 4.0 && distNorm <= 0.45;
       }
       const amount = damage * fraction;
       if (amount <= 0 || (!impact.canBlastThroughWalls && hasLineOfSight(ix, iy, iz, x[i], y[i] + h * 0.5, z[i]) === false)) continue;
-      damageZombie(i, amount, tick, source, outFeedback);
+      // 真实径向冲击波方向（由爆心指向丧尸并附带略微向上掀飞分量）
+      const horizLen = Math.hypot(outX, outZ);
+      let bDirX = inDirX, bDirY = 0.38, bDirZ = inDirZ;
+      if (horizLen > 1e-3) {
+        bDirX = outX / horizLen;
+        bDirZ = outZ / horizLen;
+      } else if (inDirLen <= 1e-4) {
+        const ang = (id[i] * 2.39996) % TAU;
+        bDirX = Math.cos(ang);
+        bDirZ = Math.sin(ang);
+      }
+      const distNorm = effOuterForEvent > 1e-3 ? clamp01(dist / effOuterForEvent) : 0;
+      const blastImpulse = Math.min(2.6, (0.55 + (1 - distNorm) * 1.35) * Math.min(1.6, 0.75 + outer * 0.04));
+      damageZombie(i, amount, tick, source, outFeedback, 0, bDirX, bDirY, bDirZ, blastImpulse, blastCore, dist, outer);
       hitCount++;
     }
     return hitCount;
@@ -664,14 +781,19 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       crushSin[j] = Math.sin(yaw);
       crushCos[j] = Math.cos(yaw);
     }
-    const offset = slot * capacity, unitId = v.combatUnitId[slot];
+    const crushMap = crushUntilBySlot[slot], hasCrushCooldown = crushMap.size > 0, unitId = v.combatUnitId[slot];
     const minX = px + Math.min(0, dx) - bodyReach, maxX = px + Math.max(0, dx) + bodyReach;
     const minZ = pz + Math.min(0, dz) - bodyReach, maxZ = pz + Math.max(0, dz) + bodyReach;
     let hitCount = 0;
     for (let i = 0; i < state.count; i++) {
       if (!(flags[i] & ALIVE)) continue;
-      const cooldown = crushUntil[offset + i];
-      if (cooldown !== 0 && ((cooldown - tick) | 0) > 0) continue;
+      if (hasCrushCooldown) {
+        const cooldown = crushMap.get(i);
+        if (cooldown !== undefined) {
+          if (((cooldown - tick) | 0) > 0) continue;
+          crushMap.delete(i);
+        }
+      }
       const r = HORDE_ROLE_TABLE[roleIdx[i]].radiusM * scale[i];
       const xi = x[i], yi = y[i], zi = z[i];
       if (xi < minX - 2 * r || xi > maxX + 2 * r || zi < minZ - 2 * r || zi > maxZ + 2 * r) continue;
@@ -691,8 +813,9 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       }
       const damage = maxHp[i] * rules.crush.killHpMultiplier;
       if (!hit || damage <= 0) continue;
-      crushUntil[offset + i] = tick + Math.max(1, rules.crush.cooldownTicks);
-      damageZombie(i, damage, tick, CRUSH, null, unitId);
+      crushMap.set(i, tick + Math.max(1, rules.crush.cooldownTicks));
+      const moveInv = distance > 1e-4 ? (1 / distance) : 0;
+      damageZombie(i, damage, tick, CRUSH, null, unitId, dx * moveInv, 0.25, dz * moveInv, 1.4, true);
       hitCount++;
     }
     if (hitCount && rules.crush.selfDamageHp > 0) applyVehicleDamageAtSlot(slot, rules.crush.selfDamageHp, tick);
@@ -789,6 +912,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
 
   function getCombatStats(out = statsView) {
     out.totalKills = totalKills;
+    out.gibKills = gibKills;
     const sources = out.killsBySource ??= {};
     sources[GROUND] = killsBySource[GROUND];
     sources[HELI] = killsBySource[HELI];
@@ -833,8 +957,8 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     meleeTick.fill(-1);
     meleeDamage.fill(0);
     meleeDamageTick.fill(-1);
-    crushUntil.fill(0);
-    totalKills = impactQueueRejected = presentationEventsDropped = 0;
+    for (let j = 0; j < vehicleCapacity; j++) crushUntilBySlot[j].clear();
+    totalKills = gibKills = impactQueueRejected = presentationEventsDropped = 0;
     corpsesEvictedByCap = corpsesRecycledByTtl = wrecksEvictedByCap = wrecksRecycledByTtl = 0;
     killsBySource[GROUND] = killsBySource[HELI] = killsBySource[FIXED_WING] = killsBySource[CRUSH] = killsBySource[OTHER] = 0;
   }

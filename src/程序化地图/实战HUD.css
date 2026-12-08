@@ -1,6 +1,6 @@
 /* ==========================================================================
-   程序化 9km 大地图实战 680p 战术 HUD（仅消费 Code SSOT V2.1 令牌与组件）
-   约束：严禁重定义 --ui-ch-* / --ui-state-*；常驻 HUD 严禁大面积 backdrop-filter
+   程序化 9km 大地图实战 540p 战术 HUD（仅消费 Code SSOT V2.3 令牌与组件）
+   约束：严禁重定义 --ui-ch-* / --ui-state-*；L1 常驻 HUD 轻烟炭毛玻璃（支持极速实底切换）
    ========================================================================== */
 
 *, *::before, *::after {
@@ -64,12 +64,14 @@ button, input {
   contain: strict;
 }
 
-/* ====== Z-200 三行安全区 CSS Grid 战斗 HUD ====== */
+/* ====== Z-200 三行安全区 CSS Grid 战斗 HUD（四象限齐轨安全贴边座舱：顶栏方案 3 + 全屏四象限统一安全贴边） ====== */
 .scv-hud-grid {
+  --scv-hud-inset-x: clamp(12px, 1.1vw, 16px);
+  --scv-hud-inset-bottom: clamp(10px, 1.1vh, 14px);
   position: absolute;
   inset: 0;
   z-index: var(--ui-z-hud);
-  padding: clamp(8px, 1.15vh, 14px) clamp(10px, 1.25vw, 16px);
+  padding: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: clamp(6px, 0.9vh, 10px);
@@ -77,11 +79,7 @@ button, input {
   transition: opacity 180ms var(--ui-ease-out);
 }
 
-#canvas-host[data-aspect="21:9"] .scv-hud-grid {
-  max-width: 1580px;
-  margin: 0 auto;
-}
-
+#canvas-host[data-aspect="21:9"] .scv-hud-grid,
 #canvas-host[data-aspect="full"] .scv-hud-grid {
   max-width: none;
   width: 100%;
@@ -100,13 +98,9 @@ button, input {
   z-index: calc(var(--ui-z-hud) + 15);
 }
 
-/* ====== ROW 1：流体三栏顶栏（左遥测、中态势与视距、右L1快捷组+编辑） ====== */
+/* ====== ROW 1：方案 3 贴顶居中超级灵动刘海顶栏（100% 同源消费 /ui/组件.css .ui-topbar-* 基元） ====== */
 .scv-hud-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
+  padding-inline: var(--scv-hud-inset-x);
   pointer-events: none;
 }
 
@@ -114,136 +108,85 @@ button, input {
 .scv-top-center,
 .scv-top-right {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
+  pointer-events: none;
+}
+
+.scv-top-left > *,
+.scv-top-center > *,
+.scv-top-right > * {
   pointer-events: auto;
 }
 
 .scv-top-left {
-  gap: 6px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.scv-top-center {
+  flex: 0 1 auto;
 }
 
 .scv-top-right {
-  gap: 5px;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.scv-top-right > .ui-btn,
-.scv-top-right > .ui-prompt-btn {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.scv-fs-icon-btn {
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.scv-fs-icon-btn.active {
-  border-color: var(--ui-state-select);
-  color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.16);
-}
-
-.scv-tele-pod {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  max-width: min(300px, 24vw);
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-.scv-tele-pts {
-  font-size: 28px;
-  line-height: 0.94;
-  color: var(--ui-state-select);
-  flex: 0 0 auto;
+.scv-top-metric[hidden],
+.scv-top-sep[hidden],
+.scv-mode-pill[hidden],
+.scv-horde-pill[hidden],
+.scv-zones-strip[hidden],
+.scv-editor-pill-btn[hidden] {
+  display: none !important;
 }
 
-#canvas-host[data-ui-size="compact"] .scv-tele-pts {
-  font-size: 22px;
+@keyframes scvZoneStateFlash {
+  0% {
+    box-shadow: 0 0 0 0 currentColor, inset 0 0 0 1px currentColor;
+  }
+  45% {
+    box-shadow: 0 0 0 4px rgba(240, 211, 114, 0.28), inset 0 0 0 1px currentColor;
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(240, 211, 114, 0), inset 0 0 0 0 transparent;
+  }
 }
 
-#canvas-host[data-ui-size="xl"] .scv-tele-pts {
-  font-size: 32px;
+.scv-zone-chip.is-state-flash {
+  animation: scvZoneStateFlash var(--ui-dur-standard) var(--ui-ease-exit) both;
 }
 
-.scv-tele-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
+@media (prefers-reduced-motion: reduce) {
+  .scv-zone-chip.is-state-flash {
+    animation: none !important;
+  }
 }
 
-.scv-tele-title {
-  font-size: var(--ui-fs-xs);
-  font-weight: 800;
-  color: var(--ui-text-primary);
-}
-
-.scv-hud-status-txt {
-  font-family: var(--ui-font-mono);
+.scv-mode-pill {
   font-size: var(--ui-fs-2xs);
-  color: var(--ui-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.scv-center-island {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--ui-r-pill);
-  white-space: nowrap;
-}
-
-.scv-run-btn {
-  border: 0;
-  background: transparent;
-  padding: 3px 7px;
-  border-radius: var(--ui-r-pill);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--ui-fs-xs);
   font-weight: 800;
-  color: var(--ui-text-primary);
-  cursor: pointer;
-  white-space: nowrap;
+  letter-spacing: 0.05em;
+  color: var(--ui-state-select);
+  padding: 2px 7px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(240, 211, 114, 0.14);
+  border: 1px solid rgba(240, 211, 114, 0.42);
 }
 
-.scv-run-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+.scv-editor-pill-btn,
+.scv-top-right > .devp-top-chip {
+  margin-top: 6px;
+  height: calc(var(--ui-topbar-h, 44px) - 10px);
+  min-height: 28px;
+  padding: 0 10px;
 }
 
-.scv-run-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ui-state-safe);
-  box-shadow: 0 0 8px var(--ui-state-safe);
-}
-
-.scv-run-btn.is-paused .scv-run-dot {
-  background: var(--ui-state-warn);
-  box-shadow: 0 0 8px var(--ui-state-warn);
-}
-
-.scv-top-sep {
-  width: 1px;
-  height: 16px;
-  background: var(--ui-line-subtle);
-  flex: 0 0 auto;
+.scv-sys-esc-lbl {
+  color: var(--ui-state-select);
+  letter-spacing: 0.04em;
 }
 
 .scv-pill-btn {
@@ -282,6 +225,8 @@ button, input {
 
 /* ====== ROW 2：中间安全走廊（极窄左轨 + 互斥滑出名册/右侧编辑抽屉） ====== */
 .scv-hud-middle {
+  position: relative;
+  padding-inline: var(--scv-hud-inset-x);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -301,190 +246,39 @@ button, input {
   pointer-events: none;
 }
 
-/* ====== 左上 4A：5 兵种配额增援竖轨 + 向右紧致滑出部署舱（已彻底替换旧统计/名册） ====== */
+.scv-mid-right {
+  position: relative;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ====== 左上方案 B：零侵占单钮增援入口（彻底移除旧 112px 常驻竖轨，完整释放左半战场视野） ====== */
 .scv-deploy-rail {
   pointer-events: auto;
-  width: 112px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 100%;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-#canvas-host[data-ui-size="compact"] .scv-deploy-rail {
-  width: 98px;
-  padding: 5px;
-  gap: 3px;
-}
-
-#canvas-host[data-ui-size="xl"] .scv-deploy-rail {
-  width: 124px;
-  padding: 7px;
-  gap: 5px;
-}
-
-.scv-drail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 3px 5px;
-  border-bottom: 1px solid var(--ui-line-subtle);
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--ui-text-muted);
-  white-space: nowrap;
-}
-
-.scv-drail-head b {
-  font-family: var(--ui-font-mono);
-  color: var(--ui-state-select);
-}
-
-.scv-drail-btn {
-  width: 100%;
-  padding: 5px 7px 4px;
-  border-radius: var(--ui-r-control);
-  border: 1px solid var(--ui-line-subtle);
-  background: rgba(255, 255, 255, 0.035);
-  color: var(--ui-text-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 3.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro), color var(--ui-dur-micro);
-}
-
-#canvas-host[data-ui-size="compact"] .scv-drail-btn {
-  padding: 4px 5px;
-}
-
-.scv-drail-btn:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.085);
-  border-color: var(--ui-line-base);
-  color: var(--ui-text-primary);
-}
-
-.scv-drail-btn.active {
-  background: rgba(240, 211, 114, 0.16);
-  border-color: var(--ui-state-select);
-  color: var(--ui-text-primary);
-}
-
-.scv-drail-btn.is-full:not(.active) {
-  border-color: rgba(255, 184, 0, 0.45);
-}
-
-.scv-drail-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.scv-drail-name {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-width: 0;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
-.scv-cat-dot {
-  width: 6.5px;
-  height: 6.5px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-
-.scv-drail-quota {
-  font-family: var(--ui-font-mono);
-  font-size: 10px;
-  font-weight: 800;
-  color: var(--ui-text-secondary);
-}
-
-.scv-drail-btn.is-full .scv-drail-quota {
-  color: var(--ui-state-warn);
-}
-
-.scv-drail-btn.active .scv-drail-quota {
-  color: var(--ui-state-select);
-}
-
-.scv-drail-bar {
-  height: 2.5px;
-  border-radius: var(--ui-r-pill);
-  background: rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-
-.scv-drail-bar i {
-  display: block;
-  height: 100%;
-  border-radius: var(--ui-r-pill);
-  transition: width 160ms var(--ui-ease-out);
-}
-
-.scv-drail-all-btn {
-  width: 100%;
-  margin-top: 2px;
-  padding: 5px 6px;
-  border-radius: var(--ui-r-control);
-  border: 1px solid var(--ui-line-accent);
-  background: rgba(240, 211, 114, 0.08);
-  color: var(--ui-state-select);
-  font-size: 10.5px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.scv-drail-all-btn:hover {
-  background: rgba(240, 211, 114, 0.16);
-}
-
-.scv-drail-all-btn.active {
-  background: var(--ui-accent-grad);
-  border-color: transparent;
-  color: var(--ui-text-inverse);
-}
-
-.scv-drail-kbd {
-  font-family: var(--ui-font-mono);
-  font-size: 9.5px;
-  font-weight: 900;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.scv-drail-all-btn.active .scv-drail-kbd {
-  background: rgba(13, 14, 19, 0.22);
-  color: var(--ui-text-inverse);
-}
-
-/* 右侧演训与地图编辑抽屉（保留 #editor-drawer 供脚本控制，全实底物理限高） */
+/* 右侧演训与地图编辑抽屉（保留 #editor-drawer 供脚本控制，order: 2 确保右侧展开时右上雷达自然左移避让） */
 .scv-editor-drawer {
+  order: 2;
   pointer-events: auto;
   width: var(--ui-sz-drawer-w, 380px);
   max-width: min(444px, 38vw);
   max-height: 100%;
   padding: 13px 15px;
-  background: var(--ui-bg-pod-elevated);
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
   border: 1px solid var(--ui-line-base);
   border-radius: var(--ui-r-surface);
-  box-shadow: var(--ui-rim-top), var(--ui-shadow-pod);
+  box-shadow: var(--ui-rim-glass), var(--ui-shadow-pod);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -554,224 +348,101 @@ button, input {
   color: var(--ui-text-primary);
 }
 
-/* ====== 右侧 129 车战场即时与落点部署抽屉（与编辑抽屉互斥，全实底零模糊） ====== */
+/* ====== 顶部横向方案 B：129 车肖像渐变消隐兵牌增援部署托盘（同源消费 /ui/组件.css .ui-deploy-tray / .ui-portrait-card） ====== */
 .scv-deploy-drawer {
-  pointer-events: auto;
-  width: var(--ui-sz-drawer-w, 380px);
-  max-width: min(444px, 38vw);
+  position: absolute;
+  top: 50px;
+  left: var(--scv-hud-inset-x);
+  right: var(--scv-hud-inset-x);
+  z-index: 6;
+  max-height: calc(100% - 54px);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-deploy-drawer {
+  top: 44px;
+  max-height: calc(100% - 48px);
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deploy-drawer {
+  top: 56px;
+  max-height: calc(100% - 60px);
+}
+
+body[data-input-mode="gamepad"] .scv-deploy-drawer {
+  top: 0;
   max-height: 100%;
-  padding: 12px 14px;
-  background: var(--ui-bg-pod-elevated);
-  border: 1px solid var(--ui-line-base);
-  border-radius: var(--ui-r-surface);
-  box-shadow: var(--ui-rim-top), var(--ui-shadow-pod);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow: hidden;
 }
 
 .scv-deploy-quota {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 7px;
+  display: none;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
   font-size: var(--ui-fs-xs);
-  border-radius: var(--ui-r-pill);
+  font-weight: 800;
+  border-radius: var(--ui-r-control);
   background: var(--ui-bg-slot);
   border: 1px solid var(--ui-line-accent);
   color: var(--ui-state-select);
-  vertical-align: middle;
-}
-
-.scv-deploy-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.scv-deploy-filter-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  white-space: nowrap;
 }
 
 .scv-deploy-search {
-  width: 100%;
-  height: 30px;
-  padding: 4px 10px;
-  font-size: var(--ui-fs-xs);
+  width: 210px;
+  max-width: 24vw;
+  height: 26px;
+  padding: 2px 9px;
+  font-size: 11.5px;
   border-radius: var(--ui-r-control);
-  background: var(--ui-bg-slot);
+  background: rgba(10, 12, 18, 0.88);
   border: 1px solid var(--ui-line-base);
   color: var(--ui-text-primary);
   outline: none;
 }
 
 .scv-deploy-search:focus {
-  border-color: var(--ui-line-accent);
-}
-
-.scv-deploy-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  border-color: var(--ui-state-select);
 }
 
 .scv-deploy-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow-y: auto;
-  min-height: 0;
   flex: 1 1 auto;
-  padding-right: 2px;
-  scrollbar-width: thin;
+  min-height: 0;
 }
 
-.scv-deploy-item {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--ui-r-control);
-  background: var(--ui-bg-slot);
-  border: 1px solid var(--ui-line-subtle);
-  transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro);
-}
-
-.scv-deploy-item:hover {
-  border-color: var(--ui-line-base);
-  background: var(--ui-bg-control-hover);
-}
-
-.scv-deploy-item.is-picking {
-  border-color: var(--ui-line-accent);
-  box-shadow: inset 0 0 0 1px var(--ui-line-accent);
-}
-
-.scv-deploy-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--ui-r-sm);
-  background: rgba(255, 255, 255, 0.04);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.scv-deploy-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.scv-deploy-title-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.scv-deploy-title-row strong {
-  font-size: var(--ui-fs-xs);
-  font-weight: 800;
-  color: var(--ui-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.scv-part-badge {
-  flex: 0 0 auto;
-  padding: 1px 5px;
-  border-radius: var(--ui-r-sm);
-  font-size: 10px;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ui-text-muted);
-  border: 1px solid transparent;
-}
-
-.scv-part-badge.has-parts {
-  color: var(--ui-state-select);
-  border-color: rgba(240, 211, 114, 0.32);
-  background: rgba(240, 211, 114, 0.08);
-}
-
-.scv-deploy-meta small {
-  font-family: var(--ui-font-mono);
-  font-size: 10px;
-  color: var(--ui-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.scv-deploy-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-}
-
-.scv-deploy-pick-btn.active {
-  background: var(--ui-accent-grad);
-  border-color: transparent;
-  color: var(--ui-text-inverse);
-}
-
-.scv-deploy-item.is-quota-full {
-  opacity: 0.56;
-}
-
-.scv-pill-btn.is-cat-full:not(.active) {
-  border-color: rgba(255, 180, 84, 0.45);
-  color: var(--ui-state-warn);
+.scv-deploy-admin-toggle {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 10.5px;
 }
 
 .scv-deploy-empty {
-  padding: 18px 10px;
+  grid-column: 1 / -1;
+  padding: 22px 10px;
   text-align: center;
   font-size: var(--ui-fs-xs);
   color: var(--ui-text-muted);
 }
 
-/* ====== 顶部中岛正下方独立净空带 Toast（永不遮挡左下雷达、卡片坞与单机浮卡） ====== */
-.scv-top-toast {
+.scv-deploy-hover-host {
   position: absolute;
-  left: 50%;
-  top: 56px;
-  transform: translateX(-50%);
-  z-index: calc(var(--ui-z-hud) + 4);
-  max-width: min(560px, 46vw);
-  padding: 4px 12px;
-  border-radius: var(--ui-r-pill);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
+  z-index: calc(var(--ui-z-hud) + 12);
+  width: 256px;
   pointer-events: none;
 }
 
-.scv-top-toast i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ui-state-select);
-  flex: 0 0 auto;
+/* ====== 中岛正下方悬浮子岛高质感 Toast 宿主层级（消费 /ui/组件.css .ui-hud-toast-* 基元，保持高于暂停/设置浮层） ====== */
+.scv-hud-toast-anchor {
+  z-index: var(--ui-z-system);
 }
 
-.scv-top-toast span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+#canvas-host:has(#hud-grid.is-hidden-hud) .scv-hud-toast-anchor {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-/* ====== ROW 3：方案 B 全宽紧凑三舱指挥台（左下 1:1 雷达 + 底中低矮卡片坞 + 右下状态指令舱） ====== */
+/* ====== ROW 3：方案 B 宽绰双舱底栏（四象限齐轨安全贴边 + 上置悬浮编组附耳 + 方案 B 全战兵牌卡片坞 + 右下实况指令舱） ====== */
 .scv-scheme-b-bar {
   display: flex;
   align-items: flex-end;
@@ -779,21 +450,24 @@ button, input {
   gap: 10px;
   width: 100%;
   min-width: 0;
+  padding: 0 var(--scv-hud-inset-x) var(--scv-hud-inset-bottom);
   pointer-events: none;
 }
 
-.scv-bl-wing {
+.scv-tr-radar-wing {
   position: relative;
+  order: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   flex: 0 0 auto;
   min-width: 0;
-  pointer-events: none;
+  pointer-events: auto;
+  transition: transform 240ms var(--ui-ease-out), opacity 220ms var(--ui-ease-out);
 }
 
-.scv-bl-wing > * {
-  pointer-events: auto;
+.scv-tr-radar-wing:has(.is-expanded-map) {
+  z-index: calc(var(--ui-z-hud) + 18);
 }
 
 .scv-br-wing {
@@ -805,70 +479,149 @@ button, input {
   flex: 0 0 auto;
   min-width: 0;
   pointer-events: none;
+  transition: transform 240ms var(--ui-ease-out), opacity 220ms var(--ui-ease-out);
 }
 
 .scv-br-wing > * {
   pointer-events: auto;
 }
 
-/* ====== 左舱：1:1 真实 9km 离屏烘焙 + 无级缩放 + 144Hz 同步旋转战术雷达一体舱 ====== */
+/* ====== 右上方案 A：无顶栏 1:1 真实 9km 精工军图雷达 + 左侧 26px 微耳条 ====== */
 .scv-radar-dock {
-  --scv-mm-size: 248px;
-  width: calc(var(--scv-mm-size) + 2px);
+  --scv-mm-size: 232px;
+  position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 4px;
   padding: 0;
-  overflow: hidden;
-  border-radius: var(--ui-r-surface);
-  transition: width 220ms var(--ui-ease-out), border-color var(--ui-dur-micro), box-shadow var(--ui-dur-micro);
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  transition: border-color var(--ui-dur-micro), box-shadow var(--ui-dur-micro);
 }
 
 #canvas-host[data-ui-size="compact"] .scv-radar-dock:not(.is-expanded-map) {
-  --scv-mm-size: 208px;
+  --scv-mm-size: 192px;
 }
 
 #canvas-host[data-ui-size="xl"] .scv-radar-dock:not(.is-expanded-map) {
-  --scv-mm-size: 276px;
+  --scv-mm-size: 264px;
 }
 
 #canvas-host .scv-radar-dock.is-expanded-map {
   position: absolute;
-  left: 0;
-  bottom: 0;
+  top: 0;
+  right: 0;
   z-index: calc(var(--ui-z-hud) + 18);
-  --scv-mm-size: min(468px, calc(100vh - 220px), calc(100vw - 460px));
+  --scv-mm-size: var(--scv-mm-expanded-size, min(468px, calc(100vh - 244px), calc(100vw - 460px)));
+}
+
+#canvas-host .scv-radar-dock.is-expanded-map .scv-radar-frame {
   border-color: var(--ui-line-accent);
-  background: var(--ui-bg-pod-elevated);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), var(--ui-rim-top);
+  box-shadow: var(--ui-rim-glass), 0 18px 46px rgba(0, 0, 0, 0.72);
 }
 
-#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] {
-  border-color: rgba(72, 224, 134, 0.44);
+#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] .scv-radar-frame {
+  border-color: rgba(72, 224, 134, 0.48);
 }
 
-#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] .scv-radar-topbar {
-  background: rgba(10, 17, 14, 0.98);
-  border-bottom-color: rgba(72, 224, 134, 0.22);
+#canvas-host .scv-radar-dock[data-radar-theme="phosphor_radar"] .scv-reticle-corner {
+  border-color: rgba(72, 224, 134, 0.65);
 }
 
-.scv-radar-topbar {
+.scv-radar-ear-rail {
+  width: 26px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  padding: 4px 5px;
-  background: rgba(24, 27, 38, 0.98);
-  border-bottom: 1px solid var(--ui-line-subtle);
-  overflow: hidden;
+  gap: 4px;
+  padding: 4px 3px;
+  border-radius: 8px;
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid var(--ui-line-base);
+  box-shadow: var(--ui-rim-glass), 0 8px 20px rgba(0, 0, 0, 0.45);
+  opacity: 0.82;
+  transition: opacity var(--ui-dur-micro), border-color var(--ui-dur-micro);
 }
 
-.scv-radar-topbar-grp {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 0;
+.scv-radar-dock:hover .scv-radar-ear-rail,
+.scv-radar-ear-rail:focus-within {
+  opacity: 1;
+  border-color: var(--ui-line-strong);
 }
 
+.scv-ear-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro), color var(--ui-dur-micro);
+}
+
+.scv-ear-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: var(--ui-line-base);
+}
+
+.scv-ear-btn.is-on {
+  background: rgba(240, 211, 114, 0.20);
+  border-color: rgba(240, 211, 114, 0.62);
+  color: var(--ui-state-select);
+}
+
+.scv-ear-btn.is-layer-on:not(.is-on) {
+  background: rgba(56, 229, 192, 0.14);
+  border-color: rgba(56, 229, 192, 0.48);
+  color: var(--ui-ch-ground);
+}
+
+.scv-ear-sep {
+  width: 14px;
+  height: 1px;
+  background: var(--ui-line-subtle);
+  margin: 1px 0;
+}
+
+.scv-radar-frame {
+  position: relative;
+  padding: 2px;
+  border-radius: 10px;
+  overflow: visible;
+}
+
+.scv-reticle-corner {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  z-index: 6;
+  border-color: rgba(240, 211, 114, 0.65);
+  border-style: solid;
+  border-width: 0;
+}
+
+.scv-reticle-corner.tl { top: -1px; left: -1px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 10px; }
+.scv-reticle-corner.tr { top: -1px; right: -1px; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 10px; }
+.scv-reticle-corner.bl { bottom: -1px; left: -1px; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 10px; }
+.scv-reticle-corner.br { bottom: -1px; right: -1px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 10px; }
+
+/* 保留通用小微按钮类名供同型卡片浮卡等共享组件使用 */
 .scv-radar-micro-btn {
   border: 1px solid var(--ui-line-subtle);
   background: rgba(255, 255, 255, 0.055);
@@ -905,52 +658,15 @@ button, input {
   color: var(--ui-state-select);
 }
 
-.scv-radar-micro-btn.is-layer-on:not(.is-on) {
-  background: rgba(56, 229, 192, 0.14);
-  border-color: rgba(56, 229, 192, 0.45);
-  color: var(--ui-ch-ground);
-}
-
-.scv-mm-key-gold {
-  font-family: var(--ui-font-mono);
-  color: var(--ui-state-select);
-  font-weight: 800;
-}
-
-.scv-follow-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.scv-follow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(245, 246, 249, 0.28);
-  flex: 0 0 auto;
-  transition: background var(--ui-dur-micro), box-shadow var(--ui-dur-micro);
-}
-
-.scv-follow-btn.is-follow-active {
-  border-color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.20);
-  color: var(--ui-state-select);
-  box-shadow: 0 0 8px rgba(240, 211, 114, 0.28);
-}
-
-.scv-follow-btn.is-follow-active .scv-follow-dot {
-  background: var(--ui-state-select);
-  box-shadow: 0 0 7px var(--ui-state-select);
-}
-
 .scv-minimap-box {
   position: relative;
   width: var(--scv-mm-size);
   height: var(--scv-mm-size);
   overflow: hidden;
+  border-radius: 8px;
   background: #0a0f16;
   cursor: crosshair;
+  transition: width 220ms var(--ui-ease-out), height 220ms var(--ui-ease-out);
 }
 
 #hud-minimap-canvas {
@@ -959,56 +675,44 @@ button, input {
   display: block;
 }
 
-.scv-radar-badge-tl,
-.scv-radar-badge-bl,
-.scv-radar-badge-br {
+.scv-minimap-vignette {
   position: absolute;
-  font-family: var(--ui-font-mono);
-  font-size: 9.5px;
-  line-height: 1;
-  padding: 2.5px 5.5px;
-  border-radius: 4px;
-  background: rgba(9, 11, 17, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--ui-text-secondary);
+  inset: 0;
   pointer-events: none;
-  white-space: nowrap;
-}
-
-.scv-radar-badge-tl {
-  left: 5px;
-  top: 5px;
-  color: var(--ui-ch-ground);
-}
-
-.scv-radar-badge-bl {
-  left: 5px;
-  bottom: 5px;
-  max-width: 64%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.scv-radar-badge-br {
-  right: 5px;
-  bottom: 5px;
-  color: var(--ui-state-safe);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.42);
+  z-index: 2;
 }
 
 .scv-compass-btn {
   position: absolute;
   right: 6px;
   top: 6px;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 1px solid rgba(240, 211, 114, 0.50);
-  background: rgba(11, 13, 20, 0.90);
+  border: 1px solid rgba(240, 211, 114, 0.48);
+  background: rgba(11, 13, 20, 0.88);
   display: grid;
   place-items: center;
   padding: 0;
   cursor: pointer;
   z-index: 4;
+  transition: opacity var(--ui-dur-micro), border-color var(--ui-dur-micro), box-shadow var(--ui-dur-micro);
+}
+
+.scv-compass-btn.is-north-quiet {
+  opacity: 0.46;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.scv-minimap-box:hover .scv-compass-btn.is-north-quiet {
+  opacity: 0.92;
+}
+
+.scv-compass-btn.is-rotated {
+  opacity: 1;
+  border-color: var(--ui-state-select);
+  box-shadow: 0 0 10px rgba(240, 211, 114, 0.30);
 }
 
 .scv-compass-btn:hover {
@@ -1031,25 +735,58 @@ button, input {
   pointer-events: none;
 }
 
-.scv-mm-right-ctrls {
+.scv-mm-hover-coord {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translate3d(-50%, 6px, 0);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(9, 11, 17, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--ui-font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 5;
+  transition: opacity var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+}
+
+.scv-minimap-box:hover .scv-mm-hover-coord {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+.scv-mm-hover-zoom {
   position: absolute;
   right: 6px;
-  top: 38px;
+  bottom: 6px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 4;
+  gap: 3px;
+  z-index: 5;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  transition: opacity var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+}
+
+.scv-minimap-box:hover .scv-mm-hover-zoom,
+.scv-mm-hover-zoom:focus-within {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .scv-mm-float-btn {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   border-radius: var(--ui-r-sm);
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(11, 13, 20, 0.88);
   color: var(--ui-text-primary);
   font-family: var(--ui-font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   line-height: 1;
   display: grid;
@@ -1065,49 +802,78 @@ button, input {
   background: rgba(24, 28, 40, 0.96);
 }
 
-.scv-mm-float-btn.is-on {
-  border-color: var(--ui-state-select);
-  color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.22);
-}
-
 .scv-mm-float-btn:disabled {
   opacity: 0.36;
   cursor: default;
 }
 
+/* 左下上置按需浮现编组悬浮胶囊（无已建编组时 hidden 零占屏，齐轨对齐手牌坞左缘并保留 6px 悬浮缝隙） */
+.scv-cg-shoulder {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ui-r-control);
+  overflow-x: auto;
+  scrollbar-width: none;
+  transition: transform 240ms var(--ui-ease-out), opacity 220ms var(--ui-ease-out);
+}
+
+.scv-cg-shoulder::-webkit-scrollbar {
+  display: none;
+}
+
+.scv-cg-shoulder-lbl {
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ui-text-muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
 .scv-cg-strip {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   gap: 4px;
-  padding: 5px 6px;
-  background: rgba(19, 21, 30, 0.98);
-  border-top: 1px solid var(--ui-line-subtle);
 }
 
 .scv-cg-btn {
   position: relative;
-  height: 28px;
-  min-height: 26px;
+  height: 22px;
+  min-height: 20px;
+  min-width: 42px;
   border: 1px solid var(--ui-line-subtle);
   border-radius: var(--ui-r-sm);
   background: rgba(255, 255, 255, 0.06);
   color: var(--ui-text-secondary);
   font-family: var(--ui-font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
-  padding: 0;
+  padding: 0 6px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 4px;
+  flex: 0 0 auto;
 }
 
 #canvas-host[data-ui-size="compact"] .scv-cg-btn {
-  height: 24px;
-  min-height: 22px;
-  font-size: 10.5px;
+  height: 19px;
+  min-height: 18px;
+  min-width: 36px;
+  font-size: 10px;
 }
 
 .scv-cg-btn:hover {
@@ -1118,18 +884,13 @@ button, input {
 .scv-cg-btn.has-group {
   border-color: rgba(240, 211, 114, 0.48);
   color: var(--ui-state-select);
-}
-
-.scv-cg-btn.is-empty-slot {
-  background: rgba(255, 255, 255, 0.025);
-  color: rgba(245, 246, 249, 0.34);
-  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background: rgba(240, 211, 114, 0.12);
 }
 
 .scv-cg-btn.active {
-  background: #ffffff;
+  background: var(--ui-state-select);
   color: var(--ui-text-inverse);
-  border-color: #ffffff;
+  border-color: var(--ui-state-select);
 }
 
 .scv-cg-badge {
@@ -1145,27 +906,36 @@ button, input {
   color: var(--ui-text-inverse);
 }
 
-/* ====== 中舱：方案 B 显式像素宽度平滑插值卡片指挥台 + 向上展开单车矩阵 ====== */
+/* ====== 左/中舱：四象限齐轨安全贴边 · 方案 B 顶置战况帽檐全战大卡指挥台 + 向上展开单车矩阵 ====== */
 .scv-deck-slot {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: flex-end;
   pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) .scv-deck-slot {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0;
 }
 
 .scv-card-deck {
   position: relative;
   flex: 0 1 auto;
-  min-width: min(320px, 100%);
+  min-width: min(244px, 100%);
   max-width: 100%;
-  height: 144px;
-  padding: 6px 8px;
+  height: 176px;
+  padding: 5px 8px 6px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   overflow: visible;
+  contain: layout style;
   pointer-events: auto;
   transition:
     width 260ms var(--ui-ease-out),
@@ -1175,39 +945,55 @@ button, input {
 
 .scv-card-deck.is-expanded {
   border-color: var(--ui-line-accent);
-  background: var(--ui-bg-pod-elevated);
+  background: var(--ui-bg-pod);
+  z-index: calc(var(--ui-z-hud) + 12);
+}
+
+.scv-card-deck:has(.scv-deck-hover-card:not([hidden]), .scv-deck-popover:not([hidden])) {
   z-index: calc(var(--ui-z-hud) + 12);
 }
 
 #canvas-host[data-ui-size="compact"] .scv-card-deck:not(.is-expanded) {
-  height: 126px;
-  padding: 5px 7px;
-  gap: 4px;
+  height: 148px;
+  padding: 4px 7px 5px;
+  gap: 2px;
 }
 
 #canvas-host[data-ui-size="xl"] .scv-card-deck:not(.is-expanded) {
-  height: 158px;
-  padding: 7px 9px;
-  gap: 6px;
+  height: 200px;
+  padding: 6px 10px 7px;
+  gap: 4px;
 }
 
 .scv-deck-tabs {
-  height: 24px;
+  height: 25px;
   flex: 0 0 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--ui-line-subtle);
   overflow: hidden;
 }
 
+#canvas-host[data-ui-size="compact"] .scv-deck-tabs {
+  height: 22px;
+  gap: 6px;
+  padding-bottom: 3px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deck-tabs {
+  height: 28px;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
 .scv-deck-tab-grp {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1217,13 +1003,25 @@ button, input {
   color: var(--ui-text-secondary);
   border-radius: var(--ui-r-sm);
   height: 20px;
-  padding: 0 7px;
-  font-size: 10.5px;
+  padding: 0 8px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   flex: 0 0 auto;
   transition: background var(--ui-dur-micro), color var(--ui-dur-micro);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-deck-tab {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deck-tab {
+  height: 23px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .scv-deck-tab:hover {
@@ -1244,7 +1042,7 @@ button, input {
   border-radius: var(--ui-r-sm);
   height: 20px;
   padding: 0 8px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
@@ -1252,6 +1050,18 @@ button, input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-deck-expand-btn {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deck-expand-btn {
+  height: 23px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .scv-deck-expand-btn:hover {
@@ -1344,31 +1154,79 @@ button, input {
   min-height: 0;
   display: flex;
   align-items: stretch;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
   overflow-y: hidden;
   flex-wrap: nowrap;
-  padding-bottom: 2px;
+  padding-top: 6px;
+  padding-bottom: 1px;
   scrollbar-width: thin;
   scrollbar-color: rgba(240, 211, 114, 0.45) rgba(8, 10, 16, 0.55);
 }
 
+#canvas-host[data-ui-size="compact"] .scv-cards-grid {
+  gap: 4px;
+  padding-top: 5px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-cards-grid {
+  gap: 6px;
+  padding-top: 7px;
+}
+
+.scv-card-deck:not(.is-expanded) .scv-cards-grid.has-scroll-right:not(.has-scroll-left) {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
+}
+
+.scv-card-deck:not(.is-expanded) .scv-cards-grid.has-scroll-left:not(.has-scroll-right) {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18px);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18px);
+}
+
+.scv-card-deck:not(.is-expanded) .scv-cards-grid.has-scroll-left.has-scroll-right {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
 .scv-card-deck.is-expanded .scv-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  grid-auto-rows: 102px;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-auto-rows: 134px;
   overflow-x: hidden;
   overflow-y: auto;
   align-items: stretch;
-  gap: 6px;
+  gap: 5px;
+  padding-top: 4px;
   padding-right: 3px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-deck.is-expanded .scv-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-auto-rows: 116px;
+  gap: 4px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-deck.is-expanded .scv-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-rows: 152px;
+  gap: 6px;
 }
 
 .scv-card-deck.is-expanded .scv-unit-card {
   flex: unset;
   min-width: 0;
   width: 100%;
-  height: 102px;
+  height: 134px;
+  transform: none;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-deck.is-expanded .scv-unit-card {
+  height: 116px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-deck.is-expanded .scv-unit-card {
+  height: 152px;
 }
 
 .scv-card-state-tag {
@@ -1411,29 +1269,52 @@ button, input {
   background: rgba(240, 211, 114, 0.72);
 }
 
-/* 1A：全战竖长条兵牌卡片（透明底 3/4 模型特写插画 + 兵种渐变背板 + 双微条） */
+/* 方案 A 黄金瘦身盒（176px 甜点高 × 84px 精悍竖卡 + 独立战况帽檐 + 薄底半透贴字，零容器 scale） */
 .scv-unit-card {
   position: relative;
-  flex: 0 0 68px;
-  min-width: 68px;
+  flex: 0 0 var(--scv-card-w, 84px);
+  width: var(--scv-card-w, 84px);
+  min-width: var(--scv-card-w, 84px);
   padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
   cursor: pointer;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform var(--ui-dur-micro) var(--ui-ease-out),
+    border-color var(--ui-dur-micro),
+    box-shadow var(--ui-dur-micro),
+    filter var(--ui-dur-micro);
+}
+
+.scv-card-deck .scv-unit-card[data-channel] {
+  border-top-width: 1px;
+  border-top-color: var(--ui-line-base);
+}
+
+.scv-card-deck .scv-unit-card[data-channel]:hover {
+  border-color: var(--ui-line-strong);
+  transform: translate3d(0, -4px, 0);
+}
+
+.scv-card-deck .scv-unit-card[data-channel].active {
+  border-color: var(--ui-state-select);
+  border-top-color: var(--ui-state-select);
+  transform: translate3d(0, -6px, 0);
+  box-shadow: 0 0 0 1px var(--ui-state-select), 0 8px 18px rgba(0, 0, 0, 0.62), 0 0 14px rgba(240, 211, 114, 0.28);
 }
 
 .scv-unit-card.is-rtb {
   border-color: var(--ui-state-warn);
-  box-shadow: inset 0 2px 0 var(--ui-state-warn);
 }
 .scv-unit-card.is-fuel-low {
   border-color: var(--ui-state-warn);
 }
 .scv-unit-card.is-fuel-bingo {
   border-color: var(--ui-state-danger);
-  box-shadow: inset 0 2px 0 var(--ui-state-danger), 0 0 10px rgba(255, 82, 102, 0.28);
+  box-shadow: 0 0 0 1px var(--ui-state-danger), 0 0 10px rgba(255, 82, 102, 0.28);
 }
 .scv-fuel-bingo-tick {
   position: absolute;
@@ -1467,14 +1348,14 @@ button, input {
 .scv-card-rtb-tag {
   position: relative;
   align-self: center;
-  margin-bottom: 1px;
+  margin-bottom: 2px;
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(13, 14, 19, 0.90);
+  background: rgba(18, 14, 10, 0.92);
   border: 1px solid var(--ui-state-warn);
   color: var(--ui-state-warn);
   font-family: var(--ui-font-mono);
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: 0.02em;
@@ -1492,6 +1373,19 @@ button, input {
 
 .scv-card-rtb-tag[hidden] {
   display: none;
+}
+
+.scv-unit-card.is-inbound .scv-card-bars {
+  opacity: 0.45;
+}
+
+.scv-unit-card.is-inbound-locked .scv-card-eye-btn {
+  opacity: 0.92;
+  cursor: pointer;
+}
+
+.scv-unit-card.is-inbound .scv-card-state-tag {
+  opacity: 0.78;
 }
 
 @keyframes scvCardDealIn {
@@ -1515,12 +1409,12 @@ button, input {
   0% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    max-width: 84px;
+    max-width: 132px;
   }
   56% {
     opacity: 0;
     transform: translate3d(0, 28px, 0);
-    max-width: 84px;
+    max-width: 132px;
   }
   100% {
     opacity: 0;
@@ -1549,7 +1443,7 @@ button, input {
 }
 
 .scv-unit-card.is-entering {
-  animation: scvCardDealIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: scvCardDealIn var(--ui-dur-standard) var(--ui-ease-enter) both;
   will-change: transform, opacity;
 }
 
@@ -1557,7 +1451,7 @@ button, input {
   pointer-events: none;
   overflow: hidden;
   flex-shrink: 1;
-  animation: scvCardDealOut 260ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: scvCardDealOut var(--ui-dur-exit) var(--ui-ease-exit) forwards;
   will-change: transform, opacity, max-width, flex-basis;
 }
 
@@ -1566,55 +1460,89 @@ button, input {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .scv-unit-card,
   .scv-unit-card.is-entering,
   .scv-unit-card.is-leaving,
   .scv-card-count.is-bump {
+    transition: border-color var(--ui-dur-micro), box-shadow var(--ui-dur-micro), filter var(--ui-dur-micro) !important;
     animation-duration: 0.01ms !important;
+  }
+  .scv-card-deck .scv-unit-card[data-channel]:hover,
+  .scv-card-deck .scv-unit-card[data-channel].active {
+    transform: none;
   }
 }
 
 #canvas-host[data-ui-size="compact"] .scv-unit-card {
-  flex-basis: 60px;
-  min-width: 60px;
+  flex-basis: var(--scv-card-w, 72px);
+  width: var(--scv-card-w, 72px);
+  min-width: var(--scv-card-w, 72px);
 }
 
 #canvas-host[data-ui-size="xl"] .scv-unit-card {
-  flex-basis: 76px;
-  min-width: 76px;
+  flex-basis: var(--scv-card-w, 96px);
+  width: var(--scv-card-w, 96px);
+  min-width: var(--scv-card-w, 96px);
 }
 
-.scv-card-top {
+/* 方案 A 精简战况帽檐（[编组] [清晰血/油+弹药条] [×N/状态] [悬停/选中 👁 / ×]） */
+.scv-card-top,
+.scv-card-hdr {
   position: relative;
-  z-index: 2;
+  z-index: 3;
+  height: 19px;
+  flex: 0 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 2px;
-  padding: 3px 3px 0;
+  gap: 3px;
+  padding: 0 3px 0 4px;
+  background: rgba(10, 12, 18, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
 }
 
-.scv-card-ico {
-  width: 17px;
+#canvas-host[data-ui-size="compact"] .scv-card-hdr {
   height: 17px;
-  border-radius: 3px;
-  background: rgba(9, 11, 17, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  gap: 2px;
+  padding: 0 3px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-hdr {
+  height: 21px;
+  gap: 4px;
+  padding: 0 4px 0 5px;
+}
+
+.scv-card-hdr .ui-card-cg-badge {
+  position: static;
+  flex: 0 0 auto;
+  min-width: 14px;
+  height: 14px;
+  line-height: 12px;
+  font-size: 8.5px;
+}
+
+.scv-card-hdr .ui-card-cg-badge[hidden] {
+  display: none;
+}
+
+.scv-card-hdr .scv-card-state-tag {
+  font-size: 7.5px;
+  padding: 1px 3px;
   flex: 0 0 auto;
 }
 
 .scv-card-count {
+  flex: 0 0 auto;
   border: 1px solid var(--ui-line-base);
-  background: rgba(9, 11, 17, 0.86);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--ui-text-primary);
   border-radius: 3px;
-  padding: 1px 4px;
+  padding: 1px 3px;
   font-family: var(--ui-font-mono);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.05;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1624,26 +1552,176 @@ button, input {
   color: var(--ui-state-select);
 }
 
-.scv-card-footer {
+/* 眼睛定位钮收进顶部战况帽檐最右端（KBM 常规收起态仅悬停/选中显现，常态释放血/油条空间） */
+.scv-card-eye-btn {
+  position: static;
+  flex: 0 0 auto;
+  z-index: 4;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.62;
+  pointer-events: auto;
+  transition: opacity 120ms ease, border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.scv-card-eye-btn svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card .scv-card-eye-btn {
+  display: none;
+}
+
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card:hover .scv-card-eye-btn,
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card:focus-within .scv-card-eye-btn,
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card.active .scv-card-eye-btn,
+.scv-unit-card:hover .scv-card-eye-btn,
+.scv-unit-card:focus-within .scv-card-eye-btn,
+.scv-unit-card.active .scv-card-eye-btn {
+  display: inline-flex;
+  opacity: 0.96;
+  color: var(--ui-text-primary);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.scv-card-eye-btn:hover,
+.scv-card-eye-btn:focus-visible {
+  opacity: 1;
+  border-color: var(--ui-state-select);
+  color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.18);
+  outline: none;
+}
+
+.scv-card-eye-btn:active {
+  background: rgba(240, 211, 114, 0.28);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-eye-btn {
+  width: 14px;
+  height: 14px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-eye-btn {
+  width: 17px;
+  height: 17px;
+}
+
+.scv-card-hdr .ui-card-recall-btn {
+  position: static;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+/* 中部 2:3 海报立绘画框（100% 零悬浮按钮、零角标压图） */
+.scv-card-deck .scv-unit-card .ui-banner-card-art,
+.scv-card-deck .scv-unit-card:has(.ui-veh-sprite-stage.is-poster) .ui-banner-card-art {
   position: relative;
-  z-index: 2;
-  padding: 14px 4px 3px;
-  background: linear-gradient(180deg, rgba(10, 12, 18, 0) 0%, rgba(10, 12, 18, 0.88) 44%, rgba(10, 12, 18, 0.98) 100%);
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #0c0e14;
+}
+
+/* 方案 A 瘦身盒：薄底半透渐层贴底型号条 + 通道色点 + 上浮瞬态空投/返航胶囊（不挤占立绘高度） */
+.scv-card-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 7px 4px 3px;
+  background: linear-gradient(180deg, rgba(8, 10, 15, 0) 0%, rgba(8, 10, 15, 0.84) 46%, rgba(8, 10, 15, 0.96) 100%);
+  border-top: 0;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+}
+
+.scv-card-alert-slot {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: calc(100% + 2px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 2px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.scv-card-alert-slot .scv-card-rtb-tag,
+.scv-card-alert-slot .ui-card-inbound-badge {
+  margin-bottom: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-footer {
+  padding: 6px 3px 2px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-footer {
+  padding: 8px 5px 4px;
+}
+
+.scv-card-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.scv-card-ch-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--ui-ch-ground);
+}
+
+.scv-unit-card[data-channel="heli"] .scv-card-ch-dot {
+  background: var(--ui-ch-heli);
+}
+
+.scv-unit-card[data-channel="plane"] .scv-card-ch-dot {
+  background: var(--ui-ch-plane);
 }
 
 .scv-card-name {
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   color: var(--ui-text-primary);
   text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.90);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-name {
+  font-size: 9px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-name {
+  font-size: 10.5px;
 }
 
 .scv-card-sub {
@@ -1657,16 +1735,28 @@ button, input {
 }
 
 .scv-card-bars {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1.5px;
+  justify-content: center;
+  gap: 2px;
 }
 
 .scv-card-hp-track {
-  height: 3px;
+  position: relative;
+  height: 4.5px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-hp-track {
+  height: 3.5px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-hp-track {
+  height: 5px;
 }
 
 .scv-card-hp-fill {
@@ -1676,10 +1766,14 @@ button, input {
 }
 
 .scv-card-ammo-track {
-  height: 2px;
+  height: 2.5px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-ammo-track {
+  height: 2px;
 }
 
 .scv-card-ammo-fill {
@@ -1695,7 +1789,7 @@ button, input {
   white-space: nowrap;
 }
 
-/* 共享组件：底部兵牌悬停精简浮卡（位于卡片坞正上方外部，永不被 overflow-x 裁切） */
+/* 共享组件：底部兵牌悬停精简浮卡（位于卡片坞正上方外部，永不被 overflow-x 裁切；有上置编组附耳时自动上避让） */
 .scv-deck-hover-card {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -1703,23 +1797,33 @@ button, input {
   z-index: calc(var(--ui-z-drawer) + 2);
 }
 
-/* 方案 B 外部单机浮卡（位于卡片坞正上方外部，绝不被 overflow-x 裁切） */
+#hud-deck-slot:has(#hud-cg-shoulder:not([hidden])) .scv-deck-hover-card {
+  bottom: calc(100% + 46px);
+}
+
+/* 方案 B 外部单机浮卡（位于卡片坞正上方外部，绝不被 overflow-x 裁切；有上置编组附耳时自动上避让） */
 .scv-deck-popover {
   position: absolute;
   bottom: calc(100% + 6px);
-  left: 8px;
+  left: 0;
   min-width: 224px;
   max-width: 268px;
   max-height: 236px;
   padding: 7px;
   border-radius: var(--ui-r-surface);
-  background: var(--ui-bg-pod-elevated);
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
   border: 1px solid var(--ui-state-select);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.82);
+  box-shadow: var(--ui-rim-glass), 0 16px 36px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   gap: 5px;
   z-index: var(--ui-z-drawer);
+}
+
+#hud-deck-slot:has(#hud-cg-shoulder:not([hidden])) .scv-deck-popover {
+  bottom: calc(100% + 44px);
 }
 
 .scv-pop-head {
@@ -1786,7 +1890,38 @@ button, input {
   flex: 0 0 auto;
 }
 
-/* ====== 右舱：3A 场景内 Live PiP 实时实况窗 + 遥测 + ROE + 3×2 大图标指令盘（与左雷达 1:1 等高对称） ====== */
+.scv-pop-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.scv-pop-eye-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid var(--ui-line-base);
+  background: rgba(9, 11, 17, 0.86);
+  color: var(--ui-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.scv-pop-eye-btn:hover,
+.scv-pop-eye-btn:focus-visible {
+  border-color: var(--ui-state-select);
+  color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.16);
+  outline: none;
+}
+
+/* ====== 右舱：3A 场景内 Live PiP 实时实况窗 + 遥测 + ROE + 3×2 大图标指令盘（四象限齐轨完整玻璃舱） ====== */
 .scv-right-dock {
   width: 416px;
   min-width: 356px;
@@ -2384,10 +2519,10 @@ button, input {
 /* ====== 超宽屏 / 1080p+ 放大档（>= 1920px 雷达 272px~280px，右舱 3A 实况同步对齐，保持 compact 档缩尺有效） ====== */
 @media (min-width: 1920px) {
   #canvas-host:not([data-ui-size="compact"]) .scv-radar-dock:not(.is-expanded-map) {
-    --scv-mm-size: 272px;
+    --scv-mm-size: 256px;
   }
   #canvas-host[data-ui-size="xl"] .scv-radar-dock:not(.is-expanded-map) {
-    --scv-mm-size: 280px;
+    --scv-mm-size: 272px;
   }
   #canvas-host:not([data-ui-size="compact"]) .scv-right-dock {
     width: 440px;
@@ -2410,30 +2545,195 @@ button, input {
   }
 }
 
-/* ====== Z-400 4A 二分景深暂停菜单（仅此层允许 backdrop-filter） ====== */
+/* ====== Z-400 方案 A 电影双刃战术暂停菜单（左指挥刃 + 居中透视/按需指南 + 贴右态势刃） ====== */
 .scv-pause-overlay {
   position: absolute;
   inset: 0;
   z-index: var(--ui-z-overlay);
-  background: rgba(6, 7, 11, 0.72);
-  backdrop-filter: blur(18px);
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  background: radial-gradient(ellipse at 54% 48%, rgba(8, 10, 16, 0.22) 0%, rgba(5, 7, 12, 0.62) 100%);
+  backdrop-filter: blur(7px) saturate(0.92);
+  -webkit-backdrop-filter: blur(7px) saturate(0.92);
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  animation: uiBackdropEnter var(--ui-dur-micro) var(--ui-ease-exit) both;
 }
 
-.scv-pause-card {
-  width: min(760px, 94%);
-  padding: 22px 24px;
-  display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  gap: 20px;
+.scv-pause-overlay.is-leaving {
+  pointer-events: none;
+  animation: uiBackdropExit var(--ui-dur-exit) var(--ui-ease-exit) both;
 }
 
-.scv-pause-menu {
+.scv-pause-overlay.is-leaving .ui-pause-sitrep-blade {
+  pointer-events: none;
+  animation: uiPauseSitrepOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.scv-pause-overlay.is-leaving .ui-pause-drawer {
+  pointer-events: none;
+  animation: uiPauseDrawerOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.scv-pause-layout {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.scv-pause-layout[hidden],
+.scv-pause-settings-shell[hidden],
+.scv-pause-drawer[hidden] {
+  display: none !important;
+}
+
+.scv-pause-overlay.is-settings-open {
+  backdrop-filter: blur(10px) saturate(0.92);
+  -webkit-backdrop-filter: blur(10px) saturate(0.92);
+}
+
+.scv-pause-settings-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 54% 48%, rgba(8, 10, 16, 0.28) 0%, rgba(6, 8, 13, 0.58) 100%);
+}
+
+/* 左侧无框电影渐隐指挥刃（1:1 承袭主界面 V3.1） */
+.scv-pause-blade {
+  min-width: 0;
+}
+
+.scv-pause-blade-top {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  padding-bottom: 24px;
+}
+
+.scv-pause-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.scv-pause-sigil {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--ui-r-control);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  background: rgba(240, 211, 114, 0.12);
+  border: 1px solid rgba(240, 211, 114, 0.52);
+  color: var(--ui-state-select);
+  box-shadow: 0 0 22px rgba(240, 211, 114, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.scv-pause-reveal-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.scv-pause-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
+  color: var(--ui-text-primary);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.72);
+  transform: translate3d(0, 112%, 0);
+  opacity: 0;
+  transition:
+    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(40ms * var(--ui-motion-scale)),
+    opacity var(--ui-dur-standard) ease calc(40ms * var(--ui-motion-scale));
+}
+
+.scv-pause-layout.is-pause-ready .scv-pause-title {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.scv-pause-eyebrow {
+  display: block;
+  margin-top: 5px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: var(--ui-state-select);
+  opacity: 0.94;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* 窄屏兜底单行紧凑摘要（桌面隐藏，<=1120px 自动显露） */
+.scv-pause-compact-sitrep {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-pause-compact-clock {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ui-state-select);
+}
+
+.scv-pause-compact-zones {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
+}
+
+.scv-pause-czone {
+  font-family: var(--ui-font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ui-text-secondary);
+}
+
+.scv-pause-czone.is-cleared { color: var(--ui-ch-ground); }
+.scv-pause-czone.is-active { color: var(--ui-state-select); }
+.scv-pause-czone.is-hostile { color: var(--ui-state-danger); }
+
+.scv-pause-compact-roster {
+  font-weight: 700;
+  color: var(--ui-text-primary);
+}
+
+.scv-pause-controls-group {
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-top: 18px;
+}
+
+.scv-pause-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.scv-pause-nav-enter {
+  opacity: 0;
+  transform: translate3d(-16px, 0, 0);
+  transition:
+    opacity var(--ui-dur-standard) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale)),
+    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale));
+}
+
+.scv-pause-layout.is-pause-ready .scv-pause-nav-enter {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
 .scv-pause-btn {
@@ -2441,50 +2741,594 @@ button, input {
   justify-content: space-between;
 }
 
-.scv-pause-audio-box {
+.scv-pause-cta {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  justify-content: space-between;
+  padding: 13px 16px;
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+  box-shadow: 0 8px 26px rgba(240, 211, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition:
+    box-shadow var(--ui-dur-standard) var(--ui-ease-enter),
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    filter var(--ui-dur-micro) ease;
+}
+
+.scv-pause-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.52) 48%, transparent 72%);
+  transform: translate3d(-135%, 0, 0);
+  transition: transform var(--ui-dur-cinematic) var(--ui-ease-mech);
+  pointer-events: none;
+}
+
+.scv-pause-cta:hover {
+  box-shadow: 0 10px 34px rgba(240, 211, 114, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transform: translate3d(4px, 0, 0);
+  text-decoration: none;
+}
+
+.scv-pause-cta:hover::before {
+  transform: translate3d(135%, 0, 0);
+}
+
+.scv-pause-cta-kbd {
+  background: rgba(13, 14, 19, 0.84);
+  border-color: rgba(13, 14, 19, 0.35);
+  color: var(--ui-state-select);
+  transition: transform var(--ui-dur-standard) var(--ui-ease-flip), background var(--ui-dur-micro) ease;
+}
+
+.scv-pause-cta:hover .scv-pause-cta-kbd {
+  transform: translate3d(2px, 0, 0);
+}
+
+.scv-pause-nav-row {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px 12px 18px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, rgba(12, 15, 23, 0.48) 0%, rgba(12, 15, 23, 0.12) 100%);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--ui-dur-micro) var(--ui-ease-enter),
+    background var(--ui-dur-micro) ease,
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    color var(--ui-dur-micro) ease;
+}
+
+.scv-pause-nav-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2.5px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--ui-state-select);
+  box-shadow: 0 0 10px var(--ui-state-select);
+  transform: translateY(-50%);
+  transition: height var(--ui-dur-standard) var(--ui-ease-flip);
+}
+
+.scv-pause-nav-row .ui-slot-roll-clone {
+  color: var(--ui-state-select);
+}
+
+.scv-pause-nav-row:hover,
+.scv-pause-nav-row:focus-visible {
+  background: linear-gradient(90deg, rgba(240, 211, 114, 0.14) 0%, rgba(12, 15, 23, 0.24) 100%);
+  border-color: rgba(240, 211, 114, 0.40);
+  transform: translate3d(var(--ui-motion-nav-shift, 6px), 0, 0);
+  color: var(--ui-text-primary);
+  text-decoration: none;
+}
+
+.scv-pause-nav-row:hover::before,
+.scv-pause-nav-row:focus-visible::before {
+  height: 58%;
+}
+
+.scv-pause-nav-row.is-active {
+  background: linear-gradient(90deg, rgba(240, 211, 114, 0.18) 0%, rgba(12, 15, 23, 0.28) 100%);
+  border-color: rgba(240, 211, 114, 0.52);
+  color: var(--ui-state-select);
+}
+
+.scv-pause-nav-row.is-active::before {
+  height: 64%;
+}
+
+.scv-pause-nav-row.is-danger {
+  color: rgba(255, 224, 228, 0.92);
+}
+
+.scv-pause-nav-row.is-danger .ui-slot-roll-clone {
+  color: #ff8a97;
+}
+
+.scv-pause-nav-row.is-danger::before {
+  background: var(--ui-state-danger);
+  box-shadow: 0 0 10px var(--ui-state-danger);
+}
+
+.scv-pause-nav-row.is-danger:hover,
+.scv-pause-nav-row.is-danger:focus-visible {
+  background: linear-gradient(90deg, rgba(255, 82, 102, 0.16) 0%, rgba(12, 15, 23, 0.24) 100%);
+  border-color: rgba(255, 82, 102, 0.44);
+  color: #ff9ca7;
+}
+
+.scv-pause-row-link-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scv-pause-row-kbd {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.20);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  padding: 2px 7px;
+}
+
+.scv-pause-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+.scv-pause-blade-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition:
+    opacity var(--ui-dur-standard) ease calc(220ms * var(--ui-motion-scale)),
+    transform var(--ui-dur-standard) var(--ui-ease-enter) calc(220ms * var(--ui-motion-scale));
+}
+
+.scv-pause-layout.is-pause-ready .scv-pause-blade-foot {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.scv-pause-dev-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--ui-dur-micro) var(--ui-ease-out), color var(--ui-dur-micro) var(--ui-ease-out);
+}
+
+.scv-pause-dev-trigger:hover {
+  border-color: rgba(240, 211, 114, 0.50);
+  color: var(--ui-state-select);
+}
+
+.scv-pause-baseline-tag {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  opacity: 0.72;
+}
+
+/* 中央呼吸区与按需展开的操作指南透底图层（固定覆盖左刃右侧全宽，避免展开/收起宽度跳变） */
+.scv-pause-stage-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 400px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px 32px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.scv-pause-layout.is-controls-open .scv-pause-stage-center {
+  pointer-events: auto;
+}
+
+.scv-pause-layout.is-controls-open .scv-pause-sitrep {
+  pointer-events: none;
+  animation: uiPauseSitrepOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.scv-pause-drawer {
+  pointer-events: auto;
+  margin: 0;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 56px);
+  z-index: 4;
+}
+
+.scv-pause-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.scv-pause-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.scv-pause-pane-head h3 {
+  margin: 2px 0 0;
+  font-family: var(--ui-font-display);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ui-text-primary);
+}
+
+.scv-pause-pane-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 右侧贴边渐隐实时态势刃（高可读字阶、零盒套盒） */
+.scv-pause-sitrep {
+  min-width: 0;
+  transition:
+    opacity var(--ui-dur-standard) var(--ui-ease-exit),
+    transform var(--ui-dur-standard) var(--ui-ease-exit);
+}
+
+.scv-pause-sitrep-top {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+}
+
+.scv-pause-sitrep-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.scv-pause-sitrep-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ui-state-select);
+}
+
+.scv-pause-sitrep-clock {
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: var(--ui-text-primary);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+}
+
+.scv-pause-sitrep-mode {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ui-text-secondary);
+}
+
+.scv-pause-zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.scv-pause-zone-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.scv-pause-zone-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-text-primary);
+}
+
+.scv-pause-zone-head b {
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ui-text-secondary);
+}
+
+.scv-pause-zone-row.is-cleared .scv-pause-zone-head b { color: var(--ui-ch-ground); }
+.scv-pause-zone-row.is-active .scv-pause-zone-head b { color: var(--ui-state-select); }
+.scv-pause-zone-row.is-hostile .scv-pause-zone-head b { color: var(--ui-state-danger); }
+
+.scv-pause-zone-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+
+.scv-pause-zone-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ui-text-muted);
+  transition: width var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+.scv-pause-zone-row.is-cleared .scv-pause-zone-bar i {
+  background: var(--ui-ch-ground);
+  box-shadow: 0 0 10px rgba(56, 229, 192, 0.36);
+}
+
+.scv-pause-zone-row.is-active .scv-pause-zone-bar i {
+  background: var(--ui-state-select);
+  box-shadow: 0 0 10px rgba(240, 211, 114, 0.36);
+}
+
+.scv-pause-zone-row.is-hostile .scv-pause-zone-bar i {
+  background: var(--ui-state-danger);
+  box-shadow: 0 0 10px rgba(255, 82, 102, 0.36);
+}
+
+.scv-pause-force-section {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 9px 11px;
-  border-radius: var(--ui-r-control);
-  border: 1px solid var(--ui-line-subtle);
-  background: rgba(15, 16, 24, 0.72);
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
 }
 
-.scv-pause-audio-row {
+.scv-pause-force-hero {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  font-size: var(--ui-fs-xs);
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scv-pause-force-hero span {
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--ui-text-secondary);
 }
 
-.scv-pause-audio-row .ui-range {
-  width: 126px;
+.scv-pause-force-hero b {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--ui-text-primary);
 }
 
-.scv-pause-info {
+.scv-pause-force-list {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding-left: 16px;
-  border-left: 1px solid var(--ui-line-subtle);
 }
 
-.scv-kbd-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  font-size: var(--ui-fs-xs);
+.scv-pause-force-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.scv-pause-force-row:last-child {
+  border-bottom: none;
+}
+
+.scv-pause-force-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--ui-text-secondary);
 }
 
-.scv-kbd-row {
+.scv-pause-force-row b {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+}
+
+.scv-pause-force-row b.ch-ground { color: var(--ui-ch-ground); }
+.scv-pause-force-row b.ch-heli { color: var(--ui-ch-heli); }
+.scv-pause-force-row b.ch-plane { color: var(--ui-ch-plane); }
+.scv-pause-force-row b.is-danger { color: #ff7a89; }
+
+.scv-pause-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.scv-pause-dot.ch-ground { background: var(--ui-ch-ground); box-shadow: 0 0 8px var(--ui-ch-ground); }
+.scv-pause-dot.ch-heli { background: var(--ui-ch-heli); box-shadow: 0 0 8px var(--ui-ch-heli); }
+.scv-pause-dot.ch-plane { background: var(--ui-ch-plane); box-shadow: 0 0 8px var(--ui-ch-plane); }
+.scv-pause-dot.is-danger { background: var(--ui-state-danger); box-shadow: 0 0 8px var(--ui-state-danger); }
+
+.scv-pause-tele-line {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ui-text-secondary);
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 暂停内嵌研发弹窗 */
+.scv-pause-dev-modal {
+  width: min(460px, 92vw);
+}
+
+.scv-pause-dev-head {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.scv-pause-dev-head h3 {
+  margin: 3px 0 0;
+  font-family: var(--ui-font-display);
+  font-size: 18px;
+  color: var(--ui-text-primary);
+}
+
+.scv-pause-dev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .scv-pause-overlay {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(8, 10, 16, 0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scv-pause-overlay,
+  .scv-pause-overlay.is-leaving,
+  .scv-pause-overlay.is-leaving .ui-pause-sitrep-blade,
+  .scv-pause-overlay.is-leaving .ui-pause-drawer,
+  .scv-pause-title,
+  .scv-pause-nav-enter,
+  .scv-pause-blade-foot {
+    animation: none !important;
+    transition: none !important;
+  }
+  .scv-pause-layout.is-controls-open .scv-pause-sitrep {
+    opacity: 0;
+  }
+  .scv-pause-title,
+  .scv-pause-nav-enter,
+  .scv-pause-blade-foot {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1120px) {
+  .scv-pause-stage-center {
+    left: 360px;
+    padding: 20px 22px;
+  }
+  .scv-pause-sitrep {
+    display: none;
+  }
+  .scv-pause-compact-sitrep {
+    display: flex;
+  }
+  .scv-pause-blade {
+    width: 360px;
+    padding: 28px 26px 20px 28px;
+  }
+  .scv-pause-drawer {
+    width: min(640px, 100%);
+    padding: 20px 22px;
+  }
+}
+
+@media (max-height: 740px) {
+  .scv-pause-blade {
+    padding: 24px 28px 18px 30px;
+  }
+  .scv-pause-sitrep {
+    padding: 24px 26px 18px 30px;
+    gap: 14px;
+  }
+  .scv-pause-blade-top {
+    padding-bottom: 14px;
+  }
+  .scv-pause-sitrep-top {
+    gap: 14px;
+  }
+  .scv-pause-sitrep-clock {
+    font-size: 28px;
+  }
+  .scv-pause-zone-list {
+    gap: 10px;
+  }
+  .scv-pause-force-row {
+    padding: 6px 0;
+  }
+  .scv-pause-drawer {
+    max-height: calc(100dvh - 34px);
+    padding: 18px 22px;
+  }
+}
+
+/* 暂停菜单开启期间将 Toast 优雅迁至左下/中下安全位，彻底避开右贴边态势刃 */
+#pause-overlay:not([hidden]) ~ .scv-toast-stack {
+  top: auto;
+  bottom: 24px;
+  right: clamp(340px, 24vw, 412px);
+}
+
+#pause-overlay.is-settings-open:not([hidden]) ~ .scv-toast-stack {
+  right: 24px;
+}
+
+@media (max-width: 1120px) {
+  #pause-overlay:not([hidden]) ~ .scv-toast-stack {
+    right: 24px;
+  }
 }
 
 /* ====== Z-500 Toast 队列 ====== */
@@ -2530,34 +3374,80 @@ button, input {
 
 /* ====== 680p 小窗 / 窄视口安全防碰撞保险丝（雷达 208px / 右舱 336px / 弹性中舱零撞车） ====== */
 @media (max-width: 1380px), (max-height: 750px) {
-  .scv-tele-pod {
-    max-width: min(310px, 26vw);
+  .scv-top-sector {
+    display: none;
+  }
+  .scv-center-island {
+    padding: 0 12px;
+    gap: 8px;
   }
   .scv-radar-dock:not(.is-expanded-map) {
-    --scv-mm-size: 208px;
+    --scv-mm-size: 192px;
   }
-  .scv-radar-micro-btn {
-    height: 22px;
-    padding: 0 4px;
-    font-size: 10px;
+  .scv-ear-btn {
+    width: 18px;
+    height: 18px;
+    font-size: 8.5px;
   }
   .scv-cg-btn {
-    height: 24px;
-    min-height: 22px;
-    font-size: 10.5px;
+    height: 19px;
+    min-height: 18px;
+    font-size: 10px;
   }
   .scv-mm-recenter-txt {
     display: none;
   }
   .scv-card-deck:not(.is-expanded) {
-    height: 126px;
-    min-width: min(300px, 100%);
-    padding: 5px 7px;
+    height: 148px;
+    min-width: min(244px, 100%);
+    padding: 4px 7px 5px;
+    gap: 2px;
+  }
+  .scv-deck-tabs {
+    height: 22px;
+    gap: 6px;
+    padding-bottom: 3px;
+  }
+  .scv-deck-tab {
+    height: 18px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  .scv-deck-expand-btn {
+    height: 18px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  .scv-cards-grid {
+    gap: 4px;
+    padding-top: 5px;
   }
   .scv-unit-card {
-    flex-basis: 60px;
-    min-width: 60px;
+    flex-basis: var(--scv-card-w, 72px);
+    width: var(--scv-card-w, 72px);
+    min-width: var(--scv-card-w, 72px);
     padding: 0;
+  }
+  .scv-card-hdr {
+    height: 17px;
+    gap: 2px;
+    padding: 0 3px;
+  }
+  .scv-card-hp-track {
+    height: 3.5px;
+  }
+  .scv-card-ammo-track {
+    height: 2px;
+  }
+  .scv-card-eye-btn {
+    width: 14px;
+    height: 14px;
+  }
+  .scv-card-footer {
+    padding: 6px 3px 2px;
+  }
+  .scv-card-name {
+    font-size: 9px;
   }
   .scv-right-dock {
     width: 356px;
@@ -2603,13 +3493,8 @@ button, input {
     height: 22px;
     font-size: 10.5px;
   }
-  .scv-deploy-rail {
-    width: 98px;
-    padding: 5px;
-    gap: 3px;
-  }
-  .scv-drail-btn {
-    padding: 4px 5px;
+  .scv-deploy-search {
+    width: 156px;
   }
   .scv-right-cmd-grid .ui-cmd-cell {
     height: 52px;
@@ -2726,31 +3611,6 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
   display: none !important;
 }
 
-.scv-pause-hid-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 6px;
-  margin-top: 2px;
-  border-top: 1px solid var(--ui-line-subtle);
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
-}
-
-.scv-pause-hid-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.scv-pause-hid-meta small {
-  font-family: var(--ui-font-mono);
-  font-size: 10px;
-  color: var(--ui-text-muted);
-}
-
 .scv-mode-banner[data-tone="safe"] {
   border-color: var(--ui-state-safe);
   color: var(--ui-state-safe);
@@ -2832,11 +3692,11 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
 .scv-unit-detail-card {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 7px);
+  bottom: calc(100% + 8px);
   z-index: calc(var(--ui-z-hud) + 14);
   width: 100%;
   min-width: 332px;
-  max-height: min(334px, max(120px, calc(var(--scv-stage-h, 680px) - 340px)));
+  max-height: min(334px, max(130px, calc(var(--scv-stage-h, 880px) - var(--scv-mm-size, 232px) - 384px)));
   overflow-y: auto;
   border-color: var(--ui-line-accent);
   pointer-events: auto;
@@ -2844,11 +3704,25 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
 }
 
 #canvas-host[data-ui-size="compact"] .scv-unit-detail-card {
-  max-height: min(304px, max(110px, calc(var(--scv-stage-h, 680px) - 316px)));
+  right: calc(100% + 10px);
+  bottom: 0;
+  width: 344px;
+  min-width: 310px;
+  max-height: min(360px, max(160px, calc(var(--scv-stage-h, 680px) - 180px)));
+}
+
+@media (max-height: 820px) {
+  body:not([data-input-mode="gamepad"]) .scv-unit-detail-card {
+    right: calc(100% + 10px);
+    bottom: 0;
+    width: 356px;
+    min-width: 316px;
+    max-height: min(360px, max(160px, calc(var(--scv-stage-h, 680px) - 180px)));
+  }
 }
 
 #canvas-host[data-ui-size="xl"] .scv-unit-detail-card {
-  max-height: min(372px, max(130px, calc(var(--scv-stage-h, 680px) - 356px)));
+  max-height: min(372px, max(130px, calc(var(--scv-stage-h, 960px) - var(--scv-mm-size, 264px) - 410px)));
 }
 
 .scv-detail-head {
@@ -3340,17 +4214,34 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 22px;
+  min-width: 26px;
+  height: 34px;
   padding: 0 5px;
   border-radius: var(--ui-r-sm);
   border: 1px solid var(--ui-line-base);
   background: rgba(14, 16, 24, 0.88);
   color: var(--ui-text-secondary);
   font-family: var(--ui-font-mono);
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 800;
   pointer-events: none;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-gp-wing-cap {
+  min-width: 22px;
+  height: 28px;
+  font-size: 9.5px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-gp-wing-cap {
+  min-width: 28px;
+  height: 38px;
+  font-size: 11px;
+}
+
+/* 键鼠收起态无横向溢出时自动隐藏左右 Q/E 翼帽，立省 62px 空间；手柄与溢出态保留显示 */
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded).is-no-overflow .scv-gp-wing-cap {
+  display: none;
 }
 
 .scv-gp-top-pill {
@@ -3361,7 +4252,9 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
   border-radius: var(--ui-r-pill);
   border: 1px solid var(--ui-line-base);
   background: var(--ui-bg-pod);
-  box-shadow: var(--ui-rim-top);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  box-shadow: var(--ui-rim-glass);
   color: var(--ui-text-primary);
   font-size: 11px;
   font-weight: 700;
@@ -3482,13 +4375,16 @@ body[data-input-mode="gamepad"] .scv-gp-ctx-row.scv-gp-only {
   display: flex;
 }
 
-/* 1. 顶栏去键鼠化 + 隐藏键鼠提示条 */
+/* 1. 顶栏去键鼠化 + 隐藏键鼠提示条与方案 3 贴顶刘海 */
 body[data-input-mode="gamepad"] #hud-back-lobby-btn,
-body[data-input-mode="gamepad"] .scv-tele-pod,
+body[data-input-mode="gamepad"] .ui-topbar-notch,
+body[data-input-mode="gamepad"] .ui-topbar-drawer-cluster,
+body[data-input-mode="gamepad"] .scv-top-ops-pod,
 body[data-input-mode="gamepad"] .scv-center-island,
-body[data-input-mode="gamepad"] .scv-top-right > .ui-prompt-btn,
-body[data-input-mode="gamepad"] #btn-native-fullscreen,
+body[data-input-mode="gamepad"] .scv-fps-whisper,
+body[data-input-mode="gamepad"] .scv-sys-group,
 body[data-input-mode="gamepad"] #btn-toggle-editor,
+body[data-input-mode="gamepad"] #hud-top-toast-anchor,
 body[data-input-mode="gamepad"] #hud-top-toast {
   display: none !important;
 }
@@ -3496,7 +4392,16 @@ body[data-input-mode="gamepad"] #hud-top-toast {
 body[data-input-mode="gamepad"] .scv-hud-grid {
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: 5px;
-  padding-bottom: 6px;
+  padding: 8px var(--scv-hud-inset-x) 6px;
+}
+
+body[data-input-mode="gamepad"] .scv-hud-top,
+body[data-input-mode="gamepad"] .scv-hud-middle {
+  padding-inline: 0;
+}
+
+body[data-input-mode="gamepad"] .scv-scheme-b-bar {
+  padding: 0;
 }
 
 /* 2. 左走廊：隐藏常驻鼠标部署轨，精简部署抽屉防手柄误操作 */
@@ -3506,7 +4411,7 @@ body[data-input-mode="gamepad"] #btn-deploy-clear-cat {
   display: none !important;
 }
 
-/* 3. 左下雷达：剥离鼠标微按钮，瘦身至高净空比例，保留 1~6 编组条与只读 N▲/9KM */
+/* 3. 右上雷达：剥离鼠标微耳条与悬停微钮，瘦身至高净空比例，保留只读 N▲ */
 body[data-input-mode="gamepad"] .scv-radar-dock:not(.is-expanded-map) {
   --scv-mm-size: 148px;
 }
@@ -3519,9 +4424,10 @@ body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-radar-dock:
   --scv-mm-size: 164px;
 }
 
-body[data-input-mode="gamepad"] .scv-radar-topbar,
-body[data-input-mode="gamepad"] .scv-mm-right-ctrls,
-body[data-input-mode="gamepad"] #hud-mm-hint {
+body[data-input-mode="gamepad"] .scv-radar-ear-rail,
+body[data-input-mode="gamepad"] .scv-mm-hover-zoom,
+body[data-input-mode="gamepad"] .scv-mm-hover-coord,
+body[data-input-mode="gamepad"] .scv-cg-shoulder {
   display: none !important;
 }
 
@@ -3548,6 +4454,12 @@ body[data-input-mode="gamepad"] .scv-deck-tabs {
   display: none !important;
 }
 
+body[data-input-mode="gamepad"] .scv-cards-grid {
+  padding-top: 0;
+  padding-bottom: 2px;
+  gap: 5px;
+}
+
 body[data-input-mode="gamepad"] .scv-card-deck:not(.is-expanded) {
   height: 112px;
   padding: 5px 7px;
@@ -3564,24 +4476,71 @@ body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-card-deck:n
   padding: 6px 8px;
 }
 
+body[data-input-mode="gamepad"] .scv-unit-card:hover,
+body[data-input-mode="gamepad"] .scv-unit-card.active {
+  transform: none;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card .scv-card-eye-btn,
+body[data-input-mode="gamepad"] .scv-unit-card .ui-card-recall-btn {
+  display: none !important;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-hdr {
+  height: 16px;
+  padding: 0 3px;
+  gap: 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-hp-track {
+  height: 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-ammo-track {
+  height: 2px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-footer {
+  padding: 5px 3px 2px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-alert-slot .ui-card-inbound-badge,
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-alert-slot .scv-card-rtb-tag {
+  font-size: 7.5px;
+  padding: 1px 3px;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-ch-dot {
+  display: none;
+}
+
+body[data-input-mode="gamepad"] .scv-unit-card:not(.is-gp-live-focal) .scv-card-name {
+  font-size: 9.5px;
+}
+
 body[data-input-mode="gamepad"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
   flex: 0 0 58px;
+  width: 58px;
   min-width: 58px;
 }
 
 body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
   flex: 0 0 52px;
+  width: 52px;
   min-width: 52px;
 }
 
 body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-card-deck:not(.is-expanded) .scv-unit-card:not(.is-gp-live-focal) {
   flex: 0 0 64px;
+  width: 64px;
   min-width: 64px;
 }
 
 /* 焦点卡活化内部双栏结构（左 Live PiP 实况窗 + 右实时遥测/ROE/双条） */
 body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .ui-banner-card-art,
 body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-top,
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-hdr,
+body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-eye-btn,
 body[data-input-mode="gamepad"] .scv-unit-card.is-gp-live-focal > .scv-card-footer {
   display: none !important;
 }
@@ -3849,4 +4808,1066 @@ body[data-input-mode="gamepad"] #hud-cmd-paged.is-r2-layer-active .ui-cmd-util-b
 
 body[data-input-mode="gamepad"] .scv-unit-detail-card {
   width: 356px;
+}
+
+/* ==========================================================================
+   SCAV-68：方案 B 发牌桌专注模式（is-deploy-table）与地图选点退避态（is-deploy-pick）
+   ========================================================================== */
+
+.scv-deploy-pick-banner {
+  position: absolute;
+  top: 0;
+  left: var(--scv-hud-inset-x);
+  right: var(--scv-hud-inset-x);
+  max-width: min(calc(100% - var(--scv-hud-inset-x) * 2), 1680px);
+  margin-inline: auto;
+  z-index: 7;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 8px 0 11px;
+  overflow: hidden;
+}
+
+.scv-deploy-pick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 24px;
+  min-width: 0;
+}
+
+.scv-pick-carrier-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 3px;
+  border-radius: 5px;
+  border: 1px solid rgba(240, 211, 114, 0.56);
+  background: rgba(11, 15, 22, 0.88);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.scv-pick-carrier-chip[hidden] {
+  display: none !important;
+}
+
+.scv-pick-carrier-chip.is-switchable {
+  cursor: pointer;
+}
+
+.scv-pick-carrier-chip.is-switchable:hover {
+  border-color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.14);
+  box-shadow: 0 0 8px rgba(240, 211, 114, 0.24);
+}
+
+.scv-pick-carrier-art {
+  width: 16px;
+  height: 22px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  flex: 0 0 auto;
+  display: block;
+}
+
+.scv-pick-carrier-art .ui-veh-sprite-stage,
+.scv-transport-card-art .ui-veh-sprite-stage {
+  width: 100%;
+  height: 100%;
+  display: grid;
+}
+
+.scv-pick-carrier-name {
+  font-weight: 800;
+  color: var(--ui-state-select);
+  letter-spacing: 0.02em;
+}
+
+.scv-pick-carrier-quota {
+  color: var(--ui-ch-ground);
+  font-weight: 800;
+}
+
+.scv-pick-carrier-chip.is-busy .scv-pick-carrier-quota {
+  color: var(--ui-state-warn);
+}
+
+.scv-pick-carrier-eta {
+  color: var(--ui-text-muted);
+  font-size: 10px;
+}
+
+.scv-deploy-fleet-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(56, 229, 192, 0.36);
+  background: rgba(9, 13, 20, 0.78);
+  color: var(--ui-ch-ground);
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.scv-deploy-fleet-chip.is-full {
+  border-color: rgba(245, 166, 35, 0.78);
+  color: var(--ui-state-warn);
+  background: rgba(34, 24, 10, 0.84);
+}
+
+/* 发牌桌底部内嵌「运输机兵牌承运坞」 */
+.scv-deploy-drawer .ui-deploy-tray-head,
+.scv-deploy-drawer .ui-deploy-tray-foot,
+.scv-deploy-drawer .scv-tray-foot {
+  flex: 0 0 auto;
+}
+
+.scv-deploy-drawer .ui-deploy-inspect-foot {
+  grid-template-columns: 1fr;
+}
+
+.scv-tray-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  height: auto;
+  min-height: 34px;
+}
+
+.scv-tray-foot.has-cargo .ui-deploy-cargo-bar {
+  padding-bottom: 5px;
+  border-bottom: 1px dashed rgba(240, 211, 114, 0.24);
+}
+
+.scv-tray-foot-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.scv-tray-foot-main #deploy-foot-default-hint[hidden] {
+  display: none !important;
+}
+
+.scv-transport-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scv-transport-dock[hidden] {
+  display: none !important;
+}
+
+.scv-transport-dock-ctrl {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+  flex: 0 0 68px;
+}
+
+.scv-transport-auto-btn {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 18, 28, 0.86);
+  color: var(--ui-text-secondary);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.scv-transport-auto-btn:hover {
+  color: var(--ui-text-primary);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.scv-transport-auto-btn.is-active {
+  border-color: rgba(240, 211, 114, 0.84);
+  background: rgba(240, 211, 114, 0.16);
+  color: var(--ui-state-select);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.scv-transport-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 1080px;
+}
+
+.scv-transport-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 54px;
+  min-width: 0;
+  padding: 3px 7px 3px 4px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(11, 15, 23, 0.88);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, opacity 120ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+
+.scv-transport-card:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(20, 26, 38, 0.94);
+}
+
+.scv-transport-card.is-compat:not(.is-locked):not(.is-recommended) {
+  border-color: rgba(56, 229, 192, 0.42);
+}
+
+.scv-transport-card.is-recommended:not(.is-locked) {
+  border-color: rgba(240, 211, 114, 0.62);
+  background: rgba(240, 211, 114, 0.08);
+}
+
+.scv-transport-card.is-locked {
+  border-color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.16);
+  box-shadow: 0 0 12px rgba(240, 211, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.scv-transport-card.is-incompat {
+  opacity: 0.34;
+  filter: grayscale(0.48);
+}
+
+.scv-transport-card-art {
+  width: 32px;
+  height: 46px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(28, 36, 52, 0.9), rgba(10, 14, 22, 0.95));
+  flex: 0 0 auto;
+  display: block;
+}
+
+.scv-transport-card.is-locked .scv-transport-card-art {
+  border-color: rgba(240, 211, 114, 0.85);
+}
+
+.scv-transport-card-info {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.scv-transport-card-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.scv-transport-rec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(240, 211, 114, 0.22);
+  color: var(--ui-state-select);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.scv-transport-rec[hidden] {
+  display: none !important;
+}
+
+.scv-transport-name {
+  font-family: var(--ui-font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.scv-transport-card.is-locked .scv-transport-name {
+  color: var(--ui-state-select);
+}
+
+.scv-transport-quota {
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ch-ground);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.scv-transport-card.is-busy .scv-transport-quota {
+  color: var(--ui-state-warn);
+}
+
+.scv-transport-card-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+.scv-transport-mode {
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.scv-transport-eta {
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.scv-transport-ratio {
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.14);
+  border: 1px solid rgba(240, 211, 114, 0.28);
+  border-radius: 3px;
+  padding: 0 4px;
+  line-height: 14px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.scv-transport-freight {
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-state-warn);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 锁定承运机后对发牌桌地面卡进行双向视觉高亮/暗化 */
+.scv-deploy-drawer .ui-portrait-card.is-tier-compat:not(.is-quota-full):not(.is-rearming) {
+  border-color: rgba(240, 211, 114, 0.54);
+  box-shadow: inset 0 0 0 1px rgba(240, 211, 114, 0.24);
+}
+
+.scv-deploy-drawer .ui-portrait-card.is-tier-incompat:not(.is-quota-full) {
+  opacity: 0.36;
+  filter: saturate(0.45);
+}
+
+.scv-deploy-drawer .ui-portrait-card.is-tier-incompat:hover {
+  opacity: 0.78;
+  filter: saturate(0.8);
+}
+
+.scv-cargo-carrier-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: default;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.scv-cargo-carrier-btn.is-switchable {
+  cursor: pointer;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.scv-cargo-carrier-btn.is-switchable:hover {
+  border-color: rgba(240, 211, 114, 0.76);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-dock {
+  gap: 6px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-dock-ctrl {
+  flex: 0 0 62px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-cards {
+  gap: 5px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-card {
+  height: 46px;
+  gap: 5px;
+  padding: 2px 5px 2px 3px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-card-art {
+  width: 28px;
+  height: 40px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-name {
+  font-size: 10.5px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-transport-quota,
+#canvas-host[data-ui-size="compact"] .scv-transport-mode,
+#canvas-host[data-ui-size="compact"] .scv-transport-eta {
+  font-size: 9.5px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-transport-card {
+  height: 58px;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-transport-card-art {
+  width: 35px;
+  height: 50px;
+}
+
+@media (max-height: 620px) {
+  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .scv-tray-foot {
+    gap: 4px;
+    padding-top: 5px;
+  }
+
+  .scv-transport-dock {
+    gap: 6px;
+  }
+
+  .scv-transport-dock-ctrl {
+    flex: 0 0 62px;
+    gap: 2px;
+  }
+
+  .scv-transport-auto-btn {
+    height: 20px;
+    font-size: 10px;
+  }
+
+  .scv-deploy-fleet-chip {
+    height: 19px;
+    font-size: 9.5px;
+  }
+
+  .scv-transport-cards {
+    gap: 5px;
+  }
+
+  .scv-transport-card {
+    height: 46px;
+    gap: 5px;
+    padding: 2px 5px 2px 3px;
+  }
+
+  .scv-transport-card-art {
+    width: 28px;
+    height: 40px;
+  }
+
+  .scv-transport-card-info {
+    gap: 2px;
+  }
+
+  .scv-transport-name {
+    font-size: 10.5px;
+  }
+
+  .scv-transport-quota,
+  .scv-transport-mode,
+  .scv-transport-eta {
+    font-size: 9.5px;
+  }
+}
+
+@media (max-width: 900px) {
+  .scv-deploy-pick-banner {
+    padding: 0 6px;
+  }
+
+  .scv-deploy-pick-banner .ui-deploy-pick-hint {
+    display: none;
+  }
+
+  .scv-pick-carrier-chip {
+    height: 22px;
+    padding: 0 5px 0 2px;
+    font-size: 10px;
+  }
+
+  .scv-deploy-fleet-chip {
+    height: 20px;
+    padding: 0 5px;
+    font-size: 9.5px;
+  }
+}
+
+.scv-deck-drop-slot {
+  display: none;
+}
+
+.scv-deploy-pick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.scv-deck-deal-hint {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(240, 211, 114, 0.86);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 1. 发牌桌专注模式：隐藏重复左上收起钮收回 42px + 双底角平滑滑出 + 托盘满高贴底 0 留白 + 动态整行均摊卡高 */
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table #hud-deploy-rail,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick #hud-deploy-rail {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-scheme-b-bar {
+  position: relative;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-tr-radar-wing {
+  opacity: 0;
+  transform: translate3d(28px, -14px, 0);
+  pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cg-shoulder {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  opacity: 0;
+  transform: translate3d(-32px, 20px, 0);
+  pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-br-wing {
+  position: absolute;
+  right: var(--scv-hud-inset-x);
+  bottom: var(--scv-hud-inset-bottom);
+  opacity: 0;
+  transform: translate3d(32px, 20px, 0);
+  pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-tr-radar-wing > *,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cg-shoulder > *,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-br-wing > * {
+  pointer-events: none !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-slot {
+  width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
+  width: 100% !important;
+  max-width: 1680px;
+  height: 168px;
+  padding: 5px 10px 6px;
+  gap: 3px;
+  margin-inline: auto;
+  background: linear-gradient(180deg, rgba(15, 19, 28, 0.72) 0%, rgba(10, 13, 20, 0.66) 100%);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid rgba(240, 211, 114, 0.42);
+  border-radius: var(--ui-r-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-card-deck {
+  height: 148px;
+  padding: 4px 8px 5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-card-deck {
+  height: 182px;
+  padding: 6px 12px 6px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-tabs {
+  height: 26px;
+  padding-bottom: 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-tab {
+  height: 21px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cards-grid {
+  padding-top: 2px;
+  padding-bottom: 2px;
+  gap: 6px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck:not(.is-expanded) .scv-cards-grid {
+  flex: 0 1 auto;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck.is-no-overflow .scv-gp-wing-cap {
+  display: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck:not(.is-expanded) .scv-deck-drop-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex: 0 0 134px;
+  padding: 0 10px;
+  border-radius: var(--ui-r-control);
+  border: 1px dashed rgba(240, 211, 114, 0.28);
+  background: rgba(240, 211, 114, 0.035);
+  color: rgba(240, 211, 114, 0.72);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck.is-drop-ready .scv-deck-drop-slot {
+  border-color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+}
+
+html[data-ui-glass="solid"] body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
+  background: var(--ui-bg-pod-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
+    background: var(--ui-bg-pod-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table #btn-deck-expand {
+  display: none !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-deal-hint {
+  display: inline-flex;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card {
+  flex: 0 0 86px;
+  width: 86px;
+  min-width: 86px;
+  transform: none;
+  cursor: grab;
+  user-select: none;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-unit-card {
+  flex: 0 0 76px;
+  width: 76px;
+  min-width: 76px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-unit-card {
+  flex: 0 0 94px;
+  width: 94px;
+  min-width: 94px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card:active {
+  cursor: grabbing;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-hdr {
+  height: 20px;
+  padding: 0 3px 0 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-footer {
+  padding: 6px 4px 3px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-name {
+  font-size: 10px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .ui-card-recall-btn {
+  display: inline-flex;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-eye-btn {
+  display: none !important;
+}
+
+/* 方案 1：发牌桌居中收束（21:9 上限 1680px）+ 稀疏页签自适应紧贴 + JS 动态整行均摊卡高 */
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer {
+  top: 0 !important;
+  left: var(--scv-hud-inset-x);
+  right: var(--scv-hud-inset-x);
+  width: auto;
+  max-width: min(calc(100% - var(--scv-hud-inset-x) * 2), 1680px);
+  margin-inline: auto;
+  max-height: 100% !important;
+  --scv-tray-card-h: 176px;
+  --scv-tray-gap: 8px;
+  --scv-tray-rows: 3;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer.is-collapsed {
+  min-height: 0 !important;
+  bottom: auto;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  height: var(--scv-tray-grid-h, auto);
+  max-height: var(--scv-tray-grid-h, 100%) !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-grid {
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 100% !important;
+  padding: 8px 10px 8px 12px !important;
+  gap: var(--scv-tray-gap, 8px) !important;
+  grid-auto-rows: auto;
+  align-content: start;
+  box-sizing: border-box !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-inspect-pane {
+  height: 100%;
+  max-height: 100%;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-foot {
+  margin-top: auto;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card {
+  height: var(--scv-tray-card-h, 176px);
+  min-height: var(--scv-tray-card-h, 176px);
+  cursor: grab;
+  user-select: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:active {
+  cursor: grabbing;
+}
+
+/* 2. 左键选点退避模式：上方托盘缩成 36px 提示条 + 右上 9km 雷达顺滑滑回 + 右下状态舱保持退避 */
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick .scv-scheme-b-bar {
+  position: relative;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick .scv-br-wing {
+  position: absolute;
+  right: var(--scv-hud-inset-x);
+  bottom: var(--scv-hud-inset-bottom);
+  opacity: 0;
+  transform: translate3d(32px, 20px, 0);
+  pointer-events: none;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick .scv-br-wing > * {
+  pointer-events: none !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick .scv-tr-radar-wing {
+  opacity: 1;
+  transform: translate3d(0, 42px, 0);
+  pointer-events: auto;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-grid.is-deploy-pick) #hud-top-toast-anchor {
+  top: 96px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"]:has(#hud-grid.is-deploy-pick) #hud-top-toast-anchor {
+  top: 86px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"]:has(#hud-grid.is-deploy-pick) #hud-top-toast-anchor {
+  top: 106px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-grid.is-deploy-pick) #hud-toast-stack {
+  top: 96px;
+}
+
+/* 底部手牌作为接牌落点目标的高亮反馈 */
+.scv-card-deck.is-drop-ready {
+  border-color: var(--ui-state-select) !important;
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.52), 0 14px 36px rgba(0, 0, 0, 0.68) !important;
+}
+
+.scv-unit-card .ui-card-recall-btn {
+  display: none;
+}
+
+/* ====== SCAV-113：顶栏增援点数胶囊、兵牌造价角标/缺钱态与增援枯竭战败弹层 ====== */
+.scv-top-economy {
+  gap: 5px;
+  cursor: help;
+}
+
+.scv-top-rate {
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-state-safe);
+  background: rgba(60, 214, 159, 0.12);
+  border: 1px solid rgba(60, 214, 159, 0.28);
+  border-radius: var(--ui-r-sm);
+  padding: 1px 5px;
+  line-height: 1.2;
+}
+
+.scv-top-rate.is-exhausted {
+  color: var(--ui-state-warn);
+  background: rgba(244, 178, 72, 0.12);
+  border-color: rgba(244, 178, 72, 0.30);
+}
+
+.scv-top-rate.is-sandbox {
+  color: var(--ui-ch-plane);
+  background: rgba(177, 151, 252, 0.14);
+  border-color: rgba(177, 151, 252, 0.34);
+}
+
+@keyframes scvShortagePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 82, 102, 0);
+  }
+  40% {
+    box-shadow: 0 0 0 3px rgba(255, 82, 102, 0.45);
+    color: var(--ui-state-danger);
+  }
+}
+
+.scv-top-economy.is-shortage-pulse {
+  animation: scvShortagePulse 0.48s ease-out 1;
+}
+
+.scv-card-cost-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ui-state-select);
+  background: rgba(16, 20, 28, 0.84);
+  border: 1px solid rgba(240, 211, 114, 0.40);
+  white-space: nowrap;
+}
+
+.scv-card-cost-badge.is-rearm-discount {
+  color: var(--ui-state-safe);
+  border-color: rgba(60, 214, 159, 0.55);
+  background: rgba(12, 32, 26, 0.88);
+}
+
+.scv-card-cost-badge.is-shortage {
+  color: var(--ui-state-danger);
+  border-color: rgba(255, 82, 102, 0.52);
+  background: rgba(42, 14, 20, 0.88);
+}
+
+.ui-portrait-card.is-cant-afford {
+  opacity: 0.58;
+  filter: saturate(0.55);
+}
+
+.ui-portrait-card.is-cant-afford:hover {
+  opacity: 0.78;
+}
+
+.scv-pick-cost-preview {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--ui-r-sm);
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.12);
+  border: 1px solid rgba(240, 211, 114, 0.34);
+  white-space: nowrap;
+}
+
+.scv-pick-cost-preview.is-cant-afford {
+  color: var(--ui-state-danger);
+  background: rgba(255, 82, 102, 0.14);
+  border-color: rgba(255, 82, 102, 0.45);
+}
+
+.scv-defeat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 620;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(7, 10, 14, 0.76);
+  pointer-events: auto;
+}
+
+.scv-defeat-backdrop[hidden] {
+  display: none !important;
+}
+
+.scv-defeat-card {
+  width: min(520px, 92vw);
+  padding: 22px 24px 20px;
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-bg-panel);
+  border: 1px solid rgba(255, 82, 102, 0.46);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.scv-defeat-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scv-defeat-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ui-state-danger);
+  letter-spacing: 0.04em;
+}
+
+.scv-defeat-reason {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ui-text-secondary);
+}
+
+.scv-defeat-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scv-defeat-stat {
+  padding: 8px 10px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ui-line-soft);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-defeat-stat b {
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-primary);
+}
+
+.scv-defeat-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
 }

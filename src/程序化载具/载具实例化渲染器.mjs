@@ -154,7 +154,16 @@ export class ProceduralVehicleRenderer {
           : metaPivot
             ? metaPivot.clone()
             : slotNode.position.clone();
-      const axis = axisBySlot.get(slotName) || (slotName === 'tail_rotor' || slotName === 'barrel' ? 'x' : 'y');
+      const axis =
+        axisBySlot.get(slotName) ||
+        (slotName === 'tail_rotor' ||
+        slotName === 'barrel' ||
+        slotName === 'tilt_nacelle_left' ||
+        slotName === 'tilt_nacelle_right'
+          ? 'x'
+          : slotName === 'rotor_left' || slotName === 'rotor_right'
+            ? 'z'
+            : 'y');
       _invPivotMat.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
       slotNode.traverse(obj => {
         if (!obj.isMesh) return;
@@ -219,11 +228,12 @@ export class ProceduralVehicleRenderer {
 
   _writeUnitToEntries(entries, unit, hullMatrix) {
     let turretPivot = null;
+    let tiltLeftPivot = null;
+    let tiltRightPivot = null;
     for (const e of entries) {
-      if (e.slot === 'turret') {
-        turretPivot = e.pivot;
-        break;
-      }
+      if (e.slot === 'turret') turretPivot = e.pivot;
+      else if (e.slot === 'tilt_nacelle_left') tiltLeftPivot = e.pivot;
+      else if (e.slot === 'tilt_nacelle_right') tiltRightPivot = e.pivot;
     }
     for (const ent of entries) {
       if (ent.count >= ent.mesh.instanceMatrix.count) continue;
@@ -243,6 +253,21 @@ export class ProceduralVehicleRenderer {
         _matLocal.makeRotationX(unit.barrelPitch || 0);
         _matPart.multiply(_matPivot).multiply(_matLocal);
         baseMat = _matPart;
+      } else if ((ent.slot === 'rotor_left' && tiltLeftPivot) || (ent.slot === 'rotor_right' && tiltRightPivot)) {
+        // 倾转旋翼随同侧翼尖短舱倾转，再绕相对短舱支点 Z 轴反向自转
+        const nacPiv = ent.slot === 'rotor_left' ? tiltLeftPivot : tiltRightPivot;
+        const spinDir = ent.slot === 'rotor_left' ? 1 : -1;
+        _matPivot.makeTranslation(nacPiv.x, nacPiv.y, nacPiv.z);
+        _matRot.makeRotationX(unit.tiltAngleRad || 0);
+        _matPart.copy(hullMatrix).multiply(_matPivot).multiply(_matRot);
+        _matPivot.makeTranslation(
+          ent.pivot.x - nacPiv.x,
+          ent.pivot.y - nacPiv.y,
+          ent.pivot.z - nacPiv.z,
+        );
+        _matLocal.makeRotationZ(spinDir * (unit.proprotorAngle || 0));
+        _matPart.multiply(_matPivot).multiply(_matLocal);
+        baseMat = _matPart;
       } else {
         // 按槽位绕精确 pivot 施加局部旋转
         _matPivot.makeTranslation(ent.pivot.x, ent.pivot.y, ent.pivot.z);
@@ -255,6 +280,10 @@ export class ProceduralVehicleRenderer {
         } else if (ent.slot === 'tail_rotor') {
           if (ent.axis === 'y') _matRot.makeRotationY(-(unit.mainRotorAngle || 0));
           else _matRot.makeRotationX(unit.tailRotorAngle || 0);
+        } else if (ent.slot === 'tilt_nacelle_left' || ent.slot === 'tilt_nacelle_right') {
+          _matRot.makeRotationX(unit.tiltAngleRad || 0);
+        } else if (ent.slot === 'rotor_left' || ent.slot === 'rotor_right') {
+          _matRot.makeRotationZ((ent.slot === 'rotor_left' ? 1 : -1) * (unit.proprotorAngle || 0));
         } else if (ent.slot === 'gun') {
           _matRot.makeRotationY(unit.gunYaw || 0);
         } else {

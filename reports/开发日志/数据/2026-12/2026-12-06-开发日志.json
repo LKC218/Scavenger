@@ -1,0 +1,497 @@
+{
+  "date": "2026-12-06",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-08 01:16:32 +0800",
+  "headline": "凌晨主菜单棱镜、设置与兵牌图集连收，白天右上雷达与 2:3 海报发牌桌落定，入夜空投伞具五拍写实与尸群四波体系先后结单。",
+  "kpis": {
+    "goals_achieved": 8,
+    "goals_total": 10,
+    "pending_actions": 4,
+    "repo_files": 61,
+    "git_dirty": 151
+  },
+  "goals": [
+    {
+      "id": "goal-lobby-prism-89",
+      "title": "主菜单 V3.1 十八柱液态棱镜与极净去噪（SCAV-89）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "02:04 验收 · 18 柱极净版",
+      "summary": "大厅换成 18 柱液态长虹棱镜方案 B，拆掉右上简报与左栏副标，只留纯战场舞台。",
+      "highlights": [
+        "18 柱长虹液态棱镜锁定参数",
+        "移除简报、副标与顶部压暗",
+        "20s 纯 A-10C 视频作底"
+      ],
+      "metrics": [
+        {
+          "label": "棱镜柱数",
+          "before": "-",
+          "after": "18 柱"
+        },
+        {
+          "label": "背景视频",
+          "before": "-",
+          "after": "20s"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "14a976aa",
+          "start": "00:00",
+          "end": "02:04",
+          "label": "主菜单棱镜实装"
+        }
+      ],
+      "files": [
+        "src/主入口/主菜单光学背景.mjs",
+        "public/assets/lobby/scavenger-lobby-a10-540p.mp4",
+        "docs/技术资料库/Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md",
+        "docs/界面预览/主菜单与暂停菜单重构/README.md",
+        "src/主入口/README.md"
+      ],
+      "verification": "工程师 02:04 实机确认维持 18 柱极净版；结构门禁通过，右上战区简报与左栏副标已移除。"
+    },
+    {
+      "id": "goal-boot-curtain-90-92",
+      "title": "战区加载帷幕与品牌三楔盾开闸（SCAV-90/92）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "17:37 验收 · 7 项 E2E",
+      "summary": "首字节内联极净加载帷幕，接 5 段全精度就绪闸门，并用品牌三楔盾与双叶战术快门开闸。",
+      "highlights": [
+        "5 段就绪闸门 + 1.8s 保底",
+        "60px 三楔盾脉冲与双叶开闸",
+        "揭幕前冻结战局计时"
+      ],
+      "metrics": [
+        {
+          "label": "全精度揭幕",
+          "before": "-",
+          "after": "3.31s"
+        },
+        {
+          "label": "端到端项",
+          "before": "-",
+          "after": "7/7"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "14a976aa",
+          "start": "02:04",
+          "end": "02:33",
+          "label": "加载帷幕方案1"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "82dc540a",
+          "start": "02:33",
+          "end": "02:48",
+          "label": "品牌三楔盾开闸"
+        }
+      ],
+      "files": [
+        "src/程序化地图/预览入口.html",
+        "scripts/检查项目结构.py",
+        "src/程序化地图/README.md",
+        "docs/界面预览/主菜单与暂停菜单重构/战区过渡加载页多方案对比预览-V001.html"
+      ],
+      "verification": "SCAV-92 02:48 验收、SCAV-90 17:37 验收；Chrome 7 项全过，1346 文件/3644 链接零错误。"
+    },
+    {
+      "id": "goal-atlas-129",
+      "title": "129 车兵牌与海报双图集收口",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "02:07 与 15:52 收口",
+      "summary": "把全库 129 车统一成 3/4 银白微浮雕兵牌与 2:3 海报两套单图集，替代零散单图。",
+      "highlights": [
+        "129/129 兵牌 12×11 · 2016×1386",
+        "129 车海报图集 954KB",
+        "主服务按 ETag/immutable 托管"
+      ],
+      "metrics": [
+        {
+          "label": "兵牌图集",
+          "before": "散图",
+          "after": "129/129"
+        },
+        {
+          "label": "海报体积",
+          "before": "-",
+          "after": "954KB"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "c61252a8",
+          "start": "01:27",
+          "end": "02:07",
+          "label": "银白兵牌图集"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "ec364f8f",
+          "start": "09:53",
+          "end": "15:52",
+          "label": "海报三批合成"
+        }
+      ],
+      "files": [
+        "public/assets/vehicles-v3/portraits-atlas/portraits-atlas.webp",
+        "public/assets/vehicles-v3/portraits-atlas/portraits-atlas.json",
+        "public/assets/vehicles-v3/posters-atlas/posters-atlas.webp",
+        "public/assets/vehicles-v3/posters-atlas/posters-atlas.json",
+        "scripts/程序化载具/生成兵牌插画.py",
+        "scripts/程序化载具/合成海报图集.py"
+      ],
+      "verification": "SCAV-91 02:07 验收；/ui-spec 15/15、结构门禁 1344 文件；海报三批 77 地面/52 空中/129 全库全过。"
+    },
+    {
+      "id": "goal-settings-a-accept",
+      "title": "系统设置方案A共享设置页验收（SCAV-87）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "02:23 验收 · 14 项持久化",
+      "summary": "四模块三栏设置页在 /settings 与 /play 共用一份面板，完成 14 项持久化与双画幅响应式收口。",
+      "highlights": [
+        "四模块切换 + FLIP 滑块",
+        "DualSense 五态诊断与 R 恢复",
+        "21:9 与窄屏双栏零裁切"
+      ],
+      "metrics": [
+        {
+          "label": "持久化",
+          "before": "-",
+          "after": "14 项"
+        },
+        {
+          "label": "实机截图",
+          "before": "-",
+          "after": "5 张"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "52971d0e",
+          "start": "02:04",
+          "end": "02:23",
+          "label": "设置方案A验收"
+        }
+      ],
+      "files": [
+        "src/界面规范/系统设置面板.mjs",
+        "src/界面规范/令牌.css",
+        "src/界面规范/规范页.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "工程师 02:23 验收；四模块、FLIP、DualSense 五态与零报错全量复测通过，无 680p 混写。"
+    },
+    {
+      "id": "goal-radar-right-top-93",
+      "title": "右上角战术地图方案A（SCAV-93）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "11:32 验收 · 按需编组",
+      "summary": "把 9K/3K 战术雷达迁到右上角，加 26px 功能耳廓与按需浮现的编组肩栏，M 键原位展开。",
+      "highlights": [
+        "雷达迁右上并让出左下翼",
+        "26px 耳廓四项功能",
+        "M 键原位展开与部署互斥"
+      ],
+      "metrics": [
+        {
+          "label": "实战HUD 校验",
+          "before": "-",
+          "after": "6/6"
+        },
+        {
+          "label": "耳廓宽度",
+          "before": "-",
+          "after": "26px"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "f9cf7347",
+          "start": "10:27",
+          "end": "11:32",
+          "label": "右上雷达方案A"
+        }
+      ],
+      "files": [
+        "src/程序化地图/战术小地图.mjs",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/实战HUD.css",
+        "scripts/程序化地图/验证实战HUD.py",
+        "docs/界面预览/战术雷达与态势图/README.md"
+      ],
+      "verification": "工程师 11:32 验收；Chrome/Edge 前 6 项全过，第 7 项因既有海报 404 未放宽断言。"
+    },
+    {
+      "id": "goal-deal-poster-94",
+      "title": "发牌桌 2:3 海报兵牌与速览适配（SCAV-94）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "17:36 验收 · 三向同源",
+      "summary": "部署卡改为 2:3 海报，修掉 77 辆地面车 i 钮与步进器裁切，速览舱合并双标题并收束 21:9。",
+      "highlights": [
+        "77 车 i 钮与步进器零裁切",
+        "2:3 海报顶部安全区双暗角",
+        "三视口 1680px 居中收束"
+      ],
+      "metrics": [
+        {
+          "label": "界面规范",
+          "before": "-",
+          "after": "15/15"
+        },
+        {
+          "label": "实战HUD",
+          "before": "-",
+          "after": "7/7"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "275392ce",
+          "start": "15:57",
+          "end": "17:36",
+          "label": "2:3 海报发牌桌"
+        }
+      ],
+      "files": [
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "src/程序化地图/预览入口.html",
+        "src/程序化地图/实战HUD.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "工程师 17:36 验收；Chrome/Edge 各 15/15、实战HUD 7/7、三视口量化回归与 5 张截图。"
+    },
+    {
+      "id": "goal-crater-accept-69",
+      "title": "立体弹坑 V2.1 验收（SCAV-69）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "18:56 验收 · 20/20",
+      "summary": "立体视差弹坑完成三材质分流、200 坑软淘汰与战争迷雾裁切，清掉临时验收分页后结单。",
+      "highlights": [
+        "水域三态拦截与建筑 OBB 收缩",
+        "轻 45~60s / 中 180~240s / 重持久",
+        "200 坑 1.5s 软淘汰"
+      ],
+      "metrics": [
+        {
+          "label": "写实爆炸自测",
+          "before": "-",
+          "after": "20/20"
+        },
+        {
+          "label": "面板规则",
+          "before": "-",
+          "after": "4/4"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "e145d413",
+          "start": "18:44",
+          "end": "18:56",
+          "label": "弹坑验收闭环"
+        }
+      ],
+      "files": [
+        "src/程序化地图/立体弹坑系统.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/调试面板/默认分页装配.mjs",
+        "scripts/程序化地图/验证写实爆炸特效.py"
+      ],
+      "verification": "工程师 18:56 验收；20/20、4/4、结构门禁与 F8 5 分页冒烟全绿，临时实验分页已清理。"
+    },
+    {
+      "id": "goal-horde-system-76-80",
+      "title": "尸群索敌/合围/寻路四波收口（SCAV-76~80）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "23:57 父单验收 · 4/4",
+      "summary": "双域索敌与 360° 合围验收后，8 邻域斜向流场与地形坡度/泥泞联动补齐，父单四波全部结单。",
+      "highlights": [
+        "8 邻域斜向流场 51/51",
+        "地形代价 54/54 · 20k P95 12.92ms",
+        "四波子单 4/4 联合验收"
+      ],
+      "metrics": [
+        {
+          "label": "流场规则",
+          "before": "-",
+          "after": "54/54"
+        },
+        {
+          "label": "20k P95",
+          "before": "-",
+          "after": "12.92ms"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "79727fb2",
+          "start": "21:29",
+          "end": "23:57",
+          "label": "尸群四波联合验收"
+        }
+      ],
+      "files": [
+        "src/程序化地图/尸群/寻路与流场网格.mjs",
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/程序化地图/程序化地形.mjs",
+        "src/程序化地图/高度支撑.mjs",
+        "scripts/程序化地图/验证尸群流场规则.mjs"
+      ],
+      "verification": "工程师 23:57 验收；77/78 于 18:56 与 21:46 收口、79/80 于 22:11 与 22:23 收口，父单 4/4。"
+    },
+    {
+      "id": "goal-parachute-75",
+      "title": "空投伞具布料风场与低空反推（SCAV-75 二期）",
+      "category": "材质与表现",
+      "status": "waiting_accept",
+      "status_label": "实装收口 · 待实机验收",
+      "summary": "24 瓣苹果蒂伞冠、触地探杆与四角反推浓烟五拍写实链路落地，并补五拍空间音效。",
+      "highlights": [
+        "24 瓣伞冠 + Verlet 触地塌陷",
+        "5 组 InstancedMesh 合批",
+        "五拍音效零新增音频文件"
+      ],
+      "metrics": [
+        {
+          "label": "伞冠瓣数",
+          "before": "-",
+          "after": "24 瓣"
+        },
+        {
+          "label": "粒子批",
+          "before": "-",
+          "after": "5 组"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "d054991a",
+          "start": "16:35",
+          "end": "21:57",
+          "label": "伞具布料与反推"
+        }
+      ],
+      "files": [
+        "src/程序化地图/空投伞具与缓降渲染.mjs",
+        "src/程序化地图/运输机空投.mjs",
+        "src/程序化地图/载具空间音效.mjs",
+        "src/调试面板/分页/载具空战页.mjs",
+        "docs/技术资料库/Shader与特效/SHD-008-空投布料伞与极低空反推浓烟管线.md",
+        "docs/界面预览/空投降落伞与火箭缓降/README.md"
+      ],
+      "verification": "实现任务 21:57 关闭；SHD-008 与 V003 预览归档；SCAV-75 仍 testing，待实机验收。"
+    },
+    {
+      "id": "goal-hud-topbar-deck",
+      "title": "实战顶栏方案3与手牌坞预研",
+      "category": "界面与交互",
+      "status": "in_progress",
+      "status_label": "顶栏待验收 · 手牌坞跨天",
+      "summary": "顶栏改居中灵动刘海三档 36/44/52，加卫星圆钮与双形态 Toast；手牌坞启动全战风放大对照。",
+      "highlights": [
+        "三档顶栏 36/44/52px",
+        "四象限安全贴边与增援按钮收口",
+        "手牌坞方案 A/B/C 对比"
+      ],
+      "metrics": [
+        {
+          "label": "顶栏高度",
+          "before": "-",
+          "after": "36~52px"
+        },
+        {
+          "label": "手牌坞方案",
+          "before": "-",
+          "after": "3 套"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "a7698d4a",
+          "start": "02:34",
+          "end": "03:07",
+          "label": "顶栏方案3预览"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "8f3b9365",
+          "start": "17:49",
+          "end": "23:59",
+          "label": "手牌坞全战风预览"
+        }
+      ],
+      "files": [
+        "src/程序化地图/实战HUD.css",
+        "src/程序化地图/预览入口.html",
+        "src/界面规范/组件.css",
+        "src/界面规范/交互控件.mjs",
+        "docs/界面预览/实战顶栏重构/README.md",
+        "docs/界面预览/实战手牌坞重构/README.md"
+      ],
+      "verification": "顶栏与手牌坞预览已归档；方案 3 实装与手牌坞放大跨 12-07 继续，尚未验收。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav75-parachute",
+      "type": "accept",
+      "title": "实机验收空投伞具布料风场与低空反推（SCAV-75）",
+      "detail": "在 /play 投重装货盘，核对 24 瓣伞冠收口、双探杆触地电弧、四角反推浓烟与五拍音效，F8 载具空战页可切伞衣。",
+      "ref": "http://127.0.0.1:8800/play?dev=1"
+    },
+    {
+      "id": "act-topbar-verify",
+      "type": "accept",
+      "title": "验收实战顶栏方案3与手牌坞方案",
+      "detail": "在 /play 核对居中灵动刘海 36/44/52 三档、卫星圆钮收纳、双形态 Toast 与手牌坞放大比例。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-commit-split-1206",
+      "type": "decision",
+      "title": "工作区 151 项未提交改动的提交拆分",
+      "detail": "12-06 仍无 Git 提交，主菜单、加载帷幕、图集、雷达、发牌桌、伞具与尸群改动全部堆在工作区；建议按主题拆分。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走键标、焦点导航、扳机与陀螺仪。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 36,
+    "active_count": 9,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 151
+  }
+}

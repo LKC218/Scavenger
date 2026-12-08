@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCAV-69 立体视差弹坑对比预览 V001 — A1 冷硬微缩沙盘 540p</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: rgba(14, 19, 25, 0.90);
+    --panel-solid: #11171f;
+    --border: rgba(154, 174, 194, 0.18);
+    --border-hi: rgba(216, 162, 74, 0.55);
+    --text: #dce5ee;
+    --muted: #8495a7;
+    --accent: #d8a24a;
+    --cyan: #5cb3d6;
+    --green: #69b88a;
+    --danger: #d95a54;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+    --sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+  }
+
+  #stage-wrap {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 42%, #18212b 0%, #0a0e13 78%);
+  }
+
+  #gl-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #gl-canvas:active { cursor: grabbing; }
+  #gl-canvas.pixelated { image-rendering: pixelated; }
+
+  /* 顶部精简态势条 */
+  .topbar {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    backdrop-filter: blur(8px);
+    z-index: 20;
+    pointer-events: auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #0d1218;
+    background: var(--accent);
+    padding: 2px 7px;
+    border-radius: 2px;
+  }
+  .brand-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .brand-sub {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .top-metrics {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .metric-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--muted);
+    padding: 2px 7px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(154, 174, 194, 0.14);
+    border-radius: 2px;
+  }
+  .metric-chip strong { color: var(--text); font-weight: 600; }
+  .metric-chip.ok strong { color: var(--green); }
+  .metric-chip.warn strong { color: var(--accent); }
+
+  .btn-toggle-panel {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+  .btn-toggle-panel:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* 3D 锚点标注层 */
+  #labels-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+    overflow: hidden;
+  }
+  .world-label {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    padding: 5px 9px;
+    background: rgba(11, 16, 22, 0.86);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.12s ease;
+  }
+  .world-label.legacy { border-left-color: var(--danger); }
+  .world-label.mud { border-left-color: var(--accent); }
+  .world-label.concrete { border-left-color: var(--cyan); }
+  .world-label.info { border-left-color: var(--green); }
+  .world-label .wl-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .world-label .wl-badge {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.08);
+    color: var(--muted);
+  }
+  .world-label.legacy .wl-badge { background: rgba(217, 90, 84, 0.22); color: #f49b97; }
+  .world-label.mud .wl-badge { background: rgba(216, 162, 74, 0.20); color: #f0c97e; }
+  .world-label.concrete .wl-badge { background: rgba(92, 179, 214, 0.20); color: #9ad8f0; }
+  .world-label .wl-sub {
+    margin-top: 2px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .world-label .wl-evict {
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: #f49b97;
+    display: none;
+  }
+
+  /* 右侧控制面板 */
+  .sidebar {
+    position: fixed;
+    top: 58px;
+    right: 12px;
+    bottom: 12px;
+    width: 312px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    backdrop-filter: blur(10px);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .sidebar.collapsed {
+    transform: translateX(332px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 14px;
+  }
+  .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(154, 174, 194, 0.24); border-radius: 3px; }
+
+  .sec {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(154, 174, 194, 0.12);
+  }
+  .sec:last-child { border-bottom: none; margin-bottom: 0; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .sec-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .sec-hint {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .seg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .seg-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-btn {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(154, 174, 194, 0.16);
+    color: var(--text);
+    padding: 6px 6px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .seg-btn:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(154, 174, 194, 0.34); }
+  .seg-btn.active {
+    background: rgba(216, 162, 74, 0.18);
+    border-color: var(--accent);
+    color: #f7d99e;
+    font-weight: 600;
+  }
+  .seg-btn.cyan.active {
+    background: rgba(92, 179, 214, 0.18);
+    border-color: var(--cyan);
+    color: #a9e3f7;
+  }
+  .seg-btn.danger.active {
+    background: rgba(217, 90, 84, 0.22);
+    border-color: var(--danger);
+    color: #ffb6b3;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    gap: 8px;
+  }
+  .toggle-row label {
+    color: var(--text);
+    font-size: 11.5px;
+    cursor: pointer;
+    flex: 1;
+  }
+  .toggle-row .sub-note {
+    display: block;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .switch {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(154, 174, 194, 0.24);
+    border-radius: 10px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #b7c4d0;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .switch.on {
+    background: rgba(216, 162, 74, 0.28);
+    border-color: var(--accent);
+  }
+  .switch.on::after {
+    transform: translateX(16px);
+    background: var(--accent);
+  }
+
+  .slider-row {
+    margin-top: 6px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .slider-head strong {
+    font-family: var(--mono);
+    color: var(--text);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    height: 4px;
+    cursor: pointer;
+  }
+
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .action-btn {
+    padding: 7px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border-hi);
+    background: rgba(216, 162, 74, 0.14);
+    color: #f6d799;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .action-btn:hover { background: rgba(216, 162, 74, 0.26); }
+  .action-btn.secondary {
+    border-color: rgba(92, 179, 214, 0.45);
+    background: rgba(92, 179, 214, 0.12);
+    color: #a6e0f5;
+  }
+  .action-btn.secondary:hover { background: rgba(92, 179, 214, 0.24); }
+
+  /* 左下角图集与性能速览盒 */
+  .bottom-left {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 15;
+    pointer-events: auto;
+  }
+  .atlas-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 9px;
+    backdrop-filter: blur(8px);
+    width: 318px;
+  }
+  .atlas-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .atlas-head strong { color: var(--text); font-weight: 600; }
+  #atlas-preview {
+    width: 298px;
+    height: 75px;
+    display: block;
+    border: 1px solid rgba(154, 174, 194, 0.22);
+    border-radius: 2px;
+    background: #0a0e13;
+  }
+  .atlas-captions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin-top: 4px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .help-bar {
+    background: rgba(12, 17, 23, 0.84);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 10.5px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .help-bar kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 2px;
+    padding: 0 4px;
+    margin-right: 3px;
+  }
+
+  .spec-list {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .spec-list b { color: var(--text); font-weight: 600; }
+
+  #fallback-msg {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #0c1016;
+    color: #f0b0aa;
+    font-size: 14px;
+    padding: 24px;
+    z-index: 99;
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="gl-canvas" class="pixelated"></canvas>
+</div>
+
+<div id="labels-layer">
+  <div class="world-label legacy" id="lbl-legacy">
+    <div class="wl-title">旧版 1×1 平面 FBM 弹坑 <span class="wl-badge">40×FBM / Pass 2</span></div>
+    <div class="wl-sub" id="lbl-legacy-sub">刚性平面抬高 0.16m · 压住血海 · 斜坡悬空穿模</div>
+    <div class="wl-evict" id="lbl-legacy-evict"></div>
+  </div>
+  <div class="world-label mud" id="lbl-mud">
+    <div class="wl-title">新版 泥草深碗视差坑 + L2 3D翻土脊 <span class="wl-badge">6-POM / Pass 1</span></div>
+    <div class="wl-sub" id="lbl-mud-sub">8×8 贴地圆盘 · 256²×4 图集 · 定向自阴影 · 新血覆坑</div>
+    <div class="wl-evict" id="lbl-mud-evict"></div>
+  </div>
+  <div class="world-label concrete" id="lbl-concrete">
+    <div class="wl-title">新版 跑道星芒爆裂坑 + L2 3D碎板 <span class="wl-badge">材质感知 / 0棕泥</span></div>
+    <div class="wl-sub" id="lbl-concrete-sub">浅碟混凝土龟裂 · 翘起灰白碎板 · 2m 路肩混合</div>
+    <div class="wl-evict" id="lbl-concrete-evict"></div>
+  </div>
+  <div class="world-label info" id="lbl-water" style="display:none;">
+    <div class="wl-title">水域禁区（waterDepth &gt; 0.15m） <span class="wl-badge">零泥坑</span></div>
+    <div class="wl-sub">自动拦截弹坑与碎块，仅保留水面冲击波纹</div>
+  </div>
+  <div class="world-label info" id="lbl-bldg" style="display:none;">
+    <div class="wl-title">建筑 OBB 边界收缩 <span class="wl-badge">8向探测</span></div>
+    <div class="wl-sub">弹坑半径按底板收缩，剔除底板内 L2 碎块</div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-tag">SCAV-69 · V001</span>
+    <span class="brand-title">四层复合微缩沙盘立体弹坑 WebGL2 对比预览</span>
+    <span class="brand-sub">A1 冷硬微缩沙盘 · 540p 基线 · 离线自包含（未改动正式源码）</span>
+  </div>
+  <div class="top-metrics">
+    <div class="metric-chip ok">渲染 <strong id="m-res">960×540</strong></div>
+    <div class="metric-chip">帧率 <strong id="m-fps">--</strong></div>
+    <div class="metric-chip warn">片元采样 <strong id="m-alu">旧40×FBM vs 新6-POM</strong></div>
+    <button class="btn-toggle-panel" id="btn-panel">收起控制栏</button>
+  </div>
+</header>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-scroll">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">1. 对比布局与聚焦</span>
+        <span class="sec-hint">键 1-4</span>
+      </div>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-layout="trio">三坑并列同屏</button>
+        <button class="seg-btn" data-layout="legacy">单坑·旧平面FBM</button>
+        <button class="seg-btn" data-layout="mud">单坑·新泥草视差</button>
+        <button class="seg-btn cyan" data-layout="concrete">单坑·新跑道爆裂</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">2. 地形材质与禁区测试</span>
+        <span class="sec-hint">验贴地与材质</span>
+      </div>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-terrain="flat">标准平地</button>
+        <button class="seg-btn" data-terrain="slope">22° 斜坡（验穿模）</button>
+        <button class="seg-btn cyan" data-terrain="seam">跑道×泥草 2m接缝</button>
+        <button class="seg-btn" data-terrain="bounds">建筑收缩 + 水域禁区</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">3. 相机与分辨率基线</span>
+        <span class="sec-hint">拖拽旋转 / 滚轮缩放</span>
+      </div>
+      <div class="seg-grid cols-3" style="margin-bottom:6px;">
+        <button class="seg-btn active" data-cam="tactical">540p微缩角</button>
+        <button class="seg-btn" data-cam="grazing">16°低掠角</button>
+        <button class="seg-btn" data-cam="top">76°俯视</button>
+      </div>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-res="540p">540p 2×2 整数基线</button>
+        <button class="seg-btn cyan" data-res="hd">原生高清审视</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">4. 光照、POM 视差与层级</span>
+        <span class="sec-hint">实时着色器</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>主太阳方位角（验坑壁定向自阴影）</span><strong id="v-sun-az">31°</strong></div>
+        <input type="range" id="r-sun-az" min="0" max="360" step="1" value="31">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>太阳高度角</span><strong id="v-sun-el">50°</strong></div>
+        <input type="range" id="r-sun-el" min="18" max="76" step="1" value="50">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>POM 视差凹陷深度（0 = 关闭对比）</span><strong id="v-pom">0.19</strong></div>
+        <input type="range" id="r-pom" min="0" max="0.28" step="0.01" value="0.19">
+      </div>
+
+      <div class="toggle-row" style="margin-top:6px;">
+        <label for="sw-blood">新血海覆坑叠层<span class="sub-note">开启验层级：旧坑错误盖血 · 新坑被新血自然流覆</span></label>
+        <div class="switch" id="sw-blood"></div>
+      </div>
+      <div class="toggle-row">
+        <label for="sw-l0">L0 外圈广域冲击焦痕<span class="sub-note">模拟地表血海 G 通道焦痕（坑体仅 0~1.0R）</span></label>
+        <div class="switch on" id="sw-l0"></div>
+      </div>
+      <div class="toggle-row">
+        <label for="sw-l2">L2 独立低模 3D 翻土脊 / 碎板<span class="sub-note">独立不透明 1 DC，与所属弹坑同生共死</span></label>
+        <div class="switch on" id="sw-l2"></div>
+      </div>
+      <div class="toggle-row">
+        <label for="sw-labels">显示 3D 悬浮说明标签<span class="sub-note">收起可纯看微缩沙盘画面</span></label>
+        <div class="switch on" id="sw-labels"></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">5. 战争迷雾（fog-of-war-v1）</span>
+        <span class="sec-hint">权威三态</span>
+      </div>
+      <div class="seg-grid cols-3">
+        <button class="seg-btn active" data-fog="live">实时视野</button>
+        <button class="seg-btn cyan" data-fog="explored">已探索迷雾</button>
+        <button class="seg-btn danger" data-fog="unexplored">未探索隐藏</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">6. L3 余烬冷却与 1.5s 软淘汰</span>
+        <span class="sec-hint" id="v-age">冷却 1.2s</span>
+      </div>
+      <div class="action-row">
+        <button class="action-btn" id="btn-ember">重播 0~6s 余烬+轻烟</button>
+        <button class="action-btn secondary" id="btn-evict">演练 1.5s 软淘汰</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">审阅对照要点</span>
+      </div>
+      <div class="spec-list">
+        · 切至 <b>22° 斜坡 + 16°低掠角</b>：观察左坑刚性平面一侧悬空穿模，中/右 8×8 细分圆盘严丝合缝贴坡。<br>
+        · 拖动 <b>太阳方位角</b>：观察中/右坑壁内侧定向自阴影与 3D 翻土脊/混凝土碎板同步转光。<br>
+        · 开关 <b>新血海覆坑叠层</b>：左坑（Pass 2）压在血海上；中/右坑（Pass 1）被湿润暗红血海自然覆盖。<br>
+        · 点 <b>演练 1.5s 软淘汰</b>：左坑 1 帧硬闪没，中/右坑 1.5s 软风化且 3D 碎块同步下沉。
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="bottom-left">
+  <div class="atlas-box" id="atlas-box">
+    <div class="atlas-head">
+      <strong>256×256×4 程序化图集 (1 MiB)</strong>
+      <span>R高 · GB法线 · A裂纹</span>
+    </div>
+    <canvas id="atlas-preview" width="320" height="80"></canvas>
+    <div class="atlas-captions">
+      <span>#0 泥草深碗A</span>
+      <span>#1 泥草深碗B</span>
+      <span>#2 跑道星芒A</span>
+      <span>#3 跑道星芒B</span>
+    </div>
+  </div>
+  <div class="help-bar">
+    <span><kbd>左键拖拽</kbd>旋转视角</span>
+    <span><kbd>右键拖拽</kbd>平移</span>
+    <span><kbd>滚轮</kbd>缩放</span>
+    <span><kbd>R</kbd>重播余烬</span>
+    <span><kbd>E</kbd>软淘汰演练</span>
+    <span><kbd>1~4</kbd>切布局</span>
+  </div>
+</div>
+
+<div id="fallback-msg">当前浏览器上下文未开启 WebGL2，无法渲染立体视差弹坑对比预览。请在支持 WebGL2 的 Chrome / Edge 桌面浏览器中打开。</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: false });
+  if (!gl) {
+    document.getElementById('fallback-msg').style.display = 'flex';
+    return;
+  }
+
+  // ==================== 轻量矩阵与向量工具 ====================
+  const M4 = {
+    create() { return new Float32Array(16); },
+    identity(out) {
+      out.fill(0); out[0] = out[5] = out[10] = out[15] = 1; return out;
+    },
+    perspective(out, fovy, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovy * 0.5);
+      const nf = 1.0 / (near - far);
+      out.fill(0);
+      out[0] = f / aspect;
+      out[5] = f;
+      out[10] = (far + near) * nf;
+      out[11] = -1;
+      out[14] = (2 * far * near) * nf;
+      return out;
+    },
+    lookAt(out, eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      len = Math.hypot(xx, xy, xz) || 1; xx /= len; xy /= len; xz /= len;
+      const yx = zy * xz - zz * xy;
+      const yy = zz * xx - zx * xz;
+      const yz = zx * xy - zy * xx;
+      out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+      out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+      out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+      out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      out[15] = 1;
+      return out;
+    },
+    mul(out, a, b) {
+      for (let i = 0; i < 4; i++) {
+        const b0 = b[i * 4], b1 = b[i * 4 + 1], b2 = b[i * 4 + 2], b3 = b[i * 4 + 3];
+        out[i * 4 + 0] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+        out[i * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+        out[i * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+        out[i * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+      }
+      return out;
+    },
+    project(vp, x, y, z, w, h) {
+      const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+      const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+      const cz = vp[2] * x + vp[6] * y + vp[10] * z + vp[14];
+      const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+      if (cw <= 0.05) return null;
+      const ndcX = cx / cw, ndcY = cy / cw, ndcZ = cz / cw;
+      if (ndcZ < -1 || ndcZ > 1) return null;
+      return { x: (ndcX * 0.5 + 0.5) * w, y: (0.5 - ndcY * 0.5) * h };
+    }
+  };
+
+  // ==================== 确定性噪声 & 程序化 256x256x4 图集烘焙 ====================
+  function hash2(ix, iy, seed) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function vNoise(x, y, seed) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy, seed);
+    const b = hash2(ix + 1, iy, seed);
+    const c = hash2(ix, iy + 1, seed);
+    const d = hash2(ix + 1, iy + 1, seed);
+    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  }
+  function fbm2(x, y, seed, oct = 4) {
+    let acc = 0, amp = 0.52, freq = 1.0;
+    for (let i = 0; i < oct; i++) {
+      acc += vNoise(x * freq, y * freq, seed + i * 31) * amp;
+      freq *= 2.04;
+      amp *= 0.48;
+    }
+    return acc;
+  }
+  function smoothstep(e0, e1, x) {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  /**
+   * 构造期同步程序化烘焙 256×256×4（1024×256 RGBA8 = 1 MiB）弹坑图集：
+   *  - Tile 0/1: 自然泥草深碗翻土坑（R=高度[0..1], G=NormalX, B=NormalZ, A=坑底裂纹/碎土粗糙度）
+   *  - Tile 2/3: 硬化跑道/沥青浅星芒混凝土龟裂坑（R=高度, G=NormalX, B=NormalZ, A=星芒裂纹掩码）
+   * 基准地面高度 groundH = 0.58。
+   */
+  const GROUND_H = 0.58;
+  function bakeCraterAtlas() {
+    const tile = 256;
+    const width = tile * 4;
+    const height = tile;
+    const rgba = new Uint8Array(width * height * 4);
+    const hBuf = new Float32Array(tile * tile);
+    const aBuf = new Float32Array(tile * tile);
+
+    for (let t = 0; t < 4; t++) {
+      const isConcrete = t >= 2;
+      const seed = 107 + t * 911;
+      // 为混凝土星芒预生成 7~9 条主放射裂纹角度
+      const rayCount = isConcrete ? (t === 2 ? 7 : 9) : 6;
+      const rayAngles = [];
+      for (let k = 0; k < rayCount; k++) {
+        const base = (k / rayCount) * Math.PI * 2;
+        const jitter = (hash2(k, t, 73) - 0.5) * (Math.PI * 2 / rayCount) * 0.55;
+        rayAngles.push(base + jitter);
+      }
+
+      for (let py = 0; py < tile; py++) {
+        const ny = (py + 0.5) / tile * 2 - 1;
+        for (let px = 0; px < tile; px++) {
+          const nx = (px + 0.5) / tile * 2 - 1;
+          const r = Math.hypot(nx, ny);
+          const ang = Math.atan2(ny, nx);
+          const idx = py * tile + px;
+
+          if (!isConcrete) {
+            // === 自然泥草深碗翻土坑 ===
+            const nLow = fbm2(nx * 2.8 + 4.1, ny * 2.8 - 2.3, seed, 4);
+            const nMid = fbm2(nx * 6.5 - 3.0, ny * 6.5 + 5.1, seed + 19, 3);
+            const nHi = fbm2(nx * 14.0 + 1.2, ny * 14.0 - 7.4, seed + 53, 2);
+            const angWave = fbm2(Math.cos(ang) * 2.2 + 5.0, Math.sin(ang) * 2.2 + 5.0, seed + 89, 3);
+
+            const warpR = r + (nLow - 0.5) * 0.19 + (angWave - 0.5) * 0.11 + (nMid - 0.5) * 0.05;
+            // 深碗凹陷：中心下沉至 ~0.07，带陡峭内壁与微阶梯土层
+            const pitT = 1.0 - smoothstep(0.10, 0.56, warpR);
+            const pitDepth = Math.pow(pitT, 0.78) * 0.50;
+            const terrace = Math.sin(pitT * 11.0 + nMid * 3.0) * 0.018 * pitT * (1.0 - pitT);
+
+            // 隆起翻土脊：在 0.50 ~ 0.84 处鼓起棱脊
+            const rimUp = smoothstep(0.38, 0.58, warpR) * (1.0 - smoothstep(0.60, 0.92, warpR));
+            const rimClods = (0.58 + 0.55 * nMid + 0.25 * angWave);
+            const rimH = rimUp * 0.34 * rimClods;
+
+            // 外缘溅射泥垄与微粗糙
+            const radialStreak = smoothstep(0.45, 0.90, fbm2(Math.cos(ang) * 3.8 + r * 1.4, Math.sin(ang) * 3.8 + r * 1.4, seed + 141, 2));
+            const outerFade = 1.0 - smoothstep(0.74, 0.97, warpR);
+            const grain = (nHi - 0.5) * 0.055 * (1.0 - smoothstep(0.78, 0.96, r));
+
+            let h = GROUND_H - pitDepth + terrace + rimH + radialStreak * 0.045 * outerFade * smoothstep(0.42, 0.72, warpR) + grain;
+            // 外边界平滑归回 GROUND_H 杜绝硬边
+            const edgeBlend = 1.0 - smoothstep(0.84, 0.985, r);
+            h = GROUND_H + (h - GROUND_H) * edgeBlend;
+
+            // A 通道：爆心高温龟裂（供 L3 余烬 + 坑底碎石纹理）
+            const crackLine = 1.0 - smoothstep(0.0, 0.11, Math.abs(nMid - 0.50));
+            const pitCrack = crackLine * smoothstep(0.55, 0.12, warpR);
+            const clodRough = Math.min(1, rimUp * 0.75 + nHi * 0.35);
+
+            hBuf[idx] = Math.max(0.02, Math.min(0.99, h));
+            aBuf[idx] = Math.max(0, Math.min(1, pitCrack * 0.85 + clodRough * 0.25));
+          } else {
+            // === 硬化跑道 / 沥青浅星芒混凝土龟裂坑 ===
+            const nLow = fbm2(nx * 3.4 + 2.2, ny * 3.4 + 6.1, seed, 3);
+            const nSlab = fbm2(nx * 8.2 - 1.5, ny * 8.2 + 3.4, seed + 41, 3);
+            const nFine = fbm2(nx * 18.0 + 3.7, ny * 18.0 - 4.2, seed + 97, 2);
+
+            // 计算到最近星芒主裂纹的扭曲角距
+            let minCrackDist = 1.0;
+            for (let k = 0; k < rayCount; k++) {
+              let da = ang - rayAngles[k];
+              while (da > Math.PI) da -= Math.PI * 2;
+              while (da < -Math.PI) da += Math.PI * 2;
+              const bend = (nLow - 0.5) * 0.28 + (nSlab - 0.5) * 0.14;
+              const dist = Math.abs(da + bend) * Math.max(0.18, r);
+              if (dist < minCrackDist) minCrackDist = dist;
+            }
+            const starCrack = (1.0 - smoothstep(0.008, 0.042, minCrackDist)) * smoothstep(0.08, 0.22, r) * (1.0 - smoothstep(0.68, 0.95, r));
+            // 环向二次断裂缝
+            const ringDist = Math.abs(r + (nLow - 0.5) * 0.12 - 0.54);
+            const ringCrack = (1.0 - smoothstep(0.008, 0.036, ringDist)) * (0.45 + 0.55 * nSlab);
+            const crackMask = Math.max(starCrack, ringCrack * 0.85);
+
+            // 多边形硬折边混凝土碎坑（比泥坑浅但阶跃极其锐利）
+            const polyFacet = Math.cos(ang * rayCount + nLow * 1.4) * 0.055;
+            const warpR = r + (nLow - 0.5) * 0.14 + polyFacet;
+            const coreSpall = 1.0 - smoothstep(0.28, 0.44, warpR);
+            const shelfSpall = 1.0 - smoothstep(0.44, 0.62, warpR);
+            const pitDepth = coreSpall * 0.28 + shelfSpall * 0.10;
+
+            // 翘起断裂混凝土唇沿（折面硬块，非圆润泥垄）
+            const slabLift = smoothstep(0.38, 0.48, warpR) * (1.0 - smoothstep(0.56, 0.76, warpR));
+            const slabHeight = slabLift * (0.14 + 0.13 * smoothstep(0.35, 0.72, nSlab));
+
+            let h = GROUND_H - pitDepth + slabHeight - crackMask * 0.15 + (nFine - 0.5) * 0.028 * (1.0 - smoothstep(0.75, 0.96, r));
+            const edgeBlend = 1.0 - smoothstep(0.86, 0.985, r);
+            h = GROUND_H + (h - GROUND_H) * edgeBlend;
+
+            hBuf[idx] = Math.max(0.05, Math.min(0.98, h));
+            aBuf[idx] = Math.max(0, Math.min(1, crackMask * 0.95 + coreSpall * 0.35));
+          }
+        }
+      }
+
+      // 由高度场差分计算切线空间法线并打包入 RGBA8
+      const normScale = isConcrete ? 9.5 : 8.2;
+      for (let py = 0; py < tile; py++) {
+        const y0 = Math.max(0, py - 1), y1 = Math.min(tile - 1, py + 1);
+        for (let px = 0; px < tile; px++) {
+          const x0 = Math.max(0, px - 1), x1 = Math.min(tile - 1, px + 1);
+          const hL = hBuf[py * tile + x0];
+          const hR = hBuf[py * tile + x1];
+          const hD = hBuf[y0 * tile + px];
+          const hU = hBuf[y1 * tile + px];
+          const dx = (hL - hR) * normScale;
+          const dz = (hD - hU) * normScale;
+          const invLen = 1.0 / Math.hypot(dx, 1.0, dz);
+          const nx = dx * invLen;
+          const nz = dz * invLen;
+
+          const dst = (py * width + t * tile + px) * 4;
+          rgba[dst + 0] = Math.round(hBuf[py * tile + px] * 255);
+          rgba[dst + 1] = Math.round((nx * 0.5 + 0.5) * 255);
+          rgba[dst + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          rgba[dst + 3] = Math.round(aBuf[py * tile + px] * 255);
+        }
+      }
+    }
+
+    // 同步渲染左下角图集预览小图
+    const prevCanvas = document.getElementById('atlas-preview');
+    const pctx = prevCanvas.getContext('2d');
+    const pw = prevCanvas.width, ph = prevCanvas.height;
+    const imgData = pctx.createImageData(pw, ph);
+    for (let y = 0; y < ph; y++) {
+      const sy = Math.min(height - 1, Math.floor((y / ph) * height));
+      for (let x = 0; x < pw; x++) {
+        const sx = Math.min(width - 1, Math.floor((x / pw) * width));
+        const si = (sy * width + sx) * 4;
+        const di = (y * pw + x) * 4;
+        const hVal = rgba[si] / 255;
+        const nx = (rgba[si + 1] / 255) * 2 - 1;
+        const nz = (rgba[si + 2] / 255) * 2 - 1;
+        const cr = rgba[si + 3] / 255;
+        const lit = Math.max(0.18, Math.min(1.25, 0.62 + (-nx * 0.55 + nz * 0.45) * 0.95));
+        const isC = sx >= tile * 2;
+        imgData.data[di + 0] = Math.min(255, Math.round((isC ? (118 + hVal * 105) : (82 + hVal * 135)) * lit + cr * (isC ? 20 : 48)));
+        imgData.data[di + 1] = Math.min(255, Math.round((isC ? (122 + hVal * 102) : (68 + hVal * 112)) * lit + cr * 12));
+        imgData.data[di + 2] = Math.min(255, Math.round((isC ? (126 + hVal * 98) : (54 + hVal * 82)) * lit));
+        imgData.data[di + 3] = 255;
+      }
+    }
+    pctx.putImageData(imgData, 0, 0);
+    // 分割线
+    pctx.strokeStyle = 'rgba(216,162,74,0.45)';
+    pctx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) {
+      const lx = Math.round(i * pw / 4) + 0.5;
+      pctx.beginPath(); pctx.moveTo(lx, 0); pctx.lineTo(lx, ph); pctx.stroke();
+    }
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    return tex;
+  }
+
+  // ==================== 地形高度与地表材质解析（CPU/GPU 严格同源） ====================
+  function evalTerrainHeightJS(wx, wz, mode) {
+    if (mode === 1) {
+      // 22° 斜坡 + 轻微起伏
+      return -wz * 0.404 + Math.sin(wx * 0.24) * 0.12 + Math.cos(wz * 0.35) * 0.08;
+    }
+    if (mode === 2) {
+      // 跑道-泥草接缝：跑道微抬 0.11m，带 2m 路肩过渡
+      const roadEdge = smoothstep(-0.9, 0.9, wx - 1.2);
+      return roadEdge * 0.11 + (1.0 - roadEdge) * (Math.sin(wx * 0.5) * Math.cos(wz * 0.5) * 0.07);
+    }
+    if (mode === 3) {
+      // 建筑旁 + 水域河道（左侧 x < -5.8 下凹成水渠）
+      const channel = smoothstep(-4.8, -7.8, wx);
+      return -channel * 0.72 + Math.sin(wx * 0.32 + wz * 0.25) * 0.05 * (1.0 - channel);
+    }
+    // 标准平地（微起伏沙盘感）
+    return Math.sin(wx * 0.28) * Math.cos(wz * 0.32) * 0.06;
+  }
+
+  // ==================== 着色器编译工具 ====================
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      console.error('Shader compile error:', log, src);
+      throw new Error(log);
+    }
+    return sh;
+  }
+  function createProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  // 共享 GLSL 片段：A1 冷硬微缩沙盘 ACES + 冷暖调色 + 战争迷雾 + 地形高度函数
+  const GLSL_COMMON = /* glsl */`
+    float evalTerrainH(vec2 p, int mode) {
+      if (mode == 1) {
+        return -p.y * 0.404 + sin(p.x * 0.24) * 0.12 + cos(p.y * 0.35) * 0.08;
+      }
+      if (mode == 2) {
+        float roadEdge = smoothstep(-0.9, 0.9, p.x - 1.2);
+        return roadEdge * 0.11 + (1.0 - roadEdge) * (sin(p.x * 0.5) * cos(p.y * 0.5) * 0.07);
+      }
+      if (mode == 3) {
+        float ch = smoothstep(-4.8, -7.8, p.x);
+        return -ch * 0.72 + sin(p.x * 0.32 + p.y * 0.25) * 0.05 * (1.0 - ch);
+      }
+      return sin(p.x * 0.28) * cos(p.y * 0.32) * 0.06;
+    }
+
+    vec3 evalTerrainN(vec2 p, int mode) {
+      float e = 0.08;
+      float hL = evalTerrainH(p - vec2(e, 0.0), mode);
+      float hR = evalTerrainH(p + vec2(e, 0.0), mode);
+      float hD = evalTerrainH(p - vec2(0.0, e), mode);
+      float hU = evalTerrainH(p + vec2(0.0, e), mode);
+      return normalize(vec3(hL - hR, 2.0 * e, hD - hU));
+    }
+
+    // 返回 [0..1]：0=自然泥草，1=硬化混凝土跑道
+    float evalConcreteMask(vec2 p, int mode) {
+      if (mode == 2) {
+        // 跑道-泥草 2m 路肩接缝：中心 x=1.2 左右过渡
+        return smoothstep(0.2, 2.2, p.x);
+      }
+      if (mode == 3) {
+        // 右侧硬化机坪区
+        return smoothstep(2.4, 3.3, p.x);
+      }
+      // 三坑并列：右侧 x > 3.6 为混凝土跑道，左侧与中间为自然泥草
+      return smoothstep(3.2, 4.0, p.x);
+    }
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(234.34, 435.345));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+    float vNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm4(vec2 p) {
+      float acc = 0.0;
+      float amp = 0.52;
+      for (int i = 0; i < 4; i++) {
+        acc += vNoise(p) * amp;
+        p = mat2(1.62, -1.21, 1.21, 1.62) * p + vec2(4.7, 9.2);
+        amp *= 0.48;
+      }
+      return acc;
+    }
+
+    // A1 冷硬微缩沙盘 ACES + 冷暗影/暖高光色偏
+    vec3 applyDioramaTone(vec3 linCol, int fogState) {
+      vec3 c = linCol * 1.05;
+      // ACES Filmic
+      c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
+      // 微弱冷暗暖亮分离（对应 a1-tactical-diorama-v2）
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(c + vec3(-0.012, 0.002, 0.022), c * vec3(1.03, 1.00, 0.95), smoothstep(0.18, 0.78, lum));
+      // 饱和度微收敛 0.93
+      float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l2), c, 0.93);
+      if (fogState == 1) {
+        // 已探索战争迷雾：保留历史地标，压暗并偏冷灰蓝
+        float fl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = mix(vec3(fl) * vec3(0.36, 0.42, 0.50), c * 0.42, 0.34);
+      } else if (fogState == 2) {
+        c = mix(vec3(0.045, 0.060, 0.082), c * 0.12, 0.16);
+      }
+      return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+    }
+  `;
+
+  // ==================== 1. 地形与沙盘底座着色器 ====================
+  const progTerrain = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec2 aXZ;
+    uniform mat4 uVP;
+    uniform int uTerrainMode;
+    out vec3 vWPos;
+    out vec3 vNormal;
+    ${GLSL_COMMON}
+    void main() {
+      float y = evalTerrainH(aXZ, uTerrainMode);
+      vWPos = vec3(aXZ.x, y, aXZ.y);
+      vNormal = evalTerrainN(aXZ, uTerrainMode);
+      gl_Position = uVP * vec4(vWPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec3 vWPos;
+    in vec3 vNormal;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform int uTerrainMode;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+    void main() {
+      vec2 p = vWPos.xz;
+      float conc = evalConcreteMask(p, uTerrainMode);
+      float n1 = fbm4(p * 0.42);
+      float n2 = fbm4(p * 2.10 + vec2(3.1, -1.7));
+      float n3 = vNoise(p * 7.5);
+
+      // 自然草泥基底（A1 冷硬秋草橄榄灰调）
+      vec3 grassDark = vec3(0.115, 0.145, 0.092);
+      vec3 grassMid  = vec3(0.185, 0.212, 0.132);
+      vec3 soilPatch = vec3(0.165, 0.142, 0.104);
+      vec3 natCol = mix(grassDark, grassMid, smoothstep(0.28, 0.72, n1));
+      natCol = mix(natCol, soilPatch, smoothstep(0.55, 0.85, n2) * 0.45);
+      natCol *= (0.88 + 0.24 * n3);
+
+      // 硬化机场混凝土跑道（分块伸缩缝 + 轮胎磨痕 + 标线）
+      vec3 slabA = vec3(0.265, 0.278, 0.286);
+      vec3 slabB = vec3(0.228, 0.240, 0.248);
+      vec2 tileId = floor(p * 0.36);
+      float tileRnd = hash21(tileId);
+      vec3 concCol = mix(slabB, slabA, tileRnd * 0.75 + n2 * 0.25);
+      vec2 tileF = fract(p * 0.36);
+      float seam = 1.0 - smoothstep(0.0, 0.022, min(min(tileF.x, 1.0 - tileF.x), min(tileF.y, 1.0 - tileF.y)));
+      concCol = mix(concCol, vec3(0.095, 0.102, 0.108), seam * 0.78);
+      // 跑道中心淡黄/灰白标线
+      float stripeX = (uTerrainMode == 2) ? 4.8 : 7.8;
+      float dashed = step(0.32, fract(p.y * 0.22));
+      float mark = (1.0 - smoothstep(0.10, 0.16, abs(p.x - stripeX))) * dashed;
+      concCol = mix(concCol, vec3(0.58, 0.56, 0.49), mark * 0.72);
+      // 路肩边缘压暗碎石带
+      float shoulder = smoothstep(0.05, 0.45, conc) * (1.0 - smoothstep(0.55, 0.95, conc));
+      vec3 baseAlbedo = mix(natCol, concCol, conc);
+      baseAlbedo = mix(baseAlbedo, vec3(0.145, 0.140, 0.128), shoulder * 0.55);
+
+      // 模式 3：水渠湿岸泥沙与水底着色
+      if (uTerrainMode == 3) {
+        float wetShore = smoothstep(-4.3, -5.8, p.x);
+        baseAlbedo = mix(baseAlbedo, vec3(0.085, 0.102, 0.112), wetShore * 0.78);
+      }
+
+      // 沙盘细微 2m 战术标尺网格（不抢眼，便于感受 2m 路肩/半径比例）
+      vec2 gF = abs(fract(p * 0.5 - 0.5) - 0.5) / max(fwidth(p * 0.5), vec2(0.002));
+      float gridLine = 1.0 - min(min(gF.x, gF.y), 1.0);
+      baseAlbedo = mix(baseAlbedo, baseAlbedo * 1.18 + vec3(0.02, 0.025, 0.03), gridLine * 0.16);
+
+      // A1 光照：暖金主太阳 + 清冷蓝灰半球
+      vec3 N = normalize(vNormal);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      vec3 hemi = mix(vec3(0.11, 0.13, 0.13), vec3(0.25, 0.34, 0.46), N.y * 0.5 + 0.5);
+      vec3 sunCol = vec3(1.0, 0.875, 0.682) * 2.15;
+      vec3 lit = baseAlbedo * (hemi * 0.92 + sunCol * ndl);
+
+      // 沙盘外缘柔和渐隐至暗台面
+      float radialDist = length(p * vec2(0.068, 0.095));
+      float vig = 1.0 - smoothstep(0.82, 1.35, radialDist);
+      lit = mix(vec3(0.035, 0.045, 0.058), lit, vig);
+
+      outColor = vec4(applyDioramaTone(lit, uFogState), 1.0);
+    }`
+  );
+
+  // ==================== 2. 新版 L1 立体视差弹坑着色器（8×8 贴地圆盘 + 256²×4 图集 + 6步POM + 定向自阴影） ====================
+  const progNewCrater = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec2 aLocal; // [-1..1] 细分圆盘网格
+    uniform mat4 uVP;
+    uniform vec2 uCenter;
+    uniform float uRadius;
+    uniform float uRot;
+    uniform int uTerrainMode;
+    out vec2 vLocal;
+    out vec3 vWPos;
+    out vec3 vNormal;
+    out vec3 vTanX;
+    out vec3 vTanZ;
+    ${GLSL_COMMON}
+    void main() {
+      vLocal = aLocal;
+      float c = cos(uRot), s = sin(uRot);
+      vec2 rotP = vec2(aLocal.x * c - aLocal.y * s, aLocal.x * s + aLocal.y * c);
+      vec2 wXZ = uCenter + rotP * uRadius;
+      float wy = evalTerrainH(wXZ, uTerrainMode) + 0.022;
+      vec3 N = evalTerrainN(wXZ, uTerrainMode);
+      // 构造与弹坑旋转对齐且正交于地表法线的切空间
+      vec3 rawT = vec3(c, 0.0, s);
+      vec3 T = normalize(rawT - N * dot(rawT, N));
+      vec3 B = normalize(cross(N, T));
+      vWPos = vec3(wXZ.x, wy, wXZ.y);
+      vNormal = N;
+      vTanX = T;
+      vTanZ = B;
+      gl_Position = uVP * vec4(vWPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec2 vLocal;
+    in vec3 vWPos;
+    in vec3 vNormal;
+    in vec3 vTanX;
+    in vec3 vTanZ;
+    uniform sampler2D uAtlas;
+    uniform vec2 uCenter;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform float uPomScale;
+    uniform float uAgeSec;
+    uniform float uEvictFade; // 1=完好, 0=淘汰结束
+    uniform int uMatMode;     // 0=纯泥草, 1=纯混凝土, 2=按路肩2m自动混合
+    uniform float uVariant;   // 0 或 1
+    uniform int uTerrainMode;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+
+    const float GROUND_H = 0.58;
+
+    vec4 sampleTile(vec2 uv, float tileIdx) {
+      vec2 cuv = clamp(uv, vec2(0.004), vec2(0.996));
+      float u = (tileIdx + cuv.x) * 0.25;
+      return texture(uAtlas, vec2(u, cuv.y));
+    }
+
+    vec4 sampleBlendedAtlas(vec2 uv, float concBlend) {
+      if (concBlend < 0.01) return sampleTile(uv, uVariant);
+      if (concBlend > 0.99) return sampleTile(uv, 2.0 + uVariant);
+      vec4 m = sampleTile(uv, uVariant);
+      vec4 c = sampleTile(uv, 2.0 + uVariant);
+      return mix(m, c, concBlend);
+    }
+
+    void main() {
+      if (uFogState == 2) discard; // 未探索战争迷雾彻底隐藏
+      float r0 = length(vLocal);
+      if (r0 > 0.995) discard;
+
+      // 判定地表材质混合比（支持 2m roadClearance 接缝混合）
+      float concBlend = 0.0;
+      if (uMatMode == 1) concBlend = 1.0;
+      else if (uMatMode == 2) concBlend = evalConcreteMask(vWPos.xz, uTerrainMode);
+
+      // 建筑底板禁区保护（模式 3，建筑位于 x in [2.1, 6.2], z in [-5.8, -2.1]）
+      if (uTerrainMode == 3) {
+        if (vWPos.x > 2.05 && vWPos.x < 6.25 && vWPos.z > -5.85 && vWPos.z < -2.05) discard;
+      }
+
+      vec2 baseUv = vLocal * 0.5 + 0.5;
+      vec3 N = normalize(vNormal);
+      vec3 T = normalize(vTanX);
+      vec3 B = normalize(vTanZ);
+
+      // 切线空间视线向量 V_ts
+      vec3 V = normalize(uCamPos - vWPos);
+      vec3 Vts = vec3(dot(V, T), dot(V, B), max(dot(V, N), 0.24));
+
+      // 外缘软收束 POM 深度，防止边界裁切穿帮；软淘汰时深度同步摊平
+      float edgeFade = 1.0 - smoothstep(0.78, 0.97, r0);
+      float matDepthMul = mix(1.0, 0.62, concBlend);
+      float hScale = uPomScale * matDepthMul * edgeFade * (0.25 + 0.75 * uEvictFade);
+
+      // === 6 步射线视差步进（支持隆起唇沿 + 凹陷深碗双向视差）+ 线性精插 ===
+      vec2 hitUv = baseUv;
+      vec4 hitTex = sampleBlendedAtlas(baseUv, concBlend);
+      if (hScale > 0.002) {
+        float rimTop = 0.42 * hScale;
+        float pitBot = -0.58 * hScale;
+        vec2 viewSlope = Vts.xy / Vts.z;
+        const int STEPS = 6;
+        float stepH = (rimTop - pitBot) / float(STEPS);
+        float curH = rimTop;
+        vec2 curUv = baseUv + viewSlope * curH;
+        float prevH = curH;
+        vec2 prevUv = curUv;
+        float prevSampleH = (sampleBlendedAtlas(curUv, concBlend).r - GROUND_H) * hScale;
+
+        for (int i = 0; i < STEPS; i++) {
+          curH -= stepH;
+          curUv = baseUv + viewSlope * curH;
+          vec4 s = sampleBlendedAtlas(curUv, concBlend);
+          float sampleH = (s.r - GROUND_H) * hScale;
+          if (curH <= sampleH) {
+            float d0 = prevH - prevSampleH;
+            float d1 = sampleH - curH;
+            float w = clamp(d0 / max(d0 + d1, 1e-4), 0.0, 1.0);
+            hitUv = mix(prevUv, curUv, w);
+            hitTex = sampleBlendedAtlas(hitUv, concBlend);
+            break;
+          }
+          prevH = curH;
+          prevUv = curUv;
+          prevSampleH = sampleH;
+          hitUv = curUv;
+          hitTex = s;
+        }
+      }
+
+      vec2 hitP = hitUv * 2.0 - 1.0;
+      float hitR = length(hitP);
+      if (hitR > 0.985) discard;
+
+      float hVal = hitTex.r;
+      float crackMask = hitTex.a;
+      // 还原切线空间法线并转到世界空间
+      float nx = (hitTex.g * 2.0 - 1.0) * (0.35 + 0.65 * uEvictFade);
+      float nz = (hitTex.b * 2.0 - 1.0) * (0.35 + 0.65 * uEvictFade);
+      float ny = sqrt(max(0.06, 1.0 - clamp(nx * nx + nz * nz, 0.0, 0.94)));
+      vec3 surfN = normalize(T * nx + B * nz + N * ny);
+
+      // === 沿真实主太阳方向 5 步坑壁定向自阴影 ===
+      vec3 Lts = vec3(dot(uSunDir, T), dot(uSunDir, B), max(dot(uSunDir, N), 0.25));
+      float selfShadow = 1.0;
+      if (hScale > 0.002) {
+        vec2 sunStepUv = (Lts.xy / Lts.z) * (hScale * 0.28);
+        float baseH = hVal;
+        float occ = 0.0;
+        for (int s = 1; s <= 5; s++) {
+          float fs = float(s);
+          vec2 suv = hitUv + sunStepUv * fs;
+          float sh = sampleBlendedAtlas(suv, concBlend).r;
+          float rayH = baseH + fs * 0.052;
+          occ = max(occ, (sh - rayH) * (6.8 - fs * 0.55));
+        }
+        selfShadow = 1.0 - clamp(occ, 0.0, 0.88);
+      }
+
+      // 坑碗环境光遮蔽（坑底深暗、翻土脊受天光）
+      float cavityAO = mix(0.20, 1.12, smoothstep(0.06, 0.72, hVal));
+      float ndl = max(dot(surfN, uSunDir), 0.0);
+      vec3 hemi = mix(vec3(0.075, 0.095, 0.125), vec3(0.22, 0.31, 0.44), surfN.y * 0.5 + 0.5) * cavityAO;
+      vec3 sunCol = vec3(1.0, 0.875, 0.682) * 2.55 * selfShadow;
+
+      // === 分材质反照率与粗糙微结构 ===
+      float pitMask = 1.0 - smoothstep(0.14, 0.56, hVal);
+      float rimMask = smoothstep(0.58, 0.84, hVal);
+      float microGrain = vNoise(hitP * 28.0 + uCenter * 1.7);
+
+      // 1) 自然泥草深碗：湿暗黑焦坑底 + 深褐潮泥壁 + 翻出湿棕表土唇缘（与 L2 翻土脊同色系无缝融合）
+      vec3 mudPit  = vec3(0.018, 0.015, 0.013);
+      vec3 mudWall = vec3(0.076, 0.056, 0.038);
+      vec3 mudRim  = vec3(0.126, 0.095, 0.064);
+      vec3 mudAlb  = mix(mudWall, mudRim, rimMask);
+      mudAlb = mix(mudAlb, mudPit, pitMask * 0.88);
+      mudAlb *= (0.82 + 0.34 * microGrain);
+
+      // 2) 硬化跑道星芒混凝土：浅灰碎砼碴 + 暴露骨料浅白断口 + 深灰沥青/钢筋底槽（绝不翻棕泥！）
+      vec3 concCore  = vec3(0.048, 0.052, 0.058);
+      vec3 concSlab  = vec3(0.235, 0.246, 0.256);
+      vec3 concDust  = vec3(0.365, 0.374, 0.382);
+      vec3 concCrack = vec3(0.020, 0.023, 0.028);
+      vec3 concAlb = mix(concSlab, concDust, rimMask * 0.90 + smoothstep(0.42, 0.62, hVal) * 0.26);
+      concAlb = mix(concAlb, concCore, pitMask * 0.88);
+      concAlb = mix(concAlb, concCrack, smoothstep(0.32, 0.78, crackMask) * 0.92);
+      concAlb *= (0.88 + 0.24 * microGrain);
+
+      vec3 albedo = mix(mudAlb, concAlb, concBlend);
+      vec3 lit = albedo * (hemi * 0.90 + sunCol * ndl);
+
+      // 湿泥/混凝土断口微弱太阳掠射高光（增强 540p 下立体折面可读性）
+      vec3 Hvec = normalize(uSunDir + V);
+      float specPow = mix(24.0, 42.0, concBlend);
+      float spec = pow(max(dot(surfN, Hvec), 0.0), specPow) * selfShadow * mix(0.12, 0.18, concBlend);
+      lit += vec3(1.0, 0.90, 0.76) * spec * (0.4 + 0.6 * rimMask);
+
+      // === L3 0~6s 坑底暗红余烬裂纹（仅实时视野可见，绝不过曝） ===
+      if (uFogState == 0) {
+        float emberDecay = exp(-max(0.0, uAgeSec) * 0.52) * (1.0 - smoothstep(4.8, 6.2, uAgeSec));
+        float emberMask = smoothstep(0.42, 0.86, crackMask) * (1.0 - smoothstep(0.15, 0.55, hitR)) * emberDecay;
+        float pulse = 0.85 + 0.15 * sin(uAgeSec * 6.5 + hitP.x * 9.0);
+        lit += vec3(1.45, 0.28, 0.04) * emberMask * pulse * uEvictFade;
+      }
+
+      // 清晰聚焦 0~1.0R 坑体轮廓（不再画大圈脏黑晕）
+      float structureMask = max(
+        smoothstep(0.015, 0.095, abs(hVal - GROUND_H)),
+        smoothstep(0.28, 0.72, crackMask) * 0.92
+      );
+      float radialAlpha = (1.0 - smoothstep(0.76, 0.97, hitR));
+      float alpha = clamp((structureMask * 1.15 + pitMask * 0.95) * radialAlpha, 0.0, 0.98) * uEvictFade;
+      if (alpha < 0.025) discard;
+
+      outColor = vec4(applyDioramaTone(lit, uFogState), alpha);
+    }`
+  );
+
+  // ==================== 3. L0 广域外圈焦痕 + 新血海覆坑叠层着色器（位于新坑之后、旧坑之前） ====================
+  const progBloodScorch = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec2 aXZ;
+    uniform mat4 uVP;
+    uniform int uTerrainMode;
+    out vec3 vWPos;
+    out vec3 vNormal;
+    ${GLSL_COMMON}
+    void main() {
+      float y = evalTerrainH(aXZ, uTerrainMode) + 0.030;
+      vWPos = vec3(aXZ.x, y, aXZ.y);
+      vNormal = evalTerrainN(aXZ, uTerrainMode);
+      gl_Position = uVP * vec4(vWPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec3 vWPos;
+    in vec3 vNormal;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform vec2 uCraterPos[3];
+    uniform float uCraterRad[3];
+    uniform float uCraterFade[3];
+    uniform int uShowL0;
+    uniform int uShowBlood;
+    uniform int uTerrainMode;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+    void main() {
+      if (uFogState == 2) discard;
+      vec2 p = vWPos.xz;
+      if (uTerrainMode == 3) {
+        // 水渠与建筑底板不叠加血海焦痕
+        if (p.x < -4.9) discard;
+        if (p.x > 2.05 && p.x < 6.25 && p.y > -5.85 && p.y < -2.05) discard;
+      }
+
+      // L0 广域外圈冲击焦痕（仅在中/右两个新坑外围 0.85R ~ 1.75R 轻薄蔓延，模拟血海画布 G 通道）
+      float scorch = 0.0;
+      float isConcreteHere = evalConcreteMask(p, uTerrainMode);
+      if (uShowL0 == 1) {
+        for (int i = 1; i < 3; i++) {
+          vec2 d = (p - uCraterPos[i]) / max(uCraterRad[i], 0.1);
+          float r = length(d);
+          if (r < 2.05) {
+            float ang = atan(d.y, d.x);
+            float rayN = fbm4(vec2(cos(ang) * 3.2 + float(i) * 4.1, sin(ang) * 3.2 + r * 1.4));
+            float outer = (1.0 - smoothstep(0.90, 1.72 + (rayN - 0.5) * 0.45, r)) * smoothstep(0.55, 1.05, r);
+            scorch = max(scorch, outer * (0.42 + 0.35 * rayN) * uCraterFade[i]);
+          }
+        }
+      }
+
+      // 新血海覆坑叠层：沿着三坑偏侧刷出写实冷硬暗红血泊（不遮全坑，一眼对比压血与覆坑！）
+      float blood = 0.0;
+      if (uShowBlood == 1) {
+        for (int i = 0; i < 3; i++) {
+          vec2 bp = p - (uCraterPos[i] + vec2(0.85, 0.65));
+          float nB = fbm4(bp * 1.05 + vec2(float(i) * 5.7, 2.3));
+          float nS = fbm4(bp * 2.65 - vec2(1.9, float(i) * 3.1));
+          float dist = length(bp * vec2(0.92, 1.15)) + (nB - 0.5) * 1.35 + (nS - 0.5) * 0.55;
+          float pool = 1.0 - smoothstep(1.15, 1.92, dist);
+          float splat = smoothstep(0.68, 0.86, nS) * (1.0 - smoothstep(1.5, 2.8, length(bp)));
+          blood = max(blood, clamp(pool * 0.92 + splat * 0.72, 0.0, 0.94));
+        }
+      }
+
+      float alpha = clamp(max(scorch * 0.62, blood * 0.86), 0.0, 0.90);
+      if (alpha < 0.02) discard;
+
+      vec3 N = normalize(vNormal);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      vec3 V = normalize(uCamPos - vWPos);
+      vec3 H = normalize(uSunDir + V);
+      float wetSpec = pow(max(dot(N, H), 0.0), 64.0) * blood * 0.22;
+
+      // 混凝土上的外圈焦痕偏灰黑，泥地偏炭褐
+      vec3 scorchCol = mix(vec3(0.028, 0.023, 0.019), vec3(0.052, 0.055, 0.060), isConcreteHere) * (0.55 + 0.55 * ndl);
+      // 方案 A 写实冷硬暗红凝血色调（深暗动脉红，杜绝发粉！）
+      vec3 bloodDark = vec3(0.048, 0.004, 0.004);
+      vec3 bloodFresh = vec3(0.145, 0.011, 0.009);
+      vec3 bloodCol = mix(bloodDark, bloodFresh, smoothstep(0.18, 0.82, blood)) * (0.45 + 0.78 * ndl) + vec3(0.65, 0.25, 0.22) * wetSpec;
+
+      float bWeight = smoothstep(0.05, 0.35, blood);
+      vec3 finalLin = mix(scorchCol, bloodCol, bWeight);
+      outColor = vec4(applyDioramaTone(finalLin, uFogState), alpha);
+    }`
+  );
+
+  // ==================== 4. L2 独立低模 3D 翻土脊 / 翘起混凝土碎板 + 建筑底座着色器（不透明 depthWrite） ====================
+  const progSolid3D = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec3 aCol;
+    layout(location=3) in float aAo;
+    uniform mat4 uVP;
+    out vec3 vWPos;
+    out vec3 vNorm;
+    out vec3 vCol;
+    out float vAo;
+    void main() {
+      vWPos = aPos;
+      vNorm = aNorm;
+      vCol = aCol;
+      vAo = aAo;
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec3 vWPos;
+    in vec3 vNorm;
+    in vec3 vCol;
+    in float vAo;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+    void main() {
+      if (uFogState == 2) discard;
+      vec3 N = normalize(vNorm);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      // 硬朗微缩沙盘折面光照：明显冷暗面 + 暖阳面
+      vec3 hemi = mix(vec3(0.08, 0.10, 0.13), vec3(0.25, 0.35, 0.48), N.y * 0.5 + 0.5);
+      vec3 sunCol = vec3(1.0, 0.875, 0.682) * 2.20;
+      vec3 lit = vCol * (hemi * 0.90 + sunCol * ndl) * vAo;
+      // 棱边微弱高光勾边（微缩模型质感）
+      vec3 V = normalize(uCamPos - vWPos);
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.09;
+      lit += vec3(0.55, 0.66, 0.78) * rim * vAo;
+      outColor = vec4(applyDioramaTone(lit, uFogState), 1.0);
+    }`
+  );
+
+  // ==================== 5. 旧版 1×1 刚性平面 40×FBM 弹坑着色器（100% 还原现役痛点） ====================
+  const progLegacyCrater = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec2 aLocal;
+    uniform mat4 uVP;
+    uniform vec2 uCenter;
+    uniform float uCenterY;
+    uniform float uRadius;
+    out vec2 vUv;
+    void main() {
+      vUv = aLocal * 0.5 + 0.5;
+      // 现役痛点：1×1 刚性平面仅按中心高度抬高 +0.16m，斜坡上必然一侧悬空、一侧切入地表穿模
+      vec3 wp = vec3(uCenter.x + aLocal.x * uRadius, uCenterY + 0.16, uCenter.y + aLocal.y * uRadius);
+      gl_Position = uVP * vec4(wp, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec2 vUv;
+    uniform vec3 uSunDir;
+    uniform float uAgeSec;
+    uniform float uVisible;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+
+    float craterProfileLegacy(vec2 p, float seed) {
+      float r = length(p);
+      float n1 = fbm4(p * 3.1 + vec2(seed * 7.3, seed * 3.9));
+      float n2 = fbm4(p * 6.8 - vec2(seed * 4.1, seed * 11.2));
+      float warpR = r + (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.09;
+      float pit = -smoothstep(0.58, 0.08, warpR) * 0.65;
+      float rim = smoothstep(0.30, 0.56, warpR) * (1.0 - smoothstep(0.58, 0.90, warpR)) * 0.48;
+      return pit + rim + (n2 - 0.5) * 0.14 * (1.0 - smoothstep(0.65, 1.0, warpR));
+    }
+
+    void main() {
+      if (uVisible < 0.5) discard;
+      vec2 p = vUv * 2.0 - 1.0;
+      float r = length(p);
+      if (r > 1.0) discard;
+      float vSeed = 3.17;
+
+      float nEdge = fbm4(p * 3.6 + vec2(vSeed * 9.1, vSeed * 5.7));
+      float nRay = fbm4(vec2(atan(p.y, p.x) * 2.8 + vSeed * 5.3, r * 3.2));
+      float edgeR = r + (nEdge - 0.5) * 0.28 + (nRay - 0.5) * 0.16;
+      if (edgeR > 0.98) discard;
+
+      float eps = 0.035;
+      float hC = craterProfileLegacy(p, vSeed);
+      float hX = craterProfileLegacy(p + vec2(eps, 0.0), vSeed);
+      float hZ = craterProfileLegacy(p + vec2(0.0, eps), vSeed);
+      float dhdx = (hX - hC) / eps;
+      float dhdz = (hZ - hC) / eps;
+      vec3 rimN = normalize(vec3(-dhdx * 0.55, 1.0, -dhdz * 0.55));
+      float sunLit = clamp(dot(rimN, uSunDir) * 0.55 + 0.45, 0.22, 1.15);
+
+      float starRays = smoothstep(0.42, 0.88, fbm4(vec2(atan(p.y, p.x) * 4.5 + vSeed * 7.1, r * 1.8)));
+      float pitMask = 1.0 - smoothstep(0.12, 0.54, edgeR);
+      float scorchMask = 1.0 - smoothstep(0.38, 0.98, edgeR - starRays * 0.14);
+      float rimMask = smoothstep(0.32, 0.56, edgeR) * (1.0 - smoothstep(0.62, 0.96, edgeR));
+      float ejectaSpeck = smoothstep(0.52, 0.80, nEdge * 0.65 + nRay * 0.45 + starRays * 0.25) * (1.0 - smoothstep(0.52, 0.98, edgeR));
+
+      vec3 freshSoil = vec3(0.088, 0.072, 0.056) * sunLit;
+      vec3 charredPit = vec3(0.010, 0.009, 0.009);
+      vec3 sootRing = vec3(0.022, 0.019, 0.016) * (0.68 + 0.32 * sunLit);
+
+      vec3 col = mix(freshSoil, sootRing, clamp(scorchMask * 0.80, 0.0, 1.0));
+      col = mix(col, charredPit, clamp(pitMask * 0.90, 0.0, 1.0));
+      col += freshSoil * (rimMask * 0.58 + ejectaSpeck * 0.46);
+
+      float emberDecay = exp(-max(0.0, uAgeSec) * 0.62);
+      float emberMask = pitMask * smoothstep(0.58, 0.86, nEdge) * emberDecay;
+      col += vec3(0.82, 0.14, 0.02) * emberMask;
+
+      float rawAlpha = clamp(scorchMask * 0.90 + rimMask * 0.54 + ejectaSpeck * 0.40, 0.0, 0.94);
+      float alpha = rawAlpha * (1.0 - smoothstep(0.80, 0.98, edgeR));
+      if (alpha < 0.025) discard;
+      // 现役痛点：未接入迷雾，在已探索/未探索区依然穿透发亮
+      outColor = vec4(applyDioramaTone(col, uFogState == 2 ? 0 : uFogState), alpha);
+    }`
+  );
+
+  // ==================== 6. 水面（模式 3 禁区展示）与 L3 轻量余烟着色器 ====================
+  const progWater = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec2 aXZ;
+    uniform mat4 uVP;
+    out vec3 vWPos;
+    void main() {
+      vWPos = vec3(aXZ.x, -0.24, aXZ.y);
+      gl_Position = uVP * vec4(vWPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec3 vWPos;
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+    void main() {
+      vec2 p = vWPos.xz;
+      float d = length(p - vec2(-7.0, 0.0));
+      float ripple = sin(d * 6.5 - uTime * 3.6) * exp(-d * 0.42) * 0.5 + 0.5;
+      float ring = smoothstep(0.55, 0.92, ripple) * (1.0 - smoothstep(1.4, 3.6, d));
+      vec3 V = normalize(uCamPos - vWPos);
+      float fres = pow(1.0 - max(V.y, 0.0), 3.0);
+      vec3 waterCol = mix(vec3(0.042, 0.105, 0.142), vec3(0.14, 0.26, 0.34), fres);
+      waterCol += vec3(0.45, 0.56, 0.62) * ring * 0.55;
+      outColor = vec4(applyDioramaTone(waterCol, uFogState), 0.84);
+    }`
+  );
+
+  const progSmoke = createProgram(
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    layout(location=0) in vec3 aCenter;
+    layout(location=1) in vec2 aQuad;
+    layout(location=2) in vec2 aMeta; // x=size, y=alpha
+    uniform mat4 uVP;
+    uniform vec3 uCamRight;
+    uniform vec3 uCamUp;
+    out vec2 vUv;
+    out float vAlpha;
+    void main() {
+      vUv = aQuad * 0.5 + 0.5;
+      vAlpha = aMeta.y;
+      vec3 wp = aCenter + (uCamRight * aQuad.x + uCamUp * aQuad.y) * aMeta.x;
+      gl_Position = uVP * vec4(wp, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    precision highp int;
+    in vec2 vUv;
+    in float vAlpha;
+    uniform int uFogState;
+    out vec4 outColor;
+    ${GLSL_COMMON}
+    void main() {
+      if (uFogState != 0 || vAlpha < 0.01) discard;
+      vec2 p = vUv * 2.0 - 1.0;
+      float r = length(p);
+      if (r > 1.0) discard;
+      float n = fbm4(p * 2.6 + vec2(1.7, 3.1));
+      float a = smoothstep(1.0, 0.18, r + (n - 0.5) * 0.38) * vAlpha;
+      if (a < 0.015) discard;
+      vec3 col = mix(vec3(0.13, 0.14, 0.15), vec3(0.24, 0.23, 0.22), n);
+      outColor = vec4(applyDioramaTone(col, 0), a);
+    }`
+  );
+
+  // ==================== 几何体构建 ====================
+  function createGridGeometry(halfW, halfD, segX, segZ) {
+    const verts = [];
+    const indices = [];
+    for (let z = 0; z <= segZ; z++) {
+      const fz = (z / segZ) * 2 - 1;
+      for (let x = 0; x <= segX; x++) {
+        const fx = (x / segX) * 2 - 1;
+        verts.push(fx * halfW, fz * halfD);
+      }
+    }
+    const stride = segX + 1;
+    for (let z = 0; z < segZ; z++) {
+      for (let x = 0; x < segX; x++) {
+        const a = z * stride + x;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(indices), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    return { vao, count: indices.length };
+  }
+
+  const terrainMesh = createGridGeometry(15.5, 11.5, 96, 72);
+  const newCraterDiscMesh = createGridGeometry(1.0, 1.0, 8, 8); // 8×8 细分贴地圆盘（与方案 A 一致）
+  const legacyQuadMesh = createGridGeometry(1.0, 1.0, 1, 1);    // 1×1 刚性平面（旧版基线）
+  const waterMesh = createGridGeometry(4.5, 9.5, 18, 28);
+
+  // ==================== L2 3D 翻土脊 / 翘起混凝土碎板 + 建筑底板动态网格构建 ====================
+  const solidVao = gl.createVertexArray();
+  const solidVbo = gl.createBuffer();
+  gl.bindVertexArray(solidVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, solidVbo);
+  const SOLID_STRIDE = 10 * 4; // pos3 + norm3 + col3 + ao1
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, SOLID_STRIDE, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, SOLID_STRIDE, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, SOLID_STRIDE, 24);
+  gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, SOLID_STRIDE, 36);
+  gl.bindVertexArray(null);
+
+  function pushBox(out, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, col, baseAo = 0.55) {
+    // 8 顶点盒体（带顶部微收窄，更有硬边棱石/碎板感）
+    const taper = 0.82;
+    const raw = [
+      [-sx, -sy, -sz], [sx, -sy, -sz], [sx, -sy, sz], [-sx, -sy, sz],
+      [-sx * taper, sy, -sz * taper], [sx * taper, sy, -sz * taper], [sx * taper, sy, sz * taper], [-sx * taper, sy, sz * taper],
+    ];
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const pts = raw.map(([x, y, z]) => {
+      // roll (Z) -> pitch (X) -> yaw (Y)
+      const x1 = x * cr - y * sr, y1 = x * sr + y * cr, z1 = z;
+      const y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp, x2 = x1;
+      const x3 = x2 * cyaw + z2 * syaw, z3 = -x2 * syaw + z2 * cyaw, y3 = y2;
+      return [cx + x3, cy + y3, cz + z3];
+    });
+    const faces = [
+      [4, 7, 6, 5, 1.0],  // top
+      [0, 1, 2, 3, baseAo], // bottom
+      [0, 4, 5, 1, 0.78], // front
+      [2, 6, 7, 3, 0.78], // back
+      [1, 5, 6, 2, 0.84], // right
+      [3, 7, 4, 0, 0.84], // left
+    ];
+    for (const [i0, i1, i2, i3, aoTop] of faces) {
+      const p0 = pts[i0], p1 = pts[i1], p2 = pts[i2], p3 = pts[i3];
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      const tris = [p0, p1, p2, p0, p2, p3];
+      for (const p of tris) {
+        const ao = p[1] < cy ? baseAo : aoTop;
+        out.push(p[0], p[1], p[2], nx, ny, nz, col[0], col[1], col[2], ao);
+      }
+    }
+  }
+
+  // 硬边低模不规则棱土块 / 折面翻土脊生成器（非方块，带不对称尖脊与自然贴地底宽）
+  function pushJaggedClod(out, cx, cy, cz, sx, sy, sz, yaw, pitch, roll, col, seed, isSlab) {
+    const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cr = Math.cos(roll), sr = Math.sin(roll);
+    const xform = (x, y, z) => {
+      const x1 = x * cr - y * sr, y1 = x * sr + y * cr, z1 = z;
+      const y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp, x2 = x1;
+      const x3 = x2 * cyaw + z2 * syaw, z3 = -x2 * syaw + z2 * cyaw, y3 = y2;
+      return [cx + x3, cy + y3, cz + z3];
+    };
+    const emitTri = (p0, p1, p2, ao0, ao1, ao2) => {
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      out.push(p0[0], p0[1], p0[2], nx, ny, nz, col[0], col[1], col[2], ao0);
+      out.push(p1[0], p1[1], p1[2], nx, ny, nz, col[0], col[1], col[2], ao1);
+      out.push(p2[0], p2[1], p2[2], nx, ny, nz, col[0], col[1], col[2], ao2);
+    };
+
+    const sides = isSlab ? 5 : 6;
+    const bot = [], top = [];
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 + (hash2(i, seed, 3) - 0.5) * 0.48;
+      const rB = 0.72 + hash2(i, seed, 17) * 0.56;
+      const rT = isSlab ? (rB * (0.86 + hash2(i, seed, 29) * 0.16)) : (rB * (0.34 + hash2(i, seed, 29) * 0.34));
+      const hJ = isSlab ? (0.88 + hash2(i, seed, 43) * 0.24) : (0.58 + hash2(i, seed, 43) * 0.58);
+      bot.push(xform(Math.cos(a) * sx * rB, -sy * 0.45, Math.sin(a) * sz * rB));
+      top.push(xform(Math.cos(a + 0.15) * sx * rT, sy * hJ, Math.sin(a + 0.15) * sz * rT));
+    }
+    const peak = xform((hash2(1, seed, 61) - 0.5) * sx * 0.25, sy * (isSlab ? 1.02 : 1.24), (hash2(2, seed, 67) - 0.5) * sz * 0.25);
+
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      // 侧面折面（底暗顶亮 AO）
+      emitTri(bot[i], top[i], top[j], 0.34, 0.88, 0.88);
+      emitTri(bot[i], top[j], bot[j], 0.34, 0.88, 0.34);
+      // 顶面棱峰
+      emitTri(top[i], peak, top[j], 0.92, 1.0, 0.92);
+    }
+  }
+
+  function buildSolidChunks(craters, terrainMode, showL2) {
+    const out = [];
+    // 模式 3：放置一栋微型冷硬混凝土军事机库底板与墙角（演示 OBB 边界收缩）
+    if (terrainMode === 3) {
+      const bx = 4.15, bz = -3.95;
+      const by = evalTerrainHeightJS(bx, bz, terrainMode);
+      pushBox(out, bx, by + 0.14, bz, 2.05, 0.16, 1.85, 0, 0, 0, [0.23, 0.25, 0.27], 0.45);
+      pushBox(out, bx + 0.12, by + 0.92, bz - 0.08, 1.72, 0.74, 1.50, 0, 0, 0, [0.30, 0.33, 0.36], 0.52);
+      pushBox(out, bx + 0.12, by + 1.68, bz - 0.08, 1.80, 0.08, 1.58, 0, 0, 0, [0.19, 0.21, 0.23], 0.65);
+    }
+
+    if (showL2) {
+      // 仅为新版弹坑（index 1: 泥草坑, index 2: 跑道坑）生成独立 L2 低模 3D 翻土脊 / 翘起混凝土碎板
+      // 分成「主翻土脊/大翘板（低矮半埋、簇状分布）」+「外散碎土/碎石碴（大小错落）」杜绝规整圆环感
+      for (let ci = 1; ci < craters.length; ci++) {
+        const cr = craters[ci];
+        if (!cr.visible || cr.evictFade <= 0.02) continue;
+        const scaleEvict = Math.pow(cr.evictFade, 0.65);
+        const sinkY = (1.0 - cr.evictFade) * 0.22;
+
+        // 7 个簇状主翻土脊/翘起碎板 + 11 个外围散落碎块
+        const total = 18;
+        for (let k = 0; k < total; k++) {
+          const isHero = k < 7;
+          // 簇状非均匀角度分布（形成自然炸裂缺口）
+          const clusterBase = (Math.floor(k / 2) * 1.18 + ci * 0.7) % (Math.PI * 2);
+          const ang = isHero
+            ? clusterBase + (hash2(k, ci, 11) - 0.5) * 0.58
+            : hash2(k, ci, 13) * Math.PI * 2;
+          const distFrac = isHero
+            ? (0.58 + hash2(k, ci, 23) * 0.22)
+            : (0.68 + hash2(k, ci, 29) * 0.44);
+          const wx = cr.x + Math.cos(ang) * cr.r * distFrac;
+          const wz = cr.z + Math.sin(ang) * cr.r * distFrac;
+
+          if (terrainMode === 3) {
+            if (wx < -4.9) continue;
+            if (wx > 2.02 && wx < 6.28 && wz > -5.88 && wz < -2.02) continue;
+          }
+
+          let isConc = cr.matMode === 1;
+          if (cr.matMode === 2) isConc = wx > 1.2;
+
+          const gy = evalTerrainHeightJS(wx, wz, terrainMode);
+          const tiltOut = (isConc ? (isHero ? 0.22 : 0.14) : (isHero ? 0.16 : 0.24)) + hash2(k, ci, 41) * 0.18;
+          const roll = (hash2(k, ci, 59) - 0.5) * 0.26;
+          const rndScale = (isHero ? 0.92 : 0.42) + hash2(k, ci, 71) * (isHero ? 0.42 : 0.36);
+
+          if (!isConc) {
+            // 泥土低矮半埋棱脊 + 外散焦土块（色泽紧贴坑缘潮泥，不浮夸）
+            const sx = (0.38 + hash2(k, ci, 83) * 0.26) * rndScale * scaleEvict;
+            const sy = (0.09 + hash2(k, ci, 97) * 0.08) * rndScale * scaleEvict;
+            const sz = (0.20 + hash2(k, ci, 109) * 0.14) * rndScale * scaleEvict;
+            const shade = 0.72 + hash2(k, ci, 127) * 0.44;
+            const col = [0.142 * shade, 0.106 * shade, 0.072 * shade];
+            pushJaggedClod(out, wx, gy + sy * 0.18 - sinkY, wz, sx, sy, sz, -ang + Math.PI * 0.5, tiltOut, roll, col, ci * 97 + k * 13, false);
+          } else {
+            // 混凝土不规则多边形翘起碎板 + 灰白碎砼碴（贴地翘起，硬折边）
+            const sx = (0.34 + hash2(k, ci, 83) * 0.28) * rndScale * scaleEvict;
+            const sy = (0.036 + hash2(k, ci, 97) * 0.034) * rndScale * scaleEvict;
+            const sz = (0.24 + hash2(k, ci, 109) * 0.22) * rndScale * scaleEvict;
+            const shade = 0.80 + hash2(k, ci, 131) * 0.38;
+            const col = [0.32 * shade, 0.33 * shade, 0.34 * shade];
+            pushJaggedClod(out, wx, gy + sy * 0.55 - sinkY, wz, sx, sy, sz, -ang + Math.PI * 0.5, tiltOut + 0.06, roll, col, ci * 131 + k * 19, true);
+          }
+        }
+      }
+    }
+    return new Float32Array(out);
+  }
+
+  // ==================== L3 轻量余烟缓冲区 ====================
+  const smokeVao = gl.createVertexArray();
+  const smokeVbo = gl.createBuffer();
+  gl.bindVertexArray(smokeVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, smokeVbo);
+  const SMOKE_STRIDE = 7 * 4; // center3 + quad2 + meta2
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, SMOKE_STRIDE, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, SMOKE_STRIDE, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, SMOKE_STRIDE, 20);
+  gl.bindVertexArray(null);
+
+  const atlasTex = bakeCraterAtlas();
+
+  // ==================== 交互状态 ====================
+  const state = {
+    layout: 'trio',      // trio | legacy | mud | concrete
+    terrainMode: 0,      // 0=平地, 1=22°斜坡, 2=跑道×泥草接缝, 3=建筑收缩+水域禁区
+    resMode: '540p',     // 540p | hd
+    sunAzDeg: 31,
+    sunElDeg: 50,
+    pomScale: 0.19,
+    showBlood: false,    // 默认关血海，首眼聚焦 POM 立体深碗/星芒；一键开启即对比新血覆坑层级
+    showL0: true,
+    showL2: true,
+    showLabels: true,
+    fogState: 0,         // 0=live, 1=explored, 2=unexplored
+    ageSec: 1.0,
+    evictActive: false,
+    evictTime: 0,
+    camYaw: 0.0,
+    camPitch: 0.70,      // ~40° 微缩俯角
+    camDist: 21.8,       // 留出右侧控制栏空间，确保三坑完整居中同屏
+    camTarget: [2.2, 0.0, 0.3],
+    goalYaw: 0.0,
+    goalPitch: 0.70,
+    goalDist: 21.8,
+    goalTarget: [2.2, 0.0, 0.3],
+  };
+
+  function getCraters() {
+    const tMode = state.terrainMode;
+    // 默认三坑水平排列：左(旧平面) / 中(新泥草) / 右(新跑道)，间距 6.0m 确保避开右侧面板完整可见
+    let c0 = { id: 'legacy', x: -6.0, z: 0.2, r: 2.75, rot: 0.35, matMode: 0, variant: 0, visible: true, evictFade: 1.0 };
+    let c1 = { id: 'mud',    x:  0.0, z: 0.2, r: 2.75, rot: 0.85, matMode: 0, variant: 0, visible: true, evictFade: 1.0 };
+    let c2 = { id: 'concrete', x: 6.0, z: 0.2, r: 2.75, rot: 1.40, matMode: 1, variant: 0, visible: true, evictFade: 1.0 };
+
+    if (tMode === 2) {
+      // 跑道×泥草 2m 路肩接缝：中间新坑正好骑在接缝（x=1.2）上展示双材质无缝混合
+      c0.x = -5.4; c0.z = 0.0;
+      c1.x =  1.2; c1.z = 0.0; c1.matMode = 2; c1.r = 3.05;
+      c2.x =  7.2; c2.z = 0.0; c2.matMode = 1;
+    } else if (tMode === 3) {
+      // 建筑收缩 + 水域禁区：左坑在浅水岸边对照，中坑在泥地，右坑紧贴建筑底板展示 8 向收缩
+      c0.x = -7.0; c0.z = 0.0; c0.visible = (state.layout === 'legacy');
+      c1.x = -1.4; c1.z = 0.4; c1.matMode = 0;
+      c2.x =  2.3; c2.z = -1.4; c2.matMode = 2; c2.r = 2.45;
+    }
+
+    if (state.layout === 'legacy') { c1.visible = false; c2.visible = false; c0.visible = true; }
+    else if (state.layout === 'mud') { c0.visible = false; c2.visible = false; c1.visible = true; }
+    else if (state.layout === 'concrete') { c0.visible = false; c1.visible = false; c2.visible = true; }
+
+    // 软淘汰演练进度
+    if (state.evictActive) {
+      const t = state.evictTime;
+      if (t >= 0.75 && t < 2.25) c0.evictFade = 0.0;
+      else c0.evictFade = 1.0;
+      if (t >= 0.25 && t < 1.75) {
+        const f = 1.0 - (t - 0.25) / 1.5;
+        c1.evictFade = Math.max(0, f);
+        c2.evictFade = Math.max(0, f);
+      } else if (t >= 1.75 && t < 2.25) {
+        c1.evictFade = 0.0;
+        c2.evictFade = 0.0;
+      } else {
+        c1.evictFade = 1.0;
+        c2.evictFade = 1.0;
+      }
+    }
+    return [c0, c1, c2];
+  }
+
+  function focusCameraOnLayout() {
+    const craters = getCraters();
+    if (state.layout === 'trio') {
+      state.goalTarget = [2.2, 0.0, 0.3];
+      state.goalDist = 21.8;
+    } else if (state.layout === 'legacy') {
+      const y = evalTerrainHeightJS(craters[0].x, craters[0].z, state.terrainMode);
+      state.goalTarget = [craters[0].x + 0.9, y, craters[0].z];
+      state.goalDist = 8.4;
+    } else if (state.layout === 'mud') {
+      const y = evalTerrainHeightJS(craters[1].x, craters[1].z, state.terrainMode);
+      state.goalTarget = [craters[1].x + 0.9, y, craters[1].z];
+      state.goalDist = 8.4;
+    } else if (state.layout === 'concrete') {
+      const y = evalTerrainHeightJS(craters[2].x, craters[2].z, state.terrainMode);
+      state.goalTarget = [craters[2].x + 0.9, y, craters[2].z];
+      state.goalDist = 8.4;
+    }
+  }
+
+  // ==================== UI 绑定 ====================
+  function bindSeg(attr, handler) {
+    document.querySelectorAll(`[data-${attr}]`).forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll(`[data-${attr}]`).forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        handler(btn.getAttribute(`data-${attr}`));
+      });
+    });
+  }
+
+  bindSeg('layout', v => { state.layout = v; focusCameraOnLayout(); });
+  bindSeg('terrain', v => {
+    state.terrainMode = { flat: 0, slope: 1, seam: 2, bounds: 3 }[v] ?? 0;
+    if (v === 'slope') { state.goalTarget = [2.0, 0.0, 0.2]; state.goalDist = 21.2; state.goalPitch = 0.32; state.goalYaw = 0.34; }
+    else if (v === 'seam') { state.goalTarget = [2.4, 0.05, 0.0]; state.goalDist = 11.4; state.goalPitch = 0.62; state.goalYaw = 0.0; }
+    else if (v === 'bounds') { state.goalTarget = [0.6, 0.0, -0.8]; state.goalDist = 18.8; state.goalPitch = 0.64; state.goalYaw = 0.0; }
+    else { state.goalPitch = 0.70; state.goalYaw = 0.0; focusCameraOnLayout(); }
+  });
+  bindSeg('cam', v => {
+    if (v === 'tactical') { state.goalPitch = 0.72; state.goalYaw = 0.0; }
+    else if (v === 'grazing') { state.goalPitch = 0.28; state.goalYaw = 0.26; }
+    else if (v === 'top') { state.goalPitch = 1.32; state.goalYaw = 0.0; }
+  });
+  bindSeg('res', v => {
+    state.resMode = v;
+    canvas.classList.toggle('pixelated', v === '540p');
+    resizeCanvas();
+  });
+  bindSeg('fog', v => {
+    state.fogState = { live: 0, explored: 1, unexplored: 2 }[v] ?? 0;
+  });
+
+  function bindSwitch(id, getter, setter) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', () => {
+      const next = !getter();
+      setter(next);
+      el.classList.toggle('on', next);
+    });
+  }
+  bindSwitch('sw-blood', () => state.showBlood, v => state.showBlood = v);
+  bindSwitch('sw-l0', () => state.showL0, v => state.showL0 = v);
+  bindSwitch('sw-l2', () => state.showL2, v => state.showL2 = v);
+  bindSwitch('sw-labels', () => state.showLabels, v => {
+    state.showLabels = v;
+    document.getElementById('labels-layer').style.display = v ? 'block' : 'none';
+  });
+
+  const rSunAz = document.getElementById('r-sun-az');
+  const rSunEl = document.getElementById('r-sun-el');
+  const rPom = document.getElementById('r-pom');
+  rSunAz.addEventListener('input', () => { state.sunAzDeg = +rSunAz.value; document.getElementById('v-sun-az').textContent = state.sunAzDeg + '°'; });
+  rSunEl.addEventListener('input', () => { state.sunElDeg = +rSunEl.value; document.getElementById('v-sun-el').textContent = state.sunElDeg + '°'; });
+  rPom.addEventListener('input', () => { state.pomScale = +rPom.value; document.getElementById('v-pom').textContent = state.pomScale.toFixed(2); });
+
+  function replayEmber() { state.ageSec = 0.0; }
+  function triggerEvict() { state.evictActive = true; state.evictTime = 0.0; }
+  document.getElementById('btn-ember').addEventListener('click', replayEmber);
+  document.getElementById('btn-evict').addEventListener('click', triggerEvict);
+
+  const sidebar = document.getElementById('sidebar');
+  const btnPanel = document.getElementById('btn-panel');
+  btnPanel.addEventListener('click', () => {
+    const c = sidebar.classList.toggle('collapsed');
+    btnPanel.textContent = c ? '展开控制栏' : '收起控制栏';
+  });
+
+  // 鼠标轨道旋转 / 右键平移 / 滚轮缩放
+  let dragMode = 0, lastX = 0, lastY = 0;
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    dragMode = e.button === 2 ? 2 : 1;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    if (dragMode === 1) {
+      state.goalYaw -= dx * 0.0075;
+      state.goalPitch = Math.max(0.18, Math.min(1.44, state.goalPitch + dy * 0.0065));
+    } else {
+      const panScale = state.goalDist * 0.0016;
+      const cy = Math.cos(state.goalYaw), sy = Math.sin(state.goalYaw);
+      state.goalTarget[0] = Math.max(-10, Math.min(10, state.goalTarget[0] - (dx * cy + dy * sy) * panScale));
+      state.goalTarget[2] = Math.max(-8, Math.min(8, state.goalTarget[2] - (-dx * sy + dy * cy) * panScale));
+    }
+  });
+  canvas.addEventListener('pointerup', () => { dragMode = 0; });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.goalDist = Math.max(5.2, Math.min(28.0, state.goalDist * (1 + e.deltaY * 0.001)));
+  }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') replayEmber();
+    else if (e.key === 'e' || e.key === 'E') triggerEvict();
+    else if (e.key === '1') document.querySelector('[data-layout="trio"]').click();
+    else if (e.key === '2') document.querySelector('[data-layout="legacy"]').click();
+    else if (e.key === '3') document.querySelector('[data-layout="mud"]').click();
+    else if (e.key === '4') document.querySelector('[data-layout="concrete"]').click();
+  });
+
+  // ==================== 540p / HD 帧缓冲自适应 ====================
+  function resizeCanvas() {
+    const vw = Math.max(320, window.innerWidth);
+    const vh = Math.max(240, window.innerHeight);
+    if (state.resMode === '540p') {
+      const baseH = 540;
+      const w = Math.max(640, Math.round((baseH * (vw / vh)) / 2) * 2);
+      canvas.width = w;
+      canvas.height = baseH;
+      document.getElementById('m-res').textContent = `${w}×${baseH} (540p)`;
+    } else {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(vw * dpr);
+      canvas.height = Math.round(vh * dpr);
+      document.getElementById('m-res').textContent = `${canvas.width}×${canvas.height} (HD)`;
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // ==================== Uniform 缓存辅助 ====================
+  function getLocs(prog, names) {
+    const map = {};
+    for (const n of names) map[n] = gl.getUniformLocation(prog, n);
+    return map;
+  }
+  const locTerrain = getLocs(progTerrain, ['uVP', 'uSunDir', 'uCamPos', 'uTerrainMode', 'uFogState']);
+  const locNew = getLocs(progNewCrater, ['uVP', 'uCenter', 'uRadius', 'uRot', 'uTerrainMode', 'uAtlas', 'uSunDir', 'uCamPos', 'uPomScale', 'uAgeSec', 'uEvictFade', 'uMatMode', 'uVariant', 'uFogState']);
+  const locBlood = getLocs(progBloodScorch, ['uVP', 'uTerrainMode', 'uSunDir', 'uCamPos', 'uCraterPos[0]', 'uCraterRad[0]', 'uCraterFade[0]', 'uShowL0', 'uShowBlood', 'uFogState']);
+  const locSolid = getLocs(progSolid3D, ['uVP', 'uSunDir', 'uCamPos', 'uFogState']);
+  const locLegacy = getLocs(progLegacyCrater, ['uVP', 'uCenter', 'uCenterY', 'uRadius', 'uSunDir', 'uAgeSec', 'uVisible', 'uFogState']);
+  const locWater = getLocs(progWater, ['uVP', 'uTime', 'uSunDir', 'uCamPos', 'uFogState']);
+  const locSmoke = getLocs(progSmoke, ['uVP', 'uCamRight', 'uCamUp', 'uFogState']);
+
+  // ==================== 主渲染循环 ====================
+  const projMat = M4.create(), viewMat = M4.create(), vpMat = M4.create();
+  let lastT = performance.now();
+  let fpsAccum = 0, fpsFrames = 0, fpsDisplay = 60;
+
+  const elLblLegacy = document.getElementById('lbl-legacy');
+  const elLblMud = document.getElementById('lbl-mud');
+  const elLblConc = document.getElementById('lbl-concrete');
+  const elLblWater = document.getElementById('lbl-water');
+  const elLblBldg = document.getElementById('lbl-bldg');
+  const elEvLegacy = document.getElementById('lbl-legacy-evict');
+  const elEvMud = document.getElementById('lbl-mud-evict');
+  const elEvConc = document.getElementById('lbl-concrete-evict');
+  const elAge = document.getElementById('v-age');
+
+  function placeLabel(el, wx, wy, wz, visible) {
+    if (!visible || !state.showLabels) { el.style.display = 'none'; return; }
+    const pt = M4.project(vpMat, wx, wy, wz, window.innerWidth, window.innerHeight);
+    if (!pt) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    el.style.left = `${pt.x.toFixed(1)}px`;
+    el.style.top = `${pt.y.toFixed(1)}px`;
+  }
+
+  function render(now) {
+    const dt = Math.min(0.05, (now - lastT) * 0.001);
+    lastT = now;
+
+    fpsAccum += dt; fpsFrames++;
+    if (fpsAccum >= 0.4) {
+      fpsDisplay = Math.round(fpsFrames / fpsAccum);
+      document.getElementById('m-fps').textContent = fpsDisplay + ' FPS';
+      fpsAccum = 0; fpsFrames = 0;
+    }
+
+    // 平滑阻尼相机
+    const k = 1 - Math.exp(-dt * 9.5);
+    state.camYaw += (state.goalYaw - state.camYaw) * k;
+    state.camPitch += (state.goalPitch - state.camPitch) * k;
+    state.camDist += (state.goalDist - state.camDist) * k;
+    for (let i = 0; i < 3; i++) state.camTarget[i] += (state.goalTarget[i] - state.camTarget[i]) * k;
+
+    // 余烬冷却时间轴
+    state.ageSec = Math.min(12.0, state.ageSec + dt);
+    elAge.textContent = state.ageSec < 6.0 ? `余烬冷却 ${state.ageSec.toFixed(1)}s / 6s` : '已冷却转持久地标';
+
+    // 软淘汰演练时间轴（2.6s 后自动复位）
+    if (state.evictActive) {
+      state.evictTime += dt;
+      if (state.evictTime > 2.7) {
+        state.evictActive = false;
+        state.evictTime = 0;
+      }
+    }
+
+    // 相机与太阳方向
+    const cp = Math.cos(state.camPitch), sp = Math.sin(state.camPitch);
+    const cy = Math.cos(state.camYaw), sy = Math.sin(state.camYaw);
+    const camPos = [
+      state.camTarget[0] + Math.sin(state.camYaw) * cp * state.camDist,
+      state.camTarget[1] + sp * state.camDist,
+      state.camTarget[2] + Math.cos(state.camYaw) * cp * state.camDist,
+    ];
+    M4.perspective(projMat, 36 * Math.PI / 180, canvas.width / canvas.height, 0.3, 120.0);
+    M4.lookAt(viewMat, camPos, state.camTarget, [0, 1, 0]);
+    M4.mul(vpMat, projMat, viewMat);
+
+    const az = (state.sunAzDeg - 150) * Math.PI / 180;
+    const el = state.sunElDeg * Math.PI / 180;
+    const sunDir = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+
+    const craters = getCraters();
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.055, 0.072, 0.094, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.CULL_FACE);
+
+    // ---- Pass 1A: 地形网格 ----
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.useProgram(progTerrain);
+    gl.uniformMatrix4fv(locTerrain.uVP, false, vpMat);
+    gl.uniform3fv(locTerrain.uSunDir, sunDir);
+    gl.uniform3fv(locTerrain.uCamPos, camPos);
+    gl.uniform1i(locTerrain.uTerrainMode, state.terrainMode);
+    gl.uniform1i(locTerrain.uFogState, state.fogState);
+    gl.bindVertexArray(terrainMesh.vao);
+    gl.drawElements(gl.TRIANGLES, terrainMesh.count, gl.UNSIGNED_INT, 0);
+
+    // ---- Pass 1B: 新版 L1 立体视差弹坑（位于血海之前 -> 新血自然覆坑！） ----
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(-2.0, -2.0);
+    gl.useProgram(progNewCrater);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.uniform1i(locNew.uAtlas, 0);
+    gl.uniformMatrix4fv(locNew.uVP, false, vpMat);
+    gl.uniform3fv(locNew.uSunDir, sunDir);
+    gl.uniform3fv(locNew.uCamPos, camPos);
+    gl.uniform1f(locNew.uPomScale, state.pomScale);
+    gl.uniform1f(locNew.uAgeSec, state.ageSec);
+    gl.uniform1i(locNew.uTerrainMode, state.terrainMode);
+    gl.uniform1i(locNew.uFogState, state.fogState);
+    gl.bindVertexArray(newCraterDiscMesh.vao);
+    for (let i = 1; i < 3; i++) {
+      const cr = craters[i];
+      if (!cr.visible || cr.evictFade <= 0.01) continue;
+      gl.uniform2f(locNew.uCenter, cr.x, cr.z);
+      gl.uniform1f(locNew.uRadius, cr.r);
+      gl.uniform1f(locNew.uRot, cr.rot);
+      gl.uniform1f(locNew.uEvictFade, cr.evictFade);
+      gl.uniform1i(locNew.uMatMode, cr.matMode);
+      gl.uniform1f(locNew.uVariant, cr.variant);
+      gl.drawElements(gl.TRIANGLES, newCraterDiscMesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // ---- Pass 1C: L0 外圈焦痕 + 新血海覆坑层（位于新坑之后、旧坑之前） ----
+    if (state.showL0 || state.showBlood) {
+      gl.polygonOffset(-3.0, -3.0);
+      gl.useProgram(progBloodScorch);
+      gl.uniformMatrix4fv(locBlood.uVP, false, vpMat);
+      gl.uniform1i(locBlood.uTerrainMode, state.terrainMode);
+      gl.uniform3fv(locBlood.uSunDir, sunDir);
+      gl.uniform3fv(locBlood.uCamPos, camPos);
+      gl.uniform2fv(locBlood['uCraterPos[0]'], new Float32Array([craters[0].x, craters[0].z, craters[1].x, craters[1].z, craters[2].x, craters[2].z]));
+      gl.uniform1fv(locBlood['uCraterRad[0]'], new Float32Array([craters[0].r, craters[1].r, craters[2].r]));
+      gl.uniform1fv(locBlood['uCraterFade[0]'], new Float32Array([craters[0].evictFade, craters[1].evictFade, craters[2].evictFade]));
+      gl.uniform1i(locBlood.uShowL0, state.showL0 ? 1 : 0);
+      gl.uniform1i(locBlood.uShowBlood, state.showBlood ? 1 : 0);
+      gl.uniform1i(locBlood.uFogState, state.fogState);
+      gl.bindVertexArray(terrainMesh.vao);
+      gl.drawElements(gl.TRIANGLES, terrainMesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // ---- Pass 1D: L2 独立不透明 3D 翻土脊 / 翘起混凝土碎板 + 建筑底座（depthWrite=true） ----
+    const solidData = buildSolidChunks(craters, state.terrainMode, state.showL2);
+    if (solidData.length > 0) {
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.useProgram(progSolid3D);
+      gl.uniformMatrix4fv(locSolid.uVP, false, vpMat);
+      gl.uniform3fv(locSolid.uSunDir, sunDir);
+      gl.uniform3fv(locSolid.uCamPos, camPos);
+      gl.uniform1i(locSolid.uFogState, state.fogState);
+      gl.bindVertexArray(solidVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, solidVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, solidData, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, solidData.length / 10);
+    }
+
+    // ---- 模式 3 水面 ----
+    if (state.terrainMode === 3) {
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      gl.useProgram(progWater);
+      gl.uniformMatrix4fv(locWater.uVP, false, vpMat);
+      gl.uniform1f(locWater.uTime, now * 0.001);
+      gl.uniform3fv(locWater.uSunDir, sunDir);
+      gl.uniform3fv(locWater.uCamPos, camPos);
+      gl.uniform1i(locWater.uFogState, state.fogState);
+      gl.bindVertexArray(waterMesh.vao);
+      // 平移到左侧水域中心 x=-7.5
+      const waterVP = M4.create();
+      const shift = M4.identity(M4.create());
+      shift[12] = -7.8;
+      M4.mul(waterVP, vpMat, shift);
+      gl.uniformMatrix4fv(locWater.uVP, false, waterVP);
+      gl.drawElements(gl.TRIANGLES, waterMesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // ---- Pass 2（旧版对照）：1×1 刚性平面 40×FBM 弹坑（故意滞后于血海，复现压血穿帮） ----
+    if (craters[0].visible) {
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-4.0, -4.0);
+      gl.useProgram(progLegacyCrater);
+      gl.uniformMatrix4fv(locLegacy.uVP, false, vpMat);
+      gl.uniform2f(locLegacy.uCenter, craters[0].x, craters[0].z);
+      gl.uniform1f(locLegacy.uCenterY, evalTerrainHeightJS(craters[0].x, craters[0].z, state.terrainMode));
+      gl.uniform1f(locLegacy.uRadius, craters[0].r * 1.15);
+      gl.uniform3fv(locLegacy.uSunDir, sunDir);
+      gl.uniform1f(locLegacy.uAgeSec, state.ageSec);
+      gl.uniform1f(locLegacy.uVisible, craters[0].evictFade > 0.5 ? 1.0 : 0.0);
+      gl.uniform1i(locLegacy.uFogState, state.fogState);
+      gl.bindVertexArray(legacyQuadMesh.vao);
+      gl.drawElements(gl.TRIANGLES, legacyQuadMesh.count, gl.UNSIGNED_INT, 0);
+    }
+
+    // ---- L3 轻量余烟粒子（仅 0~6s 且实时视野可见） ----
+    if (state.ageSec < 6.2 && state.fogState === 0) {
+      const smokeVerts = [];
+      const quads = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
+      const tSec = now * 0.001;
+      for (let ci = 1; ci < 3; ci++) {
+        const cr = craters[ci];
+        if (!cr.visible || cr.evictFade < 0.2) continue;
+        const gy = evalTerrainHeightJS(cr.x, cr.z, state.terrainMode);
+        const cool = 1.0 - smoothstep(1.5, 6.0, state.ageSec);
+        for (let p = 0; p < 5; p++) {
+          const ph = (tSec * 0.42 + p * 0.21 + ci * 0.37) % 1.0;
+          const sx = cr.x + Math.sin(tSec * 0.8 + p * 2.1) * (0.28 + ph * 0.55) + ph * 0.55;
+          const sy = gy + 0.12 + ph * 1.95;
+          const sz = cr.z + Math.cos(tSec * 0.7 + p * 1.7) * (0.24 + ph * 0.35);
+          const szRad = 0.42 + ph * 0.88;
+          const al = Math.sin(ph * Math.PI) * 0.24 * cool * cr.evictFade;
+          for (const [qx, qy] of quads) {
+            smokeVerts.push(sx, sy, sz, qx, qy, szRad, al);
+          }
+        }
+      }
+      if (smokeVerts.length > 0) {
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.depthMask(false);
+        gl.useProgram(progSmoke);
+        gl.uniformMatrix4fv(locSmoke.uVP, false, vpMat);
+        gl.uniform3f(locSmoke.uCamRight, viewMat[0], viewMat[4], viewMat[8]);
+        gl.uniform3f(locSmoke.uCamUp, viewMat[1], viewMat[5], viewMat[9]);
+        gl.uniform1i(locSmoke.uFogState, state.fogState);
+        gl.bindVertexArray(smokeVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, smokeVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(smokeVerts), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, smokeVerts.length / 7);
+      }
+    }
+
+    // ---- 更新 3D 悬浮标签 ----
+    const y0 = evalTerrainHeightJS(craters[0].x, craters[0].z, state.terrainMode);
+    const y1 = evalTerrainHeightJS(craters[1].x, craters[1].z, state.terrainMode);
+    const y2 = evalTerrainHeightJS(craters[2].x, craters[2].z, state.terrainMode);
+
+    placeLabel(elLblLegacy, craters[0].x, y0 + 1.15, craters[0].z - 1.9, craters[0].visible);
+    placeLabel(elLblMud, craters[1].x, y1 + 1.15, craters[1].z - 1.9, craters[1].visible);
+    placeLabel(elLblConc, craters[2].x, y2 + 1.15, craters[2].z - 1.9, craters[2].visible);
+    placeLabel(elLblWater, -7.0, 0.5, 0.0, state.terrainMode === 3 && state.layout === 'trio');
+    placeLabel(elLblBldg, 4.15, evalTerrainHeightJS(4.15, -3.95, 3) + 2.05, -3.95, state.terrainMode === 3);
+
+    // 动态更新模式提示与淘汰状态文字
+    document.getElementById('lbl-mud-sub').textContent = state.terrainMode === 2
+      ? '2m 路肩接缝实测：左半泥土深碗 · 右半混凝土星芒'
+      : '8×8 贴地圆盘 · 256²×4 图集 · 定向自阴影 · 新血覆坑';
+    if (state.evictActive) {
+      elEvLegacy.style.display = 'block';
+      elEvMud.style.display = 'block';
+      elEvConc.style.display = 'block';
+      elEvLegacy.textContent = craters[0].evictFade < 0.5 ? '⚠ 旧坑：1帧硬闪没！' : '等待旧坑 FIFO 硬覆写...';
+      elEvMud.textContent = `✓ 1.5s 软风化淡出中 (${Math.round(craters[1].evictFade * 100)}%) · L2碎块同步下沉`;
+      elEvConc.textContent = `✓ 1.5s 软风化淡出中 (${Math.round(craters[2].evictFade * 100)}%) · L2碎板同步下沉`;
+    } else {
+      elEvLegacy.style.display = 'none';
+      elEvMud.style.display = 'none';
+      elEvConc.style.display = 'none';
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>

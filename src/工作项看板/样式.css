@@ -1,6 +1,6 @@
 /* ============================================================================
-   Scavenger 本地工作项看板样式（对齐 /ui-spec Code SSOT V2.2）
-   基因锁定：A3 烟炭双金 × B2 战术微描边精工 × C4 外柔内锐
+   Scavenger 本地工作项看板样式（对齐 /ui-spec Code SSOT V2.3 · M2 物理弹力流体）
+   基因锁定：A3 烟炭双金 × B2 战术微描边精工 × C4 外柔内锐 × M2 物理弹力流体
    材质约束：常驻看板/抽屉零 backdrop-filter 保流畅，仅模态浮层启用毛玻璃
    ============================================================================ */
 
@@ -638,6 +638,18 @@ html, body {
   font-weight: 800;
 }
 
+.view-segment.is-flip-enhanced > .ui-flip-ink {
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 2px 10px rgba(240, 211, 114, 0.24);
+}
+
+.view-segment.is-flip-enhanced > .seg-btn.is-active {
+  background: transparent;
+  color: var(--ui-text-inverse);
+}
+
 .tool-btn {
   height: 28px;
   padding: 0 10px;
@@ -1080,6 +1092,122 @@ html, body {
   border-radius: var(--radius-sm);
 }
 
+/* ---------- 列内同父工作项折叠分组（防刷屏收纳 · flex-shrink:0 防压扁） ---------- */
+.col-parent-group {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  border: 1px solid var(--border-subtle);
+  border-left: 2.5px solid rgba(240, 211, 114, 0.52);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.022);
+  overflow: hidden;
+  transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro);
+}
+.col-parent-group:hover {
+  border-color: rgba(240, 211, 114, 0.34);
+  border-left-color: var(--accent);
+}
+.col-parent-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  user-select: none;
+  background: var(--bg-surface);
+  transition: background var(--ui-dur-micro);
+}
+.col-parent-group-head:hover {
+  background: var(--bg-elevated);
+}
+.cpg-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: transform var(--ui-dur-micro), color var(--ui-dur-micro);
+}
+.col-parent-group.is-expanded .cpg-chevron {
+  transform: rotate(90deg);
+  color: var(--accent);
+}
+.cpg-parent-key {
+  flex-shrink: 0;
+  border: 1px solid rgba(240, 211, 114, 0.32);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.4;
+  transition: background var(--ui-dur-micro), border-color var(--ui-dur-micro);
+}
+.cpg-parent-key:hover {
+  background: rgba(240, 211, 114, 0.24);
+  border-color: rgba(240, 211, 114, 0.65);
+}
+.cpg-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.col-parent-group-head:hover .cpg-title {
+  color: var(--text-primary);
+}
+.cpg-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cpg-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
+  border-radius: 99px;
+  padding: 1px 7px;
+  line-height: 1.4;
+}
+.cpg-badge {
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 1px 5px;
+  line-height: 1.35;
+}
+.cpg-badge.is-blocked {
+  color: #ff7a8a;
+  background: rgba(255, 82, 102, 0.14);
+  border: 1px solid rgba(255, 82, 102, 0.3);
+}
+.cpg-badge.is-conflict {
+  color: #ffb800;
+  background: rgba(255, 184, 0, 0.14);
+  border: 1px solid rgba(255, 184, 0, 0.3);
+}
+.col-parent-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.16);
+}
+.kanban-scroll.is-compact .col-parent-group-body {
+  gap: 6px;
+  padding: 6px;
+}
+
 .col-footer-add {
   border: none;
   border-top: 1px solid var(--border-subtle);
@@ -1327,6 +1455,19 @@ html, body {
 .cat-tab:hover { border-color: var(--border-default); color: var(--text-primary); }
 .cat-tab.is-active { background: var(--accent-soft); border-color: rgba(240, 211, 114, 0.52); color: var(--accent); font-weight: 700; }
 
+.cat-tabs.is-flip-enhanced > .ui-flip-ink {
+  background: var(--accent-soft);
+  border: 1px solid rgba(240, 211, 114, 0.52);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.cat-tabs.is-flip-enhanced > .cat-tab.is-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+
 .modules-grid {
   padding: 14px 18px 28px;
   overflow-y: auto;
@@ -1430,12 +1571,59 @@ html, body {
   white-space: pre;
 }
 
-/* ---------- Dual-Column Slide-Over Drawer（零模糊深烟炭实底 + 宽屏舒展） ---------- */
+@keyframes wbDrawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes wbModalPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--ui-motion-modal-offset, 28px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes wbDrawerSlideOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(32px, 0, 0);
+  }
+}
+
+@keyframes wbModalPopOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+
+/* ---------- Dual-Column Slide-Over Drawer（零模糊深烟炭实底 + 宽屏舒展 + V2.3 弹力进退场） ---------- */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(5, 6, 10, 0.64);
   z-index: calc(var(--ui-z-drawer, 300) - 10);
+  animation: uiBackdropEnter var(--ui-dur-micro) var(--ui-ease-exit) both;
+}
+.drawer-backdrop.is-leaving {
+  pointer-events: none;
+  animation: uiBackdropExit var(--ui-dur-exit) var(--ui-ease-exit) both;
 }
 .item-drawer {
   position: fixed;
@@ -1447,6 +1635,11 @@ html, body {
   display: flex;
   flex-direction: column;
   box-shadow: -18px 0 46px rgba(0, 0, 0, 0.66);
+  animation: wbDrawerSlideIn var(--ui-dur-panel) var(--ui-ease-mech) both;
+}
+.item-drawer.is-leaving {
+  pointer-events: none;
+  animation: wbDrawerSlideOut var(--ui-dur-exit) var(--ui-ease-exit) both;
 }
 .item-drawer[hidden], .drawer-backdrop[hidden], .modal-backdrop[hidden] { display: none !important; }
 .drawer-inner { display: flex; flex-direction: column; height: 100%; }
@@ -1621,7 +1814,7 @@ html, body {
 .comment-body { white-space: pre-wrap; word-break: break-word; color: var(--text-primary); font-size: 12.5px; }
 .comment-time { margin-left: auto; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
 
-/* ---------- Modal & Toast（低频浮层启用 V2.2 毛玻璃） ---------- */
+/* ---------- Modal & Toast（低频浮层启用 V2.3 毛玻璃进退场） ---------- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1631,6 +1824,11 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 16px;
+  animation: uiBackdropEnter var(--ui-dur-micro) var(--ui-ease-exit) both;
+}
+.modal-backdrop.is-leaving {
+  pointer-events: none;
+  animation: uiBackdropExit var(--ui-dur-exit) var(--ui-ease-exit) both;
 }
 .modal-box {
   width: min(600px, 95vw);
@@ -1638,6 +1836,24 @@ html, body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: wbModalPopIn var(--ui-dur-panel) var(--ui-ease-enter) both;
+}
+.modal-backdrop.is-leaving .modal-box,
+.modal-box.is-leaving {
+  pointer-events: none;
+  animation: wbModalPopOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop,
+  .drawer-backdrop.is-leaving,
+  .item-drawer,
+  .item-drawer.is-leaving,
+  .modal-backdrop,
+  .modal-backdrop.is-leaving,
+  .modal-box,
+  .modal-box.is-leaving {
+    animation: none !important;
+  }
 }
 .login-box { width: min(420px, 92vw); }
 .modal-header {

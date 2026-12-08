@@ -47,6 +47,10 @@ import {
   bindAllUiSelects,
   createEscStack,
   createUiSizeController,
+  createVehiclePortraitEl,
+  ensurePortraitAtlasLoaded,
+  getPortraitAtlasState,
+  getPosterAtlasState,
   loadUiPrefs,
   saveUiPrefs,
   playUiSfx,
@@ -65,7 +69,24 @@ import {
   createFocusNavigator,
   resolveGamepadContextHints,
   renderGamepadContextBar,
+  animatePanelHeight,
+  resolveCardWeightProfile,
+  createHeavyCardAnimator,
+  runDeployCardsFlipEntrance,
+  runDeployInspectPaneMotion,
   UI_SIZE_LABELS,
+  UI_GLASS_LABELS,
+  UI_MOTION_LABELS,
+  UI_MOTION_SPEC,
+  createUiGlassController,
+  createUiMotionController,
+  toggleOverlayMotion,
+  enhanceSegmentedFlip,
+  attachFlipIndicator,
+  attachPointerSpotlight,
+  animateNumberDelta,
+  scrambleText,
+  createToastManager,
 } from '/ui/交互控件.mjs';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -76,6 +97,7 @@ const ORBIT_RADIUS = 40;
 const OBSTACLE = { minX: -36, maxX: -10, minZ: -48, maxZ: -32, label: '机库障碍（地面禁行 · 空中可越）' };
 const BOUNDS = { minX: -260, maxX: 260, minZ: -220, maxZ: 220 };
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ensurePortraitAtlasLoaded();
 
 const toastEl = document.getElementById('spec-toast');
 let toastTimer = null;
@@ -93,19 +115,21 @@ brandSigil.append(createBrandLogoSvg({ variant: 'sigil', size: 22 }));
 let statusIdentity = null;
 async function loadStatusIdentity() {
   const badge = document.getElementById('spec-sha-badge');
-  const detail = document.getElementById('drawer-status-detail');
   try {
     const res = await fetch('/api/status', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     statusIdentity = await res.json();
     const shaShort = String(statusIdentity.source_sha256 || '').slice(0, 12);
     badge.textContent = `同源摘要 · ${shaShort || 'LIVE'}`;
-    detail.textContent = `应用：${statusIdentity.app ?? 'ui-spec'} · 源码指纹：${statusIdentity.source_sha256 ?? '--'}`;
   } catch {
     badge.textContent = '静态同源模式';
-    detail.textContent = '当前未检测到 /api/status 接口，已直接挂载本地共享源。';
   }
 }
+document.getElementById('spec-sha-badge')?.addEventListener('click', () => {
+  const sha = statusIdentity?.source_sha256 || '未连接 /api/status';
+  navigator.clipboard?.writeText(sha).catch(() => {});
+  showToast(`已复制共享源码指纹：${sha}`);
+});
 
 /* ====== 01 色彩语义分层矩阵（运行期 getComputedStyle 实时读取） ====== */
 function renderColorMatrix() {
@@ -132,10 +156,13 @@ function renderColorMatrix() {
       ],
     },
     {
-      title: '基础表面与文字阶梯（战斗 HUD 实底 60FPS / 菜单毛玻璃）',
+      title: '基础表面与两级毛玻璃阶梯（L1 轻烟炭毛玻璃 / L2 深景深毛玻璃）',
       items: [
         { name: '深空画布底色', cssVar: '--ui-bg-canvas', note: '中性微冷烟炭底层基准' },
-        { name: '战斗 HUD 实底舱', cssVar: '--ui-bg-pod-elevated', note: '高透暗实底，严禁大面积模糊' },
+        { name: 'L1 常驻舱毛玻璃', cssVar: '--ui-bg-pod', note: '74% 烟炭 + blur(10px) + 顶部微光边，支持极速实底切换' },
+        { name: '极速实底回落', cssVar: '--ui-bg-pod-solid', note: 'data-ui-glass="solid" 或无障碍降透使用' },
+        { name: 'L1 顶栏无缝毛玻璃', cssVar: '--ui-bg-obsidian', note: '方案 3 贴顶刘海单层 ::before 遮罩与卫星圆钮底面' },
+        { name: '不透底浮层实底', cssVar: '--ui-bg-pod-elevated', note: '下拉选单与发牌桌实底回落高对比基面' },
         { name: 'B2 精工细边框', cssVar: '--ui-line-base', note: '1px 常规按钮与舱体轮廓' },
         { name: '主阅读文字', cssVar: '--ui-text-primary', note: '主标题、呼号与核心读数' },
         { name: '次级说明文字', cssVar: '--ui-text-secondary', note: '副文本与列表说明' },
@@ -544,10 +571,6 @@ function renderUnitCardDemo() {
   }
 }
 
-const drawerEl = document.getElementById('debug-drawer');
-const drawerBackdrop = document.getElementById('drawer-backdrop');
-const drawerBtn = document.getElementById('btn-toggle-drawer');
-
 /* ====== 共享 LIFO ESC 栈 ＋ 定制战术下拉组件 ====== */
 const escStack = createEscStack();
 let selectGroupCtrl = null;
@@ -561,24 +584,7 @@ function initUiSelects() {
   });
 }
 
-function setDrawerOpen(open) {
-  if (!open) selectGroupCtrl?.closeAll();
-  drawerEl.hidden = !open;
-  drawerBackdrop.hidden = !open;
-  drawerBtn.setAttribute('aria-expanded', String(open));
-}
-
 window.addEventListener('keydown', e => { escStack.handleKeydown(e); });
-
-drawerBtn.addEventListener('click', () => setDrawerOpen(drawerEl.hidden));
-document.getElementById('btn-demo-drawer-inline').addEventListener('click', () => setDrawerOpen(true));
-document.getElementById('drawer-close').addEventListener('click', () => setDrawerOpen(false));
-drawerBackdrop.addEventListener('click', () => setDrawerOpen(false));
-document.getElementById('drawer-copy-sha').addEventListener('click', () => {
-  const sha = statusIdentity?.source_sha256 || '未连接 /api/status';
-  navigator.clipboard?.writeText(sha).catch(() => {});
-  showToast(`源码指纹：${sha}`);
-});
 
 /* ====== 05 世界内贴地 UI、线框幽灵与双层分离高清沙盒 ====== */
 function initSandbox() {
@@ -639,16 +645,16 @@ function initSandbox() {
     const w = Math.max(1, stage.clientWidth);
     const h = Math.max(1, stage.clientHeight);
     const nativeDpr = Math.min(window.devicePixelRatio || 1, 2);
-    const lowDpr = prefs.pixelSim ? (680 / Math.max(h, 1)) : nativeDpr;
+    const lowDpr = prefs.pixelSim ? (540 / Math.max(h, 1)) : nativeDpr;
     for (const c of [groundCanvas, vehicleCanvas]) {
       c.width = Math.max(1, Math.round(w * lowDpr));
-      c.height = prefs.pixelSim ? 680 : Math.max(1, Math.round(h * nativeDpr));
+      c.height = prefs.pixelSim ? 540 : Math.max(1, Math.round(h * nativeDpr));
     }
     airCanvas.width = Math.max(1, Math.round(w * nativeDpr));
     airCanvas.height = Math.max(1, Math.round(h * nativeDpr));
     ringSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     dprBadge.textContent = prefs.pixelSim
-      ? `3D 680p 暖滤镜模拟 ｜ UI 原生 ${nativeDpr}x`
+      ? `3D 540p 复古微缩模拟 ｜ UI 原生 ${nativeDpr}x`
       : `双层原生 ${nativeDpr}x 高清`;
     document.getElementById('sb-m-3d').textContent = `${groundCanvas.width} × ${groundCanvas.height}`;
     document.getElementById('sb-m-ui').textContent = `${airCanvas.width} × ${airCanvas.height}`;
@@ -1399,15 +1405,12 @@ function initSandbox() {
   function setPixelSim(enabled) {
     prefs.pixelSim = Boolean(enabled);
     pixelBtn.setAttribute('aria-pressed', String(prefs.pixelSim));
-    pixelBtn.textContent = `680p 复古微缩暖滤镜模拟：${prefs.pixelSim ? '开' : '关'}`;
+    pixelBtn.textContent = `540p 复古微缩模拟：${prefs.pixelSim ? '开' : '关'}`;
     stage.classList.toggle('is-pixel-3d', prefs.pixelSim);
-    document.getElementById('drawer-quality').value = prefs.pixelSim ? '680p-16x9' : 'native';
     resize();
   }
 
   pixelBtn.addEventListener('click', () => setPixelSim(!prefs.pixelSim));
-  document.getElementById('drawer-sync-pixel').addEventListener('click', () => setPixelSim(!prefs.pixelSim));
-  document.getElementById('drawer-quality').addEventListener('ui-select-change', e => setPixelSim(e.detail.value !== 'native'));
 
   document.getElementById('sb-layer-seg').addEventListener('click', e => {
     const btn = e.target.closest('button');
@@ -1450,10 +1453,7 @@ function initSandbox() {
 
   window.addEventListener('keydown', e => {
     keys.add(e.code);
-    if (e.code === 'Backquote') {
-      e.preventDefault();
-      setDrawerOpen(drawerEl.hidden);
-    } else if (e.code === 'Digit1') setLayer('ground');
+    if (e.code === 'Digit1') setLayer('ground');
     else if (e.code === 'Digit2') setLayer('air');
     else if (e.code === 'Digit3') setLayer('all');
     else if (e.code === 'KeyQ') cam.targetAngle -= Math.PI / 12;
@@ -1763,13 +1763,13 @@ function initHudScaleSection() {
       const hint = document.getElementById('scale-aspect-hint');
       if (hint) {
         hint.textContent = asp === '16:9'
-          ? '16:9 (1208×680) 锁定紧凑 680p 尺码 · 中央 60% 零遮挡'
+          ? '16:9 (960×540) 锁定紧凑 540p 尺码 · 中央 60% 零遮挡'
           : asp === '21:9'
-            ? '21:9 (1588×680 Hor+) 自动横向展开视野 · 保持紧凑安全区'
+            ? '21:9 (1280×540 Hor+) 自动横向展开视野 · 保持紧凑安全区'
             : '全屏自由安全区 · 中央 60% 严禁常驻实心面板';
       }
       updateReadout();
-      showToast(`07 实操台画幅：${asp === 'full' ? '全屏自适应' : asp + ' (自动紧凑 680p)'}`);
+      showToast(`07 实操台画幅：${asp === 'full' ? '全屏自适应' : asp + ' (自动紧凑 540p)'}`);
     });
   }
 
@@ -1815,14 +1815,12 @@ function initV22Showcase() {
     });
   });
 
-  // 双段延迟血条与夺点条互动
+  // 双段延迟血条互动
   let hp = 76;
   const hpTrack = document.getElementById('v22-hp-track');
   const hpTrail = document.getElementById('v22-hp-trail');
   const hpFill = document.getElementById('v22-hp-fill');
   const hpBonus = document.getElementById('v22-hp-bonus');
-  const capFill = document.getElementById('v22-cap-fill');
-  const capPct = document.getElementById('v22-cap-pct');
   function syncHp() {
     if (!hpFill || !hpTrail || !hpBonus || !hpTrack) return;
     hpFill.style.width = `${hp}%`;
@@ -1832,11 +1830,6 @@ function initV22Showcase() {
     const bonus = Math.max(0, Math.min(14, 100 - hp));
     hpBonus.style.left = `${hp}%`;
     hpBonus.style.width = `${bonus}%`;
-    if (capFill && capPct) {
-      const cap = Math.max(12, Math.min(100, hp + 10));
-      capFill.style.width = `${cap}%`;
-      capPct.textContent = `${cap}%`;
-    }
   }
   document.getElementById('v22-hp-hit')?.addEventListener('click', () => {
     hp = Math.max(8, hp - 28);
@@ -1974,8 +1967,10 @@ function initV22Showcase() {
     });
   }
 
-  // 斜切标签页切换
-  document.getElementById('v22-skew-tabs')?.addEventListener('click', e => {
+  // 斜切标签页切换（零侵入接入 V2.3 enhanceSegmentedFlip）
+  const skewTabsEl = document.getElementById('v22-skew-tabs');
+  if (skewTabsEl) enhanceSegmentedFlip(skewTabsEl);
+  skewTabsEl?.addEventListener('click', e => {
     const tab = e.target.closest('[data-tab]');
     if (!tab) return;
     document.querySelectorAll('#v22-skew-tabs .ui-skew-tab').forEach(b => {
@@ -1989,13 +1984,15 @@ function initV22Showcase() {
     });
   });
 
-  // 模态二次确认弹窗＋LIFO ESC 注册
+  // 模态二次确认弹窗＋可中断快撤退场 toggleOverlayMotion ＋ LIFO ESC 注册
   const modalBg = document.getElementById('v22-modal-backdrop');
+  const modalPanel = document.getElementById('v22-modal');
   const openModal = open => {
-    if (!modalBg) return;
-    modalBg.hidden = !open;
+    if (!modalBg) return null;
+    return toggleOverlayMotion(modalBg, modalPanel, open);
   };
   document.getElementById('v22-open-modal')?.addEventListener('click', () => openModal(true));
+  document.getElementById('v23-open-overlay-modal')?.addEventListener('click', () => openModal(true));
   document.getElementById('v22-modal-close')?.addEventListener('click', () => openModal(false));
   document.getElementById('v22-modal-cancel')?.addEventListener('click', () => openModal(false));
   document.getElementById('v22-modal-confirm')?.addEventListener('click', () => {
@@ -2006,7 +2003,12 @@ function initV22Showcase() {
   modalBg?.addEventListener('click', e => {
     if (e.target === modalBg) openModal(false);
   });
-  escStack.register('v22-modal', () => modalBg && !modalBg.hidden, () => openModal(false));
+  escStack.register(
+    'v22-modal',
+    () => Boolean(modalBg && !modalBg.hidden && !modalBg.classList.contains('is-leaving')),
+    () => openModal(false),
+  );
+  return { openModal };
 }
 
 /* ====== 08 V2.2 实战扩展基元、4 级视距图标与固定翼贴地标绘 ====== */
@@ -2018,6 +2020,7 @@ function initV22CombatHudSection() {
   const bannerUnits = [
     {
       id: 'm1a2',
+      slug: 'US_M1A2SEP2',
       name: 'M1A2 SEP v3',
       fullName: 'M1A2 SEP v3 主战坦克',
       role: '地面装甲通道 · 重甲突击',
@@ -2035,6 +2038,7 @@ function initV22CombatHudSection() {
     },
     {
       id: 'ah64e',
+      slug: 'US_AH64E',
       name: 'AH-64E',
       fullName: 'AH-64E 阿帕奇武装直升机',
       role: '旋翼通道 (30m) · 悬停舔地',
@@ -2052,6 +2056,7 @@ function initV22CombatHudSection() {
     },
     {
       id: 'a10c',
+      slug: 'US_A10',
       name: 'A-10C',
       fullName: 'A-10C 雷电 II 攻击机',
       role: '固定翼通道 (234m) · 贴地盘旋',
@@ -2089,9 +2094,11 @@ function initV22CombatHudSection() {
 
       const art = document.createElement('div');
       art.className = 'ui-banner-card-art';
-      const svg = createSilhouetteSvg(u.iconKind, { size: 52 });
-      svg.style.color = u.channel === 'heli' ? pal.heliInner : u.channel === 'plane' ? pal.planeInner : pal.groundInner;
-      art.append(svg);
+      art.append(createVehiclePortraitEl(u.slug, {
+        kind: u.iconKind,
+        iconSize: 44,
+        alt: u.name,
+      }));
 
       const cnt = document.createElement('span');
       cnt.className = 'v22-banner-count';
@@ -2403,7 +2410,7 @@ function initV22CombatHudSection() {
       ctx.fillStyle = 'rgba(245, 246, 249, 0.88)';
       ctx.font = '700 12px "Microsoft YaHei UI",sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('L0 近景 (span ≤ 260m)：2D 标绘层关闭战术图标，完整保留 680p 微缩实景与贴身 DOM 名牌', cssW * 0.5, 42);
+      ctx.fillText('L0 近景 (span ≤ 260m)：2D 标绘层关闭战术图标，完整保留 540p 微缩实景与贴身 DOM 名牌', cssW * 0.5, 42);
       for (const u of sampleUnits) {
         const col = u.channel === 'heli' ? pal.heli : u.channel === 'plane' ? pal.plane : pal.ground;
         ctx.fillStyle = col;
@@ -2472,6 +2479,14 @@ function initV22CombatHudSection() {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, cssW, cssH);
 
+    // 轻量化明暗分界沙盘底图（上：日照暖灰沙盘 / 下：战争迷雾暗部），直观检验中心透空与暗部零泛白
+    const splitGrad = ctx.createLinearGradient(0, cssH * 0.44, 0, cssH * 0.72);
+    splitGrad.addColorStop(0, 'rgba(136, 125, 106, 0.26)');
+    splitGrad.addColorStop(0.45, 'rgba(72, 74, 72, 0.58)');
+    splitGrad.addColorStop(1, 'rgba(11, 23, 39, 0.92)');
+    ctx.fillStyle = splitGrad;
+    ctx.fillRect(0, 0, cssW, cssH);
+
     const projectOrbit = (wx, wy, wz) => ({
       x: cssW * 0.5 + wx * 1.45,
       y: cssH * 0.64 + wz * 0.52 - wy * 0.28,
@@ -2484,7 +2499,7 @@ function initV22CombatHudSection() {
       y: 234,
       z: Math.sin(orbitPhase) * radius,
     };
-    const style = resolveRouteStyle('plane', orbitHighlighted ? 'selected' : 'normal', pal);
+    const style = resolveRouteStyle('plane', 'active', orbitHighlighted, pal);
 
     drawGroundOrbitZone(ctx, center, radius, queryGround, projectOrbit, style, orbitHighlighted, {
       planePos,
@@ -2692,6 +2707,7 @@ function initV22CombatHudSection() {
         specVersion: 'ba-source-ssot-v1',
       };
     }
+    const isArm = mode === 'armory';
     return {
       slug: 'US_M1A2',
       shortName: 'M1A2 SEP v3',
@@ -2705,12 +2721,19 @@ function initV22CombatHudSection() {
       hp: 20,
       maxHp: 20,
       bonusArmorPct: 12,
-      kpis: [
-        { k: '装甲防护', v: '700 / 1200' },
-        { k: '公路机动', v: '67 km/h' },
-        { k: '侦察视野', v: '1400m' },
-        { k: '主炮弹药', v: '28/28' },
-      ],
+      kpis: isArm
+        ? [
+            { k: '装甲 KE/CE', v: '700 / 1200' },
+            { k: '公路机动', v: '67 km/h' },
+            { k: '侦察视野', v: '1400m' },
+            { k: '武器配置', v: '3 套武装' },
+          ]
+        : [
+            { k: '装甲防护', v: '700 / 1200' },
+            { k: '公路机动', v: '67 km/h' },
+            { k: '侦察视野', v: '1400m' },
+            { k: '主炮弹药', v: '28/28' },
+          ],
       caps: [
         { k: '装甲防护', score: 9, tone: 'ground' },
         { k: '清尸压制', score: 8, tone: 'select' },
@@ -2753,6 +2776,7 @@ function initV22CombatHudSection() {
     });
     renderVehicleDetailCard(vdArmoryMount, armoryModel, {
       narrow: true,
+      dossier: true,
       showClose: false,
     });
   };
@@ -3005,6 +3029,626 @@ function initV22CombatHudSection() {
   renderGamepadGlyphGallery('ps5', demoSwap);
   renderScheme2ConsoleDemo('ps5', demoSwap);
 
+  // 8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast 演练
+  const tbSigil = document.getElementById('v22-tb-sigil');
+  if (tbSigil) tbSigil.replaceChildren(createBrandLogoSvg({ variant: 'sigil', size: 20 }));
+  const tbRosterIco = document.getElementById('v22-tb-roster-ico');
+  if (tbRosterIco) tbRosterIco.replaceChildren(createSilhouetteSvg('mbt', { size: 15 }));
+  const tbHordeIco = document.getElementById('v22-tb-horde-ico');
+  if (tbHordeIco) tbHordeIco.replaceChildren(createHazardIconSvg('horde', { size: 15 }));
+  const tbEyeBtn = document.getElementById('v22-tb-eye-btn');
+  if (tbEyeBtn) tbEyeBtn.replaceChildren(createHudIconSvg('eye', { size: 17 }));
+  const tbMutedPip = document.getElementById('v22-tb-muted-pip');
+  if (tbMutedPip) tbMutedPip.replaceChildren(createHudIconSvg('soundOff', { size: 13 }));
+  const tbAudioBtn = document.getElementById('v22-tb-audio-btn');
+  let tbAudioOn = true;
+  const syncTbAudioDemo = () => {
+    if (!tbAudioBtn) return;
+    tbAudioBtn.replaceChildren(createHudIconSvg(tbAudioOn ? 'soundOn' : 'soundOff', { size: 17 }));
+    tbAudioBtn.classList.toggle('is-muted', !tbAudioOn);
+    tbAudioBtn.setAttribute('aria-pressed', String(tbAudioOn));
+    if (tbMutedPip) tbMutedPip.hidden = tbAudioOn;
+  };
+  syncTbAudioDemo();
+  tbAudioBtn?.addEventListener('click', () => {
+    tbAudioOn = !tbAudioOn;
+    syncTbAudioDemo();
+  });
+  tbMutedPip?.addEventListener('click', () => {
+    tbAudioOn = true;
+    syncTbAudioDemo();
+  });
+
+  const tbDrawerCluster = document.getElementById('v22-tb-drawer-cluster');
+  const tbArcBtn = document.getElementById('v22-tb-arc-btn');
+  const tbDrawerBtn = document.getElementById('v22-topbar-drawer-btn');
+  let tbDrawerOpen = false;
+  const syncTbDrawerDemo = () => {
+    tbDrawerCluster?.classList.toggle('is-open', tbDrawerOpen);
+    tbArcBtn?.setAttribute('aria-expanded', String(tbDrawerOpen));
+    tbDrawerBtn?.setAttribute('aria-pressed', String(tbDrawerOpen));
+    if (tbDrawerBtn) tbDrawerBtn.textContent = tbDrawerOpen ? '收起卫星钮' : '展开卫星钮';
+  };
+  tbArcBtn?.addEventListener('click', () => {
+    tbDrawerOpen = !tbDrawerOpen;
+    syncTbDrawerDemo();
+  });
+  tbDrawerBtn?.addEventListener('click', () => {
+    tbDrawerOpen = !tbDrawerOpen;
+    syncTbDrawerDemo();
+  });
+
+  const tbToastAnchor = document.getElementById('v22-tb-toast-anchor');
+  const tbToastEl = document.getElementById('v22-tb-toast-demo');
+  const tbToastIco = document.getElementById('v22-tb-toast-ico');
+  const tbToastArc = document.getElementById('v22-tb-toast-arc');
+  const tbToastKicker = document.getElementById('v22-tb-toast-kicker');
+  const tbToastTitle = document.getElementById('v22-tb-toast-title');
+  const tbToastSub = document.getElementById('v22-tb-toast-sub');
+  const tbToastMetric = document.getElementById('v22-tb-toast-metric');
+  const tbToastPresets = [
+    { tone: 'airdrop', icon: 'airdrop', kicker: '空投增援', title: 'C-17 已切入空投走廊', sub: 'M1A2 SEP v3 ×2 · 预计 6.4s 触地解伞', metric: 'ETA 6s', dashOffset: '22' },
+    { tone: 'safe', icon: 'shield', kicker: '占区捷报', title: '占领区 A 已彻底肃清控制', sub: '防线稳固 · 补给通道已打通', metric: 'ZONE A', dashOffset: '14' },
+    { tone: 'danger', icon: 'alert', kicker: '高危预警', title: '西北林缘侦测到高密尸潮逼近', sub: '请调整装甲前沿或召唤近距空中支援', metric: '42 敌群', dashOffset: '36' },
+    { tone: 'info', icon: 'compass', kicker: '系统提示', title: '已切换隐界面纯净观战', sub: '再次按 F5 恢复全部战斗 HUD', metric: 'F5', dashOffset: '8' },
+  ];
+  let tbToastIdx = 0;
+  const applyTbToastPreset = (idx) => {
+    tbToastIdx = ((idx % tbToastPresets.length) + tbToastPresets.length) % tbToastPresets.length;
+    const item = tbToastPresets[tbToastIdx];
+    if (tbToastEl) {
+      tbToastEl.dataset.tone = item.tone;
+      tbToastEl.classList.add('is-visible');
+    }
+    tbToastAnchor?.classList.add('is-tethering');
+    if (tbToastIco) tbToastIco.replaceChildren(createHudIconSvg(item.icon, { size: 15 }));
+    if (tbToastArc) tbToastArc.setAttribute('stroke-dashoffset', item.dashOffset);
+    if (tbToastKicker) tbToastKicker.textContent = item.kicker;
+    if (tbToastTitle) tbToastTitle.textContent = item.title;
+    if (tbToastSub) tbToastSub.textContent = item.sub;
+    if (tbToastMetric) tbToastMetric.textContent = item.metric;
+  };
+  applyTbToastPreset(0);
+  document.getElementById('v22-topbar-toast-btn')?.addEventListener('click', () => {
+    const isHidden = tbToastEl && !tbToastEl.classList.contains('is-visible');
+    applyTbToastPreset(isHidden ? tbToastIdx : tbToastIdx + 1);
+  });
+  document.getElementById('v22-tb-toast-close')?.addEventListener('click', () => {
+    tbToastEl?.classList.remove('is-visible');
+    tbToastAnchor?.classList.remove('is-tethering');
+  });
+
+  const tbFpsDemoBtn = document.getElementById('v22-tb-fps-demo');
+  const tbFpsNumEl = document.getElementById('v22-tb-fps-num');
+  const tbFpsSeg = document.getElementById('v22-topbar-fps-seg');
+  const tbFpsTiers = [
+    { key: 'good', cls: 'is-good', val: '142' },
+    { key: 'warn', cls: 'is-warn', val: '46' },
+    { key: 'low', cls: 'is-low', val: '24' },
+  ];
+  let tbFpsIdx = 0;
+  const applyTbFpsTier = (idx) => {
+    tbFpsIdx = ((idx % tbFpsTiers.length) + tbFpsTiers.length) % tbFpsTiers.length;
+    const next = tbFpsTiers[tbFpsIdx];
+    if (tbFpsDemoBtn) {
+      tbFpsDemoBtn.classList.remove('is-good', 'is-warn', 'is-low');
+      tbFpsDemoBtn.classList.add(next.cls);
+    }
+    if (tbFpsNumEl) tbFpsNumEl.textContent = next.val;
+    tbFpsSeg?.querySelectorAll('button[data-tb-fps]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tbFps === next.key);
+    });
+  };
+  tbFpsDemoBtn?.addEventListener('click', () => applyTbFpsTier(tbFpsIdx + 1));
+  tbFpsSeg?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tb-fps]');
+    if (!btn) return;
+    const idx = tbFpsTiers.findIndex(t => t.key === btn.dataset.tbFps);
+    if (idx >= 0) applyTbFpsTier(idx);
+  });
+
+  const tbClockBtn = document.getElementById('v22-tb-clock-btn');
+  const tbPauseBtn = document.getElementById('v22-topbar-pause-toggle');
+  let tbPaused = false;
+  const toggleTbPause = () => {
+    tbPaused = !tbPaused;
+    tbClockBtn?.classList.toggle('is-paused', tbPaused);
+    tbPauseBtn?.setAttribute('aria-pressed', String(tbPaused));
+    if (tbPauseBtn) tbPauseBtn.textContent = tbPaused ? '恢复运行态' : '切换暂停态';
+  };
+  tbClockBtn?.addEventListener('click', toggleTbPause);
+  tbPauseBtn?.addEventListener('click', toggleTbPause);
+
+  const tbPresets = {
+    battle: {
+      supply: '1,250',
+      horde: '128',
+      hordeArcOffset: '50.52',
+      cleared: false,
+      zones: [
+        { id: 'A', cls: 'is-safe', meta: '已控', arcOffset: '0', tip: '占领区 A · 已肃清控制' },
+        { id: 'B', cls: 'is-warn', meta: '64%', arcOffset: '21.49', tip: '占领区 B · 肃清进度 64%' },
+        { id: 'C', cls: 'is-hostile', meta: '42', arcOffset: '0', tip: '占领区 C · 42 只敌群盘踞' },
+      ],
+    },
+    pending: {
+      supply: '800',
+      horde: '1,200',
+      hordeArcOffset: '0',
+      cleared: false,
+      zones: [
+        { id: 'A', cls: 'is-pending', meta: '', arcOffset: '59.69', tip: '占领区 A · 待侦察肃清' },
+        { id: 'B', cls: 'is-pending', meta: '', arcOffset: '59.69', tip: '占领区 B · 待侦察肃清' },
+        { id: 'C', cls: 'is-pending', meta: '', arcOffset: '59.69', tip: '占领区 C · 待侦察肃清' },
+      ],
+    },
+    cleared: {
+      supply: '2,400',
+      horde: '0',
+      hordeArcOffset: '56.55',
+      cleared: true,
+      zones: [
+        { id: 'A', cls: 'is-safe', meta: '已控', arcOffset: '0', tip: '占领区 A · 已肃清控制' },
+        { id: 'B', cls: 'is-safe', meta: '已控', arcOffset: '0', tip: '占领区 B · 已肃清控制' },
+        { id: 'C', cls: 'is-safe', meta: '已控', arcOffset: '0', tip: '占领区 C · 已肃清控制' },
+      ],
+    },
+  };
+  document.getElementById('v22-topbar-preset-seg')?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-tb-preset]');
+    if (!btn) return;
+    const cfg = tbPresets[btn.dataset.tbPreset];
+    if (!cfg) return;
+    document.querySelectorAll('#v22-topbar-preset-seg button').forEach(b => b.classList.toggle('active', b === btn));
+    const sup = document.getElementById('v22-tb-supply');
+    if (sup) sup.textContent = cfg.supply;
+    const hVal = document.getElementById('v22-tb-horde-val');
+    if (hVal) hVal.textContent = cfg.horde;
+    document.getElementById('v22-tb-horde-arc')?.setAttribute('stroke-dashoffset', cfg.hordeArcOffset);
+    document.getElementById('v22-tb-horde')?.classList.toggle('is-cleared', cfg.cleared);
+    cfg.zones.forEach(z => {
+      const chip = document.querySelector(`#v22-tb-zones .ui-zone-chip[data-zone="${z.id}"]`);
+      if (!chip) return;
+      chip.classList.remove('is-pending', 'is-safe', 'is-warn', 'is-hostile');
+      chip.classList.add(z.cls);
+      chip.title = z.tip;
+      chip.querySelector('.ui-zone-ring-arc')?.setAttribute('stroke-dashoffset', z.arcOffset);
+      const m = chip.querySelector('.ui-mono');
+      if (m) m.textContent = z.meta;
+    });
+  });
+
+  // 8.7 方案 B 横向增援部署托盘、肖像渐变消隐兵牌、样式 2 分瓣空投伞与平滑高度插值演练（SCAV-67）
+  const deployDemoTray = document.getElementById('v22-deploy-tray-demo');
+  const deployDemoTrigger = document.getElementById('v22-deploy-trigger-demo');
+  const deployDemoIdleTrigger = document.getElementById('v22-deploy-trigger-idle-demo');
+  const renderDeployTriggerContent = (btn, isOpen) => {
+    if (!btn) return;
+    const dot = document.createElement('span');
+    dot.className = 'ui-deploy-trigger-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    if (isOpen) {
+      dot.textContent = '−';
+    } else {
+      dot.append(createHudIconSvg('airdrop', { size: 17 }));
+    }
+    const lbl = document.createElement('span');
+    lbl.className = 'ui-deploy-trigger-label';
+    lbl.textContent = isOpen ? '收起增援托盘' : '呼叫增援';
+    const kbd = document.createElement('span');
+    kbd.className = 'ui-deploy-trigger-kbd';
+    kbd.textContent = 'B';
+    btn.replaceChildren(dot, lbl, kbd);
+  };
+  renderDeployTriggerContent(deployDemoIdleTrigger, false);
+  const deployDemoGrid = document.getElementById('v22-deploy-cards-demo');
+  const deployDemoStatus = document.getElementById('v22-deploy-demo-status');
+  const DEPLOY_DEMO_ITEMS = [
+    { slug: 'US_M1A2SEP2', name: 'M1A2 SEP v2', role: 'MBT', ch: 'ground', icon: 'mbt', wep: '主炮 / 机枪', quota: '1/12', cd: 0 },
+    { slug: 'US_M2A3', name: 'M2A3 Bradley', role: 'IFV', ch: 'ground', icon: 'ifv', wep: '链炮 / 导弹', quota: '0/16', cd: 0 },
+    { slug: 'US_AH64D', name: 'AH-64D Apache', role: 'HELI', ch: 'heli', icon: 'attack_heli', wep: '链炮 / 火箭', quota: '1/8', cd: 0 },
+    { slug: 'US_AH-1Z_Viper', name: 'AH-1Z Viper', role: 'HELI', ch: 'heli', icon: 'attack_heli', wep: '火箭巢 / 机炮', quota: '1/8', cd: 0 },
+    { slug: 'US_A10', name: 'A-10C Warthog', role: 'CAS', ch: 'plane', icon: 'cas', wep: '扫射 / 航弹', quota: '1/6', cd: 0 },
+    { slug: 'US_F15EX', name: 'F-15EX Eagle II', role: 'FTR', ch: 'plane', icon: 'fighter', wep: '重型制导炸弹', quota: '1/6', cd: 18 },
+  ];
+  const deployDemoCargoMap = new Map();
+  let deployDemoOpen = true;
+  let deployDemoCat = 'all';
+  let deployDemoPick = null;
+  let deployDemoInspect = null;
+  const deployDemoInspectPane = document.getElementById('v22-deploy-inspect-demo');
+  const deployDemoInspectHero = document.getElementById('v22-deploy-inspect-hero');
+  const deployDemoInspectBody = document.getElementById('v22-deploy-inspect-body');
+  const deployDemoHandShell = document.getElementById('v22-deploy-hand-shell');
+  const deployDemoHandStrip = document.getElementById('v22-deploy-hand-strip');
+  const deployDemoPickTitle = document.getElementById('v22-deploy-pick-title-demo');
+  const deployDemoAnimator = createHeavyCardAnimator({
+    getDeckShellEl: () => deployDemoHandShell,
+    getDeckStripEl: () => deployDemoHandStrip,
+    isSfxEnabled: () => false,
+  });
+  const deployDemoHandMap = new Map([
+    ['US_M1A2SEP2', 1],
+    ['US_AH64D', 1],
+    ['US_A10', 1],
+  ]);
+
+  const renderDeployDemoHand = () => {
+    if (!deployDemoHandStrip) return;
+    deployDemoHandStrip.replaceChildren();
+    for (const [slug, count] of deployDemoHandMap.entries()) {
+      const it = DEPLOY_DEMO_ITEMS.find(x => x.slug === slug);
+      if (!it || count <= 0) continue;
+      const hc = document.createElement('div');
+      hc.className = 'ui-banner-card';
+      hc.dataset.channel = it.ch;
+      hc.dataset.slug = it.slug;
+      hc.style.width = '74px';
+      hc.style.height = '92px';
+      hc.style.flex = '0 0 74px';
+      hc.innerHTML = `<div class="ui-banner-card-art"></div><div style="position:relative;z-index:2;padding:4px 5px;font-size:9px;font-weight:800;color:var(--ui-state-select)">×${count}</div><div style="position:relative;z-index:2;margin-top:auto;padding:4px 5px;font-size:9.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.name}</div>`;
+      hc.querySelector('.ui-banner-card-art')?.append(createVehiclePortraitEl(it.slug, { kind: it.icon, iconSize: 28, alt: it.name }));
+      const recallBtn = document.createElement('button');
+      recallBtn.type = 'button';
+      recallBtn.className = 'ui-card-recall-btn';
+      recallBtn.style.display = 'inline-flex';
+      recallBtn.textContent = '×';
+      recallBtn.title = `演示收牌撤编 ${it.name}`;
+      recallBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const cur = deployDemoHandMap.get(it.slug) || 0;
+        if (cur <= 1) deployDemoHandMap.delete(it.slug);
+        else deployDemoHandMap.set(it.slug, cur - 1);
+        const prof = resolveCardWeightProfile({ channel: it.ch, iconKind: it.icon });
+        deployDemoAnimator.triggerDockRecoil(prof);
+        if (deployDemoStatus) deployDemoStatus.textContent = `已演示收牌撤编：−1 ${it.name}`;
+        renderDeployDemoHand();
+      });
+      hc.append(recallBtn);
+      deployDemoHandStrip.append(hc);
+    }
+  };
+
+  const triggerDeployDemoHeavyDeal = (it, originEl) => {
+    if (!it || it.cd > 0) return;
+    const prof = resolveCardWeightProfile({ channel: it.ch, iconKind: it.icon });
+    const startRect = originEl?.getBoundingClientRect?.() || deployDemoGrid?.getBoundingClientRect();
+    const targetCard = deployDemoHandStrip?.querySelector(`[data-slug="${it.slug}"]`);
+    const targetRect = targetCard?.getBoundingClientRect?.() || deployDemoHandStrip?.getBoundingClientRect();
+    deployDemoAnimator.animateHeavyCardFlight(startRect, targetRect, {
+      slug: it.slug,
+      name: it.name,
+      roleTag: it.role,
+      iconKind: it.icon,
+      weightProfile: prof,
+    }, {
+      isRecall: false,
+      fastSlam: false,
+      onLand: () => {
+        deployDemoHandMap.set(it.slug, (deployDemoHandMap.get(it.slug) || 0) + 1);
+        renderDeployDemoHand();
+        deployDemoAnimator.triggerDockRecoil(prof);
+        if (targetRect) {
+          deployDemoAnimator.spawnSlamVfx(targetRect, prof, it.ch);
+          deployDemoAnimator.spawnFloatDelta(targetRect, `+1 ${it.name}`, false);
+        }
+        if (deployDemoStatus) deployDemoStatus.textContent = `已触发 ${prof.label} 重锤发牌：+1 ${it.name}`;
+      },
+    });
+  };
+
+  const syncDeployDemoInspect = (slug) => {
+    if (!deployDemoInspectPane || !deployDemoInspectHero || !deployDemoInspectBody) return;
+    const next = (!slug || slug === deployDemoInspect) ? null : slug;
+    if (!next) {
+      const hadOpen = Boolean(deployDemoInspect) || (!deployDemoInspectPane.hidden && !deployDemoInspectPane.classList.contains('is-leaving'));
+      deployDemoInspect = null;
+      runDeployInspectPaneMotion(deployDemoInspectPane, deployDemoGrid, {
+        mode: hadOpen ? 'leave' : 'instant-close',
+        isSfxEnabled: () => false,
+      });
+      if (deployDemoStatus && hadOpen) deployDemoStatus.textContent = '右侧速览已顺滑退场，左侧网格 FLIP 恢复全宽';
+    } else {
+      const it = DEPLOY_DEMO_ITEMS.find(x => x.slug === next);
+      if (it) {
+        const wasClosed = deployDemoInspectPane.hidden || deployDemoInspectPane.classList.contains('is-leaving');
+        deployDemoInspect = next;
+        const populateDemo = () => {
+          const demoChLabel = it.ch === 'plane' ? '固定翼' : (it.ch === 'heli' ? '旋翼' : '地面');
+          const demoCost = it.ch === 'plane' ? 280 : (it.ch === 'heli' ? 220 : 180);
+          deployDemoInspectHero.dataset.channel = it.ch;
+          deployDemoInspectHero.innerHTML = '';
+
+          const heroImg = createVehiclePortraitEl(it.slug, {
+            kind: it.icon,
+            stageClass: 'ui-deploy-inspect-hero-img',
+            iconSize: 40,
+            alt: it.name,
+          });
+          const heroMain = document.createElement('div');
+          heroMain.className = 'ui-deploy-inspect-hero-main';
+          heroMain.innerHTML = `<div class="ui-deploy-inspect-hero-top"><div class="ui-portrait-tags"><span class="ui-portrait-role">${it.role}</span><span class="ui-badge" data-tone="${it.ch}">${demoChLabel}</span><span class="ui-deploy-inspect-cost">${demoCost} pt</span></div><button type="button" class="ui-deploy-inspect-close" id="v22-deploy-inspect-close" aria-label="关闭速览">✕</button></div><div class="ui-deploy-inspect-hero-title"><strong>${it.name}</strong><small>${it.wep}</small></div><div class="ui-deploy-inspect-hero-meta"><span data-inspect-quota="1">配额 ${it.quota}</span></div>`;
+
+          deployDemoInspectHero.append(heroImg, heroMain);
+          deployDemoInspectHero.querySelector('#v22-deploy-inspect-close')?.addEventListener('click', () => syncDeployDemoInspect(null));
+          renderVehicleDetailCard(deployDemoInspectBody, {
+            slug: it.slug,
+            shortName: it.name,
+            subTitle: it.wep,
+            channel: it.ch,
+            channelLabel: demoChLabel,
+            iconKind: it.icon,
+            mode: 'armory',
+            cost: demoCost,
+            maxHp: 18,
+            hp: 18,
+            usesFuel: it.ch === 'plane',
+            fuel: it.ch === 'plane' ? { pct: 100, maxSec: 180, remainSec: 180, bingoThresholdPct: 16, rearmCooldownSec: 28, burnRate: 1 } : null,
+            kpis: [
+              { k: '防护', v: it.ch === 'ground' ? '480 / 620' : '轻装甲' },
+              { k: '机动', v: it.ch === 'plane' ? '640 km/h' : (it.ch === 'heli' ? '260 km/h' : '68 km/h') },
+              { k: '视野', v: '1800m' },
+              { k: '整备', v: it.ch === 'plane' ? '28s' : '即插即用' },
+            ],
+            caps: [
+              { k: '对步', score: 8, tone: 'ground' },
+              { k: '反甲', score: 9, tone: 'select' },
+              { k: '防空', score: it.ch === 'plane' ? 7 : 3, tone: 'heli' },
+            ],
+            weapons: [{ name: it.wep, roleTag: it.role, maxRangeM: 1600, damage: 240, ammo: 24, maxAmmo: 24 }],
+          }, { narrow: true, showClose: false, hideHead: true });
+        };
+        runDeployInspectPaneMotion(deployDemoInspectPane, deployDemoGrid, {
+          mode: wasClosed ? 'enter' : 'switch',
+          mutateLayout: populateDemo,
+          isSfxEnabled: () => false,
+        });
+        if (deployDemoStatus) deployDemoStatus.textContent = wasClosed
+          ? `右侧速览已滑轨入场：${it.name}（左侧首屏卡片 FLIP 丝滑让位）`
+          : `右侧速览已切换：${it.name}（双层微过渡零外框抖动）`;
+      }
+    }
+    deployDemoGrid?.querySelectorAll('.ui-portrait-card[data-slug]').forEach((c) => {
+      const hit = Boolean(deployDemoInspect && c.dataset.slug === deployDemoInspect);
+      c.classList.toggle('is-inspecting', hit);
+      c.querySelector('.ui-portrait-info-btn')?.classList.toggle('is-active', hit);
+    });
+  };
+  document.getElementById('v22-deploy-inspect-pick')?.addEventListener('click', () => {
+    const it = DEPLOY_DEMO_ITEMS.find(x => x.slug === deployDemoInspect);
+    if (!it) return;
+    deployDemoPick = it.slug;
+    if (deployDemoPickTitle) deployDemoPickTitle.textContent = `地图落点预览：${it.name}`;
+    syncDeployDemoInspect(null);
+    renderDeployDemoCards();
+  });
+  document.getElementById('v22-deploy-inspect-deal')?.addEventListener('click', () => {
+    const it = DEPLOY_DEMO_ITEMS.find(x => x.slug === deployDemoInspect);
+    if (!it) return;
+    const origin = deployDemoGrid?.querySelector(`.ui-portrait-card[data-slug="${it.slug}"]`) || deployDemoInspectPane;
+    triggerDeployDemoHeavyDeal(it, origin);
+  });
+
+  const renderDeployDemoCards = () => {
+    if (!deployDemoGrid) return;
+    const chOrder = { ground: 0, heli: 1, plane: 2 };
+    const chMeta = { ground: '地面载具', heli: '旋翼航空', plane: '固定翼航空' };
+    const filtered = DEPLOY_DEMO_ITEMS.filter(it => {
+      if (deployDemoCat === 'all') return true;
+      if (deployDemoCat === 'ground') return it.ch === 'ground';
+      return it.ch !== 'ground';
+    });
+    const list = deployDemoCat === 'all'
+      ? [...filtered].sort((a, b) => (chOrder[a.ch] ?? 9) - (chOrder[b.ch] ?? 9))
+      : filtered;
+    const sectionCounts = new Map();
+    if (deployDemoCat === 'all') {
+      for (const it of list) sectionCounts.set(it.ch, (sectionCounts.get(it.ch) || 0) + 1);
+    }
+    deployDemoGrid.replaceChildren();
+    let prevCh = null;
+    for (const it of list) {
+      if (deployDemoCat === 'all' && it.ch !== prevCh) {
+        prevCh = it.ch;
+        const bar = document.createElement('div');
+        bar.className = 'ui-deploy-section-bar';
+        bar.dataset.channel = it.ch;
+        const dot = document.createElement('span');
+        dot.className = 'ui-deploy-section-dot';
+        const label = document.createElement('span');
+        label.textContent = chMeta[it.ch] || it.ch;
+        const cnt = document.createElement('span');
+        cnt.className = 'ui-deploy-section-count ui-mono';
+        cnt.textContent = String(sectionCounts.get(it.ch) || 0);
+        bar.append(dot, label, cnt);
+        deployDemoGrid.append(bar);
+      }
+      const card = document.createElement('div');
+      const isInsp = Boolean(deployDemoInspect && deployDemoInspect === it.slug);
+      const cargoQty = deployDemoCargoMap.get(it.slug) || 0;
+      card.className = `ui-portrait-card${deployDemoPick === it.slug ? ' is-picking' : ''}${isInsp ? ' is-inspecting' : ''}${cargoQty > 0 ? ' is-cargo-selected' : ''}${it.cd > 0 ? ' is-rearming' : ''}`;
+      card.dataset.channel = it.ch;
+      card.dataset.slug = it.slug;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'ui-portrait-wrap';
+      wrap.append(createVehiclePortraitEl(it.slug, {
+        kind: it.icon,
+        iconSize: 40,
+        alt: it.name,
+      }));
+
+      const top = document.createElement('div');
+      top.className = 'ui-portrait-top';
+      const tags = document.createElement('div');
+      tags.className = 'ui-portrait-tags';
+      const role = document.createElement('span');
+      role.className = 'ui-portrait-role';
+      role.textContent = it.role;
+      tags.append(role);
+      const actions = document.createElement('div');
+      actions.className = 'ui-portrait-actions';
+      const infoBtn = document.createElement('button');
+      infoBtn.type = 'button';
+      infoBtn.className = `ui-portrait-info-btn${isInsp ? ' is-active' : ''}`;
+      infoBtn.textContent = 'i';
+      infoBtn.title = `在右侧速览 ${it.name} 详细数值`;
+      infoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        syncDeployDemoInspect(it.slug);
+      });
+      const dropBtn = document.createElement('button');
+      dropBtn.type = 'button';
+      dropBtn.className = 'ui-portrait-airdrop';
+      dropBtn.disabled = it.cd > 0;
+      dropBtn.title = `即时空投 ${it.name}`;
+      dropBtn.replaceChildren(createHudIconSvg('airdrop', { size: 13 }));
+      dropBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        triggerDeployDemoHeavyDeal(it, card);
+      });
+      if (it.ch === 'ground') {
+        const stepper = document.createElement('span');
+        stepper.className = 'ui-portrait-cargo-stepper';
+        stepper.hidden = cargoQty <= 0;
+        const btnMinus = document.createElement('button');
+        btnMinus.type = 'button';
+        btnMinus.className = 'ui-portrait-cargo-step-btn';
+        btnMinus.textContent = '−';
+        btnMinus.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cur = deployDemoCargoMap.get(it.slug) || 0;
+          if (cur <= 1) deployDemoCargoMap.delete(it.slug);
+          else deployDemoCargoMap.set(it.slug, cur - 1);
+          renderDeployDemoCards();
+        });
+        const valSpan = document.createElement('span');
+        valSpan.className = 'ui-portrait-cargo-step-val';
+        valSpan.textContent = `×${Math.max(1, cargoQty)}`;
+        const btnPlus = document.createElement('button');
+        btnPlus.type = 'button';
+        btnPlus.className = 'ui-portrait-cargo-step-btn';
+        btnPlus.textContent = '+';
+        btnPlus.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deployDemoCargoMap.set(it.slug, Math.min(4, (deployDemoCargoMap.get(it.slug) || 0) + 1));
+          renderDeployDemoCards();
+        });
+        stepper.append(btnMinus, valSpan, btnPlus);
+
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'ui-portrait-add-btn';
+        addBtn.textContent = '+';
+        addBtn.hidden = cargoQty > 0;
+        addBtn.title = `加入演示空运待发舱：${it.name}`;
+        addBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          deployDemoCargoMap.set(it.slug, (deployDemoCargoMap.get(it.slug) || 0) + 1);
+          if (deployDemoStatus) deployDemoStatus.textContent = `已加选 ${it.name} 入空运待发舱（点击 −/+ 增减）`;
+          renderDeployDemoCards();
+        });
+        actions.append(stepper, addBtn, dropBtn, infoBtn);
+      } else {
+        actions.append(dropBtn, infoBtn);
+      }
+      top.append(tags, actions);
+
+      const foot = document.createElement('div');
+      foot.className = 'ui-portrait-foot';
+      foot.innerHTML = `<div class="ui-portrait-name">${it.name}</div><div class="ui-portrait-meta"><span class="ui-portrait-wep">${it.wep}</span><span class="ui-portrait-quota">${it.quota}</span></div>`;
+
+      card.append(wrap, top, foot);
+      if (it.cd > 0) {
+        const veil = document.createElement('div');
+        veil.className = 'ui-portrait-cd';
+        veil.innerHTML = `<span class="ui-portrait-cd-badge">整备 ${it.cd}s</span>`;
+        card.append(veil);
+      }
+      card.addEventListener('click', () => {
+        if (it.cd > 0) return;
+        deployDemoPick = deployDemoPick === it.slug ? null : it.slug;
+        if (deployDemoPickTitle) {
+          deployDemoPickTitle.textContent = deployDemoPick ? `地图落点预览：${it.name}` : '地图落点预览：M1A2 SEP v2';
+        }
+        if (deployDemoStatus) {
+          deployDemoStatus.textContent = deployDemoPick
+            ? `已进入落点瞄准：${it.name}（再次点击取消）`
+            : '左键点卡落点 · 悬停分瓣空投伞触发厚重发牌';
+        }
+        renderDeployDemoCards();
+      });
+      deployDemoGrid.append(card);
+    }
+  };
+  document.querySelectorAll('#v22-deploy-inbound-demo .ui-banner-card-art[data-atlas-slug]').forEach((artEl) => {
+    const slug = artEl.dataset.atlasSlug || '';
+    const kind = artEl.dataset.atlasKind || 'ifv';
+    artEl.replaceChildren(createVehiclePortraitEl(slug, { kind, iconSize: 28, alt: slug }));
+  });
+  renderDeployDemoCards();
+  renderDeployDemoHand();
+
+  document.getElementById('v22-deploy-flip-enter-btn')?.addEventListener('click', () => {
+    const res = runDeployCardsFlipEntrance(deployDemoGrid, {
+      stepMs: 15,
+      durMs: 460,
+      delayCapMs: 260,
+      viewportOnly: true,
+      isSfxEnabled: () => false,
+    });
+    if (deployDemoStatus && res) {
+      deployDemoStatus.textContent = `已播 180° 三楔盾卡背对角波浪翻面入场（${res.animatedCount} 卡 · ${res.totalMs}ms）`;
+    }
+  });
+  document.getElementById('v22-deploy-heavy-deal-btn')?.addEventListener('click', () => {
+    const firstCard = deployDemoGrid?.querySelector('.ui-portrait-card[data-slug="US_M1A2SEP2"]');
+    triggerDeployDemoHeavyDeal(DEPLOY_DEMO_ITEMS[0], firstCard);
+  });
+  document.getElementById('v22-deploy-pick-back-demo')?.addEventListener('click', () => {
+    deployDemoPick = null;
+    if (deployDemoStatus) deployDemoStatus.textContent = '已从 36px 选点条平滑退回发牌桌';
+    renderDeployDemoCards();
+  });
+
+  document.getElementById('v22-deploy-cat-demo')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-demo-cat]');
+    if (!btn) return;
+    deployDemoCat = btn.dataset.demoCat || 'all';
+    document.querySelectorAll('#v22-deploy-cat-demo button').forEach(b => b.classList.toggle('active', b === btn));
+    animatePanelHeight(deployDemoTray, () => {
+      renderDeployDemoCards();
+      runDeployCardsFlipEntrance(deployDemoGrid, {
+        stepMs: 15,
+        durMs: 460,
+        delayCapMs: 260,
+        viewportOnly: true,
+        isSfxEnabled: () => false,
+      });
+    }, { collapsed: false, durationMs: 220 });
+  });
+
+  renderDeployTriggerContent(deployDemoTrigger, deployDemoOpen);
+  deployDemoTrigger?.addEventListener('click', () => {
+    deployDemoOpen = !deployDemoOpen;
+    deployDemoTrigger.classList.toggle('is-open', deployDemoOpen);
+    deployDemoTrigger.setAttribute('aria-expanded', deployDemoOpen ? 'true' : 'false');
+    renderDeployTriggerContent(deployDemoTrigger, deployDemoOpen);
+    animatePanelHeight(deployDemoTray, deployDemoOpen ? () => {
+      runDeployCardsFlipEntrance(deployDemoGrid, {
+        stepMs: 15,
+        durMs: 460,
+        delayCapMs: 260,
+        baseDelayMs: 40,
+        viewportOnly: true,
+        isSfxEnabled: () => false,
+      });
+    } : null, { collapsed: !deployDemoOpen, durationMs: 220 });
+  });
+  deployDemoIdleTrigger?.addEventListener('click', () => {
+    deployDemoTrigger?.click();
+  });
+
   return Object.freeze({
     applyDemoInputPrompt,
     focusNav,
@@ -3053,9 +3697,139 @@ function initV22CombatHudSection() {
 }
 
 /* ====== 初始化全部展区并暴露只读查询接口 ====== */
+function initV23MotionLabSection() {
+  const stage = document.getElementById('v23-motion-stage');
+  const motionSeg = document.getElementById('v23-motion-seg');
+  const slowSeg = document.getElementById('v23-slowmo-seg');
+  const statusBadge = document.getElementById('v23-motion-status-badge');
+  const flipStrip = document.getElementById('v23-flip-strip');
+  const scrambleOut = document.getElementById('v23-scramble-out');
+  const deltaOut = document.getElementById('v23-delta-out');
+  const toastBtn = document.getElementById('v23-toast-trigger');
+  const toastStack = document.getElementById('v23-motion-toast-stack');
+  const drawerBtn = document.getElementById('v23-toggle-drawer');
+  const modalBtn = document.getElementById('v23-toggle-modal');
+  const demoDrawer = document.getElementById('v23-demo-drawer');
+  const demoModal = document.getElementById('v23-demo-modal');
+  const cardPair = document.getElementById('v23-card-pair');
+
+  let slowScale = 1;
+  let currentPower = 129;
+  const savedPrefs = loadUiPrefs();
+
+  const updateBadge = (level) => {
+    if (!statusBadge) return;
+    const speedTxt = slowScale > 1 ? '0.35× 慢放' : '1.0× 原速';
+    statusBadge.textContent = `${UI_MOTION_LABELS[level] || level} · ${speedTxt}`;
+  };
+
+  const applySlowScale = () => {
+    if (!stage) return;
+    const lv = motionCtrl.getLevel();
+    if (lv === 'spring' && slowScale > 1) {
+      stage.style.setProperty('--ui-motion-scale', String(slowScale));
+    } else {
+      stage.style.removeProperty('--ui-motion-scale');
+    }
+    updateBadge(lv);
+  };
+
+  const motionCtrl = createUiMotionController(stage || document.documentElement, {
+    defaultLevel: savedPrefs.motionLevel || 'spring',
+    segContainer: motionSeg,
+    onChange: ({ level }) => {
+      document.documentElement.dataset.uiMotion = level;
+      saveUiPrefs({ motionLevel: level });
+      applySlowScale();
+    },
+  });
+  document.documentElement.dataset.uiMotion = motionCtrl.getLevel();
+  updateBadge(motionCtrl.getLevel());
+
+  const slowSegFlip = enhanceSegmentedFlip(slowSeg);
+  slowSeg?.addEventListener('click', e => {
+    const btn = e.target?.closest?.('[data-slow]');
+    if (!btn) return;
+    slowScale = Number(btn.dataset.slow) || 1;
+    slowSeg.querySelectorAll('[data-slow]').forEach(b => b.classList.toggle('active', b === btn));
+    slowSegFlip?.update(btn);
+    applySlowScale();
+  });
+
+  const flipCtrl = attachFlipIndicator(flipStrip);
+  flipStrip?.addEventListener('click', e => {
+    const btn = e.target?.closest?.('button[data-mode]');
+    if (!btn) return;
+    flipStrip.querySelectorAll('button[data-mode]').forEach(b => {
+      const active = b === btn;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    flipCtrl?.update(btn);
+    scrambleText(scrambleOut, btn.dataset.readout || '', 320);
+    const nextPower = Number(btn.dataset.power) || 129;
+    animateNumberDelta(deltaOut, currentPower, nextPower, { durationMs: 320, suffix: ' PTS' });
+    currentPower = nextPower;
+  });
+
+  attachPointerSpotlight('.ui-spotlight', stage || document);
+  const labToast = createToastManager(toastStack, { maxItems: 3, durationMs: 2400 });
+
+  toastBtn?.addEventListener('click', () => {
+    labToast.push('V2.3 弹力通知已推送', '入场 290ms 物理微过冲 · 离场 185ms 快速消隐', 'select');
+  });
+
+  cardPair?.addEventListener('click', e => {
+    const tile = e.target?.closest?.('.v23-unit-tile');
+    if (!tile) return;
+    const unit = tile.dataset.unit || 'UNIT';
+    const nextVal = unit.includes('A-10') ? 420 : 285;
+    animateNumberDelta(deltaOut, currentPower, nextVal, { durationMs: 290, suffix: ' PTS' });
+    currentPower = nextVal;
+    labToast.push(`已锁定 ${unit}`, '纯 translate3d 抬升与四角弹簧锁框，零 transform: scale()', unit.includes('A-10') ? 'select' : 'ground');
+  });
+
+  drawerBtn?.addEventListener('click', () => {
+    demoDrawer?.classList.toggle('is-open');
+  });
+
+  modalBtn?.addEventListener('click', () => {
+    demoModal?.classList.toggle('is-open');
+  });
+
+  return Object.freeze({
+    setMotionLevel: lv => {
+      const next = motionCtrl.setLevel(lv, { silent: false });
+      applySlowScale();
+      return next;
+    },
+    getMetrics: () => {
+      const cs = getComputedStyle(document.documentElement);
+      const motionInk = motionSeg?.querySelector(':scope > .ui-flip-ink');
+      const modalBgEl = document.getElementById('v22-modal-backdrop');
+      return {
+        motionLevel: motionCtrl.getLevel(),
+        slowScale,
+        easeEnter: cs.getPropertyValue('--ui-ease-enter').trim(),
+        easeExit: cs.getPropertyValue('--ui-ease-exit').trim(),
+        easeFlip: cs.getPropertyValue('--ui-ease-flip').trim(),
+        easeMech: cs.getPropertyValue('--ui-ease-mech').trim(),
+        drawerOpen: Boolean(demoDrawer?.classList.contains('is-open')),
+        modalOpen: Boolean(demoModal?.classList.contains('is-open')),
+        flipInkWidth: flipCtrl?.ink?.offsetWidth || 0,
+        motionSegFlipEnhanced: Boolean(motionSeg?.classList.contains('is-flip-enhanced') && motionInk),
+        motionSegFlipX: Number(motionInk?.dataset?.flipX || 0),
+        motionSegFlipW: Number(motionInk?.dataset?.flipW || 0),
+        slowSegFlipEnhanced: Boolean(slowSeg?.classList.contains('is-flip-enhanced') && slowSegFlip?.ink),
+        overlayBackdropHidden: Boolean(modalBgEl?.hidden),
+        overlayBackdropLeaving: Boolean(modalBgEl?.classList.contains('is-leaving')),
+      };
+    },
+  });
+}
+
 await loadStatusIdentity();
 const sandboxCtrl = initSandbox();
-escStack.register('debug-drawer', () => !drawerEl.hidden, () => setDrawerOpen(false));
 initUiSelects();
 renderColorMatrix();
 renderTypeScale();
@@ -3063,13 +3837,33 @@ renderIconShowcase();
 renderUnitCardDemo();
 const clusterCtrl = initClusterDemo();
 const hudScaleCtrl = initHudScaleSection();
-initV22Showcase();
+const v22ShowcaseCtrl = initV22Showcase();
 const combatHudCtrl = initV22CombatHudSection();
+const motionLabCtrl = initV23MotionLabSection();
+const glassCtrl = createUiGlassController(document.documentElement, {
+  defaultMode: 'glass',
+  segContainer: document.getElementById('v22-topbar-glass-seg'),
+  onChange: ({ mode, label }) => showToast(`HUD 材质已切换：${label || UI_GLASS_LABELS[mode]}`),
+});
+
+const qtyDemoSeg = document.getElementById('v22-deploy-qty-seg-demo');
+if (qtyDemoSeg) {
+  const qtyLbl = document.getElementById('v22-deploy-qty-aircraft-demo');
+  qtyDemoSeg.addEventListener('click', (ev) => {
+    const btn = ev.target?.closest?.('.ui-deploy-qty-btn');
+    if (!btn || btn.disabled) return;
+    const qty = Number(btn.dataset.demoQty) || 1;
+    qtyDemoSeg.querySelectorAll('.ui-deploy-qty-btn').forEach(b => b.classList.toggle('active', b === btn));
+    if (qtyLbl) qtyLbl.textContent = `C-17 ×${qty}`;
+  });
+}
 
 window.uiSpec = Object.freeze({
-  version: 'V2.2',
+  version: 'V2.3',
   ready: true,
   getStatusIdentity: () => statusIdentity,
+  getPortraitAtlasState: () => getPortraitAtlasState(),
+  getPosterAtlasState: () => getPosterAtlasState(),
   getPalette: () => readSemanticPalette(),
   getBrandIdentity: () => ({ ...BRAND_IDENTITY, layerKeys: Object.keys(BRAND_LOGO_LAYERS) }),
   getSilhouettes: () => ({ ...VEHICLE_SILHOUETTES }),
@@ -3078,18 +3872,48 @@ window.uiSpec = Object.freeze({
   setInputPromptDemo: (mode, swap) => combatHudCtrl.applyDemoInputPrompt(mode, swap),
   getGamepadSpecMetrics: () => combatHudCtrl.getGamepadMetrics(),
   getFocusNavigator: () => combatHudCtrl.focusNav,
-  isDrawerOpen: () => !drawerEl.hidden,
   getSandboxMetrics: () => sandboxCtrl.getMetrics(),
   getClusterMetrics: () => clusterCtrl.getMetrics(),
   setClusterSpacing: m => clusterCtrl.setSpacing(m),
   setHudScale: s => hudScaleCtrl.setSize(s),
   getHudScaleMetrics: () => hudScaleCtrl.getMetrics(),
   getV22CombatHudMetrics: () => combatHudCtrl.getMetrics(),
+  getV23MotionSpec: () => UI_MOTION_SPEC,
+  getV23MotionMetrics: () => motionLabCtrl.getMetrics(),
+  setMotionLevel: lv => motionLabCtrl.setMotionLevel(lv),
+  setHudGlassMode: m => glassCtrl.setMode(m),
+  getHudGlassMetrics: () => {
+    const notch = document.querySelector('#v22-topbar-demo .ui-topbar-notch.is-center');
+    const filletPath = document.querySelector('#v22-topbar-demo .ui-topbar-fillet path.ui-fillet-fill');
+    const toastEl = document.getElementById('v22-tb-toast-demo');
+    const triggerEl = document.getElementById('v22-deploy-trigger-demo');
+    return {
+      hudGlassMode: glassCtrl.getMode(),
+      dataUiGlass: document.documentElement.dataset.uiGlass || 'glass',
+      notchBeforeBlur: notch ? getComputedStyle(notch, '::before').backdropFilter : 'none',
+      filletFill: filletPath ? getComputedStyle(filletPath).fill : '',
+      toastBlur: toastEl ? getComputedStyle(toastEl).backdropFilter : 'none',
+      triggerBlur: triggerEl ? getComputedStyle(triggerEl).backdropFilter : 'none',
+    };
+  },
+  toggleDemoOverlayModal: open => v22ShowcaseCtrl.openModal(open),
+  getV23MotionReady: () => Boolean(
+    document.getElementById('sec-motion-lab')
+    && document.getElementById('v23-motion-stage')
+    && document.querySelector('#v23-flip-strip.ui-flip-strip .ui-flip-ink')
+    && document.querySelector('#v23-motion-seg.is-flip-enhanced > .ui-flip-ink')
+    && document.querySelector('#v23-slowmo-seg.is-flip-enhanced > .ui-flip-ink')
+    && document.querySelector('#v23-slot-roll-btn .ui-slot-roll .ui-slot-roll-track')
+    && document.querySelectorAll('#v23-card-pair .ui-motion-card.ui-spotlight .ui-reticle-brackets').length === 2
+    && document.querySelector('#v23-demo-drawer.ui-motion-drawer')
+    && document.querySelector('#v23-demo-modal.ui-motion-modal')
+    && getComputedStyle(document.documentElement).getPropertyValue('--ui-ease-enter').includes('1.28')
+  ),
   getWheelMetrics: () => {
     const svg = document.querySelector('#v22-wheel .ui-wheel-svg');
     const slots = [...document.querySelectorAll('#v22-wheel .ui-wheel-slot')];
     const center = document.querySelector('#v22-wheel .ui-wheel-center');
-    const clampSample = clampWheelVisualCenter({ x: 10, y: 10 }, 1208, 680);
+    const clampSample = clampWheelVisualCenter({ x: 10, y: 10 }, 960, 540);
     return {
       hasSvg: Boolean(svg),
       slotCount: slots.length,
@@ -3107,7 +3931,6 @@ window.uiSpec = Object.freeze({
     && document.querySelector('.ui-wheel')
     && document.querySelector('#v22-wheel .ui-wheel-svg')
     && document.querySelectorAll('#v22-wheel .ui-wheel-slot').length === 8
-    && document.querySelector('.ui-cap-bar')
     && document.querySelector('.ui-cur-action')
     && document.getElementById('v22-modal-backdrop')
     && document.querySelector('.ui-banner-card')
@@ -3132,7 +3955,7 @@ window.uiSpec = Object.freeze({
     && document.querySelector('.ui-back-home')
     && document.querySelector('#v22-vd-full-mount .ui-vd-card')
     && document.querySelector('#v22-vd-hover-mount .ui-vd-hover')
-    && document.querySelector('#v22-vd-armory-mount .ui-vd-card.is-narrow')
+    && document.querySelector('#v22-vd-armory-mount .ui-vd-card.is-narrow.ui-vd-card--dossier')
     && document.querySelectorAll('#v22-gp-glyph-gallery svg[data-gp-glyph]').length >= 20
     && document.getElementById('v22-focus-sandbox')
     && document.querySelector('#v22-gp-diamond-demo.ui-cmd-wep-grid.is-diamond')
@@ -3141,5 +3964,44 @@ window.uiSpec = Object.freeze({
     && document.querySelector('#v22-gamepad-spec-card .ui-banner-card.is-gp-live-focal')
     && document.querySelector('#v22-gamepad-spec-card .ui-card-cg-badge')
     && document.querySelector('#v22-gamepad-spec-card .ui-card-min-tick')
+    && document.querySelector('#v22-topbar-demo.ui-topbar-tri')
+    && document.getElementById('v22-topbar-glass-seg')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-notch')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-fillet')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-ops')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-center')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-ring')
+    && document.querySelectorAll('#v22-topbar-demo .ui-zone-chip').length === 3
+    && document.querySelector('#v22-topbar-demo .ui-topbar-sys')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-drawer')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-sat')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-arc-handle')
+    && document.querySelector('#v22-topbar-demo .ui-fps-whisper')
+    && document.querySelector('#v22-topbar-demo .ui-fps-whisper .ui-fps-dot')
+    && document.querySelector('#v22-tb-toast-demo.ui-hud-toast')
+    && document.querySelectorAll('#v22-topbar-fps-trio .ui-fps-whisper').length === 3
+    && document.querySelector('#v22-deploy-trigger-demo.ui-deploy-trigger')
+    && document.querySelector('#v22-deploy-tray-demo.ui-deploy-tray')
+    && document.querySelectorAll('#v22-deploy-cat-demo .ui-deploy-cat-pill').length >= 3
+    && document.querySelector('#v22-deploy-cards-demo.ui-scroll')
+    && document.querySelectorAll('#v22-deploy-cards-demo .ui-portrait-card').length >= 6
+    && document.querySelector('#v22-deploy-cards-demo svg[data-hud-icon="airdrop"]')
+    && document.querySelector('#v22-deploy-pick-banner-demo.ui-deploy-pick-banner')
+    && document.querySelector('#v22-deploy-qty-seg-demo.ui-deploy-qty-seg')
+    && document.querySelector('#v22-deploy-cargo-bar-demo.ui-deploy-cargo-bar')
+    && document.querySelector('#v22-deploy-cargo-bar-demo .ui-deploy-cargo-chip')
+    && document.querySelector('#v22-deploy-cargo-bar-demo .ui-portrait-cargo-stepper')
+    && document.querySelector('#v22-deploy-cargo-bar-demo .ui-portrait-add-btn')
+    && document.querySelector('#v22-deploy-inbound-demo .ui-card-inbound-badge')
+    && document.querySelector('#v22-deploy-tray-demo .ui-deploy-recall-veil')
+    && document.querySelector('#v22-deploy-hand-strip .ui-card-recall-btn')
+    && document.querySelector('#v22-menu-blade-card .ui-cmd-blade')
+    && document.querySelector('#v22-menu-blade-card .ui-pause-blade')
+    && document.querySelector('#v22-menu-blade-card .ui-pause-sitrep-blade')
+    && document.querySelector('#v22-menu-blade-card .ui-pause-drawer')
+    && document.querySelector('#v22-menu-blade-card .ui-ctrl-grid')
+    && document.querySelector('#v22-menu-blade-card .ui-dev-modal')
+    && document.querySelector('.ui-veh-sprite-stage')
+    && document.querySelector('.ui-veh-sprite')
   ),
 });

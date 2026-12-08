@@ -64,15 +64,38 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.goto(f"{base_url}{norm_path}?aspect=16:9", wait_until="domcontentloaded", timeout=45000)
             page.wait_for_function("() => window.__SCV_MAP__ && window.__SCV_MAP__.isCoreReady() === true", timeout=60000)
             report["browser_version"] = browser.version
-            page.wait_for_timeout(600)
+            page.wait_for_function(
+                "() => { const c = document.getElementById('scv-boot-curtain'); return !c || c.hidden || getComputedStyle(c).display === 'none'; }",
+                polling=250,
+                timeout=45000,
+            )
+            page.wait_for_timeout(250)
 
-            # 2. 680p 16:9 基线、无原生 <select>、无大面积模糊验证
+            # 2. 540p 16:9 基线、无原生 <select>、L1 轻烟炭毛玻璃 & 极速实底双态切换验证
             base_state = page.evaluate(
                 """() => {
                     const cv = document.querySelector('#canvas-host > canvas');
                     const cs = cv ? getComputedStyle(cv) : null;
-                    const pods = [...document.querySelectorAll('.ui-pod')];
-                    const allNoBlur = pods.every(p => getComputedStyle(p).backdropFilter === 'none');
+                    const snapGlass = () => {
+                        const pods = [...document.querySelectorAll('.ui-pod')];
+                        const notch = document.getElementById('hud-top-center-notch');
+                        const filletPath = document.querySelector('#hud-top-center-notch .ui-topbar-fillet path.ui-fillet-fill');
+                        const trigger = document.querySelector('.ui-deploy-trigger');
+                        const toast = document.getElementById('hud-top-toast') || document.querySelector('.ui-hud-toast');
+                        return {
+                            dataUiGlass: document.documentElement.dataset.uiGlass || 'glass',
+                            podCount: pods.length,
+                            podsBlurs: pods.map(p => getComputedStyle(p).backdropFilter),
+                            notchBeforeBlur: notch ? getComputedStyle(notch, '::before').backdropFilter : 'none',
+                            filletFill: filletPath ? getComputedStyle(filletPath).fill : '',
+                            triggerBlur: trigger ? getComputedStyle(trigger).backdropFilter : 'none',
+                            toastBlur: toast ? getComputedStyle(toast).backdropFilter : 'none',
+                        };
+                    };
+                    const glassSnap = snapGlass();
+                    document.documentElement.dataset.uiGlass = 'solid';
+                    const solidSnap = snapGlass();
+                    document.documentElement.dataset.uiGlass = glassSnap.dataUiGlass;
                     return {
                         baseline: window.__SCV_MAP__.getRenderBaseline(),
                         hud: window.__SCV_MAP__.getUiHudState(),
@@ -80,52 +103,84 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                         imageRendering: cs?.imageRendering,
                         filter: cs?.filter,
                         nativeSelectCount: document.querySelectorAll('select').length,
-                        allPodsNoBlur: allNoBlur,
-                        podCount: pods.length,
+                        glassSnap,
+                        solidSnap,
+                        podCount: glassSnap.podCount,
                     };
                 }"""
             )
+            g = base_state["glassSnap"]
+            s = base_state["solidSnap"]
+            ok_glass = (
+                base_state["hud"].get("hudGlassMode") == "glass"
+                and g["podCount"] >= 3
+                and all("blur(10px)" in bf for bf in g["podsBlurs"])
+                and "blur(10px)" in g["notchBeforeBlur"]
+                and g["filletFill"] == "none"
+                and "blur(10px)" in g["triggerBlur"]
+                and "blur(10px)" in g["toastBlur"]
+                and all(bf == "none" for bf in s["podsBlurs"])
+                and s["notchBeforeBlur"] == "none"
+                and s["triggerBlur"] == "none"
+                and s["toastBlur"] == "none"
+            )
             ok_base = (
-                base_state["canvasAttr"] == [1208, 680]
+                base_state["canvasAttr"] == [960, 540]
                 and base_state["imageRendering"] == "pixelated"
-                and "sepia" in (base_state["filter"] or "")
+                and base_state["filter"] == "none"
+                and base_state["baseline"].get("styleRevision") == "a1-tactical-diorama-v2"
                 and base_state["nativeSelectCount"] == 0
-                and base_state["allPodsNoBlur"] is True
+                and ok_glass
                 and base_state["hud"]["uiSize"] == "lg"
                 and base_state["hud"]["heroCount"] == 3
             )
-            record("16:9 680p基线与V2.1 HUD实底渲染及零原生select校验", ok_base, base_state)
+            record("16:9 540p基线与V2.3 HUD L1轻烟炭毛玻璃/实底切换及零原生select校验", ok_base, base_state)
             page.screenshot(path=str(out_dir / "01-16x9-lg首屏.png"))
 
-            # 3. 展开右抽屉，测试三档原生物理尺码递增、100混编负载及添加高楼物理派生
-            page.locator("#btn-toggle-editor").click()
+            # 3. 按 P 展开右抽屉，测试三档原生物理尺码递增、100混编负载及添加高楼物理派生
+            page.keyboard.press("p")
             page.locator("#editor-drawer").wait_for(state="visible")
             scale_metrics = {}
+            expected_deck_heights = {"compact": 148, "lg": 176, "xl": 200}
             for sz in ("compact", "lg", "xl"):
                 page.locator(f'#hud-size-seg button[data-size="{sz}"]').click()
-                page.wait_for_timeout(120)
+                target_dh = expected_deck_heights[sz]
+                page.wait_for_function(
+                    f"() => Math.abs((document.getElementById('hud-card-deck')?.getBoundingClientRect().height || 0) - {target_dh}) <= 1.5",
+                    timeout=5000,
+                )
+                page.wait_for_timeout(60)
                 scale_metrics[sz] = page.evaluate(
                     """() => {
-                        const btn = document.getElementById('btn-toggle-editor');
+                        const btn = document.getElementById('btn-quick-pause') || document.getElementById('hud-back-lobby-btn');
                         const cell = document.querySelector('#hud-cmd-grid .ui-cmd-wep-card');
+                        const deckEl = document.getElementById('hud-card-deck');
                         const items = [...document.querySelectorAll('#hud-cmd-grid .ui-cmd-wep-card, #hud-cmd-grid .ui-cmd-util-btn')];
                         const host = document.getElementById('canvas-host');
                         return {
                             uiSize: window.__SCV_MAP__.getUiHudState().uiSize,
                             btnH: Math.round(btn.getBoundingClientRect().height * 10) / 10,
                             cmdH: Math.round((cell?.getBoundingClientRect().height || 0) * 10) / 10,
+                            deckH: Math.round((deckEl?.getBoundingClientRect().height || 0) * 10) / 10,
                             cmdSvgCount: items.filter(c => Boolean(c.querySelector('svg'))).length,
                             cmdSubCount: document.querySelectorAll('#hud-cmd-grid .c-sub').length,
                             isPartitioned: Boolean(document.getElementById('hud-cmd-grid')?.classList.contains('is-partitioned')),
                             transform: getComputedStyle(host).transform,
+                            radarAvoidOk: (() => {
+                                const ed = document.getElementById('editor-drawer')?.getBoundingClientRect();
+                                const rd = document.getElementById('hud-radar-dock')?.getBoundingClientRect();
+                                return Boolean(ed && rd && rd.right <= ed.left + 2);
+                            })(),
                         };
                     }"""
                 )
             ok_scale = (
                 scale_metrics["compact"]["btnH"] < scale_metrics["lg"]["btnH"] < scale_metrics["xl"]["btnH"]
                 and scale_metrics["compact"]["cmdH"] < scale_metrics["lg"]["cmdH"] < scale_metrics["xl"]["cmdH"]
+                and scale_metrics["compact"]["deckH"] < scale_metrics["lg"]["deckH"] < scale_metrics["xl"]["deckH"]
                 and all(v["isPartitioned"] and v["cmdSvgCount"] == 6 and v["cmdSubCount"] == 0 for v in scale_metrics.values())
                 and all(v["transform"] == "none" for v in scale_metrics.values())
+                and all(v["radarAvoidOk"] for v in scale_metrics.values())
             )
             page.locator("#btn-load-100").click()
             page.locator("#btn-ed-add-bldg").click()
@@ -204,35 +259,68 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 },
             )
 
-            # 5. 2560×1080 视口下切换 21:9 (1588×680) Hor+ 核验顶栏正间距、放大 1:1 雷达、大图标指令舱与弹性居中卡片坞
+            # 5. 2560×1080 视口下切换 21:9 (1588×680) Hor+ 核验顶栏正间距、右上角方案A 1:1 雷达、大图标指令舱与释放左下后加宽卡片坞
             page.set_viewport_size({"width": 2560, "height": 1080})
-            page.locator("#btn-quick-aspect").click()
+            page.keyboard.press("u")
             page.wait_for_timeout(350)
             wide_metrics = page.evaluate(
                 """() => {
+                    const hostRect = document.getElementById('canvas-host').getBoundingClientRect();
+                    const gridRect = (document.getElementById('hud-grid') || document.getElementById('canvas-host')).getBoundingClientRect();
                     const cv = document.querySelector('#canvas-host > canvas');
                     const tl = document.querySelector('.scv-top-left').getBoundingClientRect();
                     const tc = document.querySelector('.scv-top-center').getBoundingClientRect();
                     const tr = document.querySelector('.scv-top-right').getBoundingClientRect();
-                    const bl = document.querySelector('.scv-bl-wing').getBoundingClientRect();
-                    const deck = document.querySelector('.scv-card-deck').getBoundingClientRect();
+                    const deployRailEl = document.getElementById('hud-deploy-rail');
+                    const deployRail = deployRailEl ? deployRailEl.getBoundingClientRect() : null;
+                    const deckEl = document.querySelector('.scv-card-deck');
+                    const deck = deckEl.getBoundingClientRect();
                     const br = document.querySelector('.scv-br-wing').getBoundingClientRect();
+                    const rightDockEl = document.querySelector('.scv-right-dock');
                     const mm = document.getElementById('hud-minimap-box').getBoundingClientRect();
                     const cells = [...document.querySelectorAll('#hud-cmd-grid .ui-cmd-wep-card, #hud-cmd-grid .ui-cmd-util-btn')];
                     const radarDock = document.getElementById('hud-radar-dock').getBoundingClientRect();
+                    const earBtns = [...document.querySelectorAll('#hud-radar-ear-rail .scv-ear-btn')].map(b => b.getBoundingClientRect());
+                    const shoulderHidden = Boolean(document.getElementById('hud-cg-shoulder')?.hidden);
                     const pipSt = window.__SCV_MAP__.getPipCamState();
+                    const allCards = [...document.querySelectorAll('#hud-cards-grid .scv-unit-card')];
+                    const activeCards = allCards.filter(c => c.classList.contains('active'));
+                    const eyeInsideHdr = activeCards.length >= 1 && allCards.every(card => {
+                        const hdr = card.querySelector('.scv-card-hdr');
+                        const eye = card.querySelector('.scv-card-eye-btn');
+                        const art = card.querySelector('.ui-banner-card-art');
+                        if (!hdr || !eye || !art) return false;
+                        if (!card.classList.contains('active')) {
+                            return getComputedStyle(eye).display === 'none';
+                        }
+                        const hr = hdr.getBoundingClientRect();
+                        const er = eye.getBoundingClientRect();
+                        const ar = art.getBoundingClientRect();
+                        return er.width >= 14 && er.left >= hr.left - 1 && er.right <= hr.right + 1 && er.top >= hr.top - 1 && er.bottom <= hr.bottom + 1 && er.bottom <= ar.top + 1;
+                    });
                     return {
                         canvasAttr: cv ? [cv.width, cv.height] : null,
                         hud: window.__SCV_MAP__.getUiHudState(),
                         topGapL: Math.round(tc.left - tl.right),
                         topGapR: Math.round(tr.left - tc.right),
-                        bottomCenterClearance: Math.round(br.left - bl.right),
+                        bottomAvailLeft: Math.round(br.left - gridRect.left),
+                        deployRailLeft: deployRail ? Math.round(deployRail.left - gridRect.left) : null,
+                        radarRightGap: Math.round(gridRect.right - radarDock.right),
+                        deckLeft: Math.round(deck.left - gridRect.left),
+                        deckBottomGap: Math.round(gridRect.bottom - deck.bottom),
+                        rightDockRightGap: Math.round(gridRect.right - br.right),
+                        rightDockBottomGap: Math.round(gridRect.bottom - br.bottom),
+                        deckRadius: getComputedStyle(deckEl).borderRadius,
+                        rightDockRadius: rightDockEl ? getComputedStyle(rightDockEl).borderRadius : '',
                         deckWidth: Math.round(deck.width),
                         deckHeight: Math.round(deck.height),
                         rightDockWidth: Math.round(br.width),
                         mmWidth: Math.round(mm.width * 10) / 10,
                         mmHeight: Math.round(mm.height * 10) / 10,
-                        radarRightDiffH: Math.round(Math.abs(radarDock.height - br.height)),
+                        radarAtTopRight: radarDock.top >= tr.bottom - 1 && radarDock.left > tc.right && radarDock.right <= hostRect.right + 2,
+                        earBtnsInside: earBtns.length === 4 && earBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1 && r.height >= 16),
+                        shoulderHidden,
+                        eyeInsideHdr,
                         hasDeployRail: Boolean(document.getElementById('hud-deploy-rail')),
                         pipFrameCount: pipSt?.frameCount || 0,
                         pipEnvExcluded: Boolean(pipSt?.environmentExcluded),
@@ -244,7 +332,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                         cmdGridH: Math.round((document.getElementById('hud-cmd-grid')?.getBoundingClientRect().height || 0) * 10) / 10,
                         cmdSvgCount: cells.filter(c => Boolean(c.querySelector('svg'))).length,
                         cmdSubCount: document.querySelectorAll('#hud-cmd-grid .c-sub').length,
-                        threeBaysNoOverlap: bl.right <= deck.left + 2 && deck.right <= br.left + 2,
+                        twoBaysNoOverlap: deck.right <= br.left + 2,
                     };
                 }"""
             )
@@ -255,18 +343,30 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.wait_for_timeout(300)
             wide_metrics["moveCmdGridH"] = move_grid_h
             ok_wide = (
-                wide_metrics["canvasAttr"] == [1588, 680]
+                wide_metrics["canvasAttr"] == [1280, 540]
                 and wide_metrics["hud"]["aspectKey"] == "21:9"
                 and wide_metrics["topGapL"] > 0
                 and wide_metrics["topGapR"] > 0
-                and wide_metrics["bottomCenterClearance"] > 300
-                and wide_metrics["threeBaysNoOverlap"] is True
-                and 300 <= wide_metrics["deckWidth"] < wide_metrics["bottomCenterClearance"] - 200
-                and wide_metrics["deckHeight"] <= 156
-                and wide_metrics["mmWidth"] >= 268
+                and wide_metrics["bottomAvailLeft"] > 700
+                and wide_metrics["twoBaysNoOverlap"] is True
+                and wide_metrics["shoulderHidden"] is True
+                and wide_metrics["eyeInsideHdr"] is True
+                and 10 <= wide_metrics["deckLeft"] <= 20
+                and 8 <= wide_metrics["deckBottomGap"] <= 18
+                and 10 <= wide_metrics["rightDockRightGap"] <= 20
+                and 8 <= wide_metrics["rightDockBottomGap"] <= 18
+                and wide_metrics["deployRailLeft"] is not None
+                and abs(wide_metrics["deckLeft"] - wide_metrics["deployRailLeft"]) <= 2
+                and abs(wide_metrics["rightDockRightGap"] - wide_metrics["radarRightGap"]) <= 2
+                and abs(wide_metrics["deckLeft"] - wide_metrics["rightDockRightGap"]) <= 2
+                and wide_metrics["deckRadius"] == "12px"
+                and wide_metrics["rightDockRadius"] == "12px"
+                and 168 <= wide_metrics["deckHeight"] <= 184
+                and wide_metrics["mmWidth"] >= 248
                 and abs(wide_metrics["mmWidth"] - wide_metrics["mmHeight"]) <= 1.5
+                and wide_metrics["radarAtTopRight"] is True
+                and wide_metrics["earBtnsInside"] is True
                 and wide_metrics["rightDockWidth"] >= 400
-                and wide_metrics["radarRightDiffH"] <= 18
                 and wide_metrics["hasDeployRail"] is True
                 and wide_metrics["pipFrameCount"] >= 1
                 and wide_metrics["pipEnvExcluded"] is True
@@ -277,8 +377,47 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 and wide_metrics["cmdSvgCount"] == 6
                 and wide_metrics["cmdSubCount"] == 0
             )
-            record("2560x1080下21:9 680p Hor+画布与放大1:1雷达、大图标指令舱及弹性卡片坞校验", ok_wide, wide_metrics)
+            record("2560x1080下21:9 540p Hor+画布与右上角方案A雷达、大图标指令舱及底栏加宽校验", ok_wide, wide_metrics)
             page.screenshot(path=str(out_dir / "04-21x9-2560超宽实景.png"))
+
+            # 6. 1600×900 视口下测试 M 键从右上角向左下展开大号暗绿雷达与 Esc 优先收回
+            page.set_viewport_size({"width": 1600, "height": 900})
+            page.keyboard.press("u")
+            page.keyboard.press("u")
+            page.wait_for_timeout(200)
+            page.keyboard.press("m")
+            page.wait_for_function("() => window.__SCV_MAP__.getUiHudState().minimapExpanded === true", timeout=5000)
+            page.wait_for_function(
+                """() => {
+                    const r = document.getElementById('hud-minimap-box')?.getBoundingClientRect();
+                    return Boolean(r && r.width >= 390 && Math.abs(r.width - r.height) <= 2);
+                }""",
+                timeout=5000,
+            )
+            exp_metrics = page.evaluate(
+                """() => {
+                    const tr = document.querySelector('.scv-top-right').getBoundingClientRect();
+                    const dock = document.getElementById('hud-radar-dock').getBoundingClientRect();
+                    const mm = document.getElementById('hud-minimap-box').getBoundingClientRect();
+                    return {
+                        hud: window.__SCV_MAP__.getUiHudState(),
+                        mmW: Math.round(mm.width),
+                        mmH: Math.round(mm.height),
+                        belowTopbar: dock.top >= tr.bottom - 1,
+                    };
+                }"""
+            )
+            ok_exp = (
+                exp_metrics["hud"]["minimapExpanded"] is True
+                and exp_metrics["hud"]["minimapActiveTheme"] == "phosphor_radar"
+                and exp_metrics["mmW"] >= 390
+                and abs(exp_metrics["mmW"] - exp_metrics["mmH"]) <= 2
+                and exp_metrics["belowTopbar"] is True
+            )
+            record("M键从右上角向左下展开暗绿大雷达与零顶栏碰撞校验", ok_exp, exp_metrics)
+            page.screenshot(path=str(out_dir / "05-右上M键展开暗绿雷达.png"))
+            page.keyboard.press("Escape")
+            page.wait_for_function("() => window.__SCV_MAP__.getUiHudState().minimapExpanded === false", timeout=5000)
 
             record("控制台与页面零报错", len(report["errors"]) == 0, report["errors"])
             report["passed"] = True

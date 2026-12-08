@@ -273,6 +273,10 @@ def sync_vehicles_v3() -> dict:
 
     copy_tree(VEH_DATA_SRC / "V3-归档打包", out_root / "v3")
     copy_tree(VEH_DATA_SRC / "V6-兵牌插画", out_root / "portraits")
+    if (VEH_DATA_SRC / "V7-银白微浮雕图集").is_dir():
+        copy_tree(VEH_DATA_SRC / "V7-银白微浮雕图集", out_root / "portraits-atlas")
+    if (VEH_DATA_SRC / "V10-流派B海报图集").is_dir():
+        copy_tree(VEH_DATA_SRC / "V10-流派B海报图集", out_root / "posters-atlas", {".webp", ".json"})
     copy_tree(VEH_DATA_SRC / "V2-全库编译" / "meta", out_root / "v2" / "meta", {".json"})
 
     v2_summary = VEH_DATA_SRC / "V2-全库编译" / "编译汇总.json"
@@ -672,6 +676,8 @@ def main() -> int:
             ("地图 B4", MAP_B4_SRC),
             ("载具 V3", VEH_DATA_SRC / "V3-归档打包"),
             ("载具 V6 兵牌", VEH_DATA_SRC / "V6-兵牌插画"),
+            ("载具 V7 银白兵牌图集", VEH_DATA_SRC / "V7-银白微浮雕图集"),
+            ("载具 V10 流派 B 海报图集", VEH_DATA_SRC / "V10-流派B海报图集"),
         ]:
             print(f"[check] {label}: {'OK' if p.exists() else 'MISSING'} -> {p.relative_to(ROOT)}")
         zom_src = args.zombies_src or ZOM_DATA_SRC

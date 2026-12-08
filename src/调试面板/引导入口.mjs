@@ -38,6 +38,9 @@ export function mountDevPanelEntry(options = {}) {
   const escStack = options.escStack || null;
   const routeKind = options.routeKind || 'play';
   const topbarHost = options.topbarHost || null;
+  const autoOpenTabId = typeof options.autoOpenTabId === 'string' && options.autoOpenTabId.trim()
+    ? options.autoOpenTabId.trim()
+    : null;
 
   let shellPromise = null;
   let shellInstance = null;
@@ -133,15 +136,16 @@ export function mountDevPanelEntry(options = {}) {
   };
   window.addEventListener('keydown', onKeydown, true);
 
-  // 仅当 URL 含 ?dev=1 时挂载极简顶栏徽标并自动展开（常态顶栏零新增 DOM）
+  // 仅当 URL 含 ?dev=1 或专项实验室显式指定 autoOpenTabId 时挂载极简顶栏徽标并自动展开（常态顶栏零新增 DOM）
   const devParamOn = isDevQueryEnabled();
-  if (devParamOn) {
+  const shouldAutoOpen = devParamOn || Boolean(autoOpenTabId);
+  if (shouldAutoOpen) {
     if (topbarHost && topbarHost instanceof HTMLElement && !document.getElementById('scv-dev-top-chip')) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.id = 'scv-dev-top-chip';
       chip.className = 'ui-btn ui-btn--sm devp-top-chip';
-      chip.textContent = 'DEV · F8';
+      chip.textContent = autoOpenTabId ? 'LAB · F8' : 'DEV · F8';
       chip.title = '展开或收起开发者测试面板（F8 / Ctrl+`）';
       chip.setAttribute('aria-pressed', 'false');
       chip.addEventListener('click', () => { toggle(); });
@@ -150,7 +154,7 @@ export function mountDevPanelEntry(options = {}) {
     }
     // 下一宏任务自动展开，避免阻塞主场景冷启动首帧
     setTimeout(() => {
-      if (!disposed) open();
+      if (!disposed) open(autoOpenTabId || null);
     }, 0);
   }
 

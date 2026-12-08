@@ -33,6 +33,7 @@ import {
   resolveRouteStyle,
 } from '../../src/界面规范/图标与标绘.mjs';
 import {
+  RENDER_STYLE_BASELINE,
   ASPECT_CYCLE,
   nextAspectKey,
   getStandardAspectSpec,
@@ -84,7 +85,10 @@ import { isFixedWingOrbiting } from '../../src/交互系统/指令与标绘层.m
 import { AutoPhysicsAndNavEngine } from '../../src/程序化地图/自动物理派生.mjs';
 import {
   createEscStack,
+  UI_PREF_STORAGE_KEY,
   DEFAULT_UI_PREFS,
+  loadUiPrefs,
+  saveUiPrefs,
   TACTICAL_WHEEL_CONFIG,
   resolveWheelSectorFromVector,
   clampWheelVisualCenter,
@@ -420,13 +424,31 @@ test('14. 编辑器笔刷子模式激活与退出恢复默认光标', () => {
 test('15. resolveVehicleArchetype 准确映射全 12 类武器库兵种与通道', () => {
   const samples = [
     [{ slug: 'US_M1A2', category: 'ground' }, 'mbt', 'ground', 'ground'],
+    [{ slug: 'US_M10', category: 'ground' }, 'mbt', 'ground', 'ground'],
+    [{ slug: 'US_M551A1', category: 'ground' }, 'mbt', 'ground', 'ground'],
+    [{ slug: 'US_stryker_mgs', category: 'ground' }, 'mbt', 'ground', 'ground'],
+    [{ slug: 'US_M1_ABV', category: 'ground' }, 'mbt', 'ground', 'ground'],
     [{ slug: 'US_LAV25', category: 'ground' }, 'ifv', 'ground', 'ground'],
     [{ slug: 'US_M1151_HMMWV', category: 'ground' }, 'recon', 'ground', 'ground'],
+    [{ slug: 'US_M3A3', category: 'ground' }, 'recon', 'ground', 'ground'],
+    [{ slug: 'US_LMTV_Warpig', category: 'ground' }, 'recon', 'ground', 'ground'],
     [{ slug: 'US_M109A7_Paladin', category: 'ground' }, 'arty', 'ground', 'ground'],
+    [{ slug: 'US_M270_A1', category: 'ground' }, 'arty', 'ground', 'ground'],
     [{ slug: 'US_M270_MLRS', category: 'ground' }, 'arty', 'ground', 'ground'],
+    [{ slug: 'US_LMTV_Brutus', category: 'ground' }, 'arty', 'ground', 'ground'],
+    [{ slug: 'US_HMMWV_Hawkeye', category: 'ground' }, 'arty', 'ground', 'ground'],
+    [{ slug: 'US_STRYKER_SPH', category: 'ground' }, 'arty', 'ground', 'ground'],
+    [{ slug: 'US_AMPV_MCV', category: 'ground' }, 'arty', 'ground', 'ground'],
     [{ slug: 'US_Avenger', category: 'ground' }, 'aa', 'ground', 'ground'],
+    [{ slug: 'US_LMTV_MML', category: 'ground' }, 'aa', 'ground', 'ground'],
+    [{ slug: 'US_M6_Linebacker', category: 'ground' }, 'aa', 'ground', 'ground'],
+    [{ slug: 'US_LAV_AD', category: 'ground' }, 'aa', 'ground', 'ground'],
+    [{ slug: 'US_M163_PIVADS', category: 'ground' }, 'aa', 'ground', 'ground'],
     [{ slug: 'US_LAV_AT', category: 'ground' }, 'atgm', 'ground', 'ground'],
+    [{ slug: 'US_STRYKER_ATGM', category: 'ground' }, 'atgm', 'ground', 'ground'],
     [{ slug: 'US_HEMTT_M977', category: 'ground' }, 'supply', 'ground', 'ground'],
+    [{ slug: 'US_PLS', category: 'ground' }, 'supply', 'ground', 'ground'],
+    [{ slug: 'US_LAV_AT-M_body', category: 'ground' }, 'supply', 'ground', 'ground'],
     [{ slug: 'US_AH64D', category: 'air' }, 'attack_heli', 'heli', 'helicopter'],
     [{ slug: 'US_UH60M', category: 'air' }, 'trans_heli', 'heli', 'helicopter'],
     [{ slug: 'US_A10', category: 'air' }, 'cas', 'plane', 'fixed_wing'],
@@ -767,7 +789,9 @@ test('28. DEPLOY 落点部署模式与 Esc 第 2 级仲裁及 plannedRows 直传
   assert.equal(pathCallCount, 1, '传入 plannedRows 提交时应零重复调用 findGroundPath');
 });
 
-test('29. full 全屏自适应 680p 渲染基线与 16:9 -> 21:9 -> full -> 16:9 三态循环', () => {
+test('29. full 全屏自适应 680p 渲染基线、默认全屏偏好迁移与三态循环', () => {
+  assert.equal(RENDER_STYLE_BASELINE.defaultAspect, 'full');
+  assert.equal(DEFAULT_UI_PREFS.aspect, 'full');
   assert.deepEqual(ASPECT_CYCLE, ['16:9', '21:9', 'full']);
   assert.equal(nextAspectKey('16:9'), '21:9');
   assert.equal(nextAspectKey('21:9'), 'full');
@@ -783,6 +807,35 @@ test('29. full 全屏自适应 680p 渲染基线与 16:9 -> 21:9 -> full -> 16:9
   assert.equal(specUw.height, 680);
   assert.equal(specUw.width % 2, 0);
   assert.equal(specUw.width, 1612);
+
+  // 验证 localStorage 存量偏好平滑迁移：旧版默认 16:9 自动迁至 full，旧版 21:9 保留，迁移后主动改选 16:9 忠实保留
+  const prevStorage = globalThis.localStorage;
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => { mem.set(k, String(v)); },
+    removeItem: (k) => { mem.delete(k); },
+  };
+  try {
+    assert.equal(loadUiPrefs().aspect, 'full');
+
+    mem.set(UI_PREF_STORAGE_KEY, JSON.stringify({ aspect: '16:9', uiSize: 'xl' }));
+    const migratedFrom16 = loadUiPrefs();
+    assert.equal(migratedFrom16.aspect, 'full');
+    assert.equal(migratedFrom16.uiSize, 'xl');
+    assert.equal('prefSchemaVersion' in migratedFrom16, false);
+
+    // 迁移后主动改选 16:9 应持久保留
+    saveUiPrefs({ aspect: '16:9' });
+    assert.equal(loadUiPrefs().aspect, '16:9');
+
+    // 旧版用户显式选择过 21:9 时，迁移应保留 21:9
+    mem.set(UI_PREF_STORAGE_KEY, JSON.stringify({ aspect: '21:9', uiSize: 'lg' }));
+    assert.equal(loadUiPrefs().aspect, '21:9');
+  } finally {
+    if (prevStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prevStorage;
+  }
 });
 
 test('30. 5 大分类独立部署配额 (MAX_HERO_UNITS=50)：固定翼满 6 架不影响重甲/旋翼继续部署', () => {
@@ -1046,7 +1099,9 @@ test('36. 129 车纯精简军标型号清洗器：去中文外号与 US_ 前缀�
     ['US_A10', 'A-10C Thunderbolt II', 'A-10C'],
     ['US_AC130J', 'US_AC130J', 'AC-130J'],
     ['US_AC130U', 'US_AC130U', 'AC-130U'],
-    ['US_LAV_AT-M_body', 'US_LAV_AT-M_body', 'LAV-AT-M'],
+    ['US_LAV_AT-M_body', 'US_LAV_AT-M_body', 'LAV-C2'],
+    ['US_m1288_base', 'Flyer GMV', 'M1288 GMV 1.1'],
+    ['US_M1117_M1200', 'M1117 Guardian', 'M1117 Guardian'],
     ['US_AV8B_NightAttack', 'AV-8B Night attack', 'AV-8B(NA)'],
     ['US_AV8B_Plus', 'AV-8B Harrier II Plus', 'AV-8B+'],
     ['US_B52H', 'B-52H Stratofortress', 'B-52H'],

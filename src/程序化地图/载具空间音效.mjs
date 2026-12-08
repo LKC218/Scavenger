@@ -19,6 +19,7 @@ import {
 } from '../音效索引/机炮物理声学引擎.mjs';
 
 export const DEFAULT_MAX_ENGINE_VOICES = 8;
+export const MAX_TRANSPORT_ENGINE_VOICES = 3;
 export const ENGINE_AUDIBLE_RADIUS_M = 700;
 
 /**
@@ -58,8 +59,50 @@ export const ACOUSTIC_POWER_TIERS = Object.freeze({
   }),
 });
 
+let _globalAudioGuardSkips = 0;
+
 function clamp01(v) {
   return Math.min(1, Math.max(0, Number(v) || 0));
+}
+
+function isFiniteVec3(p) {
+  return Boolean(p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
+}
+
+function safeSetAudioValue(param, value, startTime) {
+  if (!param || !Number.isFinite(value) || !Number.isFinite(startTime)) {
+    _globalAudioGuardSkips += 1;
+    return false;
+  }
+  param.setValueAtTime(value, startTime);
+  return true;
+}
+
+function safeLinearRampAudio(param, value, endTime) {
+  if (!param || !Number.isFinite(value) || !Number.isFinite(endTime)) {
+    _globalAudioGuardSkips += 1;
+    return false;
+  }
+  param.linearRampToValueAtTime(value, endTime);
+  return true;
+}
+
+function safeExpRampAudio(param, value, endTime) {
+  if (!param || !Number.isFinite(value) || value <= 0 || !Number.isFinite(endTime)) {
+    _globalAudioGuardSkips += 1;
+    return false;
+  }
+  param.exponentialRampToValueAtTime(value, endTime);
+  return true;
+}
+
+function safeSetTargetAudio(param, target, startTime, timeConstant) {
+  if (!param || !Number.isFinite(target) || !Number.isFinite(startTime) || !Number.isFinite(timeConstant) || timeConstant <= 0) {
+    _globalAudioGuardSkips += 1;
+    return false;
+  }
+  param.setTargetAtTime(target, startTime, timeConstant);
+  return true;
 }
 
 function smoothstep01(t) {
@@ -239,6 +282,28 @@ export function normalizeAudioKind(unit) {
 }
 
 /**
+ * 纯规则：识别空运运输机音频实体（用于多机并发时的声部配额治理，避免挤占地面与空战主力声部）。
+ */
+export function isTransportAudioEntity(unit) {
+  if (!unit || typeof unit !== 'object') return false;
+  if (unit.isTransportEntity === true) return true;
+  if (unit.isTransportEntity === false) return false;
+  if (typeof unit.id === 'string' && (unit.id.startsWith('flight_') || unit.id.startsWith('airdrop_flight_'))) {
+    return true;
+  }
+  const fs = String(unit?.flightAttitude?.flightState || '');
+  if (
+    fs === 'airdrop_approach'
+    || fs === 'airdrop_egress'
+    || fs.startsWith('rotor_')
+    || fs.startsWith('tiltrotor_')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * 纯规则：依据载具当前机动状态返回目标增益、播放倍速与大气低通滤波截止频率。
  */
 export function computeEngineMotionState(unit) {
@@ -254,6 +319,104 @@ export function computeEngineMotionState(unit) {
       : { name: '待机', gain: 0.24, rate: 0.88, filterHz: 14000, throttleLevel: 0.25, afterburnerActive: false };
   }
   if (kind === 'heli') {
+    const att = unit?.flightAttitude;
+    if (att?.customControlled) {
+      const fs = att.flightState || '';
+      const throttle = Number.isFinite(att.throttleLevel) ? clamp01(att.throttleLevel) : 0.72;
+      const downwash = Number.isFinite(att.downwashIntensity) ? clamp01(att.downwashIntensity) : 0;
+      const tiltDeg = Number.isFinite(att.tiltDeg) ? Math.max(0, Math.min(95, Number(att.tiltDeg))) : null;
+      const slugUpper = String(unit?.slug || '').toUpperCase();
+      const tier = String(unit?.transportTier || '').toLowerCase();
+
+      const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
+      const isMh47 = slugUpper.includes('MH47') || unit?.deliveryMode === 'specops_ramp';
+      const isCv22 = slugUpper.includes('CV-22') || slugUpper.includes('CV22');
+
+      const rateMul = isCh53 ? 0.98 : isMh47 ? 1.01 : 1.00;
+      const lpfOffset = isCh53 ? -450 : isMh47 ? 200 : 0;
+      const gainBoost = isCh53 ? 0.02 : isMh47 ? 0.01 : 0;
+
+      const clampState = (name, gainVal, rateVal, filterVal, thrVal = throttle) => ({
+        name,
+        gain: Number(Math.max(0, Math.min(0.72, gainVal)).toFixed(3)),
+        rate: Number(Math.max(0.78, Math.min(1.25, rateVal)).toFixed(3)),
+        filterHz: Math.round(Math.max(1500, Math.min(12000, filterVal))),
+        throttleLevel: Number(clamp01(thrVal).toFixed(2)),
+        afterburnerActive: false,
+      });
+
+      if (fs === 'evacuated' || fs === 'crashed' || fs === 'crashing') {
+        return clampState('关车', 0.0, 0.82, 1600, 0);
+      }
+      if (fs === 'rotor_approach') {
+        return clampState(
+          '旋翼进场',
+          0.41 + gainBoost,
+          (1.01 + (throttle - 0.5) * 0.06) * rateMul,
+          8600 + lpfOffset + (throttle - 0.5) * 600,
+        );
+      }
+      if (fs === 'rotor_flare') {
+        return clampState(
+          '旋翼拉平',
+          0.50 + gainBoost + downwash * 0.04,
+          (0.94 - downwash * 0.03) * rateMul,
+          4600 + lpfOffset - downwash * 500,
+        );
+      }
+      if (fs === 'rotor_hover_deliver') {
+        return clampState(
+          '悬停吊放',
+          0.56 + gainBoost + downwash * 0.06,
+          (0.90 + (throttle - 0.5) * 0.04) * rateMul,
+          2850 + lpfOffset - downwash * 450,
+        );
+      }
+      if (fs === 'rotor_egress') {
+        return clampState(
+          '旋翼脱离',
+          0.48 + gainBoost,
+          (1.09 + Math.max(0, throttle - 0.7) * 0.10) * rateMul,
+          9800 + lpfOffset + Math.max(0, throttle - 0.7) * 800,
+        );
+      }
+      if (fs === 'tiltrotor_cruise') {
+        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.0;
+        return clampState(
+          '倾转平飞',
+          0.43 + (isCv22 ? 0.01 : 0),
+          1.12 - tiltNorm * 0.08 + (throttle - 0.7) * 0.06,
+          10800 - tiltNorm * 3200 + (isCv22 ? 250 : 0),
+        );
+      }
+      if (fs === 'tiltrotor_transition') {
+        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.5;
+        return clampState(
+          '倾转切态',
+          0.46 + tiltNorm * 0.08 + downwash * 0.03,
+          1.08 - tiltNorm * 0.14,
+          9200 - tiltNorm * 5400,
+        );
+      }
+      if (fs === 'tiltrotor_hover_deliver') {
+        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 1.0;
+        return clampState(
+          '倾转悬停',
+          0.55 + downwash * 0.06,
+          0.91 - downwash * 0.03 + (1 - tiltNorm) * 0.08,
+          3100 - downwash * 500 + (1 - tiltNorm) * 1800,
+        );
+      }
+      if (fs === 'tiltrotor_egress') {
+        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.2;
+        return clampState(
+          '倾转脱离',
+          0.51 + (isCv22 ? 0.01 : 0),
+          1.14 - tiltNorm * 0.07 + Math.max(0, throttle - 0.8) * 0.08,
+          10400 - tiltNorm * 2200 + (isCv22 ? 250 : 0),
+        );
+      }
+    }
     return moving
       ? { name: '旋翼飞行', gain: 0.42, rate: 1.04, filterHz: 11000, throttleLevel: 0.82, afterburnerActive: false }
       : { name: '悬停', gain: 0.28, rate: 1.00, filterHz: 11000, throttleLevel: 0.52, afterburnerActive: false };
@@ -267,6 +430,20 @@ export function computeEngineMotionState(unit) {
 
     if (fs === 'evacuated' || fs === 'crashed' || fs === 'crashing') {
       return { name: '关车', gain: 0.0, rate: 0.85, filterHz: 1800, throttleLevel: 0, afterburnerActive: false };
+    }
+    if (fs === 'airdrop_approach') {
+      const tNorm = clamp01((throttle - 0.40) / 0.60);
+      return {
+        name: '低空投送',
+        gain: 0.37,
+        rate: Number((0.94 + tNorm * 0.08).toFixed(3)),
+        filterHz: 3100,
+        throttleLevel: Number(throttle.toFixed(2)),
+        afterburnerActive: false,
+      };
+    }
+    if (fs === 'airdrop_egress') {
+      return { name: '抛伞爬升', gain: 0.56, rate: 1.13, filterHz: 4950, throttleLevel: 0.96, afterburnerActive: false };
     }
     if (fs === 'egress' || fs === 'sprint' || fs === 'rtb' || throttle >= 0.95) {
       if (ab) {
@@ -302,43 +479,86 @@ export function computeEngineMotionState(unit) {
 }
 
 /**
- * 纯规则：8 声部空间配额调度（地面/旋翼/固定翼三兵种各保底 1 个最近代表）。
+ * 纯规则：8 声部空间配额调度（地面/旋翼/固定翼三兵种各保底 1 个最近代表，且运输机群存在竞争时最多占用 maxTransportVoices=3 声部）。
  */
-export function chooseSpatialEngines(units, selectedIds, center, existingIds, maxVoices = DEFAULT_MAX_ENGINE_VOICES) {
+export function chooseSpatialEngines(units, selectedIds, center, existingIds, maxVoices = DEFAULT_MAX_ENGINE_VOICES, options = null) {
   if (!Array.isArray(units) || !units.length || maxVoices <= 0) return [];
   const cx = Number(center?.x) || 0;
   const cz = Number(center?.z) || 0;
   const sel = selectedIds instanceof Set ? selectedIds : new Set(selectedIds || []);
   const ex = existingIds instanceof Set ? existingIds : new Set(existingIds || []);
+  const rawMaxTransport = typeof options === 'number' ? options : options?.maxTransportVoices;
+  const maxTransportVoices = Number.isFinite(Number(rawMaxTransport))
+    ? Math.max(0, Math.min(maxVoices, Math.floor(Number(rawMaxTransport))))
+    : Math.min(maxVoices, MAX_TRANSPORT_ENGINE_VOICES);
 
   const candidates = [];
   for (const u of units) {
     if (!u || u.alive === false) continue;
-    const ux = Number.isFinite(u.x) ? u.x : (u.node?.position?.x ?? 0);
-    const uz = Number.isFinite(u.z) ? u.z : (u.node?.position?.z ?? 0);
+    const rawPos = u.node?.position;
+    const ux = rawPos ? Number(rawPos.x) : Number(u.x);
+    const uy = rawPos ? Number(rawPos.y) : (u.y === undefined ? 0 : Number(u.y));
+    const uz = rawPos ? Number(rawPos.z) : Number(u.z);
+    if (!Number.isFinite(ux) || !Number.isFinite(uy) || !Number.isFinite(uz)) continue;
     const dist = Math.hypot(ux - cx, uz - cz);
-    if (dist >= ENGINE_AUDIBLE_RADIUS_M) continue;
+    if (!Number.isFinite(dist) || dist >= ENGINE_AUDIBLE_RADIUS_M) continue;
     const score = dist - (sel.has(u.id) ? 120 : 0) - (ex.has(u.id) ? 25 : 0);
-    candidates.push({ unit: u, kind: normalizeAudioKind(u), score });
+    candidates.push({
+      unit: u,
+      kind: normalizeAudioKind(u),
+      isTransport: isTransportAudioEntity(u),
+      score,
+    });
   }
   candidates.sort((a, b) => a.score - b.score);
 
+  const combatCandidates = candidates.filter(c => !c.isTransport);
+  const transportCandidates = candidates.filter(c => c.isTransport);
+
   const picked = [];
   const pickedIds = new Set();
+  let transportPicked = 0;
+
+  // 阶段 A：三兵种保底（优先非运输作战载具；若该兵种无非运输代表且运输配额有余量，再取最近运输机）
   for (const kind of ['ground', 'heli', 'plane']) {
-    const hit = candidates.find(c => c.kind === kind);
-    if (hit && picked.length < maxVoices) {
-      picked.push(hit.unit);
-      pickedIds.add(hit.unit.id);
+    if (picked.length >= maxVoices) break;
+    const combatHit = combatCandidates.find(c => c.kind === kind && !pickedIds.has(c.unit.id));
+    if (combatHit) {
+      picked.push(combatHit.unit);
+      pickedIds.add(combatHit.unit.id);
+      continue;
+    }
+    if (transportPicked < maxTransportVoices) {
+      const transportHit = transportCandidates.find(c => c.kind === kind && !pickedIds.has(c.unit.id));
+      if (transportHit) {
+        picked.push(transportHit.unit);
+        pickedIds.add(transportHit.unit.id);
+        transportPicked += 1;
+      }
     }
   }
+
+  // 阶段 B：按距离/优先级评分填充，存在竞争时运输机群最多占用 maxTransportVoices 个声部
   for (const c of candidates) {
     if (picked.length >= maxVoices) break;
-    if (!pickedIds.has(c.unit.id)) {
+    if (pickedIds.has(c.unit.id)) continue;
+    if (c.isTransport && transportPicked >= maxTransportVoices) continue;
+    picked.push(c.unit);
+    pickedIds.add(c.unit.id);
+    if (c.isTransport) transportPicked += 1;
+  }
+
+  // 阶段 C：战区非运输单位不足时，允许在空运输机按距离自然回填剩余空闲声部
+  if (picked.length < maxVoices) {
+    for (const c of transportCandidates) {
+      if (picked.length >= maxVoices) break;
+      if (pickedIds.has(c.unit.id)) continue;
       picked.push(c.unit);
       pickedIds.add(c.unit.id);
+      transportPicked += 1;
     }
   }
+
   return picked;
 }
 
@@ -490,6 +710,11 @@ function createBattlefieldPropagationBus(context, mixInput) {
   subPunchInput.gain.value = 1.0;
   subPunchInput.connect(mixInput);
 
+  // 尸群清晰干声直入通道（绕开 3.6s 空域滚雷混响，直接汇入统一压缩限幅母线）
+  const hordeDryInput = context.createGain();
+  hordeDryInput.gain.value = 1.0;
+  hordeDryInput.connect(mixInput);
+
   return {
     convolver,
     reverbIrBuf,
@@ -497,6 +722,7 @@ function createBattlefieldPropagationBus(context, mixInput) {
     thunderOut,
     gunDryInput,
     subPunchInput,
+    hordeDryInput,
     subPunchRoute: 'dry_direct',
     panLanesPerBucket: STATIC_PAN_LANES.length,
     convolverCount: 1,
@@ -507,21 +733,47 @@ function createBattlefieldPropagationBus(context, mixInput) {
 }
 
 function getUnitWorldPos(u) {
-  if (u?.node?.position) return u.node.position;
-  return { x: Number(u?.x) || 0, y: Number(u?.y) || 0, z: Number(u?.z) || 0 };
+  if (!u) return null;
+  if (u.node?.position) {
+    return isFiniteVec3(u.node.position) ? u.node.position : null;
+  }
+  const ux = Number(u.x);
+  const uy = u.y === undefined ? 0 : Number(u.y);
+  const uz = Number(u.z);
+  if (!Number.isFinite(ux) || !Number.isFinite(uy) || !Number.isFinite(uz)) return null;
+  return { x: ux, y: uy, z: uz };
 }
 
 /**
  * 9km 实战载具 3D 空间引擎音效控制器。
  */
 export class VehicleSpatialAudioController {
-  constructor({ THREE, scene, camera, enabled = true, volume = 0.45, maxVoices = DEFAULT_MAX_ENGINE_VOICES } = {}) {
+  constructor({
+    THREE,
+    scene,
+    camera,
+    enabled = true,
+    volume = 0.45,
+    maxVoices = DEFAULT_MAX_ENGINE_VOICES,
+    maxTransportVoices = MAX_TRANSPORT_ENGINE_VOICES,
+  } = {}) {
     this.THREE = THREE;
     this.scene = scene;
     this.camera = camera;
     this.enabled = Boolean(enabled);
     this.volume = clamp01(volume);
     this.maxVoices = Math.max(1, Math.min(8, Number(maxVoices) || DEFAULT_MAX_ENGINE_VOICES));
+    this.maxTransportVoices = Number.isFinite(Number(maxTransportVoices))
+      ? Math.max(0, Math.min(this.maxVoices, Math.floor(Number(maxTransportVoices))))
+      : Math.min(this.maxVoices, MAX_TRANSPORT_ENGINE_VOICES);
+    this.lastTransportVoiceStats = {
+      maxTransportVoices: this.maxTransportVoices,
+      candidateTransportCount: 0,
+      candidateNonTransportCount: 0,
+      scheduledTransportCount: 0,
+      scheduledNonTransportCount: 0,
+      transportVoiceBackfilled: false,
+    };
     this.paused = false;
     this.disposed = false;
 
@@ -548,8 +800,17 @@ export class VehicleSpatialAudioController {
     this.duckTriggerCount = 0;
     this.lastDuckDepth = 1.0;
     this.afterburnerAudioActive = false;
+    this.nonFinitePositionSkips = 0;
+    this.nonFiniteParamSkips = 0;
+    this._paramSkipsBaseline = _globalAudioGuardSkips;
+    this._lastNonFiniteLogMs = 0;
     this._engineVirtualListenerPos = { x: 0, y: 120, z: 0 };
     this._cameraRightScratch = { x: 1, y: 0, z: 0 };
+    this.extraAudioUnitsProvider = null;
+  }
+
+  setExtraAudioUnitsProvider(fn) {
+    this.extraAudioUnitsProvider = typeof fn === 'function' ? fn : null;
   }
 
   /**
@@ -702,7 +963,7 @@ export class VehicleSpatialAudioController {
       const g = this.listener.gain.gain;
       if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(clock);
       else g.cancelScheduledValues(clock);
-      g.setTargetAtTime(this.effectiveMasterGain, clock, 0.05);
+      safeSetTargetAudio(g, this.effectiveMasterGain, clock, 0.05);
       if (this.runtime) {
         this.runtime.masterVolume = this.effectiveMasterGain;
         this.runtime.muted = !this.enabled || this.paused;
@@ -736,6 +997,14 @@ export class VehicleSpatialAudioController {
       this._releaseEngine(id);
     }
     this.nextScheduleMs = 0;
+    this.lastTransportVoiceStats = {
+      maxTransportVoices: this.maxTransportVoices,
+      candidateTransportCount: 0,
+      candidateNonTransportCount: 0,
+      scheduledTransportCount: 0,
+      scheduledNonTransportCount: 0,
+      transportVoiceBackfilled: false,
+    };
   }
 
   _resolveAssetForUnit(u) {
@@ -763,6 +1032,15 @@ export class VehicleSpatialAudioController {
 
     const kind = normalizeAudioKind(u);
     const pos = getUnitWorldPos(u);
+    if (!pos) {
+      this.nonFinitePositionSkips += 1;
+      const nowLogMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (nowLogMs - (this._lastNonFiniteLogMs || 0) > 2000) {
+        this._lastNonFiniteLogMs = nowLogMs;
+        console.error(`[VehicleSpatialAudio] 跳过非有限坐标单位引擎挂接: ${u?.id}`, u?.node?.position || u);
+      }
+      return;
+    }
     const anchor = new this.THREE.Object3D();
     anchor.position.set(pos.x, pos.y + 1.0, pos.z);
     this.scene.add(anchor);
@@ -771,6 +1049,8 @@ export class VehicleSpatialAudioController {
       id: u.id,
       slug: u.slug || asset.source_name,
       kind,
+      isTransport: isTransportAudioEntity(u),
+      transportTier: u.transportTier || null,
       anchor,
       sound: null,
       filter: null,
@@ -836,11 +1116,15 @@ export class VehicleSpatialAudioController {
   }
 
   _collectActiveUnits(combatSystem) {
-    if (!combatSystem) return [];
+    const extra = typeof this.extraAudioUnitsProvider === 'function'
+      ? (this.extraAudioUnitsProvider() || [])
+      : [];
+    if (!combatSystem) return extra;
     if (combatSystem.combatMode === 'g01_vehicles') {
-      return (combatSystem.heroUnits || []).filter(u => !u?.evacuated);
+      const heroes = (combatSystem.heroUnits || []).filter(u => !u?.evacuated && !u?.deployInbound?.locked);
+      return extra.length ? heroes.concat(extra) : heroes;
     }
-    return (combatSystem.squadUnits || []).map(s => ({
+    const baseSquad = (combatSystem.squadUnits || []).map(s => ({
       id: `squad-${s.index}`,
       slug: s.kind === 'heli' ? 'US_AH64D' : s.kind === 'jet' ? 'US_A10' : 'US_M1A2',
       kind: s.kind === 'jet' ? 'plane' : s.kind,
@@ -850,6 +1134,7 @@ export class VehicleSpatialAudioController {
       moving: true,
       job: { type: 'move' },
     }));
+    return extra.length ? baseSquad.concat(extra) : baseSquad;
   }
 
   /**
@@ -865,10 +1150,10 @@ export class VehicleSpatialAudioController {
     const g = this.mix.engineDuckBus.gain;
     try {
       g.cancelScheduledValues(t0);
-      g.setValueAtTime(1.0, t0);
-      g.linearRampToValueAtTime(clampedDepth, t0 + 0.025);
-      g.setValueAtTime(clampedDepth, t0 + 0.025 + Math.max(0.05, holdSec));
-      g.setTargetAtTime(1.0, t0 + 0.025 + Math.max(0.05, holdSec), Math.max(0.15, releaseTc));
+      safeSetAudioValue(g, 1.0, t0);
+      safeLinearRampAudio(g, clampedDepth, t0 + 0.025);
+      safeSetAudioValue(g, clampedDepth, t0 + 0.025 + Math.max(0.05, holdSec));
+      safeSetTargetAudio(g, 1.0, t0 + 0.025 + Math.max(0.05, holdSec), Math.max(0.15, releaseTc));
       this.duckTriggerCount += 1;
       this.lastDuckDepth = Number(clampedDepth.toFixed(3));
       return true;
@@ -918,8 +1203,38 @@ export class VehicleSpatialAudioController {
     if (nowMs >= this.nextScheduleMs) {
       this.nextScheduleMs = nowMs + 200;
       const keepList = this.spanGain > 0.001
-        ? chooseSpatialEngines(activeUnits, combatSystem?.selectedIds, center, new Set(this.engines.keys()), this.maxVoices)
+        ? chooseSpatialEngines(
+          activeUnits,
+          combatSystem?.selectedIds,
+          center,
+          new Set(this.engines.keys()),
+          this.maxVoices,
+          { maxTransportVoices: this.maxTransportVoices },
+        )
         : [];
+      let candT = 0;
+      let candN = 0;
+      for (const u of activeUnits) {
+        if (!u || u.alive === false) continue;
+        const p = getUnitWorldPos(u);
+        if (!p) continue;
+        const d = Math.hypot(p.x - cx, p.z - cz);
+        if (!Number.isFinite(d) || d >= ENGINE_AUDIBLE_RADIUS_M) continue;
+        if (isTransportAudioEntity(u)) candT += 1;
+        else candN += 1;
+      }
+      let schedT = 0;
+      for (const u of keepList) {
+        if (isTransportAudioEntity(u)) schedT += 1;
+      }
+      this.lastTransportVoiceStats = {
+        maxTransportVoices: this.maxTransportVoices,
+        candidateTransportCount: candT,
+        candidateNonTransportCount: candN,
+        scheduledTransportCount: schedT,
+        scheduledNonTransportCount: keepList.length - schedT,
+        transportVoiceBackfilled: schedT > this.maxTransportVoices,
+      };
       const keepIds = new Set(keepList.map(u => u.id));
 
       for (const [id, entry] of this.engines) {
@@ -929,7 +1244,7 @@ export class VehicleSpatialAudioController {
             const g = entry.sound.gain.gain;
             if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(clock);
             else g.cancelScheduledValues(clock);
-            g.linearRampToValueAtTime(0, clock + 0.18);
+            safeLinearRampAudio(g, 0, clock + 0.18);
           }
         }
       }
@@ -949,6 +1264,19 @@ export class VehicleSpatialAudioController {
       const u = unitById.get(id);
       if (!u || entry.retireAt) continue;
       const pos = getUnitWorldPos(u);
+      if (!pos) {
+        this.nonFinitePositionSkips += 1;
+        const nowLogMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (nowLogMs - (this._lastNonFiniteLogMs || 0) > 2000) {
+          this._lastNonFiniteLogMs = nowLogMs;
+          console.error(`[VehicleSpatialAudio] 运行中发现非有限坐标单位，已隔离声源位置: ${id}`, u?.node?.position || u);
+        }
+        if (entry.sound?.gain?.gain) {
+          safeSetTargetAudio(entry.sound.gain.gain, 0, clock, 0.05);
+          entry.targetGain = 0;
+        }
+        continue;
+      }
       entry.anchor.position.set(pos.x, pos.y + 1.0, pos.z);
 
       // 估算瞬时 3D 速度矢量（零分配平滑滤波，供固定翼多普勒与喷口指向性使用）
@@ -1004,13 +1332,13 @@ export class VehicleSpatialAudioController {
         const gParam = entry.sound.gain.gain;
         if (gParam.cancelAndHoldAtTime) gParam.cancelAndHoldAtTime(clock);
         else gParam.cancelScheduledValues(clock);
-        gParam.setTargetAtTime(targetGain, clock, 0.09);
+        safeSetTargetAudio(gParam, targetGain, clock, 0.09);
 
         if (entry.sound.source?.playbackRate) {
-          entry.sound.source.playbackRate.setTargetAtTime(effRate, clock, 0.08);
+          safeSetTargetAudio(entry.sound.source.playbackRate, effRate, clock, 0.08);
         }
         if (entry.filter && Math.abs(entry.filterHz - effFilterHz) > 40) {
-          entry.filter.frequency.setTargetAtTime(effFilterHz, clock, 0.12);
+          safeSetTargetAudio(entry.filter.frequency, effFilterHz, clock, 0.12);
           entry.filterHz = effFilterHz;
         }
         entry.state = mot.name;
@@ -1040,6 +1368,34 @@ export class VehicleSpatialAudioController {
     return 0;
   }
 
+  getTransportVoiceStats() {
+    let activeTransportVoices = 0;
+    let activeNonTransportVoices = 0;
+    const activeTransportIds = [];
+    const activeTransportSlugs = [];
+    for (const entry of this.engines.values()) {
+      if (entry.retireAt) continue;
+      if (entry.isTransport) {
+        activeTransportVoices += 1;
+        activeTransportIds.push(entry.id);
+        activeTransportSlugs.push(entry.slug);
+      } else {
+        activeNonTransportVoices += 1;
+      }
+    }
+    const last = this.lastTransportVoiceStats || {};
+    return {
+      maxTransportVoices: this.maxTransportVoices,
+      activeTransportVoices,
+      activeNonTransportVoices,
+      candidateTransportCount: last.candidateTransportCount ?? 0,
+      candidateNonTransportCount: last.candidateNonTransportCount ?? 0,
+      transportVoiceBackfilled: Boolean(last.transportVoiceBackfilled || activeTransportVoices > this.maxTransportVoices),
+      activeTransportIds,
+      activeTransportSlugs,
+    };
+  }
+
   getDebugState() {
     this.sampleAnalyserPeak();
     const active = [];
@@ -1054,6 +1410,7 @@ export class VehicleSpatialAudioController {
         id: e.id,
         slug: e.slug,
         kind: e.kind,
+        isTransport: Boolean(e.isTransport),
         state: e.state,
         playing: Boolean(e.sound?.isPlaying),
         targetGain: Number((e.targetGain ?? 0).toFixed(4)),
@@ -1066,6 +1423,7 @@ export class VehicleSpatialAudioController {
       });
     }
     const bus = this.battlefieldBus;
+    const transportVoiceStats = this.getTransportVoiceStats();
     return {
       enabled: this.enabled,
       volume: Number(this.volume.toFixed(3)),
@@ -1079,6 +1437,8 @@ export class VehicleSpatialAudioController {
       activeEngineCount: active.length,
       totalEngineNodes: this.engines.size,
       maxVoices: this.maxVoices,
+      maxTransportVoices: this.maxTransportVoices,
+      transportVoiceStats,
       span: Number(this.currentSpan.toFixed(1)),
       spanGain: Number(this.spanGain.toFixed(4)),
       effectiveMasterGain: Number(this.effectiveMasterGain.toFixed(4)),
@@ -1090,6 +1450,8 @@ export class VehicleSpatialAudioController {
       activeEngines: active,
       engineThrottleLevel,
       afterburnerAudioActive: Boolean(this.afterburnerAudioActive),
+      nonFinitePositionSkips: this.nonFinitePositionSkips,
+      nonFiniteParamSkips: this.nonFiniteParamSkips + Math.max(0, _globalAudioGuardSkips - (this._paramSkipsBaseline || 0)),
       engineDuckReady: Boolean(this.mix?.engineDuckBus),
       duckTriggerCount: this.duckTriggerCount,
       lastDuckDepth: this.lastDuckDepth,
@@ -1190,6 +1552,425 @@ export const AIR_EVENT_AUDIO_CATALOG = Object.freeze({
   SFX_Afterburner: '/media/e9aaf2cbc9d51f67c0842f4fb296f49e07b55e52fbc04a2d33d10227eeb2b7fb.ogg',
 });
 
+export const AIRDROP_PRELOAD_KEYS = Object.freeze([
+  'BA_DropBomb',
+  'BA_Chaff_Trap',
+  'SFX_GENERIC_ROCKETPOD_Medium',
+  'SFX_GENERIC_ROCKETPOD_Small',
+  'SFX_Afterburner',
+]);
+
+function createDeterministicRng(seed = 0x5c4a7501) {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state / 4294967296) * 2 - 1;
+  };
+}
+
+function finalizeOfflineAudioArray(data, sr, { loop = false, fadeInSec = 0.004, fadeOutSec = 0.022 } = {}) {
+  const n = data.length;
+  if (!n) return data;
+  let mean = 0;
+  for (let i = 0; i < n; i += 1) {
+    mean += Number.isFinite(data[i]) ? data[i] : 0;
+  }
+  mean /= n;
+
+  const fiLen = loop ? 0 : Math.min(Math.floor(n * 0.25), Math.max(0, Math.round(sr * fadeInSec)));
+  const foLen = loop ? 0 : Math.min(Math.floor(n * 0.45), Math.max(0, Math.round(sr * fadeOutSec)));
+  for (let i = 0; i < n; i += 1) {
+    let v = (Number.isFinite(data[i]) ? data[i] : 0) - mean;
+    if (fiLen > 0 && i < fiLen) {
+      v *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fiLen);
+    }
+    if (foLen > 0 && i >= n - foLen) {
+      const u = (n - 1 - i) / Math.max(1, foLen);
+      v *= 0.5 - 0.5 * Math.cos(Math.PI * u);
+    }
+    if (v > 0.95) v = 0.95;
+    else if (v < -0.95) v = -0.95;
+    data[i] = v;
+  }
+  return data;
+}
+
+/**
+ * 纯函数：离线烘焙 0.38s 主伞充气鼓胀"蓬！"声层（骤绷啪响 + 118Hz->46Hz 空气锤 + 闷兜粉噪）。
+ */
+export function buildAirdropCanopyBillowBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const len = Math.max(256, Math.round(sr * 0.38));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(0x1a2b3c4d);
+  let phase = 0;
+  let pinkB0 = 0;
+  let pinkB1 = 0;
+  let snapLp = 0;
+  let billowLp = 0;
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    pinkB0 = 0.94 * pinkB0 + 0.06 * w;
+    pinkB1 = 0.80 * pinkB1 + 0.20 * w;
+    const bandSnap = pinkB1 - 0.88 * pinkB0;
+    snapLp = snapLp * 0.65 + bandSnap * 0.35;
+
+    const snapEnv = t < 0.036 ? Math.exp(-Math.pow((t - 0.006) / 0.008, 2)) : 0;
+    const thumpEnv = t > 0.010 ? Math.min(1, (t - 0.010) / 0.016) * Math.exp(-Math.max(0, t - 0.018) / 0.072) : 0;
+    const sweepU = Math.min(1, Math.max(0, (t - 0.012) / 0.165));
+    const freq = 118 * Math.pow(46 / 118, sweepU);
+    phase += (2 * Math.PI * freq) / sr;
+
+    const airTone = (Math.sin(phase) + 0.32 * Math.sin(phase * 2.0 + 0.35)) * 0.54;
+    billowLp = billowLp * 0.945 + (w * 0.55 + pinkB0 * 0.45) * 0.055;
+    const flutter = 0.82 + 0.18 * Math.sin(2 * Math.PI * 19 * t);
+    const tailEnv = Math.exp(-Math.max(0, t - 0.08) / 0.115);
+
+    data[i] = snapLp * snapEnv * 1.45 + airTone * thumpEnv + billowLp * tailEnv * flutter * 1.15;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.002, fadeOutSec: 0.035 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 0.075s 双探杆错峰触地电火花与金属探杆微鸣。
+ */
+export function buildAirdropProbeArcBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const len = Math.max(128, Math.round(sr * 0.075));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(0x2b3c4d5e);
+  let prevW = 0;
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    const hp = w - 0.82 * prevW;
+    prevW = w;
+    const arcA = t < 0.022 ? Math.exp(-t / 0.0055) : 0;
+    const dtB = t - 0.013;
+    const arcB = dtB >= 0 && dtB < 0.028 ? Math.exp(-dtB / 0.0065) * 0.82 : 0;
+    const rodPing = (
+      Math.sin(2 * Math.PI * 1880 * t) * Math.exp(-t / 0.011)
+      + (dtB >= 0 ? Math.sin(2 * Math.PI * 2040 * dtB) * Math.exp(-dtB / 0.010) * 0.72 : 0)
+    ) * 0.24;
+    const crackleGate = (Math.abs(w) > 0.35 ? 1.0 : 0.35);
+    data[i] = hp * (arcA + arcB) * crackleGate * 0.78 + rodPing;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.001, fadeOutSec: 0.010 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 0.68s 反推喷流贴地扫尘滚浪底床（初燃冲击 + 低通浓烟湍流喘振）。
+ */
+export function buildAirdropRetroWashBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const len = Math.max(256, Math.round(sr * 0.68));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(0x3c4d5e6f);
+  let phase = 0;
+  let lp1 = 0;
+  let lp2 = 0;
+  const alpha = Math.min(0.45, (2 * Math.PI * 520) / sr);
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    lp1 += alpha * (w - lp1);
+    lp2 += alpha * (lp1 - lp2);
+
+    const ignEnv = t < 0.14 ? Math.min(1, t / 0.006) * Math.exp(-t / 0.032) : 0;
+    const u = Math.min(1, t / 0.045);
+    const freq = 96 * Math.pow(40 / 96, u);
+    phase += (2 * Math.PI * freq) / sr;
+
+    const turb = 0.78 + 0.13 * Math.sin(2 * Math.PI * 22 * t) + 0.09 * Math.sin(2 * Math.PI * 31 * t + 0.8);
+    const washEnv = Math.min(1, t / 0.016) * (t < 0.46 ? 1.0 : Math.exp(-(t - 0.46) / 0.095));
+    data[i] = Math.sin(phase) * ignEnv * 0.56 + lp2 * washEnv * turb * 2.15;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.003, fadeOutSec: 0.060 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙货盘着陆闷顿（hard=false 为 0.34s 反推后受控坐地；hard=true 为 0.50s 无反推硬砸）。
+ */
+export function buildAirdropPalletThudBuffer(ctx, { hard = false } = {}) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const dur = hard ? 0.50 : 0.34;
+  const len = Math.max(256, Math.round(sr * dur));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(hard ? 0x4d5e6f70 : 0x5e6f7081);
+  let phase = 0;
+  let lp1 = 0;
+  let lp2 = 0;
+  const lpAlpha = Math.min(0.55, (2 * Math.PI * (hard ? 760 : 290)) / sr);
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    lp1 += lpAlpha * (w - lp1);
+    lp2 += lpAlpha * (lp1 - lp2);
+
+    const sweepDur = hard ? 0.14 : 0.09;
+    const u = Math.min(1, t / sweepDur);
+    const f0 = hard ? 66 : 76;
+    const f1 = hard ? 24 : 32;
+    phase += (2 * Math.PI * (f0 * Math.pow(f1 / f0, u))) / sr;
+
+    const bodyEnv = Math.min(1, t / (hard ? 0.004 : 0.008)) * Math.exp(-t / (hard ? 0.115 : 0.068));
+    const metal = hard
+      ? (Math.sin(2 * Math.PI * 195 * t) * 0.22 + Math.sin(2 * Math.PI * 345 * t) * 0.14) * Math.exp(-t / 0.048)
+      : Math.sin(2 * Math.PI * 260 * t) * 0.18 * Math.exp(-t / 0.030);
+    const turfEnv = Math.min(1, t / 0.006) * Math.exp(-t / (hard ? 0.140 : 0.085));
+    const bodyWeight = hard ? 0.78 : 0.64;
+    const turfWeight = hard ? 1.55 : 1.05;
+
+    data[i] = Math.sin(phase) * bodyEnv * bodyWeight + metal + lp2 * turfEnv * turfWeight;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.002, fadeOutSec: 0.035 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 2.40s 等功率交叉淡化无缝帆布风振循环缓冲。
+ */
+export function buildAirdropCanopyWindLoopBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const dur = 2.40;
+  const len = Math.max(512, Math.round(sr * dur));
+  const xfade = Math.min(Math.floor(len * 0.22), Math.max(64, Math.round(sr * 0.18)));
+  const totalLen = len + xfade;
+  const raw = new Float32Array(totalLen);
+  const rnd = createDeterministicRng(0x6f708192);
+
+  let hpPrev = 0;
+  let bpLp1 = 0;
+  let bpLp2 = 0;
+  const lpAlpha = Math.min(0.45, (2 * Math.PI * 780) / sr);
+  const hpCoeff = 1 - Math.min(0.25, (2 * Math.PI * 185) / sr);
+
+  for (let i = 0; i < totalLen; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    const hp = (w - hpPrev * 0.92);
+    hpPrev = hpPrev * hpCoeff + w * (1 - hpCoeff);
+    bpLp1 += lpAlpha * (hp - bpLp1);
+    bpLp2 += lpAlpha * (bpLp1 - bpLp2);
+
+    const gust = 0.80 + 0.14 * Math.sin((2 * Math.PI * t) / dur) + 0.08 * Math.cos((4 * Math.PI * t) / dur);
+    raw[i] = bpLp2 * gust * 1.35;
+  }
+
+  const out = new Float32Array(len);
+  out.set(raw.subarray(0, len));
+  for (let i = 0; i < xfade; i += 1) {
+    const u = i / xfade;
+    const wHead = Math.sin(u * Math.PI * 0.5);
+    const wTail = Math.cos(u * Math.PI * 0.5);
+    out[i] = raw[i] * wHead + raw[len + i] * wTail;
+  }
+  finalizeOfflineAudioArray(out, sr, { loop: true });
+
+  const buf = ctx.createBuffer(1, len, sr);
+  buf.getChannelData(0).set(out);
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 0.34s 旋翼外挂吊索金属锁舌弹脱与钢缆卸荷回弹声。
+ * - 首尾样本归零、零直流偏置、限幅 [-0.95, 0.95]。
+ */
+export function buildSlingUnhookBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const len = Math.max(256, Math.round(sr * 0.34));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(0x7a8192a3);
+
+  let prevW = 0;
+  let phase = 0;
+  let cableLp = 0;
+  let cableHpPrev = 0;
+  const cableAlpha = Math.min(0.45, (2 * Math.PI * 1150) / sr);
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+    const hpClick = w - 0.85 * prevW;
+    prevW = w;
+
+    // 1. 0~22ms 主吊钩锁舌弹脱金属脆响
+    const latchEnv = t < 0.032 ? Math.exp(-t / 0.0055) : 0;
+    const latchTone = (
+      Math.sin(2 * Math.PI * 2150 * t) * 0.48
+      + Math.sin(2 * Math.PI * 3480 * t + 0.4) * 0.34
+      + Math.sin(2 * Math.PI * 4920 * t + 0.9) * 0.22
+    ) * latchEnv;
+
+    // 2. 24ms 次级锁扣回弹轻磕
+    const dt2 = t - 0.024;
+    const bounceEnv = dt2 >= 0 && dt2 < 0.045 ? Math.exp(-dt2 / 0.0075) : 0;
+    const bounceTone = dt2 >= 0
+      ? (Math.sin(2 * Math.PI * 1620 * dt2) * 0.38 + Math.sin(2 * Math.PI * 2760 * dt2) * 0.22) * bounceEnv
+      : 0;
+
+    // 3. 26~330ms 卸荷钢缆低频微震与钢索摩擦颤声
+    const dt3 = Math.max(0, t - 0.022);
+    const cableEnv = t >= 0.022 ? Math.min(1, dt3 / 0.008) * Math.exp(-dt3 / 0.088) : 0;
+    const u = Math.min(1, dt3 / 0.24);
+    const cableFreq = 142 * Math.pow(88 / 142, u);
+    phase += (2 * Math.PI * cableFreq) / sr;
+    const cableBody = (Math.sin(phase) * 0.42 + Math.sin(phase * 2.0 + 0.3) * 0.16) * cableEnv;
+
+    const cableBuzzSrc = w - 0.72 * cableHpPrev;
+    cableHpPrev = w;
+    cableLp += cableAlpha * (cableBuzzSrc - cableLp);
+
+    data[i] = latchTone * 0.72 + hpClick * latchEnv * 0.42 + bounceTone * 0.58 + cableBody + cableLp * cableEnv * 0.52;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.0015, fadeOutSec: 0.032 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 0.52s 尾舱液压滑道放车轻顿（前 0.24s 液压导轨段同时供鱼鹰短舱倾转切态复用）。
+ * - 首尾样本归零、零直流偏置、限幅 [-0.95, 0.95]。
+ */
+export function buildHeliRampDeployBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const len = Math.max(256, Math.round(sr * 0.52));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  const rnd = createDeterministicRng(0x8b92a3b4);
+
+  let hydroPhase = 0;
+  let thudPhase = 0;
+  let railLp = 0;
+  let railHpPrev = 0;
+  let turfLp1 = 0;
+  let turfLp2 = 0;
+  const railAlpha = Math.min(0.45, (2 * Math.PI * 1450) / sr);
+  const turfAlpha = Math.min(0.35, (2 * Math.PI * 280) / sr);
+
+  for (let i = 0; i < len; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+
+    // 1. 前段 [0.00s ~ 0.24s]：尾舱/短舱液压伺服与机械导轨滑移
+    const rampWin = t < 0.28
+      ? Math.min(1, t / 0.014) * Math.exp(-Math.max(0, t - 0.16) / 0.045)
+      : 0;
+    const hydroFreq = 180 + 55 * Math.min(1, t / 0.22);
+    hydroPhase += (2 * Math.PI * hydroFreq) / sr;
+    const hydroTone = (Math.sin(hydroPhase) * 0.36 + Math.sin(hydroPhase * 2.0 + 0.25) * 0.15) * rampWin;
+    const railHp = w - 0.80 * railHpPrev;
+    railHpPrev = w;
+    railLp += railAlpha * (railHp - railLp);
+    const railSlide = railLp * rampWin * 0.65;
+
+    // 2. 中段 [0.215s ~ 0.285s]：滑道到位锁止轻磕
+    const dtLock = t - 0.215;
+    const lockEnv = dtLock >= 0 && dtLock < 0.07 ? Math.exp(-dtLock / 0.014) : 0;
+    const lockTone = dtLock >= 0
+      ? (Math.sin(2 * Math.PI * 620 * dtLock) * 0.28 + Math.sin(2 * Math.PI * 1180 * dtLock) * 0.16) * lockEnv
+      : 0;
+
+    // 3. 后段 [0.245s ~ 0.52s]：战车出舱触地轻顿与尘土闷响
+    const dtLand = t - 0.245;
+    const landEnv = dtLand >= 0 ? Math.min(1, dtLand / 0.009) * Math.exp(-dtLand / 0.085) : 0;
+    const landU = dtLand >= 0 ? Math.min(1, dtLand / 0.11) : 0;
+    const landFreq = 82 * Math.pow(36 / 82, landU);
+    if (dtLand >= 0) {
+      thudPhase += (2 * Math.PI * landFreq) / sr;
+    }
+    const landThud = dtLand >= 0 ? Math.sin(thudPhase) * landEnv * 0.62 : 0;
+    turfLp1 += turfAlpha * (w - turfLp1);
+    turfLp2 += turfAlpha * (turfLp1 - turfLp2);
+    const turfDust = turfLp2 * landEnv * 1.15;
+
+    data[i] = hydroTone + railSlide + lockTone + landThud + turfDust;
+  }
+  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.003, fadeOutSec: 0.045 });
+  return buf;
+}
+
+/**
+ * 纯函数：离线烘焙 2.60s 等功率交叉淡化旋翼贴地扫尘下洗气流无缝循环缓冲。
+ * - 调制频率与时长成整周期（5Hz / 10Hz），零直流偏置，限幅 [-0.95, 0.95]。
+ */
+export function buildRotorDownwashLoopBuffer(ctx) {
+  if (!ctx?.createBuffer) return null;
+  const sr = Number(ctx.sampleRate) || 48000;
+  const dur = 2.60;
+  const len = Math.max(512, Math.round(sr * dur));
+  const xfade = Math.min(Math.floor(len * 0.22), Math.max(64, Math.round(sr * 0.22)));
+  const totalLen = len + xfade;
+  const raw = new Float32Array(totalLen);
+  const rnd = createDeterministicRng(0x9ca3b4c5);
+
+  let hpPrev = 0;
+  let low1 = 0;
+  let low2 = 0;
+  let gritHpPrev = 0;
+  let gritLp1 = 0;
+  let gritLp2 = 0;
+  const lowAlpha = Math.min(0.42, (2 * Math.PI * 300) / sr);
+  const hpCoeff = 1 - Math.min(0.25, (2 * Math.PI * 42) / sr);
+  const gritAlpha = Math.min(0.42, (2 * Math.PI * 1450) / sr);
+
+  for (let i = 0; i < totalLen; i += 1) {
+    const t = i / sr;
+    const w = rnd();
+
+    const hp = w - hpPrev * 0.96;
+    hpPrev = hpPrev * hpCoeff + w * (1 - hpCoeff);
+    low1 += lowAlpha * (hp - low1);
+    low2 += lowAlpha * (low1 - low2);
+
+    const gritHp = w - 0.88 * gritHpPrev;
+    gritHpPrev = w;
+    gritLp1 += gritAlpha * (gritHp - gritLp1);
+    gritLp2 += gritAlpha * (gritLp1 - gritLp2);
+
+    // 整数周期桨叶涡旋脉动（13 / 2.60 = 5Hz，26 / 2.60 = 10Hz），确保循环首尾相位严格连续
+    const bladePulse = 0.68
+      + 0.22 * Math.sin(2 * Math.PI * 5.0 * t)
+      + 0.10 * Math.cos(2 * Math.PI * 10.0 * t);
+    const swirl = 0.90 + 0.10 * Math.sin((2 * Math.PI * t) / dur);
+
+    raw[i] = (low2 * 3.10 * bladePulse + gritLp2 * 0.45 * (0.75 + 0.25 * bladePulse)) * swirl;
+  }
+
+  const out = new Float32Array(len);
+  out.set(raw.subarray(0, len));
+  for (let i = 0; i < xfade; i += 1) {
+    const u = i / xfade;
+    const wHead = Math.sin(u * Math.PI * 0.5);
+    const wTail = Math.cos(u * Math.PI * 0.5);
+    out[i] = raw[i] * wHead + raw[len + i] * wTail;
+  }
+  finalizeOfflineAudioArray(out, sr, { loop: true });
+
+  const buf = ctx.createBuffer(1, len, sr);
+  buf.getChannelData(0).set(out);
+  return buf;
+}
+
 /**
  * 纯规则：按 3D 距离平滑计算物理声速传播延迟：
  * - 0–560m 严格遵循真实 ~340 m/s 线性声速（0–1650ms）；
@@ -1221,9 +2002,11 @@ export function trimAudioBuffer(ctx, srcBuf, {
   thresholdRatio = 0.0001,
   padBeforeSec = 0.004,
   padAfterSec = 0.08,
+  downmixMono = true,
 } = {}) {
   if (!ctx || !srcBuf || srcBuf.length <= 0) return srcBuf;
   const chCount = srcBuf.numberOfChannels;
+  const outChCount = (downmixMono && chCount > 1) ? 1 : chCount;
   const len = srcBuf.length;
   const sr = srcBuf.sampleRate;
   let peak = 0;
@@ -1254,13 +2037,35 @@ export function trimAudioBuffer(ctx, srcBuf, {
       }
     }
   }
-  if (firstIdx >= lastIdx) return srcBuf;
+  if (firstIdx >= lastIdx) {
+    if (outChCount === chCount) return srcBuf;
+    const monoBuf = ctx.createBuffer(1, len, sr);
+    const dst = monoBuf.getChannelData(0);
+    const inv = 1 / chCount;
+    for (let i = 0; i < len; i += 1) {
+      let sum = 0;
+      for (let c = 0; c < chCount; c += 1) sum += channels[c][i];
+      dst[i] = sum * inv;
+    }
+    return monoBuf;
+  }
   const start = Math.max(0, firstIdx - Math.round(padBeforeSec * sr));
   const end = Math.min(len, lastIdx + Math.round(padAfterSec * sr));
   const outLen = Math.max(1, end - start);
-  const outBuf = ctx.createBuffer(chCount, outLen, sr);
-  for (let c = 0; c < chCount; c += 1) {
-    outBuf.copyToChannel(channels[c].subarray(start, end), c, 0);
+  const outBuf = ctx.createBuffer(outChCount, outLen, sr);
+  if (outChCount === 1 && chCount > 1) {
+    const dst = outBuf.getChannelData(0);
+    const inv = 1 / chCount;
+    for (let i = 0; i < outLen; i += 1) {
+      let sum = 0;
+      const sIdx = start + i;
+      for (let c = 0; c < chCount; c += 1) sum += channels[c][sIdx];
+      dst[i] = sum * inv;
+    }
+  } else {
+    for (let c = 0; c < chCount; c += 1) {
+      outBuf.copyToChannel(channels[c].subarray(start, end), c, 0);
+    }
   }
   return outBuf;
 }
@@ -1333,6 +2138,7 @@ export class AirEventAudioEngine {
     this.spatial = spatialAudioController;
     this.buffers = new Map();
     this.rawBuffers = new Map();
+    this.pendingPreloadKeys = new Set();
     this.loadingPromises = new Map();
     this.gau8Slices = null;
     this.gsh30Slice = null;
@@ -1342,9 +2148,29 @@ export class AirEventAudioEngine {
     this._flushRawPromise = null;
     this._retireTimers = new Set();
     this.gau8Resources = null;
+    this.airdropResources = null;
+    this._airdropWindVoice = null;
+    this._rotorDownwashVoice = null;
     this.subPunchBuf = null;
     this.sonicBoomNoiseBuf = null;
     this.staticBufCtx = null;
+    this.airdropAudioStats = {
+      preloadCalls: 0,
+      releaseCount: 0,
+      disreefCount: 0,
+      retroCount: 0,
+      touchdownSoftCount: 0,
+      touchdownHardCount: 0,
+      cutawayCount: 0,
+      windActive: false,
+      windGain: 0,
+      slingUnhookCount: 0,
+      heliRampDeployCount: 0,
+      tiltrotorConvertCount: 0,
+      downwashActive: false,
+      downwashGain: 0,
+      downwashSourceCount: 0,
+    };
 
     this.activeGau8 = new Map(); // unitId -> { voice, preset, pos: {x,y,z}, vel: {x,y,z}, burstId }
     this.retiringVoices = new Set();
@@ -1451,7 +2277,41 @@ export class AirEventAudioEngine {
         realGunSlices: this.realGunSlices,
         impactBuf: this.buffers.get('SFX_Explosion_20-30mm_SupFAST_HE') || null,
       };
+      this.airdropResources = {
+        canopyBillowBuf: buildAirdropCanopyBillowBuffer(ctx),
+        probeArcBuf: buildAirdropProbeArcBuffer(ctx),
+        retroBlastWashBuf: buildAirdropRetroWashBuffer(ctx),
+        palletThudBuf: buildAirdropPalletThudBuffer(ctx, { hard: false }),
+        hardImpactBuf: buildAirdropPalletThudBuffer(ctx, { hard: true }),
+        canopyWindLoopBuf: buildAirdropCanopyWindLoopBuffer(ctx),
+        slingUnhookBuf: buildSlingUnhookBuffer(ctx),
+        heliRampDeployBuf: buildHeliRampDeployBuffer(ctx),
+        rotorDownwashLoopBuf: buildRotorDownwashLoopBuffer(ctx),
+      };
     } else if (this.gau8Resources) {
+      if (!this.airdropResources) {
+        this.airdropResources = {
+          canopyBillowBuf: buildAirdropCanopyBillowBuffer(ctx),
+          probeArcBuf: buildAirdropProbeArcBuffer(ctx),
+          retroBlastWashBuf: buildAirdropRetroWashBuffer(ctx),
+          palletThudBuf: buildAirdropPalletThudBuffer(ctx, { hard: false }),
+          hardImpactBuf: buildAirdropPalletThudBuffer(ctx, { hard: true }),
+          canopyWindLoopBuf: buildAirdropCanopyWindLoopBuffer(ctx),
+          slingUnhookBuf: buildSlingUnhookBuffer(ctx),
+          heliRampDeployBuf: buildHeliRampDeployBuffer(ctx),
+          rotorDownwashLoopBuf: buildRotorDownwashLoopBuffer(ctx),
+        };
+      } else {
+        if (!this.airdropResources.slingUnhookBuf) {
+          this.airdropResources.slingUnhookBuf = buildSlingUnhookBuffer(ctx);
+        }
+        if (!this.airdropResources.heliRampDeployBuf) {
+          this.airdropResources.heliRampDeployBuf = buildHeliRampDeployBuffer(ctx);
+        }
+        if (!this.airdropResources.rotorDownwashLoopBuf) {
+          this.airdropResources.rotorDownwashLoopBuf = buildRotorDownwashLoopBuffer(ctx);
+        }
+      }
       if (!this.gau8Resources.reverbIrBuf && this._getBattlefieldBus()?.reverbIrBuf) {
         this.gau8Resources.reverbIrBuf = this._getBattlefieldBus().reverbIrBuf;
       }
@@ -1520,11 +2380,28 @@ export class AirEventAudioEngine {
 
   async preloadKeys(keys = []) {
     const unique = [...new Set(keys)].filter(k => Boolean(AIR_EVENT_AUDIO_CATALOG[k]));
+    const ctx = this._getAudioContext();
+    if (!ctx) {
+      // SCAV-56：AudioContext 未因用户手势解锁前仅登记待加载键，不提前 fetch 囤积原始 ArrayBuffer
+      for (const k of unique) {
+        if (!this.buffers.has(k)) this.pendingPreloadKeys.add(k);
+      }
+      return this.buffers.size;
+    }
     await Promise.all(unique.map(k => this._loadKey(k)));
     return this.buffers.size;
   }
 
-  async preloadA10CoreAudio() {
+  async preloadA10CoreAudio({ full = true } = {}) {
+    if (!full) {
+      return this.preloadKeys([
+        'SFX_AIR_PLANEGUN_30mm_GAU8_US',
+        'BA_DropBomb',
+        'SFX_Explosion_20-30mm_SupFAST_HE',
+        'Death_Exp_Vehicles_Small',
+        'BA_Chaff_Trap',
+      ]);
+    }
     return this.preloadKeys([
       'SFX_AIR_PLANEGUN_30mm_GAU8_US',
       'SFX_AIR_PLANEGUN_30mm_GSH30_RU',
@@ -1550,6 +2427,11 @@ export class AirEventAudioEngine {
     if (this.buffers.has(key)) return this.buffers.get(key);
     const url = AIR_EVENT_AUDIO_CATALOG[key];
     if (!url) return null;
+    const ctx = this._getAudioContext();
+    if (!ctx) {
+      this.pendingPreloadKeys.add(key);
+      return null;
+    }
     if (this.loadingPromises.has(key)) return this.loadingPromises.get(key);
 
     const p = (async () => {
@@ -1557,15 +2439,16 @@ export class AirEventAudioEngine {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const arr = await res.arrayBuffer();
-        const ctx = this._getAudioContext();
-        if (!ctx) {
-          // AudioContext 未因用户手势解锁前先缓存元标记，等解锁后立即解码
-          this.rawBuffers.set(key, arr);
+        const activeCtx = this._getAudioContext();
+        if (!activeCtx) {
+          this.pendingPreloadKeys.add(key);
           return null;
         }
-        const decoded = await ctx.decodeAudioData(arr.slice(0));
-        const trimmed = this._processDecodedTrack(ctx, key, decoded);
+        // 直接转移原始 ArrayBuffer 给 decodeAudioData，消除 arr.slice(0) 双份峰值拷贝
+        const decoded = await activeCtx.decodeAudioData(arr);
+        const trimmed = this._processDecodedTrack(activeCtx, key, decoded);
         this.rawBuffers.delete(key);
+        this.pendingPreloadKeys.delete(key);
         return trimmed;
       } catch {
         return null;
@@ -1580,7 +2463,7 @@ export class AirEventAudioEngine {
   async flushRawDecodesAfterUnlock() {
     if (this._flushRawPromise) return this._flushRawPromise;
     const ctx = this._getAudioContext();
-    if (!ctx || this.rawBuffers.size === 0) return;
+    if (!ctx || (this.rawBuffers.size === 0 && this.pendingPreloadKeys.size === 0)) return;
     this._flushRawPromise = (async () => {
       const entries = [...this.rawBuffers.entries()];
       for (const [key, arr] of entries) {
@@ -1589,12 +2472,18 @@ export class AirEventAudioEngine {
           continue;
         }
         try {
-          const decoded = await ctx.decodeAudioData(arr.slice(0));
+          const decoded = await ctx.decodeAudioData(arr);
           this._processDecodedTrack(ctx, key, decoded);
-          this.rawBuffers.delete(key);
         } catch {
           // 单个解码失败不阻塞其余音轨
+        } finally {
+          this.rawBuffers.delete(key);
         }
+      }
+      if (this.pendingPreloadKeys.size > 0) {
+        const queued = [...this.pendingPreloadKeys];
+        this.pendingPreloadKeys.clear();
+        await Promise.all(queued.map(k => this._loadKey(k)));
       }
     })().finally(() => {
       this._flushRawPromise = null;
@@ -1640,10 +2529,15 @@ export class AirEventAudioEngine {
   }
 
   _distanceToListener(worldPos) {
-    const dx = (worldPos?.x || 0) - this.virtualListenerPos.x;
-    const dy = (worldPos?.y || 0) - this.virtualListenerPos.y;
-    const dz = (worldPos?.z || 0) - this.virtualListenerPos.z;
-    return Math.hypot(dx, dy, dz);
+    const wx = Number(worldPos?.x);
+    const wy = worldPos?.y === undefined ? 0 : Number(worldPos.y);
+    const wz = Number(worldPos?.z);
+    if (!Number.isFinite(wx) || !Number.isFinite(wy) || !Number.isFinite(wz)) return 999999;
+    const dx = wx - this.virtualListenerPos.x;
+    const dy = wy - this.virtualListenerPos.y;
+    const dz = wz - this.virtualListenerPos.z;
+    const d = Math.hypot(dx, dy, dz);
+    return Number.isFinite(d) ? d : 999999;
   }
 
   _distanceToCamera(worldPos) {
@@ -1703,7 +2597,8 @@ export class AirEventAudioEngine {
    */
   injectMicroShake(worldPos, tier = 'medium') {
     if (this.lastSpan > 1200) return;
-    const distXZ = Math.hypot((worldPos?.x || 0) - this.virtualListenerPos.x, (worldPos?.z || 0) - this.virtualListenerPos.z);
+    if (!Number.isFinite(worldPos?.x) || !Number.isFinite(worldPos?.z)) return;
+    const distXZ = Math.hypot(worldPos.x - this.virtualListenerPos.x, worldPos.z - this.virtualListenerPos.z);
     if (distXZ > 520) return;
     const spanMul = this.lastSpan <= 450 ? 1.0 : 0.45;
     const distMul = Math.max(0.2, 1.0 - distXZ / 520);
@@ -1829,7 +2724,7 @@ export class AirEventAudioEngine {
       this.lastShakeMag = 0;
     }
 
-    if (this.spatial?.runtime?.unlocked && this.rawBuffers.size > 0) {
+    if (this.spatial?.runtime?.unlocked && (this.rawBuffers.size > 0 || this.pendingPreloadKeys.size > 0)) {
       this.flushRawDecodesAfterUnlock();
     }
     this.spatial?.sampleAnalyserPeak?.();
@@ -1848,12 +2743,49 @@ export class AirEventAudioEngine {
   scheduleWorldEvent(
     key,
     worldPos,
+    options = {},
+  ) {
+    if (!AIR_EVENT_AUDIO_CATALOG[key]) return false;
+    return this._scheduleResolvedBufferEvent(
+      key,
+      {
+        resolveCachedBuf: () => this.buffers.get(key),
+        loadBufAsync: () => this._loadKey(key),
+      },
+      worldPos,
+      options,
+    );
+  }
+
+  _scheduleStaticBufferEvent(eventKey, getBufFn, worldPos, options = {}) {
+    if (!eventKey) return false;
+    return this._scheduleResolvedBufferEvent(
+      eventKey,
+      {
+        resolveCachedBuf: (ctx) => {
+          this._ensureStaticBuffers(ctx);
+          return typeof getBufFn === 'function' ? getBufFn() : getBufFn;
+        },
+      },
+      worldPos,
+      options,
+    );
+  }
+
+  _scheduleResolvedBufferEvent(
+    key,
+    { resolveCachedBuf, loadBufAsync = null },
+    worldPos,
     {
       delayMs = null,
       delayOffsetMs = 0,
       maxDelayMs = 1650,
       gain = 0.85,
       maxDurationSec = null,
+      startOffsetSec = 0,
+      fadeInSec = 0,
+      fadeOutSec = 0,
+      playbackRate = 1.0,
       shakeTier = null,
       powerTier = null,
       dedupKey = null,
@@ -1861,10 +2793,9 @@ export class AirEventAudioEngine {
       pitchJitter = 0.05,
       concurrencyWindowMs = 350,
       subPunch = false,
+      duckDepth = null,
     } = {},
   ) {
-    if (!AIR_EVENT_AUDIO_CATALOG[key]) return false;
-
     const nowMs = performance.now();
     const effectiveDedupKey = dedupKey || key;
     const minInt = Number.isFinite(minIntervalMs) ? Math.max(0, minIntervalMs) : 40;
@@ -1891,8 +2822,9 @@ export class AirEventAudioEngine {
     const panVal = computeCameraPan(worldPos, this.virtualListenerPos, this.cameraRight, dist, 0.72);
     const panLane = selectStaticPanLane(panVal);
 
+    const baseRate = Number.isFinite(playbackRate) && playbackRate > 0.25 ? Math.min(2.5, playbackRate) : 1.0;
     const jitterAmp = Number.isFinite(pitchJitter) ? Math.max(0, Math.min(0.25, pitchJitter)) : 0.05;
-    const pitchRate = Number((1 + (Math.random() * 2 - 1) * jitterAmp).toFixed(4));
+    const pitchRate = Number((baseRate * (1 + (Math.random() * 2 - 1) * jitterAmp)).toFixed(4));
     const { n: concurrencyCount, scale: concurrencyScale } = this._computeConcurrencyScale(
       effectiveDedupKey,
       nowMs,
@@ -1948,15 +2880,40 @@ export class AirEventAudioEngine {
         src.buffer = buf;
         src.playbackRate.value = pitchRate;
         const gNode = ctx.createGain();
-        gNode.gain.value = clamp01(gain) * att.distGain * concurrencyScale * 0.85;
+        const targetGain = clamp01(gain) * att.distGain * concurrencyScale * 0.85;
         src.connect(gNode);
         gNode.connect(bucketInput);
 
         const startAt = ctx.currentTime + finalDelayMs * 0.001;
-        if (Number.isFinite(maxDurationSec) && maxDurationSec > 0.1) {
-          src.start(startAt, 0, Math.min(buf.duration, maxDurationSec));
+        const bufDur = Math.max(0.05, Number(buf.duration) || 0.5);
+        const offsetSec = Math.max(0, Math.min(Math.max(0, bufDur - 0.06), Number(startOffsetSec) || 0));
+        const availDur = Math.max(0.05, bufDur - offsetSec);
+        const isTruncated = Number.isFinite(maxDurationSec) && maxDurationSec > 0.05 && maxDurationSec < availDur - 0.02;
+        const playDur = (Number.isFinite(maxDurationSec) && maxDurationSec > 0.05)
+          ? Math.min(availDur, maxDurationSec)
+          : availDur;
+
+        const effFadeIn = Math.min(playDur * 0.35, Math.max(0, Number(fadeInSec) || 0));
+        const effFadeOut = isTruncated
+          ? Math.min(playDur * 0.65, Math.max(0.035, Number(fadeOutSec) || 0))
+          : Math.min(playDur * 0.65, Math.max(0, Number(fadeOutSec) || 0));
+
+        if (effFadeIn > 0.001 || effFadeOut > 0.001) {
+          if (effFadeIn > 0.001) {
+            safeSetAudioValue(gNode.gain, 0.0001, startAt);
+            safeLinearRampAudio(gNode.gain, targetGain, startAt + effFadeIn);
+          } else {
+            safeSetAudioValue(gNode.gain, targetGain, startAt);
+          }
+          if (effFadeOut > 0.001) {
+            const fadeOutStart = Math.max(startAt + effFadeIn + 0.005, startAt + playDur - effFadeOut);
+            safeSetAudioValue(gNode.gain, targetGain, fadeOutStart);
+            safeLinearRampAudio(gNode.gain, 0.0001, startAt + playDur);
+          }
+          src.start(startAt, offsetSec, Math.min(availDur, playDur + 0.015));
         } else {
-          src.start(startAt);
+          gNode.gain.value = targetGain;
+          src.start(startAt, offsetSec);
         }
 
         this.bucketStats[bucket] += 1;
@@ -1979,11 +2936,19 @@ export class AirEventAudioEngine {
           this.subPunchCount += 1;
           record.subPunch = true;
         }
-        if ((effectivePowerTier === 'heavy' || effectivePowerTier === 'massive' || shakeTier === 'heavy' || shakeTier === 'crash') && dist < 650) {
+        const duckTrigger = Number.isFinite(duckDepth)
+          ? (dist < 650 ? Number(duckDepth) : null)
+          : ((effectivePowerTier === 'heavy' || effectivePowerTier === 'massive' || shakeTier === 'heavy' || shakeTier === 'crash') && dist < 650
+            ? ((effectivePowerTier === 'massive' || shakeTier === 'crash') ? 0.48 : 0.58)
+            : null);
+        if (duckTrigger !== null) {
           const prox = clamp01(1 - dist / 650);
-          const baseDepth = (effectivePowerTier === 'massive' || shakeTier === 'crash') ? 0.48 : 0.58;
-          const depth = baseDepth + (1 - baseDepth) * (1 - prox) * 0.65;
-          this.spatial?.triggerEngineDuck?.(startAt, { depth, holdSec: 0.18, releaseTc: 0.45 });
+          const depth = duckTrigger + (1 - duckTrigger) * (1 - prox) * 0.65;
+          this.spatial?.triggerEngineDuck?.(startAt, {
+            depth,
+            holdSec: Number.isFinite(duckDepth) ? 0.16 : 0.18,
+            releaseTc: Number.isFinite(duckDepth) ? 0.38 : 0.45,
+          });
         }
         record.played = true;
       } catch {
@@ -1991,13 +2956,527 @@ export class AirEventAudioEngine {
       }
     };
 
-    const cached = this.buffers.get(key);
+    const cached = resolveCachedBuf?.(ctx);
     if (cached) {
       playWithBuf(cached);
-    } else {
-      this._loadKey(key).then(buf => { if (buf) playWithBuf(buf); });
+    } else if (loadBufAsync) {
+      loadBufAsync().then(buf => { if (buf) playWithBuf(buf); });
     }
     return true;
+  }
+
+  preloadAirdropAudio() {
+    this.airdropAudioStats.preloadCalls += 1;
+    return this.preloadKeys(AIRDROP_PRELOAD_KEYS);
+  }
+
+  triggerAirdropRelease(worldPos, spec = {}) {
+    this.airdropAudioStats.releaseCount += 1;
+    const heavy = spec?.tier === 'heavy' || spec?.tier === 'c17' || spec?.legacyTier === 'heavy';
+    return this.scheduleWorldEvent('BA_DropBomb', worldPos, {
+      gain: heavy ? 0.24 : 0.20,
+      maxDurationSec: 0.36,
+      fadeOutSec: 0.14,
+      powerTier: 'light',
+      shakeTier: 'none',
+      dedupKey: 'airdrop_release',
+      minIntervalMs: 60,
+    });
+  }
+
+  triggerAirdropDisreef(worldPos, spec = {}, { chuteIndex = 0, chuteCount = 3 } = {}) {
+    this.airdropAudioStats.disreefCount += 1;
+    const idx = Math.max(0, Math.floor(Number(chuteIndex) || 0));
+    const idxOffset = idx % Math.max(1, Math.min(3, Number(chuteCount) || 3));
+    const heavy = spec?.tier === 'heavy' || spec?.tier === 'c17' || spec?.legacyTier === 'heavy';
+    const pyroOk = this.scheduleWorldEvent('BA_Chaff_Trap', worldPos, {
+      gain: 0.22,
+      maxDurationSec: 0.22,
+      fadeOutSec: 0.09,
+      playbackRate: Number((0.96 + idxOffset * 0.05).toFixed(3)),
+      powerTier: 'light',
+      shakeTier: 'none',
+      dedupKey: `airdrop_disreef_pyro_${idxOffset}`,
+      minIntervalMs: 35,
+      concurrencyWindowMs: 180,
+    });
+    const billowOk = this._scheduleStaticBufferEvent(
+      'AIRDROP_CANOPY_BILLOW',
+      () => this.airdropResources?.canopyBillowBuf,
+      worldPos,
+      {
+        delayOffsetMs: 26,
+        gain: heavy ? 0.46 : 0.38,
+        playbackRate: Number((0.94 + idxOffset * 0.06).toFixed(3)),
+        powerTier: 'medium',
+        shakeTier: 'none',
+        dedupKey: `airdrop_disreef_billow_${idxOffset}`,
+        minIntervalMs: 35,
+      },
+    );
+    return Boolean(pyroOk || billowOk);
+  }
+
+  triggerAirdropRetroIgnite(worldPos, spec = {}, { burnSec = 0.50 } = {}) {
+    this.airdropAudioStats.retroCount += 1;
+    const bSec = Math.max(0.38, Math.min(0.68, Number(burnSec) || 0.50));
+    const heavy = spec?.tier === 'heavy' || spec?.tier === 'c17' || spec?.legacyTier === 'heavy';
+    this._scheduleStaticBufferEvent(
+      'AIRDROP_PROBE_ARC',
+      () => this.airdropResources?.probeArcBuf,
+      worldPos,
+      {
+        gain: 0.34,
+        powerTier: 'light',
+        shakeTier: 'none',
+        dedupKey: 'airdrop_probe_arc',
+        minIntervalMs: 60,
+      },
+    );
+    this._scheduleStaticBufferEvent(
+      'AIRDROP_RETRO_WASH',
+      () => this.airdropResources?.retroBlastWashBuf,
+      worldPos,
+      {
+        delayOffsetMs: 12,
+        gain: heavy ? 0.62 : 0.48,
+        maxDurationSec: bSec + 0.14,
+        fadeInSec: 0.015,
+        fadeOutSec: 0.18,
+        playbackRate: Number((0.52 / bSec).toFixed(3)),
+        powerTier: heavy ? 'medium' : 'light',
+        shakeTier: heavy ? 'medium' : 'light',
+        subPunch: heavy,
+        duckDepth: heavy ? 0.72 : 0.82,
+        dedupKey: 'airdrop_retro_wash',
+        minIntervalMs: 70,
+      },
+    );
+    this.scheduleWorldEvent(heavy ? 'SFX_GENERIC_ROCKETPOD_Medium' : 'SFX_GENERIC_ROCKETPOD_Small', worldPos, {
+      delayOffsetMs: 18,
+      gain: heavy ? 0.48 : 0.38,
+      maxDurationSec: bSec + 0.08,
+      fadeInSec: 0.015,
+      fadeOutSec: 0.14,
+      powerTier: heavy ? 'medium' : 'light',
+      shakeTier: 'none',
+      dedupKey: 'airdrop_retro_pod',
+      minIntervalMs: 70,
+    });
+    this.scheduleWorldEvent('SFX_Afterburner', worldPos, {
+      delayOffsetMs: 20,
+      gain: heavy ? 0.25 : 0.18,
+      startOffsetSec: 0.35,
+      maxDurationSec: bSec + 0.20,
+      fadeInSec: 0.04,
+      fadeOutSec: 0.22,
+      playbackRate: heavy ? 0.84 : 0.94,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: 'airdrop_retro_ab',
+      minIntervalMs: 70,
+    });
+    return true;
+  }
+
+  triggerAirdropTouchdown(worldPos, spec = {}, { retroEnabled = true } = {}) {
+    const heavy = spec?.tier === 'heavy' || spec?.tier === 'c17' || spec?.legacyTier === 'heavy';
+    if (retroEnabled) {
+      this.airdropAudioStats.touchdownSoftCount += 1;
+      this._scheduleStaticBufferEvent(
+        'AIRDROP_PALLET_THUD',
+        () => this.airdropResources?.palletThudBuf,
+        worldPos,
+        {
+          gain: heavy ? 0.54 : 0.42,
+          powerTier: 'medium',
+          shakeTier: 'light',
+          subPunch: false,
+          dedupKey: 'airdrop_touchdown',
+          minIntervalMs: 60,
+        },
+      );
+    } else {
+      this.airdropAudioStats.touchdownHardCount += 1;
+      this._scheduleStaticBufferEvent(
+        'AIRDROP_HARD_IMPACT',
+        () => this.airdropResources?.hardImpactBuf,
+        worldPos,
+        {
+          gain: heavy ? 0.72 : 0.56,
+          powerTier: 'heavy',
+          shakeTier: heavy ? 'heavy' : 'medium',
+          subPunch: true,
+          dedupKey: 'airdrop_touchdown',
+          minIntervalMs: 60,
+        },
+      );
+    }
+    this.airdropAudioStats.cutawayCount += 1;
+    this.scheduleWorldEvent('BA_Chaff_Trap', worldPos, {
+      delayOffsetMs: retroEnabled ? 48 : 55,
+      gain: 0.24,
+      maxDurationSec: 0.24,
+      fadeOutSec: 0.10,
+      playbackRate: 1.08,
+      powerTier: 'light',
+      shakeTier: 'none',
+      dedupKey: 'airdrop_cutaway',
+      minIntervalMs: 50,
+    });
+    return true;
+  }
+
+  /**
+   * 旋翼外挂长索/双钩/短索吊钩弹脱音效（零新增静态 .ogg、零运行期新建 Filter/Convolver/Panner）。
+   */
+  triggerSlingUnhook(worldPos, spec = {}, meta = {}) {
+    this.airdropAudioStats.slingUnhookCount += 1;
+    const tier = String(spec?.tier || meta?.tier || '').toLowerCase();
+    const slugUpper = String(spec?.slug || spec?.modelSlug || meta?.slug || '').toUpperCase();
+    const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
+    const isCh47 = tier === 'ch47' || slugUpper.includes('CH47');
+    const hookIdx = Math.max(0, Math.floor(Number(meta?.hookIndex ?? meta?.chuteIndex) || 0));
+    const rate = isCh53
+      ? 0.90
+      : isCh47
+        ? Number((1.00 + (hookIdx % 2) * 0.06).toFixed(3))
+        : 1.04;
+    return this._scheduleStaticBufferEvent(
+      'ROTOR_SLING_UNHOOK',
+      () => this.airdropResources?.slingUnhookBuf,
+      worldPos,
+      {
+        gain: isCh53 ? 0.56 : 0.48,
+        playbackRate: rate,
+        powerTier: 'medium',
+        shakeTier: 'none',
+        dedupKey: `rotary_sling_unhook_${hookIdx % 2}`,
+        minIntervalMs: 45,
+        concurrencyWindowMs: 260,
+      },
+    );
+  }
+
+  /**
+   * 旋翼/MH-47G 贴地机降尾舱液压滑道放车轻顿音效（零新增静态 .ogg、零运行期新建 Filter/Convolver/Panner）。
+   */
+  triggerHeliRampDeploy(worldPos, spec = {}, meta = {}) {
+    this.airdropAudioStats.heliRampDeployCount += 1;
+    const slugUpper = String(spec?.slug || spec?.modelSlug || meta?.slug || '').toUpperCase();
+    const isMh47 = slugUpper.includes('MH47') || spec?.deliveryMode === 'specops_ramp';
+    return this._scheduleStaticBufferEvent(
+      'ROTOR_HELI_RAMP_DEPLOY',
+      () => this.airdropResources?.heliRampDeployBuf,
+      worldPos,
+      {
+        gain: isMh47 ? 0.54 : 0.48,
+        playbackRate: isMh47 ? 0.96 : 1.04,
+        powerTier: 'medium',
+        shakeTier: 'light',
+        subPunch: false,
+        dedupKey: 'rotary_heli_ramp_deploy',
+        minIntervalMs: 60,
+      },
+    );
+  }
+
+  /**
+   * V-22 鱼鹰短舱倾转液压伺服与机械切态音效（复用预烘焙缓冲前段，零运行期新建 Filter/Convolver/Panner）。
+   */
+  triggerTiltrotorConvert(worldPos, spec = {}, meta = {}) {
+    this.airdropAudioStats.tiltrotorConvertCount += 1;
+    const toState = String(meta?.toState || meta?.flightState || meta?.phase || '').toLowerCase();
+    const toHover = (
+      meta?.toHover === true
+      || toState.includes('hover')
+      || toState.includes('transition')
+      || toState.includes('deliver')
+    );
+    return this._scheduleStaticBufferEvent(
+      'TILTROTOR_CONVERT',
+      () => this.airdropResources?.heliRampDeployBuf,
+      worldPos,
+      {
+        gain: 0.44,
+        startOffsetSec: 0,
+        maxDurationSec: 0.23,
+        fadeInSec: 0.025,
+        fadeOutSec: 0.09,
+        playbackRate: toHover ? 0.88 : 1.18,
+        powerTier: 'medium',
+        shakeTier: 'none',
+        dedupKey: 'tiltrotor_convert',
+        minIntervalMs: 80,
+      },
+    );
+  }
+
+  _stopAirdropWindVoice({ immediate = false } = {}) {
+    this.airdropAudioStats.windActive = false;
+    this.airdropAudioStats.windGain = 0;
+    const voice = this._airdropWindVoice;
+    if (!voice) return;
+    if (voice.retiring && !immediate) return;
+    voice.retiring = true;
+    const ctx = voice.ctx || this._getAudioContext();
+    const now = ctx ? ctx.currentTime : 0;
+    const fadeSec = immediate ? 0.02 : 0.20;
+    try {
+      if (voice.gain) {
+        voice.gain.gain.cancelScheduledValues(now);
+        safeLinearRampAudio(voice.gain.gain, 0.0001, now + fadeSec);
+      }
+      if (voice.src) {
+        voice.src.stop(now + fadeSec + 0.02);
+      }
+    } catch {}
+    const cleanup = () => {
+      try { voice.src?.disconnect?.(); } catch {}
+      try { voice.gain?.disconnect?.(); } catch {}
+      if (this._airdropWindVoice === voice) {
+        this._airdropWindVoice = null;
+      }
+    };
+    if (immediate) {
+      cleanup();
+    } else {
+      const tid = setTimeout(() => {
+        this._cleanupTimers.delete(tid);
+        cleanup();
+      }, Math.round((fadeSec + 0.06) * 1000));
+      voice.retireTimer = tid;
+      this._cleanupTimers.set(tid, cleanup);
+    }
+  }
+
+  _stopRotorDownwashVoice({ immediate = false } = {}) {
+    this.airdropAudioStats.downwashActive = false;
+    this.airdropAudioStats.downwashGain = 0;
+    this.airdropAudioStats.downwashSourceCount = 0;
+    const voice = this._rotorDownwashVoice;
+    if (!voice) return;
+    if (voice.retiring && !immediate) return;
+    voice.retiring = true;
+    const ctx = voice.ctx || this._getAudioContext();
+    const now = ctx ? ctx.currentTime : 0;
+    const fadeSec = immediate ? 0.02 : 0.24;
+    try {
+      if (voice.gain) {
+        voice.gain.gain.cancelScheduledValues(now);
+        safeLinearRampAudio(voice.gain.gain, 0.0001, now + fadeSec);
+      }
+      if (voice.src) {
+        voice.src.stop(now + fadeSec + 0.02);
+      }
+    } catch {}
+    const cleanup = () => {
+      try { voice.src?.disconnect?.(); } catch {}
+      try { voice.gain?.disconnect?.(); } catch {}
+      if (this._rotorDownwashVoice === voice) {
+        this._rotorDownwashVoice = null;
+      }
+    };
+    if (immediate) {
+      cleanup();
+    } else {
+      const tid = setTimeout(() => {
+        this._cleanupTimers.delete(tid);
+        cleanup();
+      }, Math.round((fadeSec + 0.06) * 1000));
+      voice.retireTimer = tid;
+      this._cleanupTimers.set(tid, cleanup);
+    }
+  }
+
+  _updateAirdropCanopyWindVoice(ctx, dest, canRun, activeDrops, windConfig) {
+    if (!canRun || this.lastSpan > 175 || !Array.isArray(activeDrops) || activeDrops.length === 0) {
+      this._stopAirdropWindVoice({ immediate: !canRun });
+      return false;
+    }
+
+    let bestPos = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < activeDrops.length; i += 1) {
+      const d = activeDrops[i];
+      if (!d || (d.phase !== 'inflate' && d.phase !== 'descent')) continue;
+      const wp = d.worldPos || d.pos;
+      if (!isFiniteVec3(wp)) continue;
+      const dist = this._distanceToListener(wp);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPos = wp;
+      }
+    }
+
+    if (!bestPos || !(bestDist < 290)) {
+      this._stopAirdropWindVoice({ immediate: false });
+      return false;
+    }
+
+    this._ensureStaticBuffers(ctx);
+    const buf = this.airdropResources?.canopyWindLoopBuf;
+    if (!buf) {
+      this._stopAirdropWindVoice({ immediate: false });
+      return false;
+    }
+
+    const spdScale = Math.max(0.45, Math.min(1.45, (Number(windConfig?.speedMps) || 6.5) / 6.5));
+    const spanFade = 1.0 - smoothstep01((this.lastSpan - 90) / 85);
+    const distFade = 1.0 - smoothstep01((bestDist - 110) / 170);
+    const targetGain = Number(Math.min(0.20, Math.max(0.015, 0.14 * spdScale * spanFade * distFade)).toFixed(4));
+    const targetRate = Number(Math.max(0.88, Math.min(1.14, 0.94 + spdScale * 0.08)).toFixed(3));
+    const panVal = computeCameraPan(bestPos, this.virtualListenerPos, this.cameraRight, bestDist, 0.72);
+    const panLane = selectStaticPanLane(panVal);
+    const bus = this._getBattlefieldBus();
+    const bucketInput = bus?.near?.panInputs?.[panLane] || bus?.near?.input || dest;
+    const now = ctx.currentTime;
+
+    if (this._airdropWindVoice && (this._airdropWindVoice.ctx !== ctx || this._airdropWindVoice.retiring)) {
+      this._stopAirdropWindVoice({ immediate: true });
+    }
+
+    if (!this._airdropWindVoice) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.playbackRate.value = targetRate;
+        const gain = ctx.createGain();
+        safeSetAudioValue(gain.gain, 0.0001, now);
+        safeLinearRampAudio(gain.gain, targetGain, now + 0.16);
+        src.connect(gain);
+        gain.connect(bucketInput);
+        src.start(now);
+        this._airdropWindVoice = { ctx, src, gain, retiring: false, retireTimer: null };
+      } catch {
+        this._stopAirdropWindVoice({ immediate: true });
+        return false;
+      }
+    } else {
+      try {
+        safeSetTargetAudio(this._airdropWindVoice.gain.gain, targetGain, now, 0.08);
+        safeSetTargetAudio(this._airdropWindVoice.src.playbackRate, targetRate, now, 0.10);
+      } catch {}
+    }
+
+    this.airdropAudioStats.windActive = true;
+    this.airdropAudioStats.windGain = targetGain;
+    return true;
+  }
+
+  _updateRotorDownwashVoice(ctx, dest, canRun, activeDownwashSources) {
+    if (!canRun || this.lastSpan > 520 || !Array.isArray(activeDownwashSources) || activeDownwashSources.length === 0) {
+      this._stopRotorDownwashVoice({ immediate: !canRun });
+      return false;
+    }
+
+    let bestSrc = null;
+    let bestPos = null;
+    let bestDist = Infinity;
+    let bestScore = -1;
+    let bestIntensity = 0;
+    let validCount = 0;
+
+    for (let i = 0; i < activeDownwashSources.length; i += 1) {
+      const item = activeDownwashSources[i];
+      if (!item) continue;
+      const intensity = clamp01(item.intensity);
+      if (intensity <= 0.02) continue;
+      const wp = item.worldPos || item.pos || item;
+      if (!isFiniteVec3(wp)) continue;
+      const dist = this._distanceToListener(wp);
+      if (!(dist < 360)) continue;
+      validCount += 1;
+      const score = intensity * (1 - dist / 360);
+      if (score > bestScore) {
+        bestScore = score;
+        bestSrc = item;
+        bestPos = wp;
+        bestDist = dist;
+        bestIntensity = intensity;
+      }
+    }
+
+    if (!bestSrc || !bestPos) {
+      this._stopRotorDownwashVoice({ immediate: false });
+      return false;
+    }
+
+    this._ensureStaticBuffers(ctx);
+    const buf = this.airdropResources?.rotorDownwashLoopBuf;
+    if (!buf) {
+      this._stopRotorDownwashVoice({ immediate: false });
+      return false;
+    }
+
+    const slugUpper = String(bestSrc.slug || '').toUpperCase();
+    const tier = String(bestSrc.tier || '').toLowerCase();
+    const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
+    const isV22 = tier === 'v22' || slugUpper.includes('V-22') || slugUpper.includes('V22');
+    const tierGainMul = isCh53 ? 1.15 : isV22 ? 1.04 : 1.0;
+
+    const spanFade = 1.0 - smoothstep01((this.lastSpan - 180) / 340);
+    const distFade = 1.0 - smoothstep01((bestDist - 95) / 265);
+    const targetGain = Number(
+      Math.min(0.28, Math.max(0.015, 0.22 * bestIntensity * tierGainMul * spanFade * distFade)).toFixed(4),
+    );
+    const targetRate = Number((isCh53 ? 0.90 : isV22 ? 1.06 : 0.98 + bestIntensity * 0.06).toFixed(3));
+    const panVal = computeCameraPan(bestPos, this.virtualListenerPos, this.cameraRight, bestDist, 0.72);
+    const panLane = selectStaticPanLane(panVal);
+    const bus = this._getBattlefieldBus();
+    const bucketName = bestDist < 220 ? 'near' : 'mid';
+    const bucketInput = bus?.[bucketName]?.panInputs?.[panLane] || bus?.[bucketName]?.input || dest;
+    const now = ctx.currentTime;
+
+    if (this._rotorDownwashVoice && (this._rotorDownwashVoice.ctx !== ctx || this._rotorDownwashVoice.retiring)) {
+      this._stopRotorDownwashVoice({ immediate: true });
+    }
+
+    if (!this._rotorDownwashVoice) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.playbackRate.value = targetRate;
+        const gain = ctx.createGain();
+        safeSetAudioValue(gain.gain, 0.0001, now);
+        safeLinearRampAudio(gain.gain, targetGain, now + 0.22);
+        src.connect(gain);
+        gain.connect(bucketInput);
+        src.start(now);
+        this._rotorDownwashVoice = { ctx, src, gain, retiring: false, retireTimer: null };
+      } catch {
+        this._stopRotorDownwashVoice({ immediate: true });
+        return false;
+      }
+    } else {
+      try {
+        safeSetTargetAudio(this._rotorDownwashVoice.gain.gain, targetGain, now, 0.09);
+        safeSetTargetAudio(this._rotorDownwashVoice.src.playbackRate, targetRate, now, 0.11);
+      } catch {}
+    }
+
+    this.airdropAudioStats.downwashActive = true;
+    this.airdropAudioStats.downwashGain = targetGain;
+    this.airdropAudioStats.downwashSourceCount = validCount;
+    return true;
+  }
+
+  updateAirdropAmbience(activeDrops = [], windConfig = null, activeDownwashSources = null) {
+    const ctx = this._getAudioContext();
+    const dest = this._getMixDestination();
+    const canRun = Boolean(
+      ctx
+      && ctx.state === 'running'
+      && dest
+      && this.spatial?.enabled
+      && !this.spatial?.paused
+      && !this.spatial?.disposed,
+    );
+    const windActive = this._updateAirdropCanopyWindVoice(ctx, dest, canRun, activeDrops, windConfig);
+    const downwashActive = this._updateRotorDownwashVoice(ctx, dest, canRun, activeDownwashSources);
+    return Boolean(windActive || downwashActive);
   }
 
   /**
@@ -2240,11 +3719,11 @@ export class AirEventAudioEngine {
         const g = ctx.createGain();
         const initGain = Math.max(0.001, 0.82 * att.distGain);
         const t0 = ctx.currentTime + delayMs * 0.001;
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(initGain, t0 + 0.06);
+        safeSetAudioValue(g.gain, 0.001, t0);
+        safeLinearRampAudio(g.gain, initGain, t0 + 0.06);
         const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
         if (panner) {
-          panner.pan.setValueAtTime(panVal, t0);
+          safeSetAudioValue(panner.pan, panVal, t0);
           src.connect(g);
           g.connect(panner);
           panner.connect(bucketInput);
@@ -2316,9 +3795,9 @@ export class AirEventAudioEngine {
     const now = ctx.currentTime;
 
     try {
-      entry.src.playbackRate.setTargetAtTime(targetRate, now, 0.05);
-      entry.gain.gain.setTargetAtTime(targetGain, now, 0.05);
-      if (entry.panner) entry.panner.pan.setTargetAtTime(panVal, now, 0.05);
+      safeSetTargetAudio(entry.src.playbackRate, targetRate, now, 0.05);
+      safeSetTargetAudio(entry.gain.gain, targetGain, now, 0.05);
+      if (entry.panner) safeSetTargetAudio(entry.panner.pan, panVal, now, 0.05);
       entry.lastRate = Number(targetRate.toFixed(4));
       entry.lastPan = Number(panVal.toFixed(3));
     } catch {}
@@ -2332,7 +3811,7 @@ export class AirEventAudioEngine {
     try {
       const ctx = this._getAudioContext();
       const t = ctx ? ctx.currentTime : 0;
-      if (active.gain) active.gain.gain.setTargetAtTime(0.0001, t, 0.015);
+      if (active.gain) safeSetTargetAudio(active.gain.gain, 0.0001, t, 0.015);
       if (active.src) active.src.stop(t + 0.045);
       const disconnectFn = () => {
         try { active.src?.disconnect?.(); } catch {}
@@ -2415,11 +3894,11 @@ export class AirEventAudioEngine {
         const g = ctx.createGain();
         const t0 = ctx.currentTime + delayMs * 0.001;
         const initGain = Math.max(0.001, 0.62 * att.distGain);
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(initGain, t0 + 0.05);
+        safeSetAudioValue(g.gain, 0.001, t0);
+        safeLinearRampAudio(g.gain, initGain, t0 + 0.05);
         const panner = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
         if (panner) {
-          panner.pan.setValueAtTime(panVal, t0);
+          safeSetAudioValue(panner.pan, panVal, t0);
           src.connect(g);
           g.connect(panner);
           panner.connect(bucketInput);
@@ -2476,9 +3955,9 @@ export class AirEventAudioEngine {
     const now = ctx.currentTime;
 
     try {
-      entry.src.playbackRate.setTargetAtTime(targetRate, now, 0.05);
-      entry.gain.gain.setTargetAtTime(targetGain, now, 0.05);
-      if (entry.panner) entry.panner.pan.setTargetAtTime(panVal, now, 0.05);
+      safeSetTargetAudio(entry.src.playbackRate, targetRate, now, 0.05);
+      safeSetTargetAudio(entry.gain.gain, targetGain, now, 0.05);
+      if (entry.panner) safeSetTargetAudio(entry.panner.pan, panVal, now, 0.05);
       entry.lastRate = Number(targetRate.toFixed(4));
       entry.lastPan = Number(panVal.toFixed(3));
     } catch {}
@@ -2498,7 +3977,7 @@ export class AirEventAudioEngine {
       const stopAt = now + stopDelaySec;
       if (entry.gain) {
         entry.gain.gain.cancelScheduledValues(stopAt);
-        entry.gain.gain.setTargetAtTime(0.0001, stopAt, 0.015);
+        safeSetTargetAudio(entry.gain.gain, 0.0001, stopAt, 0.015);
       }
       if (entry.src) entry.src.stop(stopAt + 0.045);
       const waitMs = Math.max(90, Math.round((stopDelaySec + 0.12) * 1000));
@@ -2528,9 +4007,12 @@ export class AirEventAudioEngine {
       return false;
     }
     const nowMs = performance.now();
-    const wx = Number(worldPos?.x) || 0;
-    const wy = Number(worldPos?.y) || 240;
-    const wz = Number(worldPos?.z) || 0;
+    if (!Number.isFinite(worldPos?.x) || !Number.isFinite(worldPos?.y) || !Number.isFinite(worldPos?.z)) {
+      return false;
+    }
+    const wx = worldPos.x;
+    const wy = worldPos.y;
+    const wz = worldPos.z;
     const existing = this.activeAfterburners.get(unitId);
     if (existing && !existing.cancelled) {
       existing.pos.x = wx;
@@ -2543,7 +4025,7 @@ export class AirEventAudioEngine {
         const att = computeAcousticAttenuation(dist, 'heavy');
         const targetGain = Math.max(0.001, gain * att.distGain);
         try {
-          existing.gain.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.08);
+          safeSetTargetAudio(existing.gain.gain, targetGain, ctx.currentTime, 0.08);
         } catch {}
       }
       if (this.spatial) this.spatial.afterburnerAudioActive = true;
@@ -2581,8 +4063,8 @@ export class AirEventAudioEngine {
         const g = ctx.createGain();
         const t0 = ctx.currentTime;
         const targetGain = Math.max(0.002, gain * att.distGain);
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.linearRampToValueAtTime(targetGain, t0 + 0.25);
+        safeSetAudioValue(g.gain, 0.0001, t0);
+        safeLinearRampAudio(g.gain, targetGain, t0 + 0.25);
         src.connect(g);
         g.connect(bucketInput);
         src.start(t0);
@@ -2613,7 +4095,7 @@ export class AirEventAudioEngine {
       const now = ctx ? ctx.currentTime : 0;
       if (entry.gain) {
         entry.gain.gain.cancelScheduledValues(now);
-        entry.gain.gain.setTargetAtTime(0.0001, now, immediate ? 0.015 : 0.08);
+        safeSetTargetAudio(entry.gain.gain, 0.0001, now, immediate ? 0.015 : 0.08);
       }
       if (entry.src) entry.src.stop(now + (immediate ? 0.04 : 0.26));
       const waitMs = immediate ? 80 : 320;
@@ -2678,8 +4160,8 @@ export class AirEventAudioEngine {
         src.playbackRate.value = rate;
         const g = ctx.createGain();
         const peak = Math.max(0.002, peakGain * att.distGain);
-        g.gain.setValueAtTime(peak, ctx.currentTime + baseDelaySec + offsetSec);
-        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + baseDelaySec + offsetSec + durSec);
+        safeSetAudioValue(g.gain, peak, ctx.currentTime + baseDelaySec + offsetSec);
+        safeExpRampAudio(g.gain, 0.001, ctx.currentTime + baseDelaySec + offsetSec + durSec);
         src.connect(g);
         g.connect(bucketInput);
         src.start(ctx.currentTime + baseDelaySec + offsetSec);
@@ -2749,12 +4231,25 @@ export class AirEventAudioEngine {
       engineDuckReady: Boolean(this.spatial?.mix?.engineDuckBus),
       duckTriggerCount: this.spatial?.duckTriggerCount ?? 0,
       lastDuckDepth: this.spatial?.lastDuckDepth ?? 1.0,
+      transportVoiceStats: this.spatial?.getTransportVoiceStats?.() || {
+        maxTransportVoices: MAX_TRANSPORT_ENGINE_VOICES,
+        activeTransportVoices: 0,
+        activeNonTransportVoices: 0,
+        candidateTransportCount: 0,
+        candidateNonTransportCount: 0,
+        transportVoiceBackfilled: false,
+        activeTransportIds: [],
+        activeTransportSlugs: [],
+      },
+      airdropAudioStats: { ...this.airdropAudioStats },
       peak: Number((this.spatial?.peak ?? 0).toFixed(6)),
       maxObservedPeak: Number((this.spatial?.maxObservedPeak ?? 0).toFixed(6)),
     };
   }
 
   dispose() {
+    this._stopAirdropWindVoice({ immediate: true });
+    this._stopRotorDownwashVoice({ immediate: true });
     for (const id of [...this.activeGau8.keys()]) {
       const entry = this.activeGau8.get(id);
       this.activeGau8.delete(id);
@@ -2803,12 +4298,16 @@ export class AirEventAudioEngine {
     }
     this.buffers.clear();
     this.rawBuffers.clear();
+    this.pendingPreloadKeys.clear();
     this.realGunSlices.clear();
     this._flushRawPromise = null;
     this.pendingDelayed.length = 0;
     this.lastEventTimeByKey.clear();
     this.concurrencyWindows.clear();
     this.gau8Resources = null;
+    this.airdropResources = null;
+    this._airdropWindVoice = null;
+    this._rotorDownwashVoice = null;
     this.subPunchBuf = null;
     this.sonicBoomNoiseBuf = null;
     this.staticBufCtx = null;

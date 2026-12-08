@@ -77,6 +77,53 @@
       "has_normal": true
     },
     {
+      "id": "model:US_AbramsTUA",
+      "slug": "US_AbramsTUA",
+      "name": "M1A2 SEP v2 TUA",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 2,
+      "lod0_tris": 45225,
+      "lod1_tris": 6526,
+      "lod2_tris": 971,
+      "draw_calls": 4,
+      "nodes": 2,
+      "lod0_glb_bytes": 666072,
+      "lod1_glb_bytes": 118352,
+      "lod2_glb_bytes": 13264,
+      "own_tex_bytes": 155644,
+      "lod0_plus_own_tex_bytes": 821716,
+      "baseline_256_bytes": 1358840,
+      "slots": [
+        "hull",
+        "turret"
+      ],
+      "has_normal": true
+    },
+    {
+      "id": "model:US_AC130_Base",
+      "slug": "US_AC130_Base",
+      "name": "AC-130",
+      "role": "fixed_wing",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 14255,
+      "lod1_tris": 4138,
+      "lod2_tris": 1341,
+      "draw_calls": 3,
+      "nodes": 1,
+      "lod0_glb_bytes": 213220,
+      "lod1_glb_bytes": 70720,
+      "lod2_glb_bytes": 14288,
+      "own_tex_bytes": 286783,
+      "lod0_plus_own_tex_bytes": 500003,
+      "baseline_256_bytes": 1819228,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_AC130J",
       "slug": "US_AC130J",
       "name": "US_AC130J",
@@ -117,29 +164,6 @@
       "own_tex_bytes": 0,
       "lod0_plus_own_tex_bytes": 428788,
       "baseline_256_bytes": 1185216,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_AC130_Base",
-      "slug": "US_AC130_Base",
-      "name": "AC-130",
-      "role": "fixed_wing",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 14255,
-      "lod1_tris": 4138,
-      "lod2_tris": 1341,
-      "draw_calls": 3,
-      "nodes": 1,
-      "lod0_glb_bytes": 213220,
-      "lod1_glb_bytes": 70720,
-      "lod2_glb_bytes": 14288,
-      "own_tex_bytes": 286783,
-      "lod0_plus_own_tex_bytes": 500003,
-      "baseline_256_bytes": 1819228,
       "slots": [
         "hull"
       ],
@@ -412,30 +436,6 @@
       "has_normal": true
     },
     {
-      "id": "model:US_AbramsTUA",
-      "slug": "US_AbramsTUA",
-      "name": "M1A2 SEP v2 TUA",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 2,
-      "lod0_tris": 45225,
-      "lod1_tris": 6526,
-      "lod2_tris": 971,
-      "draw_calls": 4,
-      "nodes": 2,
-      "lod0_glb_bytes": 666072,
-      "lod1_glb_bytes": 118352,
-      "lod2_glb_bytes": 13264,
-      "own_tex_bytes": 155644,
-      "lod0_plus_own_tex_bytes": 821716,
-      "baseline_256_bytes": 1358840,
-      "slots": [
-        "hull",
-        "turret"
-      ],
-      "has_normal": true
-    },
-    {
       "id": "model:US_B1B",
       "slug": "US_B1B",
       "name": "B-1B Lancer",
@@ -551,6 +551,31 @@
       "has_normal": true
     },
     {
+      "id": "model:US_Ch47",
+      "slug": "US_Ch47",
+      "name": "CH-47 Chinook",
+      "role": "rotorcraft",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 22301,
+      "lod1_tris": 8714,
+      "lod2_tris": 3685,
+      "draw_calls": 6,
+      "nodes": 3,
+      "lod0_glb_bytes": 391976,
+      "lod1_glb_bytes": 148304,
+      "lod2_glb_bytes": 39444,
+      "own_tex_bytes": 279227,
+      "lod0_plus_own_tex_bytes": 671203,
+      "baseline_256_bytes": 1420952,
+      "slots": [
+        "hull",
+        "main_rotor",
+        "tail_rotor"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_CH53",
       "slug": "US_CH53",
       "name": "CH-53E Super Stallion",
@@ -631,44 +656,23 @@
       "role": "rotorcraft",
       "quality_status": "passed",
       "retry_level": 0,
-      "lod0_tris": 15155,
-      "lod1_tris": 4584,
-      "lod2_tris": 1325,
-      "draw_calls": 4,
-      "nodes": 1,
-      "lod0_glb_bytes": 261756,
-      "lod1_glb_bytes": 84528,
-      "lod2_glb_bytes": 14072,
+      "lod0_tris": 17184,
+      "lod1_tris": 6205,
+      "lod2_tris": 1593,
+      "draw_calls": 8,
+      "nodes": 5,
+      "lod0_glb_bytes": 295880,
+      "lod1_glb_bytes": 109196,
+      "lod2_glb_bytes": 17324,
       "own_tex_bytes": 0,
-      "lod0_plus_own_tex_bytes": 261756,
+      "lod0_plus_own_tex_bytes": 295880,
       "baseline_256_bytes": 1097940,
       "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_Ch47",
-      "slug": "US_Ch47",
-      "name": "CH-47 Chinook",
-      "role": "rotorcraft",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 22301,
-      "lod1_tris": 8714,
-      "lod2_tris": 3685,
-      "draw_calls": 6,
-      "nodes": 3,
-      "lod0_glb_bytes": 391976,
-      "lod1_glb_bytes": 148304,
-      "lod2_glb_bytes": 39444,
-      "own_tex_bytes": 279227,
-      "lod0_plus_own_tex_bytes": 671203,
-      "baseline_256_bytes": 1420952,
-      "slots": [
         "hull",
-        "main_rotor",
-        "tail_rotor"
+        "rotor_left",
+        "tilt_nacelle_left",
+        "rotor_right",
+        "tilt_nacelle_right"
       ],
       "has_normal": true
     },
@@ -788,29 +792,6 @@
       "has_normal": true
     },
     {
-      "id": "model:US_F16CJ",
-      "slug": "US_F16CJ",
-      "name": "F-16CJ",
-      "role": "fixed_wing",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 15228,
-      "lod1_tris": 3364,
-      "lod2_tris": 1331,
-      "draw_calls": 4,
-      "nodes": 1,
-      "lod0_glb_bytes": 266584,
-      "lod1_glb_bytes": 67040,
-      "lod2_glb_bytes": 15108,
-      "own_tex_bytes": 164647,
-      "lod0_plus_own_tex_bytes": 431231,
-      "baseline_256_bytes": 1055940,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
       "id": "model:US_F16block52",
       "slug": "US_F16block52",
       "name": "F-16C Fighting Falcon",
@@ -851,6 +832,29 @@
       "own_tex_bytes": 210314,
       "lod0_plus_own_tex_bytes": 443190,
       "baseline_256_bytes": 730592,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
+      "id": "model:US_F16CJ",
+      "slug": "US_F16CJ",
+      "name": "F-16CJ",
+      "role": "fixed_wing",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 15228,
+      "lod1_tris": 3364,
+      "lod2_tris": 1331,
+      "draw_calls": 4,
+      "nodes": 1,
+      "lod0_glb_bytes": 266584,
+      "lod1_glb_bytes": 67040,
+      "lod2_glb_bytes": 15108,
+      "own_tex_bytes": 164647,
+      "lod0_plus_own_tex_bytes": 431231,
+      "baseline_256_bytes": 1055940,
       "slots": [
         "hull"
       ],
@@ -1064,6 +1068,29 @@
       "has_normal": true
     },
     {
+      "id": "model:US_HMMWV_gmv",
+      "slug": "US_HMMWV_gmv",
+      "name": "Humvee GMV",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 24717,
+      "lod1_tris": 6045,
+      "lod2_tris": 977,
+      "draw_calls": 4,
+      "nodes": 1,
+      "lod0_glb_bytes": 409140,
+      "lod1_glb_bytes": 108264,
+      "lod2_glb_bytes": 12720,
+      "own_tex_bytes": 191436,
+      "lod0_plus_own_tex_bytes": 600576,
+      "baseline_256_bytes": 1391320,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_HMMWV_Hawkeye",
       "slug": "US_HMMWV_Hawkeye",
       "name": "Hawkeye MWS",
@@ -1127,29 +1154,6 @@
       "own_tex_bytes": 358342,
       "lod0_plus_own_tex_bytes": 762874,
       "baseline_256_bytes": 1424676,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_HMMWV_gmv",
-      "slug": "US_HMMWV_gmv",
-      "name": "Humvee GMV",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 24717,
-      "lod1_tris": 6045,
-      "lod2_tris": 977,
-      "draw_calls": 4,
-      "nodes": 1,
-      "lod0_glb_bytes": 409140,
-      "lod1_glb_bytes": 108264,
-      "lod2_glb_bytes": 12720,
-      "own_tex_bytes": 191436,
-      "lod0_plus_own_tex_bytes": 600576,
-      "baseline_256_bytes": 1391320,
       "slots": [
         "hull"
       ],
@@ -1622,6 +1626,29 @@
       "has_normal": true
     },
     {
+      "id": "model:US_m1288_base",
+      "slug": "US_m1288_base",
+      "name": "Flyer GMV",
+      "role": "ground",
+      "quality_status": "partial",
+      "retry_level": 0,
+      "lod0_tris": 24943,
+      "lod1_tris": 4304,
+      "lod2_tris": 977,
+      "draw_calls": 4,
+      "nodes": 1,
+      "lod0_glb_bytes": 432504,
+      "lod1_glb_bytes": 82356,
+      "lod2_glb_bytes": 12712,
+      "own_tex_bytes": 397537,
+      "lod0_plus_own_tex_bytes": 830041,
+      "baseline_256_bytes": 1253164,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_M1301_ISV",
       "slug": "US_M1301_ISV",
       "name": "M1301 ISV",
@@ -1666,6 +1693,30 @@
       "baseline_256_bytes": 1054556,
       "slots": [
         "hull"
+      ],
+      "has_normal": true
+    },
+    {
+      "id": "model:US_M1_ABV",
+      "slug": "US_M1_ABV",
+      "name": "M1150 Assault Breacher",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 29834,
+      "lod1_tris": 8163,
+      "lod2_tris": 1346,
+      "draw_calls": 4,
+      "nodes": 2,
+      "lod0_glb_bytes": 559568,
+      "lod1_glb_bytes": 154528,
+      "lod2_glb_bytes": 16116,
+      "own_tex_bytes": 296593,
+      "lod0_plus_own_tex_bytes": 856161,
+      "baseline_256_bytes": 1528060,
+      "slots": [
+        "hull",
+        "turret"
       ],
       "has_normal": true
     },
@@ -1808,30 +1859,6 @@
       "own_tex_bytes": 149361,
       "lod0_plus_own_tex_bytes": 586161,
       "baseline_256_bytes": 1306760,
-      "slots": [
-        "hull",
-        "turret"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_M1_ABV",
-      "slug": "US_M1_ABV",
-      "name": "M1150 Assault Breacher",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 29834,
-      "lod1_tris": 8163,
-      "lod2_tris": 1346,
-      "draw_calls": 4,
-      "nodes": 2,
-      "lod0_glb_bytes": 559568,
-      "lod1_glb_bytes": 154528,
-      "lod2_glb_bytes": 16116,
-      "own_tex_bytes": 296593,
-      "lod0_plus_own_tex_bytes": 856161,
-      "baseline_256_bytes": 1528060,
       "slots": [
         "hull",
         "turret"
@@ -2185,6 +2212,29 @@
       "has_normal": true
     },
     {
+      "id": "model:US_m981_fist",
+      "slug": "US_m981_fist",
+      "name": "M981 FISTV",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 14713,
+      "lod1_tris": 4960,
+      "lod2_tris": 976,
+      "draw_calls": 3,
+      "nodes": 1,
+      "lod0_glb_bytes": 259872,
+      "lod1_glb_bytes": 85976,
+      "lod2_glb_bytes": 12896,
+      "own_tex_bytes": 154658,
+      "lod0_plus_own_tex_bytes": 414530,
+      "baseline_256_bytes": 953592,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_M985_Battleship",
       "slug": "US_M985_Battleship",
       "name": "M985 Battleship",
@@ -2502,19 +2552,23 @@
       "role": "rotorcraft",
       "quality_status": "passed",
       "retry_level": 0,
-      "lod0_tris": 14631,
-      "lod1_tris": 4509,
-      "lod2_tris": 1333,
-      "draw_calls": 4,
-      "nodes": 1,
-      "lod0_glb_bytes": 251248,
-      "lod1_glb_bytes": 82808,
-      "lod2_glb_bytes": 13788,
+      "lod0_tris": 16604,
+      "lod1_tris": 6094,
+      "lod2_tris": 1592,
+      "draw_calls": 8,
+      "nodes": 5,
+      "lod0_glb_bytes": 284088,
+      "lod1_glb_bytes": 106900,
+      "lod2_glb_bytes": 17076,
       "own_tex_bytes": 414181,
-      "lod0_plus_own_tex_bytes": 665429,
+      "lod0_plus_own_tex_bytes": 698269,
       "baseline_256_bytes": 1115788,
       "slots": [
-        "hull"
+        "hull",
+        "rotor_left",
+        "tilt_nacelle_left",
+        "rotor_right",
+        "tilt_nacelle_right"
       ],
       "has_normal": true
     },
@@ -2823,6 +2877,53 @@
       "has_normal": true
     },
     {
+      "id": "model:US_stryker_mc",
+      "slug": "US_stryker_mc",
+      "name": "Stryker MC",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 26746,
+      "lod1_tris": 6196,
+      "lod2_tris": 955,
+      "draw_calls": 3,
+      "nodes": 1,
+      "lod0_glb_bytes": 465124,
+      "lod1_glb_bytes": 110552,
+      "lod2_glb_bytes": 12932,
+      "own_tex_bytes": 465559,
+      "lod0_plus_own_tex_bytes": 930683,
+      "baseline_256_bytes": 1500072,
+      "slots": [
+        "hull"
+      ],
+      "has_normal": true
+    },
+    {
+      "id": "model:US_stryker_mgs",
+      "slug": "US_stryker_mgs",
+      "name": "Stryker MGS",
+      "role": "ground",
+      "quality_status": "passed",
+      "retry_level": 0,
+      "lod0_tris": 22706,
+      "lod1_tris": 5137,
+      "lod2_tris": 970,
+      "draw_calls": 5,
+      "nodes": 2,
+      "lod0_glb_bytes": 391080,
+      "lod1_glb_bytes": 93284,
+      "lod2_glb_bytes": 11064,
+      "own_tex_bytes": 350966,
+      "lod0_plus_own_tex_bytes": 742046,
+      "baseline_256_bytes": 1253028,
+      "slots": [
+        "hull",
+        "turret"
+      ],
+      "has_normal": true
+    },
+    {
       "id": "model:US_STRYKER_RV",
       "slug": "US_STRYKER_RV",
       "name": "Stryker RV",
@@ -2938,99 +3039,6 @@
         "main_rotor",
         "hull",
         "tail_rotor"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_m1288_base",
-      "slug": "US_m1288_base",
-      "name": "Flyer GMV",
-      "role": "ground",
-      "quality_status": "partial",
-      "retry_level": 0,
-      "lod0_tris": 24943,
-      "lod1_tris": 4304,
-      "lod2_tris": 977,
-      "draw_calls": 4,
-      "nodes": 1,
-      "lod0_glb_bytes": 432504,
-      "lod1_glb_bytes": 82356,
-      "lod2_glb_bytes": 12712,
-      "own_tex_bytes": 397537,
-      "lod0_plus_own_tex_bytes": 830041,
-      "baseline_256_bytes": 1253164,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_m981_fist",
-      "slug": "US_m981_fist",
-      "name": "M981 FISTV",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 14713,
-      "lod1_tris": 4960,
-      "lod2_tris": 976,
-      "draw_calls": 3,
-      "nodes": 1,
-      "lod0_glb_bytes": 259872,
-      "lod1_glb_bytes": 85976,
-      "lod2_glb_bytes": 12896,
-      "own_tex_bytes": 154658,
-      "lod0_plus_own_tex_bytes": 414530,
-      "baseline_256_bytes": 953592,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_stryker_mc",
-      "slug": "US_stryker_mc",
-      "name": "Stryker MC",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 26746,
-      "lod1_tris": 6196,
-      "lod2_tris": 955,
-      "draw_calls": 3,
-      "nodes": 1,
-      "lod0_glb_bytes": 465124,
-      "lod1_glb_bytes": 110552,
-      "lod2_glb_bytes": 12932,
-      "own_tex_bytes": 465559,
-      "lod0_plus_own_tex_bytes": 930683,
-      "baseline_256_bytes": 1500072,
-      "slots": [
-        "hull"
-      ],
-      "has_normal": true
-    },
-    {
-      "id": "model:US_stryker_mgs",
-      "slug": "US_stryker_mgs",
-      "name": "Stryker MGS",
-      "role": "ground",
-      "quality_status": "passed",
-      "retry_level": 0,
-      "lod0_tris": 22706,
-      "lod1_tris": 5137,
-      "lod2_tris": 970,
-      "draw_calls": 5,
-      "nodes": 2,
-      "lod0_glb_bytes": 391080,
-      "lod1_glb_bytes": 93284,
-      "lod2_glb_bytes": 11064,
-      "own_tex_bytes": 350966,
-      "lod0_plus_own_tex_bytes": 742046,
-      "baseline_256_bytes": 1253028,
-      "slots": [
-        "hull",
-        "turret"
       ],
       "has_normal": true
     }

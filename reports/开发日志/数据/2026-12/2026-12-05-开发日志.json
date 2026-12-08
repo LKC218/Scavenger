@@ -1,0 +1,174 @@
+{
+  "date": "2026-12-05",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-08 01:16:32 +0800",
+  "headline": "4B 武器库改为电影指挥刃无框双刃并获验收，系统设置方案A收口待验，入夜启动主菜单液态棱镜两案对比。",
+  "kpis": {
+    "goals_achieved": 1,
+    "goals_total": 3,
+    "pending_actions": 4,
+    "repo_files": 4,
+    "git_dirty": 151
+  },
+  "goals": [
+    {
+      "id": "goal-armory-cinematic",
+      "title": "4B 武器库电影指挥刃无框重构（SCAV-88）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "21:27 验收 · 双画幅零重叠",
+      "summary": "武器库改成左右无框电影双指挥刃，左立绘目录、右战术档案、底部 6 槽出击坞，夜光与日光双环境可切。",
+      "highlights": [
+        "1600×900 与 1280×720 零重叠",
+        "H 收目录全屏赏车、L 切双环境",
+        "6 槽出击坞支持移出与加入"
+      ],
+      "metrics": [
+        {
+          "label": "视口回归",
+          "before": "-",
+          "after": "2 档零重叠"
+        },
+        {
+          "label": "出击坞",
+          "before": "-",
+          "after": "6 槽"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "52971d0e",
+          "start": "17:54",
+          "end": "21:27",
+          "label": "武器库电影双刃"
+        }
+      ],
+      "files": [
+        "src/主入口/武器库沙盘环境.mjs",
+        "src/主入口/主入口.mjs",
+        "src/主入口/主入口.css",
+        "src/主入口/index.html"
+      ],
+      "verification": "工程师 21:27 实机验收通过；1600×900 与 1280×720 零重叠、零双滚动条，4 张实机截图复核。"
+    },
+    {
+      "id": "goal-settings-a-close",
+      "title": "系统设置方案A双刃同构收口（SCAV-87）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "实装收口 · 次日 02:23 验收",
+      "summary": "设置页与 /play 暂停设置共用一份面板，四模块切换、FLIP 滑块与 14 项持久化全部接通。",
+      "highlights": [
+        "/settings 与 /play 1:1 共享面板",
+        "14 项跨刷新持久化 + R 恢复",
+        "21:9 与窄屏双栏响应式"
+      ],
+      "metrics": [
+        {
+          "label": "持久化项",
+          "before": "-",
+          "after": "14 项"
+        },
+        {
+          "label": "共享落点",
+          "before": "-",
+          "after": "2 处"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "52971d0e",
+          "start": "21:27",
+          "end": "21:43",
+          "label": "设置方案A收口"
+        }
+      ],
+      "files": [
+        "src/界面规范/系统设置面板.mjs",
+        "src/主入口/主入口.mjs",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "实现任务 21:43 关闭；工程师于 12-06 02:23 验收通过，含 5 张实机截图与零 680p 混写。"
+    },
+    {
+      "id": "goal-prism-preview",
+      "title": "主菜单液态棱镜玻璃方案预研（SCAV-89）",
+      "category": "界面与交互",
+      "status": "in_progress",
+      "status_label": "A/B 两案对比 · 次日实装",
+      "summary": "为大厅背景做实机柔焦舞台加局部棱镜带与全屏暗夜棱镜两案对比，21:49 交预览待选型。",
+      "highlights": [
+        "方案 A 棱镜带 vs 方案 B 全屏",
+        "预留 18 柱长虹液态参数",
+        "离线自包含可热调"
+      ],
+      "metrics": [
+        {
+          "label": "对比方案",
+          "before": "-",
+          "after": "2 套"
+        },
+        {
+          "label": "预览体积",
+          "before": "-",
+          "after": "75KB"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "14a976aa",
+          "start": "21:40",
+          "end": "23:59",
+          "label": "棱镜玻璃预览"
+        }
+      ],
+      "files": [
+        "docs/界面预览/主菜单与暂停菜单重构/主菜单液态棱镜玻璃对比预览-V001.html"
+      ],
+      "verification": "预览 21:49 交付待选型；方案 B 的 18 柱版本于 12-06 00:23 实装、02:04 验收。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav87-verify",
+      "type": "accept",
+      "title": "实机验收系统设置方案A共享设置页（SCAV-87）",
+      "detail": "在 /settings 与 /play 暂停设置核验四模块、FLIP 滑块、14 项持久化与 R 恢复，确认两侧 1:1 同构。",
+      "ref": "http://127.0.0.1:8800/settings"
+    },
+    {
+      "id": "act-prism-select",
+      "type": "decision",
+      "title": "拍板主菜单液态棱镜玻璃方案 A/B（SCAV-89）",
+      "detail": "对照实机柔焦舞台加局部棱镜带与全屏暗夜棱镜，确认柱数、折射强度与去噪范围后进入实装。",
+      "ref": "docs/界面预览/主菜单与暂停菜单重构/主菜单液态棱镜玻璃对比预览-V001.html"
+    },
+    {
+      "id": "act-commit-split-1205",
+      "type": "decision",
+      "title": "工作区 151 项未提交改动的提交拆分",
+      "detail": "12-05 仍无 Git 提交，武器库、设置页与棱镜预览改动堆在工作区；建议按主题拆分提交并先确认归属。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走键标、焦点导航、扳机与陀螺仪。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 4,
+    "active_count": 0,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 151
+  }
+}

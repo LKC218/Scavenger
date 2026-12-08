@@ -1,0 +1,437 @@
+{
+  "date": "2026-12-03",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-05 15:58:31 +0800",
+  "headline": "凌晨双单跨零点验收后，尸群双域索敌与 360° 合围落地；白天把空投真实进场与发牌桌多选待发舱推到待验收，入夜连推主菜单 V3 分镜视频与 V2.3 物理弹力动效规范台。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 7,
+    "pending_actions": 5,
+    "repo_files": 43,
+    "git_dirty": 108
+  },
+  "goals": [
+    {
+      "id": "goal-crossmidnight-accept-67-70",
+      "title": "SCAV-67/70 跨零点双单验收",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "00:28 双单验收 · 4 项任务收口",
+      "summary": "00:28 工程师实机验收部署界面方案B与主菜单/暂停菜单方案1，4 个 HUD 保护任务同步关闭。",
+      "highlights": [
+        "SCAV-67 横向肖像兵牌与分瓣空投伞落地",
+        "SCAV-70 左侧指挥刃双菜单统一",
+        "4 个 HUD 任务 00:28 统一关闭"
+      ],
+      "metrics": [
+        {
+          "label": "Playwright 端到端",
+          "before": "-",
+          "after": "15/15"
+        },
+        {
+          "label": "/play 真机断言",
+          "before": "-",
+          "after": "9/9"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "a63c2341",
+          "start": "00:00",
+          "end": "00:29",
+          "label": "跨零点双单验收"
+        }
+      ],
+      "files": [
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "src/主入口/主入口.mjs",
+        "src/主入口/主入口.css",
+        "src/主入口/index.html",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "工程师 00:28 实机验收通过，4 个 HUD 保护任务关闭；此前 Playwright 15/15、/play 9/9、/ui-spec 14/14 全绿。"
+    },
+    {
+      "id": "goal-horde-perception-flank",
+      "title": "尸群双域索敌与 360° 合围（SCAV-77/78）",
+      "category": "玩法与规范",
+      "status": "waiting_accept",
+      "status_label": "78 待验收 · 77 测试中",
+      "summary": "重构前向长视距/背向警觉双域索敌与诱饵破锁，并给个体加速度扰动、切线合围与 Runner 斜插截击。",
+      "highlights": [
+        "强诱饵可拉走未贴身追击尸潮",
+        "个体 0.85~1.15× 速度扰动破齐步",
+        "360° 铁桶合围 + 41° 迎头守卫"
+      ],
+      "metrics": [
+        {
+          "label": "流场规则单测",
+          "before": "-",
+          "after": "47/47"
+        },
+        {
+          "label": "20k 尸群 P95",
+          "before": "-",
+          "after": "11.78ms"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "39d0d118",
+          "start": "00:43",
+          "end": "01:43",
+          "label": "双域索敌与合围"
+        }
+      ],
+      "files": [
+        "src/程序化地图/尸群/尸群契约.mjs",
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "scripts/程序化地图/验证尸群流场规则.mjs"
+      ],
+      "verification": "流场规则连续 2 次 47/47、丧尸自测 11/11、攻防 31/31；1k/5k/20k P95 1.10/3.64/11.78ms，零穿墙零重度重叠；78 待实机验收。"
+    },
+    {
+      "id": "goal-scav69-crater-30mm",
+      "title": "立体弹坑 V2.1 机炮尺度对齐（SCAV-69）",
+      "category": "材质与表现",
+      "status": "waiting_accept",
+      "status_label": "V2.1 待实机验收",
+      "summary": "按 22m 主公路真实尺度重校 30mm 弹坑直径与崩口，补齐辐射烟晕并保持单采样快通道。",
+      "highlights": [
+        "30mm 弹坑 1.65~2.85m 告别芝麻点",
+        "崩口断茬法线与镜像变体去复读",
+        "256²×6 图集零额外采样"
+      ],
+      "metrics": [
+        {
+          "label": "30mm 弹坑直径",
+          "before": "芝麻黑点",
+          "after": "1.65~2.85m"
+        },
+        {
+          "label": "弹坑纹理图集",
+          "before": "-",
+          "after": "256²×6"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "d8ba3165",
+          "start": "00:00",
+          "end": "00:35",
+          "label": "30mm 弹坑尺度对齐"
+        }
+      ],
+      "files": [
+        "src/程序化地图/立体弹坑系统.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/程序化地图/立体植被与草丛.mjs",
+        "src/调试面板/分页/立体弹坑验收页.mjs",
+        "docs/技术资料库/Shader与特效/SHD-006-四层复合微缩沙盘立体弹坑与自适应POM.md"
+      ],
+      "verification": "30mm 近景/中景实拍复核通过、0 控制台报错；V2.1 仍为 qa_wait，待工程师实机验收。"
+    },
+    {
+      "id": "goal-airdrop-deck-v2",
+      "title": "空投真实进场与发牌桌多选待发舱（SCAV-75）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "V002/V003 待验收 · testing",
+      "summary": "重写 9km 边界进场与同机批投，新增发牌桌直选多车待发舱、混编升格与卡片坞自适应变宽。",
+      "highlights": [
+        "C-17 混编 3.5/4 格自动升格",
+        "同机沿航线一字多框走廊",
+        "12 卡卡片坞 662px 零裁切"
+      ],
+      "metrics": [
+        {
+          "label": "混编空运规则",
+          "before": "-",
+          "after": "8/8"
+        },
+        {
+          "label": "12 卡坞宽",
+          "before": "-",
+          "after": "662px"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "5f582d9d",
+          "start": "00:44",
+          "end": "02:21",
+          "label": "空投总装与占位兵牌"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "d438c9f2",
+          "start": "03:09",
+          "end": "11:55",
+          "label": "多选待发舱与卡片坞"
+        }
+      ],
+      "files": [
+        "docs/地图与载具/空投真实进场与单机多车优化-实施计划.md",
+        "src/程序化地图/运输机空投.mjs",
+        "src/程序化地图/固定翼底座.mjs",
+        "src/程序化地图/场景运行.mjs",
+        "src/程序化地图/战争迷雾引擎.mjs",
+        "src/交互系统/入口接入.mjs",
+        "src/交互系统/指令与标绘层.mjs",
+        "src/程序化地图/战术小地图.mjs",
+        "src/程序化地图/预览入口.html"
+      ],
+      "verification": "混编规则 8/8、/ui-spec 14/14、迷雾 16/16、固定翼 20/20、/play 5 场景 E2E 全过；V002/V003 提测待验收。"
+    },
+    {
+      "id": "goal-lobby-v3-a10",
+      "title": "主菜单 V3 分镜视频与光学乱码管线",
+      "category": "界面与交互",
+      "status": "in_progress",
+      "status_label": "分镜与管线定版 · 实装跨天",
+      "summary": "完成 A-10 纯固定翼与尸潮两组分镜采集，并定版 Dual-Kawase 失焦 + 三元驱动 ASCII 光学背景。",
+      "highlights": [
+        "两组 5 段 540p 30fps 分镜视频",
+        "6-Pass 金字塔 FBO 0~36px 连续焦外",
+        "运动/轮廓/高光驱动 ASCII 字符"
+      ],
+      "metrics": [
+        {
+          "label": "分镜视频",
+          "before": "-",
+          "after": "10 段"
+        },
+        {
+          "label": "光学管线",
+          "before": "-",
+          "after": "6-Pass"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "bdaeb267",
+          "start": "14:56",
+          "end": "18:18",
+          "label": "A-10 分镜设计"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "e7119601",
+          "start": "20:10",
+          "end": "20:53",
+          "label": "尸潮分镜采集"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "82850179",
+          "start": "22:07",
+          "end": "22:58",
+          "label": "V3 电影与光学预览"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "6ae40641",
+          "start": "23:36",
+          "end": "23:59",
+          "label": "纯固定翼分镜"
+        }
+      ],
+      "files": [
+        "docs/界面预览/主菜单与暂停菜单重构/主菜单动感光学与乱码背景预览-V002.html",
+        "docs/界面预览/主菜单与暂停菜单重构/README.md",
+        "docs/技术资料库/Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md",
+        "local-data/主菜单视频素材/V001-e7119601/",
+        "local-data/主菜单视频素材/V002-82850179/"
+      ],
+      "verification": "V002 预览与 SHD-007 已归档；光学背景源码于 12-04 01:46 落地，整页实机验收待进行。"
+    },
+    {
+      "id": "goal-motion-v23-spec",
+      "title": "全局动效 V2.3 规范台与方案审定",
+      "category": "界面与交互",
+      "status": "in_progress",
+      "status_label": "规范台 15/15 · 全局改造跨天",
+      "summary": "四套动效方案同屏对比后锁定物理弹力流体，V2.3 令牌、动效实验室与共享原语同步上线规范台。",
+      "highlights": [
+        "4 套方案 + 3 档慢放 + 无障碍模拟",
+        "motionLevel 三档偏好落盘",
+        "15/15 规范台校验全绿"
+      ],
+      "metrics": [
+        {
+          "label": "/ui-spec 校验",
+          "before": "-",
+          "after": "15/15"
+        },
+        {
+          "label": "动效方案",
+          "before": "-",
+          "after": "4 套"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "82850179",
+          "start": "22:58",
+          "end": "23:26",
+          "label": "V2.3 规范台与方案"
+        }
+      ],
+      "files": [
+        "docs/界面预览/全局动效规范/全局UI动效规范多方案对比预览-V001.html",
+        "docs/界面预览/全局动效规范/README.md",
+        "docs/技术资料库/界面与微交互/UX-002-物理弹力流体动效系统与共享交互原语.md",
+        "src/界面规范/令牌.css",
+        "src/界面规范/规范页.css",
+        "docs/技术资料库/索引.json"
+      ],
+      "verification": "Chrome /ui-spec V2.3 15/15、控制台零报错；SCAV-82/83/84 全局落地于 12-04 完成并验收。"
+    },
+    {
+      "id": "goal-infra-routes-rules",
+      "title": "工程基建：双路由与 540p 规则回写",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "三项收口",
+      "summary": "主服务新增尸群实验室与技术资料库快捷路由，并把 AGENTS 基线由 680p 回写为代码实际的 540p。",
+      "highlights": [
+        "新增 /horde-lab 与 /dev/tech-vault 路由",
+        "尸群音频白名单换用历史基线",
+        "AGENTS 540p 与 V2.3 规则同步"
+      ],
+      "metrics": [
+        {
+          "label": "新增路由",
+          "before": "-",
+          "after": "2 条"
+        },
+        {
+          "label": "规则同步",
+          "before": "-",
+          "after": "3 处"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "82850179",
+          "start": "23:26",
+          "end": "23:29",
+          "label": "路由与规则同步"
+        }
+      ],
+      "files": [
+        "scripts/启动主服务.py",
+        "AGENTS.md",
+        "docs/apps-code-map.md",
+        "docs/README.md",
+        "docs/技术资料库/README.md"
+      ],
+      "verification": "结构门禁通过；主服务路由表与快捷动作已同步，AGENTS 与代码 540p 基线一致。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav75-verify",
+      "type": "accept",
+      "title": "实机验收空投 V002/V003 与发牌桌多选待发舱（SCAV-75）",
+      "detail": "在 /play 发牌桌用 + 加舱混编 M1A2+ACV 看 C-17 3.5/4 格升格，再走地图多框走廊与 12 卡卡片坞；确认后关闭 d438c9f2 三项保护任务。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-horde-verify",
+      "type": "accept",
+      "title": "实机验收尸群双域索敌与 360° 合围（SCAV-77/78）",
+      "detail": "在 /play?mode=horde-lab 部署静止载具看 4~6 秒四象限合围，再高速机动看 Runner 斜插；强诱饵应拉偏未贴身追击潮。",
+      "ref": "http://127.0.0.1:8800/play?mode=horde-lab"
+    },
+    {
+      "id": "act-scav69-verify",
+      "type": "accept",
+      "title": "实机验收立体弹坑 V2.1 30mm 尺度对齐（SCAV-69）",
+      "detail": "在跑道、草地与沥青交界投 30mm 机炮弹，核对 1.65~2.85m 崩口、2m 高程贴合与 1.5s 软淘汰无闪没，再开 F8 立体弹坑页看遥测。",
+      "ref": "http://127.0.0.1:8800/play?dev=1"
+    },
+    {
+      "id": "act-commit-split-1203",
+      "type": "decision",
+      "title": "工作区 108 项未提交改动的提交拆分",
+      "detail": "12-03 仍无 Git 提交，尸群、空投、弹坑、主菜单与动效全部堆在工作区；建议按主题拆分提交并先确认归属。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走一遍键标、焦点导航、扳机与陀螺仪，再点验实战专属 HUD。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 225,
+    "active_count": 144,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48",
+        "manifest": "local-data/维护清理/验收待确认/0bec72f3709b47fd8def5f675ecae146.json"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48",
+        "manifest": "local-data/维护清理/验收待确认/19d0fe0055e34a659cbd502f99fe4d98.json"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529",
+        "manifest": "local-data/维护清理/验收待确认/2c5b198c974d4c12b5b0f8443f8c1c87.json"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48",
+        "manifest": "local-data/维护清理/验收待确认/391c25a74d5a405eb276e189958c78dd.json"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529",
+        "manifest": "local-data/维护清理/验收待确认/64242f35228849c7bee23538a94ad82f.json"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e",
+        "manifest": "local-data/维护清理/验收待确认/984b12a90eb04abe959591989bdf2939.json"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48",
+        "manifest": "local-data/维护清理/验收待确认/bf1ae9fec4a4485d8306d93148a58ed5.json"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f",
+        "manifest": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 108
+  }
+}

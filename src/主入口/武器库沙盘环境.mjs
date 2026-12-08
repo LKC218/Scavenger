@@ -412,7 +412,7 @@ export function createArmorySandboxStage(scene, renderer) {
   // 机库夜光模式专属地面基底与战术校准网格（沙盘模式隐藏）
   const armoryFloorGeo = new THREE.CircleGeometry(220, 48);
   const armoryFloorMat = new THREE.MeshStandardMaterial({
-    color: 0x181d1a,
+    color: 0x11141b,
     roughness: 0.94,
     metalness: 0.04,
   });
@@ -422,13 +422,13 @@ export function createArmorySandboxStage(scene, renderer) {
   armoryFloor.receiveShadow = true;
   armoryFloor.visible = false;
 
-  const armoryGrid = new THREE.GridHelper(36, 18, 0x4b5c4e, 0x2b342d);
+  const armoryGrid = new THREE.GridHelper(36, 18, 0x4c4836, 0x202630);
   armoryGrid.position.y = 0.008;
   armoryGrid.visible = false;
   disposables.push(armoryFloorGeo, armoryFloorMat);
   scene.add(armoryFloor, armoryGrid);
 
-  let currentMode = 'sandbox';
+  let currentMode = 'armory';
 
   function setMode(mode) {
     const isSand = mode !== 'armory';
@@ -448,26 +448,28 @@ export function createArmorySandboxStage(scene, renderer) {
       keyLight.color.setHex(A1_SANDBOX_LIGHT.sunColor);
       keyLight.intensity = A1_SANDBOX_LIGHT.sunIntensity;
       keyLight.position.set(-28, 40, 20);
+      rimLight.color.setHex(0xbcd8f5);
       rimLight.intensity = 0.34;
       apronMat.color.setHex(0xeef0ec);
       curbMat.color.setHex(0x88867d);
     } else {
-      sky.mat.uniforms.uTop.value.setHex(0x121820);
-      sky.mat.uniforms.uMid.value.setHex(0x1c242b);
-      sky.mat.uniforms.uBot.value.setHex(0x262e29);
-      scene.background = new THREE.Color(0x181e1c);
-      scene.fog = new THREE.Fog(0x1d2320, 58, 185);
+      sky.mat.uniforms.uTop.value.setHex(0x0a0d13);
+      sky.mat.uniforms.uMid.value.setHex(0x11151d);
+      sky.mat.uniforms.uBot.value.setHex(0x171b24);
+      scene.background = new THREE.Color(0x0d1016);
+      scene.fog = new THREE.Fog(0x11151d, 52, 175);
       scene.environment = envMaps.armoryEnv;
-      scene.environmentIntensity = 0.72;
-      hemiLight.color.setHex(0xdce6f0);
-      hemiLight.groundColor.setHex(0x343a34);
-      hemiLight.intensity = 0.95;
-      keyLight.color.setHex(0xfff1dc);
-      keyLight.intensity = 2.55;
+      scene.environmentIntensity = 0.78;
+      hemiLight.color.setHex(0xcfdbf0);
+      hemiLight.groundColor.setHex(0x282d38);
+      hemiLight.intensity = 1.05;
+      keyLight.color.setHex(0xfff0d4);
+      keyLight.intensity = 2.75;
       keyLight.position.set(18, 30, 16);
-      rimLight.intensity = 0.9;
-      apronMat.color.setHex(0x414842);
-      curbMat.color.setHex(0x2b312c);
+      rimLight.color.setHex(0xa8ccf4);
+      rimLight.intensity = 1.05;
+      apronMat.color.setHex(0x323740);
+      curbMat.color.setHex(0x22262e);
     }
 
     outdoorGroup.visible = isSand;
@@ -485,7 +487,7 @@ export function createArmorySandboxStage(scene, renderer) {
     keyLight.shadow.camera.updateProjectionMatrix();
   }
 
-  setMode('sandbox');
+  setMode('armory');
 
   return Object.freeze({
     setMode,

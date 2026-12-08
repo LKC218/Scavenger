@@ -1,14 +1,15 @@
 /**
  * Scavenger 正式统一主入口控制器（4A 大厅 + 4B 129 车 680p 全景沙盘武器库 + 系统设置）。
- * 完全遵循 Code SSOT V2.2，所有 UI 样式与交互源自 /ui/* 单源，3D 展台复用 /src/程序化载具/载具流式加载器.mjs。
+ * 完全遵循 Code SSOT V2.3，所有 UI 样式、M2 物理弹力动效与交互源自 /ui/* 单源，3D 展台复用 /src/程序化载具/载具流式加载器.mjs。
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { applyStylized680pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
-import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs';
-import { buildVehicleRigHierarchy } from '/src/程序化地图/载具动效控制.mjs';
+import { deriveVehicleDetailSpec, resolveVehicleDisplayName, resolveVehicleKindFromRecord } from '/src/程序化地图/数值基底与倍率规范.mjs';
+import { buildVehicleRigHierarchy, setVehicleTiltAngle, stepVehicleRotorRig } from '/src/程序化地图/载具动效控制.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
 import { createArmorySandboxStage } from './武器库沙盘环境.mjs';
+import { createLobbyOpticalStage } from './主菜单光学背景.mjs';
 import {
   buildGamepadGlyphMarkup,
   createBrandLogoSvg,
@@ -16,23 +17,30 @@ import {
   readSemanticPalette,
 } from '/ui/图标与标绘.mjs';
 import {
+  animateNumberDelta,
+  attachFlipIndicator,
+  attachPointerSpotlight,
   bindAllUiSelects,
   createEscStack,
   createFocusNavigator,
   createInputModeController,
   createToastManager,
+  createUiGlassController,
+  createUiMotionController,
   createUiSizeController,
-  DEFAULT_UI_PREFS,
+  createVehiclePortraitEl,
+  enhanceSegmentedFlip,
+  ensurePortraitAtlasLoaded,
   loadUiPrefs,
   playUiSfx,
   renderVehicleDetailCard,
   saveUiPrefs,
+  scrambleText,
+  toggleOverlayMotion,
   UI_SIZE_LABELS,
 } from '/ui/交互控件.mjs';
-import {
-  getSharedDualSenseDriver,
-  detectSteamInputHeuristic,
-} from '/src/交互系统/DualSense驱动.mjs';
+import { getSharedDualSenseDriver } from '/src/交互系统/DualSense驱动.mjs';
+import { mountSystemSettingsPanel } from '/src/界面规范/系统设置面板.mjs';
 import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
 
 const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
@@ -55,12 +63,36 @@ const KIND_LABELS = Object.freeze({
   uav: '无人机',
 });
 
+const KIND_SHORT_LABELS = Object.freeze({
+  mbt: '主战',
+  ifv: '步战',
+  arty: '火炮',
+  aa: '防空',
+  atgm: '反坦',
+  supply: '后勤',
+  recon: '侦察',
+  attack_heli: '武装',
+  trans_heli: '运输',
+  fighter: '战斗',
+  cas: '攻击',
+  uav: '无人',
+});
+
+const KIND_SORT_ORDER = Object.freeze([
+  'mbt', 'ifv', 'recon', 'atgm', 'arty', 'aa', 'supply',
+  'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav',
+]);
+
 const SLOT_LABELS = Object.freeze({
   hull: '车体',
   turret: '炮塔',
   barrel: '炮管',
   main_rotor: '主旋翼',
   tail_rotor: '尾桨',
+  tilt_nacelle_left: '左倾转短舱',
+  tilt_nacelle_right: '右倾转短舱',
+  rotor_left: '左倾转旋翼',
+  rotor_right: '右倾转旋翼',
   gun: '机炮',
   radar: '雷达',
 });
@@ -71,220 +103,103 @@ const escStack = createEscStack();
 
 const sigilEl = document.getElementById('app-brand-sigil');
 if (sigilEl) sigilEl.append(createBrandLogoSvg({ variant: 'sigil', size: 22 }));
+const lobbySigilEl = document.getElementById('lobby-brand-sigil');
+if (lobbySigilEl) lobbySigilEl.append(createBrandLogoSvg({ variant: 'sigil', size: 30 }));
 
-/* ====== 偏好与全局尺度联动 ====== */
+const LOBBY_MODES = Object.freeze({
+  clearance: {
+    eyebrow: 'ACTIVE THEATER // AIRBASE 9KM',
+    title: '三区肃清 · 联合海空打击',
+    desc: 'A/B/C 三区推进清剿感染集群，支持陆空全兵种协同、实时战术暂停与 540p 微缩沙盘直驱。',
+    ctaLabel: '开始作战',
+    href: '/play',
+    accentVar: 'var(--ui-state-select)',
+  },
+  sandbox: {
+    eyebrow: 'TACTICAL SANDBOX // FREE DEPLOY',
+    title: '自由演训 · 129 车全兵种测试',
+    desc: '在 9×9 KM 空军基地自由混编陆航固定翼编队、试验火力协同与战术队形。',
+    ctaLabel: '进入演训',
+    href: '/play',
+    accentVar: 'var(--ui-ch-ground)',
+  },
+  editor: {
+    eyebrow: 'MAP WORKSHOP // 2M HEIGHTFIELD',
+    title: '战场地图工坊 · 9×9 KM 编辑',
+    desc: '实时塑形 2m 高程地形、布置机场建筑群与战术据点，即时派生 `.scvmap` 物理与渲染。',
+    ctaLabel: '启动工坊',
+    href: '/editor',
+    accentVar: 'var(--ui-ch-plane)',
+  },
+});
+let activeLobbyMode = 'clearance';
+
+/* ====== 主菜单 V3 电影动效：Dual-Kawase WebGL2 光学背景 + V2.3 单源字符解码 ====== */
+const prefersReducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+const shellOpticalBackdrop = document.getElementById('shell-optical-backdrop');
+const shellOpticalVeil = document.getElementById('shell-optical-veil');
+const lobbyOptics = createLobbyOpticalStage({
+  canvas: document.getElementById('lobby-optical-canvas'),
+});
+
+function syncSharedOpticalBackdrop(view = currentView) {
+  const showBackdrop = view === '/' || view === '/settings';
+  if (shellOpticalBackdrop) shellOpticalBackdrop.hidden = !showBackdrop;
+  shellOpticalVeil?.classList.toggle('is-settings-veil', view === '/settings');
+  const allowOptics = view === '/' || (view === '/settings' && !prefersReducedMotion && !motionCtrl.isReduced());
+  lobbyOptics.setActive(allowOptics);
+  lobbyOptics.setCtaFocus(view === '/settings');
+}
+
+/* ====== 偏好与全局尺度/动效联动 ====== */
 let prefs = loadUiPrefs();
+let settingsPanel = null;
 const sizeCtrl = createUiSizeController(appShell, {
   defaultSize: prefs.uiSize,
-  segContainer: document.getElementById('set-size-seg'),
-  onChange: ({ size, label }) => {
-    prefs = saveUiPrefs({ uiSize: size });
+  segContainer: null,
+  onChange: () => {
+    prefs = loadUiPrefs();
     syncPrefBadges();
-    playUiSfx('toggle', { resume: true });
-    toastCtrl.push(`界面尺码已设为 ${label}`, `原生 CSS [${size}] 已同步至全站`, 'select');
+  },
+});
+const motionCtrl = createUiMotionController(document.documentElement, {
+  defaultLevel: prefs.motionLevel || 'spring',
+  segContainer: null,
+  onChange: () => {
+    prefs = loadUiPrefs();
+    syncPrefBadges();
+    syncSharedOpticalBackdrop(currentView);
+  },
+});
+const glassCtrl = createUiGlassController(document.documentElement, {
+  defaultMode: prefs.hudGlassMode || 'glass',
+  segContainer: null,
+  onChange: () => {
+    prefs = loadUiPrefs();
+    syncPrefBadges();
   },
 });
 
-bindAllUiSelects(document, { escStack, dropupThreshold: 190 });
+bindAllUiSelects(document.getElementById('view-armory') || document, { escStack, dropupThreshold: 190 });
 const inputModeCtrl = createInputModeController({});
 const dualsenseDriver = getSharedDualSenseDriver();
 
-function resolveDualSenseDiagnosticState({ gamepads = [], driverState = null } = {}) {
-  const connectedPads = (gamepads || []).filter(p => p && p.connected);
-  const dsPad = connectedPads.find(p => /dualsense|054c|0ce6|0df2|wireless controller/i.test(String(p.id || ''))) || connectedPads[0] || null;
-  const dsConnected = Boolean(driverState?.connected);
-  const transport = driverState?.transport || 'disconnected';
-
-  if (dsConnected && transport === 'usb') {
-    return {
-      state: 'tier2_usb',
-      badgeText: 'Tier 2 · USB WebHID',
-      badgeTone: 'safe',
-      title: 'Sony DualSense (USB-C WebHID) 已激活',
-      desc: '已接管原生 USB 0x02 双向通道：自适应扳机、RGB 灯条、5 颗指示灯、触控板与高精度 IMU 均已就绪。',
-      padName: dsPad?.id || driverState?.productName || 'DualSense USB',
-      steamConflict: false,
-    };
-  }
-  if (dsConnected && transport === 'bluetooth') {
-    return {
-      state: 'tier2_bt',
-      badgeText: 'Tier 2 · 蓝牙 0x31',
-      badgeTone: 'safe',
-      title: 'Sony DualSense (Bluetooth 0x31) 已激活',
-      desc: driverState?.feature05Unlocked
-        ? '已完成 Feature Report 0x05 蓝牙校准解锁与 0xA2 IEEE CRC-32 全报文握手，无线完整功能就绪。'
-        : '蓝牙 WebHID 已连接，正在同步完整 77B 传感器报告与扳机通道。',
-      padName: dsPad?.id || driverState?.productName || 'DualSense BT',
-      steamConflict: false,
-    };
-  }
-
-  const steamHint = detectSteamInputHeuristic({
-    gamepads: connectedPads,
-    hidConnected: false,
-  });
-  if (connectedPads.length > 0 && steamHint?.suspected) {
-    return {
-      state: 'steam_conflict',
-      badgeText: '疑似 Steam 冲突',
-      badgeTone: 'warn',
-      title: '检测到疑似 Steam Input / 虚拟手柄接管冲突',
-      desc: (steamHint.reasons && steamHint.reasons[0]) || '标准手柄已识别，但疑似被 Steam Input 拦截原生 Sony DualSense HID 接口。',
-      padName: dsPad?.id || '虚拟手柄',
-      steamConflict: true,
-    };
-  }
-  if (connectedPads.length > 0) {
-    return {
-      state: 'tier1_pending_hid',
-      badgeText: 'Tier 1 · 标准手柄',
-      badgeTone: 'select',
-      title: '已识别标准手柄（Tier 1 通用模式）',
-      desc: driverState?.supported === false
-        ? '当前浏览器不支持 WebHID API，已自动平稳降级至 Tier 1 全量通用手柄操控。'
-        : '全量实战与大厅操控立即可用；若使用 PS5 DualSense，可点击下方按钮授权 WebHID 解锁扳机与触控板增强。',
-      padName: dsPad?.id || 'Standard Gamepad',
-      steamConflict: false,
-    };
-  }
-  return {
-    state: 'none',
-    badgeText: '未连接手柄',
-    badgeTone: 'muted',
-    title: '未检测到已连接手柄',
-    desc: driverState?.supported === false
-      ? '当前浏览器不支持 WebHID；接入任意标准手柄仍可启用 Tier 1 通用模式。'
-      : '接入任意 Xbox / PlayStation 标准手柄即可启用 Tier 1 通用操作；授权 Sony DualSense WebHID 可解锁自适应扳机、灯条与触控板增强。',
-    padName: '无设备',
-    steamConflict: false,
-  };
-}
-
-let lastDiagSnapshot = resolveDualSenseDiagnosticState({ gamepads: [], driverState: dualsenseDriver?.getState?.() });
-
-function renderGamepadDiagnostics() {
-  let pads = [];
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
-      pads = Array.from(navigator.getGamepads() || []);
-    }
-  } catch {
-    pads = [];
-  }
-  const drvState = dualsenseDriver?.getState?.() || { supported: false, connected: false, transport: 'disconnected' };
-  const diag = resolveDualSenseDiagnosticState({ gamepads: pads, driverState: drvState });
-  lastDiagSnapshot = { ...diag, driverState: drvState };
-
-  const card = document.getElementById('set-ds-diag-card');
-  const badge = document.getElementById('set-ds-state-badge');
-  const titleEl = document.getElementById('set-ds-diag-title');
-  const descEl = document.getElementById('set-ds-diag-desc');
-  const transportEl = document.getElementById('set-ds-transport');
-  const batEl = document.getElementById('set-ds-battery');
-  const padEl = document.getElementById('set-ds-pad-name');
-  const feat05El = document.getElementById('set-ds-feat05');
-  const steamEl = document.getElementById('set-ds-steam-guide');
-  const authBtn = document.getElementById('set-ds-auth');
-  const zeroBtn = document.getElementById('set-ds-zero');
-
-  if (card) card.dataset.diagState = diag.state;
-  if (badge) {
-    badge.textContent = diag.badgeText;
-    badge.dataset.tone = diag.badgeTone;
-  }
-  if (titleEl) titleEl.textContent = diag.title;
-  if (descEl) descEl.textContent = diag.desc;
-  if (transportEl) {
-    transportEl.textContent = drvState.connected
-      ? (drvState.transport === 'bluetooth' ? 'Bluetooth (0x31)' : 'USB-C (0x02)')
-      : (drvState.supported === false ? '不支持 WebHID' : '未授权');
-  }
-  if (batEl) {
-    const bat = drvState.battery;
-    const pct = bat?.levelPct ?? bat?.percent ?? null;
-    if (drvState.connected && pct !== null && pct !== undefined) {
-      batEl.textContent = `${pct}%${bat.charging ? ' ⚡' : ''}`;
-    } else {
-      batEl.textContent = '--';
-    }
-  }
-  if (padEl) padEl.textContent = diag.padName;
-  if (feat05El) {
-    feat05El.textContent = !drvState.connected
-      ? '--'
-      : drvState.transport === 'usb'
-        ? 'USB 直通'
-        : (drvState.feature05Unlocked ? '0x05 已解锁' : '基础 9B');
-  }
-  if (steamEl) steamEl.hidden = !diag.steamConflict;
-  if (authBtn) {
-    authBtn.disabled = drvState.supported === false;
-    authBtn.textContent = drvState.connected ? '切换/重新授权 WebHID' : '授权 DualSense (WebHID)';
-  }
-  if (zeroBtn) zeroBtn.disabled = !drvState.connected;
-  return lastDiagSnapshot;
-}
-
 function syncPrefBadges() {
   const sum = document.getElementById('kpi-pref-summary');
-  if (sum) sum.textContent = `${prefs.aspect} · ${prefs.uiSize}`;
-  const aspectSel = document.getElementById('set-aspect-select');
-  if (aspectSel && aspectSel.value !== prefs.aspect) aspectSel.value = prefs.aspect;
-  const bloomToggle = document.getElementById('set-bloom-toggle');
-  if (bloomToggle) bloomToggle.setAttribute('aria-checked', String(Boolean(prefs.bloomEnabled)));
-  const dofSeg = document.getElementById('set-dof-seg');
-  if (dofSeg) {
-    const activeDof = prefs.dofMode || 'soft';
-    dofSeg.querySelectorAll('[data-dof]').forEach(btn => {
-      const hit = btn.dataset.dof === activeDof;
-      btn.classList.toggle('active', hit);
-      btn.setAttribute('aria-pressed', String(hit));
-    });
+  const aspectLabel = prefs.aspect === 'full' ? '全屏' : prefs.aspect;
+  const prefText = `${aspectLabel} · ${prefs.uiSize}`;
+  if (sum) sum.textContent = prefText;
+  if (prefs.uiSize && sizeCtrl.getSize() !== prefs.uiSize) {
+    sizeCtrl.setSize(prefs.uiSize, { silent: true, isAuto: false });
   }
-  const mmThemeSeg = document.getElementById('set-minimap-theme-seg');
-  if (mmThemeSeg) {
-    const activeMmTheme = prefs.minimapThemeMode || 'auto';
-    mmThemeSeg.querySelectorAll('[data-mm-theme]').forEach(btn => {
-      const hit = btn.dataset.mmTheme === activeMmTheme;
-      btn.classList.toggle('active', hit);
-      btn.setAttribute('aria-pressed', String(hit));
-    });
+  if (prefs.motionLevel && motionCtrl.getLevel() !== prefs.motionLevel) {
+    motionCtrl.setLevel(prefs.motionLevel, { silent: true });
   }
-  const sfxBtn = document.getElementById('set-sfx-toggle');
-  if (sfxBtn) sfxBtn.setAttribute('aria-checked', String(prefs.sfxEnabled));
-  const volRange = document.getElementById('set-vol-range');
-  const volTxt = document.getElementById('set-vol-txt');
-  const volPct = Math.round(prefs.volume * 100);
-  if (volRange) volRange.value = String(volPct);
-  if (volTxt) volTxt.textContent = `${volPct}%`;
-  const vehToggle = document.getElementById('set-veh-audio-toggle');
-  if (vehToggle) vehToggle.setAttribute('aria-checked', String(prefs.vehicleAudioEnabled));
-  const vehVolRange = document.getElementById('set-veh-vol-range');
-  const vehVolTxt = document.getElementById('set-veh-vol-txt');
-  const vehPct = Math.round((prefs.vehicleAudioVolume ?? 0.45) * 100);
-  if (vehVolRange) vehVolRange.value = String(vehPct);
-  if (vehVolTxt) vehVolTxt.textContent = `${vehPct}%`;
-
-  // SCAV-21：6 项冻结手柄偏好同步
-  const promptSel = document.getElementById('set-input-prompt-select');
-  if (promptSel && promptSel.value !== prefs.inputPromptMode) promptSel.value = prefs.inputPromptMode || 'auto';
-  const swapToggle = document.getElementById('set-ps-swap-toggle');
-  if (swapToggle) swapToggle.setAttribute('aria-checked', String(Boolean(prefs.psConfirmSwap)));
-  const trigRange = document.getElementById('set-ds-trigger-range');
-  const trigTxt = document.getElementById('set-ds-trigger-txt');
-  const trigPct = Math.round((prefs.dualsenseTriggerIntensity ?? 0.8) * 100);
-  if (trigRange) trigRange.value = String(trigPct);
-  if (trigTxt) trigTxt.textContent = `${trigPct}%`;
-  const hapRange = document.getElementById('set-ds-haptic-range');
-  const hapTxt = document.getElementById('set-ds-haptic-txt');
-  const hapPct = Math.round((prefs.dualsenseHapticIntensity ?? 0.7) * 100);
-  if (hapRange) hapRange.value = String(hapPct);
-  if (hapTxt) hapTxt.textContent = `${hapPct}%`;
-  const gyroToggle = document.getElementById('set-ds-gyro-toggle');
-  if (gyroToggle) gyroToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseGyroEnabled)));
-  const spkToggle = document.getElementById('set-ds-speaker-toggle');
-  if (spkToggle) spkToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseSpeakerEnabled)));
+  if (prefs.hudGlassMode && glassCtrl.getMode() !== prefs.hudGlassMode) {
+    glassCtrl.setMode(prefs.hudGlassMode, { silent: true });
+  }
+  settingsPanel?.syncFromPrefs?.(prefs);
 }
 
 /* ====== 编队持久化状态 ====== */
@@ -308,34 +223,19 @@ function saveRoster(slugs) {
 
 let rosterSlugs = loadRoster();
 let catalogVehicles = [];
+const vehicleMetaBySlug = new Map();
 let selectedSlug = rosterSlugs[0] || 'US_M1A2';
 let filterCat = 'all';
+let filterSubKind = 'all';
+let rosterOnly = false;
 let filterQuery = '';
 let sortMode = 'index';
 let currentView = ROUTES.has(location.pathname) ? location.pathname : '/';
 
-/* ====== 载具兵种分类映射到 12 类负空间剪影 ====== */
-function resolveVehicleKind(rec) {
-  const slug = String(rec?.slug || rec?.id || '').toLowerCase();
-  if (rec?.category === 'air') {
-    if (slug.includes('ah') || slug.includes('oh58') || slug.includes('rah66')) return 'attack_heli';
-    if (slug.includes('uh') || slug.includes('ch') || slug.includes('mh') || slug.includes('v-22') || slug.includes('cv-22') || slug.includes('mv-22')) return 'trans_heli';
-    if (slug.includes('mq') || slug.includes('rq')) return 'uav';
-    if (slug.includes('f15') || slug.includes('f16') || slug.includes('f22') || slug.includes('f35') || slug.includes('fa18')) return 'fighter';
-    return 'cas';
-  }
-  if (slug.includes('m1a') || slug.includes('m8') || slug.includes('booker')) return 'mbt';
-  if (slug.includes('mlrs') || slug.includes('himars') || slug.includes('m109') || slug.includes('paladin')) return 'arty';
-  if (slug.includes('adats') || slug.includes('avenger') || slug.includes('shorad') || slug.includes('patriot') || slug.includes('cram')) return 'aa';
-  if (slug.includes('lav_at') || slug.includes('tow')) return 'atgm';
-  if (slug.includes('lmtv') || slug.includes('hemtt') || slug.includes('supply') || slug.includes('m548')) return 'supply';
-  if (slug.includes('hmmwv') || slug.includes('m1151') || slug.includes('flyer')) return 'recon';
-  return 'ifv';
-}
-
+/* ====== 载具兵种分类与元数据单源缓存（复用 数值基底与倍率规范.mjs） ====== */
 function resolveChannel(rec) {
   if (rec?.category !== 'air') return 'ground';
-  const k = resolveVehicleKind(rec);
+  const k = resolveVehicleKindFromRecord(rec);
   return (k === 'attack_heli' || k === 'trans_heli') ? 'heli' : 'plane';
 }
 
@@ -343,6 +243,42 @@ function formatChannelLabel(ch) {
   if (ch === 'ground') return '地面装甲';
   if (ch === 'heli') return '旋翼航空';
   return '固定翼';
+}
+
+function buildVehicleMeta(rec) {
+  const kind = resolveVehicleKindFromRecord(rec);
+  const channel = resolveChannel(rec);
+  const kindLabel = KIND_LABELS[kind] || formatChannelLabel(channel);
+  const baseSpec = deriveVehicleDetailSpec(
+    {
+      ...rec,
+      iconKind: kind,
+      channel,
+      shortName: rec?.name || rec?.slug,
+      fullModelName: rec?.name || rec?.slug,
+    },
+    { mode: 'armory' },
+  );
+  return {
+    kind,
+    channel,
+    kindLabel,
+    cost: Math.round(Number(baseSpec?.cost) || 0),
+    subTitle: baseSpec?.subTitle || kindLabel,
+  };
+}
+
+function rebuildVehicleMetaCache(vehicles = []) {
+  vehicleMetaBySlug.clear();
+  for (const rec of vehicles) {
+    if (!rec?.slug) continue;
+    vehicleMetaBySlug.set(rec.slug, buildVehicleMeta(rec));
+  }
+}
+
+function getVehicleMeta(rec) {
+  const cached = rec?.slug ? vehicleMetaBySlug.get(rec.slug) : null;
+  return cached || buildVehicleMeta(rec);
 }
 
 /* ====== 680p full 复古微缩 + 默认 Airbase 沙盘日光 3D 展台 ====== */
@@ -365,11 +301,14 @@ const armoryStage = (() => {
   let sandboxStage = null;
   let activeRig = null;
   let readyPromise = null;
-  let lightingMode = 'sandbox';
+  let lightingMode = 'armory';
   let camView = 'hero';
   let demoEnabled = false;
   let autoRotateEnabled = true;
   let demoPhase = 0;
+  let manualTiltDeg = null;
+  let currentTiltDeg = 0;
+  const demoRotorState = { mainRotorAngle: 0, tailRotorAngle: 0, proprotorAngle: 0, tiltAngleRad: 0 };
   let lastFrameMs = performance.now();
   let loadSeq = 0;
   let currentMeshCount = 0;
@@ -377,8 +316,8 @@ const armoryStage = (() => {
   let currentSlotsPresent = [];
   let currentDimensions = null;
   let currentBoundsSize = new THREE.Vector3(6.5, 2.8, 9.6);
-  let canvasSize = [1208, 680];
-  let wrapSize = [1208, 680];
+  let canvasSize = [960, 540];
+  let wrapSize = [960, 540];
   let rafId = 0;
   let wrapResizeObserver = null;
   let gyroTargetYaw = 0;
@@ -463,6 +402,7 @@ const armoryStage = (() => {
     camViewButtons.forEach(btn => {
       const active = btn.dataset.camView === camView;
       btn.classList.toggle('is-active', active);
+      btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
     if (demoBtn) {
@@ -475,8 +415,12 @@ const armoryStage = (() => {
     }
     if (lightingBtn) {
       const isSand = lightingMode !== 'armory';
-      lightingBtn.textContent = isSand ? '沙盘日光' : '机库夜光';
-      lightingBtn.classList.toggle('ui-btn--primary', isSand);
+      lightingBtn.textContent = isSand ? '☀ 沙盘日光' : '☾ 机库夜光';
+      lightingBtn.classList.toggle('is-sandbox', isSand);
+      lightingBtn.classList.remove('ui-btn--primary', 'is-active');
+    }
+    if (wrap) {
+      wrap.dataset.lighting = lightingMode;
     }
   }
 
@@ -498,20 +442,20 @@ const armoryStage = (() => {
     const sz = currentBoundsSize;
     const diag = Math.max(2.6, sz.length());
     const spread = Math.max(sz.x * 1.18, sz.z * 1.05, diag);
-    const targetY = Math.max(0.55, sz.y * 0.44);
+    const targetY = Math.max(0.24, sz.y * 0.22);
 
     if (camView === 'side') {
-      const sideDist = Math.max(7.6, Math.max(sz.z, sz.y * 1.7) * 1.92);
+      const sideDist = Math.max(7.8, Math.max(sz.z, sz.y * 1.7) * 1.98);
       controls.target.set(0, targetY, 0);
-      camera.position.set(sideDist, targetY + sz.y * 0.22, 0.01);
+      camera.position.set(sideDist, targetY + sz.y * 0.18, 0.01);
     } else if (camView === 'top') {
       const topDist = Math.max(8.5, Math.max(sz.x, sz.z) * 1.56);
-      controls.target.set(0, targetY * 0.35, 0);
+      controls.target.set(0, Math.max(0.16, sz.y * 0.14), 0);
       camera.position.set(0.01, targetY + topDist, topDist * 0.28);
     } else {
-      const heroDist = Math.max(6.4, spread * 1.38);
+      const heroDist = Math.max(6.8, spread * 1.46);
       controls.target.set(0, targetY, 0);
-      camera.position.set(heroDist * 0.72, targetY + heroDist * 0.36, heroDist * 0.72);
+      camera.position.set(heroDist * 0.72, targetY + heroDist * 0.34, heroDist * 0.72);
     }
 
     if (!preserveAutoRotate) {
@@ -530,14 +474,39 @@ const armoryStage = (() => {
     setCameraView('hero');
   }
 
+  function setTiltDeg(deg) {
+    if (deg === null || deg === undefined) {
+      manualTiltDeg = null;
+      if (!demoEnabled && activeRig?.hasTiltrotor) {
+        currentTiltDeg = setVehicleTiltAngle(activeRig, 0).angleDeg;
+        demoRotorState.tiltAngleRad = currentTiltDeg * (Math.PI / 180);
+      }
+      return currentTiltDeg;
+    }
+    const clamped = Math.max(0, Math.min(90, Number(deg) || 0));
+    manualTiltDeg = clamped;
+    currentTiltDeg = clamped;
+    if (activeRig?.hasTiltrotor) {
+      setVehicleTiltAngle(activeRig, clamped);
+      demoRotorState.tiltAngleRad = clamped * (Math.PI / 180);
+    }
+    return currentTiltDeg;
+  }
+
   function setDemoEnabled(enabled) {
     demoEnabled = Boolean(enabled);
     if (!demoEnabled && activeRig) {
       if (activeRig.turretPivot) activeRig.turretPivot.rotation.y = 0;
       if (activeRig.barrelPivot) activeRig.barrelPivot.rotation.x = 0;
       if (activeRig.gunPivot) activeRig.gunPivot.rotation.y = 0;
+      if (activeRig.hasTiltrotor && manualTiltDeg === null) {
+        currentTiltDeg = setVehicleTiltAngle(activeRig, 0).angleDeg;
+        demoRotorState.tiltAngleRad = 0;
+      }
       if (activeRig.rotorBlurDisc) activeRig.rotorBlurDisc.visible = false;
       if (activeRig.tailBlurDisc) activeRig.tailBlurDisc.visible = false;
+      if (activeRig.rotorLeftBlurDisc) activeRig.rotorLeftBlurDisc.visible = false;
+      if (activeRig.rotorRightBlurDisc) activeRig.rotorRightBlurDisc.visible = false;
     }
     syncToolbarState();
   }
@@ -547,6 +516,11 @@ const armoryStage = (() => {
     if (!demoEnabled) {
       if (activeRig.rotorBlurDisc) activeRig.rotorBlurDisc.visible = false;
       if (activeRig.tailBlurDisc) activeRig.tailBlurDisc.visible = false;
+      if (activeRig.rotorLeftBlurDisc) activeRig.rotorLeftBlurDisc.visible = false;
+      if (activeRig.rotorRightBlurDisc) activeRig.rotorRightBlurDisc.visible = false;
+      if (activeRig.hasTiltrotor && manualTiltDeg !== null) {
+        currentTiltDeg = setVehicleTiltAngle(activeRig, manualTiltDeg).angleDeg;
+      }
       return;
     }
     demoPhase += dt;
@@ -556,16 +530,21 @@ const armoryStage = (() => {
     if (activeRig.barrelPivot) {
       activeRig.barrelPivot.rotation.x = 0.08 + Math.sin(demoPhase * 1.45) * 0.10;
     }
-    if (activeRig.mainRotorPivot) {
-      activeRig.mainRotorPivot.rotation.y += dt * 14.5;
-      if (activeRig.rotorBlurDisc) activeRig.rotorBlurDisc.visible = true;
-    }
-    if (activeRig.tailRotorPivot) {
-      if (activeRig.tailAxis === 'y') {
-        activeRig.tailRotorPivot.rotation.y -= dt * 16.0;
-        if (activeRig.tailBlurDisc) activeRig.tailBlurDisc.visible = true;
-      } else {
-        activeRig.tailRotorPivot.rotation.x += dt * 24.0;
+    if (activeRig.mainRotorPivot || activeRig.tailRotorPivot || activeRig.hasTiltrotor) {
+      const targetTiltDeg = activeRig.hasTiltrotor
+        ? (manualTiltDeg !== null ? manualTiltDeg : (0.5 - 0.5 * Math.cos(demoPhase * 1.15)) * 90)
+        : undefined;
+      stepVehicleRotorRig(activeRig, demoRotorState, dt, {
+        mainSpeed: 14.5,
+        tailSpeed: 24.0,
+        proprotorSpeed: 18.0,
+        spinEnabled: true,
+        blurDiscVisible: true,
+        tiltDeg: targetTiltDeg,
+        instantTilt: true,
+      });
+      if (activeRig.hasTiltrotor && Number.isFinite(targetTiltDeg)) {
+        currentTiltDeg = Number(targetTiltDeg.toFixed(2));
       }
     }
     if (activeRig.gunPivot) {
@@ -589,6 +568,7 @@ const armoryStage = (() => {
     camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.15, 900);
     sandboxStage = createArmorySandboxStage(scene, renderer);
     sandboxStage.setMode(lightingMode);
+    if (wrap) wrap.dataset.lighting = lightingMode;
 
     previewRoot = new THREE.Group();
     scene.add(previewRoot);
@@ -706,9 +686,17 @@ const armoryStage = (() => {
       if (seq !== loadSeq) return;
 
       disposePreviewRoot();
+      manualTiltDeg = null;
+      currentTiltDeg = 0;
+      demoRotorState.mainRotorAngle = 0;
+      demoRotorState.tailRotorAngle = 0;
+      demoRotorState.proprotorAngle = 0;
+      demoRotorState.tiltAngleRad = 0;
       const rig = buildVehicleRigHierarchy(parsed, meta, { THREE, isScvveh: true });
       if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = demoEnabled;
       if (rig.tailBlurDisc) rig.tailBlurDisc.visible = demoEnabled;
+      if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = demoEnabled;
+      if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = demoEnabled;
 
       let meshCount = 0;
       let outlineCount = 0;
@@ -828,6 +816,7 @@ const armoryStage = (() => {
     setLightingMode: applyLightingMode,
     setCameraView,
     setDemoEnabled,
+    setTiltDeg,
     toggleDemoWithFeedback,
     hasMovableParts,
     orbitAnalog,
@@ -840,6 +829,7 @@ const armoryStage = (() => {
       lightingMode,
       envReady: Boolean(sandboxStage?.hasBothEnvs?.()),
       demoEnabled,
+      tiltDeg: currentTiltDeg,
       autoRotate: autoRotateEnabled,
       camView,
       canvasSize: [...canvasSize],
@@ -860,7 +850,7 @@ function setCatalogCollapsed(collapsed) {
   const openBtn = document.getElementById('armory-catalog-open');
   if (wrap) wrap.classList.toggle('is-catalog-collapsed', catalogCollapsed);
   if (drawer) drawer.classList.toggle('is-collapsed', catalogCollapsed);
-  if (openBtn) openBtn.hidden = !catalogCollapsed;
+  if (openBtn) toggleOverlayMotion(null, openBtn, catalogCollapsed);
 }
 
 document.getElementById('armory-catalog-close')?.addEventListener('click', () => {
@@ -874,182 +864,415 @@ document.getElementById('armory-catalog-open')?.addEventListener('click', () => 
 });
 
 /* ====== 视图与渲染刷新 ====== */
-function renderRosterViews() {
+const ARMORY_MAX_ROSTER = 6;
+let lastRosterCount = rosterSlugs.length;
+
+function createPortraitThumbEl(slug, kind, { wrapClass, imgClass, fallbackClass, iconSize = 16 }) {
+  return createVehiclePortraitEl(slug, {
+    kind,
+    stageClass: wrapClass,
+    spriteClass: imgClass,
+    fallbackClass,
+    iconSize,
+  });
+}
+
+function syncArmoryListRosterBadges() {
+  if (!armoryListRoot) return;
+  if (rosterOnly || sortMode === 'roster') {
+    renderArmoryList();
+    return;
+  }
+  const rosterSet = new Set(rosterSlugs);
+  const cards = armoryListRoot.querySelectorAll('.armory-grid-card[data-slug]');
+  for (const card of cards) {
+    const slug = card.dataset.slug;
+    const btn = card.querySelector('.armory-grid-roster-btn');
+    if (!btn) continue;
+    const inRoster = rosterSet.has(slug);
+    const title = card.dataset.name || slug;
+    btn.classList.toggle('is-in-roster', inRoster);
+    btn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
+    btn.title = inRoster ? `移出编队 (${title})` : `加入作战编队 (${title})`;
+    btn.setAttribute('aria-label', btn.title);
+    const idleEl = btn.querySelector('.roster-glyph-idle');
+    if (idleEl) idleEl.textContent = inRoster ? '★' : '+';
+  }
+}
+
+function refreshArmoryRosterUi({ addedSlug = '' } = {}) {
+  rosterSlugs = saveRoster(rosterSlugs);
+  syncArmoryListRosterBadges();
+  renderRosterViews({ addedSlug });
+  const st = armoryStage.getState();
+  renderDossier(catalogVehicles.find(v => v.slug === selectedSlug), {
+    dimensions: st.dimensions,
+    slotsPresent: st.slotsPresent,
+  });
+}
+
+function addSlugToRoster(slug) {
+  if (!slug) return false;
+  if (rosterSlugs.includes(slug)) {
+    toastCtrl.push('当前载具已在编队中', '请在左侧目录点选其他载具后再填入空位', 'select');
+    return false;
+  }
+  if (rosterSlugs.length >= ARMORY_MAX_ROSTER) {
+    playUiSfx('denied', { resume: true });
+    toastCtrl.push('编队已满 6 槽', '请先移出 1 辆载具后再添加', 'warn');
+    return false;
+  }
+  rosterSlugs.push(slug);
+  playUiSfx('confirm', { resume: true });
+  refreshArmoryRosterUi({ addedSlug: slug });
+  return true;
+}
+
+function removeSlugFromRoster(slug) {
+  const idx = rosterSlugs.indexOf(slug);
+  if (idx < 0) return false;
+  if (rosterSlugs.length <= 1) {
+    playUiSfx('denied', { resume: true });
+    toastCtrl.push('至少保留 1 辆主战单位', '作战编队不能为空', 'warn');
+    return false;
+  }
+  rosterSlugs.splice(idx, 1);
+  playUiSfx('back', { resume: true });
+  refreshArmoryRosterUi();
+  return true;
+}
+
+function toggleSlugInRoster(slug) {
+  if (!slug) return false;
+  return rosterSlugs.includes(slug) ? removeSlugFromRoster(slug) : addSlugToRoster(slug);
+}
+
+function renderRosterViews({ addedSlug = '' } = {}) {
   const bySlug = new Map(catalogVehicles.map(v => [v.slug, v]));
-  const lobbyMount = document.getElementById('lobby-roster-preview');
   const armorySlots = document.getElementById('armory-roster-slots');
   const countBadge = document.getElementById('armory-roster-count');
-  if (countBadge) countBadge.textContent = String(rosterSlugs.length);
-
-  if (lobbyMount) {
-    lobbyMount.replaceChildren();
-    for (const slug of rosterSlugs) {
-      const rec = bySlug.get(slug) || { slug, name: slug, category: 'ground' };
-      const kind = resolveVehicleKind(rec);
-      const ch = resolveChannel(rec);
-      const wrap = document.createElement('div');
-      wrap.className = `lobby-roster-item${ch === 'plane' ? ' has-airlab' : ''}`;
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `ui-unit-card${selectedSlug === slug ? ' active' : ''}`;
-      card.dataset.channel = ch;
-      const ico = createSilhouetteSvg(kind, { size: 16, className: 'ui-unit-icon' });
-      const title = document.createElement('strong');
-      title.textContent = rec.name || slug;
-      const sub = document.createElement('small');
-      sub.textContent = `${KIND_LABELS[kind] || ch} · ${slug}`;
-      card.append(ico, title, sub);
-      card.addEventListener('click', () => {
-        selectedSlug = slug;
-        if (currentView !== '/armory') setView('/armory', true, slug);
-        else selectVehicle(slug, { syncUrl: true });
-      });
-      wrap.append(card);
-      if (ch === 'plane') {
-        const flyLink = document.createElement('a');
-        flyLink.className = 'lobby-airlab-chip';
-        flyLink.href = `/air-lab?unit=${encodeURIComponent(slug)}`;
-        flyLink.title = `在固定翼单机试飞台启动 ${rec.name || slug}`;
-        flyLink.textContent = '试飞 ↗';
-        flyLink.addEventListener('click', e => e.stopPropagation());
-        wrap.append(flyLink);
-      }
-      lobbyMount.append(wrap);
-    }
-    for (let i = rosterSlugs.length; i < 6; i += 1) {
-      const emptyBtn = document.createElement('button');
-      emptyBtn.type = 'button';
-      emptyBtn.className = 'lobby-roster-empty';
-      emptyBtn.textContent = '+ 前往武器库选编载具';
-      emptyBtn.addEventListener('click', () => {
-        playUiSfx('confirm', { resume: true });
-        setView('/armory');
-      });
-      lobbyMount.append(emptyBtn);
+  if (countBadge) {
+    if (lastRosterCount !== rosterSlugs.length && !motionCtrl.isReduced()) {
+      animateNumberDelta(countBadge, lastRosterCount, rosterSlugs.length, { durationMs: 200 });
+    } else {
+      countBadge.textContent = String(rosterSlugs.length);
     }
   }
+  lastRosterCount = rosterSlugs.length;
 
   if (armorySlots) {
     armorySlots.replaceChildren();
     for (const slug of rosterSlugs) {
       const rec = bySlug.get(slug) || { slug, name: slug, category: 'ground' };
-      const kind = resolveVehicleKind(rec);
-      const ch = resolveChannel(rec);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `ui-unit-card${selectedSlug === slug ? ' active' : ''}`;
-      card.dataset.channel = ch;
-      const ico = createSilhouetteSvg(kind, { size: 16, className: 'ui-unit-icon' });
-      const title = document.createElement('strong');
-      title.textContent = rec.name || slug;
-      const sub = document.createElement('small');
-      sub.textContent = `${KIND_LABELS[kind] || ch} · ${slug}`;
-      card.append(ico, title, sub);
-      card.addEventListener('click', () => {
-        selectedSlug = slug;
-        selectVehicle(slug, { syncUrl: true });
+      const meta = getVehicleMeta(rec);
+      const kind = meta.kind;
+      const ch = meta.channel;
+      const slot = document.createElement('div');
+      slot.setAttribute('role', 'button');
+      slot.tabIndex = 0;
+      slot.className = `armory-squad-slot${selectedSlug === slug ? ' is-active' : ''}${addedSlug === slug ? ' is-slot-enter' : ''}`;
+      slot.dataset.channel = ch;
+      slot.dataset.slug = slug;
+      slot.setAttribute('aria-label', `${rec.name || slug}（点击检视）`);
+
+      const thumb = createPortraitThumbEl(slug, kind, {
+        wrapClass: 'armory-squad-thumb',
+        imgClass: 'armory-squad-img',
+        fallbackClass: 'armory-squad-fallback',
+        iconSize: 20,
+        lazy: false,
       });
-      armorySlots.append(card);
+      const nameEl = document.createElement('span');
+      nameEl.className = 'armory-squad-name';
+      nameEl.textContent = rec.name || slug;
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'armory-squad-remove';
+      removeBtn.title = `移出 ${rec.name || slug}`;
+      removeBtn.setAttribute('aria-label', `将 ${rec.name || slug} 移出编队`);
+      removeBtn.textContent = '×';
+      removeBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        removeSlugFromRoster(slug);
+      });
+
+      const activateSlot = () => {
+        selectedSlug = slug;
+        selectVehicle(slug, { syncUrl: true, scroll: true });
+      };
+      slot.addEventListener('click', e => {
+        if (e.target.closest('.armory-squad-remove')) return;
+        activateSlot();
+      });
+      slot.addEventListener('keydown', e => {
+        if (e.target === slot && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          activateSlot();
+        }
+      });
+      slot.append(thumb, nameEl, removeBtn);
+      armorySlots.append(slot);
+    }
+
+    const emptyCount = Math.max(0, ARMORY_MAX_ROSTER - rosterSlugs.length);
+    for (let i = 0; i < emptyCount; i += 1) {
+      const emptySlot = document.createElement('button');
+      emptySlot.type = 'button';
+      emptySlot.className = 'armory-squad-slot is-empty';
+      emptySlot.title = '点击将当前选中载具加入出击编队';
+      emptySlot.innerHTML = '<span class="armory-squad-plus">+</span><span class="armory-squad-empty-lbl">空位</span>';
+      emptySlot.addEventListener('click', () => addSlugToRoster(selectedSlug));
+      armorySlots.append(emptySlot);
     }
   }
+}
+
+function renderSubKindBar() {
+  const subBar = document.getElementById('armory-subkind-bar');
+  if (!subBar) return;
+  if (filterCat === 'all') {
+    subBar.hidden = true;
+    subBar.replaceChildren();
+    return;
+  }
+  const counts = new Map();
+  let totalInCat = 0;
+  for (const rec of catalogVehicles) {
+    const meta = getVehicleMeta(rec);
+    if (meta.channel !== filterCat) continue;
+    totalInCat += 1;
+    counts.set(meta.kind, (counts.get(meta.kind) || 0) + 1);
+  }
+  const frag = document.createDocumentFragment();
+  const makePill = (subKind, label, cnt) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `armory-subkind-pill${filterSubKind === subKind ? ' is-active' : ''}`;
+    btn.dataset.subkind = subKind;
+    btn.setAttribute('aria-pressed', filterSubKind === subKind ? 'true' : 'false');
+    btn.textContent = label;
+    const num = document.createElement('span');
+    num.textContent = String(cnt);
+    btn.append(num);
+    return btn;
+  };
+  frag.append(makePill('all', '全部', totalInCat));
+  for (const kind of KIND_SORT_ORDER) {
+    const cnt = counts.get(kind) || 0;
+    if (cnt <= 0) continue;
+    frag.append(makePill(kind, KIND_SHORT_LABELS[kind] || KIND_LABELS[kind] || kind, cnt));
+  }
+  subBar.replaceChildren(frag);
+  subBar.hidden = false;
 }
 
 function getFilteredVehicles() {
   const q = filterQuery.trim().toLowerCase();
+  const rosterSet = new Set(rosterSlugs);
   const list = catalogVehicles.filter(v => {
-    const ch = resolveChannel(v);
-    if (filterCat === 'ground' && ch !== 'ground') return false;
-    if (filterCat === 'heli' && ch !== 'heli') return false;
-    if (filterCat === 'plane' && ch !== 'plane') return false;
+    const meta = getVehicleMeta(v);
+    if (filterCat !== 'all' && meta.channel !== filterCat) return false;
+    if (filterSubKind !== 'all' && meta.kind !== filterSubKind) return false;
+    if (rosterOnly && !rosterSet.has(v.slug)) return false;
     if (!q) return true;
-    return [v.slug, v.name, v.id, v.category, KIND_LABELS[resolveVehicleKind(v)] || ''].join(' ').toLowerCase().includes(q);
+    return [v.slug, v.name, v.id, v.category, meta.kindLabel, meta.subTitle].join(' ').toLowerCase().includes(q);
   });
+  if (sortMode === 'kind') {
+    return list.sort((a, b) => {
+      const ka = KIND_SORT_ORDER.indexOf(getVehicleMeta(a).kind);
+      const kb = KIND_SORT_ORDER.indexOf(getVehicleMeta(b).kind);
+      return (ka < 0 ? 99 : ka) - (kb < 0 ? 99 : kb) || ((a.index ?? 0) - (b.index ?? 0));
+    });
+  }
+  if (sortMode === 'cost-desc') {
+    return list.sort((a, b) => getVehicleMeta(b).cost - getVehicleMeta(a).cost || ((a.index ?? 0) - (b.index ?? 0)));
+  }
+  if (sortMode === 'cost-asc') {
+    return list.sort((a, b) => getVehicleMeta(a).cost - getVehicleMeta(b).cost || ((a.index ?? 0) - (b.index ?? 0)));
+  }
+  if (sortMode === 'roster') {
+    return list.sort((a, b) => Number(rosterSet.has(b.slug)) - Number(rosterSet.has(a.slug)) || ((a.index ?? 0) - (b.index ?? 0)));
+  }
   if (sortMode === 'name') {
     return list.sort((a, b) => String(a.name || a.slug).localeCompare(String(b.name || b.slug)));
-  }
-  if (sortMode === 'ground') {
-    return list.sort((a, b) => Number(a.category === 'air') - Number(b.category === 'air') || ((a.index ?? 0) - (b.index ?? 0)));
-  }
-  if (sortMode === 'air') {
-    return list.sort((a, b) => Number(b.category === 'air') - Number(a.category === 'air') || ((a.index ?? 0) - (b.index ?? 0)));
   }
   return list.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 }
 
+// 4B 目录列表单监听器委托写入 --mx/--my，避免 129 车每卡绑定监听器
+const armoryListRoot = document.getElementById('armory-list');
+armoryListRoot?.addEventListener('pointermove', e => {
+  const card = e.target?.closest?.('.ui-unit-card.ui-spotlight');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
+  card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
+}, { passive: true });
+
+function syncArmoryListSelection({ scroll = false } = {}) {
+  if (!armoryListRoot) return;
+  let activeCard = null;
+  for (const card of armoryListRoot.querySelectorAll('.armory-grid-card[data-slug]')) {
+    const isSelected = card.dataset.slug === selectedSlug;
+    card.classList.toggle('active', isSelected);
+    card.setAttribute('aria-current', isSelected ? 'true' : 'false');
+    if (isSelected) activeCard = card;
+  }
+  if (scroll && activeCard && currentView === '/armory' && !catalogCollapsed) {
+    activeCard.scrollIntoView({
+      block: 'nearest',
+      behavior: (prefersReducedMotion || motionCtrl.isReduced()) ? 'auto' : 'smooth',
+    });
+  }
+}
+
 function renderArmoryList() {
-  const listEl = document.getElementById('armory-list');
+  const listEl = armoryListRoot;
   const emptyEl = document.getElementById('armory-empty');
   const badgeEl = document.getElementById('armory-count-badge');
   if (!listEl || !emptyEl) return;
   const rows = getFilteredVehicles();
+  const rosterSet = new Set(rosterSlugs);
   if (badgeEl) badgeEl.textContent = `${rows.length} / ${catalogVehicles.length} 辆`;
-  listEl.replaceChildren();
   emptyEl.hidden = rows.length > 0;
   listEl.hidden = rows.length === 0;
-
-  for (const rec of rows) {
-    const kind = resolveVehicleKind(rec);
-    const ch = resolveChannel(rec);
-    const inRoster = rosterSlugs.includes(rec.slug);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `ui-unit-card${selectedSlug === rec.slug ? ' active' : ''}`;
-    btn.dataset.channel = ch;
-    btn.dataset.slug = rec.slug;
-    const ico = createSilhouetteSvg(kind, { size: 16, className: 'ui-unit-icon' });
-    const title = document.createElement('strong');
-    title.textContent = rec.name || rec.slug;
-    const sub = document.createElement('small');
-    sub.textContent = `${KIND_LABELS[kind] || ch} · ${rec.slug}`;
-    btn.append(ico, title, sub);
-    if (inRoster) {
-      const flag = document.createElement('span');
-      flag.className = 'armory-roster-flag';
-      flag.textContent = '★ 已编入';
-      btn.append(flag);
-    }
-    btn.addEventListener('click', () => selectVehicle(rec.slug));
-    listEl.append(btn);
+  if (rows.length === 0) {
+    listEl.replaceChildren();
+    return;
   }
+
+  const frag = document.createDocumentFragment();
+  for (const rec of rows) {
+    const meta = getVehicleMeta(rec);
+    const inRoster = rosterSet.has(rec.slug);
+    const displayName = rec.name || rec.slug;
+
+    const card = document.createElement('div');
+    card.setAttribute('role', 'button');
+    card.tabIndex = 0;
+    card.className = `armory-grid-card ui-unit-card ui-spotlight${selectedSlug === rec.slug ? ' active' : ''}`;
+    card.dataset.channel = meta.channel;
+    card.dataset.slug = rec.slug;
+    card.dataset.name = displayName;
+    card.setAttribute('aria-current', selectedSlug === rec.slug ? 'true' : 'false');
+    card.setAttribute('aria-label', `${displayName} · ${meta.kindLabel} · ${meta.cost} pt`);
+
+    const reticle = document.createElement('span');
+    reticle.className = 'ui-reticle-brackets';
+    reticle.setAttribute('aria-hidden', 'true');
+    reticle.innerHTML = '<i></i><i></i><i></i><i></i>';
+
+    const thumbWrap = createPortraitThumbEl(rec.slug, meta.kind, {
+      wrapClass: 'armory-grid-thumb',
+      imgClass: 'armory-grid-img',
+      fallbackClass: 'ui-unit-icon',
+      iconSize: 24,
+      lazy: true,
+    });
+
+    const topRow = document.createElement('div');
+    topRow.className = 'armory-grid-top';
+
+    const costEl = document.createElement('span');
+    costEl.className = 'armory-grid-cost';
+    costEl.textContent = `${meta.cost} pt`;
+
+    const rosterBtn = document.createElement('button');
+    rosterBtn.type = 'button';
+    rosterBtn.className = `armory-grid-roster-btn${inRoster ? ' is-in-roster' : ''}`;
+    rosterBtn.title = inRoster ? `移出编队 (${displayName})` : `加入作战编队 (${displayName})`;
+    rosterBtn.setAttribute('aria-label', rosterBtn.title);
+    rosterBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
+    const idleGlyph = document.createElement('span');
+    idleGlyph.className = 'roster-glyph-idle';
+    idleGlyph.setAttribute('aria-hidden', 'true');
+    idleGlyph.textContent = inRoster ? '★' : '+';
+    const hoverGlyph = document.createElement('span');
+    hoverGlyph.className = 'roster-glyph-hover';
+    hoverGlyph.setAttribute('aria-hidden', 'true');
+    hoverGlyph.textContent = '×';
+    rosterBtn.append(idleGlyph, hoverGlyph);
+    rosterBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      toggleSlugInRoster(rec.slug);
+    });
+    topRow.append(costEl, rosterBtn);
+
+    const foot = document.createElement('div');
+    foot.className = 'armory-grid-foot';
+    const title = document.createElement('strong');
+    title.textContent = displayName;
+    const sub = document.createElement('small');
+    sub.textContent = meta.kindLabel;
+    foot.append(title, sub);
+
+    card.append(reticle, thumbWrap, topRow, foot);
+    card.addEventListener('click', e => {
+      if (e.target.closest('.armory-grid-roster-btn')) return;
+      selectVehicle(rec.slug);
+    });
+    card.addEventListener('keydown', e => {
+      if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        selectVehicle(rec.slug);
+      }
+    });
+    frag.append(card);
+  }
+  listEl.replaceChildren(frag);
 }
 
-function renderDossier(rec, stageInfo = null) {
+let lastDossierAnimatedSlug = '';
+const prevDossierNumericValues = new Map();
+
+function animateArmoryDossierReadouts(box) {
+  if (!box || motionCtrl.isReduced()) return;
+  const durationMs = 220;
+  const statNodes = box.querySelectorAll('.ui-vd-kpi b, .ui-vd-cap-top b, .ui-vd-cap > b');
+  statNodes.forEach((node, idx) => {
+    const raw = (node.textContent || '').trim();
+    const match = raw.match(/^([^0-9.-]*)(-?\d+(?:\.\d+)?)(.*)$/);
+    if (!match) return;
+    const [, prefix, numStr, suffix] = match;
+    const toVal = Number(numStr);
+    if (!Number.isFinite(toVal)) return;
+    const decimals = numStr.includes('.') ? (numStr.split('.')[1]?.length || 0) : 0;
+    const key = `stat-${idx}`;
+    const prev = prevDossierNumericValues.has(key) ? prevDossierNumericValues.get(key) : Math.max(0, toVal * 0.65);
+    prevDossierNumericValues.set(key, toVal);
+    if (Math.abs(prev - toVal) > 0.01) {
+      animateNumberDelta(node, prev, toVal, { durationMs, decimals, prefix, suffix });
+    }
+  });
+  box.querySelectorAll('.ui-vd-pips, .ui-rating-pips').forEach(row => {
+    const lit = row.querySelectorAll('.is-on');
+    lit.forEach((pip, idx) => pip.style.setProperty('--pip-idx', String(idx)));
+    row.classList.remove('is-pip-stagger');
+    void row.offsetWidth;
+    row.classList.add('is-pip-stagger');
+  });
+}
+
+function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   const box = document.getElementById('armory-dossier');
   const toggleBtn = document.getElementById('armory-toggle-roster');
   const titleEl = document.getElementById('armory-stage-title');
   const subEl = document.getElementById('armory-stage-sub');
   const heroIconEl = document.getElementById('armory-hero-icon');
+  const costValEl = document.getElementById('armory-hero-cost-val');
   if (!rec || !box) return;
 
-  const kind = resolveVehicleKind(rec);
-  const ch = resolveChannel(rec);
-  const kindLabel = KIND_LABELS[kind] || formatChannelLabel(ch);
+  const meta = getVehicleMeta(rec);
+  const kind = meta.kind;
+  const ch = meta.channel;
+  const kindLabel = meta.kindLabel;
   const inRoster = rosterSlugs.includes(rec.slug);
   const pal = readSemanticPalette();
   const chColor = ch === 'ground' ? pal.ground : ch === 'heli' ? pal.heli : pal.plane;
-
-  if (titleEl) titleEl.textContent = rec.name || rec.slug;
-  if (subEl) subEl.textContent = `${kindLabel} · ${rec.slug}`;
-  if (heroIconEl) {
-    const hSvg = createSilhouetteSvg(kind, { size: 18 });
-    hSvg.style.color = chColor;
-    heroIconEl.replaceChildren(hSvg);
-  }
-
-  const airLabBtn = document.getElementById('armory-airlab-btn');
-  if (airLabBtn) {
-    const isPlane = ch === 'plane';
-    airLabBtn.hidden = !isPlane;
-    if (isPlane) {
-      airLabBtn.href = `/air-lab?unit=${encodeURIComponent(rec.slug)}`;
-    }
-  }
-
-  if (toggleBtn) {
-    toggleBtn.textContent = inRoster ? '移出作战编队' : '加入作战编队';
-    toggleBtn.classList.toggle('ui-btn--danger', inRoster);
-    toggleBtn.classList.toggle('ui-btn--primary', !inRoster);
-  }
+  const shouldAnimate = Boolean(animate && currentView === '/armory' && lastDossierAnimatedSlug !== rec.slug);
+  if (shouldAnimate) lastDossierAnimatedSlug = rec.slug;
 
   const rawSlots = (stageInfo?.slotsPresent || []).filter(s => s !== 'hull');
   const slotText = rawSlots.length ? rawSlots.map(s => SLOT_LABELS[s] || s).join(' · ') : '一体化机体';
@@ -1070,20 +1293,67 @@ function renderDossier(rec, stageInfo = null) {
       },
     },
   );
+
+  const displayTitle = rec.name || rec.slug;
+  if (titleEl) {
+    if (shouldAnimate && !motionCtrl.isReduced()) {
+      scrambleText(titleEl, displayTitle, 200);
+    } else {
+      titleEl.textContent = displayTitle;
+    }
+  }
+  if (subEl) subEl.textContent = spec.subTitle || kindLabel;
+  if (costValEl) costValEl.textContent = String(Math.round(Number(spec.cost) || 0));
+  const accentEl = document.getElementById('armory-dossier-accent');
+  if (accentEl) {
+    accentEl.style.background = chColor;
+    accentEl.style.boxShadow = `0 0 12px ${chColor}`;
+  }
+  if (heroIconEl) {
+    const hSvg = createSilhouetteSvg(kind, { size: 18 });
+    hSvg.style.color = chColor;
+    heroIconEl.replaceChildren(hSvg);
+  }
+
+  const airLabBtn = document.getElementById('armory-airlab-btn');
+  if (airLabBtn) {
+    const isPlane = ch === 'plane';
+    airLabBtn.hidden = !isPlane;
+    if (isPlane) {
+      airLabBtn.href = `/air-lab?unit=${encodeURIComponent(rec.slug)}`;
+    }
+  }
+
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('is-in-roster', inRoster);
+    toggleBtn.classList.toggle('is-add-ready', !inRoster);
+    toggleBtn.classList.remove('ui-btn--danger', 'ui-btn--primary');
+    toggleBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
+    if (inRoster) {
+      toggleBtn.innerHTML = '<span class="roster-label-idle">✓ 已在作战编队</span><span class="roster-label-hover">移出作战编队</span>';
+    } else {
+      toggleBtn.textContent = '+ 加入作战编队';
+    }
+  }
+
   renderVehicleDetailCard(box, spec, {
     narrow: true,
+    dossier: true,
     showClose: false,
     foldOpen: false,
   });
+  if (shouldAnimate) {
+    animateArmoryDossierReadouts(box);
+  }
 }
 
-async function selectVehicle(slug, { syncUrl = false } = {}) {
+async function selectVehicle(slug, { syncUrl = false, scroll = false } = {}) {
   const rec = catalogVehicles.find(v => v.slug === slug) || catalogVehicles[0];
   if (!rec) return;
   selectedSlug = rec.slug;
-  renderArmoryList();
+  syncArmoryListSelection({ scroll });
   renderRosterViews();
-  renderDossier(rec);
+  renderDossier(rec, null, { animate: true });
   if (syncUrl && currentView === '/armory') {
     const nextUrl = `/armory?unit=${encodeURIComponent(rec.slug)}`;
     if (`${location.pathname}${location.search}` !== nextUrl) {
@@ -1092,15 +1362,26 @@ async function selectVehicle(slug, { syncUrl = false } = {}) {
   }
   if (currentView === '/armory') {
     await armoryStage.showVehicle(rec.slug, info => {
-      if (selectedSlug === rec.slug) renderDossier(rec, info);
+      if (selectedSlug === rec.slug) renderDossier(rec, info, { animate: false });
     });
   }
 }
 
+let viewEnterTimer = 0;
+let lastRenderedView = '';
+const navTabsFlip = enhanceSegmentedFlip(document.getElementById('app-nav-tabs'));
+const armoryCatFlip = enhanceSegmentedFlip(document.getElementById('armory-cat-seg'));
+const armoryCamFlip = enhanceSegmentedFlip(document.getElementById('armory-cam-seg'));
+
 function setView(route, push = true, unitSlug = '') {
   const target = ROUTES.has(route) ? route : '/';
+  const prevView = lastRenderedView;
   currentView = target;
+  lastRenderedView = target;
+  appShell?.classList.toggle('is-lobby', target === '/');
   appShell?.classList.toggle('is-armory', target === '/armory');
+  appShell?.classList.toggle('is-settings', target === '/settings');
+  if (target !== '/') setDevModalOpen(false);
   if (unitSlug && catalogVehicles.some(v => v.slug === unitSlug)) {
     selectedSlug = unitSlug;
   }
@@ -1115,20 +1396,78 @@ function setView(route, push = true, unitSlug = '') {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-current', active ? 'page' : 'false');
   });
+  if (viewEnterTimer) {
+    window.clearTimeout(viewEnterTimer);
+    viewEnterTimer = 0;
+  }
+  const shouldAnimateSwitch = Boolean(
+    prevView
+    && prevView !== target
+    && !prefersReducedMotion
+    && motionCtrl.getLevel() === 'spring',
+  );
+  let enteringEl = null;
   document.querySelectorAll('[data-view]').forEach(el => {
-    el.hidden = el.dataset.view !== target;
+    el.classList.remove('is-view-entering', 'is-view-leaving');
+    const isTarget = el.dataset.view === target;
+    el.hidden = !isTarget;
+    if (isTarget) enteringEl = el;
   });
+  if (shouldAnimateSwitch && enteringEl) {
+    void enteringEl.offsetWidth;
+    enteringEl.classList.add('is-view-entering');
+    viewEnterTimer = window.setTimeout(() => {
+      viewEnterTimer = 0;
+      enteringEl?.classList.remove('is-view-entering');
+    }, 320);
+  }
+  navTabsFlip?.update();
+  requestAnimationFrame(() => navTabsFlip?.update());
   if (target === '/armory') {
+    settingsPanel?.close?.();
+    syncSharedOpticalBackdrop('/armory');
     armoryStage.setRouteActive(true);
+    const armoryWrap = document.getElementById('armory-canvas-wrap');
+    if (armoryWrap) {
+      if (prefersReducedMotion || motionCtrl.isReduced()) {
+        armoryWrap.classList.add('is-armory-ready');
+      } else {
+        armoryWrap.classList.remove('is-armory-ready');
+        void armoryWrap.offsetWidth;
+        requestAnimationFrame(() => armoryWrap.classList.add('is-armory-ready'));
+      }
+    }
+    armoryCatFlip?.update();
+    armoryCamFlip?.update();
+    requestAnimationFrame(() => {
+      armoryCatFlip?.update();
+      armoryCamFlip?.update();
+    });
     if (selectedSlug) {
-      requestAnimationFrame(() => armoryStage.syncLayout());
-      selectVehicle(selectedSlug, { syncUrl: Boolean(unitSlug) });
+      requestAnimationFrame(() => {
+        armoryStage.syncLayout();
+        syncArmoryListSelection({ scroll: true });
+      });
+      selectVehicle(selectedSlug, { syncUrl: Boolean(unitSlug), scroll: true });
     }
   } else {
+    document.getElementById('armory-canvas-wrap')?.classList.remove('is-armory-ready');
     armoryStage.setRouteActive(false);
+    syncSharedOpticalBackdrop(target);
+    if (target === '/') {
+      settingsPanel?.close?.();
+      requestAnimationFrame(() => {
+        updateLobbyModeInk();
+        triggerLobbyIntro();
+      });
+    }
   }
   if (target === '/settings') {
-    renderGamepadDiagnostics();
+    settingsPanel?.open?.({
+      animate: !prefersReducedMotion && !motionCtrl.isReduced(),
+    });
+  } else {
+    settingsPanel?.close?.();
   }
   if (shellFocusNav?.isActive?.()) {
     requestAnimationFrame(() => shellFocusNav.ensureFocus());
@@ -1148,10 +1487,16 @@ const shellFocusNav = createFocusNavigator({
 function syncTopbarGpHints() {
   const st = inputModeCtrl.getState();
   const style = st.style === 'xbox' ? 'xbox' : 'ps5';
-  const l1El = document.getElementById('nav-gp-l1');
-  const r1El = document.getElementById('nav-gp-r1');
-  if (l1El) l1El.innerHTML = buildGamepadGlyphMarkup('l1', { style, size: 13 });
-  if (r1El) r1El.innerHTML = buildGamepadGlyphMarkup('r1', { style, size: 13 });
+  const l1Html = buildGamepadGlyphMarkup('l1', { style, size: 13 });
+  const r1Html = buildGamepadGlyphMarkup('r1', { style, size: 13 });
+  for (const id of ['nav-gp-l1', 'armory-gp-l1', 'settings-gp-l1']) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = l1Html;
+  }
+  for (const id of ['nav-gp-r1', 'armory-gp-r1', 'settings-gp-r1']) {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = r1Html;
+  }
 }
 inputModeCtrl.subscribe(info => {
   syncTopbarGpHints();
@@ -1318,7 +1663,28 @@ document.getElementById('armory-cat-seg')?.addEventListener('click', e => {
   const btn = e.target.closest('[data-cat]');
   if (!btn) return;
   filterCat = btn.dataset.cat;
+  filterSubKind = 'all';
   document.querySelectorAll('#armory-cat-seg button').forEach(b => b.classList.toggle('active', b === btn));
+  armoryCatFlip?.update();
+  renderSubKindBar();
+  renderArmoryList();
+});
+
+document.getElementById('armory-subkind-bar')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-subkind]');
+  if (!btn) return;
+  filterSubKind = btn.dataset.subkind || 'all';
+  playUiSfx('toggle', { resume: true });
+  renderSubKindBar();
+  renderArmoryList();
+});
+
+document.getElementById('armory-roster-only-btn')?.addEventListener('click', e => {
+  rosterOnly = !rosterOnly;
+  const btn = e.currentTarget;
+  btn.classList.toggle('is-active', rosterOnly);
+  btn.setAttribute('aria-pressed', rosterOnly ? 'true' : 'false');
+  playUiSfx('toggle', { resume: true });
   renderArmoryList();
 });
 
@@ -1329,10 +1695,19 @@ document.getElementById('armory-search')?.addEventListener('input', e => {
 
 document.getElementById('armory-reset-filter')?.addEventListener('click', () => {
   filterCat = 'all';
+  filterSubKind = 'all';
+  rosterOnly = false;
   filterQuery = '';
   const inp = document.getElementById('armory-search');
   if (inp) inp.value = '';
+  const rosterBtn = document.getElementById('armory-roster-only-btn');
+  if (rosterBtn) {
+    rosterBtn.classList.remove('is-active');
+    rosterBtn.setAttribute('aria-pressed', 'false');
+  }
   document.querySelectorAll('#armory-cat-seg button').forEach(b => b.classList.toggle('active', b.dataset.cat === 'all'));
+  armoryCatFlip?.update();
+  renderSubKindBar();
   renderArmoryList();
 });
 
@@ -1342,291 +1717,267 @@ document.getElementById('armory-sort-select')?.addEventListener('ui-select-chang
 });
 
 document.getElementById('armory-toggle-roster')?.addEventListener('click', () => {
-  const idx = rosterSlugs.indexOf(selectedSlug);
-  if (idx >= 0) {
-    if (rosterSlugs.length <= 1) {
-      playUiSfx('denied', { resume: true });
-      toastCtrl.push('至少保留 1 辆主战单位', '作战编队不能为空', 'warn');
-      return;
-    }
-    rosterSlugs.splice(idx, 1);
-    playUiSfx('back', { resume: true });
-  } else {
-    if (rosterSlugs.length >= 6) {
-      playUiSfx('denied', { resume: true });
-      toastCtrl.push('编队已满 6 槽', '请先移出 1 辆载具后再添加', 'warn');
-      return;
-    }
-    rosterSlugs.push(selectedSlug);
-    playUiSfx('confirm', { resume: true });
-  }
-  rosterSlugs = saveRoster(rosterSlugs);
-  renderArmoryList();
-  renderRosterViews();
-  const st = armoryStage.getState();
-  renderDossier(catalogVehicles.find(v => v.slug === selectedSlug), {
-    dimensions: st.dimensions,
-    slotsPresent: st.slotsPresent,
-  });
+  toggleSlugInRoster(selectedSlug);
 });
 
 document.getElementById('armory-clear-roster')?.addEventListener('click', () => {
-  rosterSlugs = saveRoster([...DEFAULT_ROSTER_SLUGS]);
+  rosterSlugs = [...DEFAULT_ROSTER_SLUGS];
   playUiSfx('toggle', { resume: true });
-  renderArmoryList();
-  renderRosterViews();
-  const st = armoryStage.getState();
-  renderDossier(catalogVehicles.find(v => v.slug === selectedSlug), {
-    dimensions: st.dimensions,
-    slotsPresent: st.slotsPresent,
-  });
+  refreshArmoryRosterUi();
   toastCtrl.push('已恢复默认核心编队', 'US_M1A2 / US_AH64D / US_A10', 'ground');
 });
 
-document.getElementById('set-aspect-select')?.addEventListener('ui-select-change', e => {
-  prefs = saveUiPrefs({ aspect: e.detail.value === '21:9' ? '21:9' : '16:9' });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`默认 680p 画幅已设为 ${prefs.aspect}`, '进入 9km 战场时将自动应用', 'select');
+settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'), {
+  mode: 'shell',
+  idPrefix: 'set',
+  backLabel: '返回大厅',
+  backTitle: '返回作战大厅',
+  backGoto: '/',
+  headerNavHtml: `
+    <nav class="armory-float-nav" aria-label="主界面功能切换">
+      <span class="app-nav-gp-hint" id="settings-gp-l1" aria-hidden="true"></span>
+      <button type="button" class="armory-float-tab" data-goto="/armory">武器库 129 车</button>
+      <button type="button" class="armory-float-tab is-active" aria-current="page">系统设置</button>
+      <span class="app-nav-gp-hint" id="settings-gp-r1" aria-hidden="true"></span>
+    </nav>
+  `,
+  escStack,
+  sizeCtrl,
+  motionCtrl,
+  glassCtrl,
+  dualsenseDriver,
+  isActive: () => currentView === '/settings',
+  notify: (title, detail = '', tone = 'select') => toastCtrl.push(title, detail, tone),
+  onPrefsApplied: (changedKeys, nextPrefs) => {
+    prefs = { ...nextPrefs };
+    syncPrefBadges();
+    if (Array.isArray(changedKeys) && changedKeys.includes('motionLevel')) {
+      syncSharedOpticalBackdrop(currentView);
+    }
+  },
 });
-
-document.getElementById('set-bloom-toggle')?.addEventListener('click', e => {
-  const btn = e.currentTarget;
-  const next = btn.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ bloomEnabled: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`自发光后期辉光已${next ? '开启' : '关闭'}`, next ? '爆炸/曳光/导弹尾焰启用 680p HDR Bloom' : '已回退至纯直渲输出模式', next ? 'ground' : 'warn');
-});
-
-document.getElementById('set-dof-seg')?.addEventListener('click', e => {
-  const btn = e.target.closest('[data-dof]');
-  if (!btn) return;
-  const mode = ['off', 'soft', 'standard'].includes(btn.dataset.dof) ? btn.dataset.dof : 'soft';
-  const labels = { off: '关闭', soft: '柔和', standard: '标准' };
-  prefs = saveUiPrefs({ dofMode: mode });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(
-    `微缩移轴景深已设为：${labels[mode]}`,
-    mode === 'off' ? '已旁路景深后处理，全视角纯锐利输出' : '近中景微缩景深生效，拉高至战略视角自动衰减至 0%',
-    mode === 'off' ? 'warn' : 'select',
-  );
-});
-
-document.getElementById('set-minimap-theme-seg')?.addEventListener('click', e => {
-  const btn = e.target.closest('[data-mm-theme]');
-  if (!btn) return;
-  const mode = ['auto', 'military_glow', 'phosphor_radar'].includes(btn.dataset.mmTheme) ? btn.dataset.mmTheme : 'auto';
-  const labels = { auto: '双态联动', military_glow: '军图微光', phosphor_radar: '暗绿雷达' };
-  const hints = {
-    auto: '小窗军图微光（B+） · 按 M 展开大地图自动切换暗 P31 磷光绿雷达',
-    military_glow: '小窗与展开大地图均锁定军图微光（B+）',
-    phosphor_radar: '小窗与展开大地图均锁定暗 P31 磷光绿军用雷达屏',
-  };
-  prefs = saveUiPrefs({ minimapThemeMode: mode });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`战术雷达风格已设为：${labels[mode]}`, hints[mode], 'select');
-});
+syncTopbarGpHints();
 
 window.addEventListener('scv-ui-prefs-change', e => {
   prefs = e?.detail ? { ...prefs, ...e.detail } : loadUiPrefs();
   syncPrefBadges();
+  syncSharedOpticalBackdrop(currentView);
 });
 window.addEventListener('storage', e => {
   if (!e || e.key === null || e.key === 'scavenger.ui.prefs.v2') {
     prefs = loadUiPrefs();
     syncPrefBadges();
+    syncSharedOpticalBackdrop(currentView);
   }
 });
 
-document.getElementById('set-sfx-toggle')?.addEventListener('click', e => {
-  const btn = e.currentTarget;
-  const next = btn.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ sfxEnabled: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { enabled: next, resume: true });
-});
+const devModalBackdrop = document.getElementById('lobby-dev-modal-backdrop');
+const devModalPanel = document.getElementById('lobby-dev-workbench');
+const devOpenBtn = document.getElementById('lobby-dev-open');
+const devCloseBtn = document.getElementById('lobby-dev-close');
+let devModalOpen = false;
 
-document.getElementById('set-vol-range')?.addEventListener('input', e => {
-  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
-  prefs = saveUiPrefs({ volume: v });
-  syncPrefBadges();
-});
+function setDevModalOpen(open) {
+  devModalOpen = Boolean(open);
+  if (devModalBackdrop) toggleOverlayMotion(devModalBackdrop, devModalPanel, devModalOpen);
+  if (devOpenBtn) devOpenBtn.setAttribute('aria-expanded', String(devModalOpen));
+}
 
-document.getElementById('set-veh-audio-toggle')?.addEventListener('click', e => {
-  const btn = e.currentTarget;
-  const next = btn.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ vehicleAudioEnabled: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`载具引擎环境音已${next ? '开启' : '静音'}`, '进入 9km 战场后即时生效', next ? 'ground' : 'warn');
-});
+const lobbyStageRoot = document.getElementById('lobby-stage-root');
+const lobbyModeStrip = document.getElementById('lobby-mode-strip');
+const lobbyBrandSubEl = document.getElementById('lobby-brand-sub');
+const lobbyShutter = document.getElementById('lobby-shutter-overlay');
+const lobbyShutterTitle = document.getElementById('lobby-shutter-title');
+let lobbyIntroPlayed = false;
+let lobbyDeploying = false;
 
-document.getElementById('set-veh-vol-range')?.addEventListener('input', e => {
-  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
-  prefs = saveUiPrefs({ vehicleAudioVolume: v });
-  syncPrefBadges();
+const lobbyModeFlipCtrl = attachFlipIndicator(lobbyModeStrip, {
+  inkSelector: '#lobby-mode-ink-pill',
+  itemSelector: '.lobby-mode-pill',
+  activeSelector: '.is-active',
 });
+function updateLobbyModeInk() {
+  lobbyModeFlipCtrl?.update();
+}
 
-document.getElementById('set-test-sfx')?.addEventListener('click', () => {
-  const ok = playUiSfx('confirm', { resume: true });
-  toastCtrl.push(ok ? '确认音效试听' : '音效当前已静音', `音量 ${Math.round(prefs.volume * 100)}%`, 'select');
-});
-
-document.getElementById('set-reset-prefs')?.addEventListener('click', () => {
-  prefs = saveUiPrefs({ ...DEFAULT_UI_PREFS });
-  sizeCtrl.setSize('lg', { silent: true, isAuto: false });
-  syncPrefBadges();
-  playUiSfx('confirm', { resume: true });
-  toastCtrl.push('系统与手柄设置已恢复默认', '16:9 · 标准大号 (lg) · 自动键标 · 扳机 80% / 震动 70%', 'ground');
-});
-
-/* ====== SCAV-21：手柄与 DualSense 偏好事件绑定及五态诊断联动 ====== */
-document.getElementById('set-input-prompt-select')?.addEventListener('ui-select-change', e => {
-  const val = ['auto', 'kbm', 'ps5', 'xbox'].includes(e.detail.value) ? e.detail.value : 'auto';
-  prefs = saveUiPrefs({ inputPromptMode: val });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`按键提示模式已设为：${e.detail.label || val}`, '大厅、武器库与 9km 战场已即时同步', 'select');
-});
-
-document.getElementById('set-ps-swap-toggle')?.addEventListener('click', e => {
-  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ psConfirmSwap: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(
-    next ? '已开启 PS5 确认/取消互换（○ 确认 / × 取消）' : '已恢复默认键位（× 确认 / ○ 取消）',
-    'R2 右下 2×2 物理固定四键保持不变',
-    'select',
-  );
-});
-
-document.getElementById('set-ds-trigger-range')?.addEventListener('input', e => {
-  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
-  prefs = saveUiPrefs({ dualsenseTriggerIntensity: v });
-  syncPrefBadges();
-});
-
-document.getElementById('set-ds-haptic-range')?.addEventListener('input', e => {
-  const v = Math.min(100, Math.max(0, Number(e.target.value || 0))) / 100;
-  prefs = saveUiPrefs({ dualsenseHapticIntensity: v });
-  syncPrefBadges();
-});
-
-document.getElementById('set-ds-gyro-toggle')?.addEventListener('click', e => {
-  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ dualsenseGyroEnabled: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push(`陀螺仪微调辅助已${next ? '开启' : '关闭'}`, next ? '仅作用于武器库微视差与空袭瞄准微调' : '已关闭所有陀螺仪微偏输入', next ? 'ground' : 'warn');
-});
-
-document.getElementById('set-ds-speaker-toggle')?.addEventListener('click', e => {
-  const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
-  prefs = saveUiPrefs({ dualsenseSpeakerEnabled: next });
-  syncPrefBadges();
-  playUiSfx('toggle', { resume: true });
-  toastCtrl.push('已更新远期扬声器偏好占位', 'Tier 3 音频外放（SCAV-24）当前尚未启用', 'select');
-});
-
-document.getElementById('set-ds-auth')?.addEventListener('click', async () => {
-  try {
-    await dualsenseDriver.requestConnect();
-    const st = dualsenseDriver.getState();
-    renderGamepadDiagnostics();
-    if (st?.connected) {
-      playUiSfx('confirm', { resume: true });
-      toastCtrl.push('DualSense WebHID 授权成功', `传输：${st.transport === 'bluetooth' ? '蓝牙 0x31' : 'USB 0x02'}`, 'ground');
-    } else {
-      toastCtrl.push('未完成 DualSense 授权', st?.lastError || '已取消授权弹窗或未选中设备', 'warn');
-    }
-  } catch (err) {
-    renderGamepadDiagnostics();
-    toastCtrl.push('未完成 DualSense 授权', String(err?.message || err || ''), 'warn');
-  }
-});
-
-document.getElementById('set-ds-reconnect')?.addEventListener('click', async () => {
-  const ok = await dualsenseDriver.tryReconnect();
-  renderGamepadDiagnostics();
-  if (ok) {
-    playUiSfx('confirm', { resume: true });
-    toastCtrl.push('已重连已授权 DualSense 手柄', '', 'ground');
+function triggerLobbyIntro() {
+  if (!lobbyStageRoot) return;
+  if (!lobbyIntroPlayed) {
+    lobbyIntroPlayed = true;
+    lobbyStageRoot.classList.remove('is-stage-ready');
+    void lobbyStageRoot.offsetWidth;
+    requestAnimationFrame(() => {
+      lobbyStageRoot.classList.add('is-stage-ready');
+      updateLobbyModeInk();
+      scrambleText(lobbyBrandSubEl, 'TACTICAL AIRBASE COMMAND', 540);
+    });
   } else {
-    toastCtrl.push('未找到已授权在线手柄', '请先插线/配对并点击「授权 DualSense (WebHID)」', 'warn');
+    lobbyStageRoot.classList.add('is-stage-ready');
+    updateLobbyModeInk();
   }
-});
+}
 
-document.getElementById('set-ds-zero')?.addEventListener('click', async () => {
-  if (!dualsenseDriver.isConnected()) {
-    toastCtrl.push('清零未发送', '当前无 WebHID 连接', 'warn');
+function navigateDeployWithShutter(href, modeKey) {
+  if (lobbyDeploying) return;
+  try {
+    sessionStorage.setItem('scv.boot.handoff', JSON.stringify({
+      mode: String(modeKey || 'clearance'),
+      at: Date.now(),
+    }));
+  } catch {}
+  if (prefersReducedMotion || motionCtrl.isReduced() || motionCtrl.isEsports() || !lobbyShutter) {
+    location.href = href;
     return;
   }
-  await dualsenseDriver.clearAllEffects({ immediate: true });
-  renderGamepadDiagnostics();
-  toastCtrl.push('已发送清零复位指令', 'L2/R2 阻力、震动与灯条已归零', 'ground');
+  lobbyDeploying = true;
+  if (currentView === '/') {
+    lobbyOptics.setCtaFocus(true);
+    lobbyStageRoot?.classList.add('is-deploying');
+  }
+  if (lobbyShutterTitle) {
+    lobbyShutterTitle.textContent = `DEPLOYING // ${String(modeKey || 'airbase').toUpperCase()}`;
+  }
+  setTimeout(() => {
+    lobbyShutter.classList.add('is-closed');
+  }, currentView === '/' ? 80 : 20);
+  setTimeout(() => {
+    location.href = href;
+  }, currentView === '/' ? 320 : 260);
+}
+
+attachPointerSpotlight('#lobby-sweep-menu .lobby-nav-row', document);
+
+const deployMainBtn = document.getElementById('btn-deploy-main');
+deployMainBtn?.addEventListener('pointerenter', () => lobbyOptics.setCtaFocus(true));
+deployMainBtn?.addEventListener('pointerleave', () => lobbyOptics.setCtaFocus(false));
+deployMainBtn?.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  playUiSfx('confirm', { resume: true });
+  const spec = LOBBY_MODES[activeLobbyMode] || LOBBY_MODES.clearance;
+  navigateDeployWithShutter(spec.href, activeLobbyMode);
 });
 
-dualsenseDriver?.onStateChange?.(() => renderGamepadDiagnostics());
-dualsenseDriver?.onInput?.(() => {
-  if (currentView === '/settings') renderGamepadDiagnostics();
+document.querySelectorAll('#lobby-sweep-menu a.lobby-nav-row[href="/editor"]').forEach(linkEl => {
+  linkEl.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    playUiSfx('confirm', { resume: true });
+    navigateDeployWithShutter(linkEl.getAttribute('href') || '/editor', 'editor');
+  });
 });
-window.addEventListener('gamepadconnected', () => renderGamepadDiagnostics());
-window.addEventListener('gamepaddisconnected', () => renderGamepadDiagnostics());
-setInterval(() => {
-  if (currentView === '/settings') renderGamepadDiagnostics();
-}, 600);
 
-escStack.register('sub-view-to-lobby', () => currentView !== '/', () => {
+document.querySelectorAll('.armory-deploy-btn, .app-top-actions a[href="/play"]').forEach(linkEl => {
+  linkEl.addEventListener('click', e => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    playUiSfx('confirm', { resume: true });
+    navigateDeployWithShutter(linkEl.getAttribute('href') || '/play', currentView === '/armory' ? 'armory-squad' : 'airbase');
+  });
+});
+
+window.addEventListener('resize', () => {
+  if (currentView === '/') updateLobbyModeInk();
+});
+
+function setLobbyMode(modeKey, { animate = false } = {}) {
+  const key = Object.prototype.hasOwnProperty.call(LOBBY_MODES, modeKey) ? modeKey : 'clearance';
+  activeLobbyMode = key;
+  const spec = LOBBY_MODES[key];
+  document.querySelectorAll('#lobby-mode-strip .lobby-mode-pill').forEach(btn => {
+    const active = btn.dataset.mode === key;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  updateLobbyModeInk();
+  const ctaLink = document.getElementById('btn-deploy-main');
+  const ctaLbl = document.getElementById('btn-deploy-main-label');
+  const ctaLblClone = document.getElementById('btn-deploy-main-label-clone');
+  if (ctaLink) ctaLink.setAttribute('href', spec.href);
+  if (ctaLbl) ctaLbl.textContent = spec.ctaLabel;
+  if (ctaLblClone) ctaLblClone.textContent = spec.ctaLabel;
+  if (animate) {
+    lobbyOptics.triggerSweep();
+  }
+}
+
+document.getElementById('lobby-mode-strip')?.addEventListener('click', e => {
+  const btn = e.target.closest('[data-mode]');
+  if (!btn) return;
+  playUiSfx('toggle', { resume: true });
+  setLobbyMode(btn.dataset.mode, { animate: true });
+});
+setLobbyMode(activeLobbyMode, { animate: false });
+
+devOpenBtn?.addEventListener('click', () => {
+  playUiSfx('toggle', { resume: true });
+  setDevModalOpen(true);
+});
+devCloseBtn?.addEventListener('click', () => {
+  playUiSfx('back', { resume: true });
+  setDevModalOpen(false);
+});
+devModalBackdrop?.addEventListener('click', e => {
+  if (e.target === devModalBackdrop) {
+    playUiSfx('back', { resume: true });
+    setDevModalOpen(false);
+  }
+});
+
+escStack.register('sub-view-to-lobby', () => currentView === '/armory', () => {
   playUiSfx('back', { resume: true });
   setView('/');
+});
+escStack.register('lobby-dev-modal', () => devModalOpen, () => {
+  playUiSfx('back', { resume: true });
+  setDevModalOpen(false);
 });
 
 window.addEventListener('keydown', e => {
   escStack.handleKeydown(e);
-  if (e.key === 'Enter' && !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey && currentView === '/') {
-    const tag = document.activeElement?.tagName;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement?.tagName;
+  if (currentView === '/armory' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+    const low = e.key.toLowerCase();
+    if (low === 'h') {
+      playUiSfx('toggle', { resume: true });
+      setCatalogCollapsed(!catalogCollapsed);
+      return;
+    }
+    if (low === 'l') {
+      playUiSfx('toggle', { resume: true });
+      const curMode = armoryStage.getState().lightingMode;
+      armoryStage.setLightingMode(curMode === 'armory' ? 'sandbox' : 'armory');
+      return;
+    }
+    const camKeys = { '1': 'hero', '2': 'side', '3': 'top' };
+    if (camKeys[e.key]) {
+      playUiSfx('confirm', { resume: true });
+      armoryStage.setCameraView(camKeys[e.key]);
+      armoryCamFlip?.update();
+      return;
+    }
+    if (e.key === 'Enter' && (!tag || tag === 'BODY' || tag === 'HTML')) {
+      playUiSfx('confirm', { resume: true });
+      navigateDeployWithShutter('/play', 'armory-squad');
+      return;
+    }
+  }
+  if (e.key === 'Enter' && currentView === '/' && !devModalOpen) {
     if (!tag || tag === 'BODY' || tag === 'HTML') {
       playUiSfx('confirm', { resume: true });
-      location.href = '/play';
+      const spec = LOBBY_MODES[activeLobbyMode] || LOBBY_MODES.clearance;
+      navigateDeployWithShutter(spec.href, activeLobbyMode);
     }
   }
 });
 
-const devToggleBtn = document.getElementById('lobby-dev-toggle');
-const devGridEl = document.getElementById('lobby-dev-grid');
-function setDevWorkbenchOpen(open) {
-  const isOpen = Boolean(open);
-  if (devGridEl) devGridEl.hidden = !isOpen;
-  if (devToggleBtn) {
-    devToggleBtn.textContent = isOpen ? '收起 ▴' : '展开 ▾';
-    devToggleBtn.setAttribute('aria-expanded', String(isOpen));
-  }
-  try {
-    localStorage.setItem(DEV_WORKBENCH_STORAGE_KEY, isOpen ? '1' : '0');
-  } catch {}
-}
-if (devToggleBtn && devGridEl) {
-  let savedOpen = true;
-  try {
-    const raw = localStorage.getItem(DEV_WORKBENCH_STORAGE_KEY);
-    if (raw === '0') savedOpen = false;
-  } catch {}
-  setDevWorkbenchOpen(savedOpen);
-  devToggleBtn.addEventListener('click', () => {
-    playUiSfx('toggle', { resume: true });
-    setDevWorkbenchOpen(Boolean(devGridEl.hidden));
-  });
-}
-
 /* ====== 初始化加载底层简报与 129 车清单 ====== */
 async function boot() {
+  ensurePortraitAtlasLoaded();
   syncPrefBadges();
-  dualsenseDriver?.tryReconnect?.().catch(() => {}).finally(() => renderGamepadDiagnostics());
-  renderGamepadDiagnostics();
+  dualsenseDriver?.tryReconnect?.().catch(() => {}).finally(() => settingsPanel?.refreshDiagnostics?.());
+  settingsPanel?.refreshDiagnostics?.();
   const healthBadge = document.getElementById('app-health-badge');
   const shaBadge = document.getElementById('brief-sha-badge');
   try {
@@ -1639,11 +1990,15 @@ async function boot() {
 
   try {
     const b0 = await (await fetch('/v0/基线凭证.json', { cache: 'no-store' })).json();
-    catalogVehicles = Array.isArray(b0.vehicles) ? b0.vehicles : [];
+    catalogVehicles = Array.isArray(b0.vehicles)
+      ? b0.vehicles.map(v => ({ ...v, name: resolveVehicleDisplayName(v) }))
+      : [];
+    rebuildVehicleMetaCache(catalogVehicles);
     const kpi = document.getElementById('kpi-veh-total');
     if (kpi) kpi.textContent = `${catalogVehicles.length} 辆`;
   } catch {
     catalogVehicles = [];
+    vehicleMetaBySlug.clear();
   }
 
   const initUnitParam = new URLSearchParams(location.search).get('unit') || '';
@@ -1651,6 +2006,7 @@ async function boot() {
     selectedSlug = initUnitParam;
   }
   renderRosterViews();
+  renderSubKindBar();
   renderArmoryList();
   const initRec = catalogVehicles.find(v => v.slug === selectedSlug) || catalogVehicles[0];
   if (initRec) renderDossier(initRec);
@@ -1663,6 +2019,11 @@ window.__SCV_APP__ = Object.freeze({
   ready: true,
   getView: () => currentView,
   setView: v => setView(v),
+  getLobbyMode: () => activeLobbyMode,
+  setLobbyMode,
+  getLobbyOpticsState: () => lobbyOptics.getState(),
+  isDevModalOpen: () => devModalOpen,
+  setDevModalOpen,
   getArmoryState: () => ({
     total: catalogVehicles.length,
     filtered: getFilteredVehicles().length,
@@ -1675,12 +2036,15 @@ window.__SCV_APP__ = Object.freeze({
   setArmoryLightingMode: mode => armoryStage.setLightingMode(mode),
   setArmoryCameraView: (view, opts) => armoryStage.setCameraView(view, opts),
   setArmoryDemoEnabled: on => armoryStage.setDemoEnabled(on),
+  setArmoryTiltDeg: deg => armoryStage.setTiltDeg(deg),
   setArmoryCatalogCollapsed: collapsed => setCatalogCollapsed(collapsed),
   resetArmoryCamera: () => armoryStage.resetCamera(),
   getPrefs: () => ({ ...prefs }),
+  getSettingsCategory: () => settingsPanel?.getCategory?.() || 'video',
+  setSettingsCategory: cat => settingsPanel?.switchCategory?.(cat, { silent: true }),
   getUiSizeLabel: () => UI_SIZE_LABELS[sizeCtrl.getSize()] || sizeCtrl.getSize(),
-  getGamepadDiagnostics: () => ({ ...lastDiagSnapshot }),
-  refreshGamepadDiagnostics: () => renderGamepadDiagnostics(),
+  getGamepadDiagnostics: () => settingsPanel?.getDiagnosticsSnapshot?.() || {},
+  refreshGamepadDiagnostics: () => settingsPanel?.refreshDiagnostics?.() || {},
   getDualSenseDriver: () => dualsenseDriver,
   getInputModeState: () => ({ ...inputModeCtrl.getState() }),
   getArmoryCameraSpherical: () => armoryStage.getCameraSpherical(),

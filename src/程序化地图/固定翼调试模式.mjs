@@ -8,6 +8,7 @@
  */
 
 import { ZOMBIE_TARGET_BASE_STATS } from './数值基底与倍率规范.mjs';
+import { safeTerrainHeightAt } from './高度支撑.mjs';
 
 const HORDE_CAPACITY = 100;
 const DEFAULT_RANGE_CENTER = Object.freeze({ x: -10, z: 36 });
@@ -157,7 +158,7 @@ export class FixedWingAirLabController {
       const off = offsets[i];
       const wx = this.rangeCenter.x + off.x;
       const wz = this.rangeCenter.z + off.z;
-      const gy = this.terrainSupport?.heightAt?.(wx, wz) ?? 2.0;
+      const gy = safeTerrainHeightAt(this.terrainSupport, wx, wz, 2.0);
 
       const group = new THREE.Group();
       group.name = `airlab_static_target_${i + 1}`;
@@ -234,7 +235,7 @@ export class FixedWingAirLabController {
       const r = 4.0 + Math.sqrt(i / n) * 24.0;
       const wx = this.rangeCenter.x + Math.cos(ang) * r * 1.45;
       const wz = this.rangeCenter.z + Math.sin(ang) * r * 0.45;
-      const gy = this.terrainSupport?.heightAt?.(wx, wz) ?? 2.0;
+      const gy = safeTerrainHeightAt(this.terrainSupport, wx, wz, 2.0);
       this.hordeData.push({
         index: i,
         x: wx,
@@ -415,7 +416,7 @@ export class FixedWingAirLabController {
     if (aliveStatic) return { x: aliveStatic.x, y: aliveStatic.y, z: aliveStatic.z };
     const aliveHorde = this.hordeData.find(z => z.alive);
     if (aliveHorde) return { x: aliveHorde.x, y: aliveHorde.y, z: aliveHorde.z };
-    const gy = this.terrainSupport?.heightAt?.(this.rangeCenter.x, this.rangeCenter.z) ?? 2.0;
+    const gy = safeTerrainHeightAt(this.terrainSupport, this.rangeCenter.x, this.rangeCenter.z, 2.0);
     return { x: this.rangeCenter.x, y: gy, z: this.rangeCenter.z };
   }
 

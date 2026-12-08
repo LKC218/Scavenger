@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>航弹地面爆炸与尸群物理反馈对比预览 V001</title>
+<style>
+  :root {
+    --bg-panel: var(--card, #14181e);
+    --bg-sub: var(--secondary, #1b212a);
+    --fg-main: var(--foreground, #e5ebf3);
+    --fg-muted: var(--muted-foreground, #8e9bab);
+    --bd-line: var(--border, rgba(148, 163, 184, 0.22));
+    --acc-gold: var(--warning, #e0a43b);
+    --acc-red: var(--destructive, #d9534f);
+    --acc-teal: var(--info, #4da6b8);
+    --acc-ok: var(--success, #5cb87a);
+    --rad: var(--radius, 8px);
+    --font-ui: var(--font-sans, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif);
+    --font-num: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-ui);
+    color: var(--fg-main);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--bd-line);
+    border-radius: var(--rad);
+  }
+  .bar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--bd-line);
+    background: var(--bg-sub);
+    color: var(--fg-main);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    user-select: none;
+  }
+  .btn:hover { border-color: rgba(224, 164, 59, 0.55); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    background: rgba(217, 83, 79, 0.22);
+    border-color: rgba(217, 83, 79, 0.7);
+    color: #ffd7d5;
+  }
+  .btn.primary:hover { background: rgba(217, 83, 79, 0.34); }
+  .btn.active {
+    background: rgba(224, 164, 59, 0.22);
+    border-color: rgba(224, 164, 59, 0.72);
+    color: #ffe2a8;
+  }
+  .phase-pill {
+    font-family: var(--font-num);
+    font-size: 11px;
+    color: var(--fg-muted);
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid var(--bd-line);
+    white-space: nowrap;
+  }
+  .phase-pill b { color: var(--acc-gold); font-weight: 600; }
+
+  .stage-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stage-grid.single {
+    grid-template-columns: 1fr;
+  }
+  @media (max-width: 640px) {
+    .stage-grid { grid-template-columns: 1fr; }
+  }
+
+  .vp-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--bd-line);
+    border-radius: var(--rad);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .vp-card.hidden { display: none; }
+  .vp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--bd-line);
+    background: rgba(0, 0, 0, 0.16);
+  }
+  .vp-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: var(--font-num);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge.old {
+    background: rgba(217, 83, 79, 0.18);
+    color: #f39c99;
+    border: 1px solid rgba(217, 83, 79, 0.45);
+  }
+  .badge.new {
+    background: rgba(92, 184, 122, 0.18);
+    color: #9be3b1;
+    border: 1px solid rgba(92, 184, 122, 0.45);
+  }
+  .vp-stat {
+    font-family: var(--font-num);
+    font-size: 11px;
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    height: 316px;
+    background: #1b1e20;
+    cursor: crosshair;
+    overflow: hidden;
+  }
+  .stage-grid.single .canvas-box {
+    height: 390px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .hint-overlay {
+    position: absolute;
+    left: 8px;
+    bottom: 7px;
+    font-size: 11px;
+    color: rgba(235, 241, 248, 0.85);
+    background: rgba(12, 15, 20, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 3px 7px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+  .vp-foot {
+    padding: 7px 11px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--fg-muted);
+    border-top: 1px solid var(--bd-line);
+  }
+  .vp-foot strong { color: var(--fg-main); font-weight: 600; }
+
+  .sliders {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--bd-line);
+    border-radius: var(--rad);
+  }
+  @media (max-width: 680px) {
+    .sliders { grid-template-columns: repeat(2, 1fr); }
+  }
+  .sl-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sl-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--fg-muted);
+  }
+  .sl-top b {
+    font-family: var(--font-num);
+    color: var(--acc-gold);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #e0a43b;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--fg-muted);
+    background: var(--bg-panel);
+    border: 1px solid var(--bd-line);
+    border-radius: var(--rad);
+  }
+  .lg-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sw {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="bar-group">
+      <button class="btn primary" id="btnDrop">投放重型航弹 (GBU-31)</button>
+      <button class="btn" id="btnSlow">慢动作 0.35x</button>
+      <button class="btn" id="btnPause">暂停</button>
+      <button class="btn" id="btnReset">重置尸潮</button>
+    </div>
+    <div class="bar-group">
+      <button class="btn active" id="btnTerrainRunway">机场跑道</button>
+      <button class="btn" id="btnTerrainGrass">草地林缘</button>
+      <button class="btn active" id="btnViewSplit">左右对比</button>
+      <button class="btn" id="btnViewNew">仅看新版</button>
+      <span class="phase-pill" id="phaseText">待命 · 点击任意画面投弹</span>
+    </div>
+  </div>
+
+  <div class="stage-grid" id="stageGrid">
+    <div class="vp-card" id="cardOld">
+      <div class="vp-head">
+        <div class="vp-title">
+          <span class="badge old">现状痛点</span>
+          <span>瞬删正圆 + 1帧瞬移推开</span>
+        </div>
+        <span class="vp-stat" id="statOld">存活 0 · 倒尸 0</span>
+      </div>
+      <div class="canvas-box" id="boxOld">
+        <canvas id="cvOld"></canvas>
+        <div class="hint-overlay">点击画面：双屏同坐标同步投弹</div>
+      </div>
+      <div class="vp-foot">
+        <strong>症结复现：</strong>32m 完美正圆 100% 瞬间蒸发（仅 5% 飞尸，95% 空气消失露出大片光地）、外圈同帧瞬移 2m、火球尘幕远小于清空区、地面呈均匀小红斑。
+      </div>
+    </div>
+
+    <div class="vp-card" id="cardNew">
+      <div class="vp-head">
+        <div class="vp-title">
+          <span class="badge new">新版提案</span>
+          <span>四区锯齿 · 麦浪 · 倒尸</span>
+        </div>
+        <span class="vp-stat" id="statNew">存活 0 · 倒尸 0</span>
+      </div>
+      <div class="canvas-box" id="boxNew">
+        <canvas id="cvNew"></canvas>
+        <div class="hint-overlay">右键/左键均可连投 · 切 0.35x 细看波前麦浪</div>
+      </div>
+      <div class="vp-foot">
+        <strong>现实航弹结构：</strong>爆心焦坑气化 → 中圈抛飞 + <strong>放射状倒伏尸堆留存</strong> → 外缘多瓣破片锯齿衰减 → 远场<strong>带波前延迟的连续阻尼滑行麦浪</strong> + 1.25R 贴地大尘幕。
+      </div>
+    </div>
+  </div>
+
+  <div class="sliders">
+    <div class="sl-item">
+      <div class="sl-top"><span>新版 · 倒伏尸体留存</span><b id="valCorpse">85%</b></div>
+      <input type="range" id="slCorpse" min="0" max="100" value="85">
+    </div>
+    <div class="sl-item">
+      <div class="sl-top"><span>新版 · 外缘破片锯齿度</span><b id="valJagged">90%</b></div>
+      <input type="range" id="slJagged" min="0" max="100" value="90">
+    </div>
+    <div class="sl-item">
+      <div class="sl-top"><span>新版 · 波前麦浪阻尼时长</span><b id="valPush">480ms</b></div>
+      <input type="range" id="slPush" min="0" max="750" step="30" value="480">
+    </div>
+    <div class="sl-item">
+      <div class="sl-top"><span>新版 · 贴地尘幕尺度</span><b id="valDust">1.25R</b></div>
+      <input type="range" id="slDust" min="55" max="150" step="5" value="125">
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="lg-dot"><i class="sw" style="background:#26292e;border:1px solid #6a7380;"></i>站立/推进活尸</span>
+    <span class="lg-dot"><i class="sw" style="background:#8a332e;"></i>放射状倒伏尸堆（中/外圈留存）</span>
+    <span class="lg-dot"><i class="sw" style="background:#d69d52;"></i>气浪麦浪踉跄/滑行中</span>
+    <span class="lg-dot"><i class="sw" style="background:#b8a894;"></i>1.25R 贴地高速尘幕裙摆</span>
+    <span class="lg-dot"><i class="sw" style="background:#2b1c17;"></i>爆心焦黑弹坑与放射冲刷</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // 固定内部 540p 低像素比率画布，还原项目 540p 冷硬微缩沙盘质感
+  const WORLD_W = 140; // 米
+  const WORLD_H = 104; // 米
+  const SIM_COUNT = 1550;
+  const BLAST_R = 28; // 参考航弹核心杀伤尺度 (m)
+
+  const cvOld = document.getElementById('cvOld');
+  const cvNew = document.getElementById('cvNew');
+  const ctxOld = cvOld.getContext('2d');
+  const ctxNew = cvNew.getContext('2d');
+  const statOld = document.getElementById('statOld');
+  const statNew = document.getElementById('statNew');
+  const phaseText = document.getElementById('phaseText');
+
+  const params = {
+    corpseKeep: 0.85,
+    jaggedness: 0.90,
+    pushDurSec: 0.48,
+    dustScale: 1.25,
+    terrain: 'runway',
+    timeScale: 1.0,
+    paused: false,
+    viewMode: 'split',
+  };
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+  // 预设树木位置（草地林缘模式使用）
+  const TREES = [
+    {x: 20, y: 24, r: 6.2}, {x: 27, y: 20, r: 5.0}, {x: 17, y: 33, r: 5.5},
+    {x: 114, y: 76, r: 6.8}, {x: 123, y: 70, r: 5.4}, {x: 105, y: 82, r: 5.1},
+    {x: 34, y: 82, r: 5.8}, {x: 42, y: 86, r: 4.8}, {x: 118, y: 22, r: 5.3},
+  ];
+
+  // 统一实体数据结构（两种方案各自维护独立世界，但初始分布完全一致）
+  function createWorld(mode) {
+    const rng = mulberry32(0x5CA76401);
+    const zombies = [];
+    // 在中心与大片区域生成密集逼真的不均匀尸潮团块
+    for (let i = 0; i < SIM_COUNT; i++) {
+      let x, y;
+      const roll = rng();
+      if (roll < 0.72) {
+        // 核心高密覆盖区（涵盖跑道与草地交界）
+        x = 10 + rng() * (WORLD_W - 20);
+        y = 10 + rng() * (WORLD_H - 20);
+      } else {
+        // 偏聚团块增强黑潮质感
+        const cx = 36 + (i % 3) * 34;
+        const cy = 32 + (i % 2) * 38;
+        const ang = rng() * Math.PI * 2;
+        const rad = Math.sqrt(rng()) * 32;
+        x = clamp(cx + Math.cos(ang) * rad, 5, WORLD_W - 5);
+        y = clamp(cy + Math.sin(ang) * rad, 5, WORLD_H - 5);
+      }
+      zombies.push({
+        id: i + 1,
+        x, y,
+        vx: 0, vy: 0,
+        yaw: rng() * Math.PI * 2,
+        scale: 0.88 + rng() * 0.24,
+        shade: rng(),
+        alive: true,
+        // 状态: 0=活, 1=放射状倒伏尸体, 2=隐藏蒸发
+        corpseMode: 0,
+        corpseAge: 0,
+        corpseFallProg: 0, // 0->1 顺次拍倒动画
+        corpseDirX: 0, corpseDirY: 0,
+        corpseSlideVx: 0, corpseSlideVy: 0,
+        // 待触发波前事件（新版连续波前物理核心）
+        pendingWave: null, // { atSec, kind:'kill_evap'|'kill_corpse'|'push', dirX, dirY, speed, dur, stunDur, fallSpeed }
+        pushTimer: 0,
+        pushDur: 0,
+        pushVx: 0, pushVy: 0,
+        recoilTimer: 0,
+        recoilDur: 0,
+        recoilDirX: 0, recoilDirY: 0,
+        recoilAmp: 0,
+        stunUntil: 0,
+        aggroX: NaN, aggroY: NaN, aggroUntil: 0,
+        phase: rng() * Math.PI * 2,
+      });
+    }
+    return {
+      mode,
+      simTime: 0,
+      lastBlastTime: -99,
+      zombies,
+      decals: [],     // { kind:'crater'|'blood_dot'|'blood_streak'|'scorch_ray', x, y, r, angle, alpha }
+      fliers: [],     // { x, y, z, vx, vy, vz, rot, vrot, delay, age, life, scale, bounced, trailAcc }
+      effects: [],    // 爆炸主效对象
+      dustPuffs: [],  // 贴地大尘幕粒子
+      smokePuffs: [], // 蘑菇烟柱 & 火球粒子
+      sparks: [],     // 焦土碎块与曳光射线
+      shakeAmp: 0,
+      shakeX: 0,
+      shakeY: 0,
+    };
+  }
+
+  let worldOld = createWorld('old');
+  let worldNew = createWorld('new');
+
+  function hash01(id, salt) {
+    let h = Math.imul(id ^ salt, 2246822519) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function triggerBombOnWorld(w, bx, by, bombSeed) {
+    const now = w.simTime;
+    w.lastBlastTime = now;
+    const isNew = w.mode === 'new';
+    const R = BLAST_R;
+    const rng = mulberry32(bombSeed);
+
+    w.shakeAmp = Math.min(3.5, w.shakeAmp + (isNew ? 2.4 : 1.4));
+
+    // 主冲击波环 & 闪光
+    w.effects.push({
+      x: bx, y: by,
+      born: now,
+      R,
+      isNew,
+      dustScale: params.dustScale,
+      lobePhase: rng() * Math.PI * 2,
+    });
+
+    // 1. 地面焦坑与放射状冲刷底纹
+    w.decals.push({
+      kind: 'crater',
+      x: bx, y: by,
+      r: isNew ? R * 0.44 : R * 0.28,
+      angle: rng() * Math.PI * 2,
+      born: now,
+      isNew,
+    });
+
+    if (isNew) {
+      // 新版：爆心向外多条放射状焦土/泥浆喷射沟槽（打破干净绿草皮假感）
+      const rayCount = 16;
+      for (let k = 0; k < rayCount; k++) {
+        const ang = (k / rayCount) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+        const len = R * (0.62 + rng() * 0.55);
+        w.decals.push({
+          kind: 'scorch_ray',
+          x: bx, y: by,
+          r: len,
+          width: 1.6 + rng() * 2.6,
+          angle: ang,
+          alpha: 0.22 + rng() * 0.22,
+          born: now,
+        });
+      }
+    }
+
+    // 2. 生成贴地尘幕、火球与浓烟蘑菇柱
+    const dustOuter = isNew ? R * params.dustScale : R * 0.58;
+    const dustCount = isNew ? 56 : 16;
+    for (let k = 0; k < dustCount; k++) {
+      const ang = (k / dustCount) * Math.PI * 2 + (rng() - 0.5) * 0.22;
+      const spd = isNew ? (dustOuter * (1.25 + rng() * 0.75)) : (dustOuter * (0.95 + rng() * 0.45));
+      w.dustPuffs.push({
+        x: bx + Math.cos(ang) * (isNew ? 3.5 : 2.0),
+        y: by + Math.sin(ang) * (isNew ? 3.5 : 2.0),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        drag: isNew ? 2.45 : 3.4,
+        r0: isNew ? (3.2 + rng() * 2.4) : (2.6 + rng() * 1.6),
+        rMax: isNew ? (9.5 + rng() * 6.5) : (6.2 + rng() * 3.0),
+        age: 0,
+        life: isNew ? (1.45 + rng() * 1.05) : (0.95 + rng() * 0.45),
+        alpha: isNew ? (0.48 + rng() * 0.22) : (0.58 + rng() * 0.16),
+        tone: rng(),
+        delay: isNew ? (rng() * 0.06) : 0,
+      });
+    }
+
+    // 中心火球与翻涌黑烟柱
+    const smokeCount = isNew ? 34 : 20;
+    for (let k = 0; k < smokeCount; k++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = Math.sqrt(rng()) * (isNew ? R * 0.34 : R * 0.26);
+      const upSpd = (isNew ? 7.5 : 6.2) + rng() * 9.0;
+      w.smokePuffs.push({
+        x: bx + Math.cos(ang) * rad,
+        y: by + Math.sin(ang) * rad,
+        z: 0.5 + rng() * 2.5,
+        vx: Math.cos(ang) * (2.5 + rng() * 6.5),
+        vy: Math.sin(ang) * (2.5 + rng() * 6.5),
+        vz: upSpd,
+        r0: (isNew ? 3.8 : 3.2) + rng() * 2.6,
+        rMax: (isNew ? 11.5 : 8.5) + rng() * 6.0,
+        age: 0,
+        life: (isNew ? 2.4 : 1.7) + rng() * 1.3,
+        fireFrac: 0.26 + rng() * 0.20,
+        seed: rng(),
+      });
+    }
+
+    // 斜向高速焦土/破片喷射柱
+    const sparkCount = isNew ? 36 : 16;
+    for (let k = 0; k < sparkCount; k++) {
+      const ang = rng() * Math.PI * 2;
+      const spd = (isNew ? 22 : 16) + rng() * 28;
+      w.sparks.push({
+        x: bx, y: by, z: 1.0,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: 14 + rng() * 22,
+        age: 0,
+        life: 0.38 + rng() * 0.42,
+        hot: rng() < 0.65,
+      });
+    }
+
+    // 3. 结算尸群物理：左屏「现状痛点」 vs 右屏「新版现实航弹」
+    let launchedCount = 0;
+    const launchCap = isNew ? 48 : 16;
+    const lobePhase = rng() * Math.PI * 2;
+    const waveSpeed = 96; // m/s 现实贴地波前传播速度
+
+    for (let i = 0; i < w.zombies.length; i++) {
+      const z = w.zombies[i];
+      if (!z.alive) continue;
+      const dx = z.x - bx;
+      const dy = z.y - by;
+      const dist = Math.hypot(dx, dy);
+      const ux = dist > 1e-4 ? dx / dist : Math.cos(z.id * 2.3999);
+      const uy = dist > 1e-4 ? dy / dist : Math.sin(z.id * 2.3999);
+
+      if (!isNew) {
+        // ====== 旧版现状痛点复现 ======
+        if (dist <= R) {
+          // 完美正圆 100% 瞬间蒸发
+          z.alive = false;
+          z.corpseMode = 2; // 直接隐藏蒸发
+          if (w.decals.length < 750 && hash01(z.id, bombSeed) < 0.42) {
+            w.decals.push({
+              kind: 'blood_dot',
+              x: z.x, y: z.y,
+              r: 1.15 + hash01(z.id, 17) * 1.35,
+              angle: 0,
+              alpha: 0.62,
+              born: now,
+            });
+          }
+          if (dist >= R * 0.28 && launchedCount < launchCap && hash01(z.id, 31) < 0.25) {
+            launchedCount++;
+            const sp = 14 + (1 - dist / R) * 15;
+            w.fliers.push({
+              x: z.x, y: z.y, z: 0.8,
+              vx: ux * sp, vy: uy * sp, vz: 10 + rng() * 9,
+              rot: rng() * Math.PI * 2, vrot: (rng() - 0.5) * 18,
+              delay: 0.02, age: 0, life: 1.4, scale: z.scale, bounced: false, trailAcc: 0,
+            });
+          }
+        } else if (dist <= R * 1.58) {
+          // 1 帧之内瞬间瞬移推开 2.1m（零时间过程、极度突兀！）
+          const falloff = clamp(1 - (dist - R) / (R * 0.58), 0.18, 1.0);
+          const jump = 2.6 * falloff;
+          z.x = clamp(z.x + ux * jump, 3, WORLD_W - 3);
+          z.y = clamp(z.y + uy * jump, 3, WORLD_H - 3);
+          z.stunUntil = now + 1.1;
+          z.aggroX = bx; z.aggroY = by; z.aggroUntil = now + 5.8;
+        }
+        continue;
+      }
+
+      // ====== 新版现实航弹四区模型 ======
+      const ang = Math.atan2(dy, dx);
+      // 多瓣破片射线不规则扰动（由滑块 jaggedness 控制）
+      const lobe =
+        0.52 * Math.sin(ang * 5 + lobePhase) +
+        0.33 * Math.cos(ang * 9 - lobePhase * 1.7) +
+        0.22 * Math.sin(ang * 13 + lobePhase * 0.6);
+      const jg = params.jaggedness;
+      const effInnerVapor = R * 0.36 * (1 + lobe * 0.14 * jg);
+      const effCoreKill = R * 0.78 * (1 + lobe * 0.22 * jg);
+      const effFragOuter = R * (1.02 + 0.36 * jg) * (1 + lobe * 0.26 * jg);
+      const effWaveOuter = R * 1.82;
+
+      if (dist > effWaveOuter) continue;
+
+      const h0 = hash01(z.id, bombSeed ^ 0x1357);
+      const h1 = hash01(z.id, bombSeed ^ 0x2468);
+      const waveDelay = clamp((dist / waveSpeed) * (0.86 + h0 * 0.28), 0.015, 0.42);
+
+      // 判定该个体归属哪一区
+      let kill = false;
+      let vaporize = false;
+      if (dist <= effInnerVapor) {
+        kill = true;
+        vaporize = true;
+      } else if (dist <= effCoreKill) {
+        kill = true;
+        vaporize = false;
+      } else if (dist <= effFragOuter) {
+        // 破片稀疏过渡带：概率由 82% 平滑衰减到 0%，叠加个体差异，彻底消除正圆刀切！
+        const t = clamp((dist - effCoreKill) / Math.max(1.0, effFragOuter - effCoreKill), 0, 1);
+        const killProb = Math.pow(1 - t, 1.45) * 0.84;
+        kill = h0 < killProb;
+      }
+
+      if (kill) {
+        // 中圈抽样高抛翻滚飞尸
+        const canLaunch = !vaporize && dist <= R * 0.92 && launchedCount < launchCap && h1 < 0.24;
+        if (canLaunch) {
+          launchedCount++;
+          const sp = 14 + (1 - clamp(dist / R, 0, 1)) * 18 + h0 * 6;
+          w.fliers.push({
+            x: z.x, y: z.y, z: 0.7,
+            vx: ux * sp, vy: uy * sp, vz: 10 + (1 - clamp(dist / R, 0, 1)) * 10 + h1 * 5,
+            rot: rng() * Math.PI * 2, vrot: (rng() - 0.5) * 20,
+            delay: waveDelay, age: 0, life: 1.55, scale: z.scale, bounced: false, trailAcc: 0,
+          });
+          z.pendingWave = {
+            atSec: now + waveDelay,
+            kind: 'kill_evap',
+            dirX: ux, dirY: uy,
+            dist,
+          };
+        } else {
+          // 关键：中/外圈大量阵亡者不再空气蒸发，而是保留放射状倒伏尸体（受滑块 corpseKeep 控制）
+          const keepCorpse = !vaporize && (h1 < params.corpseKeep);
+          const slideSpd = keepCorpse ? (6.5 + (1 - clamp(dist / effFragOuter, 0, 1)) * 10.5) : 0;
+          z.pendingWave = {
+            atSec: now + waveDelay,
+            kind: keepCorpse ? 'kill_corpse' : 'kill_evap',
+            dirX: ux, dirY: uy,
+            slideSpd,
+            dist,
+          };
+        }
+      } else {
+        // 幸存外圈（含破片带幸存者 + 远场冲击波麦浪区）：带波前延迟的连续速度冲量 + 阻尼滑行！
+        const falloff = clamp(1 - (dist - effCoreKill * 0.75) / Math.max(4, effWaveOuter - effCoreKill * 0.75), 0.14, 1.0);
+        const totalDisp = (0.75 + 2.15 * falloff) * (0.8 + h1 * 0.4);
+        const dur = Math.max(0.03, params.pushDurSec * (0.75 + 0.35 * falloff));
+        // 若推退时长为 0，展示瞬移对比；否则用初速度 v0 = 2*disp/dur 线性阻尼滑行，丝滑如麦浪！
+        z.pendingWave = {
+          atSec: now + waveDelay,
+          kind: 'push',
+          dirX: ux, dirY: uy,
+          totalDisp,
+          dur,
+          falloff,
+          stunDur: 0.75 + falloff * 0.65,
+          bx, by,
+        };
+      }
+    }
+  }
+
+  function stepWorld(w, dt) {
+    w.simTime += dt;
+    const now = w.simTime;
+    const isNew = w.mode === 'new';
+
+    // 轻微镜头震动
+    if (w.shakeAmp > 0.02) {
+      w.shakeAmp *= Math.exp(-dt * 6.5);
+      w.shakeX = (Math.sin(now * 67) + Math.cos(now * 43)) * 0.5 * w.shakeAmp;
+      w.shakeY = (Math.cos(now * 59) - Math.sin(now * 37)) * 0.5 * w.shakeAmp;
+    } else {
+      w.shakeAmp = 0; w.shakeX = 0; w.shakeY = 0;
+    }
+
+    // 步进尸群
+    for (let i = 0; i < w.zombies.length; i++) {
+      const z = w.zombies[i];
+
+      // 1) 触发到达波前的延迟事件
+      if (z.pendingWave && now >= z.pendingWave.atSec) {
+        const pw = z.pendingWave;
+        z.pendingWave = null;
+        if (z.alive) {
+          if (pw.kind === 'kill_evap') {
+            z.alive = false;
+            z.corpseMode = 2;
+            if (w.decals.length < 950 && hash01(z.id, 77) < 0.35) {
+              w.decals.push({
+                kind: 'blood_streak',
+                x: z.x, y: z.y,
+                r: 2.0 + hash01(z.id, 91) * 2.6,
+                angle: Math.atan2(pw.dirY, pw.dirX),
+                alpha: 0.45,
+                born: now,
+              });
+            }
+          } else if (pw.kind === 'kill_corpse') {
+            z.alive = false;
+            z.corpseMode = 1;
+            z.corpseAge = 0;
+            z.corpseFallProg = 0;
+            // 放射状略带自然偏转地朝外拍倒
+            const jitter = (hash01(z.id, 131) - 0.5) * 0.65;
+            const ang = Math.atan2(pw.dirY, pw.dirX) + jitter;
+            z.corpseDirX = Math.cos(ang);
+            z.corpseDirY = Math.sin(ang);
+            z.corpseSlideVx = pw.dirX * pw.slideSpd;
+            z.corpseSlideVy = pw.dirY * pw.slideSpd;
+            if (w.decals.length < 950 && hash01(z.id, 151) < 0.45) {
+              w.decals.push({
+                kind: 'blood_streak',
+                x: z.x, y: z.y,
+                r: 1.6 + hash01(z.id, 163) * 2.2,
+                angle: Math.atan2(pw.dirY, pw.dirX),
+                alpha: 0.42,
+                born: now,
+              });
+            }
+          } else if (pw.kind === 'push') {
+            if (params.pushDurSec <= 0.01) {
+              z.x = clamp(z.x + pw.dirX * pw.totalDisp, 3, WORLD_W - 3);
+              z.y = clamp(z.y + pw.dirY * pw.totalDisp, 3, WORLD_H - 3);
+            } else {
+              const v0 = (2.0 * pw.totalDisp) / pw.dur;
+              z.pushVx = pw.dirX * v0;
+              z.pushVy = pw.dirY * v0;
+              z.pushDur = pw.dur;
+              z.pushTimer = pw.dur;
+            }
+            z.recoilDirX = pw.dirX;
+            z.recoilDirY = pw.dirY;
+            z.recoilDur = 0.55 + pw.falloff * 0.35;
+            z.recoilTimer = z.recoilDur;
+            z.recoilAmp = 0.5 + pw.falloff * 1.1;
+            z.stunUntil = now + pw.stunDur;
+            z.aggroX = pw.bx;
+            z.aggroY = pw.by;
+            z.aggroUntil = now + 6.5;
+          }
+        }
+      }
+
+      // 2) 放射状倒伏尸体：短距贴地滑行停稳 + 保留
+      if (!z.alive) {
+        if (z.corpseMode === 1) {
+          z.corpseAge += dt;
+          z.corpseFallProg = Math.min(1, z.corpseFallProg + dt * 5.2);
+          const spdSq = z.corpseSlideVx * z.corpseSlideVx + z.corpseSlideVy * z.corpseSlideVy;
+          if (spdSq > 0.04) {
+            z.x = clamp(z.x + z.corpseSlideVx * dt, 3, WORLD_W - 3);
+            z.y = clamp(z.y + z.corpseSlideVy * dt, 3, WORLD_H - 3);
+            const drag = Math.exp(-dt * 8.5);
+            z.corpseSlideVx *= drag;
+            z.corpseSlideVy *= drag;
+          }
+        }
+        continue;
+      }
+
+      // 3) 活尸连续阻尼麦浪滑行
+      if (z.pushTimer > 0) {
+        const frac = clamp(z.pushTimer / Math.max(0.01, z.pushDur), 0, 1);
+        z.x = clamp(z.x + z.pushVx * frac * dt, 3, WORLD_W - 3);
+        z.y = clamp(z.y + z.pushVy * frac * dt, 3, WORLD_H - 3);
+        z.pushTimer = Math.max(0, z.pushTimer - dt);
+      }
+
+      if (z.recoilTimer > 0) {
+        z.recoilTimer = Math.max(0, z.recoilTimer - dt);
+      }
+
+      // 4) 三拍合拢：震荡期结束后，外圈幸存黑潮向弹坑慢慢合拢填补
+      if (now >= z.stunUntil && now < z.aggroUntil && Number.isFinite(z.aggroX)) {
+        const adx = z.aggroX - z.x;
+        const ady = z.aggroY - z.y;
+        const ad = Math.hypot(adx, ady);
+        if (ad > 5.5) {
+          const moveSpd = (2.6 + (z.shade * 1.1)) * (isNew ? 1.0 : 0.85);
+          z.x = clamp(z.x + (adx / ad) * moveSpd * dt, 3, WORLD_W - 3);
+          z.y = clamp(z.y + (ady / ad) * moveSpd * dt, 3, WORLD_H - 3);
+          z.yaw = Math.atan2(ady, adx);
+        }
+      }
+    }
+
+    // 步进抛飞尸骸
+    for (let i = w.fliers.length - 1; i >= 0; i--) {
+      const f = w.fliers[i];
+      if (f.delay > 0) { f.delay -= dt; continue; }
+      f.age += dt;
+      if (f.age >= f.life) { w.fliers.splice(i, 1); continue; }
+      f.vz -= 26.0 * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.z += f.vz * dt;
+      f.rot += f.vrot * dt;
+      if (f.z <= 0) {
+        f.z = 0;
+        if (!f.bounced) {
+          f.bounced = true;
+          f.vz = Math.abs(f.vz) * 0.28;
+          f.vx *= 0.42; f.vy *= 0.42; f.vrot *= 0.4;
+          if (w.decals.length < 950) {
+            w.decals.push({
+              kind: 'blood_streak',
+              x: f.x, y: f.y,
+              r: 2.2,
+              angle: Math.atan2(f.vy, f.vx),
+              alpha: 0.55,
+              born: now,
+            });
+          }
+        } else {
+          f.vx *= Math.exp(-dt * 12);
+          f.vy *= Math.exp(-dt * 12);
+          f.vz = 0; f.vrot = 0;
+        }
+      }
+    }
+
+    // 步进贴地尘幕
+    for (let i = w.dustPuffs.length - 1; i >= 0; i--) {
+      const p = w.dustPuffs[i];
+      if (p.delay > 0) { p.delay -= dt; continue; }
+      p.age += dt;
+      if (p.age >= p.life) { w.dustPuffs.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const d = Math.exp(-p.drag * dt);
+      p.vx *= d; p.vy *= d;
+    }
+
+    // 步进浓烟与火球
+    for (let i = w.smokePuffs.length - 1; i >= 0; i--) {
+      const p = w.smokePuffs[i];
+      p.age += dt;
+      if (p.age >= p.life) { w.smokePuffs.splice(i, 1); continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const d = Math.exp(-2.2 * dt);
+      p.vx *= d; p.vy *= d;
+      p.vz = p.vz * Math.exp(-1.1 * dt) + 1.2 * dt;
+    }
+
+    // 步进焦土喷射射线
+    for (let i = w.sparks.length - 1; i >= 0; i--) {
+      const s = w.sparks[i];
+      s.age += dt;
+      if (s.age >= s.life) { w.sparks.splice(i, 1); continue; }
+      s.vz -= 28 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z = Math.max(0, s.z + s.vz * dt);
+    }
+
+    // 清理过旧主效
+    for (let i = w.effects.length - 1; i >= 0; i--) {
+      if (now - w.effects[i].born > 2.0) w.effects.splice(i, 1);
+    }
+  }
+
+  function renderWorld(w, cv, ctx, statEl) {
+    const rect = cv.getBoundingClientRect();
+    // 刻意采用 540p 等效低渲染比例，忠实呈现项目冷硬微缩像素感
+    const targetW = Math.max(240, Math.round(rect.width * 0.68));
+    const targetH = Math.max(180, Math.round(rect.height * 0.68));
+    if (cv.width !== targetW || cv.height !== targetH) {
+      cv.width = targetW;
+      cv.height = targetH;
+    }
+    const sx = targetW / WORLD_W;
+    const sy = targetH / WORLD_H;
+    const scaleAvg = (sx + sy) * 0.5;
+    const now = w.simTime;
+
+    ctx.save();
+    ctx.translate(w.shakeX * sx * 0.35, w.shakeY * sy * 0.35);
+
+    // 1. 地面背景（跑道水泥 / 草地林缘）
+    if (params.terrain === 'runway') {
+      ctx.fillStyle = '#5c664a';
+      ctx.fillRect(-10, -10, targetW + 20, targetH + 20);
+      // 机场水泥主跑道
+      const rwLeft = 24 * sx, rwW = 92 * sx;
+      ctx.fillStyle = '#8b8a84';
+      ctx.fillRect(rwLeft, -10, rwW, targetH + 20);
+      // 细微板块接缝
+      ctx.strokeStyle = 'rgba(42, 44, 48, 0.22)';
+      ctx.lineWidth = 1;
+      for (let gx = 32; gx < 112; gx += 12) {
+        ctx.beginPath(); ctx.moveTo(gx * sx, 0); ctx.lineTo(gx * sx, targetH); ctx.stroke();
+      }
+      for (let gy = 0; gy < WORLD_H; gy += 13) {
+        ctx.beginPath(); ctx.moveTo(rwLeft, gy * sy); ctx.lineTo(rwLeft + rwW, gy * sy); ctx.stroke();
+      }
+      // 白色边线与中线虚线
+      ctx.fillStyle = 'rgba(232, 234, 236, 0.72)';
+      ctx.fillRect((24 + 2.5) * sx, 0, 1.3 * sx, targetH);
+      ctx.fillRect((116 - 3.8) * sx, 0, 1.3 * sx, targetH);
+      ctx.fillStyle = 'rgba(232, 234, 236, 0.45)';
+      for (let gy = 4; gy < WORLD_H; gy += 14) {
+        ctx.fillRect(69.5 * sx, gy * sy, 1.0 * sx, 7 * sy);
+      }
+    } else {
+      ctx.fillStyle = '#566443';
+      ctx.fillRect(-10, -10, targetW + 20, targetH + 20);
+      // 低对比草地纹理色块
+      ctx.fillStyle = 'rgba(67, 81, 49, 0.45)';
+      ctx.fillRect(0, 0, targetW * 0.48, targetH * 0.55);
+      ctx.fillRect(targetW * 0.55, targetH * 0.42, targetW * 0.45, targetH * 0.58);
+      // 远处跑道边带
+      ctx.fillStyle = 'rgba(182, 182, 174, 0.45)';
+      ctx.fillRect(0, 16 * sy, targetW, 2.2 * sy);
+    }
+
+    // 2. 地表焦痕、放射沟槽与血迹
+    for (let i = 0; i < w.decals.length; i++) {
+      const d = w.decals[i];
+      const px = d.x * sx, py = d.y * sy;
+      if (d.kind === 'scorch_ray') {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(d.angle);
+        const grad = ctx.createLinearGradient(0, 0, d.r * scaleAvg, 0);
+        grad.addColorStop(0, `rgba(26, 22, 19, ${d.alpha * 1.15})`);
+        grad.addColorStop(0.55, `rgba(52, 34, 28, ${d.alpha * 0.75})`);
+        grad.addColorStop(1, 'rgba(52, 34, 28, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, -d.width * 0.45 * scaleAvg);
+        ctx.lineTo(d.r * scaleAvg, -d.width * 0.12 * scaleAvg);
+        ctx.lineTo(d.r * scaleAvg, d.width * 0.12 * scaleAvg);
+        ctx.lineTo(0, d.width * 0.45 * scaleAvg);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (d.kind === 'crater') {
+        const rad = d.r * scaleAvg;
+        const grad = ctx.createRadialGradient(px, py, rad * 0.08, px, py, rad);
+        grad.addColorStop(0, 'rgba(14, 13, 13, 0.94)');
+        grad.addColorStop(0.45, 'rgba(28, 25, 24, 0.78)');
+        grad.addColorStop(0.78, 'rgba(56, 46, 38, 0.34)');
+        grad.addColorStop(1, 'rgba(56, 46, 38, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'blood_dot') {
+        ctx.fillStyle = `rgba(122, 29, 27, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.arc(px, py, d.r * scaleAvg, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (d.kind === 'blood_streak') {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(d.angle);
+        ctx.fillStyle = `rgba(92, 22, 21, ${d.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(d.r * 0.35 * scaleAvg, 0, d.r * 0.65 * scaleAvg, d.r * 0.24 * scaleAvg, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 3. 放射状倒伏尸体层（先于活尸绘制，贴地真实感）
+    let aliveCount = 0;
+    let corpseCount = 0;
+    for (let i = 0; i < w.zombies.length; i++) {
+      const z = w.zombies[i];
+      if (!z.alive && z.corpseMode === 1) {
+        corpseCount++;
+        const px = z.x * sx, py = z.y * sy;
+        const len = (1.55 + z.corpseFallProg * 0.75) * z.scale * scaleAvg;
+        const wid = 0.62 * z.scale * scaleAvg;
+        const ang = Math.atan2(z.corpseDirY, z.corpseDirX);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        // 压地阴影 + 暗褐血污躯干（冷硬微缩沙盘色调）
+        ctx.fillStyle = 'rgba(18, 15, 14, 0.45)';
+        ctx.fillRect(-len * 0.5 + 0.8, -wid * 0.5 + 0.8, len, wid);
+        ctx.fillStyle = z.shade < 0.45 ? '#352725' : '#4a2926';
+        ctx.fillRect(-len * 0.5, -wid * 0.5, len, wid);
+        // 头部深色剪影
+        ctx.fillStyle = '#201b1a';
+        ctx.fillRect(len * 0.32, -wid * 0.36, wid * 0.75, wid * 0.72);
+        ctx.restore();
+      }
+    }
+
+    // 4. 存活丧尸层（带立体高度 + 麦浪后仰/踉跄倾斜可视化）
+    for (let i = 0; i < w.zombies.length; i++) {
+      const z = w.zombies[i];
+      if (!z.alive) continue;
+      aliveCount++;
+      const px = z.x * sx, py = z.y * sy;
+      const isPushed = z.pushTimer > 0 || z.recoilTimer > 0;
+      let leanX = 0, leanY = 0;
+      if (z.recoilTimer > 0) {
+        const t = z.recoilTimer / Math.max(0.01, z.recoilDur);
+        const bend = Math.sin(t * Math.PI) * z.recoilAmp * 1.45 * scaleAvg;
+        leanX = z.recoilDirX * bend;
+        leanY = z.recoilDirY * bend;
+      }
+      const h = 1.72 * z.scale * scaleAvg;
+      const rw = 0.74 * z.scale * scaleAvg;
+      // 贴地投影
+      ctx.fillStyle = 'rgba(12, 14, 16, 0.46)';
+      ctx.fillRect(px - rw * 0.6, py - rw * 0.3, rw * 1.35, rw * 0.75);
+      // 身体立柱（受麦浪推退时带一抹暖灰/尘光微闪便于肉眼识别波纹）
+      ctx.fillStyle = isPushed ? '#584c40' : (z.shade < 0.5 ? '#23262b' : '#2e3136');
+      ctx.beginPath();
+      ctx.moveTo(px - rw * 0.45, py);
+      ctx.lineTo(px + rw * 0.45, py);
+      ctx.lineTo(px + leanX + rw * 0.40, py - h + leanY);
+      ctx.lineTo(px + leanX - rw * 0.40, py - h + leanY);
+      ctx.closePath();
+      ctx.fill();
+      // 头部亮点/剪影
+      ctx.fillStyle = isPushed ? '#d4a35d' : (z.shade < 0.35 ? '#4c525c' : '#3a3f47');
+      ctx.fillRect(px + leanX - rw * 0.32, py - h - rw * 0.42 + leanY, rw * 0.64, rw * 0.55);
+    }
+
+    // 5. 树木（草地林缘模式）
+    if (params.terrain === 'grass') {
+      for (let i = 0; i < TREES.length; i++) {
+        const t = TREES[i];
+        const tx = t.x * sx, ty = t.y * sy, tr = t.r * scaleAvg;
+        ctx.fillStyle = 'rgba(16, 20, 14, 0.35)';
+        ctx.beginPath(); ctx.arc(tx + 2.5, ty + 3.0, tr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4f6e3a';
+        ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#628547';
+        ctx.beginPath(); ctx.arc(tx - tr * 0.22, ty - tr * 0.22, tr * 0.68, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 6. 抛飞翻滚尸骸（带贴地高度投影）
+    for (let i = 0; i < w.fliers.length; i++) {
+      const f = w.fliers[i];
+      if (f.delay > 0) continue;
+      const gx = f.x * sx, gy = f.y * sy;
+      const fy = gy - f.z * scaleAvg * 0.72;
+      const alpha = clamp(1 - Math.max(0, (f.age - f.life * 0.72) / (f.life * 0.28)), 0, 1);
+      // 贴地投影
+      const shR = clamp(1.3 - f.z * 0.04, 0.45, 1.3) * scaleAvg;
+      ctx.fillStyle = `rgba(10, 10, 12, ${0.42 * alpha})`;
+      ctx.beginPath(); ctx.ellipse(gx, gy, shR * 1.1, shR * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      // 空中翻滚人形
+      ctx.save();
+      ctx.translate(gx, fy);
+      ctx.rotate(f.rot);
+      ctx.fillStyle = `rgba(38, 34, 34, ${alpha})`;
+      const bl = 2.4 * f.scale * scaleAvg;
+      const bw = 0.85 * f.scale * scaleAvg;
+      ctx.fillRect(-bl * 0.5, -bw * 0.5, bl, bw);
+      ctx.fillStyle = `rgba(118, 28, 26, ${alpha * 0.85})`;
+      ctx.fillRect(-bl * 0.15, -bw * 0.35, bl * 0.35, bw * 0.7);
+      ctx.restore();
+    }
+
+    // 7. 高速超压冷凝白环（Mach Stem）
+    for (let i = 0; i < w.effects.length; i++) {
+      const ef = w.effects[i];
+      const age = now - ef.born;
+      const px = ef.x * sx, py = ef.y * sy;
+      // 初闪
+      if (age < 0.14) {
+        const fl = 1 - age / 0.14;
+        const fr = ef.R * (0.28 + 0.35 * (1 - fl)) * scaleAvg;
+        const g = ctx.createRadialGradient(px, py, 0, px, py, fr);
+        g.addColorStop(0, `rgba(255, 240, 200, ${0.88 * fl})`);
+        g.addColorStop(0.55, `rgba(245, 160, 66, ${0.52 * fl})`);
+        g.addColorStop(1, 'rgba(245, 160, 66, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(px, py, fr, 0, Math.PI * 2); ctx.fill();
+      }
+      // 冷凝白环
+      const ringDur = ef.isNew ? 0.38 : 0.24;
+      if (age < ringDur) {
+        const t = age / ringDur;
+        const rad = ef.R * (ef.isNew ? (0.18 + 1.55 * Math.pow(t, 0.78)) : (0.15 + 1.15 * t)) * scaleAvg;
+        const a = (1 - t) * (ef.isNew ? 0.72 : 0.45);
+        ctx.strokeStyle = `rgba(236, 240, 244, ${a})`;
+        ctx.lineWidth = (1 - t * 0.55) * (ef.isNew ? 4.2 : 2.4);
+        ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // 8. 贴地大尘幕裙摆（Ground Dust Skirt —— 决定真实遮蔽感的关键层！）
+    for (let i = 0; i < w.dustPuffs.length; i++) {
+      const p = w.dustPuffs[i];
+      if (p.delay > 0) continue;
+      const t = p.age / p.life;
+      const r = (p.r0 + (p.rMax - p.r0) * Math.pow(t, 0.55)) * scaleAvg;
+      const fadeIn = clamp(t / 0.10, 0, 1);
+      const fadeOut = Math.pow(1 - t, 1.35);
+      const a = p.alpha * fadeIn * fadeOut;
+      const px = p.x * sx, py = p.y * sy;
+      const g = ctx.createRadialGradient(px, py, r * 0.1, px, py, r);
+      const col = params.terrain === 'runway'
+        ? (p.tone < 0.5 ? '186, 174, 158' : '152, 142, 130')
+        : (p.tone < 0.5 ? '170, 152, 130' : '132, 118, 100');
+      g.addColorStop(0, `rgba(${col}, ${a})`);
+      g.addColorStop(0.65, `rgba(${col}, ${a * 0.52})`);
+      g.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 9. 中心火球与炭黑浓烟蘑菇柱
+    for (let i = 0; i < w.smokePuffs.length; i++) {
+      const p = w.smokePuffs[i];
+      const t = p.age / p.life;
+      const r = (p.r0 + (p.rMax - p.r0) * Math.pow(t, 0.58)) * scaleAvg;
+      const px = p.x * sx;
+      const py = p.y * sy - p.z * scaleAvg * 0.65;
+      const fire = clamp(1 - t / p.fireFrac, 0, 1);
+      const a = clamp(t / 0.08, 0, 1) * Math.pow(1 - t, 1.15) * 0.86;
+      const g = ctx.createRadialGradient(px, py, r * 0.08, px, py, r);
+      if (fire > 0.05) {
+        const cr = Math.round(48 + 205 * fire);
+        const cg = Math.round(42 + 128 * fire * fire);
+        const cb = Math.round(38 + 38 * fire);
+        g.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${a})`);
+        g.addColorStop(0.55, `rgba(74, 48, 34, ${a * 0.78})`);
+        g.addColorStop(1, 'rgba(32, 30, 30, 0)');
+      } else {
+        g.addColorStop(0, `rgba(38, 36, 35, ${a * 0.85})`);
+        g.addColorStop(0.65, `rgba(56, 53, 50, ${a * 0.45})`);
+        g.addColorStop(1, 'rgba(56, 53, 50, 0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 10. 焦土碎块与炽热破片射线
+    for (let i = 0; i < w.sparks.length; i++) {
+      const s = w.sparks[i];
+      const t = s.age / s.life;
+      const px = s.x * sx, py = s.y * sy - s.z * scaleAvg * 0.65;
+      const tx = (s.x - s.vx * 0.045) * sx;
+      const ty = (s.y - s.vy * 0.045) * sy - Math.max(0, s.z - s.vz * 0.045) * scaleAvg * 0.65;
+      ctx.strokeStyle = s.hot
+        ? `rgba(255, 210, 138, ${(1 - t) * 0.85})`
+        : `rgba(58, 50, 44, ${(1 - t) * 0.75})`;
+      ctx.lineWidth = s.hot ? 1.5 : 1.8;
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
+    }
+
+    ctx.restore();
+    statEl.textContent = `存活 ${aliveCount} · 倒尸 ${corpseCount}`;
+  }
+
+  function dropBoth(bx, by) {
+    const seed = ((Date.now() ^ Math.round(bx * 1000) ^ Math.round(by * 1000)) >>> 0) || 1;
+    triggerBombOnWorld(worldOld, bx, by, seed);
+    triggerBombOnWorld(worldNew, bx, by, seed);
+  }
+
+  function resetAll() {
+    worldOld = createWorld('old');
+    worldNew = createWorld('new');
+  }
+
+  // 画布点击同步投弹
+  function bindCanvasClick(cv) {
+    cv.addEventListener('pointerdown', (e) => {
+      const rect = cv.getBoundingClientRect();
+      const nx = clamp((e.clientX - rect.left) / rect.width, 0.08, 0.92);
+      const ny = clamp((e.clientY - rect.top) / rect.height, 0.08, 0.92);
+      dropBoth(nx * WORLD_W, ny * WORLD_H);
+    });
+  }
+  bindCanvasClick(cvOld);
+  bindCanvasClick(cvNew);
+
+  // 按钮与滑块交互
+  document.getElementById('btnDrop').addEventListener('click', () => {
+    const rx = WORLD_W * (0.38 + Math.random() * 0.24);
+    const ry = WORLD_H * (0.38 + Math.random() * 0.24);
+    dropBoth(rx, ry);
+  });
+
+  const btnSlow = document.getElementById('btnSlow');
+  btnSlow.addEventListener('click', () => {
+    params.timeScale = params.timeScale < 0.9 ? 1.0 : 0.35;
+    btnSlow.classList.toggle('active', params.timeScale < 0.9);
+    btnSlow.textContent = params.timeScale < 0.9 ? '慢动作 0.35x (开)' : '慢动作 0.35x';
+  });
+
+  const btnPause = document.getElementById('btnPause');
+  btnPause.addEventListener('click', () => {
+    params.paused = !params.paused;
+    btnPause.classList.toggle('active', params.paused);
+    btnPause.textContent = params.paused ? '继续播放' : '暂停';
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    resetAll();
+  });
+
+  const btnTerrainRunway = document.getElementById('btnTerrainRunway');
+  const btnTerrainGrass = document.getElementById('btnTerrainGrass');
+  btnTerrainRunway.addEventListener('click', () => {
+    params.terrain = 'runway';
+    btnTerrainRunway.classList.add('active');
+    btnTerrainGrass.classList.remove('active');
+  });
+  btnTerrainGrass.addEventListener('click', () => {
+    params.terrain = 'grass';
+    btnTerrainGrass.classList.add('active');
+    btnTerrainRunway.classList.remove('active');
+  });
+
+  const stageGrid = document.getElementById('stageGrid');
+  const cardOld = document.getElementById('cardOld');
+  const btnViewSplit = document.getElementById('btnViewSplit');
+  const btnViewNew = document.getElementById('btnViewNew');
+  btnViewSplit.addEventListener('click', () => {
+    params.viewMode = 'split';
+    stageGrid.classList.remove('single');
+    cardOld.classList.remove('hidden');
+    btnViewSplit.classList.add('active');
+    btnViewNew.classList.remove('active');
+  });
+  btnViewNew.addEventListener('click', () => {
+    params.viewMode = 'new';
+    stageGrid.classList.add('single');
+    cardOld.classList.add('hidden');
+    btnViewNew.classList.add('active');
+    btnViewSplit.classList.remove('active');
+  });
+
+  const slCorpse = document.getElementById('slCorpse');
+  const valCorpse = document.getElementById('valCorpse');
+  slCorpse.addEventListener('input', () => {
+    params.corpseKeep = Number(slCorpse.value) / 100;
+    valCorpse.textContent = `${slCorpse.value}%`;
+  });
+
+  const slJagged = document.getElementById('slJagged');
+  const valJagged = document.getElementById('valJagged');
+  slJagged.addEventListener('input', () => {
+    params.jaggedness = Number(slJagged.value) / 100;
+    valJagged.textContent = `${slJagged.value}%`;
+  });
+
+  const slPush = document.getElementById('slPush');
+  const valPush = document.getElementById('valPush');
+  slPush.addEventListener('input', () => {
+    params.pushDurSec = Number(slPush.value) / 1000;
+    valPush.textContent = `${slPush.value}ms`;
+  });
+
+  const slDust = document.getElementById('slDust');
+  const valDust = document.getElementById('valDust');
+  slDust.addEventListener('input', () => {
+    params.dustScale = Number(slDust.value) / 100;
+    valDust.textContent = `${(Number(slDust.value) / 100).toFixed(2)}R`;
+  });
+
+  function updatePhaseBadge() {
+    const dtBlast = worldNew.simTime - worldNew.lastBlastTime;
+    if (worldNew.lastBlastTime < 0) {
+      phaseText.innerHTML = '待命 · 点击任意画面投弹';
+    } else if (dtBlast < 0.45) {
+      phaseText.innerHTML = `<b>t=+${dtBlast.toFixed(2)}s</b> · 冲击波麦浪 + 尘幕横扫`;
+    } else if (dtBlast < 1.55) {
+      phaseText.innerHTML = `<b>t=+${dtBlast.toFixed(2)}s</b> · 尘幕沉降 · 露出焦坑与放射倒尸`;
+    } else if (dtBlast < 6.5) {
+      phaseText.innerHTML = `<b>t=+${dtBlast.toFixed(2)}s</b> · 三拍合拢 · 外圈黑潮涌回`;
+    } else {
+      phaseText.innerHTML = `<b>t=+${dtBlast.toFixed(1)}s</b> · 战后静稳 · 可再次点击投弹`;
+    }
+  }
+
+  let lastTs = performance.now();
+  let autoDemoDone = false;
+
+  function frame(ts) {
+    const rawDt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (!params.paused) {
+      const dt = rawDt * params.timeScale;
+      stepWorld(worldOld, dt);
+      stepWorld(worldNew, dt);
+      if (!autoDemoDone && worldNew.simTime >= 0.25) {
+        autoDemoDone = true;
+        dropBoth(WORLD_W * 0.50, WORLD_H * 0.50);
+      }
+    }
+    if (params.viewMode === 'split') {
+      renderWorld(worldOld, cvOld, ctxOld, statOld);
+    }
+    renderWorld(worldNew, cvNew, ctxNew, statNew);
+    updatePhaseBadge();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

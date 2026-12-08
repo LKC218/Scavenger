@@ -215,7 +215,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "chrome") -> d
                 and init_audit["audit"]["pointLightCount"] == 0
                 and init_audit["audit"]["vfxRootLightCount"] == 0
                 and init_audit["post"]["depthSplitEnabled"] is True
-                and init_audit["baseline"]["activeResolution"] == [1208, 680]
+                and init_audit["baseline"]["activeResolution"] == [960, 540]
             )
             record("V3.0初始化、图集就绪、太阳方向同步与零PointLight检查", ok_init, init_audit)
 
@@ -770,10 +770,12 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "chrome") -> d
             )
             ok_21x9_direct = (
                 ok_decoupled
-                and direct_state["baseline"]["activeResolution"] == [1588, 680]
+                and direct_state["baseline"]["activeResolution"] == [1280, 540]
                 and direct_state["post"]["bloomEnabled"] is False
-                and direct_state["post"]["composerActive"] is False
-                and direct_state["post"]["vfxLinearOutput"] is False
+                and direct_state["post"]["heatShimmerEnabled"] is False
+                and direct_state["post"]["dofActive"] is False
+                and direct_state["post"]["composerActive"] == bool(direct_state["post"].get("dioramaGradeActive", False))
+                and direct_state["post"]["vfxLinearOutput"] == direct_state["post"]["composerActive"]
                 and direct_state["vfx"]["poolDrawCalls"] <= 6
                 and direct_state["vfx"]["lastFrameUsedDepth"] is True
                 and high_alt_stats["lodTier"] == "mid"
@@ -851,12 +853,91 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "chrome") -> d
             snap(page, "14-play-normal-pip.png")
             ok_play = (
                 play_state["airLabUndefined"] is True
-                and play_state["post21x9"]["internalWidth"] == 1588
+                and play_state["post21x9"]["internalWidth"] == 1280
                 and play_state["post21x9"]["depthSplitEnabled"] is True
                 and play_state["post"]["depthSplitEnabled"] is True
                 and play_state["vfx"]["poolDrawCalls"] <= 6
             )
             record("常规/play实战隔离、Live PiP与21:9实渲Resize回归", ok_play, play_state)
+
+            # --- 场景 4：SCAV-69 立体视差弹坑专项回归（Pass1层级、L2解耦、2m高程、权威迷雾与1.5s软淘汰） ---
+            scav69_state = page.evaluate(
+                """async () => {
+                    const map = window.__SCV_MAP__;
+                    await map.waitForFullPrecision?.();
+                    map.setManualLoop(true);
+                    map.clearVfxCraters?.();
+                    await map.setCameraView?.(0, 85, 115);
+                    map.addStereoCrater?.({ x: -16, z: 85 }, 12.0, { tier: 'heavy' });
+                    map.addStereoCrater?.({ x: 6, z: 85 }, 11.0, { tier: 'heavy' });
+                    map.addStereoCrater?.({ x: 24, z: 85 }, 7.5, { tier: 'medium' });
+                    map.addStereoCrater?.({ x: 0, z: 72 }, 2.4, { tier: 'light' });
+                    map.stepSimAndRender(0.0167, 2.0, true);
+                    map.stepSimAndRender(0.0167, 2.0167, true);
+                    map.finishGpu?.();
+                    const afterSpawn = {
+                        crater: map.getStereoCraterStats?.(),
+                        vfx: map.getVfxStats?.(),
+                    };
+
+                    // 触发 2 个弹坑进入 1.5s 软淘汰：0.6s 时仍存在（无 1 帧闪没），2.0s 后平滑退场
+                    const triggered = map.triggerStereoCraterEvictDemo?.(2) || 0;
+                    let simT = 2.05;
+                    for (let i = 0; i < 36; i += 1) {
+                        simT += 0.0167;
+                        map.stepSimAndRender(0.0167, simT, i === 35);
+                    }
+                    const midEvict = map.getStereoCraterStats?.();
+                    for (let i = 0; i < 84; i += 1) {
+                        simT += 0.0167;
+                        map.stepSimAndRender(0.0167, simT, i === 83);
+                    }
+                    const afterEvict = map.getStereoCraterStats?.();
+                    return { afterSpawn, triggered, midEvict, afterEvict };
+                }"""
+            )
+            # 补投三型武器（30mm 机炮排扫 + 火箭弹中坑 + 2000lb 航弹重坑，跨真实沥青公路/路肩/草地）留存实机效果图
+            page.evaluate(
+                """() => {
+                    const map = window.__SCV_MAP__;
+                    map.clearVfxCraters?.();
+                    map.addStereoCrater?.({ x: -18, z: 85 }, 11.5, { tier: 'heavy' });
+                    map.addStereoCrater?.({ x: -19, z: 70 }, 6.5, { tier: 'medium' });
+                    map.addStereoCrater?.({ x: -12, z: 98 }, 6.8, { tier: 'medium' });
+                    for (let i = 0; i < 6; i += 1) {
+                        map.addStereoCrater?.({ x: -24 + i * 2.1, z: 78 + (i % 2) * 1.4 }, 0.95 + (i % 3) * 0.2, { tier: 'light' });
+                    }
+                    map.addStereoCrater?.({ x: 8, z: 85 }, 11.0, { tier: 'heavy' });
+                    map.addStereoCrater?.({ x: 14, z: 73 }, 6.8, { tier: 'medium' });
+                    map.stepSimAndRender(0.0167, 5.0, true);
+                    map.stepSimAndRender(0.0167, 5.0167, true);
+                    map.finishGpu?.();
+                }"""
+            )
+            snap(page, "15-scav69-stereo-craters.png")
+            c_spawn = scav69_state["afterSpawn"]["crater"] or {}
+            v_spawn = scav69_state["afterSpawn"]["vfx"] or {}
+            c_mid = scav69_state["midEvict"] or {}
+            c_after = scav69_state["afterEvict"] or {}
+            ok_scav69 = (
+                c_spawn.get("version") == "2.2-v2-faithful"
+                and c_spawn.get("inPass1SceneRoot") is True
+                and c_spawn.get("renderOrder") == 0
+                and c_spawn.get("atlasReady") is True
+                and c_spawn.get("hasHeightMap") is True
+                and c_spawn.get("activeCraters", 0) >= 3
+                and c_spawn.get("activeRubbleCount", 0) > 0
+                and (c_spawn.get("materialCounts", {}).get("concrete", 0) + c_spawn.get("materialCounts", {}).get("mixed", 0)) >= 1
+                and c_spawn.get("materialCounts", {}).get("mud", 0) >= 1
+                and c_spawn.get("craterDrawCalls") == 1
+                and c_spawn.get("rubbleDrawCalls") == 1
+                and v_spawn.get("settledGoreUsed", 0) == 0
+                and scav69_state["triggered"] >= 2
+                and c_mid.get("activeCraters", 0) == c_spawn.get("activeCraters", 0)
+                and c_after.get("activeCraters", 0) <= c_spawn.get("activeCraters", 0) - 2
+                and c_after.get("softEvictedCount", 0) >= 2
+            )
+            record("SCAV-69立体视差弹坑(Pass1层级、L2解耦、2m高程、1.5s软淘汰无闪没)", ok_scav69, scav69_state)
 
             # 零控制台/页面错误门禁
             record("全程浏览器控制台与页面零报错", len(report["errors"]) == 0, report["errors"])
@@ -879,7 +960,7 @@ def main() -> int:
 
     proc = ensure_main_server(args.base_url)
     try:
-        report = run_verification(args.base_url, Path(args.out_dir), channel=args.channel)
+        report = run_verification(args.base_url, Path(args.out_dir).resolve(), channel=args.channel)
         print(
             json.dumps(
                 {

@@ -101,7 +101,9 @@ export const FOG_RECON_PROFILES = Object.freeze({
     highRadiusFactor: 0.28,
     lowRadiusFactor: 0.18,
     corridorHalfWidthFactor: 0.0,
+    corridorConeWidthFactor: 0.0,
     corridorForwardFactor: 0.0,
+    corridorTrailFadeSec: 0.0,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
@@ -110,10 +112,12 @@ export const FOG_RECON_PROFILES = Object.freeze({
   }),
   cas_gunship: Object.freeze({
     shape: 'corridor',
-    highRadiusFactor: 0.09,
-    lowRadiusFactor: 0.08,
-    corridorHalfWidthFactor: 0.08,
+    highRadiusFactor: 0.08,
+    lowRadiusFactor: 0.07,
+    corridorHalfWidthFactor: 0.052,
+    corridorConeWidthFactor: 0.074,
     corridorForwardFactor: 0.22,
+    corridorTrailFadeSec: 1.35,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
@@ -124,8 +128,10 @@ export const FOG_RECON_PROFILES = Object.freeze({
     shape: 'orbit_pod',
     highRadiusFactor: 0.20,
     lowRadiusFactor: 0.16,
-    corridorHalfWidthFactor: 0.08,
+    corridorHalfWidthFactor: 0.055,
+    corridorConeWidthFactor: 0.075,
     corridorForwardFactor: 0.18,
+    corridorTrailFadeSec: 1.35,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
@@ -134,10 +140,12 @@ export const FOG_RECON_PROFILES = Object.freeze({
   }),
   supersonic_multirole: Object.freeze({
     shape: 'corridor',
-    highRadiusFactor: 0.07,
-    lowRadiusFactor: 0.06,
-    corridorHalfWidthFactor: 0.06,
-    corridorForwardFactor: 0.18,
+    highRadiusFactor: 0.06,
+    lowRadiusFactor: 0.055,
+    corridorHalfWidthFactor: 0.042,
+    corridorConeWidthFactor: 0.062,
+    corridorForwardFactor: 0.20,
+    corridorTrailFadeSec: 1.15,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
@@ -146,10 +154,12 @@ export const FOG_RECON_PROFILES = Object.freeze({
   }),
   strategic_stealth_bomber: Object.freeze({
     shape: 'corridor',
-    highRadiusFactor: 0.07,
-    lowRadiusFactor: 0.06,
-    corridorHalfWidthFactor: 0.06,
+    highRadiusFactor: 0.06,
+    lowRadiusFactor: 0.055,
+    corridorHalfWidthFactor: 0.044,
+    corridorConeWidthFactor: 0.060,
     corridorForwardFactor: 0.18,
+    corridorTrailFadeSec: 1.15,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
@@ -158,11 +168,27 @@ export const FOG_RECON_PROFILES = Object.freeze({
   }),
   heavy_support_ew: Object.freeze({
     shape: 'ew_pulse',
-    highRadiusFactor: 0.06,
-    lowRadiusFactor: 0.06,
-    corridorHalfWidthFactor: 0.05,
+    highRadiusFactor: 0.055,
+    lowRadiusFactor: 0.055,
+    corridorHalfWidthFactor: 0.040,
+    corridorConeWidthFactor: 0.054,
     corridorForwardFactor: 0.12,
-    ewPulseRadiusFactor: 0.65,
+    corridorTrailFadeSec: 1.0,
+    ewPulseRadiusFactor: 0.72,
+    writesExploredG: true,
+    highPenetrationTier: 128,
+    lowPenetrationTier: 128,
+    ignoresGroundOcclusion: true,
+  }),
+  transport_airdrop: Object.freeze({
+    shape: 'corridor',
+    highRadiusFactor: 0.085,
+    lowRadiusFactor: 0.085,
+    corridorHalfWidthFactor: 0.08,
+    corridorConeWidthFactor: 0.10,
+    corridorForwardFactor: 0.16,
+    corridorTrailFadeSec: 1.5,
+    ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 128,
     lowPenetrationTier: 128,
@@ -173,7 +199,9 @@ export const FOG_RECON_PROFILES = Object.freeze({
     highRadiusFactor: 0.32,
     lowRadiusFactor: 0.28,
     corridorHalfWidthFactor: 0.0,
+    corridorConeWidthFactor: 0.0,
     corridorForwardFactor: 0.0,
+    corridorTrailFadeSec: 0.0,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 255,
@@ -185,7 +213,9 @@ export const FOG_RECON_PROFILES = Object.freeze({
     highRadiusFactor: 0.28,
     lowRadiusFactor: 0.28,
     corridorHalfWidthFactor: 0.0,
+    corridorConeWidthFactor: 0.0,
     corridorForwardFactor: 0.0,
+    corridorTrailFadeSec: 0.0,
     ewPulseRadiusFactor: 0.0,
     writesExploredG: true,
     highPenetrationTier: 255,
@@ -400,6 +430,8 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
   let profileKey = 'ground';
   if (role === 'uav' || archetype === 'fixed_wing_uav') {
     profileKey = 'fixed_wing_uav';
+  } else if (archetype === 'transport_airdrop') {
+    profileKey = 'transport_airdrop';
   } else if (role === 'helicopter' || role === 'heli') {
     profileKey = 'helicopter';
   } else if (role === 'fixed_wing' || archetype) {
@@ -416,22 +448,28 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
   const defaultBaseOptics =
     profileKey === 'fixed_wing_uav'
       ? 4000
-      : profileKey === 'helicopter'
-        ? 1800
-        : profileKey === 'ground'
-          ? 1400
-          : 2400;
+      : profileKey === 'transport_airdrop'
+        ? 2000
+        : profileKey === 'helicopter'
+          ? 1800
+          : profileKey === 'ground'
+            ? 1400
+            : 2400;
   const rawOptics = Number(sourceRef?.opticsM);
   const effectiveOpticsM = Math.max(200, (Number.isFinite(rawOptics) && rawOptics > 0 ? rawOptics : defaultBaseOptics) * opticsScale);
 
   const highRadiusM = Math.max(80, Math.round(effectiveOpticsM * prof.highRadiusFactor));
   const lowRadiusM = Math.max(70, Math.round(effectiveOpticsM * prof.lowRadiusFactor));
   const corridorHalfWidthM = prof.corridorHalfWidthFactor > 0
-    ? Math.max(60, Math.round(effectiveOpticsM * prof.corridorHalfWidthFactor))
+    ? Math.max(55, Math.round(effectiveOpticsM * prof.corridorHalfWidthFactor))
     : 0;
+  const corridorConeWidthM = prof.corridorConeWidthFactor > 0
+    ? Math.max(corridorHalfWidthM, Math.round(effectiveOpticsM * prof.corridorConeWidthFactor))
+    : corridorHalfWidthM;
   const corridorForwardM = prof.corridorForwardFactor > 0
     ? Math.max(120, Math.round(effectiveOpticsM * prof.corridorForwardFactor))
     : 0;
+  const corridorTrailFadeSec = Math.max(0, Number(prof.corridorTrailFadeSec) || 0);
   const ewPulseRadiusM = prof.ewPulseRadiusFactor > 0
     ? Math.max(300, Math.round(effectiveOpticsM * prof.ewPulseRadiusFactor))
     : 0;
@@ -443,7 +481,9 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
     highRadiusM,
     lowRadiusM,
     corridorHalfWidthM,
+    corridorConeWidthM,
     corridorForwardM,
+    corridorTrailFadeSec,
     ewPulseRadiusM,
     writesExploredG: prof.writesExploredG,
     highPenetrationTier: prof.highPenetrationTier,
@@ -844,27 +884,106 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
   }),
 });
 
+export const VEHICLE_DISPLAY_NAME_OVERRIDES = Object.freeze({
+  'US_LAV_AT-M_body': 'LAV-C2',
+  US_m1288_base: 'M1288 GMV 1.1',
+  US_M1_ABV: 'M1150 ABV',
+  US_M1117_M1200: 'M1117 Guardian',
+  US_AAVP_Arty: 'AAVP-7A1 MICLIC',
+  US_LMTV_Brutus: 'Brutus 155mm',
+  US_M6_Linebacker: 'M6 Linebacker',
+  US_M548A3: 'M548A3',
+  US_AC130J: 'AC-130J Ghostrider',
+  US_AC130U: 'AC-130U Spooky II',
+});
+
+/**
+ * 统一规范化全库 129 车展示名称（在不改动冻结 V0/V3 归档指纹的前提下消除历史脏名与尾空格）。
+ */
+export function resolveVehicleDisplayName(recOrSlug = {}, fallbackName = '') {
+  const rec = typeof recOrSlug === 'string' ? { slug: recOrSlug } : (recOrSlug || {});
+  const slug = String(rec?.slug || rec?.short_id || rec?.id || '').replace(/^model:/i, '').trim();
+  if (slug && Object.hasOwn(VEHICLE_DISPLAY_NAME_OVERRIDES, slug)) {
+    return VEHICLE_DISPLAY_NAME_OVERRIDES[slug];
+  }
+  const raw = String(fallbackName || rec?.name || slug || 'UNKNOWN').trim();
+  return raw || slug || 'UNKNOWN';
+}
+
+const AIR_SLUG_RE = /(?:ah64|ah-?1|ah6|oh58|rah66|uh60|uh-?1|ch47|ch53|mh47|mh60|mh6|v-?22|a10|ac130|av8|f15|f16|f18|fa18|f22|f35|f117|b1b|b2|b52|mq|rq|c130|c17|kc130|mc130|ea6|ea18|p8|e3)/;
+
 /**
  * 无 DOM / Three.js 依赖的 12 类兵种识别器（与主入口、实战 HUD、武器库完全同源）。
  */
-export function resolveVehicleKindFromRecord(rec = {}) {
+export function resolveVehicleKindFromRecord(recOrSlug = {}) {
+  const rec = typeof recOrSlug === 'string' ? { slug: recOrSlug } : (recOrSlug || {});
   const existing = String(rec?.iconKind || '').trim();
   if (existing && VEHICLE_ARCHETYPE_PROFILES[existing]) return existing;
-  const slug = String(rec?.slug || rec?.id || '').toLowerCase();
-  const isAir = rec?.category === 'air' || rec?.role === 'fixed_wing' || rec?.role === 'helicopter' || rec?.role === 'rotorcraft' || rec?.role === 'uav';
+  const slug = String(rec?.slug || rec?.id || '').replace(/^model:/i, '').trim().toLowerCase();
+  const isExplicitGround = rec?.category === 'ground' || rec?.role === 'ground';
+  const isAir = !isExplicitGround && (
+    rec?.category === 'air'
+    || rec?.role === 'fixed_wing'
+    || rec?.role === 'helicopter'
+    || rec?.role === 'rotorcraft'
+    || rec?.role === 'uav'
+    || AIR_SLUG_RE.test(slug)
+  );
   if (isAir) {
     if (rec?.role === 'uav' || slug.includes('mq') || slug.includes('rq')) return 'uav';
     if (slug.includes('ah') || slug.includes('oh58') || slug.includes('rah66')) return 'attack_heli';
-    if (rec?.role === 'helicopter' || rec?.role === 'rotorcraft' || slug.includes('uh') || slug.includes('ch') || slug.includes('mh') || slug.includes('v-22') || slug.includes('cv-22') || slug.includes('mv-22')) return 'trans_heli';
-    if (slug.includes('f15') || slug.includes('f16') || slug.includes('f22') || slug.includes('f35') || slug.includes('fa18') || slug.includes('b1b') || slug.includes('b2') || slug.includes('b52')) return 'fighter';
+    if (rec?.role === 'helicopter' || rec?.role === 'rotorcraft' || slug.includes('uh') || slug.includes('ch') || slug.includes('mh') || slug.includes('v22') || slug.includes('v-22')) return 'trans_heli';
+    if (slug.includes('f15') || slug.includes('f16') || slug.includes('f18') || slug.includes('fa18') || slug.includes('f22') || slug.includes('f35') || slug.includes('b1b') || slug.includes('b2') || slug.includes('b52')) return 'fighter';
     return 'cas';
   }
-  if (slug.includes('m1a') || slug.includes('m1_abv') || slug.includes('m8') || slug.includes('m60') || slug.includes('booker')) return 'mbt';
-  if (slug.includes('mlrs') || slug.includes('himars') || slug.includes('m109') || slug.includes('paladin') || slug.includes('arty')) return 'arty';
-  if (slug.includes('adats') || slug.includes('avenger') || slug.includes('shorad') || slug.includes('patriot') || slug.includes('cram') || slug.includes('slamraam')) return 'aa';
-  if (slug.includes('lav_at') || slug.includes('tow') || slug.includes('m901')) return 'atgm';
-  if (slug.includes('lmtv') || slug.includes('hemtt') || slug.includes('supply') || slug.includes('m548') || slug.includes('mtvr')) return 'supply';
-  if (slug.includes('hmmwv') || slug.includes('m1151') || slug.includes('flyer') || slug.includes('isv') || slug.includes('matv')) return 'recon';
+  if (slug === 'us_lav_at-m_body') return 'supply';
+  if (slug.includes('m1_abv')) return 'mbt';
+  if (
+    slug.includes('brutus') || slug.includes('hawkeye') || slug.includes('stryker_sph')
+    || slug.includes('m270') || slug.includes('mlrs') || slug.includes('himars')
+    || slug.includes('m109') || slug.includes('paladin') || slug.includes('arty')
+    || slug.includes('ampv_mcv') || slug.includes('m1064') || slug === 'us_lav_m'
+    || slug.includes('stryker_mc')
+  ) {
+    return 'arty';
+  }
+  if (
+    slug.includes('patriot') || slug.includes('lmtv_mml') || slug.includes('slamraam')
+    || slug.includes('cram') || slug.includes('shorad') || slug.includes('linebacker')
+    || slug.includes('lav_ad') || slug.includes('avenger') || slug.includes('pivads')
+    || slug.includes('m163') || slug.includes('adats')
+  ) {
+    return 'aa';
+  }
+  if (slug.includes('stryker_atgm') || slug.includes('lav_at') || slug.includes('tow') || slug.includes('m901')) {
+    return 'atgm';
+  }
+  if (
+    slug.includes('m1a') || slug.includes('abrams') || slug.includes('m60')
+    || slug === 'us_m10' || slug.includes('booker')
+    || slug.includes('m8thunderbolt') || slug === 'us_m8'
+    || slug.includes('m551') || slug.includes('stryker_mgs')
+  ) {
+    return 'mbt';
+  }
+  if (
+    slug.includes('m3a') || slug.includes('bfist') || slug.includes('fist')
+    || slug.includes('stryker_rv') || slug.includes('lras3')
+    || slug.includes('hmmwv') || slug.includes('m1151') || slug.includes('matv')
+    || slug.includes('isv') || slug.includes('m1301') || slug.includes('ifav')
+    || slug.includes('m1288') || slug.includes('flyer') || slug.includes('rsov')
+    || slug.includes('warpig') || slug.includes('battleship') || slug.includes('m985')
+  ) {
+    return 'recon';
+  }
+  if (
+    slug.includes('hemtt') || slug.includes('pls') || slug.includes('lvsr')
+    || slug.includes('mtvr') || slug === 'us_mtv' || slug.includes('lmtv')
+    || slug.includes('m548') || slug === 'us_lav_l'
+    || slug.includes('supply') || slug.includes('f350')
+  ) {
+    return 'supply';
+  }
   return 'ifv';
 }
 
@@ -937,8 +1056,14 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
   const resolvedChannel = isPlane ? 'plane' : (isHeli ? 'heli' : 'ground');
   const channelLabel = isPlane ? '固定翼' : (isHeli ? '旋翼' : '地面');
 
-  const shortName = String(recOrUnit?.shortName || ov?.shortName || recOrUnit?.name || slug).trim();
-  const fullModelName = String(recOrUnit?.fullModelName || recOrUnit?.name || shortName).trim();
+  const shortName = resolveVehicleDisplayName(
+    { slug },
+    String(recOrUnit?.shortName || ov?.shortName || recOrUnit?.name || slug).trim(),
+  );
+  const fullModelName = resolveVehicleDisplayName(
+    { slug },
+    String(recOrUnit?.fullModelName || recOrUnit?.name || shortName).trim(),
+  );
   const subTitle = merged.subTitle || merged.roleLabel;
   const costScale = Number.isFinite(scales.costScale) ? scales.costScale : 1.0;
   const hpScale = Number.isFinite(scales.hpScale) ? scales.hpScale : 1.0;
@@ -1089,12 +1214,19 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     const visionM = Math.max(200, Math.round((Number(merged.opticsM) || 1400) * opticsScale));
     const speedKmh = Math.round(Number(merged.speedKmh) || 64);
     const primaryAmmo = weapons[0]?.maxAmmo > 0 ? `${weapons[0].ammo}/${weapons[0].maxAmmo}` : `${weapons.length} 武器`;
-    kpis = [
-      { k: '装甲防护', v: merged.armorText || '220 / 420' },
-      { k: '公路机动', v: `${speedKmh} km/h` },
-      { k: '侦察视野', v: `${visionM}m` },
-      { k: '主炮弹药', v: primaryAmmo },
-    ];
+    kpis = mode === 'armory'
+      ? [
+          { k: '装甲 KE/CE', v: merged.armorText || '220 / 420' },
+          { k: '公路机动', v: `${speedKmh} km/h` },
+          { k: '侦察视野', v: `${visionM}m` },
+          { k: '武器配置', v: `${weapons.length} 套武装` },
+        ]
+      : [
+          { k: '装甲防护', v: merged.armorText || '220 / 420' },
+          { k: '公路机动', v: `${speedKmh} km/h` },
+          { k: '侦察视野', v: `${visionM}m` },
+          { k: '主炮弹药', v: primaryAmmo },
+        ];
     foldMeta.push(
       ['型号代号', slug],
       ['兵种定位', merged.roleLabel],

@@ -1,0 +1,238 @@
+{
+  "date": "2026-12-07",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-08 01:16:32 +0800",
+  "headline": "凌晨收口尸群载具仇恨与空运二期六子单，白天转入选型与资产打磨，入夜把手牌坞压成 176px 黄金瘦身盒。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 4,
+    "pending_actions": 4,
+    "repo_files": 42,
+    "git_dirty": 151
+  },
+  "goals": [
+    {
+      "id": "goal-horde-vehicle-aggro-95",
+      "title": "尸群载具仇恨与引擎声源感知（SCAV-95~98）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "00:31 验收 · 57/57",
+      "summary": "声源按诱饵/枪声/爆炸/引擎分层抢占，地面载具持续广播引擎声，炮弹命中不再抢仇恨。",
+      "highlights": [
+        "P4 诱饵 > P3 枪声 > P2 爆炸 > P1 引擎",
+        "MBT 视距 84/54/28/96m",
+        "停火行驶 200/200 转追击"
+      ],
+      "metrics": [
+        {
+          "label": "流场规则",
+          "before": "-",
+          "after": "57/57"
+        },
+        {
+          "label": "20k P95",
+          "before": "-",
+          "after": "13.54ms"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "79727fb2",
+          "start": "00:11",
+          "end": "00:31",
+          "label": "载具仇恨与声源"
+        }
+      ],
+      "files": [
+        "src/程序化地图/尸群/尸群契约.mjs",
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "src/程序化地图/场景运行.mjs",
+        "scripts/程序化地图/验证尸群流场规则.mjs"
+      ],
+      "verification": "工程师 00:31 小测通过；57/57、攻防 31/31、/play?mode=horde-lab 三场景全绿。"
+    },
+    {
+      "id": "goal-airlift-phase2",
+      "title": "战区空运投送二期六子单（SCAV-100~105）",
+      "category": "玩法与规范",
+      "status": "waiting_accept",
+      "status_label": "6 子单 qa_wait · 待总验收",
+      "summary": "彩色信号烟柱、5 档 8 款运输机、鱼鹰倾转、旋翼吊运与 3 路声部全部落地并完成总装。",
+      "highlights": [
+        "5 架并发 / 10 架在空上限",
+        "鱼鹰 5 槽位倾转 4/4",
+        "空投编组 12/12、吊运 6/6"
+      ],
+      "metrics": [
+        {
+          "label": "并发架次",
+          "before": "2 架",
+          "after": "5 架"
+        },
+        {
+          "label": "可选机型",
+          "before": "2 型",
+          "after": "5 档 8 款"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "594406bd",
+          "start": "00:42",
+          "end": "01:05",
+          "label": "彩色信号信标"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "a3c399f2",
+          "start": "00:42",
+          "end": "01:08",
+          "label": "多机型与折返"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "1cbae952",
+          "start": "01:50",
+          "end": "02:12",
+          "label": "吊运与鱼鹰投放"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "6c2a956a",
+          "start": "02:21",
+          "end": "03:08",
+          "label": "二期总装"
+        }
+      ],
+      "files": [
+        "src/程序化地图/空投编组规则.mjs",
+        "src/程序化地图/空投信标渲染.mjs",
+        "src/程序化地图/旋翼吊运渲染.mjs",
+        "src/程序化地图/运输机空投.mjs",
+        "src/程序化地图/载具空间音效.mjs",
+        "src/程序化地图/预览入口.html",
+        "docs/技术资料库/Shader与特效/SHD-009-战术彩色信号烟柱与贴地信标角标管线.md",
+        "public/assets/vehicles-v3/v2/meta/US_MV-22_b.json"
+      ],
+      "verification": "6 子单全部 qa_wait；编组 12/12、鱼鹰 4/4、归档 927/927、吊运 6/6、结构门禁全过。"
+    },
+    {
+      "id": "goal-hand-deck-slim",
+      "title": "手牌坞黄金瘦身盒实装",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "23:58 收口 · 待实机验收",
+      "summary": "左下角手牌坞从 238px 压到 176px 黄金盒，保留 3/6/10/14 卡与战损、低油、空投态。",
+      "highlights": [
+        "238px → 176px · 面积 -47%",
+        "四档卡量与三档尺码",
+        "全战风海报无框排布"
+      ],
+      "metrics": [
+        {
+          "label": "卡高",
+          "before": "238px",
+          "after": "176px"
+        },
+        {
+          "label": "占地",
+          "before": "-",
+          "after": "-47%"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "ae411cb7",
+          "start": "20:22",
+          "end": "23:58",
+          "label": "手牌坞瘦身盒"
+        }
+      ],
+      "files": [
+        "src/程序化地图/实战HUD.css",
+        "src/程序化地图/预览入口.html",
+        "src/界面规范/图标与标绘.mjs",
+        "docs/全局UI-UX规范.md",
+        "docs/界面预览/实战手牌坞重构/README.md"
+      ],
+      "verification": "预览 V002 与实装任务均 23:58 关闭；/play 实机复核手牌坞与落槽提示，待验收。"
+    },
+    {
+      "id": "goal-wing-light-band",
+      "title": "固定翼盘旋内缘光带优化",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "00:52 收口 · 23/23",
+      "summary": "修正固定翼盘旋时内侧翼尖光带的位置与强度，避免与机身遮挡穿插。",
+      "highlights": [
+        "盘旋内缘光带贴合翼尖",
+        "固定翼规则 23/23 回归",
+        "实机盘旋目视复核通过"
+      ],
+      "metrics": [
+        {
+          "label": "固定翼规则",
+          "before": "-",
+          "after": "23/23"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "364bf6de",
+          "start": "00:45",
+          "end": "00:52",
+          "label": "盘旋光带优化"
+        }
+      ],
+      "files": [
+        "src/程序化地图/固定翼底座.mjs",
+        "src/程序化地图/载具动效控制.mjs"
+      ],
+      "verification": "任务 00:52 关闭；固定翼规则 23/23 与实机盘旋目视复核通过。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-airlift2-verify",
+      "type": "accept",
+      "title": "实机验收空运二期六子单（SCAV-100~105）",
+      "detail": "在 /play 发牌桌切 5 档运输机、看彩色信号烟柱与 5 架并发，再核鱼鹰倾转、旋翼吊运与 3 路声部上限。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-hand-deck-verify",
+      "type": "accept",
+      "title": "实机验收手牌坞 176px 黄金瘦身盒",
+      "detail": "在 /play 看左下角手牌坞 3/6/10/14 卡切换、战损/低油/空投态与落槽提示，确认 21:9 与窄屏不裁切。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-commit-split-1207",
+      "type": "decision",
+      "title": "工作区 151 项未提交改动的提交拆分",
+      "detail": "12-07 仍无 Git 提交，尸群仇恨、空运二期、鱼鹰资产与手牌坞改动全部堆在工作区；建议按主题拆分提交。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走键标、焦点导航、扳机与陀螺仪。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 4,
+    "active_count": 8,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 151
+  }
+}

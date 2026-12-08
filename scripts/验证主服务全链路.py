@@ -74,22 +74,35 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             )
             page.screenshot(path=str(out_dir / "01-4A主菜单大厅.png"))
 
-            # 切到系统设置调整物理尺码与画幅再切回默认以确认持久化
-            page.locator('#app-nav-tabs button[data-route="/settings"]').click()
+            # 切到系统设置调整物理尺码、HUD 材质与音效再切回默认以确认持久化
+            page.locator('#lobby-sweep-menu button[data-goto="/settings"]').click()
             page.wait_for_timeout(120)
+            page.locator('#set-cat-nav button[data-cat="hud"]').click()
+            page.locator('.set-row[data-preview="hudGlass"]').hover()
+            page.locator('.set-row[data-preview="hudGlass"]').focus()
+            page.wait_for_timeout(150)
+            page.screenshot(path=str(out_dir / "01b-系统设置HUD材质.png"))
             page.locator('#set-size-seg button[data-size="xl"]').click()
+            page.locator('#set-hud-glass-seg button[data-glass="solid"]').click()
+            glass_dom_solid = page.evaluate("document.documentElement.dataset.uiGlass")
+            page.locator('#set-cat-nav button[data-cat="audio"]').click()
             page.locator("#set-sfx-toggle").click()
             prefs_after = page.evaluate("window.__SCV_APP__.getPrefs()")
             page.locator("#set-reset-prefs").click()
+            glass_dom_reset = page.evaluate("document.documentElement.dataset.uiGlass")
             prefs_reset = page.evaluate("window.__SCV_APP__.getPrefs()")
             ok_lobby = (
                 lobby_info["view"] == "/"
                 and lobby_info["armory"]["total"] == 129
                 and lobby_info["selectCount"] == 0
                 and prefs_after["uiSize"] == "xl"
+                and prefs_after["hudGlassMode"] == "solid"
+                and glass_dom_solid == "solid"
                 and prefs_reset["uiSize"] == "lg"
+                and prefs_reset["hudGlassMode"] == "glass"
+                and glass_dom_reset == "glass"
             )
-            record("4A主菜单大厅加载与系统设置持久化闭环", ok_lobby, {"lobby": lobby_info, "prefs_after": prefs_after})
+            record("4A主菜单大厅加载与系统设置持久化闭环", ok_lobby, {"lobby": lobby_info, "prefs_after": prefs_after, "glass_dom_solid": glass_dom_solid, "glass_dom_reset": glass_dom_reset})
 
             # 3. 4B 129车武器库 (/armory) 真3D流式渲染、搜索空态与编队持久化
             page.goto(f"{base_url}/armory", wait_until="domcontentloaded", timeout=30000)
@@ -143,14 +156,14 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.wait_for_timeout(100)
             page.screenshot(path=str(out_dir / "03-4C实战9km大地图.png"))
             ok_play = (
-                play_state["canvasAttr"] == [1208, 680]
+                play_state["canvasAttr"] == [960, 540]
                 and play_state["trans"] is not None
                 and pause_links["paused"] is True
                 and pause_links["hasLobbyLink"]
                 and pause_links["hasArmoryLink"]
                 and page.evaluate("window.__SCV_MAP__.getUiHudState().paused") is False
             )
-            record("4C 9km大地图680p实战、过渡管线完整保留与暂停主入口闭环", ok_play, {"play": play_state, "pause": pause_links})
+            record("4C 9km大地图540p实战、过渡管线完整保留与暂停主入口闭环", ok_play, {"play": play_state, "pause": pause_links})
 
             # 5. /editor 自动展开地图编辑器抽屉并实时放置高楼验证物理派生
             page.goto(f"{base_url}/editor?aspect=16:9", wait_until="domcontentloaded", timeout=45000)
@@ -169,6 +182,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 """() => ({
                     version: window.uiSpec.version,
                     v22Ready: window.uiSpec.getV22ComponentsReady(),
+                    v23Ready: window.uiSpec.getV23MotionReady(),
                     has640Text: document.body.innerText.includes('640px 3D 画布模拟'),
                     hasOldChamfer: document.querySelectorAll('.ui-pod--chamfer').length,
                 })"""
@@ -177,18 +191,19 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.wait_for_timeout(80)
             modal_open = page.evaluate("document.getElementById('v22-modal-backdrop').hidden === false")
             page.keyboard.press("Escape")
-            page.wait_for_timeout(80)
+            page.wait_for_function("() => document.getElementById('v22-modal-backdrop')?.hidden === true", timeout=2500)
             modal_closed = page.evaluate("document.getElementById('v22-modal-backdrop').hidden === true")
-            page.screenshot(path=str(out_dir / "04-UI规范台V2_2.png"))
+            page.screenshot(path=str(out_dir / "04-UI规范台V2_3.png"))
             ok_spec = (
-                spec_check["version"] == "V2.2"
+                spec_check["version"] == "V2.3"
                 and spec_check["v22Ready"] is True
+                and spec_check["v23Ready"] is True
                 and spec_check["has640Text"] is False
                 and spec_check["hasOldChamfer"] == 0
                 and modal_open
                 and modal_closed
             )
-            record("/ui-spec V2.2无640px/死类名残留且全组件与模态LIFO可用", ok_spec, spec_check)
+            record("/ui-spec V2.3无640px/死类名残留且全组件与动效实验室可用", ok_spec, spec_check)
 
             # 7. 并入的开发与工具子路由 HTTP 200 与零报错加载核验
             dev_states = {}

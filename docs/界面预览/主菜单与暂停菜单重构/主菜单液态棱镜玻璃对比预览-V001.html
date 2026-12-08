@@ -1,0 +1,2131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scavenger · 主菜单液态长虹棱镜玻璃对比预览 V001（方案 A / B）</title>
+  <style>
+    /* =========================================================================
+       Code SSOT V2.3 令牌镜像（A3 烟炭双金 × B2 微描边 × C4 外柔内锐 × M2 物理弹力）
+       离线自包含 · 零 CDN · 零原生 <select> · 零容器 transform: scale()
+       ========================================================================= */
+    :root {
+      color-scheme: dark;
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.92);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-bg-hover: rgba(255, 255, 255, 0.085);
+
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.56);
+
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+
+      --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      --ui-accent-glow: rgba(240, 211, 114, 0.24);
+      --ui-state-select: #f0d372;
+      --ui-state-warn: #ffb800;
+      --ui-state-safe: #3cd69f;
+      --ui-ch-heli: #68c8ff;
+
+      --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "Impact", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+
+      --ui-dur-instant: 90ms;
+      --ui-dur-micro: 150ms;
+      --ui-dur-standard: 290ms;
+      --ui-dur-panel: 420ms;
+      --ui-dur-exit: 185ms;
+      --ui-dur-cinematic: 580ms;
+
+      --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+      --ui-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+      --ui-ease-flip: cubic-bezier(0.32, 1.32, 0.44, 1);
+      --ui-ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ui-bg-canvas);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 13.5px;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* =========================================================================
+       1. 全屏 WebGL2 液态长虹棱镜光学舞台
+       ========================================================================= */
+    .stage-root {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #07080d;
+    }
+
+    #optical-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+
+    /* 分屏拉帘指示线（按 [S] 开启） */
+    .split-curtain {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      z-index: 35;
+      background: linear-gradient(180deg, rgba(240, 211, 114, 0.15) 0%, rgba(240, 211, 114, 0.92) 50%, rgba(240, 211, 114, 0.15) 100%);
+      box-shadow: 0 0 18px rgba(240, 211, 114, 0.48);
+      cursor: ew-resize;
+      display: none;
+    }
+
+    .stage-root.is-split .split-curtain {
+      display: block;
+    }
+
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate3d(-50%, -50%, 0);
+      width: 34px;
+      height: 34px;
+      border-radius: var(--ui-r-pill);
+      background: rgba(13, 14, 19, 0.92);
+      border: 1px solid rgba(240, 211, 114, 0.85);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      display: grid;
+      place-items: center;
+      color: var(--ui-state-select);
+      font-family: var(--ui-font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: ew-resize;
+    }
+
+    .split-badge {
+      position: absolute;
+      top: 70px;
+      padding: 4px 10px;
+      border-radius: var(--ui-r-sm);
+      background: rgba(10, 12, 18, 0.86);
+      border: 1px solid var(--ui-line-base);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--ui-text-primary);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .split-badge--left { right: 12px; color: var(--ui-text-secondary); }
+    .split-badge--right { left: 12px; border-color: var(--ui-line-accent); color: var(--ui-state-select); }
+
+    /* =========================================================================
+       2. 1:1 还原线上 `/` 主菜单前景（V3 极净无框电影方案 B）
+       ========================================================================= */
+    .lobby-shell {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      pointer-events: none;
+    }
+
+    .lobby-cmd-blade {
+      position: relative;
+      height: 100%;
+      padding: 68px 36px 28px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: auto;
+      background: linear-gradient(90deg, rgba(7, 9, 14, 0.86) 0%, rgba(7, 9, 14, 0.56) 62%, rgba(7, 9, 14, 0) 100%);
+      transition: opacity var(--ui-dur-standard) ease;
+    }
+
+    .stage-root.is-hide-hud .lobby-cmd-blade,
+    .stage-root.is-hide-hud .lobby-right-hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .lobby-blade-top {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-bottom: 30px;
+      min-height: 0;
+    }
+
+    .lobby-brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .lobby-brand-badge {
+      width: 50px;
+      height: 50px;
+      border-radius: var(--ui-r-control);
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      background: rgba(240, 211, 114, 0.12);
+      border: 1px solid rgba(240, 211, 114, 0.52);
+      color: var(--ui-state-select);
+      box-shadow: 0 0 22px rgba(240, 211, 114, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .lobby-brand-name {
+      margin: 0;
+      font-family: var(--ui-font-display);
+      font-size: 40px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+      line-height: 0.98;
+      color: var(--ui-text-primary);
+      text-shadow: 0 8px 28px rgba(0, 0, 0, 0.72);
+    }
+
+    .lobby-brand-sub {
+      display: block;
+      margin-top: 6px;
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.22em;
+      color: var(--ui-state-select);
+      opacity: 0.92;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    .lobby-controls-group {
+      margin-top: auto;
+      margin-bottom: auto;
+      padding-top: 12px;
+    }
+
+    .lobby-mode-strip {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 7px;
+      background: rgba(10, 12, 18, 0.48);
+      border: 1px solid var(--ui-line-subtle);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .lobby-mode-ink {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      height: calc(100% - 8px);
+      border-radius: var(--ui-r-sm);
+      background: rgba(240, 211, 114, 0.16);
+      border: 1px solid rgba(240, 211, 114, 0.82);
+      box-shadow: 0 0 18px rgba(240, 211, 114, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+      transition: transform var(--ui-dur-standard) var(--ui-ease-flip), width var(--ui-dur-standard) var(--ui-ease-flip);
+    }
+
+    .lobby-mode-pill {
+      position: relative;
+      z-index: 1;
+      padding: 7px 6px;
+      border: none;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 180ms ease;
+    }
+
+    .lobby-mode-pill:hover { color: var(--ui-text-primary); }
+    .lobby-mode-pill.is-active { color: var(--ui-state-select); }
+
+    .lobby-nav-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 16px;
+    }
+
+    .lobby-slot-roll {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      height: 1.25em;
+      line-height: 1.25em;
+    }
+
+    .lobby-slot-roll-track {
+      display: flex;
+      flex-direction: column;
+      transform: translate3d(0, 0, 0);
+      transition: transform var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+
+    .lobby-cta:hover .lobby-slot-roll-track,
+    .lobby-nav-row:hover .lobby-slot-roll-track {
+      transform: translate3d(0, -50%, 0);
+    }
+
+    .lobby-cta {
+      position: relative;
+      width: 100%;
+      height: 46px;
+      padding: 0 16px;
+      border: 1px solid rgba(251, 240, 190, 0.45);
+      border-radius: var(--ui-r-control);
+      background: var(--ui-accent-grad);
+      color: var(--ui-text-inverse);
+      font-family: var(--ui-font-sans);
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 8px 26px rgba(240, 211, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.56);
+      transition: transform var(--ui-dur-micro) var(--ui-ease-enter), filter var(--ui-dur-instant) ease, box-shadow var(--ui-dur-micro) ease;
+    }
+
+    .lobby-cta:hover {
+      transform: translate3d(4px, 0, 0);
+      filter: brightness(1.06);
+      box-shadow: 0 10px 30px rgba(240, 211, 114, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+
+    .lobby-cta:active {
+      transform: translate3d(2px, 1px, 0);
+    }
+
+    .lobby-cta-kbd {
+      padding: 2px 7px;
+      border-radius: 3px;
+      background: rgba(13, 14, 19, 0.86);
+      color: var(--ui-state-select);
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .lobby-nav-row {
+      position: relative;
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: var(--ui-r-control);
+      background: rgba(14, 16, 23, 0.56);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      transition: transform var(--ui-dur-micro) var(--ui-ease-enter), border-color var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease;
+    }
+
+    .lobby-nav-row:hover {
+      transform: translate3d(6px, 0, 0);
+      border-color: rgba(240, 211, 114, 0.56);
+      background: rgba(20, 22, 32, 0.74);
+    }
+
+    .lobby-nav-row .lobby-slot-roll-clone { color: var(--ui-state-select); }
+
+    .lobby-nav-meta {
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lobby-nav-meta strong { color: var(--ui-state-select); font-weight: 700; }
+
+    .lobby-blade-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+    }
+
+    .lobby-dev-btn {
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: var(--ui-r-control);
+      background: rgba(13, 14, 19, 0.62);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lobby-dev-btn:hover {
+      border-color: var(--ui-line-accent);
+      color: var(--ui-state-select);
+    }
+
+    .lobby-ver-tag {
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* 右上角无框战区简报 */
+    .lobby-right-hud {
+      position: relative;
+      padding: 70px 42px 28px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-start;
+      pointer-events: none;
+      transition: opacity var(--ui-dur-standard) ease;
+    }
+
+    .theater-brief {
+      max-width: 450px;
+      text-align: right;
+    }
+
+    .theater-eyebrow {
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      color: var(--ui-state-select);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      white-space: nowrap;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+    }
+
+    .theater-sig {
+      color: var(--ui-state-safe);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .theater-title {
+      margin: 6px 0 6px;
+      font-family: var(--ui-font-display);
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: var(--ui-text-primary);
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.82);
+    }
+
+    .theater-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ui-text-secondary);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    }
+
+    .theater-meta {
+      margin-top: 10px;
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    /* =========================================================================
+       3. 顶部评审控制条 + 右下实时调参台（可 [P] / [H] 隐藏）
+       ========================================================================= */
+    .review-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translate3d(-50%, 0, 0);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: rgba(14, 15, 22, 0.88);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform var(--ui-dur-standard) var(--ui-ease-enter), opacity var(--ui-dur-exit) ease;
+      max-width: calc(100vw - 24px);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .stage-root.is-zen .review-bar {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(-50%, -18px, 0);
+    }
+
+    .rb-tag {
+      padding: 3px 8px;
+      border-radius: var(--ui-r-sm);
+      background: rgba(240, 211, 114, 0.12);
+      border: 1px solid rgba(240, 211, 114, 0.35);
+      color: var(--ui-state-select);
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    .rb-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--ui-line-subtle);
+      flex: 0 0 auto;
+    }
+
+    .rb-btn {
+      height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: var(--ui-r-control);
+      background: rgba(28, 30, 40, 0.72);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color var(--ui-dur-micro) ease, color var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease;
+    }
+
+    .rb-btn:hover {
+      border-color: var(--ui-line-accent);
+      color: var(--ui-text-primary);
+    }
+
+    .rb-btn.is-active {
+      background: rgba(240, 211, 114, 0.16);
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+      box-shadow: 0 0 14px rgba(240, 211, 114, 0.16);
+    }
+
+    .rb-kbd {
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .rb-btn.is-active .rb-kbd {
+      background: rgba(240, 211, 114, 0.22);
+      color: var(--ui-state-select);
+    }
+
+    /* 调参面板 */
+    .tuner-panel {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 40;
+      width: 344px;
+      max-height: calc(100vh - 150px);
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--ui-r-surface);
+      background: rgba(14, 15, 22, 0.90);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform var(--ui-dur-panel) var(--ui-ease-mech), opacity var(--ui-dur-exit) ease;
+    }
+
+    .tuner-panel.is-collapsed,
+    .stage-root.is-zen .tuner-panel {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(20px, 12px, 0);
+    }
+
+    .tuner-head {
+      padding: 11px 14px 9px;
+      border-bottom: 1px solid var(--ui-line-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tuner-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--ui-text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tuner-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ui-state-select);
+      box-shadow: 0 0 8px var(--ui-state-select);
+    }
+
+    .tuner-body {
+      padding: 11px 14px 13px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .tuner-body::-webkit-scrollbar { width: 5px; }
+    .tuner-body::-webkit-scrollbar-thumb {
+      background: rgba(240, 211, 114, 0.35);
+      border-radius: 3px;
+    }
+
+    .tuner-note {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(240, 211, 114, 0.08);
+      border: 1px solid rgba(240, 211, 114, 0.24);
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: var(--ui-text-secondary);
+    }
+
+    .tuner-note strong { color: var(--ui-state-select); }
+
+    .tuner-sec {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .tuner-sec-lbl {
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ui-text-muted);
+    }
+
+    .pill-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .pill-row--2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .pill-opt {
+      height: 28px;
+      padding: 0 6px;
+      border: 1px solid var(--ui-line-subtle);
+      border-radius: var(--ui-r-sm);
+      background: rgba(28, 30, 40, 0.72);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pill-opt:hover { border-color: var(--ui-line-base); color: var(--ui-text-primary); }
+    .pill-opt.is-active {
+      background: rgba(240, 211, 114, 0.16);
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr) 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ui-text-secondary);
+    }
+
+    .slider-val {
+      text-align: right;
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-state-select);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"].scv-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].scv-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 5px;
+      height: 15px;
+      border-radius: 2px;
+      background: #f5f6f9;
+      border: 1px solid rgba(13, 14, 19, 0.85);
+      box-shadow: 0 0 8px rgba(240, 211, 114, 0.45);
+    }
+
+    .tuner-foot {
+      padding: 9px 14px 11px;
+      border-top: 1px solid var(--ui-line-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tuner-status {
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      color: var(--ui-state-safe);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .zen-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translate3d(-50%, 0, 0);
+      z-index: 45;
+      padding: 5px 12px;
+      border-radius: var(--ui-r-pill);
+      background: rgba(13, 14, 19, 0.78);
+      border: 1px solid var(--ui-line-base);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .stage-root.is-zen .zen-hint { opacity: 0.85; }
+
+    .toast-pop {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translate3d(-50%, -8px, 0);
+      z-index: 50;
+      padding: 6px 14px;
+      border-radius: var(--ui-r-control);
+      background: rgba(13, 14, 19, 0.94);
+      border: 1px solid var(--ui-state-select);
+      color: var(--ui-state-select);
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 220ms var(--ui-ease-enter);
+    }
+
+    .toast-pop.is-show {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+  </style>
+</head>
+<body>
+  <div id="stage-root" class="stage-root">
+    <!-- WebGL2 实时渲染画布 -->
+    <canvas id="optical-canvas"></canvas>
+
+    <!-- 分屏拉帘 -->
+    <div id="split-curtain" class="split-curtain" title="左右拖动对比不同方案">
+      <div class="split-badge split-badge--left" id="split-left-lbl">左：方案 A</div>
+      <div class="split-badge split-badge--right" id="split-right-lbl">右：方案 B</div>
+      <div class="split-handle">⇄</div>
+    </div>
+
+    <!-- 顶部评审控制条 -->
+    <div class="review-bar" role="toolbar" aria-label="方案切换与评审工具栏">
+      <span class="rb-tag">LIQUID GLASS · V001</span>
+      <button class="rb-btn" data-mode="baseline" title="现状对照：7-Pass Dual-Kawase + ASCII">
+        <span class="rb-kbd">0</span>现状基线
+      </button>
+      <button class="rb-btn is-active" data-mode="planA" title="方案 A：实机柔焦舞台 + 局部长虹液态棱镜带">
+        <span class="rb-kbd">1</span>方案 A · 棱镜带（推荐）
+      </button>
+      <button class="rb-btn" data-mode="planB" title="方案 B：全屏暗夜防弹长虹液态棱镜">
+        <span class="rb-kbd">2</span>方案 B · 全屏棱镜
+      </button>
+      <span class="rb-sep"></span>
+      <button class="rb-btn" id="btn-split" title="开启可拖拽左右分屏对照">
+        <span class="rb-kbd">S</span>分屏对比
+      </button>
+      <button class="rb-btn" id="btn-toggle-hud" title="隐藏/显示主菜单前景，纯看液态玻璃画布">
+        <span class="rb-kbd">U</span>纯背景
+      </button>
+      <button class="rb-btn" id="btn-toggle-tuner" title="展开/收起实时调参面板">
+        <span class="rb-kbd">P</span>调参台
+      </button>
+      <button class="rb-btn" id="btn-zen" title="隐藏评审条与调参台体验全屏">
+        <span class="rb-kbd">H</span>全屏
+      </button>
+      <span class="rb-sep"></span>
+      <button class="rb-btn" id="btn-load-video" title="选择本地 MP4/WebM 作为折射光源">载入视频</button>
+      <input type="file" id="file-video" accept="video/mp4,video/webm" hidden />
+    </div>
+
+    <!-- 1:1 线上主菜单前景 -->
+    <main class="lobby-shell">
+      <aside class="lobby-cmd-blade">
+        <div class="lobby-blade-top">
+          <div class="lobby-brand-lockup">
+            <div class="lobby-brand-badge" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+                <path d="M16 3L27 8.2V16.8C27 22.9 22.3 27.6 16 29.4C9.7 27.6 5 22.9 5 16.8V8.2L16 3Z" stroke="currentColor" stroke-width="2" />
+                <path d="M16 7.5L22.5 18.8H9.5L16 7.5Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.5" />
+                <polygon points="16,12.5 19.2,16 16,19.5 12.8,16" fill="currentColor" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="lobby-brand-name">SCAVENGER</h1>
+              <span class="lobby-brand-sub">TACTICAL AIRBASE COMMAND</span>
+            </div>
+          </div>
+
+          <div class="lobby-controls-group">
+            <div class="lobby-mode-strip" id="mode-strip">
+              <div class="lobby-mode-ink" id="mode-ink"></div>
+              <button class="lobby-mode-pill is-active" data-game-mode="zones">三区肃清</button>
+              <button class="lobby-mode-pill" data-game-mode="skirmish">自由演训</button>
+              <button class="lobby-mode-pill" data-game-mode="editor">地图工坊</button>
+            </div>
+
+            <div class="lobby-nav-stack">
+              <button class="lobby-cta" id="btn-cta">
+                <span class="lobby-slot-roll">
+                  <span class="lobby-slot-roll-track">
+                    <span>开始作战</span>
+                    <span class="lobby-slot-roll-clone">开始作战</span>
+                  </span>
+                </span>
+                <span class="lobby-cta-kbd">ENTER</span>
+              </button>
+
+              <button class="lobby-nav-row">
+                <span class="lobby-slot-roll">
+                  <span class="lobby-slot-roll-track">
+                    <span>武器库与编队整备</span>
+                    <span class="lobby-slot-roll-clone">武器库与编队整备</span>
+                  </span>
+                </span>
+                <span class="lobby-nav-meta">已编组 <strong>3/6</strong> · 129 车</span>
+              </button>
+
+              <button class="lobby-nav-row">
+                <span class="lobby-slot-roll">
+                  <span class="lobby-slot-roll-track">
+                    <span>战场地图工坊</span>
+                    <span class="lobby-slot-roll-clone">战场地图工坊</span>
+                  </span>
+                </span>
+                <span class="lobby-nav-meta">9×9 KM</span>
+              </button>
+
+              <button class="lobby-nav-row">
+                <span class="lobby-slot-roll">
+                  <span class="lobby-slot-roll-track">
+                    <span>系统设置</span>
+                    <span class="lobby-slot-roll-clone">系统设置</span>
+                  </span>
+                </span>
+                <span class="lobby-nav-meta">画面 · 音效 · 手柄</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-blade-foot">
+          <button class="lobby-dev-btn">⚙ 研发工具箱 (10)</button>
+          <span class="lobby-ver-tag">540P · V2.3</span>
+        </div>
+      </aside>
+
+      <section class="lobby-right-hud">
+        <div class="theater-brief">
+          <div class="theater-eyebrow">
+            <span>ACTIVE THEATER // AIRBASE 9KM</span>
+            <span class="theater-sig" id="hud-sig">● SIG 98.4% · 00:00:00</span>
+          </div>
+          <h2 class="theater-title" id="hud-mode-title">三区肃清 · 联合海空打击</h2>
+          <p class="theater-desc" id="hud-mode-desc">
+            A/B/C 三区推进清剿感染集群，支持陆空全兵种协同、实时战术暂停与 540p 微缩沙盘直驱。
+          </p>
+          <div class="theater-meta" id="hud-telemetry">9×9 KM 空军基地 · 540p Stylized · GL2 · 60 FPS</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 右下实时调参台 -->
+    <aside id="tuner-panel" class="tuner-panel">
+      <div class="tuner-head">
+        <span class="tuner-title"><span class="tuner-dot"></span>液态长虹棱镜实时调参台</span>
+        <button class="rb-btn" id="btn-copy-json" style="height:24px;padding:0 8px;font-size:11px;">复制参数 JSON</button>
+      </div>
+      <div class="tuner-body">
+        <div class="tuner-note" id="mode-summary">
+          <strong>方案 A（推荐）</strong>：上方完整保留 A-10C 实机低空突击柔焦舞台，底部叠加等宽竖向长虹棱镜玻璃带，实时折射炮火与液态光流并向上方暗幕溢出暖金漫反射。
+        </div>
+
+        <div class="tuner-sec">
+          <div class="tuner-sec-lbl">1. 光学色调基因（军工烟炭双金 vs 原片参考）</div>
+          <div class="pill-row">
+            <button class="pill-opt is-active" data-palette="gold">烟炭双金 A3</button>
+            <button class="pill-opt" data-palette="tactical">冷钛光电</button>
+            <button class="pill-opt" data-palette="violet">原片蓝紫参考</button>
+          </div>
+        </div>
+
+        <div class="tuner-sec" id="sec-planA-layout">
+          <div class="tuner-sec-lbl">2. 方案 A 棱镜带落点与比例</div>
+          <div class="pill-row pill-row--2">
+            <button class="pill-opt is-active" data-band-pos="bottom">底部横带（原片构图）</button>
+            <button class="pill-opt" data-band-pos="right">右侧竖窗（舞台联动）</button>
+          </div>
+        </div>
+
+        <div class="tuner-sec">
+          <div class="tuner-sec-lbl">3. 背后折射光源混合</div>
+          <div class="pill-row">
+            <button class="pill-opt is-active" data-source="hybrid">A-10C+液态流</button>
+            <button class="pill-opt" data-source="video">纯 A-10C 实机</button>
+            <button class="pill-opt" data-source="liquid">纯液态金属波</button>
+          </div>
+        </div>
+
+        <div class="tuner-sec">
+          <div class="tuner-sec-lbl">4. 长虹玻璃物理光学参数</div>
+          <label class="slider-row">
+            <span>棱柱根数</span>
+            <input class="scv-range" id="sl-ribs" type="range" min="6" max="32" step="1" value="11" />
+            <span class="slider-val" id="val-ribs">11</span>
+          </label>
+          <label class="slider-row">
+            <span>折射扭曲度</span>
+            <input class="scv-range" id="sl-refract" type="range" min="0.05" max="1.60" step="0.02" value="0.78" />
+            <span class="slider-val" id="val-refract">0.78</span>
+          </label>
+          <label class="slider-row">
+            <span>液态波动幅</span>
+            <input class="scv-range" id="sl-liquid" type="range" min="0.00" max="1.50" step="0.02" value="0.72" />
+            <span class="slider-val" id="val-liquid">0.72</span>
+          </label>
+          <label class="slider-row">
+            <span>液态流速</span>
+            <input class="scv-range" id="sl-speed" type="range" min="0.10" max="2.00" step="0.05" value="0.65" />
+            <span class="slider-val" id="val-speed">0.65</span>
+          </label>
+          <label class="slider-row">
+            <span>RGB 棱镜色散</span>
+            <input class="scv-range" id="sl-disp" type="range" min="0.00" max="1.60" step="0.02" value="0.68" />
+            <span class="slider-val" id="val-disp">0.68</span>
+          </label>
+          <label class="slider-row">
+            <span>棱边高光厚度</span>
+            <input class="scv-range" id="sl-bevel" type="range" min="0.00" max="1.40" step="0.02" value="0.62" />
+            <span class="slider-val" id="val-bevel">0.62</span>
+          </label>
+          <label class="slider-row">
+            <span>上方环境溢光</span>
+            <input class="scv-range" id="sl-bleed" type="range" min="0.00" max="1.40" step="0.02" value="0.78" />
+            <span class="slider-val" id="val-bleed">0.78</span>
+          </label>
+          <label class="slider-row" id="row-band-size">
+            <span>棱镜带占比</span>
+            <input class="scv-range" id="sl-band" type="range" min="0.18" max="0.52" step="0.01" value="0.30" />
+            <span class="slider-val" id="val-band">30%</span>
+          </label>
+          <label class="slider-row">
+            <span>上区 ASCII 残留</span>
+            <input class="scv-range" id="sl-ascii" type="range" min="0.00" max="0.80" step="0.02" value="0.16" />
+            <span class="slider-val" id="val-ascii">0.16</span>
+          </label>
+        </div>
+
+        <div class="tuner-sec">
+          <div class="tuner-sec-lbl">5. 分屏对比配置（按 S 开启）</div>
+          <div class="pill-row">
+            <button class="pill-opt is-active" data-split-pair="planA|planB">左 A · 右 B</button>
+            <button class="pill-opt" data-split-pair="baseline|planA">左现状 · 右 A</button>
+            <button class="pill-opt" data-split-pair="baseline|planB">左现状 · 右 B</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tuner-foot">
+        <span class="tuner-status" id="source-status">正在检测 A-10C V003 视频源…</span>
+        <button class="rb-btn" id="btn-reset" style="height:24px;padding:0 8px;font-size:11px;">恢复默认</button>
+      </div>
+    </aside>
+
+    <div class="zen-hint">纯净全屏评审态 · 按 [H] 恢复工具栏 · [0/1/2] 切换方案 · [S] 分屏对比</div>
+    <div class="toast-pop" id="toast-pop">参数 JSON 已复制到剪贴板</div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 状态与默认参数（按方案 A / B / 现状分别给出黄金起手值）
+    // =========================================================================
+    const MODE_DEFAULTS = {
+      baseline: {
+        ribs: 11, refract: 0.78, liquid: 0.72, speed: 0.65, disp: 0.68, bevel: 0.62, bleed: 0.78, band: 0.30, ascii: 0.64,
+        summary: '<strong>现状基线对照</strong>：复现当前线上 `/` 主菜单的 7-Pass Dual-Kawase 失焦 + 高光/运动驱动 ASCII 乱码矩阵，用于直观对比引入液态长虹棱镜后的质感差异。',
+      },
+      planA: {
+        ribs: 11, refract: 0.82, liquid: 0.76, speed: 0.65, disp: 0.70, bevel: 0.66, bleed: 0.82, band: 0.30, ascii: 0.14,
+        summary: '<strong>方案 A（推荐）</strong>：中上区保留清晰的 A-10C 实机低空突击柔焦舞台，底部/右侧叠加等宽竖向长虹棱镜玻璃带，实时折射炮火与液态光流并向上方暗幕溢出环境漫反射。',
+      },
+      planB: {
+        ribs: 18, refract: 0.64, liquid: 0.56, speed: 0.55, disp: 0.58, bevel: 0.50, bleed: 0.42, band: 0.30, ascii: 0.00,
+        summary: '<strong>方案 B（全屏暗夜防弹棱镜）</strong>：取消满屏密集 ASCII 乱码，全屏化作大型竖向长虹棱镜观察窗；左侧指挥区自动衰减扭曲保可读性，鼠标所至局部柔焦透出 A-10C 战机细节。',
+      },
+    };
+
+    const MODE_LABELS = {
+      baseline: '现状基线 (ASCII)',
+      planA: '方案 A · 棱镜带',
+      planB: '方案 B · 全屏棱镜',
+    };
+
+    const GAME_MODES = {
+      zones: {
+        title: '三区肃清 · 联合海空打击',
+        desc: 'A/B/C 三区推进清剿感染集群，支持陆空全兵种协同、实时战术暂停与 540p 微缩沙盘直驱。',
+      },
+      skirmish: {
+        title: '自由演训 · 9KM 战术靶场',
+        desc: '无倒计时自由部署全兵种陆空编组，实时测试 129 型载具协同火力、战争迷雾与空袭打击链。',
+      },
+      editor: {
+        title: '战场地图工坊 · 地形建筑精修',
+        desc: '实时刷绘 2m 高度场与 12 层生态纹理，布置模块化军用机场设施并导出可玩战区存档。',
+      },
+    };
+
+    const cfg = {
+      mode: 'planA',        // 'baseline' | 'planA' | 'planB'
+      palette: 'gold',      // 'gold' | 'tactical' | 'violet'
+      bandPos: 'bottom',    // 'bottom' | 'right'
+      source: 'hybrid',     // 'hybrid' | 'video' | 'liquid'
+      split: false,
+      splitX: 0.50,
+      splitLeft: 'planA',
+      splitRight: 'planB',
+      ribs: 11,
+      refract: 0.82,
+      liquid: 0.76,
+      speed: 0.65,
+      disp: 0.70,
+      bevel: 0.66,
+      bleed: 0.82,
+      band: 0.30,
+      ascii: 0.14,
+    };
+
+    const state = {
+      videoReady: false,
+      videoUsing: false,
+      videoLabel: '程序化液态炮火光源（离线自包含）',
+      mouseX: 0.66,
+      mouseY: 0.44,
+      tMouseX: 0.66,
+      tMouseY: 0.44,
+      mouseActive: 0,
+      tMouseActive: 0,
+      ctaFocus: 0,
+      tCtaFocus: 0,
+      fps: 60,
+    };
+
+    // =========================================================================
+    // 2. 视频源加载（8800 服务自动直连 V003 A-10C 视频；纯 file:// 优雅回退）
+    // =========================================================================
+    const video = document.createElement('video');
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.crossOrigin = 'anonymous';
+    video.playbackRate = 0.9;
+
+    const candidateUrls = location.protocol.startsWith('http')
+      ? ['/public/assets/lobby/scavenger-lobby-a10-540p.mp4?v=v003-a10-pure']
+      : [];
+
+    let candidateIdx = 0;
+    const sourceStatusEl = document.getElementById('source-status');
+
+    function setSourceStatus(text, isOk = true) {
+      state.videoLabel = text;
+      sourceStatusEl.textContent = text;
+      sourceStatusEl.style.color = isOk ? 'var(--ui-state-safe)' : 'var(--ui-state-select)';
+    }
+
+    function tryNextVideo() {
+      if (candidateIdx >= candidateUrls.length) {
+        setSourceStatus('离线液态炮火源（点顶栏“载入视频”可接入 A-10C MP4）', false);
+        return;
+      }
+      video.src = candidateUrls[candidateIdx++];
+    }
+
+    video.addEventListener('loadeddata', () => {
+      state.videoReady = true;
+      video.playbackRate = 0.9;
+      video.play().catch(() => {});
+      setSourceStatus('已直连 A-10C 实机视频 V003 (20s)', true);
+    });
+    video.addEventListener('error', () => {
+      state.videoReady = false;
+      tryNextVideo();
+    });
+    tryNextVideo();
+
+    // =========================================================================
+    // 3. WebGL2 多 Pass 光学管线（Dual-Kawase 金字塔 + 液态长虹棱镜着色器）
+    // =========================================================================
+    const canvas = document.getElementById('optical-canvas');
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) {
+      setSourceStatus('当前浏览器未启用 WebGL2', false);
+      return;
+    }
+
+    const VS_QUAD = `#version 300 es
+    const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+    out vec2 vUv;
+    void main() {
+      vec2 p = POS[gl_VertexID];
+      vUv = p * 0.5 + 0.5;
+      gl_Position = vec4(p, 0.0, 1.0);
+    }`;
+
+    // Pass 0：采样视频或程序化暗夜 A-10C 炮火演播源 -> rtL0
+    const FS_PREP = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+    uniform sampler2D uSource;
+    uniform float uHasVideo;
+    uniform float uTime;
+    uniform vec2 uParallax;
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p); vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                 mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+
+    vec3 syntheticBattlefield(vec2 uv, float t) {
+      // 离线打开无视频时，生成深曜暗夜空军基地 + 远景暖金火光与曳光弹流（高反差不泛白）
+      vec3 col = mix(vec3(0.012, 0.015, 0.024), vec3(0.032, 0.042, 0.064), smoothstep(0.0, 1.0, uv.y));
+      // 暗夜跑道斜纵轴微光
+      float diag = abs((uv.x - 0.60) * 0.82 + (uv.y - 0.44) * 0.56);
+      col += vec3(0.045, 0.055, 0.075) * exp(-diag * 9.5);
+      // 远景航弹暖金爆心（收敛半径、高反差暗烟）
+      vec2 b1 = vec2(0.62 + sin(t * 0.36) * 0.12, 0.38 + cos(t * 0.28) * 0.07);
+      vec2 b2 = vec2(0.78 + cos(t * 0.46) * 0.08, 0.52 + sin(t * 0.40) * 0.08);
+      float n = noise(uv * 5.5 + vec2(t * 0.30, -t * 0.18));
+      float f1 = exp(-length((uv - b1) * vec2(1.5, 1.8)) * 5.8) * (0.65 + 0.55 * n);
+      float f2 = exp(-length((uv - b2) * vec2(1.7, 1.7)) * 7.0) * (0.60 + 0.50 * noise(uv * 7.5 - t * 0.42));
+      col += vec3(0.88, 0.56, 0.18) * f1 + vec3(0.74, 0.42, 0.14) * f2;
+      // 细锐 30mm 曳光弹流
+      float strafe = exp(-abs((uv.y - 0.24) - (uv.x - 0.42) * 0.56 - sin(t * 0.75) * 0.03) * 44.0);
+      float pulse = smoothstep(0.2, 0.95, 0.5 + 0.5 * sin(uv.x * 32.0 - t * 8.5));
+      col += vec3(1.10, 0.82, 0.36) * strafe * pulse * smoothstep(0.30, 0.85, uv.x);
+      return col;
+    }
+
+    void main() {
+      vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+      uv = (uv - 0.5) * 0.965 + 0.5 + uParallax;
+      uv = clamp(uv, 0.002, 0.998);
+      if (uHasVideo > 0.5) {
+        fragColor = texture(uSource, uv);
+      } else {
+        fragColor = vec4(syntheticBattlefield(vUv + uParallax, uTime), 1.0);
+      }
+    }`;
+
+    const FS_KAWASE_DOWN = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+    uniform sampler2D uTex;
+    uniform vec2 uOffset;
+    void main() {
+      vec4 c = texture(uTex, vUv) * 4.0;
+      c += texture(uTex, clamp(vUv + vec2(-uOffset.x, -uOffset.y), 0.002, 0.998));
+      c += texture(uTex, clamp(vUv + vec2( uOffset.x, -uOffset.y), 0.002, 0.998));
+      c += texture(uTex, clamp(vUv + vec2(-uOffset.x,  uOffset.y), 0.002, 0.998));
+      c += texture(uTex, clamp(vUv + vec2( uOffset.x,  uOffset.y), 0.002, 0.998));
+      fragColor = c * 0.125;
+    }`;
+
+    const FS_KAWASE_UP = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+    uniform sampler2D uTex;
+    uniform vec2 uOffset;
+    void main() {
+      vec4 s = vec4(0.0);
+      s += texture(uTex, clamp(vUv + vec2(-uOffset.x * 2.0, 0.0), 0.002, 0.998));
+      s += texture(uTex, clamp(vUv + vec2(-uOffset.x,  uOffset.y), 0.002, 0.998)) * 2.0;
+      s += texture(uTex, clamp(vUv + vec2(0.0,  uOffset.y * 2.0), 0.002, 0.998));
+      s += texture(uTex, clamp(vUv + vec2( uOffset.x,  uOffset.y), 0.002, 0.998)) * 2.0;
+      s += texture(uTex, clamp(vUv + vec2( uOffset.x * 2.0, 0.0), 0.002, 0.998));
+      s += texture(uTex, clamp(vUv + vec2( uOffset.x, -uOffset.y), 0.002, 0.998)) * 2.0;
+      s += texture(uTex, clamp(vUv + vec2(0.0, -uOffset.y * 2.0), 0.002, 0.998));
+      s += texture(uTex, clamp(vUv + vec2(-uOffset.x, -uOffset.y), 0.002, 0.998)) * 2.0;
+      fragColor = s / 12.0;
+    }`;
+
+    // =========================================================================
+    // 核心合成着色器：支持现状基线 / 方案 A（底部或右侧长虹棱镜带）/ 方案 B（全屏棱镜）
+    // 及可拖拽左右分屏实时对照
+    // =========================================================================
+    const FS_COMPOSITE = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    out vec4 fragColor;
+
+    uniform sampler2D uMild;
+    uniform sampler2D uMid;
+    uniform sampler2D uDeep;
+    uniform sampler2D uAtlas;
+
+    uniform vec2 uRes;
+    uniform float uTime;
+    uniform vec2 uMouse;
+    uniform float uMouseActive;
+    uniform float uCtaFocus;
+
+    uniform int uModeLeft;
+    uniform int uModeRight;
+    uniform float uSplitOn;
+    uniform float uSplitX;
+
+    uniform int uPalette;     // 0=烟炭双金 A3, 1=冷钛光电, 2=原片蓝紫参考
+    uniform int uBandPos;     // 0=底部横带, 1=右侧竖窗
+    uniform int uSourceMode;  // 0=A-10C+液态混合, 1=纯A-10C视频, 2=纯液态金属波
+
+    uniform float uRibs;
+    uniform float uRefract;
+    uniform float uLiquidAmp;
+    uniform float uSpeed;
+    uniform float uDisp;
+    uniform float uBevel;
+    uniform float uBleed;
+    uniform float uBandSize;
+    uniform float uAsciiAlpha;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash12(i), hash12(i + vec2(1.0, 0.0)), u.x),
+        mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    // 复刻原片“黑曜石暗池 + 宽幅丝绸液态波峰 + 镜面焦散线”的高反差流体场
+    vec3 sampleLiquidSilk(vec2 uv, float t) {
+      // 横向舒展、纵向涌动的丝绸波浪曲面（留足 50%+ 深曜黑暗池，高级感来自极高明暗比）
+      float x = uv.x * 3.2;
+      float waveA = 0.48
+        + 0.24 * sin(x * 1.15 - t * 0.62)
+        + 0.14 * cos(x * 2.10 + t * 0.48 + sin(uv.y * 2.8 - t * 0.35) * 0.8);
+      float waveB = 0.34
+        + 0.22 * cos(x * 1.45 + t * 0.52 + 1.4)
+        + 0.12 * sin(x * 2.65 - t * 0.70);
+
+      float dA = uv.y - waveA;
+      float dB = uv.y - waveB;
+
+      // 宽幅丝绸亮带 + 极锐液态高光脊线（模拟厚玻璃背后的流动金属/液态玻璃波面）
+      float silkA = exp(-dA * dA * 18.0);
+      float crestA = exp(-abs(dA) * 26.0);
+      float silkB = exp(-dB * dB * 14.0);
+      float crestB = exp(-abs(dB) * 22.0);
+
+      // 缓慢漂移的冷暖明暗团块（让不同玻璃柱明暗错落，有些柱近乎纯黑、有些柱高亮通透）
+      float poolMask = smoothstep(0.18, 0.86, 0.5 + 0.5 * sin(uv.x * 4.4 - t * 0.38 + cos(uv.y * 2.2) * 0.7));
+      float darkPocket = smoothstep(0.10, 0.72, 0.5 + 0.5 * cos(uv.x * 3.1 + t * 0.29 + 1.2));
+
+      if (uPalette == 0) {
+        // Scavenger A3 烟炭双金：深曜烟炭底 + 冷钢蓝暗波 + 液态香槟金/琥珀亮脊 + 暖白焦散芯
+        vec3 abyss = vec3(0.008, 0.010, 0.016);
+        vec3 steel = vec3(0.11, 0.21, 0.34);
+        vec3 amber = vec3(0.86, 0.56, 0.16);
+        vec3 champagne = vec3(0.98, 0.84, 0.48);
+        vec3 spec = vec3(1.00, 0.96, 0.84);
+        vec3 c = abyss;
+        c += steel * silkB * (0.45 + 0.75 * darkPocket);
+        c += amber * silkA * (0.35 + 0.85 * poolMask);
+        c += champagne * crestA * (0.55 + 0.65 * poolMask);
+        c += vec3(0.55, 0.74, 0.94) * crestB * 0.48 * darkPocket;
+        c += spec * pow(clamp(crestA * 0.85 + crestB * 0.35, 0.0, 1.0), 2.4) * 0.72;
+        return c;
+      } else if (uPalette == 1) {
+        // 光电冷钛：曜石黑 + 冷青钛波 + 液态水银白亮脊
+        vec3 abyss = vec3(0.008, 0.012, 0.018);
+        vec3 cyan = vec3(0.12, 0.36, 0.52);
+        vec3 titanium = vec3(0.66, 0.80, 0.90);
+        vec3 core = vec3(0.96, 0.97, 1.00);
+        vec3 c = abyss;
+        c += cyan * silkB * (0.45 + 0.75 * darkPocket);
+        c += titanium * silkA * (0.38 + 0.75 * poolMask);
+        c += core * pow(clamp(crestA * 0.9 + crestB * 0.4, 0.0, 1.0), 1.9) * 0.90;
+        return c;
+      } else {
+        // 原片参考（The New Liquid Intelligence）：极黑曜石 + 钴蓝 + 冰紫 + 暖香槟银高光
+        vec3 abyss = vec3(0.006, 0.007, 0.014);
+        vec3 cobalt = vec3(0.12, 0.30, 0.86);
+        vec3 violet = vec3(0.52, 0.28, 0.84);
+        vec3 warmSilk = vec3(0.94, 0.78, 0.62);
+        vec3 silver = vec3(0.94, 0.96, 1.00);
+        vec3 c = abyss;
+        c += cobalt * silkB * (0.50 + 0.75 * darkPocket);
+        c += violet * silkA * 0.58 * (1.0 - poolMask * 0.45);
+        c += warmSilk * silkA * 0.65 * poolMask;
+        c += silver * pow(clamp(crestA * 0.9 + crestB * 0.45, 0.0, 1.0), 2.0) * 0.92;
+        return c;
+      }
+    }
+
+    // 电影调色（对齐线上主菜单冷硬去绿基底，保留暗部纵深）
+    vec3 gradeCinema(vec3 col) {
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, 0.76);
+      if (uPalette == 0) {
+        col *= vec3(1.03, 0.94, 0.99);
+        col = mix(col, col * vec3(0.88, 0.94, 1.10), smoothstep(0.50, 0.06, l) * 0.34);
+        col += vec3(0.10, 0.06, 0.01) * smoothstep(0.45, 0.92, l);
+      } else if (uPalette == 1) {
+        col *= vec3(0.92, 1.00, 1.08);
+      } else {
+        col *= vec3(0.94, 0.90, 1.14);
+      }
+      col = pow(max(col, 0.0), vec3(1.08)) * 0.95;
+      return col;
+    }
+
+    vec3 sampleSceneSoft(vec2 uv, float blurLvl) {
+      uv = clamp(uv, 0.003, 0.997);
+      vec3 c0 = texture(uMild, uv).rgb;
+      vec3 c1 = texture(uMid, uv).rgb;
+      vec3 c2 = texture(uDeep, uv).rgb;
+      vec3 c = (blurLvl < 0.5) ? mix(c0, c1, blurLvl * 2.0) : mix(c1, c2, (blurLvl - 0.5) * 2.0);
+      return gradeCinema(c);
+    }
+
+    // 获取长虹棱镜背后被折射的综合光源（A-10C 实机炮火 / 液态丝绸波 / 双源融合）
+    vec3 sampleGlassBehind(vec2 uv, float t, float blurLvl) {
+      vec3 vid = sampleSceneSoft(uv, blurLvl);
+      float vl = dot(vid, vec3(0.2126, 0.7152, 0.0722));
+      // 压暗视频中灰底、只提纯爆炸火球/炮火/高光轮廓作为穿透玻璃的实体光源
+      vec3 vidPunch = pow(max(vid, 0.0), vec3(1.45)) * (0.95 + smoothstep(0.28, 0.85, vl) * 1.35);
+      vec3 liq = sampleLiquidSilk(uv, t);
+
+      if (uSourceMode == 1) {
+        return vidPunch + liq * 0.16;
+      } else if (uSourceMode == 2) {
+        return liq;
+      } else {
+        // 双源融合：以高反差液态暗池为骨，叠加 A-10C 实机炮火与剪影的真实光影脉冲
+        return liq * 0.84 + vidPunch * 0.78;
+      }
+    }
+
+    // 核心函数：物理圆柱长虹液态棱镜玻璃（Fluted Liquid Glass · 无廉价绿紫彩虹污渍）
+    vec3 evalFlutedGlass(vec2 uv, float ribsCount, float refractStr, float liquidStr, float dispStr, float bevelStr, float t, float blurLvl) {
+      float colIdx = floor(uv.x * ribsCount);
+      float fx = fract(uv.x * ribsCount); // 0..1 within single vertical rib
+      float cx = fx - 0.5;                // -0.5..0.5
+
+      // 半圆柱凸透镜法线：中心平缓、靠近左右柱壁急剧弯曲，拉出原片标志性的阶梯断裂波峰
+      float nx = sin(cx * 3.14159265);
+      float edgeBend = sign(cx) * pow(abs(cx) * 2.0, 2.15);
+
+      // 相邻玻璃柱的微阶梯高度差（模拟真实长虹玻璃列间错位）
+      float ribSeed = hash12(vec2(colIdx, 7.13));
+      float stepY = (ribSeed - 0.5) * 0.048 * refractStr + sin(colIdx * 0.85 + t * 0.35) * 0.032 * liquidStr;
+
+      // 柔和的液态扭曲场
+      float wX = sin(uv.y * 5.2 + colIdx * 0.55 - t * 0.85) * 0.022 * liquidStr;
+      float wY = cos(uv.x * 4.5 - uv.y * 3.2 + t * 0.72) * 0.045 * liquidStr;
+
+      // 鼠标接近时产生细腻玻璃水波涟漪
+      vec2 mDelta = uv - uMouse;
+      mDelta.x *= uRes.x / max(1.0, uRes.y);
+      float mDist = length(mDelta);
+      float mRipple = sin(mDist * 20.0 - uTime * 4.0) * exp(-mDist * 4.6) * uMouseActive * 0.014;
+
+      float dxBase = (nx * 0.036 + edgeBend * 0.044) * refractStr + wX + mRipple;
+      float dyBase = stepY + wY + pow(abs(cx) * 2.0, 1.8) * 0.028 * refractStr + mRipple;
+
+      // 极克制的物理棱镜微色散（只在玻璃厚边缘拉出 2~4px 精致暖金/冷蓝棱镜边，绝不出现荧光绿）
+      float edgeFactor = 0.25 + 1.25 * pow(abs(cx) * 2.0, 1.5);
+      float dDisp = 0.0046 * dispStr * edgeFactor;
+
+      vec2 uvR = uv + vec2(dxBase + dDisp,        dyBase + dDisp * 0.22);
+      vec2 uvG = uv + vec2(dxBase,                dyBase);
+      vec2 uvB = uv + vec2(dxBase - dDisp * 1.15, dyBase - dDisp * 0.22);
+
+      vec3 colR = sampleGlassBehind(uvR, t, blurLvl);
+      vec3 colG = sampleGlassBehind(uvG, t, blurLvl);
+      vec3 colB = sampleGlassBehind(uvB, t, blurLvl);
+      // 柔和色散合成：保留 G 通道稳定性、只让 R/B 做冷暖棱镜错位，彻底消除荧光绿条纹
+      vec3 glass = vec3(mix(colG.r, colR.r, 0.88), colG.g, mix(colG.b, colB.b, 0.90));
+
+      // 圆柱玻璃实体光影：柱面柔和弧光 + 极细左肩菲涅尔镜面反光 + 柱间深暗沟槽
+      float groove = smoothstep(0.0, 0.048, fx) * smoothstep(0.0, 0.048, 1.0 - fx);
+      float leftRim  = exp(-pow((fx - 0.042) / 0.022, 2.0));
+      float rightRim = exp(-pow((fx - 0.958) / 0.020, 2.0));
+      float lum = dot(glass, vec3(0.299, 0.587, 0.114));
+      float specMask = smoothstep(0.06, 0.78, lum);
+
+      vec3 rimTint = (uPalette == 0) ? vec3(1.00, 0.90, 0.64)
+                   : (uPalette == 1) ? vec3(0.80, 0.93, 1.00)
+                   : vec3(0.88, 0.90, 1.00);
+
+      float cylShade = 0.78 + 0.26 * cos(cx * 2.7) + 0.08 * sin(cx * 3.14159);
+      glass *= mix(1.0, cylShade * (0.58 + 0.42 * groove), clamp(bevelStr, 0.0, 1.0));
+      glass += rimTint * (leftRim * 0.22 + rightRim * 0.11) * bevelStr * (0.18 + 0.95 * specMask);
+
+      // 极细玻璃柱接缝深黑切割线（原片最利落的工业感来源）
+      float seam = 1.0 - smoothstep(0.0, 0.015, min(fx, 1.0 - fx));
+      glass *= (1.0 - seam * 0.62 * bevelStr);
+
+      return glass;
+    }
+
+    // 稀疏战术 ASCII 叠加层（用于现状基线 & 方案 A 可选微残留）
+    vec3 applyAscii(vec2 uv, vec3 baseCol, float alphaAmt) {
+      if (alphaAmt <= 0.005) return baseCol;
+      float cell = 14.0;
+      vec2 pix = uv * uRes;
+      vec2 cellId = floor(pix / cell);
+      vec2 local = fract(pix / cell);
+      vec2 cellUv = (cellId + 0.5) * cell / uRes;
+
+      vec3 s = sampleSceneSoft(cellUv, 0.25);
+      float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+      float gx = abs(dot(sampleSceneSoft(cellUv + vec2(0.006, 0.0), 0.15), vec3(0.33)) - lum);
+      float energy = clamp(lum * 0.82 + gx * 3.2, 0.0, 1.0);
+      float mask = smoothstep(0.38, 0.72, energy);
+      // 左侧指挥刃安全区保护
+      mask *= smoothstep(0.20, 0.40, uv.x);
+
+      float tick = floor(uTime * 6.0 + hash12(cellId) * 9.0);
+      float gIdx = floor(clamp(energy * 10.0 + sin(tick) * 0.6, 1.0, 11.0));
+      vec2 atlasUv = vec2((gIdx + local.x) / 12.0, 1.0 - local.y);
+      float glyph = texture(uAtlas, atlasUv).r;
+
+      vec3 gCol = (uPalette == 0) ? vec3(0.96, 0.83, 0.46)
+                : (uPalette == 1) ? vec3(0.68, 0.88, 0.98)
+                : vec3(0.84, 0.78, 1.00);
+      return baseCol + gCol * glyph * mask * alphaAmt * 0.85;
+    }
+
+    // 渲染单个指定方案（0=现状基线，1=方案 A，2=方案 B）
+    vec3 renderMode(int mode, vec2 uv) {
+      float t = uTime * uSpeed;
+
+      // 0: 现状基线（Dual-Kawase 失焦 + 三元 ASCII）
+      if (mode == 0) {
+        vec3 bg = sampleSceneSoft(uv, 0.56);
+        // 左侧柔和暗幕 + 压暗电影边角
+        bg *= mix(0.34, 1.0, smoothstep(0.04, 0.42, uv.x));
+        bg = applyAscii(uv, bg, 0.64);
+        // 顶部/底部轻微暗角
+        float vig = 1.0 - 0.34 * pow(length((uv - 0.5) * vec2(1.1, 1.25)), 2.0);
+        return bg * vig;
+      }
+
+      // 1: 方案 A（中上 A-10C 清晰柔焦舞台 + 底部或右侧长虹液态棱镜带 + 环境溢光）
+      if (mode == 1) {
+        // 舞台主背景：上区较清晰保留 A-10C 战机与弹道，略带电影焦外
+        float blurTop = mix(0.28, 0.48, smoothstep(0.30, 0.0, uv.x));
+        vec3 stageBg = sampleSceneSoft(uv, blurTop);
+        // 让上区压沉为暗夜剧场基底，突出液态棱镜与文字层次
+        stageBg *= mix(0.32, 0.86, smoothstep(0.05, 0.46, uv.x));
+        stageBg = applyAscii(uv, stageBg, uAsciiAlpha);
+
+        if (uBandPos == 0) {
+          // 底部横带（原片构图：底部 uBandSize 占比为竖向长虹液态棱镜玻璃）
+          float bandH = uBandSize;
+          float inBand = 1.0 - smoothstep(bandH - 0.0025, bandH + 0.0025, uv.y);
+
+          // 底部玻璃区域内部：把 uv.y 映射到 0..1 的条带局部坐标以增强波峰可见性
+          vec2 glassUv = vec2(uv.x, mix(0.18, 0.82, clamp(uv.y / max(bandH, 0.05), 0.0, 1.0)));
+          vec3 glassCol = evalFlutedGlass(glassUv, uRibs, uRefract, uLiquidAmp, uDisp, uBevel, t, 0.20);
+
+          // 玻璃顶边极细冷金倒角高光棱线
+          float topEdge = exp(-pow((uv.y - bandH) / 0.0032, 2.0));
+          vec3 edgeTint = (uPalette == 0) ? vec3(0.98, 0.86, 0.54)
+                        : (uPalette == 1) ? vec3(0.75, 0.92, 1.00)
+                        : vec3(0.84, 0.80, 1.00);
+
+          // 核心灵魂：玻璃带向正上方暗背景溢出的紧致漫反射光晕（上 55% 保持深曜暗室高级感）
+          float aboveDist = max(0.0, uv.y - bandH);
+          vec3 bleedSample = sampleGlassBehind(vec2(uv.x, 0.66), t, 0.90);
+          float bleedFalloff = exp(-aboveDist * 9.2) * smoothstep(0.0, 0.012, uv.y - bandH + 0.012);
+          float bleedMask = mix(0.28, 0.95, smoothstep(0.16, 0.72, uv.x));
+          vec3 upperWithBleed = stageBg * (0.68 + 0.32 * smoothstep(0.0, 0.55, uv.y)) + bleedSample * bleedFalloff * uBleed * 0.54 * bleedMask;
+
+          // 底部条带底缘微压暗增加厚玻璃重量感
+          glassCol *= (0.72 + 0.28 * smoothstep(0.0, 0.16, uv.y / max(bandH, 0.05)));
+
+          vec3 col = mix(upperWithBleed, glassCol, inBand);
+          col += edgeTint * topEdge * (0.24 + 0.32 * uBevel);
+          return col;
+        } else {
+          // 右侧竖窗（右侧 uBandSize+0.18 宽度的全高竖向长虹棱镜舞台）
+          float splitEdge = 1.0 - (uBandSize + 0.18);
+          float inBand = smoothstep(splitEdge - 0.003, splitEdge + 0.003, uv.x);
+          vec3 glassCol = evalFlutedGlass(uv, uRibs, uRefract, uLiquidAmp, uDisp, uBevel, t, 0.22);
+
+          float leftDist = max(0.0, splitEdge - uv.x);
+          vec3 bleedSample = sampleGlassBehind(vec2(splitEdge + 0.04, uv.y), t, 0.90);
+          vec3 leftWithBleed = stageBg * 0.78 + bleedSample * exp(-leftDist * 8.0) * uBleed * 0.46;
+
+          float vEdge = exp(-pow((uv.x - splitEdge) / 0.0028, 2.0));
+          vec3 edgeTint = (uPalette == 0) ? vec3(0.98, 0.86, 0.54)
+                        : (uPalette == 1) ? vec3(0.75, 0.92, 1.00)
+                        : vec3(0.84, 0.80, 1.00);
+
+          vec3 col = mix(leftWithBleed, glassCol, inBand);
+          col += edgeTint * vEdge * (0.22 + 0.32 * uBevel);
+          return col;
+        }
+      }
+
+      // 2: 方案 B（全屏暗夜防弹长虹液态棱镜 + 左侧文字安全衰减 + 鼠标局部清晰透视窗）
+      float leftSafe = smoothstep(0.16, 0.46, uv.x);
+      vec2 md = uv - uMouse;
+      md.x *= uRes.x / max(1.0, uRes.y);
+      float clearSpot = exp(-dot(md, md) * 14.0) * uMouseActive * 0.72;
+      float localRefract = uRefract * mix(0.24, 1.0, leftSafe) * (1.0 - clearSpot * 0.65);
+      float localBevel = uBevel * mix(0.28, 1.0, leftSafe);
+
+      vec3 fullGlass = evalFlutedGlass(uv, uRibs, localRefract, uLiquidAmp, uDisp, localBevel, t, 0.24) * 0.84;
+      vec3 clearPeek = sampleSceneSoft(uv, 0.08);
+
+      // 鼠标聚焦点与 CTA 悬停时让透过玻璃的 A-10C 清晰度微微抬升
+      vec3 col = mix(fullGlass, clearPeek * 1.04, clearSpot * 0.48 + uCtaFocus * 0.14 * leftSafe);
+      // 左侧无框渐隐暗幕 + 顶部轻压暗，确保指挥刃与右上战区简报绝对锐利
+      col *= mix(0.24, 1.0, smoothstep(0.02, 0.40, uv.x));
+      col *= mix(0.68, 1.0, smoothstep(1.0, 0.70, uv.y));
+      float vig = 1.0 - 0.34 * pow(length((uv - 0.5) * vec2(1.08, 1.2)), 2.0);
+      col *= vig;
+      col = applyAscii(uv, col, uAsciiAlpha);
+      return col;
+    }
+
+    void main() {
+      vec3 col;
+      if (uSplitOn > 0.5) {
+        col = (vUv.x < uSplitX) ? renderMode(uModeLeft, vUv) : renderMode(uModeRight, vUv);
+      } else {
+        col = renderMode(uModeLeft, vUv);
+      }
+
+      // 微幅胶片暗粒（杜绝色带断层）
+      float grain = (hash12(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.022;
+      col += grain;
+
+      // 柔和电影 ACES 近似压缩防止高光硬死白
+      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+      fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }`;
+
+    function compile(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        console.error('Shader error:', gl.getShaderInfoLog(sh));
+        return null;
+      }
+      return sh;
+    }
+
+    function createProg(vsSrc, fsSrc) {
+      const p = gl.createProgram();
+      gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(p));
+        return null;
+      }
+      return p;
+    }
+
+    const progPrep = createProg(VS_QUAD, FS_PREP);
+    const progDown = createProg(VS_QUAD, FS_KAWASE_DOWN);
+    const progUp = createProg(VS_QUAD, FS_KAWASE_UP);
+    const progComp = createProg(VS_QUAD, FS_COMPOSITE);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    function createTex() {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return tex;
+    }
+
+    function createRT(w, h) {
+      const tex = createTex();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const fbo = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { tex, fbo, w, h };
+    }
+
+    // ASCII 字符图集（12 格）
+    const atlasCanvas = document.createElement('canvas');
+    atlasCanvas.width = 12 * 32;
+    atlasCanvas.height = 32;
+    const actx = atlasCanvas.getContext('2d');
+    actx.fillStyle = '#000';
+    actx.fillRect(0, 0, atlasCanvas.width, atlasCanvas.height);
+    actx.fillStyle = '#fff';
+    actx.font = '700 22px Consolas, monospace';
+    actx.textAlign = 'center';
+    actx.textBaseline = 'middle';
+    const charset = '  .:-=+*2t#X';
+    for (let i = 0; i < 12; i++) {
+      actx.fillText(charset[i] || ' ', i * 32 + 16, 17);
+    }
+    const texAtlas = createTex();
+    gl.bindTexture(gl.TEXTURE_2D, texAtlas);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+
+    const texSource = createTex();
+    gl.bindTexture(gl.TEXTURE_2D, texSource);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([10, 12, 18, 255]));
+
+    let rtL0, rtL1, rtL2, rtU1, rtU0;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.max(320, Math.floor(window.innerWidth * dpr));
+      const h = Math.max(240, Math.floor(window.innerHeight * dpr));
+      if (canvas.width === w && canvas.height === h && rtL0) return;
+      canvas.width = w;
+      canvas.height = h;
+      for (const rt of [rtL0, rtL1, rtL2, rtU1, rtU0]) {
+        if (rt) { gl.deleteFramebuffer(rt.fbo); gl.deleteTexture(rt.tex); }
+      }
+      const w0 = Math.max(160, Math.floor(w * 0.5));
+      const h0 = Math.max(90, Math.floor(h * 0.5));
+      rtL0 = createRT(w0, h0);
+      rtL1 = createRT(Math.max(80, w0 >> 1), Math.max(45, h0 >> 1));
+      rtL2 = createRT(Math.max(40, w0 >> 2), Math.max(24, h0 >> 2));
+      rtU1 = createRT(rtL1.w, rtL1.h);
+      rtU0 = createRT(rtL0.w, rtL0.h);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const locP = {
+      uSource: gl.getUniformLocation(progPrep, 'uSource'),
+      uHasVideo: gl.getUniformLocation(progPrep, 'uHasVideo'),
+      uTime: gl.getUniformLocation(progPrep, 'uTime'),
+      uParallax: gl.getUniformLocation(progPrep, 'uParallax'),
+    };
+    const locD = {
+      uTex: gl.getUniformLocation(progDown, 'uTex'),
+      uOffset: gl.getUniformLocation(progDown, 'uOffset'),
+    };
+    const locU = {
+      uTex: gl.getUniformLocation(progUp, 'uTex'),
+      uOffset: gl.getUniformLocation(progUp, 'uOffset'),
+    };
+    const locC = {};
+    for (const name of [
+      'uMild','uMid','uDeep','uAtlas','uRes','uTime','uMouse','uMouseActive','uCtaFocus',
+      'uModeLeft','uModeRight','uSplitOn','uSplitX','uPalette','uBandPos','uSourceMode',
+      'uRibs','uRefract','uLiquidAmp','uSpeed','uDisp','uBevel','uBleed','uBandSize','uAsciiAlpha'
+    ]) {
+      locC[name] = gl.getUniformLocation(progComp, name);
+    }
+
+    function runKawase(prog, loc, srcTex, dstRT, spread) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dstRT.fbo);
+      gl.viewport(0, 0, dstRT.w, dstRT.h);
+      gl.useProgram(prog);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, srcTex);
+      gl.uniform1i(loc.uTex, 0);
+      gl.uniform2f(loc.uOffset, spread / dstRT.w, spread / dstRT.h);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    const modeToInt = m => (m === 'baseline' ? 0 : m === 'planA' ? 1 : 2);
+    const palToInt = p => (p === 'gold' ? 0 : p === 'tactical' ? 1 : 2);
+    const srcToInt = s => (s === 'hybrid' ? 0 : s === 'video' ? 1 : 2);
+
+    // =========================================================================
+    // 4. UI 交互与参数绑定
+    // =========================================================================
+    const rootEl = document.getElementById('stage-root');
+    const tunerEl = document.getElementById('tuner-panel');
+    const summaryEl = document.getElementById('mode-summary');
+    const splitCurtainEl = document.getElementById('split-curtain');
+    const splitLeftLbl = document.getElementById('split-left-lbl');
+    const splitRightLbl = document.getElementById('split-right-lbl');
+    const toastEl = document.getElementById('toast-pop');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-show');
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => toastEl.classList.remove('is-show'), 1800);
+    }
+
+    const sliders = [
+      ['ribs', 'sl-ribs', 'val-ribs', v => String(Math.round(v))],
+      ['refract', 'sl-refract', 'val-refract', v => Number(v).toFixed(2)],
+      ['liquid', 'sl-liquid', 'val-liquid', v => Number(v).toFixed(2)],
+      ['speed', 'sl-speed', 'val-speed', v => Number(v).toFixed(2)],
+      ['disp', 'sl-disp', 'val-disp', v => Number(v).toFixed(2)],
+      ['bevel', 'sl-bevel', 'val-bevel', v => Number(v).toFixed(2)],
+      ['bleed', 'sl-bleed', 'val-bleed', v => Number(v).toFixed(2)],
+      ['band', 'sl-band', 'val-band', v => `${Math.round(v * 100)}%`],
+      ['ascii', 'sl-ascii', 'val-ascii', v => Number(v).toFixed(2)],
+    ];
+
+    function syncSlidersFromCfg() {
+      for (const [k, slId, valId, fmt] of sliders) {
+        const el = document.getElementById(slId);
+        el.value = cfg[k];
+        document.getElementById(valId).textContent = fmt(cfg[k]);
+      }
+      const isA = cfg.mode === 'planA' || (cfg.split && (cfg.splitLeft === 'planA' || cfg.splitRight === 'planA'));
+      document.getElementById('sec-planA-layout').style.display = isA ? '' : 'none';
+      document.getElementById('row-band-size').style.display = isA ? '' : 'none';
+    }
+
+    for (const [k, slId, valId, fmt] of sliders) {
+      const el = document.getElementById(slId);
+      el.addEventListener('input', () => {
+        cfg[k] = parseFloat(el.value);
+        document.getElementById(valId).textContent = fmt(cfg[k]);
+      });
+    }
+
+    function applyMode(mode, applyPresetDefaults = true) {
+      cfg.mode = mode;
+      if (applyPresetDefaults && MODE_DEFAULTS[mode]) {
+        const d = MODE_DEFAULTS[mode];
+        for (const k of ['ribs','refract','liquid','speed','disp','bevel','bleed','band','ascii']) {
+          cfg[k] = d[k];
+        }
+      }
+      summaryEl.innerHTML = MODE_DEFAULTS[mode].summary;
+      document.querySelectorAll('.review-bar [data-mode]').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.mode === mode);
+      });
+      syncSlidersFromCfg();
+    }
+
+    document.querySelectorAll('.review-bar [data-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (cfg.split) toggleSplit(false);
+        applyMode(btn.dataset.mode, true);
+      });
+    });
+
+    document.querySelectorAll('[data-palette]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cfg.palette = btn.dataset.palette;
+        document.querySelectorAll('[data-palette]').forEach(b => b.classList.toggle('is-active', b === btn));
+      });
+    });
+
+    document.querySelectorAll('[data-band-pos]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cfg.bandPos = btn.dataset.bandPos;
+        document.querySelectorAll('[data-band-pos]').forEach(b => b.classList.toggle('is-active', b === btn));
+      });
+    });
+
+    document.querySelectorAll('[data-source]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cfg.source = btn.dataset.source;
+        document.querySelectorAll('[data-source]').forEach(b => b.classList.toggle('is-active', b === btn));
+      });
+    });
+
+    function updateSplitUi() {
+      splitCurtainEl.style.left = `${(cfg.splitX * 100).toFixed(2)}%`;
+      splitLeftLbl.textContent = `左：${MODE_LABELS[cfg.splitLeft]}`;
+      splitRightLbl.textContent = `右：${MODE_LABELS[cfg.splitRight]}`;
+    }
+
+    function toggleSplit(force) {
+      cfg.split = typeof force === 'boolean' ? force : !cfg.split;
+      rootEl.classList.toggle('is-split', cfg.split);
+      document.getElementById('btn-split').classList.toggle('is-active', cfg.split);
+      updateSplitUi();
+      syncSlidersFromCfg();
+    }
+
+    document.getElementById('btn-split').addEventListener('click', () => toggleSplit());
+    document.querySelectorAll('[data-split-pair]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [l, r] = btn.dataset.splitPair.split('|');
+        cfg.splitLeft = l;
+        cfg.splitRight = r;
+        document.querySelectorAll('[data-split-pair]').forEach(b => b.classList.toggle('is-active', b === btn));
+        toggleSplit(true);
+      });
+    });
+
+    // 拖拽分屏拉帘
+    let draggingSplit = false;
+    splitCurtainEl.addEventListener('pointerdown', e => {
+      draggingSplit = true;
+      splitCurtainEl.setPointerCapture(e.pointerId);
+    });
+    window.addEventListener('pointermove', e => {
+      state.tMouseX = e.clientX / Math.max(1, window.innerWidth);
+      state.tMouseY = 1.0 - e.clientY / Math.max(1, window.innerHeight);
+      state.tMouseActive = 1.0;
+      if (draggingSplit) {
+        cfg.splitX = Math.min(0.92, Math.max(0.08, e.clientX / Math.max(1, window.innerWidth)));
+        updateSplitUi();
+      }
+    }, { passive: true });
+    window.addEventListener('pointerup', () => { draggingSplit = false; });
+    window.addEventListener('pointerleave', () => { state.tMouseActive = 0; });
+
+    document.getElementById('btn-toggle-hud').addEventListener('click', e => {
+      const on = rootEl.classList.toggle('is-hide-hud');
+      e.currentTarget.classList.toggle('is-active', on);
+    });
+
+    document.getElementById('btn-toggle-tuner').addEventListener('click', e => {
+      const collapsed = tunerEl.classList.toggle('is-collapsed');
+      e.currentTarget.classList.toggle('is-active', !collapsed);
+    });
+
+    document.getElementById('btn-zen').addEventListener('click', () => {
+      rootEl.classList.toggle('is-zen');
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      applyMode(cfg.mode, true);
+      showToast('已恢复当前方案推荐参数');
+    });
+
+    document.getElementById('btn-copy-json').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        mode: cfg.mode,
+        palette: cfg.palette,
+        bandPos: cfg.bandPos,
+        source: cfg.source,
+        ribs: cfg.ribs,
+        refract: cfg.refract,
+        liquid: cfg.liquid,
+        speed: cfg.speed,
+        disp: cfg.disp,
+        bevel: cfg.bevel,
+        bleed: cfg.bleed,
+        band: cfg.band,
+        ascii: cfg.ascii,
+      }, null, 2);
+      navigator.clipboard?.writeText(payload).then(
+        () => showToast('参数 JSON 已复制到剪贴板'),
+        () => { console.log(payload); showToast('已输出参数 JSON 至控制台'); }
+      );
+    });
+
+    // 手动载入本地 MP4 / WebM
+    const fileInput = document.getElementById('file-video');
+    document.getElementById('btn-load-video').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      if (!f) return;
+      video.src = URL.createObjectURL(f);
+      video.play().catch(() => {});
+      setSourceStatus(`已载入本地视频：${f.name}`, true);
+    });
+
+    // 主菜单模式器 FLIP 滑块
+    const modeStrip = document.getElementById('mode-strip');
+    const modeInk = document.getElementById('mode-ink');
+    function syncModeInk(activeBtn) {
+      const rStrip = modeStrip.getBoundingClientRect();
+      const rBtn = activeBtn.getBoundingClientRect();
+      modeInk.style.width = `${rBtn.width}px`;
+      modeInk.style.transform = `translate3d(${rBtn.left - rStrip.left}px, 0, 0)`;
+    }
+    modeStrip.querySelectorAll('.lobby-mode-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeStrip.querySelectorAll('.lobby-mode-pill').forEach(b => b.classList.toggle('is-active', b === btn));
+        syncModeInk(btn);
+        const info = GAME_MODES[btn.dataset.gameMode];
+        document.getElementById('hud-mode-title').textContent = info.title;
+        document.getElementById('hud-mode-desc').textContent = info.desc;
+      });
+    });
+    requestAnimationFrame(() => syncModeInk(modeStrip.querySelector('.is-active')));
+
+    // CTA 聚焦联动
+    const btnCta = document.getElementById('btn-cta');
+    btnCta.addEventListener('pointerenter', () => { state.tCtaFocus = 1; });
+    btnCta.addEventListener('pointerleave', () => { state.tCtaFocus = 0; });
+
+    // 键盘快捷键
+    window.addEventListener('keydown', e => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === '0') { toggleSplit(false); applyMode('baseline', true); }
+      else if (k === '1') { toggleSplit(false); applyMode('planA', true); }
+      else if (k === '2') { toggleSplit(false); applyMode('planB', true); }
+      else if (k === 's') { toggleSplit(); }
+      else if (k === 'u') { document.getElementById('btn-toggle-hud').click(); }
+      else if (k === 'p') { document.getElementById('btn-toggle-tuner').click(); }
+      else if (k === 'h') { rootEl.classList.toggle('is-zen'); }
+    });
+
+    // =========================================================================
+    // 5. 渲染主循环
+    // =========================================================================
+    let lastNow = performance.now();
+    const startNow = lastNow;
+    let fpsFrames = 0;
+    let fpsAccum = 0;
+    let videoUploadBlocked = false;
+
+    const sigEl = document.getElementById('hud-sig');
+    const teleEl = document.getElementById('hud-telemetry');
+
+    function render(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+      const tSec = (now - startNow) / 1000;
+
+      const damp = 1 - Math.exp(-8.5 * dt);
+      state.mouseX += (state.tMouseX - state.mouseX) * damp;
+      state.mouseY += (state.tMouseY - state.mouseY) * damp;
+      state.mouseActive += (state.tMouseActive - state.mouseActive) * damp;
+      state.ctaFocus += (state.tCtaFocus - state.ctaFocus) * damp;
+
+      // 上传视频帧（捕获纯 file:// 可能的跨域安全异常并自动切离线程序源）
+      let hasVideoTex = 0.0;
+      if (state.videoReady && !videoUploadBlocked && video.readyState >= 2 && video.videoWidth > 0) {
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, texSource);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+          hasVideoTex = 1.0;
+          state.videoUsing = true;
+        } catch (_err) {
+          videoUploadBlocked = true;
+          state.videoUsing = false;
+          setSourceStatus('离线程序化液态炮火源（8800 访问自动直连 A-10C 视频）', false);
+        }
+      }
+
+      // Pass 0: Prep -> rtL0
+      gl.bindFramebuffer(gl.FRAMEBUFFER, rtL0.fbo);
+      gl.viewport(0, 0, rtL0.w, rtL0.h);
+      gl.useProgram(progPrep);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texSource);
+      gl.uniform1i(locP.uSource, 0);
+      gl.uniform1f(locP.uHasVideo, hasVideoTex);
+      gl.uniform1f(locP.uTime, tSec);
+      gl.uniform2f(locP.uParallax, (state.mouseX - 0.5) * 0.012, (state.mouseY - 0.5) * 0.009);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // Pass 1~4: Dual-Kawase 金字塔模糊
+      runKawase(progDown, locD, rtL0.tex, rtL1, 1.25);
+      runKawase(progDown, locD, rtL1.tex, rtL2, 1.35);
+      runKawase(progUp, locU, rtL2.tex, rtU1, 1.35);
+      runKawase(progUp, locU, rtU1.tex, rtU0, 1.25);
+
+      // Pass 5: 最终液态长虹棱镜合成
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.useProgram(progComp);
+
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rtL0.tex); gl.uniform1i(locC.uMild, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, rtL1.tex); gl.uniform1i(locC.uMid, 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, rtU0.tex); gl.uniform1i(locC.uDeep, 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texAtlas); gl.uniform1i(locC.uAtlas, 3);
+
+      gl.uniform2f(locC.uRes, canvas.width, canvas.height);
+      gl.uniform1f(locC.uTime, tSec);
+      gl.uniform2f(locC.uMouse, state.mouseX, state.mouseY);
+      gl.uniform1f(locC.uMouseActive, state.mouseActive);
+      gl.uniform1f(locC.uCtaFocus, state.ctaFocus);
+
+      gl.uniform1i(locC.uModeLeft, modeToInt(cfg.split ? cfg.splitLeft : cfg.mode));
+      gl.uniform1i(locC.uModeRight, modeToInt(cfg.split ? cfg.splitRight : cfg.mode));
+      gl.uniform1f(locC.uSplitOn, cfg.split ? 1.0 : 0.0);
+      gl.uniform1f(locC.uSplitX, cfg.splitX);
+
+      gl.uniform1i(locC.uPalette, palToInt(cfg.palette));
+      gl.uniform1i(locC.uBandPos, cfg.bandPos === 'bottom' ? 0 : 1);
+      gl.uniform1i(locC.uSourceMode, srcToInt(cfg.source));
+
+      gl.uniform1f(locC.uRibs, cfg.ribs);
+      gl.uniform1f(locC.uRefract, cfg.refract);
+      gl.uniform1f(locC.uLiquidAmp, cfg.liquid);
+      gl.uniform1f(locC.uSpeed, cfg.speed);
+      gl.uniform1f(locC.uDisp, cfg.disp);
+      gl.uniform1f(locC.uBevel, cfg.bevel);
+      gl.uniform1f(locC.uBleed, cfg.bleed);
+      gl.uniform1f(locC.uBandSize, cfg.band);
+      gl.uniform1f(locC.uAsciiAlpha, cfg.ascii);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      fpsFrames++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        state.fps = Math.round(fpsFrames / fpsAccum);
+        const d = new Date();
+        const clk = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+        const sig = (97.6 + Math.sin(tSec * 1.3) * 1.4).toFixed(1);
+        sigEl.textContent = `● SIG ${sig}% · ${clk}`;
+        teleEl.textContent = `9×9 KM 空军基地 · ${MODE_LABELS[cfg.mode]} · GL2 · ${state.fps} FPS`;
+        fpsFrames = 0;
+        fpsAccum = 0;
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // 暴露轻诊断句柄供自动化核验
+    window.__LIQUID_PREVIEW__ = {
+      setMode: m => { toggleSplit(false); applyMode(m, true); },
+      setPalette: p => { cfg.palette = p; document.querySelectorAll('[data-palette]').forEach(b => b.classList.toggle('is-active', b.dataset.palette === p)); },
+      setBandPos: pos => { cfg.bandPos = pos; document.querySelectorAll('[data-band-pos]').forEach(b => b.classList.toggle('is-active', b.dataset.bandPos === pos)); },
+      setSplit: (on, left, right, x) => {
+        if (left) cfg.splitLeft = left;
+        if (right) cfg.splitRight = right;
+        if (typeof x === 'number') cfg.splitX = x;
+        toggleSplit(Boolean(on));
+      },
+      setTunerCollapsed: c => tunerEl.classList.toggle('is-collapsed', Boolean(c)),
+      getState: () => ({ cfg: { ...cfg }, videoReady: state.videoReady, videoUsing: state.videoUsing, fps: state.fps }),
+    };
+
+    applyMode('planA', true);
+    requestAnimationFrame(render);
+  })();
+  </script>
+</body>
+</html>

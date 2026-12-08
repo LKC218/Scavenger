@@ -1,0 +1,427 @@
+{
+  "date": "2026-11-29",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-11-30 10:02:31 +0800",
+  "headline": "尸群三大里程碑同日结单：SCAV-4 三波次历三轮异构复审合入主仓，错相群声与 A1 冷硬微缩沙盘验收通过；14 分支收束推送 main，尸群实验室与开发者测试面板提测。",
+  "kpis": {
+    "goals_achieved": 6,
+    "goals_total": 11,
+    "pending_actions": 8,
+    "repo_files": 117,
+    "git_dirty": 46
+  },
+  "goals": [
+    {
+      "id": "goal-scav4-horde-combat-merge",
+      "title": "尸群攻防三波次合入主仓并通过三轮异构复审（SCAV-4 / 35–38）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "5/5 结单 · 已提交 4b9f832",
+      "summary": "SCAV-38 实战全武器集成完成，历经三轮异构敌对复审与两轮返工修掉结算槽耗尽、降级丢近战等阻断，11 文件安全合入主仓后工程师验收结单。",
+      "highlights": [
+        "8 维实战 + 7 静态全过，全武器击杀 25/59/137",
+        "三轮异构敌对复审揪出结算槽耗尽、降级丢近战与弹道越界",
+        "熔断微修 3 处边界后 11 文件安全合入，主仓实战 11/11 全绿"
+      ],
+      "metrics": [
+        { "label": "主仓攻防实战回归", "before": "仅移动无攻防", "after": "11/11 · 144 FPS" },
+        { "label": "复审与波次", "before": "-", "after": "3 波次 · 3 轮复审" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "00:07", "end": "02:35", "label": "Wave 3 集成、两轮返工与合入主仓" },
+        { "tool": "Codex", "id": "01a22301", "start": "00:33", "end": "00:40", "label": "异构复审第 1 轮" },
+        { "tool": "Codex", "id": "01a2233a", "start": "01:36", "end": "01:45", "label": "返工后复审第 2 轮" },
+        { "tool": "Codex", "id": "01a2235d", "start": "02:14", "end": "02:20", "label": "返工后终审第 3 轮" },
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "13:50", "end": "13:54", "label": "主仓复验与提测结单" }
+      ],
+      "files": [
+        "src/程序化地图/尸群/攻防与尸体结算.mjs",
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "scripts/程序化地图/验证尸群攻防实战.py",
+        "scripts/程序化地图/验证尸群攻防规则.mjs",
+        "docs/地图与载具/数值基底与全局倍率规范.md"
+      ],
+      "verification": "主仓验证尸群攻防实战 11/11（16:9 144.02 / 21:9 135.01 FPS）与攻防规则 28/28 全绿；15:10 工程师通过，SCAV-4 及 35–38 于 15:12 全部 done。"
+    },
+    {
+      "id": "goal-scav5-phase-blend-horde-audio",
+      "title": "尸群动作错相混合与 3D 空间群声聚合实装（SCAV-5）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "实战 6/6 · 工程师通过",
+      "summary": "GPU 双剪辑错相消除动作整齐感且零新增 DrawCall，落地 horde-audio-v1 四团簇群声与接入 8 条原作音效的 /horde-audio 路由，实战验收后结单。",
+      "highlights": [
+        "GPU 双剪辑错相打散同步动作，零新增 DrawCall",
+        "horde-audio-v1 四团簇群声，白名单路由 8 条",
+        "1000 尸实战 144.06 FPS，近距姿态桶 195/200"
+      ],
+      "metrics": [
+        { "label": "1000 尸群声实战", "before": "动作整齐无群声", "after": "6/6 · 144.06 FPS" },
+        { "label": "群声模拟开销", "before": "-", "after": "0 新增 DC · p95 0.5ms" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "13:54", "end": "15:12", "label": "SCAV-5 实施、实战验收与结单" }
+      ],
+      "files": [
+        "src/程序化地图/尸群/尸群空间声学.mjs",
+        "scripts/程序化地图/验证尸群错相与群声实战.py",
+        "scripts/程序化地图/验证尸群错相与群声规则.mjs",
+        "scripts/启动主服务.py"
+      ],
+      "verification": "实战 6/6 PASS（1000 只 144.06 FPS、p95 0.5ms、uniqueNearPoseBuckets 195/200）；15:10 工程师通过，SCAV-5 于 15:12 结单并随 4b9f832 提交。"
+    },
+    {
+      "id": "goal-a1-diorama-v2-landing",
+      "title": "A1 冷硬微缩沙盘 × 移轴景深渲染基线落地主干",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "02:09 验收通过 · 试样台已清退",
+      "summary": "a1-tactical-diorama-v2 正式落地为唯一渲染基线并清退试样台，经 /play 三视距与 /armory 实机确认后验收收口。",
+      "highlights": [
+        "渲染基线定格 exposure 1.05，移除 sepia 复古滤色",
+        "/play 三视距与 /armory 实机视觉验证",
+        "验收收口并关闭试样任务，画风工单暂未补录看板"
+      ],
+      "metrics": [
+        { "label": "680p 唯一渲染基线", "before": "4 组试样对照", "after": "落地主干 · 试样清退" },
+        { "label": "曝光与滤色", "before": "偏粉黄 · sepia", "after": "exposure 1.05" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "b90ca7c0", "start": "00:26", "end": "02:59", "label": "A1 冷硬微缩沙盘落地与验收收口" }
+      ],
+      "files": [
+        "src/程序化地图/渲染基线.mjs",
+        "src/程序化地图/微缩沙盘调色.mjs",
+        "docs/渲染风格与分辨率基线规范.md"
+      ],
+      "verification": "00:34 落地主干，/play 三视距与 /armory 实机确认，02:09 工程师通过并于 02:10 关闭试样任务。"
+    },
+    {
+      "id": "goal-horde-lab-and-marker-migration",
+      "title": "9km 尸群实验室路由落地与尸群标记迁移雷达（SCAV-42 / 43）",
+      "category": "玩法与规范",
+      "status": "waiting_accept",
+      "status_label": "43 已结单 · 42 待实机验收",
+      "summary": "新增 /horde-lab 复用 9km 大地图默认零载具并接入主页入口；撤除 3D 地面光盘，尸群标记迁至战术雷达与高空 2D 标绘并收敛为三档零文字军标。",
+      "highlights": [
+        "/horde-lab 复用 9km 大地图，主页接入双实验室入口",
+        "撤除 3D 地面光盘，尸群标记迁至雷达与高空 2D 标绘",
+        "标记收敛为三档零文字军标菱形，SCAV-43 当日结单"
+      ],
+      "metrics": [
+        { "label": "尸群实验室路由", "before": "-", "after": "/horde-lab · 0 载具" },
+        { "label": "尸群标记载体", "before": "3D 地面光盘", "after": "雷达 + 高空 2D 军标" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "ec56c09c", "start": "15:17", "end": "16:39", "label": "尸群实验室路由与标记迁移" }
+      ],
+      "files": [
+        "src/主入口/index.html",
+        "src/主入口/主入口.mjs",
+        "src/交互系统/战场适配器.mjs",
+        "src/交互系统/指令与标绘层.mjs",
+        "src/程序化地图/战术小地图.mjs",
+        "scripts/启动主服务.py",
+        "scripts/程序化地图/验证尸群实验室.py"
+      ],
+      "verification": "SCAV-43 于 16:39 验收结单；SCAV-42 实验室路由 15:45 提测 qa_wait，待工程师实机验收。"
+    },
+    {
+      "id": "goal-horde-humanoid-pool-black-tide",
+      "title": "尸群纯人形池与近距声景重构、静默黑潮聚堆扩容（SCAV-45 / 46）",
+      "category": "性能优化",
+      "status": "done",
+      "status_label": "2/2 结单 · 800 近景 144 FPS",
+      "summary": "尸群精简为 7 款纯人形（Walker 70% / Runner 30%）并重构近距三层克制声景；落地静默聚堆黑潮与 1 DC 接触软影，容量扩至 3000、近景 800。",
+      "highlights": [
+        "精简为纯人形 7 款，500 尸近景声景 144 FPS",
+        "静默聚堆黑潮 + 1 DC 接触软影，3000 容量 / 800 近景",
+        "四板斧防重叠根治爆炸后抽搐，800 只稳定 144 FPS"
+      ],
+      "metrics": [
+        { "label": "同屏容量与近景预算", "before": "-", "after": "3000 / 800 近景" },
+        { "label": "近景帧率", "before": "-", "after": "800 只 144 FPS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "ec56c09c", "start": "16:40", "end": "20:49", "label": "纯人形池声景重构与黑潮聚堆扩容" }
+      ],
+      "files": [
+        "src/程序化丧尸/丧尸实例化渲染器.mjs",
+        "src/程序化丧尸/丧尸流式加载器.mjs",
+        "src/程序化地图/尸群/尸群空间声学.mjs",
+        "scripts/程序化地图/验证尸群实战渲染.py",
+        "scripts/程序化地图/验证尸群错相与群声规则.mjs"
+      ],
+      "verification": "SCAV-45 于 17:12、SCAV-46 于 20:49 结单；800 只 144 FPS、1500 只 76 FPS，超近景圆饼视觉问题已修。"
+    },
+    {
+      "id": "goal-ten-thousand-horde-m1-m2",
+      "title": "万人尸海升级 M1 材质压暗与 M2 同屏扩容（SCAV-47 / 48 / 49）",
+      "category": "性能优化",
+      "status": "in_progress",
+      "status_label": "M1 已通过 · M2 提测 · M3 待启",
+      "summary": "立父子单推进万人黑潮升级：M1 以独立丧尸材质预设压暗写实化并通过，M2 将同屏上限升至 8192、近景预算 3500 并加流体防重叠，当日 23:57 提测。",
+      "highlights": [
+        "实施计划落档并建父子单 SCAV-47 ~ 50 四个里程碑",
+        "M1 独立材质预设压暗，自测 11/11 通过",
+        "M2 同屏升至 8192，5000 密潮 P95 2.13ms"
+      ],
+      "metrics": [
+        { "label": "同屏上限与近景预算", "before": "3072 / 800", "after": "8192 / 3500" },
+        { "label": "5000 / 8000 同屏开销", "before": "-", "after": "9 DC · 143.5 FPS" },
+        { "label": "丧尸材质环境光强度", "before": "0.78", "after": "0.24" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "ec56c09c", "start": "20:06", "end": "23:57", "label": "万人尸海实施计划与 M1 / M2 推进" }
+      ],
+      "files": [
+        "docs/尸群研究/万人尸海表现与性能升级-实施计划.md",
+        "src/程序化丧尸/丧尸风格化材质.mjs",
+        "src/程序化丧尸/丧尸实例化渲染器.mjs",
+        "src/程序化丧尸/检视台.mjs",
+        "src/程序化丧尸/README.md",
+        "docs/README.md"
+      ],
+      "verification": "M1 自测 11/11、horde-lab 140~144 FPS，23:46 通过结单；M2 实测 5000 密潮 P50 1.98 / P95 2.13ms，23:57 提测（次日 00:11 结单）。"
+    },
+    {
+      "id": "goal-scav40-dev-panel-v1",
+      "title": "多页响应式开发者测试面板 dev-panel-v1 实装（SCAV-40）",
+      "category": "工程基建",
+      "status": "waiting_accept",
+      "status_label": "已提测 qa_wait · 待实机验收",
+      "summary": "落地极薄宿主 + 插件分页架构，默认关闭零 DOM / 零定时器 / 零 DrawCall，F8 与 Ctrl+` 懒加载唤醒，规范同步入 AGENTS.md。",
+      "highlights": [
+        "极薄宿主 + 插件分页，默认关闭零 DOM / 零定时器",
+        "F8 与 Ctrl+` 懒加载唤醒，接入 Esc 栈",
+        "渲染性能、迷雾态势、载具空战等分页接入 registerDevTab"
+      ],
+      "metrics": [
+        { "label": "默认关闭态开销", "before": "散写临时调试按钮", "after": "零 DOM / 零 DrawCall" },
+        { "label": "唤醒入口", "before": "-", "after": "F8 · Ctrl+` · ?dev=1" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "75c50696", "start": "13:57", "end": "15:10", "label": "开发者测试面板实施计划、实装与提测" }
+      ],
+      "files": [
+        "src/调试面板/面板外壳.mjs",
+        "src/调试面板/注册表与契约.mjs",
+        "src/调试面板/引导入口.mjs",
+        "src/调试面板/标准积木.mjs",
+        "src/调试面板/分页/迷雾态势页.mjs",
+        "scripts/调试面板/验证面板规则.mjs",
+        "docs/开发者测试面板规范.md",
+        "docs/界面预览/开发者测试面板/多页响应式开发者测试面板预览-V001.html"
+      ],
+      "verification": "13:57–15:10 完成实装并提交 SCAV-40 至 qa_wait（rev 5），含自由拖拽停靠；待工程师实机验收。"
+    },
+    {
+      "id": "goal-scav41-44-radar-record-and-fullscreen",
+      "title": "暗 P31 磷光绿雷达补录结单与大地图默认全屏（SCAV-41 / 44）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "2/2 结单 · 默认双态联动",
+      "summary": "昨日验收通过的战术小地图双态与暗绿雷达补录 SCAV-41 结单，默认双态联动 auto；全部大地图路由默认画幅改为全屏自适应，680p 零黑边。",
+      "highlights": [
+        "暗 P31 磷光绿雷达补录 SCAV-41，默认双态联动 auto",
+        "大地图路由默认画幅全屏自适应，680p 零黑边",
+        "偏好 schema 升 v2 自动迁移，交互规则 45/45 通过"
+      ],
+      "metrics": [
+        { "label": "交互规则与规范校验", "before": "-", "after": "45/45 全绿" },
+        { "label": "大地图默认画幅", "before": "默认留黑边", "after": "full / 680p 零黑边" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "030c2863", "start": "13:25", "end": "14:02", "label": "暗绿雷达实装确认与 SCAV-41 补录" },
+        { "tool": "Antigravity", "id": "4cbf9b94", "start": "15:42", "end": "15:58", "label": "大地图路由默认全屏自适应" }
+      ],
+      "files": [
+        "src/程序化地图/战术小地图.mjs",
+        "src/界面规范/交互控件.mjs",
+        "scripts/交互系统/验证交互规则.mjs",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "13:51 工程师确认通过并要求补录，SCAV-41 于 14:02 结单；SCAV-44 交互规则 45/45，15:58 结单。"
+    },
+    {
+      "id": "goal-branch-consolidation-main-push",
+      "title": "14 本地分支收束、main 快进推送与看板治理提交",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "仅留 main · 已推送 4b9f832",
+      "summary": "14 本地分支、12 worktree 与 87 项未提交改动收束为 3 个主题提交，main 快进推送 11 个提交后清理 worktree 与分支，仅留 main。",
+      "highlights": [
+        "87 项未提交改动收束为 3 个主题提交并于 15:19 落盘",
+        "main 快进推送 11 个提交，清理 worktree 与分支",
+        "看板治理、首页图文与 11-27/28 日志随 85bd22d 入库"
+      ],
+      "metrics": [
+        { "label": "本地分支与 worktree", "before": "14 分支 / 12 worktree", "after": "仅留 main" },
+        { "label": "未提交改动收束", "before": "87 项未提交", "after": "3 个主题提交" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "15:15", "end": "15:27", "label": "本地分支收束与 main 快进推送" },
+        { "tool": "Antigravity", "id": "5dc15d62", "start": "13:19", "end": "13:24", "label": "补录 11-27 / 28 每日开发日志" },
+        { "tool": "Antigravity", "id": "912e8895", "start": "13:20", "end": "14:39", "label": "/play 无画面排查与 Edge 缓存清理" }
+      ],
+      "files": [
+        "AGENTS.md",
+        "README.md",
+        ".agents/skills/workboard-item-exec/SKILL.md",
+        "scripts/工作项看板/看板工具.py",
+        "scripts/工作项看板/启动看板服务.py",
+        "reports/开发日志/每日开发看板.html"
+      ],
+      "verification": "git log 核对当日 3 个提交 85bd22d / 0783b18 / 4b9f832，main 与 origin/main 同步；/play 无画面未复现，清理 Edge 缓存 182.15 MB。"
+    },
+    {
+      "id": "goal-multiagent-workflow-v2-charter",
+      "title": "多 Agent 工作流评估与规程 V2 沉淀、审后修订",
+      "category": "工程基建",
+      "status": "in_progress",
+      "status_label": "规程已修订 · 未提交 · 待试跑",
+      "summary": "复盘多模型协作成本后沉淀规程 V2：L1/L2/L3 分级路由、S4 三道硬闸门、1 史诗 = 1 主线程与单波原子清退；七位评审后修订五项，暂不建议无人值守 L3。",
+      "highlights": [
+        "评估定位三大成本黑洞：S4 无分级、协调者膨胀、模型错配",
+        "沉淀规程 V2：L1/L2/L3 路由、S4 三道硬闸门、单波原子清退",
+        "七位评审建议带人工闸门试跑，修订五项且规程尚未提交"
+      ],
+      "metrics": [
+        { "label": "协同路由", "before": "S4 无分级路由", "after": "L1 / L2 / L3 分级" },
+        { "label": "七位评审结论", "before": "-", "after": "带人工闸门试跑" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8b9d0ecf", "start": "15:27", "end": "15:47", "label": "工作流评估、规程 V2 沉淀与评审修订" }
+      ],
+      "files": [
+        "docs/研发协作/多Agent协同工作流规程-V2.md"
+      ],
+      "verification": "15:43 七位评审结论为可带人工闸门试跑，15:46 完成五项修订；规程文档本地未提交，L3 试跑待验证。"
+    },
+    {
+      "id": "goal-d350-mech-design-advice",
+      "title": "D350 四足机甲攻防与机动设计建议",
+      "category": "玩法与规范",
+      "status": "waiting_decision",
+      "status_label": "只读分析完成 · 待拍板",
+      "summary": "围绕 D350 四足机甲的攻防机制与机动表现给出只读设计建议，未改动任何代码，方案方向待工程师拍板后再立单。",
+      "highlights": [
+        "只读分析 D350 四足机甲攻防与机动设计方向",
+        "未改动代码，待工程师拍板后再进入立单与实施"
+      ],
+      "metrics": [
+        { "label": "设计建议产出", "before": "-", "after": "只读分析 · 待拍板" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "e91dfe8e", "start": "15:48", "end": "15:55", "label": "D350 机甲攻防与机动设计建议" }
+      ],
+      "files": [],
+      "verification": "15:48–15:55 完成只读设计分析，无代码改动，方向待工程师拍板。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav40-dev-panel-accept",
+      "type": "accept",
+      "title": "开发者测试面板 SCAV-40 实机体验（dev-panel-v1）",
+      "detail": "在 /play 按 F8 或 Ctrl+` 唤醒面板，可拖拽停靠并切换渲染性能、迷雾态势、载具空战等分页，确认默认关闭态零开销后结单。",
+      "ref": "http://127.0.0.1:8800/play?dev=1"
+    },
+    {
+      "id": "act-scav42-horde-lab-accept",
+      "type": "accept",
+      "title": "9km 尸群实验室路由 SCAV-42 实机体验（/horde-lab）",
+      "detail": "从主页入口进入 /horde-lab 核对零载具大地图、尸群标记雷达与高空 2D 军标显示，确认后结单。",
+      "ref": "http://127.0.0.1:8800/horde-lab"
+    },
+    {
+      "id": "act-scav47-horde-milestones",
+      "type": "accept",
+      "title": "继续验收万人尸海后续里程碑并推进父单 SCAV-47",
+      "detail": "M2 密潮 SCAV-49 当日 23:57 提测、次日已结单；M3 广告牌 Worker 与持久血海 SCAV-50 待实机验收。",
+      "ref": "http://127.0.0.1:8800/horde-lab"
+    },
+    {
+      "id": "act-legacy-qa-backlog",
+      "type": "accept",
+      "title": "消化历史提测积压：SCAV-14 / 15 与 PS5 手柄六单（SCAV-18 ~ 23、39）",
+      "detail": "插上 PS5 手柄在 /play 一并体验专属 HUD 与 WebHID 特性，并复验迷雾主线程与后台升级卡顿优化后统一结单。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-cleanup-assets-backlog",
+      "type": "accept",
+      "title": "清理工具积压资产：18 个丧尸音效与 15 款 Blender 总场景",
+      "detail": "SCAV-5 已接入其中 8 条音效路由，剩余试听确认后连同 Blender 场景 V001-r02 一并 accept 收口。",
+      "ref": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+    },
+    {
+      "id": "act-d350-direction-decision",
+      "type": "decision",
+      "title": "D350 四足机甲攻防与机动设计方向",
+      "detail": "审阅只读设计建议后决定是否立单实施，或调整方向再议。",
+      "ref": "http://127.0.0.1:8800/armory"
+    },
+    {
+      "id": "act-multiagent-v2-next-step",
+      "type": "decision",
+      "title": "决定多 Agent 规程 V2 下一步：是否带人工闸门试跑 L3 并做成 Skill",
+      "detail": "规程 V2 已完成审后修订但尚未提交，需确认试跑范围与是否沉淀为通用 Skill。",
+      "ref": "docs/研发协作/多Agent协同工作流规程-V2.md"
+    },
+    {
+      "id": "act-a1-style-workitem-record",
+      "type": "decision",
+      "title": "决定是否为 A1 冷硬微缩沙盘画风补录看板工单",
+      "detail": "画风已于 02:09 验收收口但看板无对应工单，可按需补录留档。",
+      "ref": "http://127.0.0.1:18800/"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 172,
+    "active_count": 123,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 3,
+    "dirty_count": 46
+  }
+}

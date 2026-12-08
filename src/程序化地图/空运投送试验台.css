@@ -1,0 +1,204 @@
+/* Scavenger 6 机型空运投送动画审核台样式（严格消费 /ui/令牌.css 与 /ui/组件.css，零原生 select、零 container scale、零散装 bezier） */
+
+.airlab-body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-bg-canvas);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans);
+  user-select: none;
+}
+
+.airlab-topbar {
+  flex: 0 0 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: var(--ui-bg-pod-elevated);
+  border-bottom: 1px solid var(--ui-line-base);
+  z-index: 20;
+}
+
+.airlab-topbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.airlab-topbar-center {
+  flex: 0 1 auto;
+}
+
+.airlab-topbar-right {
+  flex: 0 0 auto;
+}
+
+.airlab-title {
+  margin: 0;
+  font-size: var(--ui-fs-md, 14px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+}
+
+.airlab-fps-readout {
+  font-size: var(--ui-fs-xs, 11px);
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.airdrop-lab-topbar-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.airlab-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ui-bg-canvas);
+}
+
+.airlab-stage {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--ui-line-subtle);
+  background: var(--ui-bg-canvas);
+}
+
+.airlab-viewport[data-aspect="full"] .airlab-stage {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.airlab-viewport[data-pick-mode="true"] .airlab-stage,
+.airlab-viewport[data-pick-mode="true"] .airlab-stage canvas {
+  cursor: crosshair;
+}
+
+.airlab-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  filter: none;
+}
+
+/* 全精度地图与 15 车一次揭幕遮罩幕 */
+.airlab-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--ui-bg-canvas);
+  z-index: 30;
+}
+
+.airlab-loading[hidden] {
+  display: none;
+}
+
+.airlab-loading-card {
+  width: min(460px, 92vw);
+  padding: 18px 20px;
+  border-radius: var(--ui-r-surface, 12px);
+  border: 1px solid var(--ui-line-accent);
+  background: var(--ui-bg-pod-solid);
+  box-shadow: var(--ui-rim-top);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.airlab-loading-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.airlab-loading-pct {
+  font-size: var(--ui-fs-sm, 12px);
+  font-weight: 700;
+  color: var(--ui-state-select);
+  font-variant-numeric: tabular-nums;
+}
+
+.airlab-loading-title {
+  font-size: var(--ui-fs-md, 13.5px);
+  font-weight: 700;
+  color: var(--ui-text-primary);
+}
+
+.airlab-loading-stage {
+  font-size: var(--ui-fs-xs, 11px);
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.airlab-loading-track {
+  position: relative;
+  height: 4px;
+  width: 100%;
+  border-radius: var(--ui-r-pill, 9999px);
+  background: var(--ui-bg-slot);
+  overflow: hidden;
+}
+
+.airlab-loading-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--ui-r-pill, 9999px);
+  background: var(--ui-accent-grad);
+  transition: width 120ms linear;
+}
+
+.airlab-hint-bar {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: var(--ui-r-sm, 4px);
+  border: 1px solid var(--ui-line-base);
+  background: var(--ui-bg-pod-solid);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-fs-2xs, 10px);
+  pointer-events: none;
+  z-index: 12;
+  white-space: nowrap;
+}
+
+.airlab-hint-sep {
+  color: var(--ui-line-strong);
+}
+
+@media (max-width: 980px) {
+  .airlab-topbar-center {
+    display: none;
+  }
+  .airlab-hint-bar {
+    display: none;
+  }
+}

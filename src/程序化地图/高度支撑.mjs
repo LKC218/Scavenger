@@ -505,6 +505,27 @@ export class HybridTerrainSupport {
     return this.query(x, z, hint).height;
   }
 
+  /**
+   * 越界安全高度查询：保留 heightAt() 越界返回 NaN 的底层契约，同时提供带 9km 边界钳位的连续安全高程查询，
+   * 防止呼叫方误用 `heightAt() ?? fallback` 漏拦 NaN。
+   */
+  safeHeightAt(x, z, fallback = 0, { clampEdge = true, hint = undefined } = {}) {
+    const fb = Number.isFinite(fallback) ? fallback : 0;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return fb;
+    const h = this.heightAt(x, z, hint);
+    if (Number.isFinite(h)) return h;
+    if (clampEdge !== false && this.hf) {
+      const { minX, maxX, minZ, maxZ } = this.hf;
+      if (Number.isFinite(minX) && Number.isFinite(maxX) && Number.isFinite(minZ) && Number.isFinite(maxZ)) {
+        const cx = x < minX ? minX : (x > maxX ? maxX : x);
+        const cz = z < minZ ? minZ : (z > maxZ ? maxZ : z);
+        const eh = this.heightAt(cx, cz, hint);
+        if (Number.isFinite(eh)) return eh;
+      }
+    }
+    return fb;
+  }
+
   segment(a, b) {
     const minX = Math.min(a.x, b.x);
     const maxX = Math.max(a.x, b.x);
@@ -633,3 +654,31 @@ export class HybridTerrainSupport {
     }
   }
 }
+
+/**
+ * 零依赖通用地形安全高度查询纯函数：兼容任意 terrainSupport 实例与单测 mock，
+ * 优先走 `safeHeightAt`，否则对 `heightAt` 做有限数校验及可选 9km 边界钳位，绝不泄漏 NaN。
+ */
+export function safeTerrainHeightAt(terrainSupport, x, z, fallback = 0, { clampEdge = true, hint = undefined } = {}) {
+  const fb = Number.isFinite(fallback) ? fallback : 0;
+  if (!terrainSupport || !Number.isFinite(x) || !Number.isFinite(z)) return fb;
+  if (typeof terrainSupport.safeHeightAt === 'function') {
+    const sh = Number(terrainSupport.safeHeightAt(x, z, fb, { clampEdge, hint }));
+    if (Number.isFinite(sh)) return sh;
+  }
+  if (typeof terrainSupport.heightAt === 'function') {
+    const h = Number(terrainSupport.heightAt(x, z, hint));
+    if (Number.isFinite(h)) return h;
+    if (clampEdge !== false && terrainSupport.hf) {
+      const { minX, maxX, minZ, maxZ } = terrainSupport.hf;
+      if (Number.isFinite(minX) && Number.isFinite(maxX) && Number.isFinite(minZ) && Number.isFinite(maxZ)) {
+        const cx = x < minX ? minX : (x > maxX ? maxX : x);
+        const cz = z < minZ ? minZ : (z > maxZ ? maxZ : z);
+        const eh = Number(terrainSupport.heightAt(cx, cz, hint));
+        if (Number.isFinite(eh)) return eh;
+      }
+    }
+  }
+  return fb;
+}
+

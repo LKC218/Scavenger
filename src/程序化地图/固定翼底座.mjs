@@ -15,6 +15,7 @@ import {
   deriveWeaponStatsFromSourceRef,
   splitDamageAcrossImpacts,
 } from './数值基底与倍率规范.mjs';
+import { safeTerrainHeightAt } from './高度支撑.mjs';
 
 const GAU8_PRESCALED_SCALES = Object.freeze({ damageScale: 1.0 });
 
@@ -23,6 +24,13 @@ const RAD2DEG = 180 / Math.PI;
 const GRAVITY = 9.81;
 const BATTLEFIELD_EXIT_HALF_EXTENT = 4600;
 const BATTLEFIELD_EXIT_TARGET_EXTENT = 4820;
+
+export const DEFAULT_BATTLEFIELD_BOUNDS = Object.freeze({
+  minX: -4425,
+  maxX: 4575,
+  minZ: -4150,
+  maxZ: 4850,
+});
 
 export const BROKEN_ARROW_STATS_URL = BROKEN_ARROW_STATS_BASE_URL;
 
@@ -116,20 +124,491 @@ export function computeEnergyManeuverDeltaMps(pitchDeg, dtSec) {
  * 纯规则：沿航向前方 3 个按空速缩放的探测点采样地形最大高程，供低空前瞻改出防撞使用（零堆分配）。
  */
 export function sampleAheadMaxTerrainY(terrainSupport, x, z, yaw, speedMps = 97.5) {
-  if (typeof terrainSupport?.heightAt !== 'function') return 2.0;
-  const baseY = Number(terrainSupport.heightAt(x, z));
-  let maxY = Number.isFinite(baseY) ? baseY : 2.0;
+  if (!terrainSupport || (typeof terrainSupport.heightAt !== 'function' && typeof terrainSupport.safeHeightAt !== 'function')) {
+    return 2.0;
+  }
+  let maxY = safeTerrainHeightAt(terrainSupport, x, z, 2.0);
   const fwdX = Math.sin(Number(yaw) || 0);
   const fwdZ = Math.cos(Number(yaw) || 0);
   const spdScale = clamp((Number(speedMps) || 95) / 95, 0.75, 1.8);
   for (let i = 1; i <= 3; i += 1) {
     const dist = 120 * i * spdScale;
-    const sy = Number(terrainSupport.heightAt(x + fwdX * dist, z + fwdZ * dist));
-    if (Number.isFinite(sy) && sy > maxY) {
+    const sy = safeTerrainHeightAt(terrainSupport, x + fwdX * dist, z + fwdZ * dist, maxY);
+    if (sy > maxY) {
       maxY = sy;
     }
   }
   return maxY;
+}
+
+const INBOUND_EDGE_LABELS = Object.freeze({
+  E: '东侧',
+  W: '西侧',
+  S: '南侧',
+  N: '北侧',
+});
+
+/**
+ * 纯规则：按 ba-source-ssot-v1 原型族派生固定翼真实 9km 边缘进场空速（m/s），彻底废除 240 m/s 假高速下限。
+ */
+export function resolveFixedWingInboundSpeedMps(specOrSlug) {
+  const spec = typeof specOrSlug === 'string'
+    ? getFixedWingSpec(specOrSlug)
+    : (specOrSlug || null);
+  const arch = String(spec?.archetype || spec?.flightProfile?.archetype || 'cas_gunship');
+  const attackSpd = Number(spec?.gameStats?.attackSpeedMps) || Number(spec?.flightProfile?.attackSpeedMps) || 125;
+  if (arch === 'supersonic_multirole') {
+    return Math.min(180, Math.max(110, Math.round(attackSpd * 1.15 * 10) / 10));
+  }
+  if (arch === 'cas_gunship' || arch === 'strategic_stealth_bomber') {
+    return Math.max(95, Math.round(attackSpd * 10) / 10);
+  }
+  if (arch === 'heavy_support_ew') {
+    return Math.max(95, Math.round(attackSpd * 10) / 10);
+  }
+  if (arch === 'fixed_wing_uav') {
+    return Math.max(70, Math.round(attackSpd * 1.45 * 10) / 10);
+  }
+  return Math.max(95, Math.round(attackSpd * 10) / 10);
+}
+
+/**
+ * 纯规则：计算从 (originX, originZ) 沿单位射线 (rayDirX, rayDirZ) 抵达 9km 战区包围盒边界的正交距离与命中边界标识。
+ * 内置 |dir| <= 1e-6 退化保护与坐标边界夹紧，杜绝 Infinity / NaN / 零距出生。
+ */
+export function computeRayBoundsExitDist(
+  originX,
+  originZ,
+  rayDirX,
+  rayDirZ,
+  bounds = DEFAULT_BATTLEFIELD_BOUNDS,
+) {
+  const b = bounds && Number.isFinite(bounds.minX) && Number.isFinite(bounds.maxX)
+    && Number.isFinite(bounds.minZ) && Number.isFinite(bounds.maxZ)
+    ? bounds
+    : DEFAULT_BATTLEFIELD_BOUNDS;
+  const cx = clamp(Number.isFinite(Number(originX)) ? Number(originX) : 0, b.minX, b.maxX);
+  const cz = clamp(Number.isFinite(Number(originZ)) ? Number(originZ) : 0, b.minZ, b.maxZ);
+  const len = Math.hypot(Number(rayDirX) || 0, Number(rayDirZ) || 0);
+  const rx = len > 1e-6 ? (Number(rayDirX) / len) : 1;
+  const rz = len > 1e-6 ? (Number(rayDirZ) / len) : 0;
+
+  let tX = Infinity;
+  let edgeX = 'E';
+  if (rx > 1e-6) {
+    tX = Math.max(0, (b.maxX - cx) / rx);
+    edgeX = 'E';
+  } else if (rx < -1e-6) {
+    tX = Math.max(0, (b.minX - cx) / rx);
+    edgeX = 'W';
+  }
+
+  let tZ = Infinity;
+  let edgeZ = 'S';
+  if (rz > 1e-6) {
+    tZ = Math.max(0, (b.maxZ - cz) / rz);
+    edgeZ = 'S';
+  } else if (rz < -1e-6) {
+    tZ = Math.max(0, (b.minZ - cz) / rz);
+    edgeZ = 'N';
+  }
+
+  if (tX <= tZ) {
+    const d = Number.isFinite(tX) ? tX : 0;
+    return { edge: edgeX, edgeLabel: INBOUND_EDGE_LABELS[edgeX] || '东侧', distM: d };
+  }
+  const d = Number.isFinite(tZ) ? tZ : 0;
+  return { edge: edgeZ, edgeLabel: INBOUND_EDGE_LABELS[edgeZ] || '南侧', distM: d };
+}
+
+/**
+ * 纯规则：计算离场折返完成点 (originX, originZ) 沿航向 headingYawRad 抵达 9km 战区包围盒边界的交点及带安全余量的出界销毁点。
+ * - 支持点在战区内（标准射线求交）及点已微越界（AABB Slab 复核 + 外扩包围盒保底）两种场景；
+ * - 保证 (exitX, exitZ) 严格位于战区边界外且沿航向距离不低于 minExitDistM，杜绝贴边掠角滞留或 NaN/Infinity。
+ */
+export function computeEgressBoundaryIntersection(
+  originX,
+  originZ,
+  headingYawRad,
+  bounds = DEFAULT_BATTLEFIELD_BOUNDS,
+  {
+    exitMarginM = 320,
+    minExitDistM = 450,
+  } = {},
+) {
+  const b = bounds && Number.isFinite(bounds.minX) && Number.isFinite(bounds.maxX)
+    && Number.isFinite(bounds.minZ) && Number.isFinite(bounds.maxZ)
+    && bounds.maxX > bounds.minX && bounds.maxZ > bounds.minZ
+    ? bounds
+    : DEFAULT_BATTLEFIELD_BOUNDS;
+  const ox = Number.isFinite(Number(originX)) ? Number(originX) : 0;
+  const oz = Number.isFinite(Number(originZ)) ? Number(originZ) : 0;
+  const yaw = Number.isFinite(Number(headingYawRad)) ? wrapAngleRad(Number(headingYawRad)) : 0;
+  const dirX = Math.sin(yaw);
+  const dirZ = Math.cos(yaw);
+  const margin = Math.max(0, Number.isFinite(Number(exitMarginM)) ? Number(exitMarginM) : 320);
+  const minDist = Math.max(0, Number.isFinite(Number(minExitDistM)) ? Number(minExitDistM) : 450);
+
+  const originInsideBounds = ox >= b.minX && ox <= b.maxX && oz >= b.minZ && oz <= b.maxZ;
+  let edge = 'E';
+  let boundaryDistM = 0;
+  let boundaryX = clamp(ox, b.minX, b.maxX);
+  let boundaryZ = clamp(oz, b.minZ, b.maxZ);
+
+  if (originInsideBounds) {
+    const hit = computeRayBoundsExitDist(ox, oz, dirX, dirZ, b);
+    edge = hit.edge;
+    boundaryDistM = hit.distM;
+    boundaryX = ox + dirX * boundaryDistM;
+    boundaryZ = oz + dirZ * boundaryDistM;
+  } else {
+    // 起点已在战区外：执行标准 2D Ray-AABB Slab 求交，若航向重入战区则取最终穿出面，否则按最近外侧边界归类
+    let tMin = -Infinity;
+    let tMax = Infinity;
+    let exitEdgeX = dirX >= 0 ? 'E' : 'W';
+    let exitEdgeZ = dirZ >= 0 ? 'S' : 'N';
+    let tMaxX = Infinity;
+    let tMaxZ = Infinity;
+
+    if (Math.abs(dirX) > 1e-6) {
+      const tx1 = (b.minX - ox) / dirX;
+      const tx2 = (b.maxX - ox) / dirX;
+      const loX = Math.min(tx1, tx2);
+      const hiX = Math.max(tx1, tx2);
+      tMin = Math.max(tMin, loX);
+      tMax = Math.min(tMax, hiX);
+      tMaxX = hiX;
+      exitEdgeX = dirX > 0 ? 'E' : 'W';
+    } else if (ox < b.minX || ox > b.maxX) {
+      tMax = -1;
+    }
+
+    if (Math.abs(dirZ) > 1e-6) {
+      const tz1 = (b.minZ - oz) / dirZ;
+      const tz2 = (b.maxZ - oz) / dirZ;
+      const loZ = Math.min(tz1, tz2);
+      const hiZ = Math.max(tz1, tz2);
+      tMin = Math.max(tMin, loZ);
+      tMax = Math.min(tMax, hiZ);
+      tMaxZ = hiZ;
+      exitEdgeZ = dirZ > 0 ? 'S' : 'N';
+    } else if (oz < b.minZ || oz > b.maxZ) {
+      tMax = -1;
+    }
+
+    if (tMax >= 0 && tMin <= tMax && Number.isFinite(tMax)) {
+      boundaryDistM = tMax;
+      edge = tMaxX <= tMaxZ ? exitEdgeX : exitEdgeZ;
+      boundaryX = ox + dirX * boundaryDistM;
+      boundaryZ = oz + dirZ * boundaryDistM;
+    } else {
+      const overE = Math.max(0, ox - b.maxX);
+      const overW = Math.max(0, b.minX - ox);
+      const overS = Math.max(0, oz - b.maxZ);
+      const overN = Math.max(0, b.minZ - oz);
+      const maxOver = Math.max(overE, overW, overS, overN);
+      if (maxOver === overE) edge = 'E';
+      else if (maxOver === overW) edge = 'W';
+      else if (maxOver === overS) edge = 'S';
+      else edge = 'N';
+      boundaryDistM = 0;
+    }
+  }
+
+  // 外扩包围盒求交兜底：防止极小掠角沿边界贴行时未能充分离开战区边界
+  const expandedBounds = {
+    minX: b.minX - margin,
+    maxX: b.maxX + margin,
+    minZ: b.minZ - margin,
+    maxZ: b.maxZ + margin,
+  };
+  let expandedExitDistM = boundaryDistM + margin;
+  if (
+    ox >= expandedBounds.minX && ox <= expandedBounds.maxX
+    && oz >= expandedBounds.minZ && oz <= expandedBounds.maxZ
+  ) {
+    const expHit = computeRayBoundsExitDist(ox, oz, dirX, dirZ, expandedBounds);
+    if (Number.isFinite(expHit.distM)) {
+      expandedExitDistM = Math.max(expandedExitDistM, expHit.distM);
+    }
+  }
+
+  const exitDistM = Math.max(minDist, expandedExitDistM);
+  const exitX = ox + dirX * exitDistM;
+  const exitZ = oz + dirZ * exitDistM;
+
+  return {
+    originX: ox,
+    originZ: oz,
+    dirX,
+    dirZ,
+    headingYawRad: yaw,
+    edge,
+    edgeLabel: INBOUND_EDGE_LABELS[edge] || '东侧',
+    boundaryDistM,
+    boundaryX,
+    boundaryZ,
+    exitMarginM: margin,
+    exitDistM,
+    exitX,
+    exitZ,
+    originInsideBounds,
+  };
+}
+
+/**
+ * 纯规则：计算旋翼或倾转旋翼在投送折返点 (pivotX, pivotZ) 完成拉起甩尾后的离场航向与出界距离。
+ * 默认按进场航向反向折返原进场侧（reverse），亦支持最近边（nearest）或指定四向边（E/W/S/N）及航向微偏。
+ */
+export function computeRotorTurnaroundExit(
+  pivotX,
+  pivotZ,
+  inboundYawRad,
+  bounds = DEFAULT_BATTLEFIELD_BOUNDS,
+  {
+    preferredEdge = 'reverse',
+    egressYawRad = null,
+    yawOffsetRad = 0,
+    exitMarginM = 300,
+    minExitDistM = 420,
+  } = {},
+) {
+  const b = bounds && Number.isFinite(bounds.minX) && Number.isFinite(bounds.maxX)
+    && Number.isFinite(bounds.minZ) && Number.isFinite(bounds.maxZ)
+    && bounds.maxX > bounds.minX && bounds.maxZ > bounds.minZ
+    ? bounds
+    : DEFAULT_BATTLEFIELD_BOUNDS;
+  const px = Number.isFinite(Number(pivotX)) ? Number(pivotX) : 0;
+  const pz = Number.isFinite(Number(pivotZ)) ? Number(pivotZ) : 0;
+  const inYaw = Number.isFinite(Number(inboundYawRad)) ? wrapAngleRad(Number(inboundYawRad)) : 0;
+  const offset = Number.isFinite(Number(yawOffsetRad)) ? Number(yawOffsetRad) : 0;
+
+  const cardinalYaw = {
+    E: Math.PI * 0.5,
+    W: -Math.PI * 0.5,
+    S: 0,
+    N: Math.PI,
+  };
+
+  let resolvedYaw = wrapAngleRad(inYaw + Math.PI + offset);
+  let resolvedPref = String(preferredEdge || 'reverse');
+
+  if (egressYawRad !== null && egressYawRad !== undefined && Number.isFinite(Number(egressYawRad))) {
+    resolvedYaw = wrapAngleRad(Number(egressYawRad));
+    resolvedPref = 'custom';
+  } else if (resolvedPref === 'nearest') {
+    const cx = clamp(px, b.minX, b.maxX);
+    const cz = clamp(pz, b.minZ, b.maxZ);
+    const dists = [
+      { key: 'E', dist: Math.max(0, b.maxX - cx) },
+      { key: 'W', dist: Math.max(0, cx - b.minX) },
+      { key: 'S', dist: Math.max(0, b.maxZ - cz) },
+      { key: 'N', dist: Math.max(0, cz - b.minZ) },
+    ];
+    dists.sort((a, c) => a.dist - c.dist);
+    resolvedYaw = wrapAngleRad(cardinalYaw[dists[0].key] + offset);
+  } else if (Object.hasOwn(cardinalYaw, resolvedPref.toUpperCase())) {
+    const key = resolvedPref.toUpperCase();
+    resolvedPref = key;
+    resolvedYaw = wrapAngleRad(cardinalYaw[key] + offset);
+  } else {
+    resolvedPref = 'reverse';
+  }
+
+  const turnDeltaRad = wrapAngleRad(resolvedYaw - inYaw);
+  const intersection = computeEgressBoundaryIntersection(px, pz, resolvedYaw, b, {
+    exitMarginM,
+    minExitDistM,
+  });
+
+  return {
+    pivotX: px,
+    pivotZ: pz,
+    inboundYawRad: inYaw,
+    egressYawRad: resolvedYaw,
+    turnDeltaRad,
+    preferredEdge: resolvedPref,
+    ...intersection,
+  };
+}
+
+/**
+ * 纯规则：计算地面运输机空投或空中单位（旋翼/固定翼）从 9km 战区东/西/南/北真实边界外切入的动态进场向量与分段 ETA。
+ * 彻底移除假近距截断，统一采用射线-9km 包围盒求交 + 同侧连呼横向/高度错层防叠机（SCAV-72 / SCAV-73 / SCAV-74 / SCAV-75 共享单源）。
+ */
+export function computeNearestEdgeInbound(
+  targetX,
+  targetZ,
+  bounds = DEFAULT_BATTLEFIELD_BOUNDS,
+  {
+    kind = 'airdrop',
+    laneSlot = 0,
+    cruiseSpeedMps = 0,
+    dropSpeedMps = 0,
+    decelDistM = 0,
+    leadDistM = 0,
+    dropAltM = 0,
+    drogueSec = 0.32,
+    drogueFallMps = 32.0,
+    inflateSec = 0.94,
+    descentSpeedMps = 24.0,
+    fireAltM = 4.0,
+    customYaw = null,
+  } = {},
+) {
+  const tx = Number.isFinite(Number(targetX)) ? Number(targetX) : 0;
+  const tz = Number.isFinite(Number(targetZ)) ? Number(targetZ) : 0;
+  const b = bounds && Number.isFinite(bounds.minX) && Number.isFinite(bounds.maxX)
+    && Number.isFinite(bounds.minZ) && Number.isFinite(bounds.maxZ)
+    ? bounds
+    : DEFAULT_BATTLEFIELD_BOUNDS;
+
+  const clampedX = clamp(tx, b.minX, b.maxX);
+  const clampedZ = clamp(tz, b.minZ, b.maxZ);
+
+  let dirX = 0;
+  let dirZ = 1;
+  let chosenEdge = 'N';
+  let tBoundary = 0;
+
+  if (Number.isFinite(customYaw)) {
+    dirX = Math.sin(customYaw);
+    dirZ = Math.cos(customYaw);
+    const hit = computeRayBoundsExitDist(clampedX, clampedZ, -dirX, -dirZ, b);
+    chosenEdge = hit.edge;
+    tBoundary = hit.distM;
+  } else {
+    const edges = [
+      { edge: 'E', dist: Math.max(0, b.maxX - clampedX), dirX: -1, dirZ: 0 },
+      { edge: 'W', dist: Math.max(0, clampedX - b.minX), dirX: 1, dirZ: 0 },
+      { edge: 'S', dist: Math.max(0, b.maxZ - clampedZ), dirX: 0, dirZ: -1 },
+      { edge: 'N', dist: Math.max(0, clampedZ - b.minZ), dirX: 0, dirZ: 1 },
+    ];
+    edges.sort((a, c) => a.dist - c.dist);
+    const chosen = edges[0];
+    chosenEdge = chosen.edge;
+    dirX = chosen.dirX;
+    dirZ = chosen.dirZ;
+    tBoundary = chosen.dist;
+  }
+
+  // 所有兵种统一置于 9km 真实边界外 280m（最低保底 450m 防目标贴边时零距出生）
+  const corridorDistM = Math.max(450, tBoundary + 280);
+  const slot = Math.max(0, Math.floor(Number(laneSlot) || 0));
+  const laneSign = slot % 2 === 1 ? -1 : 1;
+  const laneRank = Math.ceil(slot / 2);
+  const lateralOffsetM = laneRank > 0 ? laneSign * laneRank * 35 : 0;
+  const altOffsetM = (slot % 3) * 12;
+
+  const perpX = -dirZ;
+  const perpZ = dirX;
+  const spawnX = tx - dirX * corridorDistM + perpX * lateralOffsetM;
+  const spawnZ = tz - dirZ * corridorDistM + perpZ * lateralOffsetM;
+  const actualDistM = Math.hypot(tx - spawnX, tz - spawnZ);
+
+  let etaSec = 0;
+  if (kind === 'helicopter' || kind === 'heli') {
+    const spd = Math.max(40, Number(cruiseSpeedMps) || 72);
+    const flareDist = 220;
+    const hoverSpd = 26;
+    const cruiseSeg = Math.max(0, actualDistM - flareDist);
+    const flareSeg = Math.max(0, actualDistM - cruiseSeg);
+    etaSec = cruiseSeg / spd + flareSeg / ((spd + hoverSpd) * 0.5);
+  } else if (kind === 'fixed_wing' || kind === 'plane' || kind === 'air') {
+    const spd = Math.max(55, Number(cruiseSpeedMps) || 125);
+    etaSec = actualDistM / spd + 0.2;
+  } else {
+    // 地面运输机空投分段 ETA：巡航段 + 进场减速下滑段 + 牵引小伞 + 收口解口 + 速降主伞 + 极低空反推
+    const cSpd = Math.max(90, Number(cruiseSpeedMps) || 165);
+    const isMedium = cSpd <= 145;
+    const dSpd = Math.max(60, Number(dropSpeedMps) || (isMedium ? 85 : 95));
+    const decelM = Math.max(120, Number(decelDistM) || (isMedium ? 600 : 700));
+    const leadM = Math.max(20, Number(leadDistM) || (isMedium ? 50 : 58));
+    const altM = Math.max(40, Number(dropAltM) || (isMedium ? 80 : 95));
+    const dSec = Math.max(0.15, Number(drogueSec) || 0.32);
+    const dFall = Math.max(12, Number(drogueFallMps) || 32.0);
+    const iSec = Math.max(0, Number(inflateSec) || 0.94);
+    const descSpd = Math.max(8, Number(descentSpeedMps) || (isMedium ? 24.0 : 26.0));
+    const fAlt = (fireAltM !== null && Number.isFinite(Number(fireAltM))) ? Math.max(0, Number(fireAltM)) : (isMedium ? 4.0 : 4.6);
+    const releaseDistM = Math.max(0, actualDistM - leadM);
+    const cruiseSegM = Math.max(0, releaseDistM - decelM);
+    const decelSegM = Math.max(0, releaseDistM - cruiseSegM);
+    const avgDecelSpd = Math.max(50, (cSpd + dSpd) * 0.5);
+    const flightSec = (cruiseSegM / cSpd) + (decelSegM / avgDecelSpd);
+    const drogueDropM = dSec * dFall;
+    const inflateDropM = iSec * (dFall + descSpd) * 0.5;
+    const descentDistM = Math.max(0, (altM - 1.8) - drogueDropM - inflateDropM - fAlt);
+    const retroSec = fAlt > 0 ? Math.max(0.18, fAlt / (1.5 + (descSpd - 1.5) / 3.4)) : 0;
+    const chuteSec = dSec + iSec + descentDistM / descSpd + retroSec;
+    etaSec = flightSec + chuteSec;
+  }
+
+  return {
+    edge: chosenEdge,
+    edgeLabel: INBOUND_EDGE_LABELS[chosenEdge] || '东侧',
+    spawnX,
+    spawnZ,
+    dirX,
+    dirZ,
+    entryYaw: Math.atan2(dirX, dirZ),
+    lateralOffsetM,
+    altOffsetM,
+    boundaryDistM: Math.round(tBoundary),
+    distM: Math.round(actualDistM),
+    etaSec: Number(Math.max(1, etaSec).toFixed(1)),
+  };
+}
+
+/**
+ * 纯规则：计算从出发点飞往盘旋空域圆的外切线并轨点，保障固定翼进场平滑压坡度无急拐折。
+ */
+export function computeOrbitTangentEntry(
+  spawnX,
+  spawnZ,
+  orbitCenterX,
+  orbitCenterZ,
+  orbitRadiusM = 150,
+  ccw = true,
+) {
+  const sx = Number(spawnX) || 0;
+  const sz = Number(spawnZ) || 0;
+  const cx = Number(orbitCenterX) || 0;
+  const cz = Number(orbitCenterZ) || 0;
+  const r = Math.max(45, Number(orbitRadiusM) || 150);
+
+  const dx = sx - cx;
+  const dz = sz - cz;
+  const d = Math.hypot(dx, dz);
+  const baseAngle = d > 1e-3 ? Math.atan2(dz, dx) : 0;
+
+  if (d <= r * 1.05) {
+    const tangentPhase = wrapAngleRad(baseAngle + (ccw ? Math.PI * 0.25 : -Math.PI * 0.25));
+    const tx = cx + Math.cos(tangentPhase) * r;
+    const tz = cz + Math.sin(tangentPhase) * r;
+    const tanDirX = ccw ? -Math.sin(tangentPhase) : Math.sin(tangentPhase);
+    const tanDirZ = ccw ? Math.cos(tangentPhase) : -Math.cos(tangentPhase);
+    return {
+      tangentX: tx,
+      tangentZ: tz,
+      tangentPhase,
+      approachYaw: Math.atan2(tanDirX, tanDirZ),
+      degenerate: true,
+    };
+  }
+
+  const alpha = Math.acos(clamp(r / d, -1, 1));
+  const tangentPhase = wrapAngleRad(ccw ? (baseAngle - alpha) : (baseAngle + alpha));
+  const tangentX = cx + Math.cos(tangentPhase) * r;
+  const tangentZ = cz + Math.sin(tangentPhase) * r;
+  const approachYaw = Math.atan2(tangentX - sx, tangentZ - sz);
+
+  return {
+    tangentX,
+    tangentZ,
+    tangentPhase,
+    approachYaw,
+    degenerate: false,
+  };
 }
 
 /**
@@ -1228,6 +1707,9 @@ export class FixedWingBaseController {
     if (fs === 'evacuated' || fs === 'crashed' || fs === 'crashing') {
       return { burnRate: 0, throttleLevel: 0, afterburnerActive: false, modeLabel: '关车' };
     }
+    if (fs === 'approach' && st.inboundFreeFuel) {
+      return { burnRate: 0, throttleLevel: 0.72, afterburnerActive: false, modeLabel: '战区切入' };
+    }
     if (fs === 'rtb' || fs === 'sprint') {
       const abOn = hasAb;
       return {
@@ -1321,7 +1803,7 @@ export class FixedWingBaseController {
     return this.tracerColorMode;
   }
 
-  attachUnit(unit, { orbitCenter = null, THREE = null } = {}) {
+  attachUnit(unit, { orbitCenter = null, THREE = null, inboundEntry = null } = {}) {
     if (!unit) return null;
     if (this.units.has(unit.id)) {
       this.detachUnit(unit.id);
@@ -1330,6 +1812,8 @@ export class FixedWingBaseController {
     const spec = getFixedWingSpec(unit.slug);
     const fp = spec.flightProfile;
     const oc = orbitCenter || { x: this.defaultTargetPos.x, z: this.defaultTargetPos.z };
+    const effectiveInbound = inboundEntry || unit._pendingInboundEntry || null;
+    if (unit._pendingInboundEntry) delete unit._pendingInboundEntry;
 
     const weapons = spec.createWeapons().map(w => ({
       ...w,
@@ -1350,22 +1834,55 @@ export class FixedWingBaseController {
 
     const initHighAlt = spec.gameStats?.highAltitudeM || fp.cruiseAltitudeM;
     const fuelMaxSec = Math.max(45, spec.gameStats?.fuelMaxSec || 480);
+    const hasInbound = Boolean(
+      effectiveInbound
+      && Number.isFinite(effectiveInbound.spawnX)
+      && Number.isFinite(effectiveInbound.spawnZ),
+    );
+    const tangentInfo = hasInbound
+      ? computeOrbitTangentEntry(
+          effectiveInbound.spawnX,
+          effectiveInbound.spawnZ,
+          oc.x,
+          oc.z,
+          fp.orbitRadiusM,
+          true,
+        )
+      : null;
+
+    const inboundSpeedMps = resolveFixedWingInboundSpeedMps(spec);
+    const expectedInboundDistM = hasInbound
+      ? Math.hypot(
+          (tangentInfo ? tangentInfo.tangentX : oc.x) - effectiveInbound.spawnX,
+          (tangentInfo ? tangentInfo.tangentZ : oc.z) - effectiveInbound.spawnZ,
+        )
+      : 0;
+    const expectedInboundEtaSec = hasInbound
+      ? (Number.isFinite(effectiveInbound.etaSec) && effectiveInbound.etaSec > 0
+        ? effectiveInbound.etaSec
+        : expectedInboundDistM / Math.max(55, inboundSpeedMps))
+      : 0;
+
     const st = {
       unit,
       spec,
       arch: fp,
-      flightState: 'orbit',
+      flightState: hasInbound ? 'approach' : 'orbit',
       altitudeMode: 'high', // 'low' | 'high'
       orbitAutoFire: false, // 固定翼取消自动开火模式，默认且仅支持手操精准打击
       manualFireOnly: true,
       orbitCenter: { x: oc.x, z: oc.z },
       orbitRadius: fp.orbitRadiusM,
       orbitAltitude: initHighAlt,
-      orbitPhase: 0.4,
-      speedMps: spec.gameStats?.cruiseSpeedMps || fp.cruiseSpeedMps,
+      orbitPhase: hasInbound && tangentInfo ? tangentInfo.tangentPhase : 0.4,
+      inboundFreeFuel: hasInbound,
+      inboundSpeedMps,
+      expectedInboundEtaSec,
+      inboundTangent: hasInbound && tangentInfo ? { x: tangentInfo.tangentX, z: tangentInfo.tangentZ, phase: tangentInfo.tangentPhase } : null,
+      speedMps: hasInbound ? inboundSpeedMps : (spec.gameStats?.cruiseSpeedMps || fp.cruiseSpeedMps),
       pitchDeg: fp.cruiseAoaDeg ?? 2.8,
-      rollDeg: -28,
-      yawRate: -0.42,
+      rollDeg: hasInbound ? 0 : -28,
+      yawRate: hasInbound ? 0 : -0.42,
       heaveY: 0,
       turbulenceSeed: (this.units.size + 1) * 1.618,
       egressTurnSign: -1,
@@ -1430,14 +1947,47 @@ export class FixedWingBaseController {
       muzzleGlow,
       projectiles: [],
       lastEvents: [],
+      nanRecoveryCount: 0,
+      _lastNanLogMs: 0,
+      _lastValidPos: {
+        x: oc.x,
+        y: initHighAlt,
+        z: oc.z,
+        yaw: 0,
+      },
     };
 
-    const startX = oc.x + Math.cos(st.orbitPhase) * st.orbitRadius;
-    const startZ = oc.z + Math.sin(st.orbitPhase) * st.orbitRadius;
-    const startYaw = Math.atan2(-Math.sin(st.orbitPhase), Math.cos(st.orbitPhase));
+    const startX = hasInbound
+      ? effectiveInbound.spawnX
+      : (oc.x + Math.cos(st.orbitPhase) * st.orbitRadius);
+    const startZ = hasInbound
+      ? effectiveInbound.spawnZ
+      : (oc.z + Math.sin(st.orbitPhase) * st.orbitRadius);
+    const startY = st.orbitAltitude + (hasInbound ? (Number(effectiveInbound.altOffsetM) || 0) : 0);
+    const startYaw = hasInbound
+      ? (tangentInfo?.approachYaw ?? effectiveInbound.entryYaw ?? Math.atan2(oc.x - startX, oc.z - startZ))
+      : Math.atan2(-Math.sin(st.orbitPhase), Math.cos(st.orbitPhase));
+    st._lastValidPos.x = Number.isFinite(startX) ? startX : oc.x;
+    st._lastValidPos.y = Number.isFinite(startY) ? startY : st.orbitAltitude;
+    st._lastValidPos.z = Number.isFinite(startZ) ? startZ : oc.z;
+    st._lastValidPos.yaw = Number.isFinite(startYaw) ? startYaw : 0;
     if (unit.node?.position) {
-      unit.node.position.set(startX, st.orbitAltitude, startZ);
-      unit.node.rotation.y = startYaw;
+      unit.node.position.set(st._lastValidPos.x, st._lastValidPos.y, st._lastValidPos.z);
+      unit.node.rotation.y = st._lastValidPos.yaw;
+    }
+    if (hasInbound) {
+      unit.deployInbound = {
+        kind: 'fixed_wing_edge',
+        locked: false,
+        edge: effectiveInbound.edge || 'E',
+        edgeLabel: effectiveInbound.edgeLabel || '东侧',
+        etaSec: effectiveInbound.etaSec ?? 4.2,
+        remainSec: effectiveInbound.etaSec ?? 4.2,
+        targetX: oc.x,
+        targetZ: oc.z,
+      };
+    } else {
+      unit.deployInbound = null;
     }
     unit.hp = spec.gameStats.hp;
     unit.maxHp = spec.gameStats.hp;
@@ -1922,16 +2472,16 @@ export class FixedWingBaseController {
     const normalizedDrops = Array.isArray(dropPoints) && dropPoints.length > 0
       ? dropPoints
           .filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z))
-          .map(p => ({ x: p.x, y: terrainSupport?.heightAt?.(p.x, p.z) ?? (Number.isFinite(p.y) ? p.y : 2.0), z: p.z }))
+          .map(p => ({ x: p.x, y: safeTerrainHeightAt(terrainSupport, p.x, p.z, Number.isFinite(p.y) ? p.y : 2.0), z: p.z }))
       : null;
 
     const normalizedMissiles = resolvedCmd === 'missile'
       ? (Array.isArray(missileTargets) && missileTargets.length > 0
           ? missileTargets
               .filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z))
-              .map(p => ({ x: p.x, y: terrainSupport?.heightAt?.(p.x, p.z) ?? (Number.isFinite(p.y) ? p.y : 2.0), z: p.z }))
+              .map(p => ({ x: p.x, y: safeTerrainHeightAt(terrainSupport, p.x, p.z, Number.isFinite(p.y) ? p.y : 2.0), z: p.z }))
           : (targetPos && Number.isFinite(targetPos.x) && Number.isFinite(targetPos.z)
-              ? [{ x: targetPos.x, y: terrainSupport?.heightAt?.(targetPos.x, targetPos.z) ?? (Number.isFinite(targetPos.y) ? targetPos.y : 2.0), z: targetPos.z }]
+              ? [{ x: targetPos.x, y: safeTerrainHeightAt(terrainSupport, targetPos.x, targetPos.z, Number.isFinite(targetPos.y) ? targetPos.y : 2.0), z: targetPos.z }]
               : null))
       : null;
 
@@ -1971,7 +2521,7 @@ export class FixedWingBaseController {
     const axisLen = Math.max(1, Math.hypot(ax, az));
     const dirX = ax / axisLen;
     const dirZ = az / axisLen;
-    const ty = terrainSupport?.heightAt?.(tx, tz) ?? 2.0;
+    const ty = safeTerrainHeightAt(terrainSupport, tx, tz, 2.0);
 
     // 按武器真实开火距离窗及 1.0x 航速适配入航切入点（Entry Point）
     const entryLead = resolvedCmd === 'missile'
@@ -2097,19 +2647,19 @@ export class FixedWingBaseController {
     const effectiveFogQuery = typeof fogQuery === 'function'
       ? fogQuery
       : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
-    const requiresVision = w.actionCmd === 'missile' || w.requiresLiveVision === true;
-    if (requiresVision && effectiveFogQuery) {
+    if (effectiveFogQuery) {
       const checkPts = Array.isArray(missileTargets) && missileTargets.length > 0
         ? missileTargets
         : (targetPos ? [targetPos] : []);
       for (const pt of checkPts) {
         if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.z)) continue;
-        const vis = effectiveFogQuery(pt.x, pt.z);
-        if (vis && vis.visible === false) {
+        const access = evaluateWeaponFogAccess(w, pt, effectiveFogQuery);
+        if (!access.allowed) {
           return {
             ok: false,
             fogBlocked: true,
-            reason: `${w.name} 为精确制导锁定武器，目标位于战争迷雾外（请先派无人机或侦察部队点亮目标区）`,
+            fogState: access.fogState,
+            reason: access.reason,
           };
         }
       }
@@ -2117,7 +2667,7 @@ export class FixedWingBaseController {
 
     const toWorldPt = (pt) => ({
       x: pt.x,
-      y: terrainSupport?.heightAt?.(pt.x, pt.z) ?? (Number.isFinite(pt.y) ? pt.y : 2.0),
+      y: safeTerrainHeightAt(terrainSupport, pt.x, pt.z, Number.isFinite(pt.y) ? pt.y : 2.0),
       z: pt.z,
     });
 
@@ -2327,7 +2877,7 @@ export class FixedWingBaseController {
 
     // 4A：仅在调试页显式启用「快速近距入航」时才把飞机拉近到入航点，正式指令绝不瞬移！
     if (useFastApproach && st.unit.node?.position) {
-      const ty = terrainSupport?.heightAt?.(plan.targetPos.x, plan.targetPos.z) ?? 2.0;
+      const ty = safeTerrainHeightAt(terrainSupport, plan.targetPos.x, plan.targetPos.z, 2.0);
       const desiredAlt = plan.cmd === 'missile' ? 205 : plan.cmd === 'bomb' ? 210 : 185;
       const pullDist = plan.cmd === 'missile' ? 960 : plan.cmd === 'bomb' ? 660 : plan.cmd === 'rocket' ? 760 : 720;
       const anchor = (plan.cmd === 'strafe' && plan.startPos) ? plan.startPos : plan.targetPos;
@@ -2379,7 +2929,7 @@ export class FixedWingBaseController {
 
     const tx = Number.isFinite(targetPos?.x) ? targetPos.x : st.orbitCenter.x;
     const tz = Number.isFinite(targetPos?.z) ? targetPos.z : st.orbitCenter.z;
-    const ty = Number.isFinite(targetPos?.y) ? targetPos.y : (terrainSupport?.heightAt?.(tx, tz) ?? 2.0);
+    const ty = Number.isFinite(targetPos?.y) ? targetPos.y : safeTerrainHeightAt(terrainSupport, tx, tz, 2.0);
     st.targetPos = { x: tx, y: ty, z: tz };
 
     if (cmd === 'reset' || cmd === 'resetAmmo') {
@@ -2768,6 +3318,8 @@ export class FixedWingBaseController {
         phase: s.phase,
         goAroundCount,
         phaseLabel,
+        lockLost: Boolean(s.lockLost),
+        lockLostRemainSec: s.lockLost ? Math.max(0, Number((1.2 - (s.lockLostTimer || 0)).toFixed(1))) : 0,
         approachCurve,
         weaponId: s.weaponId,
         weaponKind: weapon?.kind || s.cmd,
@@ -2858,7 +3410,7 @@ export class FixedWingBaseController {
   /**
    * 推进固定翼状态机、真实入航、武器弹道、热诱弹、涡流与损毁逻辑。
    */
-  step(unit, dtSec, simNowSec, { terrainSupport = null, vfxEngine = null, audioBridge = null, targets = null, onTargetImpact = null, resolveDirectSegmentHit = null, onUnitEvacuated = null, onBingoFuel = null, onWinchester = null } = {}) {
+  step(unit, dtSec, simNowSec, { terrainSupport = null, vfxEngine = null, audioBridge = null, targets = null, onTargetImpact = null, resolveDirectSegmentHit = null, onUnitEvacuated = null, onBingoFuel = null, onWinchester = null, fogQuery = null, onStrikeLockLost = null } = {}) {
     const st = this.getUnitState(unit);
     if (!st || !st.unit?.node) return null;
     const bridge = this._resolveAudioBridge(st, audioBridge);
@@ -2872,8 +3424,37 @@ export class FixedWingBaseController {
     st.strafeRecoilActive = false;
     st.heaveY = 0;
     const pos = st.unit.node.position;
+    if (
+      !Number.isFinite(pos.x)
+      || !Number.isFinite(pos.y)
+      || !Number.isFinite(pos.z)
+      || !Number.isFinite(st.unit.node.rotation.y)
+      || !Number.isFinite(st.speedMps)
+      || !Number.isFinite(st.pitchDeg)
+      || !Number.isFinite(st.rollDeg)
+    ) {
+      const fb = st._lastValidPos || {
+        x: Number.isFinite(st.orbitCenter?.x) ? st.orbitCenter.x : 0,
+        y: Number.isFinite(st.orbitAltitude) ? st.orbitAltitude : 215,
+        z: Number.isFinite(st.orbitCenter?.z) ? st.orbitCenter.z : 0,
+        yaw: 0,
+      };
+      if (!Number.isFinite(pos.x)) pos.x = fb.x;
+      if (!Number.isFinite(pos.y)) pos.y = fb.y;
+      if (!Number.isFinite(pos.z)) pos.z = fb.z;
+      if (!Number.isFinite(st.unit.node.rotation.y)) st.unit.node.rotation.y = fb.yaw;
+      if (!Number.isFinite(st.speedMps)) st.speedMps = st.spec.gameStats?.cruiseSpeedMps || st.arch.cruiseSpeedMps || 95;
+      if (!Number.isFinite(st.pitchDeg)) st.pitchDeg = st.arch.cruiseAoaDeg ?? 2.8;
+      if (!Number.isFinite(st.rollDeg)) st.rollDeg = 0;
+      st.nanRecoveryCount = (st.nanRecoveryCount || 0) + 1;
+      const nowLogMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (nowLogMs - (st._lastNanLogMs || 0) > 2000) {
+        st._lastNanLogMs = nowLogMs;
+        console.error(`[FixedWingBase] 检测到非有限位姿并已自愈: ${st.unit.id}`, { pos: { x: pos.x, y: pos.y, z: pos.z } });
+      }
+    }
     const prevYaw = st.unit.node.rotation.y || 0;
-    const groundUnder = terrainSupport?.heightAt?.(pos.x, pos.z) ?? 2.0;
+    const groundUnder = safeTerrainHeightAt(terrainSupport, pos.x, pos.z, 2.0);
 
     if (st.flightState === 'evacuated' || st.evacuated) {
       st.speedMps = 0;
@@ -3030,7 +3611,7 @@ export class FixedWingBaseController {
         }
       }
 
-      const gy = terrainSupport?.heightAt?.(pos.x, pos.z) ?? groundUnder;
+      const gy = safeTerrainHeightAt(terrainSupport, pos.x, pos.z, groundUnder);
       if (pos.y <= gy + 2.5) {
         pos.y = gy + 0.6;
         st.flightState = 'crashed';
@@ -3194,9 +3775,12 @@ export class FixedWingBaseController {
       }
     } else if (st.flightState === 'approach') {
       st.runTimer += dt;
-      const dx = st.orbitCenter.x - pos.x;
-      const dz = st.orbitCenter.z - pos.z;
-      const dist = Math.hypot(dx, dz);
+      const aimX = st.inboundTangent ? st.inboundTangent.x : st.orbitCenter.x;
+      const aimZ = st.inboundTangent ? st.inboundTangent.z : st.orbitCenter.z;
+      const dx = aimX - pos.x;
+      const dz = aimZ - pos.z;
+      const distAim = Math.hypot(dx, dz);
+      const distCenter = Math.hypot(st.orbitCenter.x - pos.x, st.orbitCenter.z - pos.z);
       const desiredYaw = Math.atan2(dx, dz);
       const yawDiff = wrapAngleRad(desiredYaw - prevYaw);
       const nextYaw = wrapAngleRad(prevYaw + computeCoordinatedYawStep(yawDiff, st.arch.maxTurnRateRad));
@@ -3208,18 +3792,34 @@ export class FixedWingBaseController {
           ? clamp(st.yawRate * RAD2DEG * 0.90, -st.arch.maxBankDeg, st.arch.maxBankDeg)
           : turbRollDeg * 0.6);
 
-      targetSpeed = cruiseSpd + 8;
-      st.speedMps = lerp(st.speedMps, targetSpeed, expAlpha(2.2, dt));
+      const realisticInboundSpd = Number.isFinite(st.inboundSpeedMps) && st.inboundSpeedMps > 0
+        ? st.inboundSpeedMps
+        : resolveFixedWingInboundSpeedMps(st.spec);
+      targetSpeed = st.inboundFreeFuel ? realisticInboundSpd : (cruiseSpd + 8);
+      st.speedMps = lerp(st.speedMps, targetSpeed, expAlpha(2.8, dt));
       const desiredAlt = Math.max(st.orbitAltitude, groundUnder + 130);
       targetPitchDeg = clamp(cruiseAoaBase + (desiredAlt - pos.y) * 0.14, -12, 13);
       st.heaveY = turbHeaveM * 0.7;
       pos.x += Math.sin(nextYaw) * st.speedMps * dt;
       pos.z += Math.cos(nextYaw) * st.speedMps * dt;
       pos.y = lerp(pos.y, desiredAlt, expAlpha(1.8, dt));
+      if (st.unit.deployInbound?.kind === 'fixed_wing_edge') {
+        st.unit.deployInbound.remainSec = Math.max(0, Number((distAim / Math.max(40, st.speedMps)).toFixed(1)));
+      }
 
-      if (dist <= st.orbitRadius + 25 || st.runTimer > 14) {
+      const reachedTangent = st.inboundTangent ? distAim <= 48 : false;
+      const maxApproachSec = st.inboundFreeFuel
+        ? Math.max(90, (Number(st.expectedInboundEtaSec) || 40) * 2.2)
+        : 24;
+      if (reachedTangent || distCenter <= st.orbitRadius + 25 || st.runTimer > maxApproachSec) {
         st.flightState = st.damagedSmokeActive ? 'damaged' : 'orbit';
         st.orbitPhase = Math.atan2(pos.z - st.orbitCenter.z, pos.x - st.orbitCenter.x);
+        st.unit.orbitPhase = st.orbitPhase;
+        st.inboundFreeFuel = false;
+        st.inboundTangent = null;
+        if (st.unit.deployInbound?.kind === 'fixed_wing_edge') {
+          st.unit.deployInbound = null;
+        }
       }
     } else if (st.flightState === 'orbit' || st.flightState === 'damaged') {
       const oc = st.orbitCenter;
@@ -3266,8 +3866,25 @@ export class FixedWingBaseController {
 
       const tx = plan.targetPos.x;
       const tz = plan.targetPos.z;
-      const ty = terrainSupport?.heightAt?.(tx, tz) ?? plan.targetPos.y;
+      const ty = safeTerrainHeightAt(terrainSupport, tx, tz, Number.isFinite(plan.targetPos.y) ? plan.targetPos.y : 2.0);
       const safeMinY = Math.max(groundUnder, aheadGroundMaxY, ty) + st.arch.minRecoveryClearanceM;
+
+      // SCAV-26：transit / align 入航阶段同步刷新制导锁定状态，便于 2D 标绘层即时提示「失锁等待点亮」
+      if (plan.cmd === 'missile' && plan.phase !== 'run') {
+        const wPre = this._getWeapon(st, plan.weaponId);
+        const preFogQuery = typeof fogQuery === 'function'
+          ? fogQuery
+          : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
+        if (wPre && preFogQuery) {
+          const mTargetsPre = Array.isArray(plan.missileTargets) && plan.missileTargets.length > 0
+            ? plan.missileTargets
+            : [plan.targetPos];
+          const curPrePt = mTargetsPre[Math.min(plan.nextMissileIdx || 0, mTargetsPre.length - 1)] || plan.targetPos;
+          const preAccess = evaluateWeaponFogAccess(wPre, curPrePt, preFogQuery);
+          plan.lockLost = !preAccess.allowed;
+          if (!plan.lockLost) plan.lockLostTimer = 0;
+        }
+      }
 
       // 阶段 A：transit — 真实无瞬移拉圆弧飞向走廊延长线入口点 Entry Point
       if (plan.phase === 'transit') {
@@ -3467,7 +4084,7 @@ export class FixedWingBaseController {
                 const longJitter = Math.sin(sKey * 5.17) * 3.4;
                 const hitX = lerp(plan.startPos.x, plan.endPos.x, tAxis) + perpX * latOffset + (plan.attackDir?.x || 0) * longJitter;
                 const hitZ = lerp(plan.startPos.z, plan.endPos.z, tAxis) + perpZ * latOffset + (plan.attackDir?.z || 0) * longJitter;
-                const hitY = (terrainSupport?.heightAt?.(hitX, hitZ) ?? ty) + 0.3;
+                const hitY = safeTerrainHeightAt(terrainSupport, hitX, hitZ, ty) + 0.3;
 
                 // 4:1 Combat Mix 节律：每 tracerEveryN(默认5) 发 1 发高亮 HDR 曳光 + HEI 高爆溅射，其余为 API 贫铀自燃穿甲 + Fumer 气痕
                 const isHeiTracerTick = ((st.strafeBurstTick - 1) % tracerEveryN) === 0;
@@ -3567,7 +4184,7 @@ export class FixedWingBaseController {
               const tAxis = (st.rocketsFiredInRun - 1) / Math.max(1, w.salvoCount - 1);
               const hitX = lerp(plan.startPos.x, plan.endPos.x, tAxis) + Math.sin(st.rocketsFiredInRun * 1.9) * 7.5;
               const hitZ = lerp(plan.startPos.z, plan.endPos.z, tAxis) + Math.cos(st.rocketsFiredInRun * 2.7) * 7.5;
-              const hitY = (terrainSupport?.heightAt?.(hitX, hitZ) ?? ty) + 0.3;
+              const hitY = safeTerrainHeightAt(terrainSupport, hitX, hitZ, ty) + 0.3;
               this._spawnProjectile(st, {
                 kind: 'rocket',
                 weapon: w,
@@ -3604,7 +4221,7 @@ export class FixedWingBaseController {
             : [plan.targetPos];
           const nextIdx = plan.nextDropIdx || 0;
           const activeDrop = nextIdx < dropList.length ? dropList[nextIdx] : null;
-          const dropTy = activeDrop ? (terrainSupport?.heightAt?.(activeDrop.x, activeDrop.z) ?? ty) : ty;
+          const dropTy = activeDrop ? safeTerrainHeightAt(terrainSupport, activeDrop.x, activeDrop.z, ty) : ty;
           const dy = Math.max(12, pos.y - dropTy);
           const gEff = GRAVITY * (w.gravityScale ?? 1.0);
           const initVy = st.speedMps * Math.sin(diveRad) - 4.0;
@@ -3651,7 +4268,7 @@ export class FixedWingBaseController {
             st.bombDropIntervalTimer = 0.22;
             if (plan.nextDropIdx < dropList.length && w.ammo > 0) {
               const upcoming = dropList[plan.nextDropIdx];
-              const upY = terrainSupport?.heightAt?.(upcoming.x, upcoming.z) ?? ty;
+              const upY = safeTerrainHeightAt(terrainSupport, upcoming.x, upcoming.z, ty);
               plan.targetPos = { x: upcoming.x, y: upY, z: upcoming.z };
               st.targetPos = { ...plan.targetPos };
             } else {
@@ -3683,12 +4300,64 @@ export class FixedWingBaseController {
             : [plan.targetPos];
           const nextMIdx = plan.nextMissileIdx || 0;
           const activeTarget = nextMIdx < mTargets.length ? mTargets[nextMIdx] : null;
-          const mTy = activeTarget ? (terrainSupport?.heightAt?.(activeTarget.x, activeTarget.z) ?? activeTarget.y ?? ty) : ty;
+          const mTy = activeTarget
+            ? safeTerrainHeightAt(terrainSupport, activeTarget.x, activeTarget.z, Number.isFinite(activeTarget.y) ? activeTarget.y : ty)
+            : ty;
           // 首枚要求对准机头 (< 22°)，同走廊连射后续枚支持 AGM-65 导引头 ±40° 扇区连续锁定发射
           const seekerAligned = nextMIdx === 0 ? aligned : (Math.abs(yawDiff) < 42 * DEG2RAD);
 
+          // SCAV-26：发射窗口实时复核战争迷雾锁定状态，失锁绝不盲发扣弹，宽限 1.2s 等待 UAV 复照，超时/逼近近限则中止
+          const stepFogQuery = typeof fogQuery === 'function'
+            ? fogQuery
+            : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
+          const fogCheck = (!st.missileFiredInRun && activeTarget && w && stepFogQuery)
+            ? evaluateWeaponFogAccess(w, activeTarget, stepFogQuery)
+            : null;
+          let lockLostAborted = false;
+          if (fogCheck && !fogCheck.allowed) {
+            plan.lockLost = true;
+            if (horizDist <= w.maxRangeM + 120) {
+              plan.lockLostTimer = (plan.lockLostTimer || 0) + dt;
+            }
+            const lockGraceSec = 1.2;
+            const nearMinFloor = horizDist <= (w.minRangeM || 250) + 25;
+            if ((plan.lockLostTimer || 0) >= lockGraceSec || nearMinFloor) {
+              const lockEvt = {
+                type: 'missile_lock_lost',
+                weaponId: w.id,
+                weaponName: w.name,
+                targetIndex: nextMIdx,
+                targetPos: { x: activeTarget.x, y: mTy, z: activeTarget.z },
+                fogState: fogCheck.fogState,
+                reason: `${w.name} 目标退入战争迷雾失锁，已中止发射（未耗弹）`,
+              };
+              st.lastEvents.push(lockEvt);
+              if (typeof onStrikeLockLost === 'function') {
+                onStrikeLockLost(st.unit, lockEvt, st);
+              }
+              plan.nextMissileIdx = nextMIdx + 1;
+              plan.lockLost = false;
+              plan.lockLostTimer = 0;
+              if (plan.nextMissileIdx < mTargets.length && w.ammo > 0) {
+                const upcoming = mTargets[plan.nextMissileIdx];
+                const upY = safeTerrainHeightAt(terrainSupport, upcoming.x, upcoming.z, ty);
+                plan.targetPos = { x: upcoming.x, y: upY, z: upcoming.z };
+                st.targetPos = { ...plan.targetPos };
+              } else {
+                st.missileFiredInRun = true;
+                st.missilePostFireTimer = 0.65;
+                lockLostAborted = true;
+              }
+            }
+          } else {
+            plan.lockLost = false;
+            plan.lockLostTimer = 0;
+          }
+
           if (
             !st.missileFiredInRun
+            && !plan.lockLost
+            && !lockLostAborted
             && activeTarget
             && st.missileFireTimer <= 0
             && seekerAligned
@@ -3733,7 +4402,7 @@ export class FixedWingBaseController {
 
             if (plan.nextMissileIdx < mTargets.length && w.ammo > 0) {
               const upcoming = mTargets[plan.nextMissileIdx];
-              const upY = terrainSupport?.heightAt?.(upcoming.x, upcoming.z) ?? ty;
+              const upY = safeTerrainHeightAt(terrainSupport, upcoming.x, upcoming.z, ty);
               plan.targetPos = { x: upcoming.x, y: upY, z: upcoming.z };
               st.targetPos = { ...plan.targetPos };
             } else {
@@ -3826,6 +4495,21 @@ export class FixedWingBaseController {
     const maxRollStep = (st.arch.maxRollRateDegPerSec || 68) * dt;
     const smoothRollStep = (clampedRoll - st.rollDeg) * expAlpha(5.8, dt);
     st.rollDeg = clamp(st.rollDeg + clamp(smoothRollStep, -maxRollStep, maxRollStep), -st.arch.maxBankDeg, st.arch.maxBankDeg);
+
+    // 终末有限性双保险并缓存有效位姿供异常自愈回退
+    if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z) || !Number.isFinite(st.unit.node.rotation.y)) {
+      const fb = st._lastValidPos || { x: st.orbitCenter.x, y: st.orbitAltitude, z: st.orbitCenter.z, yaw: 0 };
+      if (!Number.isFinite(pos.x)) pos.x = fb.x;
+      if (!Number.isFinite(pos.y)) pos.y = fb.y;
+      if (!Number.isFinite(pos.z)) pos.z = fb.z;
+      if (!Number.isFinite(st.unit.node.rotation.y)) st.unit.node.rotation.y = fb.yaw;
+      st.nanRecoveryCount = (st.nanRecoveryCount || 0) + 1;
+    } else if (st._lastValidPos) {
+      st._lastValidPos.x = pos.x;
+      st._lastValidPos.y = pos.y;
+      st._lastValidPos.z = pos.z;
+      st._lastValidPos.yaw = st.unit.node.rotation.y || 0;
+    }
 
     // 2b. 工况分档燃油结算（Q7-A）与动态 Bingo Fuel 自动返航（Q6-A）
     const burnInfo = this.resolveFuelBurnState(st);
@@ -4744,4 +5428,66 @@ export function computeOrbitEntryPoint(planePos, orbitCenter, orbitRadius = 150)
   const delta = Math.acos(clamp(r / d, -1, 1));
   const theta = alpha + delta;
   return { x: cx + Math.cos(theta) * r, z: cz + Math.sin(theta) * r };
+}
+
+/**
+ * SCAV-26：统一只读判定固定翼武器在指定目标点的战争迷雾锁定 / 盲射许可（下令校验、发射窗口与 2D 标绘层唯一同源）。
+ * - 制导锁定类武器（actionCmd === 'missile' || requiresLiveVision）：强制要求目标位于实时己方视野 R 内；
+ * - 坐标面杀伤类武器（strafe / rocket / bomb）：允许对迷雾或未探索区盲射。
+ * @param {{ name?: string, shortLabel?: string, actionCmd?: string, kind?: string, requiresLiveVision?: boolean } | null} weaponSpec
+ * @param {{ x: number, z: number } | null} targetPos
+ * @param {((wx: number, wz: number) => { visible?: boolean, explored?: boolean } | null) | null} fogQuery
+ */
+export function evaluateWeaponFogAccess(weaponSpec, targetPos, fogQuery) {
+  const requiresLiveVision = Boolean(
+    weaponSpec && (weaponSpec.actionCmd === 'missile' || weaponSpec.kind === 'missile' || weaponSpec.kind === 'agm' || weaponSpec.requiresLiveVision === true)
+  );
+  const label = weaponSpec?.name || weaponSpec?.shortLabel || '制导武器';
+  if (typeof fogQuery !== 'function' || !targetPos || !Number.isFinite(targetPos.x) || !Number.isFinite(targetPos.z)) {
+    return {
+      requiresLiveVision,
+      fogState: 'visible',
+      allowed: true,
+      fogBlocked: false,
+      blindFire: false,
+      shortTag: requiresLiveVision ? '视野锁定' : '',
+      reason: '',
+    };
+  }
+  const vis = fogQuery(targetPos.x, targetPos.z);
+  const isVisible = !vis || vis.visible !== false;
+  const isExplored = !vis || vis.explored !== false;
+  const fogState = isVisible ? 'visible' : (isExplored ? 'explored' : 'unexplored');
+
+  if (requiresLiveVision && !isVisible) {
+    return {
+      requiresLiveVision: true,
+      fogState,
+      allowed: false,
+      fogBlocked: true,
+      blindFire: false,
+      shortTag: '迷雾禁锁 · 需侦察点亮',
+      reason: `${label} 为精确制导锁定武器，目标位于战争迷雾外（请先派无人机或侦察部队点亮目标区）`,
+    };
+  }
+  if (!requiresLiveVision && !isVisible) {
+    return {
+      requiresLiveVision: false,
+      fogState,
+      allowed: true,
+      fogBlocked: false,
+      blindFire: true,
+      shortTag: '坐标盲射',
+      reason: '',
+    };
+  }
+  return {
+    requiresLiveVision,
+    fogState: 'visible',
+    allowed: true,
+    fogBlocked: false,
+    blindFire: false,
+    shortTag: requiresLiveVision ? '视野锁定' : '',
+    reason: '',
+  };
 }

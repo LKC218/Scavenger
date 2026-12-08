@@ -1,0 +1,3077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>空运三档部署与理财交互试玩预览 V001 · Scavenger</title>
+<style>
+  :root {
+    --bg-canvas: #0d0e13;
+    --bg-pod: rgba(13, 15, 22, 0.80);
+    --bg-pod-solid: #13151e;
+    --bg-elevated: #171a24;
+    --bg-slot: rgba(33, 36, 48, 0.90);
+    --line-subtle: rgba(255, 255, 255, 0.09);
+    --line-base: rgba(255, 255, 255, 0.18);
+    --line-strong: rgba(255, 255, 255, 0.34);
+    --rim-glass: rgba(255, 255, 255, 0.14);
+
+    --text-primary: #f5f6f9;
+    --text-secondary: #b6bac5;
+    --text-muted: #838896;
+    --text-inverse: #0d0e13;
+
+    --ch-ground: #38e5c0;
+    --ch-heli: #68c8ff;
+    --ch-plane: #b197fc;
+    --state-select: #f0d372;
+    --state-warn: #ffb800;
+    --state-danger: #ff5266;
+    --state-safe: #3cd69f;
+    --state-express: #ff8c3a;
+
+    --r-surface: 12px;
+    --r-control: 5px;
+    --r-sm: 4px;
+    --r-pill: 9999px;
+
+    --ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+    --ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+    --ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
+
+    --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Code", "Consolas", "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #08090d;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 顶部实验沙盒工具条（不属于游戏内HUD，用于切方案/模式/画幅） */
+  .lab-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: #10121a;
+    border-bottom: 1px solid var(--line-base);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: relative;
+    z-index: 500;
+  }
+
+  .lab-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .lab-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--state-select);
+    white-space: nowrap;
+  }
+
+  .lab-brand-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: var(--r-sm);
+    background: rgba(240, 211, 114, 0.14);
+    border: 1px solid rgba(240, 211, 114, 0.35);
+    color: var(--state-select);
+  }
+
+  .seg-bar {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-base);
+    border-radius: var(--r-control);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 120ms ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .seg-btn.active {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.55);
+    color: var(--state-select);
+  }
+
+  .seg-btn.is-warn.active {
+    background: rgba(255, 82, 102, 0.2);
+    border-color: rgba(255, 82, 102, 0.65);
+    color: #ff9aa6;
+  }
+
+  .lab-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--r-control);
+    border: 1px solid var(--line-base);
+    background: var(--bg-slot);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+  }
+
+  .lab-btn:hover {
+    border-color: var(--state-select);
+    color: var(--state-select);
+  }
+
+  .lab-btn.active {
+    border-color: var(--state-select);
+    background: rgba(240, 211, 114, 0.16);
+    color: var(--state-select);
+  }
+
+  /* 舞台容器：支持 full / 16:9 / 21:9 */
+  .stage-shell {
+    width: 100%;
+    height: calc(100% - 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #12151f 0%, #07080c 100%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .viewport-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #0d0e13;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line-base), 0 24px 60px rgba(0, 0, 0, 0.65);
+    transition: width 260ms var(--ease-mech), height 260ms var(--ease-mech);
+  }
+
+  .viewport-frame[data-aspect="16:9"] {
+    width: min(100vw - 24px, calc((100vh - 68px) * 16 / 9), 1120px);
+    height: min(100vh - 68px, calc((100vw - 24px) * 9 / 16), 630px);
+  }
+
+  .viewport-frame[data-aspect="21:9"] {
+    width: min(100vw - 24px, calc((100vh - 68px) * 21 / 9), 1344px);
+    height: min(100vh - 68px, calc((100vw - 24px) * 9 / 21), 576px);
+  }
+
+  #battlefield-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* 游戏内 HUD 顶栏（贴顶三岛胶囊） */
+  .hud-topbar {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 7px;
+    background: var(--bg-pod);
+    backdrop-filter: blur(10px) saturate(1.16);
+    border: 1px solid var(--line-base);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .hud-metric {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 8px;
+    border-right: 1px solid var(--line-subtle);
+    white-space: nowrap;
+  }
+
+  .hud-metric:last-child {
+    border-right: none;
+    padding-right: 2px;
+  }
+
+  .hud-metric-lbl {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .hud-metric-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--state-select);
+  }
+
+  .hud-metric-sub {
+    font-size: 11px;
+    color: var(--state-safe);
+  }
+
+  .hud-metric-val.is-heli { color: var(--ch-heli); }
+  .hud-metric-val.is-danger { color: var(--state-danger); }
+  .hud-metric-val.is-ground { color: var(--ch-ground); }
+
+  .hud-deploy-cta {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: var(--r-pill);
+    border: 1px solid rgba(240, 211, 114, 0.55);
+    background: rgba(240, 211, 114, 0.16);
+    color: var(--state-select);
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+  }
+
+  .hud-deploy-cta:hover {
+    background: rgba(240, 211, 114, 0.28);
+    border-color: var(--state-select);
+  }
+
+  .hud-deploy-cta:active {
+    transform: translate3d(0, 1px, 0);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 3px;
+    border: 1px solid var(--line-strong);
+    background: rgba(0, 0, 0, 0.45);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  /* 左上角方案说明书小卡（可折叠） */
+  .scheme-guide {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    z-index: 210;
+    max-width: 280px;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: rgba(13, 15, 22, 0.78);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line-base);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    pointer-events: auto;
+  }
+
+  .scheme-guide-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--state-select);
+    margin-bottom: 4px;
+  }
+
+  .scheme-guide-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: var(--r-pill);
+    background: rgba(104, 200, 255, 0.14);
+    border: 1px solid rgba(104, 200, 255, 0.35);
+    color: var(--ch-heli);
+  }
+
+  .scheme-guide ul {
+    margin: 4px 0 0;
+    padding-left: 15px;
+  }
+
+  .scheme-guide li {
+    margin: 2px 0;
+  }
+
+  .scheme-guide strong {
+    color: var(--text-primary);
+  }
+
+  /* 右侧固定翼特殊支援占位栏（方案 1 显示） */
+  .strategic-rail {
+    position: absolute;
+    right: 12px;
+    top: 56px;
+    z-index: 210;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 174px;
+    transition: opacity 200ms ease, transform 240ms var(--ease-enter);
+  }
+
+  .strategic-rail[hidden] {
+    display: none;
+  }
+
+  .strategic-head {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ch-plane);
+    text-transform: uppercase;
+    padding: 0 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .strategic-card {
+    position: relative;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(177, 151, 252, 0.32);
+    background: rgba(17, 16, 28, 0.84);
+    backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 140ms ease, background 140ms ease, transform 140ms var(--ease-enter);
+  }
+
+  .strategic-card:hover:not(:disabled) {
+    border-color: var(--ch-plane);
+    background: rgba(31, 25, 52, 0.9);
+    transform: translate3d(-2px, 0, 0);
+  }
+
+  .strategic-card.is-active {
+    border-color: var(--state-select);
+    box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45);
+  }
+
+  .strategic-card:disabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+  }
+
+  .strategic-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .strategic-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(177, 151, 252, 0.18);
+    color: #dcd0ff;
+  }
+
+  .strategic-desc {
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    line-height: 1.35;
+  }
+
+  .strategic-foot {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--state-select);
+  }
+
+  .strategic-cd-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--ch-plane);
+    transition: width 100ms linear;
+  }
+
+  /* 地图落点顶部横幅（与实战 #deploy-pick-banner 同源布局） */
+  .pick-banner {
+    position: absolute;
+    top: 48px;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 260;
+    max-width: calc(100% - 24px);
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(13, 15, 22, 0.88);
+    backdrop-filter: blur(12px) saturate(1.16);
+    border: 1px solid rgba(240, 211, 114, 0.42);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+    animation: bannerIn 240ms var(--ease-enter);
+  }
+
+  .pick-banner[hidden] {
+    display: none;
+  }
+
+  @keyframes bannerIn {
+    from { opacity: 0; transform: translate3d(-50%, -10px, 0); }
+    to   { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  }
+
+  .pick-unit-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-right: 8px;
+    border-right: 1px solid var(--line-subtle);
+    white-space: nowrap;
+  }
+
+  .pick-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ch-ground);
+    box-shadow: 0 0 8px var(--ch-ground);
+  }
+
+  .pick-unit-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .pick-temp-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: var(--r-pill);
+    background: rgba(255, 140, 58, 0.22);
+    border: 1px solid rgba(255, 140, 58, 0.65);
+    color: #ffb87a;
+    white-space: nowrap;
+  }
+
+  /* 落点三档实时对比按钮组 */
+  .pick-tier-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--line-subtle);
+  }
+
+  .pick-tier-btn {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: all 140ms ease;
+  }
+
+  .pick-tier-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .pick-tier-btn.active[data-tier="ch47"] {
+    background: rgba(56, 229, 192, 0.16);
+    border-color: rgba(56, 229, 192, 0.65);
+    color: #7df5d9;
+  }
+
+  .pick-tier-btn.active[data-tier="ch53"] {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.65);
+    color: var(--state-select);
+  }
+
+  .pick-tier-btn.active[data-tier="v22"] {
+    background: rgba(255, 140, 58, 0.22);
+    border-color: rgba(255, 140, 58, 0.72);
+    color: #ffba82;
+  }
+
+  .pick-tier-btn.active[data-tier="c17"],
+  .pick-tier-btn.active[data-tier="c130"] {
+    background: rgba(177, 151, 252, 0.2);
+    border-color: rgba(177, 151, 252, 0.68);
+    color: #dcd0ff;
+  }
+
+  .pick-tier-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .pick-tier-eta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    opacity: 0.9;
+  }
+
+  .qty-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 2px;
+    border-radius: 5px;
+    border: 1px solid var(--line-subtle);
+  }
+
+  .qty-btn {
+    min-width: 28px;
+    height: 24px;
+    padding: 0 5px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .qty-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .qty-btn.active {
+    background: rgba(240, 211, 114, 0.2);
+    border-color: rgba(240, 211, 114, 0.65);
+    color: var(--state-select);
+  }
+
+  .qty-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .pick-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 6px;
+    border-left: 1px solid var(--line-subtle);
+    white-space: nowrap;
+  }
+
+  .pick-cost {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--state-select);
+  }
+
+  .pick-cost.is-short {
+    color: var(--state-danger);
+  }
+
+  .pick-fleet-info {
+    font-size: 11px;
+    color: var(--ch-heli);
+  }
+
+  .pick-back-btn {
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 4px;
+    border: 1px solid var(--line-base);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .pick-back-btn:hover {
+    border-color: var(--line-strong);
+    color: var(--text-primary);
+  }
+
+  /* 底部发牌桌抽屉（#deploy-drawer 仿真） */
+  .deploy-drawer {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 300;
+    width: min(calc(100% - 24px), 1040px);
+    background: var(--bg-pod);
+    backdrop-filter: blur(12px) saturate(1.16);
+    border: 1px solid var(--line-base);
+    border-top-color: var(--rim-glass);
+    border-radius: var(--r-surface);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 240ms var(--ease-mech), opacity 180ms ease;
+  }
+
+  .deploy-drawer.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(-50%, 24px, 0);
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line-subtle);
+    gap: 10px;
+  }
+
+  .drawer-cats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .cat-pill {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-subtle);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .cat-pill.active {
+    border-color: rgba(240, 211, 114, 0.6);
+    background: rgba(240, 211, 114, 0.16);
+    color: var(--state-select);
+  }
+
+  .drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  @media (max-width: 900px) {
+    .drawer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .veh-card {
+    position: relative;
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line-base);
+    background: linear-gradient(155deg, rgba(31, 35, 48, 0.94) 0%, rgba(18, 20, 29, 0.94) 100%);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: border-color 140ms ease, transform 160ms var(--ease-enter), background 140ms ease;
+  }
+
+  .veh-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+    background: var(--ch-ground);
+  }
+
+  .veh-card:hover:not(.is-unaffordable) {
+    border-color: var(--state-select);
+    transform: translate3d(0, -3px, 0);
+    background: linear-gradient(155deg, rgba(44, 47, 62, 0.96) 0%, rgba(23, 25, 36, 0.96) 100%);
+  }
+
+  .veh-card.is-selected {
+    border-color: var(--state-select);
+    box-shadow: inset 0 0 0 1px rgba(240, 211, 114, 0.45);
+  }
+
+  .veh-card.is-unaffordable {
+    opacity: 0.48;
+    border-color: rgba(255, 82, 102, 0.35);
+  }
+
+  .veh-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .veh-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .veh-class-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(56, 229, 192, 0.14);
+    color: var(--ch-ground);
+    font-weight: 600;
+  }
+
+  .veh-price {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--state-select);
+    white-space: nowrap;
+  }
+
+  .veh-price.is-short {
+    color: var(--state-danger);
+  }
+
+  .veh-mid {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-secondary);
+  }
+
+  .veh-freight-line {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 4px;
+  }
+
+  .veh-freight-line .is-lift {
+    color: var(--ch-heli);
+    font-weight: 600;
+  }
+
+  /* 发牌桌底栏：按方案切换内容 */
+  .drawer-foot {
+    padding: 8px 12px;
+    border-top: 1px solid var(--line-subtle);
+    background: rgba(10, 11, 17, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* 方案 1：超薄三档旋翼快递胶囊 */
+  .tier-dock-v1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .tier-capsule-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-base);
+    border-radius: 7px;
+    padding: 3px;
+  }
+
+  .tier-capsule {
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 150ms ease;
+    white-space: nowrap;
+  }
+
+  .tier-capsule:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .tier-capsule-title {
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .tier-capsule-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    opacity: 0.85;
+  }
+
+  .tier-capsule.active[data-tier="ch47"] {
+    background: rgba(56, 229, 192, 0.16);
+    border-color: rgba(56, 229, 192, 0.65);
+    color: #7df5d9;
+  }
+
+  .tier-capsule.active[data-tier="ch53"] {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.65);
+    color: var(--state-select);
+  }
+
+  .tier-capsule.active[data-tier="v22"] {
+    background: rgba(255, 140, 58, 0.2);
+    border-color: rgba(255, 140, 58, 0.72);
+    color: #ffba82;
+  }
+
+  .fleet-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--r-pill);
+    background: rgba(104, 200, 255, 0.12);
+    border: 1px solid rgba(104, 200, 255, 0.35);
+    color: var(--ch-heli);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .foot-tip {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* 方案 0：现状对照 5 张大运输机卡 + 架次步进器 */
+  .legacy-dock {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .legacy-card {
+    flex: 1 1 130px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line-base);
+    background: rgba(28, 31, 44, 0.9);
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms ease;
+  }
+
+  .legacy-card:hover {
+    border-color: var(--line-strong);
+    color: var(--text-primary);
+  }
+
+  .legacy-card.active {
+    border-color: var(--state-select);
+    background: rgba(240, 211, 114, 0.14);
+    color: var(--text-primary);
+  }
+
+  .legacy-card-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .legacy-card-sub {
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* 方案 2：发牌桌极净底栏 */
+  .minimal-foot {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  /* 右下角统计 + 调参抽屉 */
+  .tuning-toggle {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 320;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-base);
+    background: rgba(13, 15, 22, 0.85);
+    backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tuning-toggle:hover {
+    border-color: var(--state-select);
+    color: var(--state-select);
+  }
+
+  .tuning-drawer {
+    position: absolute;
+    right: 12px;
+    bottom: 48px;
+    z-index: 330;
+    width: 288px;
+    max-height: calc(100% - 108px);
+    overflow-y: auto;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(16, 18, 27, 0.94);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--line-base);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+    font-size: 11.5px;
+  }
+
+  .tuning-drawer[hidden] {
+    display: none;
+  }
+
+  .tuning-section {
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line-subtle);
+  }
+
+  .tuning-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .tuning-h {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--state-select);
+    letter-spacing: 0.04em;
+    margin-bottom: 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .stat-box {
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-subtle);
+  }
+
+  .stat-k {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .stat-v {
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .slider-row {
+    margin: 7px 0;
+  }
+
+  .slider-lbl {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 3px;
+  }
+
+  .ui-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+  }
+
+  .ui-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 6px;
+    height: 14px;
+    border-radius: 2px;
+    background: #f5f6f9;
+    border: 1px solid #0d0e13;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 6px 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .ui-toggle-pill {
+    width: 34px;
+    height: 18px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid var(--line-base);
+    position: relative;
+    transition: background 140ms ease, border-color 140ms ease;
+    flex-shrink: 0;
+  }
+
+  .ui-toggle-pill::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #f5f6f9;
+    transition: transform 160ms var(--ease-enter);
+  }
+
+  .ui-toggle-pill.is-on {
+    background: rgba(240, 211, 114, 0.35);
+    border-color: var(--state-select);
+  }
+
+  .ui-toggle-pill.is-on::after {
+    transform: translate3d(16px, 0, 0);
+    background: var(--state-select);
+  }
+
+  /* 轻提示 Toast */
+  .toast-stack {
+    position: absolute;
+    left: 50%;
+    top: 92px;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 420;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .toast-item {
+    padding: 6px 12px;
+    border-radius: var(--r-pill);
+    background: rgba(13, 15, 22, 0.9);
+    border: 1px solid rgba(240, 211, 114, 0.5);
+    color: var(--text-primary);
+    font-size: 11.5px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    animation: toastIn 200ms var(--ease-enter);
+  }
+
+  .toast-item.is-danger {
+    border-color: rgba(255, 82, 102, 0.7);
+    color: #ff9da8;
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate3d(0, -8px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  /* 左下角快速战况提示（尸潮急救模式） */
+  .crisis-banner {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 210;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: rgba(34, 14, 20, 0.86);
+    border: 1px solid rgba(255, 82, 102, 0.58);
+    color: #ffc2c9;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .crisis-banner[hidden] {
+    display: none;
+  }
+
+  .crisis-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--state-danger);
+    box-shadow: 0 0 10px var(--state-danger);
+    animation: pulseGlow 1s infinite alternate;
+  }
+
+  @keyframes pulseGlow {
+    from { opacity: 0.45; }
+    to   { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+  <header class="lab-bar">
+    <div class="lab-group">
+      <div class="lab-brand">
+        <span>SCAVENGER</span>
+        <span class="lab-brand-tag">空运三档交互试玩 V001</span>
+      </div>
+      <div class="seg-bar" id="scheme-seg" role="group" aria-label="交互方案切换">
+        <button type="button" class="seg-btn" data-scheme="0">0 现状对照 (5机卡)</button>
+        <button type="button" class="seg-btn active" data-scheme="1">1 推荐 · 旋翼三档+Tab急件</button>
+        <button type="button" class="seg-btn" data-scheme="2">2 备选 · 仅落点切档</button>
+      </div>
+    </div>
+
+    <div class="lab-group">
+      <div class="seg-bar" id="mode-seg" role="group" aria-label="试玩场景切换">
+        <button type="button" class="seg-btn active" data-mode="sandbox">自由摆拍</button>
+        <button type="button" class="seg-btn is-warn" data-mode="crisis">30s 尸潮急救战</button>
+      </div>
+      <div class="seg-bar" id="aspect-seg" role="group" aria-label="画幅比例切换">
+        <button type="button" class="seg-btn active" data-aspect="full">全屏</button>
+        <button type="button" class="seg-btn" data-aspect="16:9">16:9</button>
+        <button type="button" class="seg-btn" data-aspect="21:9">21:9</button>
+      </div>
+      <button type="button" class="lab-btn" id="btn-demo-osprey" title="一键演示 4 架 V-22 鱼鹰双机协同吊运 2 辆 M1A2">一键演示 4×鱼鹰吊 2×M1A2</button>
+      <button type="button" class="lab-btn" id="btn-reset-sim">重置沙盘</button>
+    </div>
+  </header>
+
+  <main class="stage-shell">
+    <div class="viewport-frame" id="viewport-frame" data-aspect="full">
+      <canvas id="battlefield-canvas"></canvas>
+
+      <!-- 游戏内贴顶三岛 HUD -->
+      <div class="hud-topbar">
+        <div class="hud-metric">
+          <span class="hud-metric-lbl">增援点数</span>
+          <span class="hud-metric-val mono" id="hud-points">1,000</span>
+          <span class="hud-metric-sub mono" id="hud-income">+4.0/s</span>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-metric-lbl">空域占用</span>
+          <span class="hud-metric-val is-heli mono" id="hud-airspace">0 / 8</span>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-metric-lbl">在场地面</span>
+          <span class="hud-metric-val is-ground mono" id="hud-ground">0</span>
+        </div>
+        <button type="button" class="hud-deploy-cta" id="btn-toggle-drawer">
+          <span>增援发牌桌</span>
+          <span class="kbd">B</span>
+        </button>
+      </div>
+
+      <!-- 左上角当前方案提示 -->
+      <aside class="scheme-guide" id="scheme-guide"></aside>
+
+      <!-- 右侧固定翼特殊派遣占位栏（仅方案 1 展示） -->
+      <aside class="strategic-rail" id="strategic-rail">
+        <div class="strategic-head">
+          <span>固定翼特殊派遣</span>
+          <span class="mono">剥离发牌桌</span>
+        </div>
+        <button type="button" class="strategic-card" id="btn-strat-c17">
+          <div class="strategic-top">
+            <span>C-17 战略空降</span>
+            <span class="strategic-tag">整排免运费</span>
+          </div>
+          <div class="strategic-desc">1 架 C-17 高空伞降 2×Bradley + 1×补给车（省 105 运费）</div>
+          <div class="strategic-foot">
+            <span class="mono">420 点</span>
+            <span class="mono" id="cd-c17">就绪</span>
+          </div>
+          <div class="strategic-cd-bar" id="bar-c17" style="width:0%"></div>
+        </button>
+
+        <button type="button" class="strategic-card" id="btn-strat-c130">
+          <div class="strategic-top">
+            <span>C-130 LAPES 急投</span>
+            <span class="strategic-tag">5m 贴地</span>
+          </div>
+          <div class="strategic-desc">超低空极速拖伞拉出 1 辆满弹 M1A2 急救前线</div>
+          <div class="strategic-foot">
+            <span class="mono">355 点</span>
+            <span class="mono" id="cd-c130">就绪</span>
+          </div>
+          <div class="strategic-cd-bar" id="bar-c130" style="width:0%"></div>
+        </button>
+      </aside>
+
+      <!-- 地图落点模式顶部横幅 -->
+      <div class="pick-banner" id="pick-banner" hidden>
+        <div class="pick-unit-pill">
+          <span class="pick-dot" id="pick-dot"></span>
+          <span class="pick-unit-name" id="pick-unit-name">M1A2 Abrams</span>
+          <span class="pick-temp-badge" id="pick-temp-badge" hidden>仅本次加急</span>
+        </div>
+
+        <div class="pick-tier-seg" id="pick-tier-seg" role="group" aria-label="落点投送档次切换"></div>
+
+        <div class="qty-seg" id="pick-qty-seg" role="group" aria-label="载具数量切换">
+          <button type="button" class="qty-btn active" data-qty="1">×1</button>
+          <button type="button" class="qty-btn" data-qty="2">×2</button>
+          <button type="button" class="qty-btn" data-qty="3">×3</button>
+          <button type="button" class="qty-btn" data-qty="4">×4</button>
+        </div>
+
+        <div class="pick-summary">
+          <span class="pick-fleet-info mono" id="pick-fleet-info">2×CH-47</span>
+          <span class="pick-cost" id="pick-cost">310 点</span>
+        </div>
+
+        <button type="button" class="pick-back-btn" id="btn-pick-back">返桌 [右键]</button>
+      </div>
+
+      <!-- 底部发牌桌抽屉 -->
+      <section class="deploy-drawer" id="deploy-drawer" aria-label="战区增援发牌桌">
+        <div class="drawer-head">
+          <div class="drawer-cats" id="drawer-cats">
+            <button type="button" class="cat-pill active" data-cat="all">全部载具 (8)</button>
+            <button type="button" class="cat-pill" data-cat="heavy">重甲 / 重炮</button>
+            <button type="button" class="cat-pill" data-cat="medium">中战车</button>
+            <button type="button" class="cat-pill" data-cat="light">轻型 / 补给</button>
+          </div>
+          <div class="lab-group">
+            <span class="foot-tip" id="drawer-head-hint">左键点卡直接进地图落点 · Esc/B 收起</span>
+            <button type="button" class="pick-back-btn" id="btn-drawer-close">收起 [B]</button>
+          </div>
+        </div>
+
+        <div class="drawer-grid" id="drawer-grid"></div>
+        <div class="drawer-foot" id="drawer-foot"></div>
+      </section>
+
+      <!-- 尸潮急救战左下角告警 -->
+      <div class="crisis-banner" id="crisis-banner" hidden>
+        <span class="crisis-pulse"></span>
+        <span id="crisis-text">尸潮压境：A 区防线预计 28s 接敌 · 剩余尸群 42</span>
+      </div>
+
+      <!-- 轻提示栈 -->
+      <div class="toast-stack" id="toast-stack"></div>
+
+      <!-- 右下角调参与效率统计面板 -->
+      <button type="button" class="tuning-toggle" id="btn-tuning-toggle">
+        <span>调参与操作统计</span>
+        <span class="mono" id="stat-avg-badge">0.0 击/单</span>
+      </button>
+
+      <aside class="tuning-drawer" id="tuning-drawer" hidden>
+        <div class="tuning-section">
+          <div class="tuning-h">
+            <span>实测交互效率与理财统计</span>
+            <button type="button" class="pick-back-btn" id="btn-reset-stats">清零</button>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-k">完成部署单数</div>
+              <div class="stat-v" id="st-orders">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">平均点击数 / 单</div>
+              <div class="stat-v" id="st-avg-clicks">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">累计沉没运费</div>
+              <div class="stat-v" id="st-freight">0 点</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">较全特快省下</div>
+              <div class="stat-v" style="color:var(--state-safe)" id="st-saved">0 点</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tuning-section">
+          <div class="tuning-h">
+            <span>旋翼三档数值预设</span>
+          </div>
+          <div class="seg-bar" id="preset-seg" style="width:100%">
+            <button type="button" class="seg-btn active" data-preset="speed_ladder" style="flex:1">纯速度阶梯</button>
+            <button type="button" class="seg-btn" data-preset="heavy_spec" style="flex:1">CH-53 重吊专线</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-lbl"><span>经济 CH-47 航速 / 单架运费</span><span class="mono" id="lbl-ch47">62 m/s · +15</span></div>
+            <input type="range" class="ui-range" id="rng-ch47-cost" min="10" max="40" step="5" value="15" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>标准 CH-53 航速 / 单架运费</span><span class="mono" id="lbl-ch53">88 m/s · +35</span></div>
+            <input type="range" class="ui-range" id="rng-ch53-cost" min="20" max="60" step="5" value="35" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>特快 V-22 航速 / 单架运费</span><span class="mono" id="lbl-v22">130 m/s · +60</span></div>
+            <input type="range" class="ui-range" id="rng-v22-cost" min="35" max="90" step="5" value="60" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>全局空域并发上限</span><span class="mono" id="lbl-aircap">8 架</span></div>
+            <input type="range" class="ui-range" id="rng-aircap" min="5" max="10" step="1" value="8" />
+          </div>
+        </div>
+
+        <div class="tuning-section">
+          <div class="tuning-h"><span>交互手感开关</span></div>
+          <div class="toggle-row" id="tgl-revert">
+            <span>落点 Tab 切档仅本次生效（不粘连）</span>
+            <span class="ui-toggle-pill is-on" id="pill-revert"></span>
+          </div>
+          <div class="toggle-row" id="tgl-sfx">
+            <span>Web Audio 离线轻量反馈音</span>
+            <span class="ui-toggle-pill is-on" id="pill-sfx"></span>
+          </div>
+          <div style="margin-top:8px; display:flex; gap:6px;">
+            <button type="button" class="lab-btn" id="btn-add-pts" style="flex:1; justify-content:center;">+1,000 点</button>
+            <button type="button" class="lab-btn" id="btn-clear-units" style="flex:1; justify-content:center;">清空场上车</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== 核心数据模型 ==================== */
+  const VEHICLES = [
+    { id: 'm1a2', name: 'M1A2 Abrams', short: 'M1A2', cat: 'heavy', vClass: 'heavy', cost: 280, range: 175, dps: 46, hp: 520, desc: '主战坦克 · 高穿甲重装甲' },
+    { id: 'm109', name: 'M109A7 Paladin', short: 'M109', cat: 'heavy', vClass: 'heavy', cost: 220, range: 260, dps: 38, hp: 260, desc: '自行榴弹炮 · 大范围压制' },
+    { id: 'bradley', name: 'M2A3 Bradley', short: 'Bradley', cat: 'medium', vClass: 'medium_tracked', cost: 155, range: 155, dps: 34, hp: 310, desc: '步兵战车 · 机炮连射清尸' },
+    { id: 'stryker', name: 'Stryker M1126', short: 'Stryker', cat: 'medium', vClass: 'medium_wheeled', cost: 145, range: 145, dps: 28, hp: 250, desc: '轮式装甲车 · 高机动火力' },
+    { id: 'lav25', name: 'LAV-25A2', short: 'LAV-25', cat: 'medium', vClass: 'medium_wheeled', cost: 135, range: 140, dps: 26, hp: 220, desc: '轻型轮战 · 快速侧翼拦截' },
+    { id: 'lmtv', name: 'LMTV 补给卡车', short: 'LMTV', cat: 'light', vClass: 'light_tactical', cost: 110, range: 0, dps: 0, hp: 180, desc: '前线弹药维修补给车' },
+    { id: 'matv', name: 'M-ATV 防雷车', short: 'M-ATV', cat: 'light', vClass: 'light_tactical', cost: 105, range: 125, dps: 20, hp: 190, desc: '轻型战术车 · 遥控武器站' },
+    { id: 'hmmwv', name: 'HMMWV 侦察车', short: 'HMMWV', cat: 'light', vClass: 'ultralight', cost: 95, range: 120, dps: 16, hp: 140, desc: '超轻侦察车 · 视野广可双车吊' },
+  ];
+
+  const CLASS_LABELS = {
+    heavy: '重甲',
+    medium_tracked: '中履',
+    medium_wheeled: '中轮',
+    light_tactical: '轻型',
+    ultralight: '超轻',
+  };
+
+  // 旋翼三档配置（支持实时调参）
+  const TIER_CONFIG = {
+    ch47: { id: 'ch47', name: 'CH-47', label: '经济', speedMps: 62, freight: 15, color: '#38e5c0', legacyLimit: 3 },
+    ch53: { id: 'ch53', name: 'CH-53', label: '标准', speedMps: 88, freight: 35, color: '#f0d372', legacyLimit: 3 },
+    v22:  { id: 'v22',  name: 'V-22',  label: '特快', speedMps: 130, freight: 60, color: '#ff8c3a', legacyLimit: 2 },
+    c17:  { id: 'c17',  name: 'C-17',  label: '伞降', speedMps: 165, freight: 60, color: '#b197fc', legacyLimit: 1 },
+    c130: { id: 'c130', name: 'C-130', label: '拉投', speedMps: 140, freight: 45, color: '#c4b5fd', legacyLimit: 2 },
+  };
+
+  const ROTOR_TIERS = ['ch47', 'ch53', 'v22'];
+  const LEGACY_TIERS = ['c17', 'c130', 'v22', 'ch53', 'ch47'];
+
+  // 试玩状态
+  const state = {
+    scheme: 1,              // 0 现状 | 1 推荐 | 2 仅落点切档
+    mode: 'sandbox',        // sandbox | crisis
+    preset: 'speed_ladder', // speed_ladder | heavy_spec
+    aspect: 'full',
+    airspaceCap: 8,
+    revertTempOnDrop: true,
+    sfxEnabled: true,
+
+    points: 2000,
+    baseIncome: 4.0,
+    drawerOpen: true,
+    activeCat: 'all',
+
+    // 发牌桌持久偏好档位
+    defaultTier: 'ch47',
+    // 方案0现状里选中的车型（用于底栏显示运载比）
+    legacySelectedVehicleId: 'm1a2',
+    legacyTier: 'c17',
+    legacySorties: 1,
+
+    // 落点模式
+    placing: null, // { type:'vehicle', vehicle, qty, tier, isTempOverride } | { type:'strategic', kind:'c17'|'c130' }
+    mouse: { x: 480, y: 270, inside: false, dragging: false, dragAngle: -0.25 },
+
+    // 固定翼特殊派遣冷却（秒）
+    stratCd: { c17: 0, c130: 0 },
+
+    // 战场实体
+    flights: [],
+    units: [],
+    zombies: [],
+    effects: [],
+    crisisWaveTimer: 0,
+    crisisEnded: null,
+
+    // 操作效率与理财统计
+    currentOrderClicks: 0,
+    stats: {
+      orders: 0,
+      totalClicks: 0,
+      totalFreight: 0,
+      totalSavedVsExpress: 0,
+    },
+  };
+
+  /* ==================== 离线 Web Audio 轻提示音 ==================== */
+  let audioCtx = null;
+  function playTone(freq, dur, type = 'triangle', gainVal = 0.05) {
+    if (!state.sfxEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  /* ==================== 核心运载与价格计算 ==================== */
+  function computeDeliveryPlan(vehicle, tierId, qty) {
+    const t = TIER_CONFIG[tierId];
+    const vClass = vehicle.vClass;
+
+    // 固定翼（仅方案 0 现状）
+    if (tierId === 'c17') {
+      const capMap = { heavy: 1, medium_tracked: 2, medium_wheeled: 2, light_tactical: 3, ultralight: 4 };
+      const perSortie = capMap[vClass] || 1;
+      const aircraftCount = Math.ceil(qty / perSortie);
+      const freight = aircraftCount * t.freight;
+      return {
+        tierId, aircraftCount, vehiclesPerSortie: perSortie, tandem: false,
+        modeLabel: '高空伞降', freight, unitCost: vehicle.cost * qty, totalCost: vehicle.cost * qty + freight,
+      };
+    }
+    if (tierId === 'c130') {
+      const capMap = { heavy: 1, medium_tracked: 1, medium_wheeled: 2, light_tactical: 2, ultralight: 3 };
+      const perSortie = capMap[vClass] || 1;
+      const isLapes = vClass === 'heavy';
+      const aircraftCount = Math.ceil(qty / perSortie);
+      const unitFreight = isLapes ? 75 : t.freight;
+      const freight = aircraftCount * unitFreight;
+      return {
+        tierId, aircraftCount, vehiclesPerSortie: perSortie, tandem: false,
+        modeLabel: isLapes ? 'LAPES 贴地拉投' : '中空伞降', freight, unitCost: vehicle.cost * qty, totalCost: vehicle.cost * qty + freight,
+      };
+    }
+
+    // 旋翼三档规则（区分两种预设）
+    let aircraftPerVehicle = 1;
+    let vehiclesPerAircraft = 1;
+    let freightDiscount = 1.0;
+
+    if (vClass === 'heavy') {
+      aircraftPerVehicle = 2; // 双机协同重吊
+      if (state.preset === 'heavy_spec' && tierId === 'ch53') {
+        freightDiscount = 0.72; // CH-53 重吊专线：重甲双机折扣，突出重吊王定位
+      }
+    } else if (vClass === 'medium_tracked' || vClass === 'medium_wheeled') {
+      if (tierId === 'v22') {
+        aircraftPerVehicle = 2; // 鱼鹰吊中战车需双机
+      } else if (state.preset === 'heavy_spec' && tierId === 'ch47' && vClass === 'medium_tracked') {
+        aircraftPerVehicle = 2; // 重吊专线预设下，CH-47 吊中履需要双机，CH-53 单机轻松吊
+      }
+    } else if (vClass === 'ultralight' && (tierId === 'ch47' || tierId === 'ch53')) {
+      vehiclesPerAircraft = 2; // 超轻车可单机双车挂
+    }
+
+    const aircraftCount = vehiclesPerAircraft > 1
+      ? Math.ceil(qty / vehiclesPerAircraft)
+      : qty * aircraftPerVehicle;
+    const freight = Math.round(aircraftCount * t.freight * freightDiscount);
+    const tandem = aircraftPerVehicle === 2;
+    const modeLabel = tandem
+      ? '双机协同重吊'
+      : (vehiclesPerAircraft > 1 && qty > 1 ? '单机双车外挂' : (tierId === 'v22' ? '倾转极速投放' : (tierId === 'ch53' ? '长索重吊' : '双钩外挂')));
+
+    return {
+      tierId,
+      aircraftCount,
+      vehiclesPerSortie: vehiclesPerAircraft,
+      tandem,
+      modeLabel,
+      freight,
+      unitCost: vehicle.cost * qty,
+      totalCost: vehicle.cost * qty + freight,
+    };
+  }
+
+  function getActiveAirspaceCount() {
+    let count = 0;
+    for (const f of state.flights) {
+      if (f.phase !== 'egress') count += f.aircraftCount;
+    }
+    return count;
+  }
+
+  function getActiveTierCount(tierId) {
+    let count = 0;
+    for (const f of state.flights) {
+      if (f.phase !== 'egress' && f.tierId === tierId) count += f.aircraftCount;
+    }
+    return count;
+  }
+
+  function getAirspaceLimit() {
+    return state.scheme === 0 ? 5 : state.airspaceCap;
+  }
+
+  function checkAirspaceAvailability(plan) {
+    const cap = getAirspaceLimit();
+    const used = getActiveAirspaceCount();
+    if (used + plan.aircraftCount > cap) {
+      return { ok: false, reason: `空域不足（剩 ${Math.max(0, cap - used)} 槽，需 ${plan.aircraftCount} 架）` };
+    }
+    // 方案 0 保留旧的单机型硬配额（故意还原 4 架鱼鹰被 v22:2 拦截的痛点）
+    if (state.scheme === 0) {
+      const tLimit = TIER_CONFIG[plan.tierId].legacyLimit;
+      const tUsed = getActiveTierCount(plan.tierId);
+      if (tUsed + plan.aircraftCount > tLimit) {
+        return { ok: false, reason: `现状单机型配额锁死：${TIER_CONFIG[plan.tierId].name} 上限 ${tLimit} 架（需 ${plan.aircraftCount} 架）` };
+      }
+    }
+    return { ok: true, reason: '' };
+  }
+
+  // 根据沙盘鼠标位置实时估算进场距离(m)和 ETA(s)
+  function computeEtaSec(worldX, worldY, tierId) {
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 540;
+    // 映射到 9km x 5km 战场逻辑距离（进场从左/下/上最近边飞入，最短 1400m 最长 4800m）
+    const nx = Math.max(0, Math.min(1, worldX / w));
+    const ny = Math.max(0, Math.min(1, worldY / h));
+    const distMeters = 1400 + nx * 2900 + Math.abs(ny - 0.5) * 900;
+    const spd = TIER_CONFIG[tierId].speedMps;
+    const hoverOverhead = (tierId === 'c17' || tierId === 'c130') ? 3 : (tierId === 'v22' ? 4 : 6);
+    return Math.max(6, Math.round(distMeters / spd + hoverOverhead));
+  }
+
+  /* ==================== Toast 提示 ==================== */
+  const toastStack = document.getElementById('toast-stack');
+  function showToast(msg, isDanger = false) {
+    const el = document.createElement('div');
+    el.className = 'toast-item' + (isDanger ? ' is-danger' : '');
+    el.textContent = msg;
+    toastStack.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 180ms ease';
+      setTimeout(() => el.remove(), 200);
+    }, 2200);
+  }
+
+  /* ==================== UI 渲染 ==================== */
+  const drawerEl = document.getElementById('deploy-drawer');
+  const drawerGridEl = document.getElementById('drawer-grid');
+  const drawerFootEl = document.getElementById('drawer-foot');
+  const pickBannerEl = document.getElementById('pick-banner');
+  const pickTierSegEl = document.getElementById('pick-tier-seg');
+  const pickQtySegEl = document.getElementById('pick-qty-seg');
+  const pickTempBadgeEl = document.getElementById('pick-temp-badge');
+  const strategicRailEl = document.getElementById('strategic-rail');
+  const schemeGuideEl = document.getElementById('scheme-guide');
+
+  function renderSchemeGuide() {
+    if (state.scheme === 0) {
+      schemeGuideEl.innerHTML = `
+        <div class="scheme-guide-title">
+          <span>0 · 现状对照（旧 5 机底栏）</span>
+          <span class="scheme-guide-badge">对照痛点</span>
+        </div>
+        <div>底栏常驻 5 张运输机卡 + 按架次心算 + 单机型硬配额（<code>V-22 限 2 架</code>，因此无法同时派出 4 架鱼鹰吊 2 辆 M1A2）。</div>
+      `;
+    } else if (state.scheme === 1) {
+      schemeGuideEl.innerHTML = `
+        <div class="scheme-guide-title">
+          <span>1 · 推荐方案（旋翼三档 + 固定翼剥离）</span>
+          <span class="scheme-guide-badge">2 步直达</span>
+        </div>
+        <ul>
+          <li>发牌桌切档<strong>记住偏好</strong>；平时点车→点地仅 <strong>2 击</strong>。</li>
+          <li>落点按 <span class="kbd">Tab</span> 临时加急，<strong>派完自动弹回</strong>。</li>
+          <li>按 <span class="kbd">1</span>~<span class="kbd">4</span> 调车数，<strong>4×鱼鹰吊 2×M1A2</strong> 原生放行。</li>
+        </ul>
+      `;
+    } else {
+      schemeGuideEl.innerHTML = `
+        <div class="scheme-guide-title">
+          <span>2 · 备选对照（发牌桌极净无选机）</span>
+          <span class="scheme-guide-badge">落点选档</span>
+        </div>
+        <div>发牌桌不显示任何运输机档位，仅显示裸车价；点车进地图后通过横幅 / <span class="kbd">Tab</span> / 滚轮选三档，体验“买前看不清含运费预算”的差异。</div>
+      `;
+    }
+    strategicRailEl.hidden = state.scheme !== 1;
+  }
+
+  function renderDrawer() {
+    drawerEl.classList.toggle('is-hidden', !state.drawerOpen);
+
+    // 1. 载具卡片
+    const filtered = state.activeCat === 'all'
+      ? VEHICLES
+      : VEHICLES.filter((v) => v.cat === state.activeCat);
+
+    const activeTierForDrawer = state.scheme === 0 ? state.legacyTier : state.defaultTier;
+
+    drawerGridEl.innerHTML = filtered.map((v) => {
+      const plan = computeDeliveryPlan(v, activeTierForDrawer, 1);
+      const displayCost = state.scheme === 2 ? v.cost : plan.totalCost;
+      const affordable = state.mode === 'sandbox' || state.points >= displayCost;
+      const selected = state.scheme === 0 && state.legacySelectedVehicleId === v.id;
+
+      let subLine = '';
+      if (state.scheme === 2) {
+        subLine = `<span>裸车价 · 落点选投送档</span><span class="is-lift">点击选落点</span>`;
+      } else {
+        const tierObj = TIER_CONFIG[activeTierForDrawer];
+        const liftTxt = plan.tandem ? `2×${tierObj.name} 双机` : `1×${tierObj.name}`;
+        subLine = `<span>车 ${v.cost} + 运 ${plan.freight}</span><span class="is-lift">${liftTxt} · ${plan.modeLabel}</span>`;
+      }
+
+      return `
+        <button type="button" class="veh-card ${!affordable ? 'is-unaffordable' : ''} ${selected ? 'is-selected' : ''}" data-veh="${v.id}">
+          <div class="veh-top">
+            <span class="veh-name">${v.short}<span class="veh-class-tag">${CLASS_LABELS[v.vClass]}</span></span>
+            <span class="veh-price ${!affordable ? 'is-short' : ''}">${displayCost} 点</span>
+          </div>
+          <div class="veh-mid">
+            <span>${v.desc}</span>
+          </div>
+          <div class="veh-freight-line">
+            ${subLine}
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    // 2. 发牌桌底栏
+    const used = getActiveAirspaceCount();
+    const cap = getAirspaceLimit();
+
+    if (state.scheme === 0) {
+      const refVeh = VEHICLES.find((v) => v.id === state.legacySelectedVehicleId) || VEHICLES[0];
+      drawerFootEl.innerHTML = `
+        <div class="legacy-dock">
+          ${LEGACY_TIERS.map((tid) => {
+            const t = TIER_CONFIG[tid];
+            const p = computeDeliveryPlan(refVeh, tid, 1);
+            const tUsed = getActiveTierCount(tid);
+            const ratioTxt = p.tandem ? '需 2 架' : `1架=${p.vehiclesPerSortie}辆`;
+            return `
+              <button type="button" class="legacy-card ${state.legacyTier === tid ? 'active' : ''}" data-legacy-tier="${tid}">
+                <div class="legacy-card-top">
+                  <span>${t.name}</span>
+                  <span class="mono">${tUsed}/${t.legacyLimit}</span>
+                </div>
+                <div class="legacy-card-sub">
+                  <span>${ratioTxt}</span>
+                  <span class="mono">+${p.freight}</span>
+                </div>
+              </button>
+            `;
+          }).join('')}
+          <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+            <span class="fleet-chip mono">空运 ${used}/${cap}</span>
+            <button type="button" class="hud-deploy-cta" id="btn-legacy-go">地图落点 (${refVeh.short})</button>
+          </div>
+        </div>
+      `;
+    } else if (state.scheme === 1) {
+      drawerFootEl.innerHTML = `
+        <div class="tier-dock-v1">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="foot-tip">默认空运档位（记住偏好）：</span>
+            <div class="tier-capsule-group" role="group" aria-label="旋翼三档偏好">
+              ${ROTOR_TIERS.map((tid) => {
+                const t = TIER_CONFIG[tid];
+                const tag = tid === 'ch53' && state.preset === 'heavy_spec' ? '重吊专线' : t.label;
+                return `
+                  <button type="button" class="tier-capsule ${state.defaultTier === tid ? 'active' : ''}" data-tier="${tid}">
+                    <span class="tier-capsule-title">${tag} · ${t.name}</span>
+                    <span class="tier-capsule-meta">${t.speedMps}m/s · +${t.freight}/架</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="fleet-chip mono">空域 ${used} / ${cap} 架</span>
+            <span class="foot-tip">点车直接落点 · 落点按 Tab 可临时加急</span>
+          </div>
+        </div>
+      `;
+    } else {
+      drawerFootEl.innerHTML = `
+        <div class="minimal-foot">
+          <span>极净发牌桌：不展示运输机选择，点载具卡进入地图落点后再按 <span class="kbd">Tab</span> 或滚轮切换三档投送。</span>
+          <span class="fleet-chip mono">空域 ${used} / ${cap} 架</span>
+        </div>
+      `;
+    }
+  }
+
+  function renderPickBanner() {
+    if (!state.placing) {
+      pickBannerEl.hidden = true;
+      return;
+    }
+    pickBannerEl.hidden = false;
+
+    if (state.placing.type === 'strategic') {
+      const isC17 = state.placing.kind === 'c17';
+      document.getElementById('pick-dot').style.background = 'var(--ch-plane)';
+      document.getElementById('pick-unit-name').textContent = isC17 ? 'C-17 战略空降（2×Bradley + LMTV）' : 'C-130 LAPES 急投（M1A2）';
+      pickTempBadgeEl.hidden = true;
+      const eta = computeEtaSec(state.mouse.x, state.mouse.y, isC17 ? 'c17' : 'c130');
+      pickTierSegEl.innerHTML = `<span class="pick-tier-btn active" data-tier="${isC17 ? 'c17' : 'c130'}">${isC17 ? '高空整排伞降' : '5m 贴地拉投'} · <span class="pick-tier-eta">~${eta}s</span></span>`;
+      pickQtySegEl.hidden = true;
+      const cost = isC17 ? 420 : 355;
+      document.getElementById('pick-fleet-info').textContent = isC17 ? '1×C-17（免运费）' : '1×C-130 LAPES';
+      const costEl = document.getElementById('pick-cost');
+      costEl.textContent = `${cost} 点`;
+      costEl.classList.toggle('is-short', state.mode !== 'sandbox' && state.points < cost);
+      return;
+    }
+
+    const { vehicle, qty, tier, isTempOverride } = state.placing;
+    const plan = computeDeliveryPlan(vehicle, tier, qty);
+    const tierCfg = TIER_CONFIG[tier];
+
+    document.getElementById('pick-dot').style.background = tierCfg.color;
+    document.getElementById('pick-unit-name').textContent = `${vehicle.short} ×${qty}`;
+    pickTempBadgeEl.hidden = !(isTempOverride && state.revertTempOnDrop && state.scheme === 1);
+    pickQtySegEl.hidden = false;
+
+    // 档位按钮组（带实时 ETA 秒数）
+    const tiersToShow = state.scheme === 0 ? LEGACY_TIERS : ROTOR_TIERS;
+    pickTierSegEl.innerHTML = tiersToShow.map((tid) => {
+      const t = TIER_CONFIG[tid];
+      const p = computeDeliveryPlan(vehicle, tid, qty);
+      const eta = computeEtaSec(state.mouse.x, state.mouse.y, tid);
+      const avail = checkAirspaceAvailability(p);
+      const title = tid === 'ch53' && state.preset === 'heavy_spec' ? '重吊' : t.label;
+      return `
+        <button type="button" class="pick-tier-btn ${tier === tid ? 'active' : ''}" data-tier="${tid}" ${!avail.ok ? 'disabled' : ''} title="${!avail.ok ? avail.reason : `${t.name} · 运费 +${p.freight} · 预计 ${eta}s`}">
+          <span>${title} ${t.name}</span>
+          <span class="pick-tier-eta">${eta}s</span>
+        </button>
+      `;
+    }).join('');
+
+    // 数量按钮（校验空域容量）
+    pickQtySegEl.querySelectorAll('.qty-btn').forEach((btn) => {
+      const q = Number(btn.dataset.qty);
+      const p = computeDeliveryPlan(vehicle, tier, q);
+      const avail = checkAirspaceAvailability(p);
+      btn.classList.toggle('active', q === qty);
+      btn.disabled = !avail.ok;
+      btn.title = avail.ok ? `${q} 辆（需 ${p.aircraftCount} 架 · 共 ${p.totalCost} 点）` : avail.reason;
+    });
+
+    document.getElementById('pick-fleet-info').textContent = `${plan.aircraftCount}×${tierCfg.name} (${plan.modeLabel})`;
+    const costEl = document.getElementById('pick-cost');
+    costEl.textContent = `${plan.totalCost} 点`;
+    costEl.classList.toggle('is-short', state.mode !== 'sandbox' && state.points < plan.totalCost);
+  }
+
+  function renderTopbarAndStats() {
+    document.getElementById('hud-points').textContent = state.mode === 'sandbox'
+      ? `${Math.floor(state.points).toLocaleString()} (∞)`
+      : Math.floor(state.points).toLocaleString();
+    document.getElementById('hud-income').textContent = state.mode === 'sandbox' ? '自由摆拍' : `+${state.baseIncome.toFixed(1)}/s`;
+
+    const used = getActiveAirspaceCount();
+    const cap = getAirspaceLimit();
+    const airEl = document.getElementById('hud-airspace');
+    airEl.textContent = `${used} / ${cap}`;
+    airEl.classList.toggle('is-danger', used >= cap);
+
+    document.getElementById('hud-ground').textContent = String(state.units.length);
+
+    // 固定翼特殊支援冷却
+    ['c17', 'c130'].forEach((k) => {
+      const maxCd = k === 'c17' ? 28 : 20;
+      const cd = state.stratCd[k];
+      const btn = document.getElementById(`btn-strat-${k}`);
+      const lbl = document.getElementById(`cd-${k}`);
+      const bar = document.getElementById(`bar-${k}`);
+      const cost = k === 'c17' ? 420 : 355;
+      const canAfford = state.mode === 'sandbox' || state.points >= cost;
+      btn.disabled = cd > 0 || !canAfford;
+      btn.classList.toggle('is-active', Boolean(state.placing && state.placing.type === 'strategic' && state.placing.kind === k));
+      lbl.textContent = cd > 0 ? `${Math.ceil(cd)}s` : (canAfford ? '就绪' : '点数不足');
+      bar.style.width = `${Math.min(100, (cd / maxCd) * 100)}%`;
+    });
+
+    // 统计
+    const avg = state.stats.orders > 0 ? (state.stats.totalClicks / state.stats.orders).toFixed(1) : '0.0';
+    document.getElementById('stat-avg-badge').textContent = `${avg} 击/单`;
+    document.getElementById('st-orders').textContent = String(state.stats.orders);
+    document.getElementById('st-avg-clicks').textContent = avg;
+    document.getElementById('st-freight').textContent = `${state.stats.totalFreight} 点`;
+    document.getElementById('st-saved').textContent = `${state.stats.totalSavedVsExpress} 点`;
+
+    // 调参标签
+    document.getElementById('lbl-ch47').textContent = `${TIER_CONFIG.ch47.speedMps} m/s · +${TIER_CONFIG.ch47.freight}`;
+    document.getElementById('lbl-ch53').textContent = `${TIER_CONFIG.ch53.speedMps} m/s · +${TIER_CONFIG.ch53.freight}`;
+    document.getElementById('lbl-v22').textContent = `${TIER_CONFIG.v22.speedMps} m/s · +${TIER_CONFIG.v22.freight}`;
+    document.getElementById('lbl-aircap').textContent = `${state.airspaceCap} 架`;
+
+    // 尸潮告警
+    const crisisEl = document.getElementById('crisis-banner');
+    if (state.mode === 'crisis') {
+      crisisEl.hidden = false;
+      const aliveZ = state.zombies.length;
+      if (state.crisisEnded === 'win') {
+        document.getElementById('crisis-text').textContent = '肃清完成！A 区防线已守住（可点重置再来一轮）';
+      } else if (state.crisisEnded === 'lose') {
+        document.getElementById('crisis-text').textContent = '防线失守！尸潮冲入 A 区指挥圈（试试提前用 V-22 加急救火）';
+      } else {
+        const minX = aliveZ > 0 ? Math.min(...state.zombies.map((z) => z.x)) : 9999;
+        const aX = (canvas.clientWidth || 960) * 0.34;
+        const etaZ = Math.max(0, Math.round((minX - aX) / 14));
+        document.getElementById('crisis-text').textContent = `尸潮压境：预计 ${etaZ}s 触及 A 区防线 · 剩余尸群 ${aliveZ}`;
+      }
+    } else {
+      crisisEl.hidden = true;
+    }
+  }
+
+  /* ==================== 派飞与战场仿真 ==================== */
+  function startVehiclePlacement(vehicle) {
+    const startTier = state.scheme === 0 ? state.legacyTier : state.defaultTier;
+    state.placing = {
+      type: 'vehicle',
+      vehicle,
+      qty: 1,
+      tier: startTier,
+      isTempOverride: false,
+    };
+    state.drawerOpen = false;
+    playTone(540, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  }
+
+  function spawnFlightOrder(targetX, targetY, angle, vehicle, qty, tierId, overrideCost = null, customLabel = null) {
+    const plan = computeDeliveryPlan(vehicle, tierId, qty);
+    const totalCost = overrideCost !== null ? overrideCost : plan.totalCost;
+
+    if (state.mode !== 'sandbox' && state.points < totalCost) {
+      playTone(180, 0.14, 'sawtooth', 0.06);
+      showToast(`增援点数不足：需要 ${totalCost} 点，当前仅 ${Math.floor(state.points)} 点`, true);
+      return false;
+    }
+
+    if (overrideCost === null) {
+      const avail = checkAirspaceAvailability(plan);
+      if (!avail.ok) {
+        playTone(180, 0.14, 'sawtooth', 0.06);
+        showToast(avail.reason, true);
+        return false;
+      }
+    }
+
+    if (state.mode !== 'sandbox') {
+      state.points -= totalCost;
+    }
+
+    // 记录统计（计算较全 V-22 特快省下多少）
+    if (overrideCost === null) {
+      const expressPlan = computeDeliveryPlan(vehicle, 'v22', qty);
+      state.stats.orders += 1;
+      state.stats.totalClicks += Math.max(2, state.currentOrderClicks);
+      state.stats.totalFreight += plan.freight;
+      state.stats.totalSavedVsExpress += Math.max(0, expressPlan.freight - plan.freight);
+      state.currentOrderClicks = 0;
+    }
+
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 540;
+    // 从左侧空域走廊飞入
+    const startX = -70;
+    const startY = Math.max(40, Math.min(h - 40, targetY + (Math.random() - 0.5) * 90));
+    const speedPx = TIER_CONFIG[tierId].speedMps * 1.45;
+
+    // 按辆拆出编队波次（4 架 V-22 吊 2 辆 M1A2 -> 2 组双机并排编队同时飞入）
+    const isFixed = tierId === 'c17' || tierId === 'c130';
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+
+    if (isFixed) {
+      state.flights.push({
+        id: Math.random().toString(36).slice(2),
+        tierId,
+        vehicle,
+        qty,
+        aircraftCount: plan.aircraftCount,
+        tandem: false,
+        lapes: tierId === 'c130' && vehicle.vClass === 'heavy',
+        x: startX,
+        y: startY,
+        tx: targetX,
+        ty: targetY,
+        vx: 0,
+        vy: 0,
+        angle,
+        speed: speedPx,
+        phase: 'approach',
+        hoverTimer: 0,
+        dropped: false,
+        customLabel,
+        cargoList: customLabel === 'C17_PACK'
+          ? [VEHICLES[2], VEHICLES[2], VEHICLES[5]]
+          : Array.from({ length: qty }, () => vehicle),
+      });
+    } else {
+      // 旋翼机按每辆车（或双车）编成同批编队
+      const groups = plan.vehiclesPerSortie > 1 ? Math.ceil(qty / 2) : qty;
+      for (let g = 0; g < groups; g++) {
+        const offset = (g - (groups - 1) / 2) * 46;
+        const gtx = targetX + perpX * offset;
+        const gty = targetY + perpY * offset;
+        const vehCountInGroup = plan.vehiclesPerSortie > 1 ? Math.min(2, qty - g * 2) : 1;
+        state.flights.push({
+          id: Math.random().toString(36).slice(2),
+          tierId,
+          vehicle,
+          qty: vehCountInGroup,
+          aircraftCount: plan.tandem ? 2 : 1,
+          tandem: plan.tandem,
+          lapes: false,
+          x: startX - g * 34,
+          y: startY + offset * 0.85,
+          tx: gtx,
+          ty: gty,
+          angle,
+          speed: speedPx,
+          phase: 'approach', // approach | hover | egress
+          hoverTimer: 0,
+          egressLeftAngle: 0,
+          egressRightAngle: 0,
+          splitOffset: 0,
+          dropped: false,
+          cargoList: Array.from({ length: vehCountInGroup }, () => vehicle),
+        });
+      }
+    }
+
+    // 落点烟雾信标特效
+    state.effects.push({ type: 'beacon', x: targetX, y: targetY, color: TIER_CONFIG[tierId].color, life: 1.0, maxLife: 1.0 });
+    playTone(tierId === 'v22' ? 760 : (tierId === 'c130' ? 680 : 460), 0.09, 'triangle', 0.06);
+
+    showToast(
+      customLabel
+        ? `已派发 ${TIER_CONFIG[tierId].name} 特殊派遣 · 预计 ${computeEtaSec(targetX, targetY, tierId)}s 抵达`
+        : `已派发 ${plan.aircraftCount}×${TIER_CONFIG[tierId].name} 投送 ${vehicle.short} ×${qty}（${totalCost} 点）`
+    );
+    return true;
+  }
+
+  function commitPlacementAt(x, y, angle) {
+    if (!state.placing) return;
+    state.currentOrderClicks += 1;
+
+    if (state.placing.type === 'strategic') {
+      const isC17 = state.placing.kind === 'c17';
+      const ok = spawnFlightOrder(
+        x, y, angle,
+        isC17 ? VEHICLES[2] : VEHICLES[0],
+        isC17 ? 3 : 1,
+        isC17 ? 'c17' : 'c130',
+        isC17 ? 420 : 355,
+        isC17 ? 'C17_PACK' : 'C130_LAPES'
+      );
+      if (ok) {
+        state.stratCd[state.placing.kind] = isC17 ? 28 : 20;
+        state.placing = null;
+        renderPickBanner();
+      }
+      return;
+    }
+
+    const { vehicle, qty, tier, isTempOverride } = state.placing;
+    const ok = spawnFlightOrder(x, y, angle, vehicle, qty, tier);
+    if (ok) {
+      // 关键防坑 UX：若落点临时按 Tab 加急，派飞后自动弹回默认档位
+      if (isTempOverride && state.revertTempOnDrop && state.scheme === 1) {
+        state.placing.tier = state.defaultTier;
+        state.placing.isTempOverride = false;
+        showToast(`临时加急已派出，自动弹回默认档位（${TIER_CONFIG[state.defaultTier].name}）`);
+      }
+      // 保持选点态方便连续拍，或右键返回发牌桌
+      renderPickBanner();
+      renderDrawer();
+    }
+  }
+
+  function spawnCrisisZombies() {
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 540;
+    state.zombies = [];
+    state.crisisEnded = null;
+    const clusters = [
+      { cx: w * 0.84, cy: h * 0.34, count: 16 },
+      { cx: w * 0.88, cy: h * 0.52, count: 18 },
+      { cx: w * 0.83, cy: h * 0.68, count: 14 },
+    ];
+    for (const c of clusters) {
+      for (let i = 0; i < c.count; i++) {
+        state.zombies.push({
+          x: c.cx + (Math.random() - 0.5) * 65,
+          y: c.cy + (Math.random() - 0.5) * 55,
+          hp: 55,
+          maxHp: 55,
+          speed: 13 + Math.random() * 4.5,
+        });
+      }
+    }
+  }
+
+  function resetSimulation() {
+    state.flights = [];
+    state.units = [];
+    state.effects = [];
+    state.placing = null;
+    state.stratCd = { c17: 0, c130: 0 };
+    state.points = state.mode === 'sandbox' ? 2000 : 1000;
+    state.drawerOpen = true;
+    if (state.mode === 'crisis') {
+      spawnCrisisZombies();
+      showToast('30s 尸潮急救战开始！试试经济 CH-47 与特快 V-22 的时间差');
+    } else {
+      state.zombies = [];
+      state.crisisEnded = null;
+    }
+    renderSchemeGuide();
+    renderDrawer();
+    renderPickBanner();
+    renderTopbarAndStats();
+  }
+
+  /* ==================== 2D 战术沙盘绘制引擎 ==================== */
+  const canvas = document.getElementById('battlefield-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawAircraftShape(ctx, tierId, x, y, angle, time, hovering) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const col = TIER_CONFIG[tierId].color;
+
+    if (tierId === 'v22') {
+      // 鱼鹰 V-22 倾转旋翼剪影
+      ctx.fillStyle = '#d7e2f0';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4;
+      // 机身与尾翼
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.lineTo(-12, -3.5);
+      ctx.lineTo(-15, -7);
+      ctx.lineTo(-15, 7);
+      ctx.lineTo(-12, 3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 主机翼
+      ctx.fillRect(-3, -14, 6, 28);
+      // 双倾转旋翼
+      const rSpin = time * (hovering ? 26 : 18);
+      [-14, 14].forEach((ry) => {
+        ctx.save();
+        ctx.translate(hovering ? 0 : 4, ry);
+        ctx.strokeStyle = hovering ? 'rgba(255, 186, 130, 0.85)' : 'rgba(255, 186, 130, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, hovering ? 8 : 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.rotate(rSpin);
+        ctx.beginPath();
+        ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
+        ctx.moveTo(0, -7); ctx.lineTo(0, 7);
+        ctx.stroke();
+        ctx.restore();
+      });
+    } else if (tierId === 'ch47') {
+      // 支奴干纵列双旋翼
+      ctx.fillStyle = '#c8d7cf';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(-14, -4, 28, 8, 3);
+      ctx.fill();
+      ctx.stroke();
+      const spin = time * 19;
+      [-10, 10].forEach((rx) => {
+        ctx.save();
+        ctx.translate(rx, 0);
+        ctx.strokeStyle = 'rgba(56, 229, 192, 0.65)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.rotate(spin);
+        ctx.beginPath();
+        ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
+        ctx.moveTo(0, -9); ctx.lineTo(0, 9);
+        ctx.stroke();
+        ctx.restore();
+      });
+    } else if (tierId === 'ch53') {
+      // 超种马巨型单旋翼
+      ctx.fillStyle = '#dcd4bd';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-10, -4.5);
+      ctx.lineTo(-18, -1.5);
+      ctx.lineTo(-18, 1.5);
+      ctx.lineTo(-10, 4.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(2, 0);
+      ctx.strokeStyle = 'rgba(240, 211, 114, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.rotate(time * 22);
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(-12.5, 0);
+        ctx.lineTo(12.5, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // C-17 / C-130 固定翼大型运输机
+      const sc = tierId === 'c17' ? 1.25 : 1.0;
+      ctx.scale(sc, sc);
+      ctx.fillStyle = '#ddd6fe';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(20, 0);
+      ctx.lineTo(4, -4);
+      ctx.lineTo(-4, -24);
+      ctx.lineTo(-9, -22);
+      ctx.lineTo(-5, -4);
+      ctx.lineTo(-18, -3);
+      ctx.lineTo(-22, -10);
+      ctx.lineTo(-24, -9);
+      ctx.lineTo(-21, 0);
+      ctx.lineTo(-24, 9);
+      ctx.lineTo(-22, 10);
+      ctx.lineTo(-18, 3);
+      ctx.lineTo(-5, 4);
+      ctx.lineTo(-9, 22);
+      ctx.lineTo(-4, 24);
+      ctx.lineTo(4, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+  function tick(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    const timeSec = ts / 1000;
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 540;
+
+    // 1. 经济与冷却推进
+    if (state.mode === 'crisis' && !state.crisisEnded) {
+      const activeVal = state.units.reduce((s, u) => s + u.vehicle.cost, 0);
+      const taxFactor = Math.max(0.25, 1 - (activeVal / 2400) * 0.75);
+      state.baseIncome = 4.0 * taxFactor;
+      state.points += state.baseIncome * dt;
+    }
+    ['c17', 'c130'].forEach((k) => {
+      if (state.stratCd[k] > 0) state.stratCd[k] = Math.max(0, state.stratCd[k] - dt);
+    });
+
+    // 2. 更新航班动画
+    for (let i = state.flights.length - 1; i >= 0; i--) {
+      const f = state.flights[i];
+      if (f.phase === 'approach') {
+        const dx = f.tx - f.x;
+        const dy = f.ty - f.y;
+        const dist = Math.hypot(dx, dy);
+        f.heading = Math.atan2(dy, dx);
+        const step = f.speed * dt;
+        if (dist <= step + 4) {
+          f.x = f.tx;
+          f.y = f.ty;
+          if (f.tierId === 'c17' || f.tierId === 'c130') {
+            // 固定翼不悬停：直接伞降/LAPES释放并拉升离场
+            dropCargo(f);
+            f.phase = 'egress';
+          } else {
+            f.phase = 'hover';
+            f.hoverTimer = f.tierId === 'v22' ? 1.15 : 1.55;
+          }
+        } else {
+          f.x += (dx / dist) * step;
+          f.y += (dy / dist) * step;
+        }
+      } else if (f.phase === 'hover') {
+        f.hoverTimer -= dt;
+        if (f.hoverTimer <= 0) {
+          dropCargo(f);
+          f.phase = 'egress';
+          f.egressLeftAngle = f.heading - 0.55;
+          f.egressRightAngle = f.heading + 0.55;
+          f.splitOffset = 0;
+        }
+      } else if (f.phase === 'egress') {
+        const spd = f.speed * 1.2;
+        if (f.tandem) {
+          f.splitOffset += spd * dt;
+        }
+        f.x += Math.cos(f.heading) * spd * dt;
+        f.y += Math.sin(f.heading) * spd * dt;
+        if (f.x < -140 || f.x > w + 140 || f.y < -140 || f.y > h + 140) {
+          state.flights.splice(i, 1);
+        }
+      }
+    }
+
+    // 3. 更新尸群与单位自动开火
+    if (state.mode === 'crisis' && !state.crisisEnded) {
+      const aX = w * 0.34;
+      const aY = h * 0.50;
+      for (let i = state.zombies.length - 1; i >= 0; i--) {
+        const z = state.zombies[i];
+        const dx = aX - z.x;
+        const dy = aY - z.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 22) {
+          state.crisisEnded = 'lose';
+          showToast('防线失守！尸潮已攻入 A 区指挥圈', true);
+          break;
+        }
+        z.x += (dx / d) * z.speed * dt;
+        z.y += (dy / d) * z.speed * dt;
+      }
+
+      for (const u of state.units) {
+        if (u.vehicle.dps <= 0) continue;
+        u.fireCd = Math.max(0, (u.fireCd || 0) - dt);
+        if (u.fireCd <= 0 && state.zombies.length > 0) {
+          let best = null;
+          let bestD = u.vehicle.range;
+          for (const z of state.zombies) {
+            const d = Math.hypot(z.x - u.x, z.y - u.y);
+            if (d < bestD) {
+              bestD = d;
+              best = z;
+            }
+          }
+          if (best) {
+            u.fireCd = 0.55;
+            u.angle = Math.atan2(best.y - u.y, best.x - u.x);
+            best.hp -= u.vehicle.dps * 0.65;
+            state.effects.push({ type: 'tracer', x1: u.x, y1: u.y, x2: best.x, y2: best.y, life: 0.16, maxLife: 0.16 });
+            if (best.hp <= 0) {
+              const idx = state.zombies.indexOf(best);
+              if (idx >= 0) state.zombies.splice(idx, 1);
+              state.points += 12;
+              state.effects.push({ type: 'blast', x: best.x, y: best.y, life: 0.35, maxLife: 0.35 });
+            }
+          }
+        }
+      }
+
+      if (state.zombies.length === 0 && !state.crisisEnded) {
+        state.crisisEnded = 'win';
+        showToast('A 区尸潮全部肃清！本轮理财防守大胜');
+      }
+    }
+
+    // 4. 特效衰减
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      state.effects[i].life -= dt;
+      if (state.effects[i].life <= 0) state.effects.splice(i, 1);
+    }
+
+    // 5. 绘制背景战术沙盘（9km Airbase 暗冷军工底图）
+    drawBattlefield(w, h, timeSec);
+
+    // 6. 高频刷新 HUD 读数与落点 ETA
+    renderTopbarAndStats();
+    if (state.placing) renderPickBanner();
+
+    requestAnimationFrame(tick);
+  }
+
+  function dropCargo(f) {
+    if (f.dropped) return;
+    f.dropped = true;
+    const perpX = -Math.sin(f.angle);
+    const perpY = Math.cos(f.angle);
+    f.cargoList.forEach((veh, idx) => {
+      const off = (idx - (f.cargoList.length - 1) / 2) * 26;
+      const ux = f.tx + perpX * off + (f.lapes ? Math.cos(f.heading) * 26 : 0);
+      const uy = f.ty + perpY * off + (f.lapes ? Math.sin(f.heading) * 26 : 0);
+      state.units.push({
+        id: Math.random().toString(36).slice(2),
+        vehicle: veh,
+        x: ux,
+        y: uy,
+        angle: f.angle,
+        fireCd: 0.2,
+      });
+      state.effects.push({
+        type: f.lapes ? 'lapes_dust' : 'touchdown',
+        x: ux,
+        y: uy,
+        color: TIER_CONFIG[f.tierId].color,
+        life: 0.85,
+        maxLife: 0.85,
+      });
+    });
+    playTone(220, 0.12, 'sine', 0.05);
+    renderDrawer();
+  }
+
+  function drawBattlefield(w, h, timeSec) {
+    // 暗冷战术底色
+    ctx.fillStyle = '#0d1016';
+    ctx.fillRect(0, 0, w, h);
+
+    // 网格坐标
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+    ctx.lineWidth = 1;
+    const step = 48;
+    for (let x = 0; x < w; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (let y = 0; y < h; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // 机场主跑道与滑行道暗纹（呼应 9km Airbase）
+    ctx.save();
+    ctx.translate(w * 0.46, h * 0.52);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.fillRect(-w * 0.34, -22, w * 0.68, 44);
+    ctx.strokeStyle = 'rgba(240, 211, 114, 0.14)';
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath(); ctx.moveTo(-w * 0.32, 0); ctx.lineTo(w * 0.32, 0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 左侧空运进场走廊标识
+    ctx.fillStyle = 'rgba(104, 200, 255, 0.05)';
+    ctx.fillRect(0, 0, 26, h);
+    ctx.save();
+    ctx.translate(14, h * 0.5);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = 'rgba(104, 200, 255, 0.45)';
+    ctx.font = '600 10px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('AIRLIFT ENTRY CORRIDOR  //  空运进场走廊', 0, 0);
+    ctx.restore();
+
+    // A / B / C 三个任务占领区
+    const zones = [
+      { id: 'A', name: 'A 区 · 主停机坪', x: w * 0.34, y: h * 0.50, r: 44, col: state.mode === 'crisis' ? '#ff5266' : '#38e5c0' },
+      { id: 'B', name: 'B 区 · 北翼塔台', x: w * 0.58, y: h * 0.30, r: 38, col: '#f0d372' },
+      { id: 'C', name: 'C 区 · 东侧油库', x: w * 0.72, y: h * 0.64, r: 40, col: '#68c8ff' },
+    ];
+    for (const z of zones) {
+      ctx.strokeStyle = z.col + '55';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = z.col + '11';
+      ctx.fill();
+      ctx.fillStyle = z.col + 'cc';
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(z.name, z.x, z.y - z.r - 7);
+    }
+
+    // 绘制尸群红点
+    for (const z of state.zombies) {
+      ctx.fillStyle = 'rgba(255, 82, 102, 0.85)';
+      ctx.beginPath();
+      ctx.arc(z.x, z.y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 绘制已落地地面载具（贴地青绿双环）
+    for (const u of state.units) {
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.strokeStyle = 'rgba(56, 229, 192, 0.78)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(u.angle);
+      ctx.fillStyle = '#38e5c0';
+      ctx.fillRect(-7, -4.5, 14, 9);
+      ctx.fillStyle = '#0d0e13';
+      ctx.fillRect(2, -1.5, 7, 3);
+      ctx.restore();
+
+      ctx.fillStyle = '#d4fbf1';
+      ctx.font = '600 9.5px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(u.vehicle.short, u.x, u.y + 22);
+    }
+
+    // 绘制特效
+    for (const ef of state.effects) {
+      const p = ef.life / ef.maxLife;
+      if (ef.type === 'beacon' || ef.type === 'touchdown' || ef.type === 'lapes_dust') {
+        const r = (1 - p) * (ef.type === 'lapes_dust' ? 46 : 30) + 8;
+        ctx.strokeStyle = ef.color;
+        ctx.globalAlpha = p * 0.75;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (ef.type === 'tracer') {
+        ctx.strokeStyle = `rgba(255, 226, 120, ${p})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
+      } else if (ef.type === 'blast') {
+        ctx.fillStyle = `rgba(255, 140, 58, ${p * 0.7})`;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, (1 - p) * 14 + 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 绘制在空航班与航线
+    for (const f of state.flights) {
+      const col = TIER_CONFIG[f.tierId].color;
+      if (f.phase === 'approach') {
+        ctx.strokeStyle = col + '44';
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); ctx.stroke();
+        ctx.setLineDash([]);
+        // 落点预备环
+        ctx.strokeStyle = col + 'aa';
+        ctx.beginPath(); ctx.arc(f.tx, f.ty, 10, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      if (f.phase === 'hover') {
+        // 下洗尘环波纹
+        const pulse = (timeSec * 2.2) % 1;
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = (1 - pulse) * 0.55;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 12 + pulse * 26, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      if (f.tandem) {
+        // 双机协同重吊：并行双机 + 均衡横梁 + 中央吊挂重甲，脱钩后左右分流离场
+        const perpX = -Math.sin(f.heading);
+        const perpY = Math.cos(f.heading);
+        const sep = f.phase === 'egress' ? (18 + f.splitOffset * 0.45) : 18;
+        const lx = f.x + perpX * sep;
+        const ly = f.y + perpY * sep;
+        const rx = f.x - perpX * sep;
+        const ry = f.y - perpY * sep;
+
+        if (!f.dropped) {
+          // 均衡横梁与双主钢缆
+          ctx.strokeStyle = 'rgba(245, 246, 249, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
+          // 中央被吊重甲
+          ctx.fillStyle = '#38e5c0';
+          ctx.fillRect(f.x - 5, f.y - 3.5, 10, 7);
+        }
+        drawAircraftShape(ctx, f.tierId, lx, ly, f.phase === 'egress' ? f.egressLeftAngle : f.heading, timeSec, f.phase === 'hover');
+        drawAircraftShape(ctx, f.tierId, rx, ry, f.phase === 'egress' ? f.egressRightAngle : f.heading, timeSec, f.phase === 'hover');
+      } else {
+        drawAircraftShape(ctx, f.tierId, f.x, f.y, f.heading, timeSec, f.phase === 'hover');
+      }
+
+      // 空中机群标签
+      if (f.phase !== 'egress') {
+        const dist = Math.hypot(f.tx - f.x, f.ty - f.y);
+        const rem = Math.max(1, Math.ceil(dist / f.speed + (f.phase === 'hover' ? f.hoverTimer : 1)));
+        ctx.fillStyle = col;
+        ctx.font = '700 10px Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${f.aircraftCount}×${TIER_CONFIG[f.tierId].name} · ${rem}s`, f.x, f.y - 24);
+      }
+    }
+
+    // 落点模式鼠标幽灵与跟随浮标
+    if (state.placing && state.mouse.inside) {
+      drawPlacementPreview(state.mouse.x, state.mouse.y, state.mouse.dragAngle);
+    }
+  }
+
+  function drawPlacementPreview(mx, my, angle) {
+    const isStrat = state.placing.type === 'strategic';
+    const tierId = isStrat ? state.placing.kind : state.placing.tier;
+    const qty = isStrat ? (state.placing.kind === 'c17' ? 3 : 1) : state.placing.qty;
+    const veh = isStrat ? (state.placing.kind === 'c17' ? VEHICLES[2] : VEHICLES[0]) : state.placing.vehicle;
+    const plan = computeDeliveryPlan(veh, tierId, qty);
+    const col = TIER_CONFIG[tierId].color;
+    const eta = computeEtaSec(mx, my, tierId);
+    const cost = isStrat ? (state.placing.kind === 'c17' ? 420 : 355) : plan.totalCost;
+
+    // 落点主环与展开车位虚影
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.arc(mx, my, qty > 1 ? 36 + qty * 8 : 26, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 进近方向箭头
+    ctx.strokeStyle = col + 'aa';
+    ctx.beginPath(); ctx.moveTo(mx - 58, my); ctx.lineTo(mx - 22, my); ctx.stroke();
+
+    // 逐车位展开预览
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+    for (let i = 0; i < qty; i++) {
+      const off = (i - (qty - 1) / 2) * 32;
+      const vx = mx + perpX * off;
+      const vy = my + perpY * off;
+      ctx.save();
+      ctx.translate(vx, vy);
+      ctx.rotate(angle);
+      ctx.fillStyle = col + '33';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.3;
+      ctx.fillRect(-9, -5.5, 18, 11);
+      ctx.strokeRect(-9, -5.5, 18, 11);
+      ctx.restore();
+    }
+
+    // 鼠标旁极简读数浮标（手不离主战区）
+    const tag = isStrat
+      ? `${TIER_CONFIG[tierId].name} 特殊派遣 · ${eta}s · ${cost}点`
+      : `${veh.short} ×${qty} · ${plan.aircraftCount}×${TIER_CONFIG[tierId].name} · ${eta}s · ${cost}点`;
+    ctx.font = '700 11px Consolas, "Segoe UI", sans-serif';
+    const tw = ctx.measureText(tag).width + 16;
+    const bx = Math.min((canvas.clientWidth || 960) - tw - 8, mx + 18);
+    const by = Math.max(60, my - 36);
+    ctx.fillStyle = 'rgba(13, 15, 22, 0.90)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw, 24, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f5f6f9';
+    ctx.textAlign = 'left';
+    ctx.fillText(tag, bx + 8, by + 15.5);
+    ctx.restore();
+  }
+
+  /* ==================== 交互事件绑定 ==================== */
+  function cyclePlacementTier(dir = 1) {
+    if (!state.placing || state.placing.type !== 'vehicle') return;
+    const list = state.scheme === 0 ? LEGACY_TIERS : ROTOR_TIERS;
+    const idx = list.indexOf(state.placing.tier);
+    const next = list[(idx + dir + list.length) % list.length];
+    state.placing.tier = next;
+    state.placing.isTempOverride = next !== state.defaultTier;
+    playTone(620, 0.05);
+    renderPickBanner();
+  }
+
+  // 顶部实验栏切换
+  document.getElementById('scheme-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-scheme]');
+    if (!btn) return;
+    state.scheme = Number(btn.dataset.scheme);
+    document.querySelectorAll('#scheme-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    state.placing = null;
+    state.drawerOpen = true;
+    renderSchemeGuide();
+    renderDrawer();
+    renderPickBanner();
+    showToast(`已切换至：${btn.textContent}`);
+  });
+
+  document.getElementById('mode-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    document.querySelectorAll('#mode-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    resetSimulation();
+  });
+
+  document.getElementById('aspect-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-aspect]');
+    if (!btn) return;
+    state.aspect = btn.dataset.aspect;
+    document.querySelectorAll('#aspect-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('viewport-frame').setAttribute('data-aspect', state.aspect);
+    setTimeout(resizeCanvas, 280);
+  });
+
+  // 一键演示 4 架鱼鹰吊 2 辆 M1A2
+  document.getElementById('btn-demo-osprey').addEventListener('click', () => {
+    const w = canvas.clientWidth || 960;
+    const h = canvas.clientHeight || 540;
+    state.drawerOpen = false;
+    state.placing = null;
+    renderDrawer();
+    renderPickBanner();
+    const ok = spawnFlightOrder(w * 0.56, h * 0.50, 0, VEHICLES[0], 2, 'v22');
+    if (!ok && state.scheme === 0) {
+      showToast('看！方案 0 现状下被 V-22 单机型配额(2架)拦截，切到方案 1 即可 4 架鱼鹰齐飞！', true);
+    }
+  });
+
+  document.getElementById('btn-reset-sim').addEventListener('click', resetSimulation);
+  document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+    state.placing = null;
+    state.drawerOpen = !state.drawerOpen;
+    renderDrawer();
+    renderPickBanner();
+  });
+  document.getElementById('btn-drawer-close').addEventListener('click', () => {
+    state.drawerOpen = false;
+    renderDrawer();
+  });
+
+  // 分类切换
+  document.getElementById('drawer-cats').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    state.activeCat = btn.dataset.cat;
+    document.querySelectorAll('#drawer-cats .cat-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    renderDrawer();
+  });
+
+  // 发牌桌点车卡
+  drawerGridEl.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-veh]');
+    if (!card) return;
+    const veh = VEHICLES.find((v) => v.id === card.dataset.veh);
+    if (!veh) return;
+    state.currentOrderClicks += 1;
+
+    if (state.scheme === 0) {
+      // 现状：点卡先选中供底栏看运载比，或再点落点钮
+      state.legacySelectedVehicleId = veh.id;
+      playTone(480, 0.05);
+      renderDrawer();
+      return;
+    }
+    startVehiclePlacement(veh);
+  });
+
+  // 发牌桌底栏交互
+  drawerFootEl.addEventListener('click', (e) => {
+    const tCap = e.target.closest('.tier-capsule');
+    if (tCap) {
+      state.defaultTier = tCap.dataset.tier;
+      state.currentOrderClicks += 1;
+      playTone(580, 0.05);
+      renderDrawer();
+      return;
+    }
+    const legCard = e.target.closest('[data-legacy-tier]');
+    if (legCard) {
+      state.legacyTier = legCard.dataset.legacyTier;
+      state.currentOrderClicks += 1;
+      playTone(520, 0.05);
+      renderDrawer();
+      return;
+    }
+    if (e.target.closest('#btn-legacy-go')) {
+      const veh = VEHICLES.find((v) => v.id === state.legacySelectedVehicleId) || VEHICLES[0];
+      state.currentOrderClicks += 1;
+      startVehiclePlacement(veh);
+    }
+  });
+
+  // 落点横幅交互
+  pickTierSegEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tier]');
+    if (!btn || btn.disabled || !state.placing || state.placing.type !== 'vehicle') return;
+    state.currentOrderClicks += 1;
+    state.placing.tier = btn.dataset.tier;
+    state.placing.isTempOverride = btn.dataset.tier !== state.defaultTier;
+    playTone(620, 0.05);
+    renderPickBanner();
+  });
+
+  pickQtySegEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-qty]');
+    if (!btn || btn.disabled || !state.placing || state.placing.type !== 'vehicle') return;
+    state.currentOrderClicks += 1;
+    state.placing.qty = Number(btn.dataset.qty);
+    playTone(660, 0.04);
+    renderPickBanner();
+  });
+
+  document.getElementById('btn-pick-back').addEventListener('click', () => {
+    state.placing = null;
+    state.drawerOpen = true;
+    renderPickBanner();
+    renderDrawer();
+  });
+
+  // 固定翼特殊支援钮
+  document.getElementById('btn-strat-c17').addEventListener('click', () => {
+    state.drawerOpen = false;
+    state.placing = { type: 'strategic', kind: 'c17' };
+    playTone(720, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  });
+  document.getElementById('btn-strat-c130').addEventListener('click', () => {
+    state.drawerOpen = false;
+    state.placing = { type: 'strategic', kind: 'c130' };
+    playTone(720, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  });
+
+  // 画布鼠标落点 & 拖动朝向 & 滚轮切档（方案 2）
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (state.mouse.dragging) {
+      const dx = x - state.mouse.dragStartX;
+      const dy = y - state.mouse.dragStartY;
+      if (Math.hypot(dx, dy) > 8) {
+        state.mouse.dragAngle = Math.atan2(dy, dx);
+      }
+    } else {
+      state.mouse.x = x;
+      state.mouse.y = y;
+    }
+    state.mouse.inside = true;
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    state.mouse.inside = false;
+    state.mouse.dragging = false;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 2) {
+      // 右键取消落点返桌
+      if (state.placing) {
+        state.placing = null;
+        state.drawerOpen = true;
+        renderPickBanner();
+        renderDrawer();
+      }
+      return;
+    }
+    if (e.button === 0 && state.placing) {
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.dragging = true;
+      state.mouse.dragStartX = e.clientX - rect.left;
+      state.mouse.dragStartY = e.clientY - rect.top;
+      state.mouse.x = state.mouse.dragStartX;
+      state.mouse.y = state.mouse.dragStartY;
+    }
+  });
+
+  canvas.addEventListener('mouseup', (e) => {
+    if (e.button === 0 && state.mouse.dragging && state.placing) {
+      state.mouse.dragging = false;
+      commitPlacementAt(state.mouse.dragStartX, state.mouse.dragStartY, state.mouse.dragAngle);
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  canvas.addEventListener('wheel', (e) => {
+    if (state.placing && state.placing.type === 'vehicle') {
+      e.preventDefault();
+      cyclePlacementTier(e.deltaY > 0 ? 1 : -1);
+    }
+  }, { passive: false });
+
+  // 键盘快捷键（B 发牌桌 / Tab 切档 / 1~4 数量 / Esc 退回）
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && state.placing && state.placing.type === 'vehicle') {
+      e.preventDefault();
+      state.currentOrderClicks += 1;
+      cyclePlacementTier(e.shiftKey ? -1 : 1);
+    } else if (e.key.toLowerCase() === 'b') {
+      state.placing = null;
+      state.drawerOpen = !state.drawerOpen;
+      renderPickBanner();
+      renderDrawer();
+    } else if (e.key === 'Escape') {
+      if (state.placing) {
+        state.placing = null;
+        state.drawerOpen = true;
+      } else if (state.drawerOpen) {
+        state.drawerOpen = false;
+      }
+      renderPickBanner();
+      renderDrawer();
+    } else if (['1', '2', '3', '4'].includes(e.key) && state.placing && state.placing.type === 'vehicle') {
+      const q = Number(e.key);
+      const p = computeDeliveryPlan(state.placing.vehicle, state.placing.tier, q);
+      if (checkAirspaceAvailability(p).ok) {
+        state.placing.qty = q;
+        playTone(660, 0.04);
+        renderPickBanner();
+      } else {
+        showToast(checkAirspaceAvailability(p).reason, true);
+      }
+    }
+  });
+
+  // 调参抽屉控制
+  const tuningDrawerEl = document.getElementById('tuning-drawer');
+  document.getElementById('btn-tuning-toggle').addEventListener('click', () => {
+    tuningDrawerEl.hidden = !tuningDrawerEl.hidden;
+  });
+
+  document.getElementById('preset-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-preset]');
+    if (!btn) return;
+    state.preset = btn.dataset.preset;
+    document.querySelectorAll('#preset-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    if (state.preset === 'speed_ladder') {
+      TIER_CONFIG.ch47.speedMps = 62; TIER_CONFIG.ch47.freight = 15;
+      TIER_CONFIG.ch53.speedMps = 88; TIER_CONFIG.ch53.freight = 35;
+      TIER_CONFIG.v22.speedMps = 130; TIER_CONFIG.v22.freight = 60;
+    } else {
+      TIER_CONFIG.ch47.speedMps = 66; TIER_CONFIG.ch47.freight = 20;
+      TIER_CONFIG.ch53.speedMps = 78; TIER_CONFIG.ch53.freight = 35;
+      TIER_CONFIG.v22.speedMps = 130; TIER_CONFIG.v22.freight = 60;
+    }
+    document.getElementById('rng-ch47-cost').value = TIER_CONFIG.ch47.freight;
+    document.getElementById('rng-ch53-cost').value = TIER_CONFIG.ch53.freight;
+    document.getElementById('rng-v22-cost').value = TIER_CONFIG.v22.freight;
+    renderDrawer();
+    renderPickBanner();
+    showToast(state.preset === 'speed_ladder' ? '已切换：纯速度阶梯（慢/中/快清晰分层）' : '已切换：CH-53 重吊专线（重甲双机折扣 + 中履单机吊）');
+  });
+
+  document.getElementById('rng-ch47-cost').addEventListener('input', (e) => {
+    TIER_CONFIG.ch47.freight = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-ch53-cost').addEventListener('input', (e) => {
+    TIER_CONFIG.ch53.freight = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-v22-cost').addEventListener('input', (e) => {
+    TIER_CONFIG.v22.freight = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-aircap').addEventListener('input', (e) => {
+    state.airspaceCap = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+
+  document.getElementById('tgl-revert').addEventListener('click', () => {
+    state.revertTempOnDrop = !state.revertTempOnDrop;
+    document.getElementById('pill-revert').classList.toggle('is-on', state.revertTempOnDrop);
+  });
+  document.getElementById('tgl-sfx').addEventListener('click', () => {
+    state.sfxEnabled = !state.sfxEnabled;
+    document.getElementById('pill-sfx').classList.toggle('is-on', state.sfxEnabled);
+  });
+
+  document.getElementById('btn-add-pts').addEventListener('click', () => {
+    state.points += 1000;
+    renderDrawer(); renderPickBanner();
+    showToast('已补充 +1,000 增援点数');
+  });
+  document.getElementById('btn-clear-units').addEventListener('click', () => {
+    state.units = [];
+    showToast('已清空场上地面载具');
+  });
+  document.getElementById('btn-reset-stats').addEventListener('click', () => {
+    state.stats = { orders: 0, totalClicks: 0, totalFreight: 0, totalSavedVsExpress: 0 };
+    renderTopbarAndStats();
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  /* ==================== 启动初始化 ==================== */
+  resizeCanvas();
+  renderSchemeGuide();
+  renderDrawer();
+  renderPickBanner();
+  renderTopbarAndStats();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

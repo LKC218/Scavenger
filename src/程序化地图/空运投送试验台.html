@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scavenger · 6 机型空运投送动画审核台</title>
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="stylesheet" href="/ui/令牌.css" />
+  <link rel="stylesheet" href="/ui/组件.css" />
+  <link rel="stylesheet" href="/ui/场内视觉.css" />
+  <link rel="stylesheet" href="/src/程序化地图/空运投送试验台.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/build/three.module.js",
+        "three/addons/": "/vendor/examples/jsm/",
+        "@ui/controls": "/ui/交互控件.mjs",
+        "@ui/icons": "/ui/图标与标绘.mjs"
+      }
+    }
+  </script>
+</head>
+<body class="airlab-body">
+  <header class="airlab-topbar" data-ui-size="compact">
+    <div class="airlab-topbar-group">
+      <a class="ui-btn ui-btn--sm ui-back-home" href="/">← 返回大厅</a>
+      <h1 class="airlab-title">6 机型空运投送动画审核台</h1>
+      <span class="ui-badge" data-tone="plane" id="airdrop-lab-baseline-badge">540p · A1</span>
+    </div>
+    <div class="airlab-topbar-group airlab-topbar-center">
+      <span class="ui-badge" data-tone="select" id="airdrop-lab-focus-badge">就绪 · 等待派发</span>
+      <span class="ui-badge ui-mono" id="airdrop-lab-phase-badge">1.00× · 运行中</span>
+    </div>
+    <div class="airlab-topbar-group airlab-topbar-right">
+      <span class="ui-mono airlab-fps-readout" id="airdrop-lab-metrics">-- FPS · -- DC</span>
+      <div id="airdrop-lab-topbar-host" class="airdrop-lab-topbar-host"></div>
+    </div>
+  </header>
+
+  <main id="airdrop-lab-viewport" class="airlab-viewport" data-aspect="full" data-pick-mode="false">
+    <div id="airdrop-lab-stage" class="airlab-stage"></div>
+
+    <div id="airdrop-lab-loading" class="airlab-loading" role="status" aria-live="polite">
+      <div class="airlab-loading-card">
+        <div class="airlab-loading-head">
+          <span class="ui-badge" data-tone="select">AIRBASE 9KM · 全精度装载</span>
+          <span class="ui-mono airlab-loading-pct" id="airdrop-lab-loading-pct">4%</span>
+        </div>
+        <div class="airlab-loading-title">正在装载真实 9km 机场地形、建筑植被与 15 款载具…</div>
+        <div class="airlab-loading-stage ui-mono" id="airdrop-lab-loading-stage">01/04 · 初始化渲染管线与资源索引…</div>
+        <div class="airlab-loading-track">
+          <div class="airlab-loading-fill" id="airdrop-lab-loading-fill" style="width: 4%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="airlab-hint-bar">
+      <span class="ui-mono" id="airdrop-lab-cam-badge">地点: 中央停机坪 · 镜头: 自由视角 · 出生距: 350m</span>
+      <span class="airlab-hint-sep">|</span>
+      <span>F8/Ctrl+` 面板 · WASD/右键 平移 · 左键/QE 旋转 · 滚轮 缩放 · C 对焦航机 · H 回看落点 · F 跟随 · 空格 暂停 · R 重播 · Alt+左键 选落点</span>
+    </div>
+  </main>
+
+  <script type="module" src="/src/程序化地图/空运投送试验台.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,231 @@
+{
+  "date": "2026-12-01",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-02 18:50:00 +0800",
+  "headline": "凌晨扫清固定翼与迷雾三单，深夜按反馈把丧尸打击感连做三版、四单通过；顺手收掉调试面板与技术资料库两条积压验收，并开建万人尸潮硬碰撞与爆炸掀飞新阶段。",
+  "kpis": {
+    "goals_achieved": 5,
+    "goals_total": 6,
+    "pending_actions": 3,
+    "repo_files": 17,
+    "git_dirty": 85
+  },
+  "goals": [
+    {
+      "id": "goal-scav25-26-8-fixedwing-fog",
+      "title": "固定翼窄走廊掠扫、制导迷雾校验与 SCAV-8 联合结单（SCAV-25 / 26 / 8）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "三单实机验收 · 01:31 结单",
+      "summary": "固定翼加入翼下窄带与机头窄锥扫掠、飞离回退冷灰雾，配套制导迷雾拦截、途失锁不耗弹中止与坐标盲射，随 SCAV-8 联合结单。",
+      "highlights": [
+        "翼下窄带与机头窄锥扫掠，AC-130 抵圈强化光电与 EW 外缘热区",
+        "AGM-65 途中脱锁 1.2s 宽限，不耗弹中止并告警",
+        "子项 25/26 实机通过，SCAV-8 连同第 1/2/5 项一并收口"
+      ],
+      "metrics": [
+        { "label": "迷雾规则单测", "before": "14/14", "after": "15/15" },
+        { "label": "单帧遮挡查询", "before": "2.0ms 上限", "after": "1.27~1.28ms" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "8871eb22", "start": "00:31", "end": "01:31", "label": "固定翼与迷雾收尾、实机验收与联合结单" }
+      ],
+      "files": [
+        "src/程序化地图/固定翼底座.mjs",
+        "src/程序化地图/战争迷雾引擎.mjs",
+        "src/程序化地图/数值基底与倍率规范.mjs",
+        "src/程序化地图/场景运行.mjs",
+        "scripts/程序化地图/验证战争迷雾规则.mjs",
+        "scripts/程序化地图/验证固定翼底座规则.mjs"
+      ],
+      "verification": "迷雾 15/15、固定翼底座规则与大地图肃清通过；工程师 01:31 实机验收通过，SCAV-25 / 26 / 8 同日结单。"
+    },
+    {
+      "id": "goal-scav58-61-zombie-impact",
+      "title": "丧尸打击感与 540p 战场观感 V1→V3 四单结单（SCAV-58~61）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "四单 22:35 验收 · V3 方案A",
+      "summary": "按反馈连做三版：全员击杀即时爆开成立体血块、1024 线性血海与星芒焦痕、1 DC 抛物线血丝与持久落场血块，再补 0 DC 受击微震、镜头 Trauma 与爆浆打击音。",
+      "highlights": [
+        "去倒地尸体，击杀即爆开并带 ~105m/s 波前渐进延迟",
+        "血海升 1024 并改 NoColorSpace，根治 sRGB 线性化冲灰 62%",
+        "落场血块 1536 槽、生成量 -54%，65m/115m 稳 144 FPS"
+      ],
+      "metrics": [
+        { "label": "地表血海画布", "before": "512² sRGB", "after": "1024² 线性" },
+        { "label": "落场血块生成量", "before": "原量", "after": "-54%" },
+        { "label": "近中景实测帧率", "before": "-", "after": "144 FPS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "e8050bb7", "start": "01:59", "end": "22:35", "label": "四单建单、V1~V3 迭代与验收收口" }
+      ],
+      "files": [
+        "src/程序化地图/尸群/地表血海画布.mjs",
+        "src/程序化地图/尸群/攻防与尸体结算.mjs",
+        "src/程序化地图/尸群/尸群分级渲染.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/程序化丧尸/丧尸风格化材质.mjs",
+        "src/交互系统/镜头控制.mjs",
+        "src/程序化地图/尸群/尸群空间声学.mjs"
+      ],
+      "verification": "程序化丧尸自测 11/11、错相与群声规则、结构门禁通过；四单于 22:35 实机验收，父单 SCAV-58 收口，下一阶段转 SCAV-62。"
+    },
+    {
+      "id": "goal-scav62-64-horde-collision-blast",
+      "title": "万人尸潮硬碰撞与爆炸掀飞新阶段建单（SCAV-62 / 63 / 64）",
+      "category": "性能优化",
+      "status": "in_progress",
+      "status_label": "22:32 建单 · 23:32 方案待审",
+      "summary": "四单验收后立即拆出防重叠硬碰撞与超压冲击波两条线：定位 4 处重叠根因（0.64m 间距偏小、1.8m 网格过粗等），并按外部标杆完成方案与红线设计。",
+      "highlights": [
+        "个体硬间距计划 0.64m → 0.86m，邻域网格与推力限幅同步重做",
+        "爆炸维持主池 6 DC，仅新增 1 DC 掀飞尸骸副池",
+        "参考 Ebbtide 掀飞翻滚与 RESTAND 暖光尘浪分层"
+      ],
+      "metrics": [
+        { "label": "个体硬间距", "before": "0.64m", "after": "0.86m 目标" },
+        { "label": "新增爆炸 DrawCall", "before": "-", "after": "≤1 DC" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "e8050bb7", "start": "22:32", "end": "23:59", "label": "根因排查、标杆拆解与三单拆分" }
+      ],
+      "files": [
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/程序化地图/尸群/攻防与尸体结算.mjs"
+      ],
+      "verification": "仅完成建单与根因/标杆拆解，SCAV-63 方案于 23:32 提交待审；实际编码与提测落在 12-02 凌晨。"
+    },
+    {
+      "id": "goal-qa-backlog-triage-40-57",
+      "title": "待测积压分组与 SCAV-40 / 57 人机验收结单",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "2 单通过 · 积压 16 → 14",
+      "summary": "先评估 UI 改造与丧尸打磨的写文件冲突，再把 16 条待测按零冲突与依赖分成 5 组，逐条人机配合验收，当晚先收掉调试面板与技术资料库两单。",
+      "highlights": [
+        "列出 4 个交界文件与红线，UI 离线预览可安全并行",
+        "SCAV-40 规则 4/4、实机 22/22，零遗留实验分页",
+        "SCAV-57 端到端 9/9、10 条索引与 4 个活体 Demo 全绿"
+      ],
+      "metrics": [
+        { "label": "待测积压", "before": "16 条", "after": "14 条" },
+        { "label": "SCAV-40 实机用例", "before": "-", "after": "22/22" },
+        { "label": "SCAV-57 端到端探针", "before": "-", "after": "9/9" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c8c7b8a6", "start": "22:16", "end": "23:45", "label": "冲突评估、积压分组与两单人机验收" }
+      ],
+      "files": [],
+      "verification": "工程师 23:30 与 23:45 分别实机点验通过，SCAV-40 / 57 结单；PS5 手柄 7 单仍待验。"
+    },
+    {
+      "id": "goal-ref003-glsl-studies",
+      "title": "GLSL Studies 454 例程序化着色器库拆解入库（REF-003）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "已入库 · 3 处缺陷修复",
+      "summary": "拆解 34 合集 454 条纯片元着色器研究，按契合度分级收录为 REF-003，并顺手修掉预览台表格解析、行内代码与切卡竞态三处缺陷。",
+      "highlights": [
+        "vfx_realistic / thermal / wear 等 P0~P2 索引可直接引用",
+        "提炼寄存器溢出、体积早退等 WebGL2 避坑清单",
+        "修复 GFM 表格、行内代码误伤与 fetch 竞态"
+      ],
+      "metrics": [
+        { "label": "收录研究条目", "before": "-", "after": "454 条 / 34 合集" },
+        { "label": "预览台缺陷", "before": "-", "after": "修复 3 处" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "2daa510b", "start": "17:55", "end": "20:26", "label": "仓库拆解、REF-003 入库与预览台复测" }
+      ],
+      "files": [
+        "docs/技术资料库/外部参考/REF-003-glsl-studies-程序化着色器库拆解.md",
+        "docs/技术资料库/索引.json",
+        "docs/技术资料库/README.md",
+        "src/技术资料库/应用.mjs",
+        "src/技术资料库/样式.css"
+      ],
+      "verification": "node --check、全库 10 条契约断言与结构门禁通过（1306 文件 / 3494 链接）；晚间随 SCAV-57 实机验收一并确认。"
+    },
+    {
+      "id": "goal-edge-cache-cleanup",
+      "title": "Edge 浏览器缓存清理与本机提效",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "释放 616 MB · 0 失败",
+      "summary": "结束残留 msedge 进程后清理全部配置文件缓存目录，释放 616 MB，Cookie、登录态、书签与扩展数据均保留。",
+      "highlights": [
+        "Service Worker CacheStorage 528.81 MB 清零",
+        "13 个后台进程回收，缓存目录失败项 0"
+      ],
+      "metrics": [
+        { "label": "释放磁盘空间", "before": "-", "after": "616 MB" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "f5e9021b", "start": "21:05", "end": "21:37", "label": "Edge 缓存目录清理与逐项核对" }
+      ],
+      "files": [],
+      "verification": "逐目录核对前后体积，失败项 0；未触碰账号、书签与扩展数据，缓存目录由浏览器自动重建。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走一遍键标、焦点导航、扳机与陀螺仪，再点验实战专属 HUD。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    },
+    {
+      "id": "act-scav62-64-verify",
+      "type": "accept",
+      "title": "复验防重叠硬碰撞与爆炸掀飞（SCAV-63 / 64，12-02 凌晨已提测）",
+      "detail": "在 /horde-lab 切 2,500 与 15,000 观察个体占位与沿墙铺开，再看航弹冲击波掀飞翻滚与血雾联动，并确认炸空地不误喷血。",
+      "ref": "http://127.0.0.1:8800/horde-lab"
+    },
+    {
+      "id": "act-commit-split-1201",
+      "type": "decision",
+      "title": "工作区 85 项未提交改动的提交拆分",
+      "detail": "12-01 仍无 Git 提交，丧尸打击感三版、REF-003、技术资料库修复等全部堆在工作区，建议按主题拆分提交并先确认归属。",
+      "ref": "http://127.0.0.1:8800/"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 204,
+    "active_count": 130,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 85
+  }
+}

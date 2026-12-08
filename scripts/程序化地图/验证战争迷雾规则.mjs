@@ -462,8 +462,146 @@ function runTests() {
   const avgMixMs = (performance.now() - tMix) / itersMix;
   assert.ok(avgMixMs <= 2.0, `100 混编(50己方全移动) 10Hz 单次刷新均值超标: ${avgMixMs.toFixed(3)}ms (> 2.0ms)`);
 
+  // 14. 调试开关切换（关闭迷雾 -> 重新开启）：未探测远端敌情不得刷出伪失联幽灵，已有真实失联记忆保持完整
+  const toggleFog = new FogOfWarEngine({ width: 128, height: 128 });
+  const scout14 = [{ id: 'SCOUT_14', role: 'ground', opticsM: 1200, position: { x: 0, z: 0 } }];
+  const enemyNear14 = { id: 'Z_NEAR_14', x: 180, z: 0, hp: 100, node: { visible: true } };
+  const enemyFar14 = { id: 'Z_FAR_14', x: 3500, z: 3500, hp: 100, node: { visible: true } };
+  toggleFog.update({ units: scout14, enemies: [enemyNear14, enemyFar14], nowSec: 1.0, force: true });
+  assert.strictEqual(enemyNear14.fogVisible, true, '己方视野内目标初始应可见');
+  assert.strictEqual(enemyFar14.fogVisible, false, '未探索远端目标初始应隐藏');
+  assert.strictEqual(toggleFog.getSnapshot(1.0).ghostContacts.length, 0, '初始无失联幽灵');
+
+  // 让己方侦察单位撤离使近处目标退出实时视野，形成 1 个真实失联幽灵
+  scout14[0].position.x = -2600;
+  toggleFog.update({ units: scout14, enemies: [enemyNear14, enemyFar14], nowSec: 2.0, force: true });
+  assert.strictEqual(toggleFog.getSnapshot(2.0).ghostContacts.length, 1, '己方撤离导致目标失联应生成 1 个真实失联幽灵');
+  assert.strictEqual(toggleFog.getSnapshot(2.0).ghostContacts[0].id, 'Z_NEAR_14', '真实失联幽灵应为 Z_NEAR_14');
+
+  // 关闭战争迷雾（全亮调试态）：两敌均显形且不展示失联幽灵
+  toggleFog.enabled = false;
+  toggleFog.update({ units: scout14, enemies: [enemyNear14, enemyFar14], nowSec: 3.0, force: true });
+  assert.strictEqual(enemyFar14.fogVisible, true, '关雾期间远端目标应显形');
+  assert.strictEqual(enemyFar14.node.visible, true, '关雾期间远端节点应可见');
+  assert.strictEqual(toggleFog.getSnapshot(3.0).ghostContacts.length, 0, '关雾全亮期间不应显示失联幽灵');
+
+  // 重新开启战争迷雾：从未探测过的远端目标必须恢复隐藏且绝不刷出伪幽灵；原有真实幽灵 Z_NEAR_14 保持不丢
+  toggleFog.enabled = true;
+  toggleFog.update({ units: scout14, enemies: [enemyNear14, enemyFar14], nowSec: 4.0, force: true });
+  assert.strictEqual(enemyFar14.fogVisible, false, '重开迷雾后未探测远端目标必须恢复隐藏');
+  assert.strictEqual(enemyFar14.node.visible, false, '重开迷雾后未探测远端节点必须隐藏');
+  const ghostsAfterToggle = toggleFog.getSnapshot(4.0).ghostContacts;
+  assert.strictEqual(ghostsAfterToggle.length, 1, '开关迷雾后不得为未探测远端敌人生成伪失联幽灵');
+  assert.strictEqual(ghostsAfterToggle[0].id, 'Z_NEAR_14', '原有真实失联幽灵记忆应保留且不混入远端目标');
+
+  // 15) SCAV-25 有人固定翼前向窄锥 + 飞离平滑回退冷灰雾 + AC-130 转场/抵圈切换 + opticsScale 派生
+  {
+    const scaledJet = deriveUnitReconProfile(
+      { opticsM: 2500 },
+      { role: 'fixed_wing', archetype: 'cas_gunship', slug: 'US_A10' },
+      { ...GLOBAL_BALANCE_SCALES, opticsScale: 0.5 },
+    );
+    assert.ok(scaledJet.corridorConeWidthM >= scaledJet.corridorHalfWidthM, '前向窄锥半宽应不小于翼下窄带半宽');
+    assert.ok(scaledJet.corridorTrailFadeSec > 0.5, '有人固定翼应派生正数飞离平滑回退时长');
+
+    const polishFog = new FogOfWarEngine({ width: 256, height: 256, tickIntervalSec: 0.1 });
+    const a10Jet = {
+      id: 'A10_SWEEP',
+      slug: 'US_A10',
+      role: 'fixed_wing',
+      archetype: 'cas_gunship',
+      fixedWingSpec: FIXED_WING_REGISTRY.US_A10,
+      yaw: Math.PI / 2, // 沿 +X 掠扫
+      position: { x: -600, z: 0 },
+    };
+    polishFog.update({ units: [a10Jet], nowSec: 1.0, force: true });
+    a10Jet.position.x = -360;
+    polishFog.update({ units: [a10Jet], nowSec: 1.15, force: true });
+    // 翼下中点可见、机头前向窄锥中段可见、侧翼 240m 外保持暗影（绝不误洗大圆盘）
+    assert.equal(polishFog.queryPoint(-480, 0).visible, true, 'A-10C 翼下航迹中点必须可见');
+    assert.equal(polishFog.queryPoint(-360 + 280, 0).visible, true, 'A-10C 机头前向窄锥中段必须可见');
+    assert.equal(polishFog.queryPoint(-480, 240).visible, false, 'A-10C 侧翼 240m 外不得误洗亮成大圆盘');
+
+    // 战机飞离至远端后：短时间 (0.2s) 仍具平滑过渡余辉（非硬截断归零），约 2.4s 后彻底回退为冷灰已探索雾
+    a10Jet.position.x = 2600;
+    polishFog.update({ units: [a10Jet], nowSec: 1.35, force: true });
+    const trailMid = polishFog.queryPoint(-480, 0);
+    assert.ok(trailMid.liveAlpha > 0.18 && trailMid.liveAlpha < 0.88, `飞离 0.2s 应处于平滑衰减过渡态 (实测 ${trailMid.liveAlpha.toFixed(3)})`);
+    polishFog.update({ units: [a10Jet], nowSec: 3.8, force: true });
+    const trailDone = polishFog.queryPoint(-480, 0);
+    assert.equal(trailDone.visible, false, '飞离超过回退时长后必须完全退出实时视野');
+    assert.equal(trailDone.explored, true, '飞离回退后必须保留已探索地形 G');
+
+    // AC-130 远距转场不得提前点亮远端盘旋中心；抵达盘旋圈邻域后再启用 orbit_pod
+    polishFog.reset();
+    const acTransit = {
+      id: 'AC130_TRANSIT',
+      slug: 'US_AC130J',
+      role: 'fixed_wing',
+      archetype: 'cas_gunship',
+      fixedWingSpec: FIXED_WING_REGISTRY.US_AC130J,
+      orbitCenter: { x: 1800, z: 1800 },
+      orbitRadius: 240,
+      isOrbiting: true,
+      flightAttitude: { flightState: 'orbit' },
+      yaw: 0,
+      position: { x: -800, z: -800 },
+    };
+    polishFog.update({ units: [acTransit], nowSec: 5.0, force: true });
+    const snapTransit = polishFog.getSnapshot(5.0);
+    assert.equal(snapTransit.emitters[0].shape, 'corridor', 'AC-130 远距转场途中有权且必须维持窄走廊模式');
+    assert.equal(polishFog.queryPoint(1800, 1800).visible, false, 'AC-130 抵达盘旋圈前绝不能提前点亮远端盘旋中心');
+
+    acTransit.position = { x: 1800 + 220, z: 1800 };
+    polishFog.update({ units: [acTransit], nowSec: 6.0, force: true });
+    const snapOrbit = polishFog.getSnapshot(6.0);
+    assert.equal(snapOrbit.emitters[0].shape, 'orbit_pod', 'AC-130 抵达盘旋圈邻域后应切换为 orbit_pod 光电聚焦');
+    assert.equal(snapOrbit.emitters[0].orbitEstablished, true);
+    assert.equal(polishFog.queryPoint(1800, 1800).visible, true, 'AC-130 抵圈盘旋后应点亮盘旋中心光电圈');
+  }
+
+  // 16) SCAV-75 运输机窄走廊开雾（transport_airdrop）、G 通道探索写入与离场 _prevUnitPos 清理
+  {
+    const transportProfile = deriveUnitReconProfile(
+      {},
+      { role: 'fixed_wing', archetype: 'transport_airdrop', slug: 'US_C17' },
+      GLOBAL_BALANCE_SCALES,
+    );
+    assert.equal(transportProfile.profileKey, 'transport_airdrop');
+    assert.equal(transportProfile.shape, 'corridor');
+    assert.equal(transportProfile.effectiveOpticsM, 2000, 'transport_airdrop 默认光学基准应为 2000m');
+    assert.equal(transportProfile.corridorHalfWidthM, 160, '1.0x 下运输机走廊半宽应为 160m');
+    assert.equal(transportProfile.corridorForwardM, 320, '1.0x 下运输机前视距离应为 320m');
+    assert.equal(transportProfile.writesExploredG, true);
+
+    const tFog = new FogOfWarEngine({ width: 256, height: 256, tickIntervalSec: 0.1 });
+    const c17 = {
+      id: 'AIRDROP_FLIGHT_1',
+      slug: 'US_C17',
+      role: 'fixed_wing',
+      archetype: 'transport_airdrop',
+      sourceRef: { opticsM: 2000 },
+      yaw: Math.PI / 2, // 沿 +X 进场
+      position: { x: -1200, z: 0 },
+    };
+    tFog.update({ units: [c17], nowSec: 1.0, force: true });
+    c17.position.x = -900;
+    tFog.update({ units: [c17], nowSec: 1.15, force: true });
+    assert.equal(tFog.queryPoint(-1050, 0).visible, true, '运输机航迹中点必须开启窄走廊实时视野');
+    assert.equal(tFog.queryPoint(-1050, 0).explored, true, '运输机飞越区域必须写入 G 探索通道');
+    assert.equal(tFog.queryPoint(-900 + 240, 0).visible, true, '运输机机头前视窄锥应开启前方迷雾');
+    assert.equal(tFog.queryPoint(-1050, 420).visible, false, '运输机侧翼 420m 外不得误洗亮全图');
+    assert.equal(tFog._prevUnitPos.has('AIRDROP_FLIGHT_1'), true, '在途运输机应登记 _prevUnitPos');
+
+    // 运输机飞离销毁后，_prevUnitPos 旧键必须自动回收且远期回退为已探索灰雾
+    tFog.update({ units: [], nowSec: 4.5, force: true });
+    assert.equal(tFog._prevUnitPos.has('AIRDROP_FLIGHT_1'), false, '离场运输机必须从 _prevUnitPos 清理防泄漏');
+    assert.equal(tFog.queryPoint(-1050, 0).visible, false, '离场后窄走廊实时视野应回退');
+    assert.equal(tFog.queryPoint(-1050, 0).explored, true, '离场后已探索 G 层应永久保留');
+  }
+
   console.log(
-    `[PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (13/13 组, 20 单位 ${avgMs.toFixed(2)}ms, 50 满编地面 ${avg50Ms.toFixed(3)}ms, 100 混编己方 ${avgMixMs.toFixed(3)}ms)`,
+    `[PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (16/16 组, 20 单位 ${avgMs.toFixed(2)}ms, 50 满编地面 ${avg50Ms.toFixed(3)}ms, 100 混编己方 ${avgMixMs.toFixed(3)}ms)`,
   );
 }
 

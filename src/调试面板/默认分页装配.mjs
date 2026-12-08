@@ -9,6 +9,10 @@ import { VEHICLE_AIR_DEV_TAB } from './分页/载具空战页.mjs';
 import { FOG_TACTICAL_DEV_TAB } from './分页/迷雾态势页.mjs';
 import { RENDER_PERF_DEV_TAB } from './分页/渲染性能页.mjs';
 import { INPUT_PLAY_EXT_DEV_TAB } from './分页/输入与玩法扩展页.mjs';
+import { AIRDROP_DIRECTOR_DEV_TAB } from './分页/空运导演台页.mjs';
+import { AIRDROP_FLIGHT_TUNING_DEV_TAB } from './分页/空运飞行调优页.mjs';
+import { AIRDROP_DELIVERY_VFX_DEV_TAB } from './分页/空运投放视效页.mjs';
+import { ECONOMY_SANDBOX_DEV_TAB } from './分页/经济与增援页.mjs';
 
 let _registered = false;
 
@@ -18,6 +22,10 @@ export const DEFAULT_DEV_TABS = Object.freeze([
   FOG_TACTICAL_DEV_TAB,
   RENDER_PERF_DEV_TAB,
   INPUT_PLAY_EXT_DEV_TAB,
+  ECONOMY_SANDBOX_DEV_TAB,
+  AIRDROP_DIRECTOR_DEV_TAB,
+  AIRDROP_FLIGHT_TUNING_DEV_TAB,
+  AIRDROP_DELIVERY_VFX_DEV_TAB,
 ]);
 
 export function ensureDefaultDevTabsRegistered() {

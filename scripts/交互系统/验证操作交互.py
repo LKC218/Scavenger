@@ -263,10 +263,11 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
             hud_4 = page_a.evaluate("() => window.__SCV_MAP__.getUiHudState()")
             heroes_4 = page_a.evaluate("() => window.__SCV_MAP__.getHeroVehiclesState()")
+            cg_shoulder_hidden = page_a.evaluate("() => Boolean(document.getElementById('hud-cg-shoulder')?.hidden)")
             cg_slots = page_a.locator("#hud-cg-strip .scv-cg-btn").count()
             must(hud_4["heroCount"] == 4, f"4B->4C 后 /play heroCount 应为 4，实际 {hud_4['heroCount']}")
             must(any("US_LAV25" in h["id"] for h in heroes_4), f"应实装 US_LAV25 载具，实际 {[h['id'] for h in heroes_4]}")
-            must(cg_slots == 6, f"战术编组快捷槽应恒定为 6 格，实际 {cg_slots}")
+            must(cg_shoulder_hidden is True and cg_slots == 0, f"未创建编组时按需编组肩栏应自动隐藏零占屏，实际 hidden={cg_shoulder_hidden}, slots={cg_slots}")
             shot_play4 = out_dir / f"{channel}-02-play-4vehicles.png"
             page_a.screenshot(path=str(shot_play4))
             report["screenshots"]["play4Vehicles"] = str(shot_play4)
@@ -1175,7 +1176,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
             # 拉回近景并切到 100 混编交战验证 8 声部硬上限与三兵种保底
             page_e.evaluate("async () => await window.__SCV_INTERACTION__.setView({ focus: { x: 0, z: 85 }, span: 135, yaw: 0, immediate: true })")
-            page_e.click("#btn-toggle-editor")
+            page_e.keyboard.press("p")
             page_e.click("#btn-load-100")
             page_e.click("#btn-close-editor")
             page_e.wait_for_function("() => window.__SCV_MAP__.getAudioState().activeEngineCount >= 3", timeout=10000)
@@ -1186,7 +1187,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             must({"ground", "heli", "plane"}.issubset(mix_kinds), f"100 混编三兵种应各保底至少 1 路声部: {mix_kinds}")
 
             # 切回 G01，ESC 打开暂停菜单验证自动静音 + 开关与音量调节 + 16:9 / 21:9 截图
-            page_e.click("#btn-toggle-editor")
+            page_e.keyboard.press("p")
             page_e.click("#btn-load-g01")
             page_e.click("#btn-close-editor")
             page_e.keyboard.press("Escape")
@@ -1235,6 +1236,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             # 校验 /settings 独立载具引擎音设置页（无原生 <select>、持久化及截图）
             page_e.goto(f"{base_url}/settings", wait_until="domcontentloaded", timeout=30000)
             page_e.wait_for_function("() => window.__SCV_APP__?.ready === true", timeout=20000)
+            page_e.locator('#set-cat-nav button[data-cat="audio"]').click()
             page_e.wait_for_timeout(150)
             set_before = page_e.evaluate("() => window.__SCV_APP__.getPrefs()")
             must(abs(set_before["vehicleAudioVolume"] - 0.6) < 0.02, f"/play 暂停菜单调整的音量应持久化到 /settings: {set_before}")
@@ -1431,16 +1433,16 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             cat_filtered = page_f.evaluate("() => window.__SCV_MAP__.getDeployCatalogState()")
             must(cat_filtered["open"] is True and 1 <= cat_filtered["filteredCount"] <= 10, f"搜索 M2A3 应过滤出对应车型且抽屉保持开启: {cat_filtered}")
 
-            # 点击一键「部署」按钮部署 US_M2A3
+            # 点击右上角分瓣空投伞快投按钮部署 US_M2A3
             page_f.click('button[data-deploy-now="US_M2A3"]')
             page_f.wait_for_function("() => window.__SCV_MAP__.getUiHudState().heroCount === 4", timeout=15000)
 
-            # 清空搜索框，使用「落点」模式在地图左键点击部署 US_LAV_AD
+            # 清空搜索框，左键点击肖像兵牌进入「落点」模式在地图左键点击部署 US_LAV_AD
             page_f.fill("#deploy-search", "")
-            page_f.wait_for_timeout(80)
-            page_f.click('button[data-deploy-pick="US_LAV_AD"]')
+            page_f.wait_for_timeout(120)
+            page_f.click('.scv-deploy-item[data-deploy-pick="US_LAV_AD"]')
             mode_pick = page_f.evaluate("() => window.__SCV_INTERACTION__.getState()")
-            must(mode_pick["mode"] == "deploy" and mode_pick["deploySlug"] == "US_LAV_AD" and mode_pick["cursor"] == "deploy", f"点击落点按钮应进入 deploy 模式: {mode_pick}")
+            must(mode_pick["mode"] == "deploy" and mode_pick["deploySlug"] == "US_LAV_AD" and mode_pick["cursor"] == "deploy", f"点击肖像兵牌应进入 deploy 模式: {mode_pick}")
 
             gx_d, gy_d, _ = find_safe_ground_point(page_f, -40, -20)
             page_f.mouse.click(gx_d, gy_d)
@@ -1468,10 +1470,18 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             page_f.screenshot(path=str(shot_deploy_b))
             report["screenshots"]["deployDrawerB"] = str(shot_deploy_b)
 
-            # 测试「移除选中」与「重置默认 3 车」
-            page_f.click("#btn-deploy-remove-sel")
-            page_f.wait_for_function("() => window.__SCV_MAP__.getUiHudState().heroCount === 4", timeout=10000)
-            page_f.click("#btn-deploy-reset-default")
+            # 方案 B 单投落点后自动收起托盘：按 B 重新展开并通过底栏快捷删除「清空全部」验证一键清场，再通过公开句柄重置默认 3 车
+            if not after_deploy["deploy"]["open"]:
+                page_f.keyboard.press("b")
+                page_f.wait_for_function("() => window.__SCV_MAP__.getDeployCatalogState().open === true", timeout=10000)
+                page_f.wait_for_timeout(260)
+            must(
+                page_f.evaluate("() => !document.getElementById('btn-deploy-admin-toggle') && !document.getElementById('deploy-admin-bar')"),
+                "已移除演训管理按钮与折叠管理条，不应再残留在 DOM 中",
+            )
+            page_f.click("#btn-deploy-clear-cat")
+            page_f.wait_for_function("() => window.__SCV_MAP__.getUiHudState().heroCount === 0", timeout=10000)
+            page_f.evaluate("() => window.__SCV_MAP__.resetDefaultRoster()")
             page_f.wait_for_function("() => window.__SCV_MAP__.getUiHudState().heroCount === 3", timeout=15000)
             after_reset = page_f.evaluate("() => window.__SCV_MAP__.getHeroVehiclesState().map(u => u.id)")
             must(after_reset == ["US_M1A2_01", "US_AH64D_01", "US_A10C_01"], f"重置默认 3 车应恢复初始编队: {after_reset}")
@@ -1489,8 +1499,8 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         const left = top.querySelector('.scv-top-left').getBoundingClientRect();
                         const center = top.querySelector('.scv-top-center').getBoundingClientRect();
                         const right = top.querySelector('.scv-top-right').getBoundingClientRect();
-                        const rightBtns = [...top.querySelectorAll('.scv-top-right > button')].map(b => b.getBoundingClientRect());
-                        const sameRow = rightBtns.length >= 5 && rightBtns.every(r => Math.abs(r.top - rightBtns[0].top) < 6);
+                        const rightBtns = [...top.querySelectorAll('.scv-top-right .scv-sys-group > button')].filter(b => !b.hidden).map(b => b.getBoundingClientRect());
+                        const sameRow = rightBtns.length >= 4 && rightBtns.every(r => Math.abs(r.top - rightBtns[0].top) < 6);
                         const noOverlap = left.right <= center.left + 1 && center.right <= right.left + 1;
                         return {
                             sameRow,
@@ -1512,21 +1522,24 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             page_f.evaluate("async () => { window.__SCV_MAP__.setAspectProfile('16:9'); await window.__SCV_MAP__.waitForFullPrecision(); }")
             wait_rendered_frames(page_f, 2)
 
-            # F6-A) 默认 3 车：1600×900 放大 1:1 军图轮廓 9KM 雷达 (>=240px) + 6 枚大图标无副标题指令舱 + 弹性居中 3 车卡片坞
+            # F6-A) 默认 3 车：1600×900 右上角方案 A 1:1 军图雷达 (>=224px) + 6 枚大图标无副标题指令舱 + 加宽兵牌坞
             default_16x9_hud = page_f.evaluate(
                 """() => {
-                    const bl = document.querySelector('.scv-bl-wing').getBoundingClientRect();
+                    const host = document.getElementById('canvas-host').getBoundingClientRect();
+                    const tc = document.querySelector('.scv-top-center').getBoundingClientRect();
+                    const tr = document.querySelector('.scv-top-right').getBoundingClientRect();
                     const deck = document.getElementById('hud-card-deck').getBoundingClientRect();
                     const br = document.querySelector('.scv-br-wing').getBoundingClientRect();
                     const mm = document.getElementById('hud-minimap-box').getBoundingClientRect();
                     const radarDock = document.getElementById('hud-radar-dock').getBoundingClientRect();
-                    const radarBtns = [...document.querySelectorAll('#hud-radar-dock .scv-radar-micro-btn')].map(b => b.getBoundingClientRect());
+                    const radarBtns = [...document.querySelectorAll('#hud-radar-ear-rail .scv-ear-btn')].map(b => b.getBoundingClientRect());
                     const cells = [...document.querySelectorAll('#hud-cmd-grid .ui-cmd-wep-card, #hud-cmd-grid .ui-cmd-util-btn')];
-                    const availCenter = br.left - bl.right;
+                    const availCenter = br.left - host.left;
                     return {
                         mmWidth: Number(mm.width.toFixed(1)),
                         mmHeight: Number(mm.height.toFixed(1)),
-                        radarBtnsInside: radarBtns.length >= 5 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1),
+                        radarAtTopRight: radarDock.top >= tr.bottom - 1 && radarDock.left > tc.right && radarDock.right <= host.right + 2,
+                        radarBtnsInside: radarBtns.length === 4 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1),
                         deckWidth: Math.round(deck.width),
                         deckHeight: Math.round(deck.height),
                         availCenter: Math.round(availCenter),
@@ -1534,49 +1547,49 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         cmdCount: cells.length,
                         cmdSvgCount: cells.filter(c => Boolean(c.querySelector('svg'))).length,
                         cmdSubCount: document.querySelectorAll('#hud-cmd-grid .c-sub').length,
-                        threeBaysNoOverlap: bl.right <= deck.left + 2 && deck.right <= br.left + 2,
+                        twoBaysNoOverlap: deck.right <= br.left + 2,
                         minimapStats: window.__SCV_MAP__.getMinimapState().stats,
                     };
                 }"""
             )
             mm_stats = default_16x9_hud["minimapStats"]
             must(
-                default_16x9_hud["mmWidth"] >= 240
+                default_16x9_hud["mmWidth"] >= 224
                 and abs(default_16x9_hud["mmWidth"] - default_16x9_hud["mmHeight"]) <= 1.5
+                and default_16x9_hud["radarAtTopRight"] is True
                 and default_16x9_hud["radarBtnsInside"] is True
-                and default_16x9_hud["deckHeight"] <= 156
+                and 140 <= default_16x9_hud["deckHeight"] <= 204
                 and default_16x9_hud["deckWidth"] < default_16x9_hud["availCenter"] - 120
                 and default_16x9_hud["rightDockWidth"] >= 370
                 and default_16x9_hud["cmdCount"] == 6
                 and default_16x9_hud["cmdSvgCount"] == 6
                 and default_16x9_hud["cmdSubCount"] == 0
-                and default_16x9_hud["threeBaysNoOverlap"] is True
+                and default_16x9_hud["twoBaysNoOverlap"] is True
                 and mm_stats["baseReady"] is True
                 and mm_stats["usedMacroTintImage"] is True
                 and mm_stats["roadsBaked"] is True
                 and mm_stats["roadTrianglesBaked"] > 0
                 and mm_stats["staticBuildings9kmCount"] > 0
                 and mm_stats["staticBuildings3kmCount"] > mm_stats["staticBuildings9kmCount"] * 2,
-                f"1600x900 军图雷达/大图标指令舱/弹性3车卡片坞校验失败: {default_16x9_hud}",
+                f"1600x900 右上方案A军图雷达/大图标指令舱/加宽兵牌坞校验失败: {default_16x9_hud}",
             )
             # 代表图 1：1600×900 清晰地形路网 9KM 雷达 + 大图标指令舱 + 弹性 3 车卡片坞
             shot_hud_16x9_elastic = out_dir / f"{channel}-20-hud-16x9-radar-cmd-elastic.png"
             page_f.screenshot(path=str(shot_hud_16x9_elastic))
             report["screenshots"]["hud16x9RadarCmdElastic"] = str(shot_hud_16x9_elastic)
 
-            # F6-B) 2560×1080 宽屏默认 3 车：272px+ 放大 1:1 雷达 + 居中弹性卡片坞（告别长黑条）+ 420px 大图标指令舱
+            # F6-B) 2560×1080 宽屏默认 3 车：248px+ 右上方案 A 1:1 雷达 + 左下加宽弹性卡片坞 + 大图标指令舱
             page_f.set_viewport_size({"width": 2560, "height": 1080})
             page_f.evaluate("() => window.__SCV_MAP__.setAspectProfile('full')")
             wait_rendered_frames(page_f, 2)
             wide_3unit_elastic = page_f.evaluate(
                 """() => {
                     const host = document.getElementById('canvas-host').getBoundingClientRect();
-                    const bl = document.querySelector('.scv-bl-wing').getBoundingClientRect();
                     const deck = document.getElementById('hud-card-deck').getBoundingClientRect();
                     const br = document.querySelector('.scv-br-wing').getBoundingClientRect();
                     const mm = document.getElementById('hud-minimap-box').getBoundingClientRect();
                     const cells = [...document.querySelectorAll('#hud-cmd-grid .ui-cmd-wep-card, #hud-cmd-grid .ui-cmd-util-btn')];
-                    const availCenter = br.left - bl.right;
+                    const availCenter = br.left - host.left;
                     return {
                         baseline: window.__SCV_MAP__.getRenderBaseline(),
                         hostW: Math.round(host.width),
@@ -1589,20 +1602,20 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         rightDockWidth: Math.round(br.width),
                         cmdSvgCount: cells.filter(c => Boolean(c.querySelector('svg'))).length,
                         cmdSubCount: document.querySelectorAll('#hud-cmd-grid .c-sub').length,
-                        threeBaysNoOverlap: bl.right <= deck.left + 2 && deck.right <= br.left + 2,
+                        twoBaysNoOverlap: deck.right <= br.left + 2,
                     };
                 }"""
             )
             must(
-                wide_3unit_elastic["mmWidth"] >= 268
+                wide_3unit_elastic["mmWidth"] >= 248
                 and abs(wide_3unit_elastic["mmWidth"] - wide_3unit_elastic["mmHeight"]) <= 1.5
                 and wide_3unit_elastic["rightDockWidth"] >= 400
-                and wide_3unit_elastic["deckHeight"] <= 156
-                and 300 <= wide_3unit_elastic["deckWidth"] < wide_3unit_elastic["availCenter"] - 200
+                and 140 <= wide_3unit_elastic["deckHeight"] <= 204
+                and 280 <= wide_3unit_elastic["deckWidth"] < wide_3unit_elastic["availCenter"] - 200
                 and wide_3unit_elastic["cmdSvgCount"] == 6
                 and wide_3unit_elastic["cmdSubCount"] == 0
-                and wide_3unit_elastic["threeBaysNoOverlap"] is True,
-                f"2560x1080 宽屏放大雷达与弹性3车居中卡片坞校验失败: {wide_3unit_elastic}",
+                and wide_3unit_elastic["twoBaysNoOverlap"] is True,
+                f"2560x1080 宽屏右上雷达与加宽兵牌坞校验失败: {wide_3unit_elastic}",
             )
             # 代表图 2：2560×1080 宽屏 272px+ 雷达 + 居中弹性卡片坞 + 420px 大图标指令舱
             shot_wide_elastic = out_dir / f"{channel}-21-wide-2560-elastic-3bay.png"
@@ -1707,12 +1720,13 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
                     const radarDock = document.getElementById('hud-radar-dock').getBoundingClientRect();
                     const mmBox = document.getElementById('hud-minimap-box').getBoundingClientRect();
-                    const radarBtns = [...document.querySelectorAll('#hud-radar-dock .scv-radar-micro-btn')].map(b => b.getBoundingClientRect());
-                    const radarBtnsInside = radarBtns.length >= 5 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1);
+                    const radarBtns = [...document.querySelectorAll('#hud-radar-ear-rail .scv-ear-btn')].map(b => b.getBoundingClientRect());
+                    const radarBtnsInside = radarBtns.length === 4 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1);
 
+                    const cgShoulder = document.getElementById('hud-cg-shoulder');
                     const cgBtns = [...document.querySelectorAll('#hud-cg-strip .scv-cg-btn')];
                     const cgRects = cgBtns.map(b => b.getBoundingClientRect());
-                    const cgMinHeight = Math.min(...cgRects.map(r => r.height));
+                    const cgMinHeight = cgRects.length ? Math.min(...cgRects.map(r => r.height)) : 0;
                     const cgSlot1Badge = cgBtns[0]?.querySelector('.scv-cg-badge')?.textContent?.trim();
 
                     const rightDock = document.querySelector('.scv-right-dock').getBoundingClientRect();
@@ -1727,7 +1741,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         }
                     }
 
-                    const blWing = document.querySelector('.scv-bl-wing').getBoundingClientRect();
+                    const shoulderRect = (cgShoulder && !cgShoulder.hidden) ? cgShoulder.getBoundingClientRect() : null;
                     const brWing = document.querySelector('.scv-br-wing').getBoundingClientRect();
 
                     return {
@@ -1743,39 +1757,41 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         mmWidth: Number(mmBox.width.toFixed(1)),
                         mmHeight: Number(mmBox.height.toFixed(1)),
                         radarBtnsInside,
+                        cgShoulderVisible: Boolean(cgShoulder && !cgShoulder.hidden),
                         cgSlotCount: cgBtns.length,
                         cgMinHeight: Number(cgMinHeight.toFixed(1)),
                         cgSlot1Badge,
                         rightDockWidth: Math.round(rightDock.width),
                         cmdMinCellWidth: Math.round(Math.min(...cmdCells.map(c => c.width))),
                         cmdNoOverlap,
-                        threeBaysNoOverlap: blWing.right <= deck.left + 2 && deck.right <= brWing.left + 2,
+                        twoBaysNoOverlap: (!shoulderRect || shoulderRect.bottom <= deck.top + 2) && deck.right <= brWing.left + 2,
                         deckState: window.__SCV_MAP__.getCardDeckState(),
                         minimapState: window.__SCV_MAP__.getMinimapState(),
                     };
                 }"""
             )
             must(
-                scheme_b_metrics["deckHeight"] <= 156
+                140 <= scheme_b_metrics["deckHeight"] <= 204
                 and scheme_b_metrics["deckWidth"] > default_16x9_hud["deckWidth"] + 200
                 and scheme_b_metrics["cardCount"] >= 8
                 and scheme_b_metrics["sameRow"] is True
                 and scheme_b_metrics["gridScrollWidth"] > scheme_b_metrics["gridClientWidth"]
                 and scheme_b_metrics["scrollAfter"] > scheme_b_metrics["scrollBefore"]
                 and scheme_b_metrics["spanDelta"] < 0.01
-                and scheme_b_metrics["mmWidth"] >= 240
+                and scheme_b_metrics["mmWidth"] >= 224
                 and abs(scheme_b_metrics["mmWidth"] - scheme_b_metrics["mmHeight"]) <= 1.5
                 and scheme_b_metrics["radarBtnsInside"] is True
-                and scheme_b_metrics["cgSlotCount"] == 6
-                and scheme_b_metrics["cgMinHeight"] >= 24.0
+                and scheme_b_metrics["cgShoulderVisible"] is True
+                and scheme_b_metrics["cgSlotCount"] >= 1
+                and scheme_b_metrics["cgMinHeight"] >= 20.0
                 and scheme_b_metrics["cgSlot1Badge"] == "×4"
                 and scheme_b_metrics["rightDockWidth"] >= 370
                 and scheme_b_metrics["cmdMinCellWidth"] >= 95
                 and scheme_b_metrics["cmdNoOverlap"] is True
-                and scheme_b_metrics["threeBaysNoOverlap"] is True
+                and scheme_b_metrics["twoBaysNoOverlap"] is True
                 and scheme_b_metrics["minimapState"]["stats"]["baseReady"] is True
                 and scheme_b_metrics["minimapState"]["stats"]["usedMacroTintImage"] is True,
-                f"多车弹性撑展卡片坞 + 左下 1:1 真实 9km 雷达校验失败: {scheme_b_metrics}",
+                f"多车弹性撑展卡片坞 + 右上方案A雷达与按需编组肩栏校验失败: {scheme_b_metrics}",
             )
 
             # 雷达 3KM 局部精细建筑放大 + 视角旋转 + 展开多车 ×N 外部上弹浮卡防裁切 + 卡片横滑代表图
@@ -1820,7 +1836,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 and pop_and_radar["popAboveDeck"] is True
                 and pop_and_radar["popItemCount"] >= 2
                 and pop_and_radar["zoomMode"] == "3km"
-                and pop_and_radar["zoomLabel"] == "3KM"
+                and pop_and_radar["zoomLabel"] in ("3K", "3KM")
                 and abs(pop_and_radar["camAngle"]) > 0.15,
                 f"×N 外部单机浮卡防裁切 + 3KM 旋转雷达校验失败: {pop_and_radar}",
             )
@@ -1868,33 +1884,34 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 f"右键点击雷达应直接给选中坦克下达远程机动，实际 {m1_after_radar_rc}",
             )
 
-            # 窄窗 1208×680 下三舱零碰撞验证
+            # 窄窗 1208×680 下右上方案A雷达与底栏零碰撞验证
             page_f.set_viewport_size({"width": 1208, "height": 680})
             wait_rendered_frames(page_f, 1)
             narrow_680 = page_f.evaluate(
                 """() => {
-                    const bl = document.querySelector('.scv-bl-wing').getBoundingClientRect();
+                    const cgShoulder = document.getElementById('hud-cg-shoulder');
+                    const shoulderRect = (cgShoulder && !cgShoulder.hidden) ? cgShoulder.getBoundingClientRect() : null;
                     const deck = document.getElementById('hud-card-deck').getBoundingClientRect();
                     const br = document.querySelector('.scv-br-wing').getBoundingClientRect();
                     const mm = document.getElementById('hud-minimap-box').getBoundingClientRect();
                     const radarDock = document.getElementById('hud-radar-dock').getBoundingClientRect();
-                    const radarBtns = [...document.querySelectorAll('#hud-radar-dock .scv-radar-micro-btn')].map(b => b.getBoundingClientRect());
+                    const radarBtns = [...document.querySelectorAll('#hud-radar-ear-rail .scv-ear-btn')].map(b => b.getBoundingClientRect());
                     return {
                         mmWidth: Number(mm.width.toFixed(1)),
                         mmHeight: Number(mm.height.toFixed(1)),
                         deckWidth: Math.round(deck.width),
                         rightDockWidth: Math.round(br.width),
-                        radarBtnsInside: radarBtns.length >= 5 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1),
-                        threeBaysNoOverlap: bl.right <= deck.left + 2 && deck.right <= br.left + 2,
+                        radarBtnsInside: radarBtns.length === 4 && radarBtns.every(r => r.left >= radarDock.left - 1 && r.right <= radarDock.right + 1),
+                        twoBaysNoOverlap: (!shoulderRect || shoulderRect.bottom <= deck.top + 2) && deck.right <= br.left + 2,
                     };
                 }"""
             )
             must(
-                narrow_680["threeBaysNoOverlap"] is True
+                narrow_680["twoBaysNoOverlap"] is True
                 and narrow_680["radarBtnsInside"] is True
                 and abs(narrow_680["mmWidth"] - narrow_680["mmHeight"]) <= 1.5
-                and narrow_680["mmWidth"] >= 200,
-                f"1208x680 窄窗三舱防撞与雷达微按钮不溢出校验失败: {narrow_680}",
+                and narrow_680["mmWidth"] >= 184,
+                f"1208x680 窄窗双舱防撞与右上耳条不溢出校验失败: {narrow_680}",
             )
 
             # F7) U 键三态画幅 (16:9 -> 21:9 -> full -> 16:9) 自适应 680p 零黑边
@@ -1952,26 +1969,17 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             )
             focus_unit_safe(page_f, "US_M1A2_01", span=155.0)
 
-            # 点击左下角 #btn-mm-follow 开启持续跟随模式
-            page_f.click("#btn-mm-follow")
+            # 按快捷键 G 开启持续跟随模式（右上方案 A 已精简非地图钮）
+            page_f.keyboard.press("g")
             follow_on_m1 = page_f.evaluate(
-                """() => {
-                    const btn = document.getElementById('btn-mm-follow');
-                    return {
-                        hud: window.__SCV_MAP__.getUiHudState(),
-                        hasActiveClass: btn.classList.contains('is-follow-active'),
-                        ariaPressed: btn.getAttribute('aria-pressed'),
-                        label: document.getElementById('mm-follow-lbl')?.textContent?.trim(),
-                    };
-                }"""
+                """() => ({
+                    hud: window.__SCV_MAP__.getUiHudState(),
+                })"""
             )
             must(
                 follow_on_m1["hud"]["followModeActive"] is True
-                and follow_on_m1["hud"]["followUnitId"] == "US_M1A2_01"
-                and follow_on_m1["hasActiveClass"] is True
-                and follow_on_m1["ariaPressed"] == "true"
-                and follow_on_m1["label"] == "跟随中",
-                f"点击 #btn-mm-follow 应开启持久跟随并显示『跟随中』高亮: {follow_on_m1}",
+                and follow_on_m1["hud"]["followUnitId"] == "US_M1A2_01",
+                f"按 G 键应开启持久跟随: {follow_on_m1}",
             )
 
             # 按 W 平移 + Q 旋转 + 小地图左键拖移 -> 必须全程保持跟随锁定不退出！
@@ -2095,11 +2103,8 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                     const p = window.__SCV_INTERACTION__.projectUnit('US_AH64D_01');
                     const cx = host.clientWidth * 0.5;
                     const cy = host.clientHeight * 0.5;
-                    const btn = document.getElementById('btn-mm-follow');
                     return {
                         hud: window.__SCV_MAP__.getUiHudState(),
-                        hasActiveClass: btn.classList.contains('is-follow-active'),
-                        label: document.getElementById('mm-follow-lbl')?.textContent?.trim(),
                         errPx: Number(Math.hypot(p.x - cx, p.y - cy).toFixed(2)),
                     };
                 }"""
@@ -2107,32 +2112,17 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             must(
                 follow_relay_ah["hud"]["followModeActive"] is True
                 and follow_relay_ah["hud"]["followUnitId"] == "US_AH64D_01"
-                and follow_relay_ah["hasActiveClass"] is True
-                and follow_relay_ah["label"] == "跟随中"
                 and follow_relay_ah["errPx"] < 28.0,
                 f"跟随开启状态下点击方案 B 卡片切选新单位应保持跟随并自动接力居中 (<28px): {follow_relay_ah}",
             )
 
-            # 再次点击 #btn-mm-follow 关闭跟随
-            page_f.click("#btn-mm-follow")
-            follow_off = page_f.evaluate(
-                """() => {
-                    const btn = document.getElementById('btn-mm-follow');
-                    return {
-                        hud: window.__SCV_MAP__.getUiHudState(),
-                        hasActiveClass: btn.classList.contains('is-follow-active'),
-                        ariaPressed: btn.getAttribute('aria-pressed'),
-                        label: document.getElementById('mm-follow-lbl')?.textContent?.trim(),
-                    };
-                }"""
-            )
+            # 再次按 G 关闭跟随
+            page_f.keyboard.press("g")
+            follow_off = page_f.evaluate("() => ({ hud: window.__SCV_MAP__.getUiHudState() })")
             must(
                 follow_off["hud"]["followModeActive"] is False
-                and follow_off["hud"]["followUnitId"] is None
-                and follow_off["hasActiveClass"] is False
-                and follow_off["ariaPressed"] == "false"
-                and follow_off["label"] == "跟随",
-                f"再次点击 #btn-mm-follow 应关闭持续跟随模式: {follow_off}",
+                and follow_off["hud"]["followUnitId"] is None,
+                f"再次按 G 键应关闭持续跟随模式: {follow_off}",
             )
 
             # 按 G 重新开启跟随，然后按 R 复位 -> 正式退出持续跟随
@@ -2161,7 +2151,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                         inspSub: document.getElementById('insp-sub')?.textContent?.trim(),
                         hasOldRail: Boolean(document.getElementById('hud-cat-rail')),
                         hasDeployRail: Boolean(document.getElementById('hud-deploy-rail')),
-                        railCount: document.querySelectorAll('#hud-deploy-rail .scv-drail-btn').length,
+                        hasDeployTrigger: Boolean(document.getElementById('btn-deploy-trigger')),
                     };
                 }"""
             )
@@ -2171,23 +2161,25 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 and clean_names["inspSub"] != clean_names["inspName"]
                 and clean_names["hasOldRail"] is False
                 and clean_names["hasDeployRail"] is True
-                and clean_names["railCount"] == 5,
-                f"纯军标命名与左上 4A 5兵种配额轨校验失败: {clean_names}",
+                and clean_names["hasDeployTrigger"] is True,
+                f"纯军标命名与左上方案 B 单钮增援入口校验失败: {clean_names}",
             )
 
-            # 2) 点击 4A 左上轨道中的旋翼分类，向右侧滑出部署面板且严守不碰撞左下雷达
-            page_f.click('#hud-deploy-rail .scv-drail-btn[data-deploy-rail-cat="heli"]')
+            # 2) 点击左上方案 B「+ 呼叫增援 [B]」展开顶部横向托盘并切至旋翼分类，严守不碰撞左下雷达
+            page_f.click('#btn-deploy-trigger')
             page_f.wait_for_function("() => window.__SCV_MAP__.getDeployCatalogState().open === true", timeout=10000)
-            page_f.wait_for_timeout(150)
+            page_f.wait_for_timeout(260)
+            page_f.click('#deploy-cat-pills button[data-cat="heli"]')
+            page_f.wait_for_timeout(260)
             deploy_4a_metrics = page_f.evaluate(
                 """() => {
-                    const rail = document.getElementById('hud-deploy-rail').getBoundingClientRect();
+                    const trig = document.getElementById('btn-deploy-trigger').getBoundingClientRect();
                     const drawer = document.getElementById('deploy-drawer').getBoundingClientRect();
                     const radar = document.getElementById('hud-radar-dock').getBoundingClientRect();
                     const listTxt = document.getElementById('deploy-vehicle-list')?.innerText || '';
                     return {
-                        railRight: Math.round(rail.right),
-                        drawerLeft: Math.round(drawer.left),
+                        trigBottom: Math.round(trig.bottom),
+                        drawerTop: Math.round(drawer.top),
                         drawerBottom: Math.round(drawer.bottom),
                         radarTop: Math.round(radar.top),
                         clearancePx: Math.round(radar.top - drawer.bottom),
@@ -2196,10 +2188,10 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 }"""
             )
             must(
-                deploy_4a_metrics["drawerLeft"] >= deploy_4a_metrics["railRight"]
+                deploy_4a_metrics["drawerTop"] >= deploy_4a_metrics["trigBottom"]
                 and deploy_4a_metrics["clearancePx"] >= 4
                 and deploy_4a_metrics["hasBareUs"] is False,
-                f"左上 4A 向右滑出部署舱应不压轨道、不碰雷达且无裸 US_ 前缀: {deploy_4a_metrics}",
+                f"顶部方案 B 横向托盘应位于单钮之下、不碰雷达且无裸 US_ 前缀: {deploy_4a_metrics}",
             )
             shot_4a_deploy = out_dir / f"{channel}-24-deploy-rail-4a.png"
             page_f.screenshot(path=str(shot_4a_deploy))

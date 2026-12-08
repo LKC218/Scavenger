@@ -50,6 +50,7 @@ export function createScenarioGrid(items, ctx) {
     if (item.hint) {
       btn.appendChild(el('span', 'devp-scenario-hint', item.hint));
     }
+    btn.title = item.hint ? `${item.label || item.id} — ${item.hint}` : String(item.label || item.id);
     btn.addEventListener('click', async () => {
       if (btn.disabled) return;
       btn.disabled = true;

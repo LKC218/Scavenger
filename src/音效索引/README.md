@@ -10,6 +10,7 @@
 | --- | --- |
 | [索引验证.html](索引验证.html) | 页面结构、首次开启声音、双向查询和样例控件 |
 | [空战音效对比试听.html](空战音效对比试听.html) | A-10C 机炮与 Hydra 70 火箭齐射 WebAudio 实时 A/B 对比试听台（挂载于主服务 `/dev/audio/空战音效对比试听.html`） |
+| [旋翼运输音效对比试听.html](旋翼运输音效对比试听.html) | 6 款旋翼/倾转旋翼运输音效与 5 架次声部配额 WebAudio 实时 A/B 对比试听台（现役 V1 vs A/B/C 三套优化方案、4 机型全流程演练、实时滑块调音与 10 架混战声部对照，挂载于 `/dev/audio/旋翼运输音效对比试听.html`） |
 | [机炮物理声学引擎.mjs](机炮物理声学引擎.mjs) | 参数化共享机炮物理混合声学引擎 V2（导出 `DEFAULT_GAU8_ACOUSTIC_PRESET`、参数化 `buildShockPulseLoopBuffer({ rpm, caliberMm, barrelCount })`、共享 `buildAirspaceThunderIR`、`createContinuousGunAcousticVoice` 无内建 Convolver 持续动态声源，同时向后兼容试听台 `computeGau8DistanceProfile` / `createGau8AcousticResources` / `triggerGau8AcousticBurst`） |
 | [界面.css](界面.css) | 深绿档案界面、窄屏布局、键盘焦点和减少动效支持 |
 | [页面.mjs](页面.mjs) | 读取三份JSON，将选择和动作交给查询及播放接口 |

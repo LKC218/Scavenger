@@ -120,6 +120,9 @@ body {
 .spec-section {
   scroll-margin-top: 74px;
   padding: 20px 22px;
+  background: var(--ui-bg-pod-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .spec-section-head {
@@ -820,27 +823,10 @@ body {
   gap: 12px;
 }
 
-.scale-pts-pod {
-  padding: 6px 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.scale-pts-num {
-  font-size: 26px;
-  color: var(--ui-state-select);
-}
-
-.scale-pts-meta {
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
-}
-
 .scale-hud-actions {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .scale-accent-btn {
@@ -851,25 +837,9 @@ body {
 .scale-hud-middle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 14px;
-  min-height: 92px;
-}
-
-.scale-rail-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  border-radius: var(--ui-r-sm);
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
-}
-
-.scale-rail-item.is-active {
-  background: #ffffff;
-  color: var(--ui-text-inverse);
-  font-weight: 800;
+  min-height: 76px;
 }
 
 .scale-corridor-hint {
@@ -972,6 +942,93 @@ body {
   color: var(--ui-text-muted);
 }
 
+.scale-cmd-b-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.scale-cmd-b-sample {
+  position: relative;
+  min-height: var(--ui-sz-cmd-cell-h, 68px);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.scale-cmd-b-sample .c-kbd {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-fs-2xs);
+  font-weight: 800;
+  color: var(--ui-state-select);
+}
+
+.scale-cmd-b-sample .c-txt {
+  font-size: var(--ui-fs-xs);
+  font-weight: 800;
+  color: var(--ui-text-primary);
+}
+
+.scale-cmd-b-sample .c-sub {
+  font-size: var(--ui-fs-2xs);
+  color: var(--ui-text-muted);
+}
+
+/* Section 05 沙盒内部视角控制条（替代已淘汰共享 .ui-capsule） */
+.sb-cam-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: var(--ui-r-control);
+}
+
+.sb-cam-bar button {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-r-sm);
+  background: transparent;
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition: background var(--ui-dur-micro), color var(--ui-dur-micro);
+}
+
+.sb-cam-bar button:hover {
+  background: var(--ui-bg-hover);
+  color: var(--ui-state-select);
+}
+
+.sb-cam-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--ui-line-subtle);
+  margin: 0 3px;
+}
+
+.sb-cam-readout {
+  padding: 0 6px;
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 @media (max-width: 1180px) {
   .scale-hud-bottom,
   .ui-hud-bottom {
@@ -979,7 +1036,7 @@ body {
   }
 }
 
-/* V2.2 补充展示区（输入框行、5态指令槽、双画幅安全框、4px栅格与Z轴速查） */
+/* V2.2 补充展示区（输入框行、双画幅安全框、4px栅格与Z轴速查） */
 .v22-form-row {
   display: flex;
   flex-wrap: wrap;
@@ -1000,26 +1057,15 @@ body {
   background: rgba(12, 14, 20, 0.72);
 }
 
-.v22-slot-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.v22-slot-strip .ui-cmd-slot {
-  height: 76px;
-  font-size: var(--ui-fs-xs);
-}
-
 .hud-scale-stage[data-aspect="16:9"] .scale-demo-hud {
-  max-width: 1208px;
+  max-width: 960px;
   margin: 0 auto;
   width: 100%;
   border-color: var(--ui-state-select);
 }
 
 .hud-scale-stage[data-aspect="21:9"] .scale-demo-hud {
-  max-width: 1380px;
+  max-width: 1280px;
   margin: 0 auto;
   width: 100%;
   border-color: var(--ui-ch-ground);
@@ -1315,4 +1361,214 @@ body {
   border-radius: var(--ui-r-control);
   border: 1px dashed var(--ui-line-base);
   background: rgba(14, 16, 24, 0.88);
+}
+
+/* ====== Section 09 · V2.3 物理弹力流体动效实验室 ====== */
+.v23-motion-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(12, 14, 21, 0.86);
+}
+
+.v23-motion-stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.v23-lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--ui-r-surface);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(15, 17, 25, 0.88);
+}
+
+.v23-lab-card h3 {
+  margin: 3px 0 0;
+  font-size: var(--ui-fs-md);
+  color: var(--ui-text-primary);
+}
+
+.v23-curve-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.v23-curve-svg {
+  width: 100%;
+  height: 132px;
+  border-radius: var(--ui-r-control);
+  background: rgba(9, 10, 15, 0.92);
+  border: 1px solid var(--ui-line-subtle);
+}
+
+.v23-token-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.v23-token-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--ui-line-subtle);
+}
+
+.v23-token-list span {
+  color: var(--ui-text-secondary);
+}
+
+.v23-token-list b {
+  color: var(--ui-state-select);
+}
+
+.v23-demo-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v23-readout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--ui-r-control);
+  background: rgba(9, 10, 15, 0.82);
+  border: 1px solid var(--ui-line-subtle);
+}
+
+.v23-scramble-val {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--ui-fs-sm);
+  color: var(--ui-state-select);
+}
+
+.v23-delta-val {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--ui-fs-lg);
+  color: var(--ui-text-primary);
+}
+
+.v23-cta-row,
+.v23-overlay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.v23-card-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.v23-unit-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid var(--ui-line-base);
+  background: var(--ui-bg-slot);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.v23-unit-tile strong {
+  font-size: var(--ui-fs-md);
+}
+
+.v23-unit-tile small {
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
+  line-height: 1.45;
+}
+
+.v23-overlay-arena {
+  position: relative;
+  min-height: 146px;
+  border-radius: var(--ui-r-control);
+  border: 1px dashed var(--ui-line-base);
+  background: rgba(9, 10, 15, 0.84);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+}
+
+.v23-arena-hint {
+  font-size: 11px;
+  color: var(--ui-text-muted);
+  text-align: center;
+}
+
+.v23-demo-drawer {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: 210px;
+  padding: 12px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid var(--ui-line-accent);
+  background: var(--ui-bg-pod-elevated);
+  box-shadow: var(--ui-shadow-pod);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 3;
+}
+
+.v23-demo-modal {
+  position: absolute;
+  width: 256px;
+  padding: 13px 15px;
+  border-radius: var(--ui-r-surface);
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-bg-pod-elevated);
+  box-shadow: var(--ui-shadow-pod);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 4;
+}
+
+.v23-demo-drawer small,
+.v23-demo-modal small {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  line-height: 1.4;
+}
+
+@media (max-width: 1120px) {
+  .v23-motion-stage,
+  .v23-curve-wrap,
+  .v23-card-pair {
+    grid-template-columns: 1fr;
+  }
 }

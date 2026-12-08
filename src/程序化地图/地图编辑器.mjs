@@ -120,6 +120,54 @@ export function enhanceBuildingMaterial(material, sharedUniforms, fadeMode = 'ne
  * 2) 近中景 (< 580m) 动态加载并实例化渲染带 KTX2 贴图的模块化建筑 GLB (near-kit)，与常驻远景简模通过 8x8 Bayer Dither 无缝交叉溶解；
  * 3) 实时响应编辑器的建筑新增、移动、旋转、缩放、替换原型与删除操作。
  */
+/**
+ * 为纯展示静态几何挂载上传 GPU 后自动释放 CPU 侧数组回调（先预计算包围盒/球，防止后续视锥裁剪读取空数组）。
+ */
+function attachStaticGeoUploadRelease(geo) {
+  if (!geo || geo.userData?.__scvUploadReleaseBound) return;
+  geo.userData = geo.userData || {};
+  geo.userData.__scvUploadReleaseBound = true;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  const releaseOnUpload = function () {
+    this.array = null;
+  };
+  const seenTargets = new Set();
+  for (const attr of Object.values(geo.attributes || {})) {
+    if (!attr || attr.isInstancedBufferAttribute) continue;
+    // GLB 量化/交错顶点使用 InterleavedBufferAttribute，其 onUpload 位于底层 attr.data (InterleavedBuffer)
+    const target = attr.isInterleavedBufferAttribute ? attr.data : attr;
+    if (!target || seenTargets.has(target)) continue;
+    if (target.isInstancedInterleavedBuffer || target.isInstancedBufferAttribute) continue;
+    if (target.usage === THREE.DynamicDrawUsage || !target.array) continue;
+    if (typeof target.onUpload === 'function') {
+      seenTargets.add(target);
+      target.onUpload(releaseOnUpload);
+    }
+  }
+  if (geo.index && geo.index.array && typeof geo.index.onUpload === 'function') {
+    geo.index.onUpload(releaseOnUpload);
+  }
+}
+
+/**
+ * 释放克隆材质及其关联贴图（仅用于原型淘汰，避免释放共享程序缓存外残留 GPU 纹理）。
+ */
+function disposeMaterialAndTextures(mat) {
+  if (!mat) return;
+  const texKeys = [
+    'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap',
+    'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap', 'lightMap',
+  ];
+  for (const k of texKeys) {
+    if (mat[k] && typeof mat[k].dispose === 'function') {
+      mat[k].dispose();
+      mat[k] = null;
+    }
+  }
+  if (typeof mat.dispose === 'function') mat.dispose();
+}
+
 export class ModularBuildingSystem {
   constructor({
     b3Manifest,
@@ -129,6 +177,7 @@ export class ModularBuildingSystem {
     baseUrl = '/b3/',
     rangeClient = null,
     sharedUniforms,
+    maxCachedPrototypes = 36,
   }) {
     this.manifest = b3Manifest;
     this.buildingIndex = buildingIndex;
@@ -141,6 +190,7 @@ export class ModularBuildingSystem {
       uCameraSpan: {value: 140.0},
       uDitherEnabled: {value: 1.0},
     };
+    this.maxCachedPrototypes = Math.max(16, Number(maxCachedPrototypes) || 36);
 
     this.root = new THREE.Group();
     this.root.name = 'ModularBuildingSystemRoot';
@@ -153,7 +203,9 @@ export class ModularBuildingSystem {
     this.root.add(this.macroFarKitGroup, this.nearGroup, this.dynamicGroup);
 
     this.protoMeta = b3Manifest.building_prototypes;
-    this.loadedNearProtos = new Map(); // protoIdx -> Promise<THREE.Group>
+    this.loadedNearProtos = new Map(); // protoIdx -> Promise<Array<subMesh>>
+    this._resolvedNearProtos = new Map(); // protoIdx -> Array<subMesh> (供 LRU 淘汰同步 dispose)
+    this._protoLastUsedSeq = new Map(); // protoIdx -> number
     this._readyProtoSet = new Set();
     this.nearBatches = new Map();      // protoIdx -> THREE.Group of InstancedMeshes
     this._macroFarKitMatrices = new Map(); // protoIdx -> Array<THREE.Matrix4>
@@ -171,12 +223,21 @@ export class ModularBuildingSystem {
       macroBuildings: this.macroCount || 0,
       macroFarKitInstances: this.macroFarKitCount || 0,
       nearActivePrototypes: 0,
+      nearCachedPrototypes: 0,
       nearBuildingInstances: 0,
       editorDynamicInstances: 0,
+      evictedPrototypes: 0,
     };
   }
 
   _buildMacroBuildingEnvelopeMesh() {
+    if (this.macroMesh) {
+      this.root.remove(this.macroMesh);
+      this.macroMesh.geometry?.dispose?.();
+      this.macroMesh.material?.dispose?.();
+      this.macroMesh.dispose?.();
+      this.macroMesh = null;
+    }
     const {recordsView} = this.buildingIndex;
     const total = this.buildingIndex.totalInstances;
     // 分流：岩石/球形圆柱油罐 (macro_shape === 'far_kit') 走真实低模轮廓简模；方正建筑 (max(w,d)>=4.2m, h>=2.2m) 走 1 DC 合批包络盒
@@ -315,7 +376,9 @@ export class ModularBuildingSystem {
     while (this.macroFarKitGroup.children.length > 0) {
       const ch = this.macroFarKitGroup.children[0];
       this.macroFarKitGroup.remove(ch);
+      ch.geometry?.dispose?.();
       ch.material?.dispose?.();
+      ch.dispose?.();
     }
     const entries = Array.from(this._macroFarKitMatrices.entries());
     if (entries.length === 0) return;
@@ -327,7 +390,7 @@ export class ModularBuildingSystem {
         let gltf;
         if (this.rangeClient && this.rangeClient.mode === 'archive') {
           const key = 'b3/' + meta.far_file;
-          const blobUrl = await this.rangeClient.fetchBlobUrl(key, 'model/gltf-binary');
+          const blobUrl = await this.rangeClient.fetchBlobUrl(key, 'model/gltf-binary', { cacheSlice: false });
           try {
             gltf = await this.loader.loadAsync(blobUrl);
           } finally {
@@ -348,6 +411,11 @@ export class ModularBuildingSystem {
         const combined = new THREE.Matrix4();
         gltf.scene.traverse(o => {
           if (!o.isMesh || !o.geometry) return;
+          // 释放 far-kit 原 GLTF 未使用的自带材质外壳
+          if (o.material) {
+            for (const m of [o.material].flat()) disposeMaterialAndTextures(m);
+          }
+          attachStaticGeoUploadRelease(o.geometry);
           const mat = new THREE.MeshStandardMaterial({
             color: new THREE.Color(oc[0], oc[1], oc[2]),
             roughness: 0.90,
@@ -379,6 +447,7 @@ export class ModularBuildingSystem {
   }
 
   async ensurePrototypeLoaded(protoIdx) {
+    this._protoLastUsedSeq.set(protoIdx, this._updateSeq);
     if (this.loadedNearProtos.has(protoIdx)) return this.loadedNearProtos.get(protoIdx);
     const meta = this.protoMeta[protoIdx];
     if (!meta) return null;
@@ -386,8 +455,7 @@ export class ModularBuildingSystem {
     const loadGltf = async () => {
       if (this.rangeClient && this.rangeClient.mode === 'archive') {
         const key = 'b3/' + meta.near_file;
-        const blobUrl = await this.rangeClient.fetchBlobUrl(key, 'model/gltf-binary');
-        this.rangeClient.sliceCache?.delete(key);
+        const blobUrl = await this.rangeClient.fetchBlobUrl(key, 'model/gltf-binary', { cacheSlice: false });
         try {
           return await this.loader.loadAsync(blobUrl);
         } finally {
@@ -399,6 +467,7 @@ export class ModularBuildingSystem {
 
     const promise = loadGltf().then(gltf => {
       const subMeshes = [];
+      const origMatsToDispose = new Set();
       gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse(o => {
         if (o.isMesh && o.geometry) {
@@ -408,7 +477,10 @@ export class ModularBuildingSystem {
           if (o.matrixWorld.determinant() < 0) {
             console.warn('建筑原型网格存在负行列式节点变换，InstancedMesh 渲染可能发黑:', meta.name, o.name);
           }
-          const mat = o.material.clone();
+          attachStaticGeoUploadRelease(o.geometry);
+          const origMat = o.material;
+          const mat = origMat.clone();
+          if (origMat && origMat !== mat) origMatsToDispose.add(origMat);
           const bw = (meta.bounds_max?.[0] ?? 2) - (meta.bounds_min?.[0] ?? -2);
           const bh = (meta.bounds_max?.[1] ?? 2) - (meta.bounds_min?.[1] ?? 0);
           const bd = (meta.bounds_max?.[2] ?? 2) - (meta.bounds_min?.[2] ?? -2);
@@ -429,14 +501,97 @@ export class ModularBuildingSystem {
           });
         }
       });
+      // 仅释放被克隆前的临时材质壳（纹理仍由克隆后的 mat 引用，不销毁纹理）
+      for (const om of origMatsToDispose) om.dispose?.();
       return subMeshes;
-    }).catch(() => []).then(res => {
-      this._readyProtoSet.add(protoIdx);
+    }).catch((err) => {
+      console.warn('近景建筑原型加载失败，将保留远景回退并允许重试:', meta.name, err);
+      if (this.loadedNearProtos.get(protoIdx) === promise) {
+        this.loadedNearProtos.delete(protoIdx);
+        this._resolvedNearProtos.delete(protoIdx);
+        this._readyProtoSet.delete(protoIdx);
+        this.stats.nearCachedPrototypes = this.loadedNearProtos.size;
+      }
+      return null;
+    }).then(res => {
+      if (!res) return null;
+      if (this.loadedNearProtos.get(protoIdx) === promise) {
+        this._resolvedNearProtos.set(protoIdx, res);
+        this._readyProtoSet.add(protoIdx);
+        this.stats.nearCachedPrototypes = this.loadedNearProtos.size;
+      } else {
+        // 加载期间该原型已被淘汰，立刻释放刚刚解码的资源防止悬空泄漏
+        for (const sm of res) {
+          sm.geometry?.dispose?.();
+          disposeMaterialAndTextures(sm.material);
+        }
+      }
       return res;
     });
 
     this.loadedNearProtos.set(protoIdx, promise);
+    this.stats.nearCachedPrototypes = this.loadedNearProtos.size;
     return promise;
+  }
+
+  /**
+   * 淘汰不在当前视区且未被编辑器动态实例引用的最久未用建筑原型，彻底释放其 GPU 纹理/几何与实例缓冲。
+   */
+  _evictUnusedPrototypes(activeProtoSet) {
+    if (this.loadedNearProtos.size <= this.maxCachedPrototypes) return;
+
+    const pinned = new Set(activeProtoSet);
+    if (this.physics) {
+      for (const item of this.physics.addedInstances.values()) {
+        const pm = this.physics.protoById?.get(item.prototype_id);
+        if (pm && pm.prototype_index !== undefined) pinned.add(pm.prototype_index);
+      }
+      for (const item of this.physics.modifiedInstances.values()) {
+        const pm = this.physics.protoById?.get(item.prototype_id);
+        if (pm && pm.prototype_index !== undefined) pinned.add(pm.prototype_index);
+      }
+    }
+
+    const candidates = [];
+    for (const pIdx of this.loadedNearProtos.keys()) {
+      if (pinned.has(pIdx)) continue;
+      if (!this._readyProtoSet.has(pIdx)) continue; // 正在加载中的原型稍后再议
+      candidates.push([pIdx, this._protoLastUsedSeq.get(pIdx) ?? -1]);
+    }
+    if (candidates.length === 0) return;
+
+    candidates.sort((a, b) => a[1] - b[1]);
+    const needEvict = Math.min(candidates.length, this.loadedNearProtos.size - this.maxCachedPrototypes);
+    for (let i = 0; i < needEvict; i++) {
+      const pIdx = candidates[i][0];
+      const grp = this.nearBatches.get(pIdx);
+      if (grp) {
+        this.nearGroup.remove(grp);
+        for (const ch of grp.children) ch.dispose?.();
+        this.nearBatches.delete(pIdx);
+      }
+      const subMeshes = this._resolvedNearProtos.get(pIdx);
+      if (subMeshes) {
+        const disposedGeos = new Set();
+        const disposedMats = new Set();
+        for (const sm of subMeshes) {
+          if (sm.geometry && !disposedGeos.has(sm.geometry)) {
+            disposedGeos.add(sm.geometry);
+            sm.geometry.dispose?.();
+          }
+          if (sm.material && !disposedMats.has(sm.material)) {
+            disposedMats.add(sm.material);
+            disposeMaterialAndTextures(sm.material);
+          }
+        }
+        this._resolvedNearProtos.delete(pIdx);
+      }
+      this.loadedNearProtos.delete(pIdx);
+      this._readyProtoSet.delete(pIdx);
+      this._protoLastUsedSeq.delete(pIdx);
+      this.stats.evictedPrototypes++;
+    }
+    this.stats.nearCachedPrototypes = this.loadedNearProtos.size;
   }
 
   /**
@@ -564,16 +719,19 @@ export class ModularBuildingSystem {
     }
 
     let totalNearInst = 0;
+    let loadedProtoCount = 0;
     for (const [pIdx, matrices] of byProto.entries()) {
       const subMeshes = await this.ensurePrototypeLoaded(pIdx);
       if (seq !== this._updateSeq) return this.stats;
       if (!subMeshes || subMeshes.length === 0) continue;
+      loadedProtoCount++;
 
       let grp = this.nearBatches.get(pIdx);
       const cap = Math.max(32, matrices.length + 16);
       if (!grp || grp.userData.capacity < matrices.length) {
         if (grp) {
           this.nearGroup.remove(grp);
+          for (const oldIm of grp.children) oldIm.dispose?.();
         }
         grp = new THREE.Group();
         grp.userData.capacity = cap;
@@ -611,14 +769,16 @@ export class ModularBuildingSystem {
     await this.rebuildEditorDynamicMeshes();
     if (seq !== this._updateSeq) return this.stats;
 
-    this.nearGroup.visible = true;
-    this.isNearReady = true;
-    const finalShowMacro = span >= bCfg.macroHideSpan || (this.sharedUniforms.uDitherEnabled?.value ?? 1.0) < 0.5;
+    const nearLoadedOk = neededProtos.length === 0 || loadedProtoCount > 0;
+    this.nearGroup.visible = nearLoadedOk;
+    this.isNearReady = nearLoadedOk;
+    const finalShowMacro = !nearLoadedOk || span >= bCfg.macroHideSpan || (this.sharedUniforms.uDitherEnabled?.value ?? 1.0) < 0.5;
     if (this.macroMesh) this.macroMesh.visible = finalShowMacro;
     if (this.macroFarKitGroup) this.macroFarKitGroup.visible = finalShowMacro;
 
-    this.stats.nearActivePrototypes = neededProtos.length;
+    this.stats.nearActivePrototypes = loadedProtoCount;
     this.stats.nearBuildingInstances = totalNearInst;
+    this._evictUnusedPrototypes(new Set(neededProtos));
     return this.stats;
   }
 
@@ -778,7 +938,19 @@ export class LightweightMapEditor {
   applyTerrainHeightBrush({x, z, radius = 24.0, deltaH = 3.5, mode = 'raise'}) {
     const region = this.support.applyHeightBrush(x, z, radius, deltaH, mode);
     if (region) {
-      syncPackedHeightTexture(this.packedHeight, this.support.hf, region);
+      // SCAV-53：若常规模式下已释放 GPU 高度纹理的 CPU 侧副本，笔刷首次触发时按需重建并全量同步一次
+      if (this.packedHeight && !this.packedHeight.data) {
+        const w = this.packedHeight.width || 2251;
+        const h = this.packedHeight.height || 2251;
+        const rebuilt = new Uint8Array(w * h * 4);
+        this.packedHeight.data = rebuilt;
+        if (this.packedHeight.texture?.image) {
+          this.packedHeight.texture.image.data = rebuilt;
+        }
+        syncPackedHeightTexture(this.packedHeight, this.support.hf, null);
+      } else {
+        syncPackedHeightTexture(this.packedHeight, this.support.hf, region);
+      }
       this.physics.terrainStrokes.push({
         x: Number(x.toFixed(2)),
         z: Number(z.toFixed(2)),
@@ -802,7 +974,8 @@ export class LightweightMapEditor {
    * 5. 地表 Splatmap 8 生态通道权重涂抹笔刷，实时刷新 GPU TextureArray 混合。
    */
   applySplatmapBrush({x, z, radius = 22.0, channel = 0, strength = 0.85}) {
-    const {width, height, indexData, weightData, indexTexture, weightTexture} = this.splatCtrl;
+    const {width, height, indexData, weightData, indexTexture, weightTexture} = this.splatCtrl || {};
+    if (!indexData || !weightData || !indexTexture?.image?.data || !weightTexture?.image?.data) return;
     const {minX, maxX, minZ, maxZ} = this.support.hf;
     const spanX = maxX - minX;
     const spanZ = maxZ - minZ;

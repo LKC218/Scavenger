@@ -1,4 +1,4 @@
-/* Scavenger 全局统一 UI/UX 设计令牌 V2.0（唯一数据源 · A3 烟炭双金 × B2 微描边 × C4 外柔内锐） */
+/* Scavenger 全局统一 UI/UX 设计令牌 V2.3（唯一数据源 · A3 烟炭双金 × B2 微描边 × C4 外柔内锐 × M2 物理弹力流体 Kinetic Spring） */
 :root {
   color-scheme: dark;
 
@@ -25,11 +25,20 @@
   --amber-500: #ffb800;
 
   /* ========================================================================
-     Tier 2 · 表面、边框与文字语义层（战斗 HUD 实底 60FPS / 菜单毛玻璃分层）
+     Tier 2 · 表面、边框与文字语义层（L1 常驻 HUD 轻烟炭毛玻璃 / L2 浮层深景深毛玻璃，支持 data-ui-glass="solid" 极速实底）
      ======================================================================== */
   --ui-bg-canvas: #0d0e13;
-  --ui-bg-pod: rgba(19, 20, 28, 0.92);
+  --ui-bg-pod: rgba(13, 15, 22, 0.74);
+  --ui-bg-pod-solid: rgba(19, 20, 28, 0.94);
   --ui-bg-pod-elevated: #14151e;
+  --ui-bg-hud-glass: rgba(13, 15, 22, 0.74);
+  --ui-bg-hud-glass-hover: rgba(20, 23, 33, 0.84);
+  --ui-bg-hud-glass-solid: rgba(16, 18, 26, 0.95);
+  --ui-blur-hud: blur(10px) saturate(1.16);
+  --ui-blur-overlay: blur(18px) saturate(1.16);
+  --ui-bg-obsidian: rgba(11, 13, 19, 0.76);
+  --ui-line-obsidian: rgba(255, 255, 255, 0.14);
+  --ui-rim-glass: inset 0 1px 0 rgba(255, 255, 255, 0.13);
   --ui-bg-overlay-glass: linear-gradient(155deg, rgba(36, 37, 46, 0.90) 0%, rgba(20, 21, 28, 0.95) 58%, rgba(33, 29, 22, 0.90) 100%);
   --ui-bg-slot: rgba(35, 37, 48, 0.88);
   --ui-bg-hover: rgba(255, 255, 255, 0.085);
@@ -130,15 +139,33 @@
   --ui-z-overlay: 400;
   --ui-z-system: 500;
 
-  /* 阴影与 3 档动效时长 */
+  /* 阴影与 V2.3 物理弹力流体（M2 Kinetic Spring）全局动效令牌 */
   --ui-shadow-pod: 0 14px 36px rgba(4, 5, 10, 0.52), 0 4px 12px rgba(0, 0, 0, 0.30);
-  --ui-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ui-motion-scale: 1;
+  --ui-dur-instant: calc(90ms * var(--ui-motion-scale));
+  --ui-dur-micro: calc(150ms * var(--ui-motion-scale));
+  --ui-dur-standard: calc(290ms * var(--ui-motion-scale));
+  --ui-dur-panel: calc(420ms * var(--ui-motion-scale));
+  --ui-dur-overlay: var(--ui-dur-panel);
+  --ui-dur-exit: calc(185ms * var(--ui-motion-scale));
+  --ui-dur-cinematic: calc(580ms * var(--ui-motion-scale));
+  --ui-dur-fast: var(--ui-dur-micro);
+  --ui-dur-mid: var(--ui-dur-standard);
+
+  /* 方案 2 物理弹力流体曲线（受控微过冲入场 + 干净快撤离场，严禁容器 transform: scale） */
+  --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --ui-ease-out: var(--ui-ease-enter);
+  --ui-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+  --ui-ease-flip: cubic-bezier(0.32, 1.32, 0.44, 1);
+  --ui-ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
   --ui-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --ui-dur-micro: 100ms;
-  --ui-dur-standard: 200ms;
-  --ui-dur-overlay: 300ms;
-  --ui-dur-fast: 100ms;
-  --ui-dur-mid: 200ms;
+
+  /* 纯 GPU 合成空间微位移令牌（仅 translate3d / opacity，严禁容器 transform: scale） */
+  --ui-motion-hover-lift: -4px;
+  --ui-motion-press-y: 2px;
+  --ui-motion-nav-shift: 6px;
+  --ui-motion-modal-offset: 28px;
+  --ui-motion-menu-offset: -12px;
 }
 
 /* ==========================================================================
@@ -204,6 +231,49 @@
   --ui-sz-mm-h: 196px;
 }
 
+/* ==========================================================================
+   V2.3 全局动效档位作用域（物理弹力 spring / 电竞极速 esports / 无障碍极简 reduced）
+   ========================================================================== */
+[data-ui-motion="spring"] {
+  --ui-motion-scale: 1;
+}
+
+[data-ui-motion="esports"],
+[data-motion-tier="productive"] {
+  --ui-motion-scale: 0.42;
+  --ui-ease-enter: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --ui-ease-out: var(--ui-ease-enter);
+  --ui-ease-flip: cubic-bezier(0.12, 0.92, 0.22, 1);
+  --ui-ease-mech: cubic-bezier(0.12, 0.92, 0.22, 1);
+  --ui-motion-hover-lift: 0px;
+  --ui-motion-press-y: 1px;
+  --ui-motion-nav-shift: 2px;
+  --ui-motion-modal-offset: 10px;
+  --ui-motion-menu-offset: -5px;
+}
+
+[data-ui-motion="reduced"] {
+  --ui-motion-scale: 0.01;
+  --ui-ease-enter: linear;
+  --ui-ease-out: linear;
+  --ui-ease-exit: linear;
+  --ui-ease-flip: linear;
+  --ui-ease-mech: linear;
+  --ui-motion-hover-lift: 0px;
+  --ui-motion-press-y: 0px;
+  --ui-motion-nav-shift: 0px;
+  --ui-motion-modal-offset: 0px;
+  --ui-motion-menu-offset: 0px;
+}
+
+[data-ui-motion="reduced"] *,
+[data-ui-motion="reduced"] *::before,
+[data-ui-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 .ui-tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -222,11 +292,53 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-motion-scale: 0.01;
+    --ui-motion-hover-lift: 0px;
+    --ui-motion-press-y: 0px;
+    --ui-motion-nav-shift: 0px;
+    --ui-motion-modal-offset: 0px;
+    --ui-motion-menu-offset: 0px;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   V2.3 全局 HUD 材质分层作用域（L1 轻烟炭毛玻璃 glass / 极速实底 solid）
+   ========================================================================== */
+[data-ui-glass="glass"] {
+  --ui-bg-pod: rgba(13, 15, 22, 0.74);
+  --ui-bg-hud-glass: rgba(13, 15, 22, 0.74);
+  --ui-bg-hud-glass-hover: rgba(20, 23, 33, 0.84);
+  --ui-bg-obsidian: rgba(11, 13, 19, 0.76);
+  --ui-blur-hud: blur(10px) saturate(1.16);
+  --ui-rim-glass: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+}
+
+[data-ui-glass="solid"] {
+  --ui-bg-pod: rgba(19, 20, 28, 0.94);
+  --ui-bg-hud-glass: rgba(16, 18, 26, 0.95);
+  --ui-bg-hud-glass-hover: rgba(24, 27, 38, 0.98);
+  --ui-bg-obsidian: #11131b;
+  --ui-blur-hud: none;
+  --ui-rim-glass: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  [data-ui-glass] {
+    --ui-bg-pod: rgba(19, 20, 28, 0.96);
+    --ui-bg-hud-glass: rgba(16, 18, 26, 0.96);
+    --ui-bg-hud-glass-hover: rgba(24, 27, 38, 0.98);
+    --ui-bg-obsidian: #11131b;
+    --ui-blur-hud: none;
+    --ui-blur-overlay: none;
+    --ui-rim-glass: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 }

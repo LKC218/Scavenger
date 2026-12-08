@@ -398,7 +398,7 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
     # 1. 验证 SCAV-21：/settings 五态诊断与 6 项冻结手柄偏好持久化
     page.goto(f"{base_url}/settings", wait_until="domcontentloaded", timeout=30000)
     page.wait_for_function("window.__SCV_APP__?.ready === true && window.__SCV_APP__.getView() === '/settings'", timeout=15000)
-    page.locator("#settings-gamepad-pod").scroll_into_view_if_needed()
+    page.locator('#set-cat-nav button[data-cat="gamepad"]').click()
     page.wait_for_timeout(120)
 
     # 状态 1: none
@@ -426,6 +426,7 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
     page.locator('#set-input-prompt-select .ui-select-option[data-val="ps5"]').click()
     page.locator("#set-ps-swap-toggle").click()
     page.locator("#set-ds-gyro-toggle").click()
+    page.locator("#set-exp-fold summary").click()
     page.locator("#set-ds-speaker-toggle").click()
     page.evaluate(
         """() => {

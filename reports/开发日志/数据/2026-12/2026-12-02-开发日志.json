@@ -1,0 +1,278 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-03 11:55:00 +0800",
+  "headline": "凌晨把万人尸潮硬碰撞与超压掀飞收口，并清掉五单积压验收；白天重做实战顶栏与部署界面，入夜连推发牌桌炉石动效、立体视差弹坑与主菜单沉浸式三线并进。",
+  "kpis": {
+    "goals_achieved": 5,
+    "goals_total": 8,
+    "pending_actions": 3,
+    "repo_files": 40,
+    "git_dirty": 99
+  },
+  "goals": [
+    {
+      "id": "goal-scav62-64-horde-collision-blast",
+      "title": "万人尸潮硬碰撞、超压掀飞与血液氧化重构结单（SCAV-62~64）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "三单 04:26 结单 · 血液重构 12:49",
+      "summary": "凌晨完成 0.86m 个体硬碰撞、跨格漏检等 5 处审计修复与四区超压掀飞，随后把地表血液改为高并发氧化风干并适配 9km 多战区。",
+      "highlights": [
+        "0.86m 硬碰撞 + 2m 不可压密度场，5 处审计缺陷全修",
+        "超压白环、1 DC 掀飞翻滚尸骸与血雾喷泉落地",
+        "血液高并发氧化风干，重做 9km 多战区血海"
+      ],
+      "metrics": [
+        { "label": "20k 流场解算 P95", "before": "-", "after": "10.76ms" },
+        { "label": "1,500 聚集重叠率", "before": "-", "after": "<1%" },
+        { "label": "15k 尸海实测帧率", "before": "-", "after": "144 FPS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "e8050bb7", "start": "00:01", "end": "12:49", "label": "硬碰撞/掀飞/血液重构" }
+      ],
+      "files": [
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "src/程序化地图/尸群/攻防与尸体结算.mjs",
+        "src/程序化地图/尸群/尸群分级渲染.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/程序化地图/尸群/地表血海画布.mjs",
+        "src/程序化丧尸/丧尸风格化材质.mjs",
+        "src/程序化地图/实时实况镜头.mjs"
+      ],
+      "verification": "SCAV-63 流场 34/34 + 1500 聚集压测、SCAV-64 流场 39/39/攻防 29/29、15k 实机 144FPS；工程师 01:22 与 04:26 实机验收，SCAV-62 父单收口。"
+    },
+    {
+      "id": "goal-qa-backlog-clear",
+      "title": "待测积压人机验收清零（SCAV-14 / 15 / 42 / 47 / 50）",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "五单 00:46 前结清",
+      "summary": "凌晨连续点验迷雾卡顿、后台全精度升级、9km 尸群实验室路由与万人尸海四组，连同 SCAV-47 父单一并收清。",
+      "highlights": [
+        "SCAV-14/15：50 车 1.8ms/139FPS、LongTask 0ms",
+        "SCAV-42：/horde-lab 路由与主页入口 81/81 单测",
+        "SCAV-50：20,000 极限尸海 144FPS、0 迷雾泄露"
+      ],
+      "metrics": [
+        { "label": "迷雾主线程单帧", "before": "-", "after": "1.8ms / 139FPS" },
+        { "label": "后台升级 LongTask", "before": "-", "after": "0.0ms" },
+        { "label": "20,000 极限尸海", "before": "-", "after": "144 FPS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c8c7b8a6", "start": "00:01", "end": "00:46", "label": "积压分组人机验收" }
+      ],
+      "files": [
+        "scripts/程序化地图/验证尸群攻防规则.mjs",
+        "scripts/程序化地图/验证实战HUD.py",
+        "src/程序化地图/尸群/尸群分级渲染.mjs"
+      ],
+      "verification": "AI 先行跑 81/81 规则单测与硬件探针，工程师 00:29 与 00:46 实机点验通过，SCAV-14/15/42/47/50 全部结单。"
+    },
+    {
+      "id": "goal-hud-topbar-eye-fps",
+      "title": "实战顶栏方案A三岛、卡片眼睛定位与高亮 FPS 胶囊（SCAV-65 / 66）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "两单 19:23 验收 · 三向同源",
+      "summary": "先把底部卡片单击改为纯选中并加眼睛定位，再把 /play 顶栏重构成战术三岛、FPS 监控升为三档发光胶囊，均同步 /ui-spec 与规范。",
+      "highlights": [
+        "卡片单击零位移 0.0m，眼睛按钮支持同型轮巡",
+        "顶栏 34px 净空零碰撞，1600/1280 双视口",
+        "FPS 胶囊翡翠/琥珀/警戒红三档，修复窄屏误隐藏"
+      ],
+      "metrics": [
+        { "label": "卡片单击镜头位移", "before": "锁镜", "after": "0.0m" },
+        { "label": "界面规范校验", "before": "-", "after": "Chrome 14/14" },
+        { "label": "Playwright 实机", "before": "-", "after": "7/7 · 9/9" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c8c7b8a6", "start": "02:51", "end": "03:01", "label": "卡片眼睛定位" },
+        { "tool": "Antigravity", "id": "c38ed2c3", "start": "09:39", "end": "19:23", "label": "顶栏三岛与FPS胶囊" }
+      ],
+      "files": [
+        "src/界面规范/图标与标绘.mjs",
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/规范页.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "结构门禁 1320 文件/3524 链接、验证界面规范 14/14、Playwright 7/7 与 /play 9/9 全绿；工程师 03:01 与 19:23 实机验收。"
+    },
+    {
+      "id": "goal-scav67-deploy-b",
+      "title": "战区部署界面重构为方案B横向肖像兵牌（SCAV-67）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "11:11 提测 · 次日 00:28 验收（归 12-03）",
+      "summary": "把增援部署托盘改成横向肖像兵牌、分瓣战术伞与军工暗金滑条，完成核心源↔/ui-spec 8.7↔规范三向同步。",
+      "highlights": [
+        "横向增援托盘 + 分瓣空投伞 3/4 肖像兵牌",
+        "5px 军工暗金滑条与平滑高度伸缩",
+        "核心源、/ui-spec 8.7、规范与门禁四向同步"
+      ],
+      "metrics": [
+        { "label": "/play 真机断言", "before": "-", "after": "9/9" },
+        { "label": "结构门禁", "before": "-", "after": "1310 文件" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c8c7b8a6", "start": "10:55", "end": "11:11", "label": "方案B部署界面" }
+      ],
+      "files": [
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "结构门禁 1310 文件、Chrome /ui-spec 14/14、/play 9/9 通过；11:11 提测，工程师于 12-03 00:28 验收（跨零点归次日）。"
+    },
+    {
+      "id": "goal-scav68-deal-table",
+      "title": "发牌桌模式、炉石厚重动效与 3D 线框幽灵落点（SCAV-68）",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "v46 23:36 验收 · 五轮迭代",
+      "summary": "从方案B发牌桌出发，连做炉石厚重拖拽、180° 金属卡背入场、右侧速览侧栏 FLIP 与快捷删除，形成整条部署交互闭环。",
+      "highlights": [
+        "双向 3D 弹簧拖拽 + 分瓣空投伞 + 猩红收牌幕",
+        "180° 三楔盾卡背对角波浪入场，纯 GPU 合成",
+        "速览舱 FLIP 让位仅 1 次 Layout，59 卡零重排"
+      ],
+      "metrics": [
+        { "label": "129 卡整表重建", "before": "每次", "after": "0 次" },
+        { "label": "速览让位重排", "before": "逐帧", "after": "1 次 Layout" },
+        { "label": "超宽屏发牌桌", "before": "半截裁切", "after": "3 整行" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "74980c12", "start": "12:22", "end": "23:36", "label": "发牌桌五轮迭代与验收" }
+      ],
+      "files": [
+        "src/界面规范/交互控件.mjs",
+        "src/界面规范/组件.css",
+        "src/界面规范/index.html",
+        "src/界面规范/规范页.mjs",
+        "docs/全局UI-UX规范.md",
+        "docs/发牌桌动效性能优化与落点修复-实施计划.md"
+      ],
+      "verification": "结构门禁 1313→1325 文件、/ui-spec V003 14/14、/play Playwright 多视口 7/7~9/9 零报错；工程师 23:36 验收 v46 结单。"
+    },
+    {
+      "id": "goal-scav69-crater",
+      "title": "立体视差爆炸弹坑与三型武器重构（SCAV-69）",
+      "category": "材质与表现",
+      "status": "waiting_accept",
+      "status_label": "23:58 V2.1 提测 · 待实机验收",
+      "summary": "先出离线 WebGL 对比预览定版，再落地 256³ 图集、2m 高程贴合、自适应 POM 与 1.5s 软淘汰，彻底替换旧刚性平面弹坑。",
+      "highlights": [
+        "256×256×6 三型武器图集，零额外采样",
+        "2m 高程贴合 + 自适应 POM，200 坑软淘汰",
+        "L2 哑光焦灰破沥青板，消除蓝白反光"
+      ],
+      "metrics": [
+        { "label": "弹坑纹理图集", "before": "1×1 平面", "after": "256²×6 / 1.5MiB" },
+        { "label": "主公路帧率", "before": "-", "after": "113 FPS" },
+        { "label": "写实爆炸自测", "before": "-", "after": "20/20" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "d8ba3165", "start": "14:04", "end": "23:58", "label": "弹坑预览定版与V2.1实装" }
+      ],
+      "files": [
+        "src/程序化地图/立体弹坑系统.mjs",
+        "src/程序化地图/写实爆炸特效.mjs",
+        "src/调试面板/分页/立体弹坑验收页.mjs",
+        "docs/技术资料库/Shader与特效/SHD-006-四层复合微缩沙盘立体弹坑与自适应POM.md",
+        "docs/技术资料库/Shader与特效/SHD-003-写实爆炸V3体积云与软粒子基线.md"
+      ],
+      "verification": "验证写实爆炸特效 20/20、验证面板规则 4/4、结构门禁 1325 文件与 200 坑极限压测通过；V2.1 已提测，仍待工程师实机验收。"
+    },
+    {
+      "id": "goal-scav70-menu",
+      "title": "主菜单与暂停菜单重构为方案1左侧指挥刃（SCAV-70）",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "23:49 提测 · 次日 00:28 验收（归 12-03）",
+      "summary": "主菜单大厅与 /play 暂停菜单统一为左侧指挥刃沉浸态，并重拍空军基地机库封面，双画幅主角零遮挡。",
+      "highlights": [
+        "主菜单与暂停菜单统一左侧指挥刃沉浸布局",
+        "LIFO ESC 退栈、键帽 19px 零折行、双端零溢出",
+        "重拍 2240×1260 机库封面，16:9/21:9 全中央"
+      ],
+      "metrics": [
+        { "label": "Playwright 端到端", "before": "-", "after": "15/15" },
+        { "label": "结构门禁", "before": "-", "after": "1325 文件" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "c58374bb", "start": "23:10", "end": "23:58", "label": "主菜单/暂停菜单方案1" }
+      ],
+      "files": [
+        "src/主入口/主入口.mjs",
+        "src/主入口/主入口.css",
+        "src/主入口/index.html",
+        "src/主入口/战区实景底图.jpg",
+        "docs/全局UI-UX规范.md"
+      ],
+      "verification": "结构门禁 1325 文件、/ui-spec 14/14、Playwright 15/15 零报错；23:49 提测，工程师于 12-03 00:28 验收（跨零点归次日）。"
+    },
+    {
+      "id": "goal-eng-hygiene",
+      "title": "工程基建：深度瘦身、看板折叠与规范台清理",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "三项收口 · 全绿",
+      "summary": "顺手完成深度瘦身专项、工作项看板同父项列内折叠与 UI 规范台瘦身清理，压低仓库与看板冗余。",
+      "highlights": [
+        "深度瘦身专项 16:22–16:27 收口",
+        "看板列内同父项折叠，减少重复卡片",
+        "UI 规范台瘦身清理，移除过期实验分页"
+      ],
+      "metrics": [
+        { "label": "看板同父项呈现", "before": "重复铺开", "after": "列内折叠" }
+      ],
+      "sessions": [],
+      "files": [
+        "src/工作项看板/应用.mjs",
+        "src/工作项看板/样式.css"
+      ],
+      "verification": "结构门禁通过，看板折叠与规范台清理功能自测正常，无遗留实验分页。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav69-verify",
+      "type": "accept",
+      "title": "实机验收立体视差弹坑 V2.1（SCAV-69）",
+      "detail": "在 /play 跑道、草地与沥青交界处分别投弹，核对深碗/发丝裂纹/30mm 崩口、2m 高程贴合与 1.5s 软淘汰无闪没，再开 F8 立体弹坑页看遥测。",
+      "ref": "http://127.0.0.1:8800/play?dev=1"
+    },
+    {
+      "id": "act-commit-split-1202",
+      "type": "decision",
+      "title": "工作区 99 项未提交改动的提交拆分",
+      "detail": "12-02 仍无 Git 提交，丧尸碰撞/血液、部署与发牌桌、弹坑、主菜单等全部堆在工作区，建议按主题拆分提交并先确认归属。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走一遍键标、焦点导航、扳机与陀螺仪，再点验实战专属 HUD。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 218,
+    "active_count": 135,
+    "waiting_acceptance": [
+      { "asset": "model:BA_ZOM_Runner1", "version": "V001-r03", "task": "断箭丧尸双模型提取-V001-01a1aa48" },
+      { "asset": "model:BA_ZOM_Walker1", "version": "V001-r03", "task": "断箭丧尸双模型提取-V001-01a1aa48" },
+      { "asset": "model:ba-runner-lod2", "version": "V001-GPU96-r03", "task": "原作群尸交付与验收-V001-01a1aa48" },
+      { "asset": "model:ba-walker-lod2", "version": "V001-GPU96-r03", "task": "原作群尸交付与验收-V001-01a1aa48" },
+      { "asset": "model:horde-simulation-share", "version": "V1.0", "task": "丧尸群体正式版发布V1.0-01a1a529" },
+      { "asset": "prototype:scavenger-defense", "version": "V003", "task": "原型旧版退役方案-V003-01a1aa5e" },
+      { "asset": "scene:broken-arrow-zombie-15-blender", "version": "V001-r02", "task": "断箭原作丧尸Blender场景-V001-01a2023f" }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 99
+  }
+}

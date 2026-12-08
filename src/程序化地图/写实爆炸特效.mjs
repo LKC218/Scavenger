@@ -14,6 +14,9 @@
  *      受光梯度、池 4 FBM 撕裂焦坑定向翻土与初期余烬热点，以及 `spawnDamageSmokePuff` 坠毁残骸长时斜风黑烟柱与底层跳跃明火。
  */
 
+import { StereoCraterSystem } from './立体弹坑系统.mjs?v=v50-nan-guard';
+import { safeTerrainHeightAt } from './高度支撑.mjs';
+
 const MAX_ORDNANCE = 256;
 const MAX_BLAST_SHELLS = 320;
 const MAX_SMOKE_CHUNKS = 1536;
@@ -24,12 +27,17 @@ const MAX_RIBBONS = 64;
 const RIBBON_SEGMENTS = 64;
 const MAX_CONE_FX = 384;
 const MAX_FLARES = 64;
-const MAX_BLOOD_SPAWNS_PER_FRAME = 12;
-const MAX_BLOOD_SPAWNS_MID = 6;
-const MAX_ACTIVE_BLOOD_CHUNKS = 96;
-const BLOOD_DEDUP_SLOTS = 16;
-const BLOOD_DEDUP_RADIUS_SQ = 2.5 * 2.5;
-const BLOOD_DEDUP_WINDOW_SEC = 0.08;
+const MAX_BLOOD_SPAWNS_PER_FRAME = 48;
+const MAX_BLOOD_SPAWNS_MID = 22;
+const MAX_ACTIVE_BLOOD_CHUNKS = 224;
+const MAX_GORE_STREAKS = 768;
+const MAX_SETTLED_GORE = 2048;
+const SETTLED_GORE_TTL_SEC = 22.0;
+const MAX_LAUNCHED_BODIES = 256;
+const MAX_LAUNCHED_INSTANCES = MAX_LAUNCHED_BODIES * 2; // 本体 + 贴地高度软投影，严格 1 DrawCall
+const BLOOD_DEDUP_SLOTS = 24;
+const BLOOD_DEDUP_RADIUS_SQ = 0.95 * 0.95;
+const BLOOD_DEDUP_WINDOW_SEC = 0.04;
 const VALID_TRACER_MODES = new Set(['red', 'green', 'mixed', 'none', 'auto']);
 
 const EMPTY_BLOOD_OPTS = Object.freeze({});
@@ -225,13 +233,25 @@ function createFallbackVolumeTextures(THREE) {
 }
 
 export class RealisticVfxEngine {
-  constructor({ THREE, scene, terrainSupport = null, linearOutput = true, atlasBaseUrl = '/public/assets/vfx-explosion' }) {
+  constructor({
+    THREE,
+    scene,
+    terrainSupport = null,
+    physicsEngine = null,
+    packedHeightRef = null,
+    mapBounds = null,
+    linearOutput = true,
+    atlasBaseUrl = '/public/assets/vfx-explosion',
+  }) {
     if (!THREE || !scene) {
       throw new Error('RealisticVfxEngine 需要传入 { THREE, scene }');
     }
     this.THREE = THREE;
     this.scene = scene;
     this.terrainSupport = terrainSupport;
+    this.physicsEngine = physicsEngine;
+    this._packedHeightRef = packedHeightRef;
+    this._mapBounds = mapBounds;
     this.linearOutput = Boolean(linearOutput);
     this.atlasBaseUrl = String(atlasBaseUrl || '/public/assets/vfx-explosion').replace(/\/+$/, '');
     this.vfxVersion = '3.0';
@@ -244,6 +264,7 @@ export class RealisticVfxEngine {
     // 预分配复用临时对象（热路径零运行期 GC）
     this._mat4 = new THREE.Matrix4();
     this._quat = new THREE.Quaternion();
+    this._euler = new THREE.Euler();
     this._tmpQuat = new THREE.Quaternion();
     this._pos = new THREE.Vector3();
     this._scale = new THREE.Vector3();
@@ -278,6 +299,7 @@ export class RealisticVfxEngine {
     this._loadedHeatThickTex = null;
     this.atlasLoadedCount = 0;
     this.atlasReady = false;
+    this._smokeAtlasListeners = new Set();
     this.hasSceneDepth = false;
 
     this.spanMeters = 260;
@@ -298,8 +320,59 @@ export class RealisticVfxEngine {
     this.apiImpactCount = 0;
     this.sparkStreakEmittedCount = 0;
     this.bloodBurstEmittedCount = 0;
+    this.goreStreaksEmittedCount = 0;
+    this.settledGoreCount = 0;
+    this.launchedBodiesEmittedCount = 0;
+    this.bloodFountainsEmittedCount = 0;
     this._activeBloodChunkCount = 0;
+    this._activeGoreStreakCount = 0;
+    this._activeLaunchedBodyCount = 0;
     this._bloodFrameSpawned = 0;
+    this._onGoreImpact = null;
+    this._onBodyGroundImpact = null;
+    this._launchedBodyCursor = 0;
+    this._launchedBodies = Array.from({ length: MAX_LAUNCHED_BODIES }, () => ({
+      active: false,
+      delay: 0,
+      x: 0, y: 0, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      rx: 0, ry: 0, rz: 0,
+      avx: 0, avy: 0, avz: 0,
+      age: 0, life: 2.2,
+      scale: 1.0,
+      variant: 0, // 0=完整掀飞人形, 1=炸断半截残躯, 2=飞散断肢碎肉
+      seed: 0,
+      bounced: false,
+      landed: false,
+      slideAge: 0,
+      dripTimer: 0,
+      groundY: 0,
+    }));
+    this._launchedBodyUniforms = null;
+    this._launchedBodyAttrMeta = null;
+    this.launchedBodyPool = null;
+    this._goreCursor = 0;
+    this._goreSlots = Array.from({ length: MAX_GORE_STREAKS }, () => ({
+      active: false,
+      delay: 0,
+      x: 0, y: 0, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      age: 0, life: 0.6,
+      size: 0.16,
+      kind: 0, // 0=高速血丝液滴, 1=立体暗红深褐肉块, 2=弹着泥土混凝土碎渣
+      landed: false,
+      bounced: false,
+      settled: false,
+      restLife: 0,
+    }));
+    this._settledGoreCursor = 0;
+    this._settledGoreUsed = 0;
+    this._settledGoreDirty = false;
+    this._settledGoreFogTex = null;
+    this._settledGoreFogW = 2;
+    this._settledGoreFogH = 2;
+    this._settledGoreFogVer = -1;
+    this._settledGoreUniforms = null;
     this._bloodDedupRing = new Float32Array(BLOOD_DEDUP_SLOTS * 2);
     this._bloodDedupTimes = new Float64Array(BLOOD_DEDUP_SLOTS);
     this._bloodDedupTimes.fill(-Infinity);
@@ -364,18 +437,6 @@ export class RealisticVfxEngine {
     }));
     this._smokeCursor = 0;
 
-    this._craterSlots = Array.from({ length: MAX_CRATERS }, () => ({
-      active: false,
-      x: 0, y: 0, z: 0,
-      radius: 4,
-      rotY: 0,
-      seed: 0,
-      ageSec: 0,
-      intensity: 1,
-    }));
-    this._majorCraterCursor = 0;
-    this._lightCraterCursor = 0;
-    this._craterDirty = false;
     this._activeCraterCount = 0;
     this._activeMajorCraterCount = 0;
     this._activeLightCraterCount = 0;
@@ -467,6 +528,9 @@ export class RealisticVfxEngine {
     this._initPool5SharedRibbon();
     this._initPool6ConeFx();
     this._initPool7HeatShimmer();
+    this._initGoreStreakPool();
+    this._initSettledGorePool();
+    this._initLaunchedBodyPool();
 
     this._loadVolumeAtlasesAsync();
   }
@@ -478,6 +542,49 @@ export class RealisticVfxEngine {
     uniforms.uCamNear = { value: 0.1 };
     uniforms.uCamFar = { value: 30000.0 };
     this._depthUniformTargets.push(uniforms);
+  }
+
+  /**
+   * 获取当前 8×8 体积云双图集共享句柄（供空投信标等子系统复用同一对 GPU 纹理，避免重复驻留显存）。
+   */
+  getVolumetricSmokeAtlases() {
+    return {
+      normalAlphaTex: this._loadedNormalAlphaTex || null,
+      heatThickTex: this._loadedHeatThickTex || null,
+      ready: Boolean(this.atlasReady),
+    };
+  }
+
+  /**
+   * 订阅 8×8 体积云图集就绪与销毁通知；返回取消订阅函数。
+   */
+  subscribeVolumetricSmokeAtlases(listener) {
+    if (typeof listener !== 'function') return () => {};
+    if (this._disposed) {
+      try {
+        listener({ normalAlphaTex: null, heatThickTex: null, ready: false });
+      } catch {}
+      return () => {};
+    }
+    this._smokeAtlasListeners.add(listener);
+    if (this._loadedNormalAlphaTex || this._loadedHeatThickTex || this.atlasReady) {
+      try {
+        listener(this.getVolumetricSmokeAtlases());
+      } catch {}
+    }
+    return () => {
+      this._smokeAtlasListeners.delete(listener);
+    };
+  }
+
+  _notifyVolumetricSmokeAtlasListeners(payload = null) {
+    if (!this._smokeAtlasListeners || this._smokeAtlasListeners.size === 0) return;
+    const snap = payload || this.getVolumetricSmokeAtlases();
+    for (const cb of [...this._smokeAtlasListeners]) {
+      try {
+        cb(snap);
+      } catch {}
+    }
   }
 
   /**
@@ -518,6 +625,7 @@ export class RealisticVfxEngine {
         }
         this.atlasLoadedCount += 1;
         this.atlasReady = Boolean(this._loadedNormalAlphaTex && this._loadedHeatThickTex);
+        this._notifyVolumetricSmokeAtlasListeners();
       },
       undefined,
       () => { /* 加载失败静默保持同步 DataTexture 兜底 */ },
@@ -537,6 +645,7 @@ export class RealisticVfxEngine {
         }
         this.atlasLoadedCount += 1;
         this.atlasReady = Boolean(this._loadedNormalAlphaTex && this._loadedHeatThickTex);
+        this._notifyVolumetricSmokeAtlasListeners();
       },
       undefined,
       () => { /* 加载失败静默保持同步 DataTexture 兜底 */ },
@@ -558,6 +667,24 @@ export class RealisticVfxEngine {
     for (let i = 0; i < this._sunDirUniforms.length; i += 1) {
       this._sunDirUniforms[i].value.copy(this._sunDir);
     }
+    this.craterSystem?.setSunDirection?.(this._sunDir);
+  }
+
+  /**
+   * 同步 2m 打包高度+角色纹理至立体弹坑系统（支持 Phase 2 全精度就绪后无缝切换）。
+   */
+  setPackedHeightTexture(packedHeightRef, mapBounds = null) {
+    this._packedHeightRef = packedHeightRef || null;
+    if (mapBounds) this._mapBounds = mapBounds;
+    this.craterSystem?.setPackedHeightTexture?.(packedHeightRef, mapBounds);
+  }
+
+  /**
+   * 同步物理引擎句柄（供立体弹坑执行建筑 OBB 8 向边界收缩与碎块剔除）。
+   */
+  setPhysicsEngine(physicsEngine) {
+    this.physicsEngine = physicsEngine || null;
+    this.craterSystem?.setPhysicsEngine?.(this.physicsEngine);
   }
 
   /**
@@ -586,13 +713,16 @@ export class RealisticVfxEngine {
    * 零分配热路径判断：是否存在任意活跃 VFX 池需要叠加渲染（替代渲染循环高频调用 getStats()）。
    */
   hasActiveVfx() {
+    // 注：池 4 立体弹坑已移入主场景 Pass 1（ScavengerGroundCraterRoot），静态弹坑不再触发 Pass 2 深度拷贝
     return (
       (this.ordnancePool.visible && this.ordnancePool.count > 0)
       || (this.blastShellPool.visible && this.blastShellPool.count > 0)
       || (this.smokeChunkPool.visible && this.smokeChunkPool.count > 0)
-      || (this.craterPool.visible && this.craterPool.count > 0)
       || Boolean(this.sharedRibbonMesh.visible)
       || (this.coneFxPool.visible && this.coneFxPool.count > 0)
+      || Boolean(this.goreStreakPool?.visible && this.goreStreakPool.count > 0)
+      || Boolean(this.settledGorePool?.visible && this.settledGorePool.count > 0)
+      || Boolean(this.launchedBodyPool?.visible && this.launchedBodyPool.count > 0)
     );
   }
 
@@ -769,6 +899,820 @@ export class RealisticVfxEngine {
   }
 
   /**
+   * 独立 1 DC 抛物线血丝、暗褐碎块与弹着泥屑池（SCAV-60 · 512 槽零 GC）：
+   * - 飞行期沿速度矢量拉长呈 540p 高辨识度 1~3px 飙血丝线，受重力抛物砸地微弹后短暂停留消失；
+   * - 仅在有活跃粒子时 visible=true（和平帧 0 DC），独立于 6 组爆炸主池统计 `poolDrawCalls <= 6`。
+   */
+  _initGoreStreakPool() {
+    const { THREE } = this;
+    // 沿 +Z 对齐的 8 三角面菱形/水滴体（单位包围 [-0.5, 0.5]），任意俯视角立体无纸片感
+    const pos = new Float32Array([
+      0, 0, 0.55,   0.5, 0, 0.05,   0, 0.5, 0.05,
+      0, 0, 0.55,   0, 0.5, 0.05,  -0.5, 0, 0.05,
+      0, 0, 0.55,  -0.5, 0, 0.05,   0, -0.5, 0.05,
+      0, 0, 0.55,   0, -0.5, 0.05,  0.5, 0, 0.05,
+      0, 0, -0.55,  0, 0.5, 0.05,   0.5, 0, 0.05,
+      0, 0, -0.55, -0.5, 0, 0.05,   0, 0.5, 0.05,
+      0, 0, -0.55,  0, -0.5, 0.05, -0.5, 0, 0.05,
+      0, 0, -0.55,  0.5, 0, 0.05,   0, -0.5, 0.05,
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+
+    const kindArr = new Float32Array(MAX_GORE_STREAKS);
+    const alphaArr = new Float32Array(MAX_GORE_STREAKS);
+    const kindAttr = new THREE.InstancedBufferAttribute(kindArr, 1).setUsage(THREE.DynamicDrawUsage);
+    const alphaAttr = new THREE.InstancedBufferAttribute(alphaArr, 1).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aGoreKind', kindAttr);
+    geo.setAttribute('aGoreAlpha', alphaAttr);
+
+    const uLinearOutput = { value: this.linearOutput ? 1.0 : 0.0 };
+    const uSunDir = { value: this._sunDir.clone() };
+    this._linearUniforms.push(uLinearOutput);
+    this._sunDirUniforms.push(uSunDir);
+
+    const mat = new THREE.ShaderMaterial({
+      name: 'ScavengerGoreStreakShader',
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      uniforms: { uLinearOutput, uSunDir },
+      vertexShader: /* glsl */`
+        attribute float aGoreKind;
+        attribute float aGoreAlpha;
+        varying float vKind;
+        varying float vAlpha;
+        varying vec3 vWNormal;
+        void main() {
+          vKind = aGoreKind;
+          vAlpha = aGoreAlpha;
+          mat3 instMat = mat3(instanceMatrix);
+          vWNormal = normalize(instMat * normal);
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uLinearOutput;
+        uniform vec3 uSunDir;
+        varying float vKind;
+        varying float vAlpha;
+        varying vec3 vWNormal;
+        ${GLSL_TONEMAP_HELPER}
+        void main() {
+          if (vAlpha < 0.02) discard;
+          float ndl = clamp(dot(normalize(vWNormal), normalize(uSunDir)) * 0.5 + 0.5, 0.25, 1.0);
+          vec3 col;
+          if (vKind < 0.5) {
+            // kind 0: 高对比猩红飙血丝线/液滴（非发光，540p 下清晰锐利）
+            col = mix(vec3(0.16, 0.014, 0.012), vec3(0.44, 0.028, 0.020), ndl);
+          } else if (vKind < 1.5) {
+            // kind 1: 暗红深褐粘稠碎块
+            col = mix(vec3(0.065, 0.010, 0.009), vec3(0.22, 0.024, 0.018), ndl);
+          } else {
+            // kind 2: 弹着灰褐泥土/混凝土碎屑
+            col = mix(vec3(0.08, 0.074, 0.065), vec3(0.24, 0.22, 0.19), ndl);
+          }
+          gl_FragColor = finalizeVfxColor(col, clamp(vAlpha, 0.0, 0.94), uLinearOutput);
+        }
+      `,
+    });
+
+    const mesh = new THREE.InstancedMesh(geo, mat, MAX_GORE_STREAKS);
+    mesh.name = 'vfx_pool_gore_streaks';
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 13;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.goreStreakPool = mesh;
+    this._goreAttrKind = kindAttr;
+    this._goreAttrAlpha = alphaAttr;
+    this.vfxRoot.add(mesh);
+  }
+
+  /**
+   * 独立 1 DC 落场持久血块与爆炸碎渣池（V2 · 1536 槽零每帧物理开销 + 权威迷雾裁剪）：
+   * - 承接动态血块砸地停稳后的散落暗红/紫褐肉块，以及爆炸落点放射铺开的混凝土/焦土碎渣；
+   * - 留存 ~20s 后于片元着色器自动氧化压暗缩扁淡出，彻底消除“丧尸爆开或炸弹落地后出现空白水泥圈”。
+   */
+  _initSettledGorePool() {
+    const { THREE } = this;
+    // 压扁不规则 6 三角面立体肉块/碎石几何体（逆时针 CCW 绕序，法线严格朝 +Y 上方避免背面剔除）
+    const pos = new Float32Array([
+      0.04, 0.46, 0.02,   0.12, 0.02, 0.50,   0.52, 0.02, 0.14,
+      0.04, 0.46, 0.02,  -0.46, 0.02, 0.24,   0.12, 0.02, 0.50,
+      0.04, 0.46, 0.02,  -0.48, 0.02, -0.28, -0.46, 0.02, 0.24,
+      0.04, 0.46, 0.02,  -0.05, 0.02, -0.52, -0.48, 0.02, -0.28,
+      0.04, 0.46, 0.02,   0.46, 0.02, -0.26, -0.05, 0.02, -0.52,
+      0.04, 0.46, 0.02,   0.52, 0.02, 0.14,   0.46, 0.02, -0.26,
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+
+    const metaArr = new Float32Array(MAX_SETTLED_GORE * 4); // x=kind(0=大血块,1=暗褐碎块,2=焦土碎石), y=spawnTime, z=ttl, w=seed
+    const metaAttr = new THREE.InstancedBufferAttribute(metaArr, 4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aSettledMeta', metaAttr);
+
+    const initFog = new Uint8Array([255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0]);
+    const fogTex = new THREE.DataTexture(initFog, 2, 2, THREE.RGBAFormat, THREE.UnsignedByteType);
+    fogTex.minFilter = THREE.LinearFilter;
+    fogTex.magFilter = THREE.LinearFilter;
+    fogTex.wrapS = THREE.ClampToEdgeWrapping;
+    fogTex.wrapT = THREE.ClampToEdgeWrapping;
+    fogTex.generateMipmaps = false;
+    fogTex.flipY = false;
+    fogTex.needsUpdate = true;
+    this._settledGoreFogTex = fogTex;
+
+    const uLinearOutput = { value: this.linearOutput ? 1.0 : 0.0 };
+    const uSunDir = { value: this._sunDir.clone() };
+    this._linearUniforms.push(uLinearOutput);
+    this._sunDirUniforms.push(uSunDir);
+
+    const uniforms = {
+      uLinearOutput,
+      uSunDir,
+      uTime: { value: 0.0 },
+      uFogTex: { value: fogTex },
+      uFogEnabled: { value: 0.0 },
+      uFogBounds: { value: new THREE.Vector4(-4425, -4150, 9000, 9000) },
+      uFogGridSize: { value: new THREE.Vector2(2, 2) },
+    };
+    this._settledGoreUniforms = uniforms;
+
+    const mat = new THREE.ShaderMaterial({
+      name: 'ScavengerSettledGorePoolShader',
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      uniforms,
+      vertexShader: /* glsl */`
+        uniform float uTime;
+        attribute vec4 aSettledMeta;
+        varying float vKind;
+        varying float vAgeNorm;
+        varying float vSeed;
+        varying vec3 vWNormal;
+        varying vec2 vWorldXZ;
+        void main() {
+          vKind = aSettledMeta.x;
+          float age = max(0.0, uTime - aSettledMeta.y);
+          float ttl = max(1.0, aSettledMeta.z);
+          vAgeNorm = age / ttl;
+          vSeed = aSettledMeta.w;
+          float fadeScale = 1.0 - smoothstep(0.76, 1.0, vAgeNorm);
+          vec3 scaledPos = position * fadeScale;
+          mat3 instMat = mat3(instanceMatrix);
+          vWNormal = normalize(instMat * normal);
+          vec4 wp = modelMatrix * instanceMatrix * vec4(scaledPos, 1.0);
+          vWorldXZ = wp.xz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uLinearOutput;
+        uniform vec3 uSunDir;
+        uniform sampler2D uFogTex;
+        uniform float uFogEnabled;
+        uniform vec4 uFogBounds;
+        uniform vec2 uFogGridSize;
+        varying float vKind;
+        varying float vAgeNorm;
+        varying float vSeed;
+        varying vec3 vWNormal;
+        varying vec2 vWorldXZ;
+        ${GLSL_TONEMAP_HELPER}
+        void main() {
+          if (vAgeNorm >= 1.0) discard;
+          if (uFogEnabled > 0.5) {
+            vec2 uvFog = clamp((vWorldXZ - uFogBounds.xy) / uFogBounds.zw, 0.0, 1.0);
+            vec2 texUv = (uvFog * (uFogGridSize - 1.0) + 0.5) / uFogGridSize;
+            float liveAlpha = texture2D(uFogTex, texUv).r;
+            if (liveAlpha < 0.22) discard;
+          }
+          float ndl = clamp(dot(normalize(vWNormal), normalize(uSunDir)) * 0.55 + 0.45, 0.24, 1.0);
+          float oxidize = smoothstep(0.15, 0.85, vAgeNorm);
+          vec3 col;
+          if (vKind < 0.5) {
+            // kind 0（方案 A）: 深猪肝红/紫褐凝血块（线性色阶克制，杜绝亮红纸屑感，随时间自然氧化压暗）
+            vec3 freshMeat = mix(vec3(0.055, 0.0045, 0.0045), vec3(0.135, 0.0095, 0.0085), vSeed);
+            vec3 dryClot = vec3(0.028, 0.0065, 0.0060);
+            col = mix(freshMeat, dryClot, oxidize * 0.62) * ndl;
+          } else if (vKind < 1.5) {
+            // kind 1（方案 A）: 暗褐黑紫细碎肉块（锚定在血泊核心内）
+            vec3 darkFlesh = mix(vec3(0.026, 0.0038, 0.0038), vec3(0.072, 0.0070, 0.0065), vSeed);
+            col = darkFlesh * mix(1.0, 0.62, oxidize) * ndl;
+          } else {
+            // kind 2: 爆炸焦黑/灰褐混凝土碎石与焦土块
+            vec3 charRock = mix(vec3(0.034, 0.032, 0.029), vec3(0.135, 0.126, 0.114), vSeed);
+            col = charRock * ndl;
+          }
+          float alpha = (1.0 - smoothstep(0.78, 1.0, vAgeNorm)) * (vKind > 1.5 ? 0.88 : 0.92);
+          if (alpha < 0.03) discard;
+          gl_FragColor = finalizeVfxColor(col, alpha, uLinearOutput);
+        }
+      `,
+    });
+
+    const mesh = new THREE.InstancedMesh(geo, mat, MAX_SETTLED_GORE);
+    mesh.name = 'vfx_pool_settled_gore';
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 5;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.settledGorePool = mesh;
+    this._settledGoreAttrMeta = metaAttr;
+    this.vfxRoot.add(mesh);
+  }
+
+  /**
+   * SCAV-64 独立 1 DC 掀飞翻滚尸骸与断肢抛射池（512 实例 = 256 实体 + 256 贴地高度投影，和平帧 0 DC，权威迷雾裁剪）：
+   * - 合并单一紧凑 BufferGeometry，通过 aPartGroup 与实例化 aBodyMeta.x 支持 4 态零分支切换：
+   *   0=完整掀飞人形（头+躯干+张开四肢+双腿）、1=炸断半截残躯（腰部暗红断口）、2=飞散残肢碎肉、3=贴地高度软投影；
+   * - 贴地软投影随飞行高度缩放淡化，在 540p 俯视角下清晰传达 6~18m 抛飞立体感。
+   */
+  _initLaunchedBodyPool() {
+    const { THREE } = this;
+    const posList = [];
+    const normList = [];
+    const tintList = [];
+    const partList = [];
+    const localRList = [];
+
+    const pushBox = (cx, cy, cz, sx, sy, sz, rx, ry, rz, tr, tg, tb, partGroup) => {
+      const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+      const e = new THREE.Euler(rx, ry, rz);
+      const q = new THREE.Quaternion().setFromEuler(e);
+      const v = new THREE.Vector3();
+      const n = new THREE.Vector3();
+      const faces = [
+        // +X, -X, +Y, -Y, +Z, -Z（均采用 CCW 外法线绕序）
+        { n: [1, 0, 0], pts: [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]] },
+        { n: [-1, 0, 0], pts: [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]] },
+        { n: [0, 1, 0], pts: [[-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz], [-hx, hy, -hz]] },
+        { n: [0, -1, 0], pts: [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]] },
+        { n: [0, 0, 1], pts: [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]] },
+        { n: [0, 0, -1], pts: [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]] },
+      ];
+      for (let f = 0; f < faces.length; f += 1) {
+        const face = faces[f];
+        n.set(face.n[0], face.n[1], face.n[2]).applyQuaternion(q).normalize();
+        const idxOrder = [0, 1, 2, 0, 2, 3];
+        for (let k = 0; k < 6; k += 1) {
+          const pt = face.pts[idxOrder[k]];
+          v.set(pt[0], pt[1], pt[2]).applyQuaternion(q);
+          posList.push(v.x + cx, v.y + cy, v.z + cz);
+          normList.push(n.x, n.y, n.z);
+          tintList.push(tr, tg, tb);
+          partList.push(partGroup);
+          localRList.push(0);
+        }
+      }
+    };
+
+    // Part 0：上半身（躯干深灰绿脏衣 + 头部暗苍白 + 炸飞张开双臂 + 腰部暗红断口）
+    pushBox(0, 0.24, 0, 0.44, 0.56, 0.24, 0, 0, 0, 0.145, 0.135, 0.118, 0);
+    pushBox(0, 0.66, 0.03, 0.24, 0.26, 0.24, 0.15, 0, 0, 0.23, 0.195, 0.17, 0);
+    pushBox(-0.34, 0.36, 0.06, 0.15, 0.54, 0.15, -0.35, 0, 0.62, 0.13, 0.118, 0.105, 0);
+    pushBox(0.34, 0.34, -0.05, 0.15, 0.54, 0.15, 0.40, 0, -0.58, 0.13, 0.118, 0.105, 0);
+    pushBox(0, -0.04, 0, 0.34, 0.10, 0.20, 0, 0, 0, 0.21, 0.018, 0.016, 0);
+
+    // Part 1：下半身（骨盆 + 甩开双腿深灰黑裤装，variant=0 完整人形时合并显示）
+    pushBox(0, -0.14, 0, 0.38, 0.22, 0.22, 0, 0, 0, 0.088, 0.086, 0.092, 1);
+    pushBox(-0.14, -0.52, 0.08, 0.17, 0.64, 0.17, -0.38, 0, 0.22, 0.078, 0.078, 0.086, 1);
+    pushBox(0.15, -0.50, -0.09, 0.17, 0.64, 0.17, 0.42, 0, -0.25, 0.078, 0.078, 0.086, 1);
+
+    // Part 2：飞散断肢 / 大块暗红血肉（variant=2）
+    pushBox(0, 0, 0, 0.22, 0.58, 0.20, 0.22, 0.15, 0.18, 0.155, 0.016, 0.015, 2);
+    pushBox(0.06, 0.18, 0.03, 0.18, 0.22, 0.18, -0.2, 0.3, 0.1, 0.105, 0.085, 0.078, 2);
+
+    // Part 3：贴地高度软黑投影八边形圆盘（variant=3，XZ 水平面 CCW 法线 +Y）
+    const segs = 8;
+    const rad = 0.68;
+    for (let s = 0; s < segs; s += 1) {
+      const a0 = (s / segs) * Math.PI * 2;
+      const a1 = ((s + 1) / segs) * Math.PI * 2;
+      const x0 = Math.cos(a0) * rad, z0 = Math.sin(a0) * rad;
+      const x1 = Math.cos(a1) * rad, z1 = Math.sin(a1) * rad;
+      // 中心 -> (x1, z1) -> (x0, z0) 为 +Y 外法线 CCW
+      posList.push(0, 0.03, 0, x1, 0.03, z1, x0, 0.03, z0);
+      normList.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+      tintList.push(0, 0, 0, 0, 0, 0, 0, 0, 0);
+      partList.push(3, 3, 3);
+      localRList.push(0, 1, 1);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(posList), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normList), 3));
+    geo.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(tintList), 3));
+    geo.setAttribute('aPartGroup', new THREE.BufferAttribute(new Float32Array(partList), 1));
+    geo.setAttribute('aLocalR', new THREE.BufferAttribute(new Float32Array(localRList), 1));
+
+    // x=variant(0=完整人形,1=半截残躯,2=断肢,3=贴地投影), y=alpha, z=seed, w=heightNorm
+    const metaArr = new Float32Array(MAX_LAUNCHED_INSTANCES * 4);
+    const metaAttr = new THREE.InstancedBufferAttribute(metaArr, 4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aBodyMeta', metaAttr);
+
+    const uLinearOutput = { value: this.linearOutput ? 1.0 : 0.0 };
+    const uSunDir = { value: this._sunDir.clone() };
+    this._linearUniforms.push(uLinearOutput);
+    this._sunDirUniforms.push(uSunDir);
+
+    const uniforms = {
+      uLinearOutput,
+      uSunDir,
+      uFogTex: { value: this._settledGoreFogTex },
+      uFogEnabled: { value: 0.0 },
+      uFogBounds: { value: new THREE.Vector4(-4425, -4150, 9000, 9000) },
+      uFogGridSize: { value: new THREE.Vector2(2, 2) },
+    };
+    this._launchedBodyUniforms = uniforms;
+
+    const mat = new THREE.ShaderMaterial({
+      name: 'ScavengerLaunchedBodyPoolShader',
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      uniforms,
+      vertexShader: /* glsl */`
+        attribute vec3 aTint;
+        attribute float aPartGroup;
+        attribute float aLocalR;
+        attribute vec4 aBodyMeta;
+        varying vec3 vTint;
+        varying vec3 vWNormal;
+        varying vec2 vWorldXZ;
+        varying float vVariant;
+        varying float vAlpha;
+        varying float vSeed;
+        varying float vLocalR;
+        void main() {
+          float variant = aBodyMeta.x;
+          bool keep = false;
+          if (variant < 0.5) keep = (aPartGroup < 1.5);
+          else if (variant < 1.5) keep = (aPartGroup < 0.5);
+          else if (variant < 2.5) keep = (aPartGroup > 1.5 && aPartGroup < 2.5);
+          else keep = (aPartGroup > 2.5);
+          vec3 p = keep ? position : vec3(0.0);
+          vTint = aTint;
+          vVariant = variant;
+          vAlpha = keep ? aBodyMeta.y : 0.0;
+          vSeed = aBodyMeta.z;
+          vLocalR = aLocalR;
+          vWNormal = normalize(mat3(instanceMatrix) * normal);
+          vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+          vWorldXZ = wp.xz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */`
+        uniform float uLinearOutput;
+        uniform vec3 uSunDir;
+        uniform sampler2D uFogTex;
+        uniform float uFogEnabled;
+        uniform vec4 uFogBounds;
+        uniform vec2 uFogGridSize;
+        varying vec3 vTint;
+        varying vec3 vWNormal;
+        varying vec2 vWorldXZ;
+        varying float vVariant;
+        varying float vAlpha;
+        varying float vSeed;
+        varying float vLocalR;
+        ${GLSL_TONEMAP_HELPER}
+        void main() {
+          if (vAlpha < 0.015) discard;
+          if (uFogEnabled > 0.5) {
+            vec2 uvFog = clamp((vWorldXZ - uFogBounds.xy) / uFogBounds.zw, 0.0, 1.0);
+            vec2 texUv = (uvFog * (uFogGridSize - 1.0) + 0.5) / uFogGridSize;
+            if (texture2D(uFogTex, texUv).r < 0.22) discard;
+          }
+          if (vVariant > 2.5) {
+            // 贴地软黑投影圆盘（表达腾空高度）
+            float softShadow = smoothstep(1.0, 0.12, vLocalR) * vAlpha;
+            if (softShadow < 0.015) discard;
+            gl_FragColor = finalizeVfxColor(vec3(0.012, 0.012, 0.015), softShadow, uLinearOutput);
+            return;
+          }
+          vec3 sunDir = length(uSunDir) > 1e-4 ? normalize(uSunDir) : vec3(-0.48, 0.82, 0.31);
+          float ndl = clamp(dot(normalize(vWNormal), sunDir) * 0.56 + 0.44, 0.26, 1.0);
+          float shadeVar = 0.84 + vSeed * 0.32;
+          // 轻微血污染色 + 高对比受光轮廓，确保 540p 下空中翻滚人形一眼清晰可见且零 Bloom
+          vec3 col = vTint * shadeVar * ndl;
+          gl_FragColor = finalizeVfxColor(col, vAlpha, uLinearOutput);
+        }
+      `,
+    });
+
+    const mesh = new THREE.InstancedMesh(geo, mat, MAX_LAUNCHED_INSTANCES);
+    mesh.name = 'vfx_pool_launched_bodies';
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.renderOrder = 15;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.launchedBodyPool = mesh;
+    this._launchedBodyAttrMeta = metaAttr;
+    this.vfxRoot.add(mesh);
+  }
+
+  /**
+   * 同步权威战争迷雾快照至落场血块/碎渣池与掀飞尸骸池片元着色器，确保迷雾外零泄露。
+   */
+  syncFogSnapshot(fogSnapshot = null, fogRevealOverride = false, composerFogActive = false) {
+    this.craterSystem?.syncFogSnapshot?.(fogSnapshot, fogRevealOverride, composerFogActive);
+    const u = this._settledGoreUniforms;
+    const ul = this._launchedBodyUniforms;
+    if (!u) return;
+    const fogRgba = fogSnapshot?.currRGBA || fogSnapshot?.rgba || null;
+    const fw = (fogSnapshot?.width ?? fogSnapshot?.gridW ?? 0) | 0;
+    const fh = (fogSnapshot?.height ?? fogSnapshot?.gridH ?? 0) | 0;
+    const useFog = Boolean(!fogRevealOverride && fogSnapshot?.enabled && fogRgba && fw > 1 && fh > 1);
+    u.uFogEnabled.value = useFog ? 1.0 : 0.0;
+    if (ul) ul.uFogEnabled.value = useFog ? 1.0 : 0.0;
+    if (!useFog) return;
+    const b = fogSnapshot.bounds;
+    if (b) {
+      u.uFogBounds.value.set(b.minX, b.minZ, Math.max(1, b.maxX - b.minX), Math.max(1, b.maxZ - b.minZ));
+      if (ul) ul.uFogBounds.value.copy(u.uFogBounds.value);
+    }
+    u.uFogGridSize.value.set(fw, fh);
+    if (ul) ul.uFogGridSize.value.set(fw, fh);
+    if (fw !== this._settledGoreFogW || fh !== this._settledGoreFogH) {
+      this._settledGoreFogTex?.dispose?.();
+      const tex = new this.THREE.DataTexture(fogRgba, fw, fh, this.THREE.RGBAFormat, this.THREE.UnsignedByteType);
+      tex.minFilter = this.THREE.LinearFilter;
+      tex.magFilter = this.THREE.LinearFilter;
+      tex.wrapS = this.THREE.ClampToEdgeWrapping;
+      tex.wrapT = this.THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = false;
+      tex.flipY = false;
+      tex.needsUpdate = true;
+      this._settledGoreFogTex = tex;
+      this._settledGoreFogW = fw;
+      this._settledGoreFogH = fh;
+      this._settledGoreFogVer = fogSnapshot.gridVersion ?? 0;
+      u.uFogTex.value = tex;
+      if (ul) ul.uFogTex.value = tex;
+    } else if ((fogSnapshot.gridVersion ?? -1) !== this._settledGoreFogVer) {
+      this._settledGoreFogTex.image.data = fogRgba;
+      this._settledGoreFogTex.needsUpdate = true;
+      this._settledGoreFogVer = fogSnapshot.gridVersion ?? 0;
+      if (ul) ul.uFogTex.value = this._settledGoreFogTex;
+    }
+  }
+
+  _pushSettledGore(wx, gy, wz, size, kind, _nowSec = null, ttlSec = SETTLED_GORE_TTL_SEC) {
+    if (!this.settledGorePool) return;
+    const idx = this._settledGoreCursor;
+    this._settledGoreCursor = (idx + 1) % MAX_SETTLED_GORE;
+    if (this._settledGoreUsed < MAX_SETTLED_GORE) this._settledGoreUsed += 1;
+    const seed = hash11(wx * 1.73 + wz * 2.41 + idx * 0.37);
+    const yaw = seed * Math.PI * 2;
+    const isRubble = kind > 1.5;
+    const sx = clamp(size * (isRubble ? (1.35 + seed * 0.85) : (1.05 + seed * 0.65)), isRubble ? 0.22 : 0.16, isRubble ? 0.82 : 0.52);
+    const sz = clamp(size * (0.82 + hash11(seed * 19.3) * 0.72), isRubble ? 0.18 : 0.14, isRubble ? 0.72 : 0.44);
+    const sy = clamp(size * (0.42 + hash11(seed * 37.7) * 0.34), 0.08, isRubble ? 0.32 : 0.22);
+
+    this._pos.set(wx, gy + 0.05, wz);
+    this._euler.set(0, yaw, 0);
+    this._quat.setFromEuler(this._euler);
+    this._scale.set(sx, sy, sz);
+    this._mat4.compose(this._pos, this._quat, this._scale);
+    this.settledGorePool.setMatrixAt(idx, this._mat4);
+
+    const o = idx * 4;
+    const arr = this._settledGoreAttrMeta.array;
+    arr[o] = kind;
+    // 严格使用内部 _simClockSec 与片元 uTime 同源对齐，避免外部时钟偏移导致提前过期或永不衰减
+    arr[o + 1] = this._simClockSec;
+    arr[o + 2] = ttlSec;
+    arr[o + 3] = seed;
+    this._settledGoreLastPushSec = this._simClockSec;
+    this._settledGoreDirty = true;
+    this.settledGoreCount += 1;
+  }
+
+  /**
+   * 方案 A：丧尸死亡爆开时向 1 DC 落场血块池写入克制凝血块（较 V2 减量 ~55%，紧贴液态血泊核心绝不干撒红点）。
+   */
+  scatterZombieBloodChunks(wx, wz, dirX = 0, dirZ = 0, isHeavy = true, simNowSec = 0) {
+    if (!this.settledGorePool || !Number.isFinite(wx) || !Number.isFinite(wz)) return 0;
+    // 屏外与极远景（far）击杀只烙印地表血海，不浪费宝贵的 3D 凝血块槽位，确保镜头内交火区永不被远端混战顶光
+    if (this.lodTier === 'far') return 0;
+    const baseGy = safeTerrainHeightAt(this.terrainSupport, wx, wz, 0);
+    this._pos.set(wx, baseGy, wz);
+    if (!this._isInFrustum(this._pos, 12)) return 0;
+    const nowSec = Number.isFinite(simNowSec) ? simNowSec : this._simClockSec;
+    const seedBase = wx * 1.31 + wz * 2.17 + this.settledGoreCount * 0.73;
+    const hCount = hash11(seedBase + 5.7);
+    // 方案 A 密度对齐 chunkPerKill ≈ 0.85（重爆 1~2 块、轻武器 0~1 块）
+    const count = isHeavy ? (hCount < 0.68 ? 1 : 2) : (hCount < 0.72 ? 1 : 0);
+    if (count <= 0) return 0;
+    const dLen = Math.hypot(dirX, dirZ);
+    const ux = dLen > 1e-3 ? (dirX / dLen) : 0;
+    const uz = dLen > 1e-3 ? (dirZ / dLen) : 0;
+    for (let i = 0; i < count; i += 1) {
+      const h1 = hash11(seedBase + i * 17.3);
+      const h2 = hash11(seedBase + i * 31.7);
+      const h3 = hash11(seedBase + i * 47.9);
+      const ang = h1 * Math.PI * 2;
+      // 紧贴地表血泊核心（spread 严格收敛在 0.42× 血泊半径内）
+      const spread = (isHeavy ? 0.72 : 0.40) * (0.12 + h2 * 0.88);
+      const push = dLen > 1e-3 ? ((isHeavy ? 0.85 : 0.42) * (0.18 + h3 * 0.72)) : 0;
+      const px = wx + ux * push + Math.cos(ang) * spread;
+      const pz = wz + uz * push + Math.sin(ang) * spread;
+      const gy = safeTerrainHeightAt(this.terrainSupport, px, pz, baseGy);
+      const isMainClot = i === 0 && h3 > 0.35;
+      const sz = isMainClot
+        ? (isHeavy ? (0.24 + Math.pow(h3, 1.35) * 0.18) : (0.18 + Math.pow(h3, 1.35) * 0.14))
+        : (0.15 + h2 * 0.12);
+      this._pushSettledGore(px, gy, pz, sz, isMainClot ? 0 : 1, nowSec, SETTLED_GORE_TTL_SEC);
+    }
+    return count;
+  }
+
+  /**
+   * SCAV-69：L2 翻土脊 / 混凝土碎板已解耦至 StereoCraterSystem 独立 1 DC 池（与所属弹坑同生共死），
+   * 不再占用 settledGorePool 血块槽位；保留本接口以维持既有调用兼容。
+   */
+  scatterBlastRubble(_worldPos, _radiusM = 12.0, _simNowSec = 0) {
+    return 0;
+  }
+
+  setGoreImpactCallback(fn) {
+    this._onGoreImpact = typeof fn === 'function' ? fn : null;
+  }
+
+  /**
+   * SCAV-64：注册掀飞翻滚尸骸砸地/滑停回调 (wx, wz, vx, vz, isFirstBounce) -> 联动方案 A 血滑痕。
+   */
+  setBodyGroundImpactCallback(fn) {
+    this._onBodyGroundImpact = typeof fn === 'function' ? fn : null;
+  }
+
+  _allocLaunchedBodySlot() {
+    for (let k = 0; k < MAX_LAUNCHED_BODIES; k += 1) {
+      const idx = (this._launchedBodyCursor + k) % MAX_LAUNCHED_BODIES;
+      if (!this._launchedBodies[idx].active) {
+        this._launchedBodyCursor = (idx + 1) % MAX_LAUNCHED_BODIES;
+        return this._launchedBodies[idx];
+      }
+    }
+    const idx = this._launchedBodyCursor;
+    this._launchedBodyCursor = (idx + 1) % MAX_LAUNCHED_BODIES;
+    return this._launchedBodies[idx];
+  }
+
+  /**
+   * SCAV-64：向 1 DC 掀飞翻滚尸骸池发射 1 具阵亡丧尸/半截残躯/残肢（波前错峰起飞，零 GC）。
+   */
+  launchBlastBody(wx, wy, wz, vx, vy, vz, opts = EMPTY_BLOOD_OPTS) {
+    if (!this.launchedBodyPool || this.lodTier === 'far') return false;
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return false;
+    this._pos.set(wx, Number.isFinite(wy) ? wy : 0, wz);
+    if (!this._isInFrustum(this._pos, 26)) return false;
+    const b = this._allocLaunchedBodySlot();
+    const seed = Number.isFinite(opts?.seed)
+      ? fract(opts.seed)
+      : hash11(wx * 0.73 + wz * 1.19 + this.launchedBodiesEmittedCount * 0.61);
+    const h1 = hash11(seed * 41.3 + 2.7);
+    const h2 = hash11(seed * 73.9 + 5.1);
+    const h3 = hash11(seed * 97.1 + 8.3);
+    const gy = safeTerrainHeightAt(this.terrainSupport, wx, wz, Number.isFinite(wy) ? wy : 0);
+    b.active = true;
+    b.delay = Number.isFinite(opts?.delaySec) ? clamp(opts.delaySec, 0, 0.28) : 0;
+    b.x = wx;
+    b.y = Math.max(gy + 0.78, Number.isFinite(wy) ? wy + 0.55 : gy + 0.85);
+    b.z = wz;
+    b.vx = Number.isFinite(vx) ? vx : 0;
+    b.vy = Number.isFinite(vy) ? vy : 12.0;
+    b.vz = Number.isFinite(vz) ? vz : 0;
+    b.rx = (h1 - 0.5) * 1.6;
+    b.ry = Number.isFinite(opts?.yaw) ? opts.yaw : (h2 * Math.PI * 2);
+    b.rz = (h3 - 0.5) * 1.6;
+    // 剧烈三轴空中翻滚角速度（7~17 rad/s），视觉辨识度拉满
+    const spinMul = opts?.variant === 2 ? 1.45 : 1.0;
+    b.avx = ((h1 > 0.5 ? 1 : -1) * (7.5 + h2 * 9.0)) * spinMul;
+    b.avy = ((h2 > 0.5 ? 1 : -1) * (4.5 + h3 * 6.5)) * spinMul;
+    b.avz = ((h3 > 0.5 ? 1 : -1) * (6.5 + h1 * 8.5)) * spinMul;
+    b.age = 0;
+    b.life = 2.6 + h1 * 0.7;
+    b.scale = clamp(Number.isFinite(opts?.scale) ? opts.scale : 1.0, 0.72, 1.45);
+    b.variant = (opts?.variant === 1 || opts?.variant === 2) ? opts.variant : 0;
+    b.seed = seed;
+    b.bounced = false;
+    b.landed = false;
+    b.slideAge = 0;
+    b.dripTimer = 0.06 + h2 * 0.06;
+    b.groundY = gy;
+    this.launchedBodiesEmittedCount += 1;
+    return true;
+  }
+
+  /**
+   * SCAV-64：击杀联动爆心血肉喷泉（严格门槛 killCount >= 6，炸空地 0 误喷血，0 新增 DC）。
+   */
+  spawnBlastBloodFountain(wx, wz, outerRadiusM, killCount, simNowSec = 0) {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz) || (killCount | 0) < 6) return 0;
+    if (this.lodTier === 'far') return 0;
+    const gy = safeTerrainHeightAt(this.terrainSupport, wx, wz, 0);
+    this._pos.set(wx, gy + 1.0, wz);
+    if (!this._isInFrustum(this._pos, 24)) return 0;
+    const nowSec = Number.isFinite(simNowSec) ? simNowSec : this._simClockSec;
+    const R = clamp(Number(outerRadiusM) || 12.0, 4.5, 28.0);
+    const coreR = R * 0.35;
+    const intensity = clamp((killCount - 4) / 28.0, 0.38, 1.45);
+    const isMid = this.lodTier === 'mid';
+    const seedBase = wx * 0.53 + wz * 0.89 + nowSec * 13.7 + killCount * 0.37;
+
+    // 1) 爆心内圈 0~0.35R 冲天暗红血雾柱（复用池 3 layerKind=7，非发光零 Bloom，快散不糊屏）
+    const mistTarget = isMid
+      ? Math.max(3, Math.round(5 * intensity))
+      : Math.max(5, Math.round(10 * intensity));
+    let emitted = 0;
+    for (let i = 0; i < mistTarget; i += 1) {
+      if (this._activeBloodChunkCount >= MAX_ACTIVE_BLOOD_CHUNKS + 48) break;
+      const s = this._allocFreeSmokeOnly();
+      if (!s) break;
+      const h1 = hash11(seedBase + i * 17.3);
+      const h2 = hash11(seedBase + i * 29.7);
+      const h3 = hash11(seedBase + i * 43.1);
+      const ang = (i / mistTarget) * Math.PI * 2 + (h1 - 0.5) * 0.65;
+      const dist = coreR * Math.sqrt(h2);
+      const hSpd = (3.5 + h3 * 7.5) * clamp(R / 14.0, 0.7, 1.45);
+      s.active = true;
+      s.age = 0;
+      s.life = 0.34 + h1 * 0.30;
+      s.layerKind = 7;
+      s.x = wx + Math.cos(ang) * dist;
+      s.y = gy + 0.9 + h2 * 1.6;
+      s.z = wz + Math.sin(ang) * dist;
+      s.vx = Math.cos(ang) * hSpd;
+      s.vy = (7.2 + h3 * 9.2) * clamp(intensity, 0.75, 1.35);
+      s.vz = Math.sin(ang) * hSpd;
+      s.windX = 0.45;
+      s.windZ = 0.20;
+      s.gravity = 11.5;
+      s.drag = 3.2;
+      s.burstDrag = 0;
+      s.burstWindowSec = 0;
+      s.buoyancy = 0;
+      s.expGrowK = 5.8;
+      s.baseScale = (0.95 + h1 * 0.75) * clamp(R / 14.0, 0.75, 1.35);
+      s.endScale = (2.8 + h2 * 1.9) * clamp(R / 14.0, 0.75, 1.40);
+      s.rot = h3 * Math.PI * 2;
+      s.rotSpeed = (h1 - 0.5) * 3.2;
+      s.seed = fract(seedBase + i * 0.29) * 10.0;
+      s.clusterHeightNorm = 0.5;
+      s.heatGain = 0;
+      emitted += 1;
+      this._activeBloodChunkCount += 1;
+    }
+
+    // 2) 爆心冲天血肉雨（复用 1 DC goreStreakPool，落地直接沉淀至方案 A 血海 + 3D 静态血块）
+    if (this.goreStreakPool) {
+      const rainCount = isMid
+        ? Math.max(6, Math.round(10 * intensity))
+        : Math.max(10, Math.round(24 * intensity));
+      for (let i = 0; i < rainCount; i += 1) {
+        const g = this._allocGoreSlot();
+        const h1 = hash11(seedBase + i * 23.1 + 7.1);
+        const h2 = hash11(seedBase + i * 37.9 + 3.3);
+        const h3 = hash11(seedBase + i * 59.3 + 1.7);
+        const ang = (i / rainCount) * Math.PI * 2 + (h1 - 0.5) * 0.7;
+        const elevRad = ((48 + h2 * 30) * Math.PI) / 180;
+        const spd = (11.5 + h3 * 13.5) * clamp(R / 15.0, 0.75, 1.38);
+        const cosE = Math.cos(elevRad);
+        const isChunk = (i % 3) !== 0;
+        g.active = true;
+        g.delay = h1 * 0.045;
+        g.age = 0;
+        g.life = isChunk ? (1.15 + h2 * 0.45) : (0.55 + h2 * 0.25);
+        g.kind = isChunk ? 1 : 0;
+        g.x = wx + Math.cos(ang) * (coreR * h1 * 0.75);
+        g.y = gy + 0.85 + h2 * 0.8;
+        g.z = wz + Math.sin(ang) * (coreR * h1 * 0.75);
+        g.vx = Math.cos(ang) * cosE * spd;
+        g.vy = Math.sin(elevRad) * spd;
+        g.vz = Math.sin(ang) * cosE * spd;
+        g.size = isChunk ? (0.18 + h3 * 0.16) : (0.12 + h3 * 0.08);
+        g.landed = false;
+        g.bounced = false;
+        g.settled = false;
+        g.restLife = isChunk ? 0.35 : 0.10;
+        this.goreStreaksEmittedCount += 1;
+        emitted += 1;
+      }
+    }
+
+    if (emitted > 0) {
+      this.bloodFountainsEmittedCount += 1;
+    }
+    return emitted;
+  }
+
+  _allocGoreSlot() {
+    for (let k = 0; k < MAX_GORE_STREAKS; k += 1) {
+      const idx = (this._goreCursor + k) % MAX_GORE_STREAKS;
+      if (!this._goreSlots[idx].active) {
+        this._goreCursor = (idx + 1) % MAX_GORE_STREAKS;
+        return this._goreSlots[idx];
+      }
+    }
+    const idx = this._goreCursor;
+    this._goreCursor = (idx + 1) % MAX_GORE_STREAKS;
+    return this._goreSlots[idx];
+  }
+
+  _spawnGoreStreaks(wx, wy, wz, dirX, dirY, dirZ, kind, sc, seedBase, delaySec = 0) {
+    if (!this.goreStreakPool || this.lodTier === 'far') return 0;
+    const isMid = this.lodTier === 'mid';
+    let chunkCount = 3;
+    let streakCount = 2;
+    let dirtCount = 0;
+    let baseSpd = 6.2;
+    if (kind === 'blast_group' || kind === 'gib') {
+      const isHeavy = kind === 'blast_group';
+      chunkCount = isMid ? 4 : (isHeavy ? 7 : 6);
+      streakCount = isMid ? 2 : (isHeavy ? 5 : 4);
+      dirtCount = isMid ? 1 : (isHeavy ? 2 : 1);
+      baseSpd = isHeavy ? 11.8 : 9.4;
+    } else if (kind === 'kill') {
+      // 轻武器击杀全员去倒地动画 → 爆开成 4 块紧凑立体暗红血块 + 2 条短飙血
+      chunkCount = isMid ? 2 : 4;
+      streakCount = isMid ? 1 : 2;
+      baseSpd = 6.8;
+    } else {
+      chunkCount = 0;
+      streakCount = isMid ? 1 : 2;
+      baseSpd = 6.2;
+    }
+
+    const hasDir = Math.hypot(dirX, dirY, dirZ) > 0.1;
+    let emitted = 0;
+    const total = chunkCount + streakCount + dirtCount;
+    const safeDelay = clamp(Number(delaySec) || 0, 0, 0.28);
+    for (let i = 0; i < total; i += 1) {
+      const g = this._allocGoreSlot();
+      const h1 = hash11(seedBase + i * 17.3 + 3.1);
+      const h2 = hash11(seedBase + i * 31.7 + 7.9);
+      const h3 = hash11(seedBase + i * 53.3 + 11.3);
+      const isChunk = i < chunkCount;
+      const isStreak = !isChunk && i < (chunkCount + streakCount);
+      const isDirt = !isChunk && !isStreak;
+      const ang = h1 * Math.PI * 2;
+      const spread = (isDirt ? 5.2 : (isChunk ? 4.4 : 4.8)) * (0.45 + h2 * 0.95);
+      const spd = baseSpd * (isChunk ? (0.58 + h3 * 0.72) : (0.72 + h3 * 0.78));
+
+      g.active = true;
+      g.delay = safeDelay;
+      g.age = 0;
+      // 留足完整抛物线弹跳寿命，确保 100% 立体血块能落地转交持久落场池而非半空早逝
+      g.life = isChunk ? (1.65 + h2 * 0.45) : (isDirt ? (1.25 + h1 * 0.35) : (0.38 + h1 * 0.26));
+      // 立体肉块尺寸分化：前 2 块较大躯干血块 (0.24~0.38m)，其余为中小碎块 (0.14~0.24m)
+      const isLargeClot = isChunk && i < 2 && (kind === 'gib' || kind === 'blast_group');
+      g.size = (isLargeClot
+        ? (0.24 + h3 * 0.14)
+        : (isChunk ? (0.14 + h3 * 0.11) : (isDirt ? (0.15 + h2 * 0.12) : (0.10 + h3 * 0.07)))) * sc;
+      g.kind = isDirt ? 2 : (isChunk ? 1 : 0);
+      g.landed = false;
+      g.bounced = false;
+      g.settled = false;
+      g.restLife = isChunk ? 0.18 : 0.14;
+      g.x = wx + (h1 - 0.5) * 0.45 * sc;
+      g.y = wy + (h2 - 0.2) * 0.45 * sc;
+      g.z = wz + (h3 - 0.5) * 0.45 * sc;
+      if (hasDir) {
+        g.vx = dirX * spd + Math.cos(ang) * spread;
+        g.vy = Math.max(2.4, dirY * spd * 0.72 + 3.0 + h2 * 5.0);
+        g.vz = dirZ * spd + Math.sin(ang) * spread;
+      } else {
+        g.vx = Math.cos(ang) * (spd * 0.72 + spread * 0.48);
+        g.vy = 3.4 + h2 * 5.2;
+        g.vz = Math.sin(ang) * (spd * 0.72 + spread * 0.48);
+      }
+      emitted += 1;
+      this.goreStreaksEmittedCount += 1;
+    }
+    return emitted;
+  }
+
+  /**
    * 固定翼每帧零分配推流单个引擎喷口热浪发射器（由 FixedWingBaseController.step 调用）。
    */
   pushHeatShimmerEmitter(
@@ -825,6 +1769,7 @@ export class RealisticVfxEngine {
     for (let i = 0; i < this._linearUniforms.length; i += 1) {
       this._linearUniforms[i].value = val;
     }
+    this.craterSystem?.setBloomLinearMode?.(this.linearOutput);
     if (this.ordnancePool?.material) {
       const wantToneMap = !this.linearOutput;
       if (this.ordnancePool.material.toneMapped !== wantToneMap) {
@@ -1018,6 +1963,29 @@ export class RealisticVfxEngine {
             if (w < 0.008) discard;
             vec3 col = mix(vec3(2.4, 0.72, 0.14), vec3(3.8, 1.85, 0.60), pow(max(0.0, 1.0 - vAge), 1.3));
             gl_FragColor = finalizeVfxPremulColor(col * w, 0.0, uLinearOutput);
+            return;
+          }
+
+          if (vKind > 4.5) {
+            // SCAV-64 层 2 扩展（kind=5）：《Ebbtide》级高速扩张超压冷凝冲击波环（0~0.26s 扫过 1.45R，锐利非过曝零 Bloom）
+            float ang = atan(vLocalXY.y, vLocalXY.x);
+            float nWave = fbm2(vLocalXY * 5.6 + vec2(vSeed * 7.1, -vSeed * 4.3));
+            float ripple = 0.036 * sin(ang * 5.0 + vSeed * 3.7) + 0.024 * cos(ang * 9.0 - vSeed * 6.1) + (nWave - 0.5) * 0.068;
+            float rW = r + ripple;
+            // 极锐利外压缩白边 + 微暗压力槽 + 稀薄内冷凝尾带，加外缘安全淡出杜绝 r=1 硬切
+            float outerGuard = 1.0 - smoothstep(0.90, 0.992, r);
+            float sharpFront = smoothstep(0.74, 0.875, rW) * (1.0 - smoothstep(0.875, 0.935, rW));
+            float innerCond = smoothstep(0.56, 0.84, rW) * (1.0 - smoothstep(0.84, 0.92, rW)) * 0.24;
+            float band = clamp((sharpFront * 1.15 + innerCond) * (0.78 + 0.34 * nWave) * outerGuard, 0.0, 1.0);
+            float fade = smoothstep(0.0, 0.06, vAge) * pow(max(0.0, 1.0 - vAge), 1.45);
+            float softF = computeSoftParticleFade(uSceneDepthTex, uHasSceneDepth, uResolution, uCamNear, uCamFar, clamp(vScale * 0.035, 0.22, 0.85));
+            float alpha = clamp(band * fade * 0.72 * vInt * softF, 0.0, 0.76);
+            if (alpha < 0.012) discard;
+            // 早期带微暖冲击辉光，迅速转为高反差冷白水汽凝结波前（线性 <= 1.18，绝不触发刺眼 Bloom）
+            vec3 warmShock = vec3(1.16, 1.04, 0.88);
+            vec3 coldCond = vec3(0.98, 1.00, 1.04);
+            vec3 ringCol = mix(warmShock, coldCond, smoothstep(0.05, 0.36, vAge));
+            gl_FragColor = finalizeVfxPremulColor(ringCol * alpha, alpha, uLinearOutput);
             return;
           }
 
@@ -1339,12 +2307,17 @@ export class RealisticVfxEngine {
             float ageFade = smoothstep(0.0, 0.03, vAge) * (1.0 - smoothstep(0.36, 1.0, vAge));
             alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.86, 0.0, 0.88);
           } else if (vKind < 5.5) {
-            // kind=5：贴地浅灰白/暖砂翻滚气浪尘墙（与炭黑中轴烟柱拉开真实冷暖明暗反差，线性 <= 0.44 零 Bloom）
-            vec3 sandDust = vec3(0.22, 0.20, 0.175);
-            vec3 paleSteam = vec3(0.42, 0.415, 0.395);
-            smokeCol = mix(sandDust, paleSteam, clamp(wrapNdl * 0.55 + (1.0 - thick) * 0.45, 0.0, 1.0)) * sunTint * (0.48 + 0.52 * lightFactor);
-            float ageFade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.36, 1.0, vAge));
-            alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.76, 0.0, 0.80);
+            // kind=5（SCAV-64 升级）：《RESTAND》级贴地大尺度暖砂/琥珀内散射翻滚气浪尘墙（告别冷白棉球感，线性 < 1.15 零 Bloom）
+            vec3 sandDust = vec3(0.24, 0.205, 0.168);
+            vec3 paleSteam = vec3(0.46, 0.43, 0.385);
+            smokeCol = mix(sandDust, paleSteam, clamp(wrapNdl * 0.54 + (1.0 - thick) * 0.46, 0.0, 1.0)) * sunTint * (0.48 + 0.52 * lightFactor);
+            if (vHeatGain > 0.01) {
+              // 早期 0~0.48s 由爆心内焰把翻滚大尘浪染出逼真暖橙内散射，随后快速冷却回暖砂尘色
+              float warmScatter = pow(max(0.0, 1.0 - vAge * 2.35), 1.55) * (1.0 - thick * 0.58) * vHeatGain;
+              smokeCol += vec3(0.76, 0.28, 0.06) * warmScatter;
+            }
+            float ageFade = smoothstep(0.0, 0.06, vAge) * (1.0 - smoothstep(0.38, 1.0, vAge));
+            alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.80, 0.0, 0.84);
           } else if (vKind < 6.5) {
             // kind=6：受损/坠毁载具底层跳跃明火瓣（明黄/炽橘黑体残火，自然过渡至上方黑烟柱）
             vec3 darkBase = vec3(0.025, 0.020, 0.018) * lightFactor;
@@ -1356,14 +2329,15 @@ export class RealisticVfxEngine {
             float ageFade = smoothstep(0.0, 0.10, vAge) * (1.0 - smoothstep(0.55, 1.0, vAge));
             alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.88, 0.0, 0.90);
           } else {
-            // kind=7：克制暗红血雾短溅射（非发光，经 sunLit 调制后最大线性分量 < 0.25，绝不触发 680p HDR Bloom）
-            vec3 darkBlood = vec3(0.085, 0.011, 0.010);
-            vec3 mistCrimson = vec3(0.22, 0.026, 0.020);
-            float sunLit = clamp(0.45 + 0.55 * wrapNdl, 0.35, 1.0);
-            smokeCol = mix(darkBlood, mistCrimson, clamp(wrapNdl * 0.55 + (1.0 - thick) * 0.45, 0.0, 1.0)) * sunLit;
+            // kind=7：SCAV-60 高对比瞬时深猩红爆浆脆雾（0~150ms 快膨、非发光零 HDR Bloom，迅速消散不糊屏）
+            vec3 darkClot = vec3(0.085, 0.008, 0.008);
+            vec3 crispCrimson = vec3(0.36, 0.024, 0.018);
+            float sunLit = clamp(0.50 + 0.50 * wrapNdl, 0.38, 1.0);
+            float freshPop = 1.0 - smoothstep(0.0, 0.52, vAge);
+            smokeCol = mix(darkClot, crispCrimson, clamp(wrapNdl * 0.45 + (1.0 - thick) * 0.40 + freshPop * 0.32, 0.0, 1.0)) * sunLit;
             fireCol = vec3(0.0);
-            float ageFade = smoothstep(0.0, 0.08, vAge) * (1.0 - smoothstep(0.42, 1.0, vAge));
-            alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.58, 0.0, 0.62);
+            float ageFade = smoothstep(0.0, 0.04, vAge) * (1.0 - smoothstep(0.32, 1.0, vAge));
+            alpha = clamp(volAlpha * erodeFade * ageFade * softFade * 0.78, 0.0, 0.78);
           }
 
           if (alpha < 0.014) discard;
@@ -1391,172 +2365,49 @@ export class RealisticVfxEngine {
   }
 
   /**
-   * 池 4：层 5 P2 FBM 非规则撕裂焦坑、定向受光翻土棱缘与初期余烬热点
-   * （1 DrawCall，512 槽双分区：192 重/中主弹坑持久区 + 320 轻型弹点区 + 空间去重 + 远景轻弹点分级淡出）。
+   * 池 4（SCAV-69 档位 2 黄金甜点版）：薄挂载独立 StereoCraterSystem（挂主场景 Pass 1，
+   * 位于地表血海下方且零触发 Pass 2；含 256×256×4 预烘焙图集、距离自适应 POM、独立 L2 3D 翻土/碎板与 L3 余烬轻烟）。
    */
   _initPool4Craters() {
-    const { THREE } = this;
-    const geo = new THREE.PlaneGeometry(2.0, 2.0, 1, 1);
-    geo.rotateX(-Math.PI / 2);
-
-    const aSeed = new Float32Array(MAX_CRATERS);
-    const aAgeSec = new Float32Array(MAX_CRATERS);
-    const aRadius = new Float32Array(MAX_CRATERS);
-    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(aSeed, 1).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('aAgeSec', new THREE.InstancedBufferAttribute(aAgeSec, 1).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('aRadius', new THREE.InstancedBufferAttribute(aRadius, 1).setUsage(THREE.DynamicDrawUsage));
-
-    const uLinearOutput = { value: this.linearOutput ? 1.0 : 0.0 };
-    const uSunDir = { value: this._sunDir.clone() };
-    this._linearUniforms.push(uLinearOutput);
-    this._sunDirUniforms.push(uSunDir);
-
-    const mat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -8,
-      uniforms: { uLinearOutput, uSunDir, uCameraSpan: this._uCraterSpan },
-      vertexShader: /* glsl */`
-        attribute float aSeed;
-        attribute float aAgeSec;
-        attribute float aRadius;
-        varying vec2 vUv;
-        varying float vSeed;
-        varying float vAgeSec;
-        varying float vRadius;
-        varying vec3 vWorldTangentX;
-        varying vec3 vWorldTangentZ;
-        void main() {
-          vUv = uv;
-          vSeed = aSeed;
-          vAgeSec = aAgeSec;
-          vRadius = aRadius;
-          vWorldTangentX = normalize(instanceMatrix[0].xyz);
-          vWorldTangentZ = normalize(instanceMatrix[2].xyz);
-          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */`
-        uniform float uLinearOutput;
-        uniform vec3 uSunDir;
-        uniform float uCameraSpan;
-        varying vec2 vUv;
-        varying float vSeed;
-        varying float vAgeSec;
-        varying float vRadius;
-        varying vec3 vWorldTangentX;
-        varying vec3 vWorldTangentZ;
-        ${GLSL_TONEMAP_HELPER}
-
-        float hash21(vec2 p) {
-          p = fract(p * vec2(234.34, 435.345));
-          p += dot(p, p + 34.23);
-          return fract(p.x * p.y);
-        }
-
-        float vNoise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
-        }
-
-        float fbm(vec2 p) {
-          float acc = 0.0;
-          float amp = 0.52;
-          for (int i = 0; i < 4; i++) {
-            acc += vNoise(p) * amp;
-            p = mat2(1.62, -1.21, 1.21, 1.62) * p + vec2(4.7, 9.2);
-            amp *= 0.48;
-          }
-          return acc;
-        }
-
-        float craterProfile(vec2 p, float seed) {
-          float r = length(p);
-          float n1 = fbm(p * 3.1 + vec2(seed * 7.3, seed * 3.9));
-          float n2 = fbm(p * 6.8 - vec2(seed * 4.1, seed * 11.2));
-          float warpR = r + (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.09;
-          // 中心凹陷深坑 + 中圈隆起翻土棱缘
-          float pit = -smoothstep(0.58, 0.08, warpR) * 0.65;
-          float rim = smoothstep(0.30, 0.56, warpR) * (1.0 - smoothstep(0.58, 0.90, warpR)) * 0.48;
-          return pit + rim + (n2 - 0.5) * 0.14 * (1.0 - smoothstep(0.65, 1.0, warpR));
-        }
-
-        void main() {
-          vec2 p = vUv * 2.0 - 1.0;
-          float r = length(p);
-          if (r > 1.0) discard;
-
-          float nEdge = fbm(p * 3.6 + vec2(vSeed * 9.1, vSeed * 5.7));
-          float nRay = fbm(vec2(atan(p.y, p.x) * 2.8 + vSeed * 5.3, r * 3.2));
-          float edgeR = r + (nEdge - 0.5) * 0.28 + (nRay - 0.5) * 0.16;
-          if (edgeR > 0.98) discard;
-
-          // 有限差分估算翻土隆起法线并点乘真实主太阳方向
-          float eps = 0.035;
-          float hC = craterProfile(p, vSeed);
-          float hX = craterProfile(p + vec2(eps, 0.0), vSeed);
-          float hZ = craterProfile(p + vec2(0.0, eps), vSeed);
-          float dhdx = (hX - hC) / eps;
-          float dhdz = (hZ - hC) / eps;
-          vec3 upCross = cross(vWorldTangentZ, vWorldTangentX);
-          vec3 upW = length(upCross) > 1e-4 ? normalize(upCross) : vec3(0.0, 1.0, 0.0);
-          vec3 rimCand = upW - vWorldTangentX * (dhdx * 0.55) - vWorldTangentZ * (dhdz * 0.55);
-          vec3 rimN = length(rimCand) > 1e-4 ? normalize(rimCand) : vec3(0.0, 1.0, 0.0);
-          vec3 safeSun = length(uSunDir) > 1e-4 ? normalize(uSunDir) : vec3(-0.48, 0.82, 0.31);
-          float sunLit = clamp(dot(rimN, safeSun) * 0.55 + 0.45, 0.22, 1.15);
-
-          float pitMask = 1.0 - smoothstep(0.14, 0.54, edgeR);
-          float scorchMask = 1.0 - smoothstep(0.42, 0.95, edgeR);
-          float rimMask = smoothstep(0.34, 0.58, edgeR) * (1.0 - smoothstep(0.64, 0.96, edgeR));
-          float ejectaSpeck = smoothstep(0.56, 0.82, nEdge * 0.7 + nRay * 0.45) * (1.0 - smoothstep(0.55, 0.98, edgeR));
-
-          vec3 freshSoil = vec3(0.068, 0.052, 0.036) * sunLit;
-          vec3 charredPit = vec3(0.007, 0.006, 0.006);
-          vec3 sootRing = vec3(0.020, 0.017, 0.014) * (0.65 + 0.35 * sunLit);
-
-          vec3 col = mix(freshSoil, sootRing, clamp(scorchMask * 0.78, 0.0, 1.0));
-          col = mix(col, charredPit, clamp(pitMask * 0.92, 0.0, 1.0));
-          col += freshSoil * (rimMask * 0.55 + ejectaSpeck * 0.42);
-
-          // 新建弹坑初期（前 ~4 秒）爆心焦缝微弱暗红余烬热点（绝不过曝）
-          float emberDecay = exp(-max(0.0, vAgeSec) * 0.62);
-          float emberMask = pitMask * smoothstep(0.58, 0.86, nEdge) * emberDecay;
-          col += vec3(0.82, 0.14, 0.02) * emberMask;
-
-          float alpha = clamp(scorchMask * 0.88 + rimMask * 0.52 + ejectaSpeck * 0.38, 0.0, 0.95);
-          alpha *= (1.0 - smoothstep(0.84, 0.98, edgeR));
-          // 战略高空视距下温和淡出 30mm 碎小弹点，保留中/重型主弹坑作为战场毁伤地标
-          if (vRadius < 4.0) {
-            alpha *= (1.0 - smoothstep(580.0, 960.0, uCameraSpan));
-          }
-          if (alpha < 0.025) discard;
-          gl_FragColor = finalizeVfxColor(col, alpha, uLinearOutput);
-        }
-      `,
+    this.craterSystem = new StereoCraterSystem({
+      THREE: this.THREE,
+      scene: this.scene,
+      terrainSupport: this.terrainSupport,
+      physicsEngine: this.physicsEngine,
+      packedHeightRef: this._packedHeightRef,
+      mapBounds: this._mapBounds,
+      linearOutput: this.linearOutput,
+      sunDir: this._sunDir,
+      onEmitEmberSmoke: (x, y, z, radius, tier, simNowSec) => {
+        if (!this.smokeChunkPool) return;
+        const s = this._allocSmoke();
+        const h1 = hash11(x * 0.37 + z * 0.53 + simNowSec * 3.1);
+        const h2 = hash11(x * 0.71 - z * 0.29 + simNowSec * 5.7);
+        s.active = true;
+        s.age = 0;
+        s.life = tier >= 2 ? (3.2 + h1 * 1.4) : (2.2 + h1 * 0.9);
+        s.layerKind = 2;
+        s.x = x + (h1 - 0.5) * radius * 0.35;
+        s.y = y + 0.12;
+        s.z = z + (h2 - 0.5) * radius * 0.35;
+        s.vx = (h1 - 0.5) * 0.55;
+        s.vy = 1.35 + h2 * 0.85;
+        s.vz = (h2 - 0.5) * 0.55;
+        s.windX = 1.1;
+        s.windZ = 0.45;
+        s.gravity = 0;
+        s.drag = 0.42;
+        s.buoyancy = 0.35;
+        s.baseScale = clamp(radius * 0.16, 0.7, 2.2);
+        s.endScale = s.baseScale * 2.4;
+        s.rot = h1 * Math.PI * 2;
+        s.rotSpeed = (h2 - 0.5) * 0.65;
+        s.seed = (h1 * 10.0) % 10;
+        s.clusterHeightNorm = 0.35;
+        s.heatGain = 0;
+      },
     });
-
-    const mesh = new THREE.InstancedMesh(geo, mat, MAX_CRATERS);
-    mesh.name = 'vfx_pool_4_craters';
-    mesh.count = 0;
-    mesh.visible = false;
-    mesh.frustumCulled = false;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    mesh.renderOrder = 4;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.craterPool = mesh;
-    this._craterAttrSeed = geo.getAttribute('aSeed');
-    this._craterAttrAgeSec = geo.getAttribute('aAgeSec');
-    this._craterAttrRadius = geo.getAttribute('aRadius');
-    this.vfxRoot.add(mesh);
+    this.craterPool = this.craterSystem.craterPool;
   }
 
   /**
@@ -1988,11 +2839,12 @@ export class RealisticVfxEngine {
   /**
    * 每帧开始前同步相机视锥、观察方向、三档视距与 680p 单位像素尺寸。
    */
-  setFrameCamera(camera, spanMeters) {
+  setFrameCamera(camera, spanMeters, focusCenter = null) {
     this.spanMeters = Number.isFinite(spanMeters) ? spanMeters : this.spanMeters;
     this.lodTier = resolveVfxLodTier(this.spanMeters);
-    this._uMeterPerPixel.value = clamp(this.spanMeters / 680.0, 0.08, 4.0);
+    this._uMeterPerPixel.value = clamp(this.spanMeters / 540.0, 0.08, 4.0);
     if (this._uCraterSpan) this._uCraterSpan.value = this.spanMeters;
+    this.craterSystem?.setFrameCamera?.(camera, this.spanMeters, focusCenter);
     if (camera) {
       camera.updateMatrixWorld();
       this._projScreenMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -2082,6 +2934,42 @@ export class RealisticVfxEngine {
     slot.clusterHeightNorm = 0.5;
     slot.heatGain = 0;
     return slot;
+  }
+
+  /**
+   * 为血雾（layerKind=7）分配槽位：
+   * 1. 若未达活跃血雾上限，优先取 smokeChunkPool 空闲槽；
+   * 2. 若已达活跃血雾上限或烟雾池已满，优先回收最老的一枚现有血雾（layerKind===7），
+   *    绝不抢占爆炸烟尘槽位，也彻底杜绝激战满池后“新击杀零喷血”。
+   */
+  _allocBloodSmoke() {
+    if (this._activeBloodChunkCount < MAX_ACTIVE_BLOOD_CHUNKS) {
+      const freeSlot = this._allocFreeSmokeOnly();
+      if (freeSlot) return freeSlot;
+    }
+    let oldestIdx = -1;
+    let oldestRatio = -1;
+    for (let i = 0; i < MAX_SMOKE_CHUNKS; i += 1) {
+      const s = this._smokeSlots[i];
+      if (!s.active || s.layerKind !== 7) continue;
+      const ratio = s.age / Math.max(0.05, s.life);
+      if (ratio > oldestRatio) {
+        oldestRatio = ratio;
+        oldestIdx = i;
+      }
+    }
+    if (oldestIdx < 0) return null;
+    const recycled = this._smokeSlots[oldestIdx];
+    if (this._activeBloodChunkCount > 0) this._activeBloodChunkCount -= 1;
+    recycled.windX = 0;
+    recycled.windZ = 0;
+    recycled.burstDrag = 0;
+    recycled.burstWindowSec = 0;
+    recycled.buoyancy = 0;
+    recycled.expGrowK = 0;
+    recycled.clusterHeightNorm = 0.5;
+    recycled.heatGain = 0;
+    return recycled;
   }
 
   /**
@@ -2297,160 +3185,26 @@ export class RealisticVfxEngine {
   }
 
   /**
-   * 写入层 5 贴合地形 FBM 焦黑弹坑（512 双分区 + 空间重叠去重合并，重型主弹坑永不被 30mm 小弹点顶掉）。
+   * 写入立体视差弹坑（薄委派至 StereoCraterSystem，含材质感知、水域拦截、建筑收缩与 L2 3D 翻土/碎板绑定）。
    */
-  _addCrater(worldPos, radius) {
-    const wx = Number(worldPos?.x) || 0;
-    const wz = Number(worldPos?.z) || 0;
-    const r = Math.max(0.8, Number(radius) || 2.0);
-    const isMajor = r >= 4.0;
-
-    if (!isMajor) {
-      // 1) 轻型弹点若落在现有主弹坑范围内，直接跳过不浪费槽位且避免叠黑过绘
-      for (let i = 0; i < MAJOR_CRATER_SLOTS; i += 1) {
-        const c = this._craterSlots[i];
-        if (!c.active) continue;
-        const dx = wx - c.x;
-        const dz = wz - c.z;
-        const thr = c.radius * 0.78;
-        if (dx * dx + dz * dz <= thr * thr) {
-          this._dedupedCraterCount += 1;
-          return;
-        }
-      }
-      // 2) 若极近处已有轻型弹点，仅刷新余烬年龄并略微扩张半径，不重复占槽
-      for (let i = MAJOR_CRATER_SLOTS; i < MAX_CRATERS; i += 1) {
-        const c = this._craterSlots[i];
-        if (!c.active) continue;
-        const dx = wx - c.x;
-        const dz = wz - c.z;
-        const thr = Math.max(r, c.radius) * 0.62;
-        if (dx * dx + dz * dz <= thr * thr) {
-          c.radius = Math.min(3.4, Math.max(c.radius, r) * 1.06);
-          c.ageSec = 0;
-          this._craterDirty = true;
-          this._dedupedCraterCount += 1;
-          return;
-        }
-      }
-    } else {
-      // 主弹坑空间同心去重（允许边缘叠压形成连片弹坑群，仅合并几乎同心重叠）
-      for (let i = 0; i < MAJOR_CRATER_SLOTS; i += 1) {
-        const c = this._craterSlots[i];
-        if (!c.active) continue;
-        const dx = wx - c.x;
-        const dz = wz - c.z;
-        const thr = Math.max(r, c.radius) * 0.36;
-        if (dx * dx + dz * dz <= thr * thr) {
-          c.radius = Math.max(c.radius, r);
-          c.ageSec = 0;
-          this._craterDirty = true;
-          this._dedupedCraterCount += 1;
-          return;
-        }
-      }
-      // 吸收覆盖范围内的旧轻型小弹点，腾出轻型槽位并降低 GPU 过绘
-      const absorbR2 = (r * 0.72) * (r * 0.72);
-      for (let i = MAJOR_CRATER_SLOTS; i < MAX_CRATERS; i += 1) {
-        const c = this._craterSlots[i];
-        if (!c.active) continue;
-        const dx = wx - c.x;
-        const dz = wz - c.z;
-        if (dx * dx + dz * dz <= absorbR2) {
-          c.active = false;
-        }
-      }
-    }
-
-    let slotIdx;
-    if (isMajor) {
-      slotIdx = this._majorCraterCursor;
-      this._majorCraterCursor = (this._majorCraterCursor + 1) % MAJOR_CRATER_SLOTS;
-    } else {
-      slotIdx = MAJOR_CRATER_SLOTS + this._lightCraterCursor;
-      this._lightCraterCursor = (this._lightCraterCursor + 1) % LIGHT_CRATER_SLOTS;
-    }
-    const slot = this._craterSlots[slotIdx];
-    const gy = this.terrainSupport?.heightAt?.(wx, wz) ?? (worldPos.y || 0);
-    slot.active = true;
-    slot.x = wx;
-    slot.y = gy + 0.16;
-    slot.z = wz;
-    slot.radius = r;
-    slot.rotY = ((wx * 13.7 + wz * 7.3) % (Math.PI * 2));
-    slot.seed = fract(Math.abs(wx * 0.371 + wz * 0.619 + r * 0.17)) * 10.0;
-    slot.ageSec = 0;
-    this._craterDirty = true;
+  _addCrater(worldPos, radius, opts = null) {
+    return this.craterSystem?.addCrater?.(worldPos, radius, opts) || null;
   }
 
   /**
-   * Phase 2 精密 2m 高度场就绪后重新将既有弹坑贴合到精确地面高度与坡度。
+   * Phase 2 精密 2m 高度场就绪后重新将既有弹坑与 L2 3D 碎块贴合到精确地面高度与坡度。
    */
   realignCratersToTerrain() {
-    if (!this.terrainSupport) return;
-    for (let i = 0; i < MAX_CRATERS; i += 1) {
-      const c = this._craterSlots[i];
-      if (!c.active) continue;
-      const gy = this.terrainSupport.heightAt?.(c.x, c.z);
-      if (Number.isFinite(gy)) c.y = gy + 0.16;
-    }
-    this._craterDirty = true;
+    this.craterSystem?.realignCratersToTerrain?.();
   }
 
-  _syncCraterPool(dt) {
-    let anyEmberAging = false;
-    for (let i = 0; i < MAX_CRATERS; i += 1) {
-      const c = this._craterSlots[i];
-      if (!c.active) continue;
-      if (c.ageSec < 8.0) {
-        c.ageSec += dt;
-        anyEmberAging = true;
-      }
-    }
-    if (!this._craterDirty && !anyEmberAging) return;
-    const needMatrix = this._craterDirty;
-    this._craterDirty = false;
-    let count = 0;
-    let majorCount = 0;
-    let lightCount = 0;
-    const eps = 2.0;
-    for (let i = 0; i < MAX_CRATERS; i += 1) {
-      const c = this._craterSlots[i];
-      if (!c.active) continue;
-      if (i < MAJOR_CRATER_SLOTS) majorCount += 1;
-      else lightCount += 1;
-      if (needMatrix) {
-        const hL = this.terrainSupport?.heightAt?.(c.x - eps, c.z) ?? c.y;
-        const hR = this.terrainSupport?.heightAt?.(c.x + eps, c.z) ?? c.y;
-        const hD = this.terrainSupport?.heightAt?.(c.x, c.z - eps) ?? c.y;
-        const hU = this.terrainSupport?.heightAt?.(c.x, c.z + eps) ?? c.y;
-        this._dir.set(hL - hR, 2.0 * eps, hD - hU).normalize();
-        this._quat.setFromUnitVectors(this._up, this._dir);
-        this._tmpQuat.setFromAxisAngle(this._dir, c.rotY);
-        this._quat.premultiply(this._tmpQuat);
-        this._pos.set(c.x, c.y, c.z);
-        this._scale.set(c.radius, 1, c.radius);
-        this._mat4.compose(this._pos, this._quat, this._scale);
-        this.craterPool.setMatrixAt(count, this._mat4);
-        this._craterAttrSeed.array[count] = c.seed;
-        this._craterAttrRadius.array[count] = c.radius;
-      }
-      this._craterAttrAgeSec.array[count] = c.ageSec;
-      count += 1;
-    }
-    this._activeCraterCount = count;
-    this._activeMajorCraterCount = majorCount;
-    this._activeLightCraterCount = lightCount;
-    this.craterPool.count = count;
-    this.craterPool.visible = count > 0;
-    if (count > 0) {
-      if (needMatrix) {
-        this.craterPool.instanceMatrix.needsUpdate = true;
-        this._craterAttrSeed.needsUpdate = true;
-        this._craterAttrRadius.needsUpdate = true;
-      }
-      this._craterAttrAgeSec.needsUpdate = true;
-    }
+  _syncCraterPool(dt, simNowSec = 0) {
+    if (!this.craterSystem) return;
+    this.craterSystem.update(dt, simNowSec);
+    this._activeCraterCount = this.craterSystem._activeCraterCount;
+    this._activeMajorCraterCount = this.craterSystem._activeMajorCraterCount;
+    this._activeLightCraterCount = this.craterSystem._activeLightCraterCount;
+    this._dedupedCraterCount = this.craterSystem._dedupedCraterCount;
   }
 
   /**
@@ -2557,22 +3311,86 @@ export class RealisticVfxEngine {
    * - `medium` (AGM-65 / Hydra 70): 锐利闪爆 + 贴地破碎扬尘 + 细长冷白破片烟丝 + 密集拉丝火花 + 紧凑翻滚立体黑灰烟柱
    * - `light` (GAU-8 30mm HEI) / `light_api` (30mm API): 干脆碰击闪光 + 极细金白拉丝火花 + 深褐碎土 + 贴地浅灰尘烟
    */
-  spawnExplosion(worldPos, tier = 'medium', dir = null, simNowSec = 0) {
+  /**
+   * SCAV-64：复用池 3 发射 6~10 束斜向上 55°~75° 焦土/破片喷射柱（Ejecta，0 新增 DrawCall、热路径零 GC）。
+   */
+  _spawnObliqueEjectaColumns(bx, gy, bz, tier, blastScale, lobeCount, seedBase, simNowSec) {
+    if (this.lodTier === 'far') return;
+    const isHeavy = tier === 'heavy';
+    const colCount = this.lodTier === 'near'
+      ? (isHeavy ? 9 : 5)
+      : (isHeavy ? 5 : 3);
+    const beadsPerCol = isHeavy ? 3 : 2;
+    for (let c = 0; c < colCount; c += 1) {
+      const h1 = hash11(seedBase + c * 31.7 + 4.3);
+      const h2 = hash11(seedBase + c * 47.1 + 9.1);
+      const lobeIdx = c % Math.max(1, lobeCount);
+      const ang = this._lobeAngles[lobeIdx] + ((c / colCount) - 0.5) * 1.45 + (h1 - 0.5) * 0.42;
+      const elevRad = ((55 + h2 * 20) * Math.PI) / 180; // 55°~75° 冲天斜柱
+      const cosE = Math.cos(elevRad);
+      const sinE = Math.sin(elevRad);
+      const baseSpeed = (isHeavy ? (32 + h1 * 18) : (20 + h1 * 12)) * Math.min(1.35, blastScale);
+      for (let b = 0; b < beadsPerCol; b += 1) {
+        const s = this._allocSmoke();
+        const frac = b / Math.max(1, beadsPerCol - 1);
+        const spd = baseSpeed * (0.62 + frac * 0.42);
+        const isDirtHead = b === beadsPerCol - 1;
+        s.active = true;
+        s.age = 0;
+        s.life = isDirtHead
+          ? (isHeavy ? (1.35 + h2 * 0.55) : (0.88 + h2 * 0.35))
+          : (isHeavy ? (2.2 + h1 * 0.95) : (1.35 + h1 * 0.55));
+        // 顶端用非发光深褐焦土头（layerKind=1），尾柱用紧实深灰焦烟（layerKind=2）
+        s.layerKind = isDirtHead ? 1 : 2;
+        s.x = bx + Math.cos(ang) * (1.2 + frac * 1.8);
+        s.y = gy + 0.7 + frac * 1.6;
+        s.z = bz + Math.sin(ang) * (1.2 + frac * 1.8);
+        s.vx = Math.cos(ang) * cosE * spd;
+        s.vy = sinE * spd;
+        s.vz = Math.sin(ang) * cosE * spd;
+        s.windX = 1.4;
+        s.windZ = 0.6;
+        s.gravity = isDirtHead ? 26.0 : 9.5;
+        s.drag = isDirtHead ? 0.32 : 1.75;
+        s.burstDrag = isDirtHead ? 0 : 6.2;
+        s.burstWindowSec = isDirtHead ? 0 : 0.24;
+        s.buoyancy = isDirtHead ? 0 : 0.65;
+        s.expGrowK = 4.8;
+        s.baseScale = isDirtHead
+          ? (isHeavy ? (0.78 + h1 * 0.52) : (0.48 + h1 * 0.32))
+          : (isHeavy ? (2.2 + h2 * 1.1) : (1.35 + h2 * 0.65));
+        s.endScale = isDirtHead
+          ? (s.baseScale * 0.72)
+          : (isHeavy ? (7.4 + h1 * 2.8) : (4.4 + h1 * 1.8));
+        s.rot = (h1 + b * 0.37) * Math.PI * 2;
+        s.rotSpeed = (h2 - 0.5) * (isDirtHead ? 9.0 : 1.4);
+        s.seed = (c * 0.29 + b * 0.17 + simNowSec) % 10;
+        s.clusterHeightNorm = 0.32 + frac * 0.52;
+        s.heatGain = isDirtHead ? 0 : (0.55 * (1.0 - frac));
+      }
+    }
+  }
+
+  spawnExplosion(worldPos, tier = 'medium', dir = null, simNowSec = 0, blastRadiusM = 0) {
     const jitterCrater = fract(Math.abs((worldPos.x || 0) * 7.1 + (worldPos.z || 0) * 3.7));
+    const hasBlastR = Number.isFinite(blastRadiusM) && blastRadiusM > 0;
     const craterR = tier === 'heavy'
-      ? 14.5
+      ? (hasBlastR ? clamp(blastRadiusM * 0.48, 9.6, 11.8) : 10.2)
       : tier === 'medium'
-        ? 6.5
+        ? (hasBlastR ? clamp(blastRadiusM * 0.44, 5.0, 6.4) : 5.4)
         : tier === 'vehicle_light'
           ? (3.45 + jitterCrater * 0.30)
           : tier === 'light_api'
-            ? (1.25 + jitterCrater * 0.55)
-            : (2.1 + jitterCrater * 0.85);
-    this._addCrater(worldPos, craterR);
+            ? (1.65 + jitterCrater * 0.60)
+            : (2.05 + jitterCrater * 0.80);
+    const blastScale = hasBlastR
+      ? clamp(blastRadiusM / (tier === 'heavy' ? 22.0 : 12.0), 0.85, 2.05)
+      : 1.0;
+    this._addCrater(worldPos, craterR, { tier });
 
     const cullRadius = tier === 'heavy' ? 88 : tier === 'medium' ? 48 : tier === 'vehicle_light' ? 32 : 14;
     const inFrustum = this._isInFrustum(worldPos, cullRadius);
-    const gy = this.terrainSupport?.heightAt?.(worldPos.x, worldPos.z) ?? (worldPos.y || 0);
+    const gy = safeTerrainHeightAt(this.terrainSupport, worldPos.x, worldPos.z, Number.isFinite(worldPos.y) ? worldPos.y : 0);
     const bx = worldPos.x;
     const by = Math.max(gy + 0.2, worldPos.y || gy + 0.2);
     const bz = worldPos.z;
@@ -2637,19 +3455,40 @@ export class RealisticVfxEngine {
       glow.baseScale = 11.0; glow.endScale = 58.0; glow.intensity = 1.25;
 
       const ember = this._allocBlast();
-      ember.active = true; ember.age = 0; ember.life = 2.6;
+      ember.active = true; ember.age = 0; ember.delay = 0; ember.life = 0.52;
       ember.layerKind = 3;
       ember.x = bx; ember.y = gy + 0.20; ember.z = bz;
-      ember.baseScale = 4.5; ember.endScale = 14.0; ember.intensity = 0.42;
+      ember.baseScale = 4.2; ember.endScale = 9.5; ember.intensity = 0.36;
 
       if (lod !== 'far') {
-        // L2：非发光贴地外卷破碎扬尘气浪（彻底替代科幻半球护盾与规则双圆环）
+        // SCAV-64 L2：双层高速超压冷凝冲击波白环（0~0.26s 极速横扫 1.45R，0 新增 DC）
+        const shockMain = this._allocBlast();
+        shockMain.active = true; shockMain.age = 0; shockMain.delay = 0;
+        shockMain.life = 0.26 * Math.min(1.25, blastScale);
+        shockMain.layerKind = 5; shockMain.tag = 'heavy_shock_main';
+        shockMain.x = bx; shockMain.y = gy + 0.36; shockMain.z = bz;
+        shockMain.baseScale = 4.6 * blastScale; shockMain.endScale = 44.0 * blastScale; shockMain.intensity = 1.16;
+        shockMain.seed = seedBase + 4.9; shockMain.rotY = hash11(seedBase + 5.1) * Math.PI * 2;
+
+        const shockEcho = this._allocBlast();
+        shockEcho.active = true; shockEcho.age = 0; shockEcho.delay = 0.045;
+        shockEcho.life = 0.32 * Math.min(1.25, blastScale);
+        shockEcho.layerKind = 5; shockEcho.tag = 'heavy_shock_echo';
+        shockEcho.x = bx; shockEcho.y = gy + 0.32; shockEcho.z = bz;
+        shockEcho.baseScale = 3.8 * blastScale; shockEcho.endScale = 35.0 * blastScale; shockEcho.intensity = 0.74;
+        shockEcho.seed = seedBase + 8.3; shockEcho.rotY = hash11(seedBase + 9.7) * Math.PI * 2;
+
+        // L2：非发光贴地外卷破碎扬尘气浪（1.25R 贴地横扫，自然遮蔽外圈破片倒伏切换）
         const dustWave = this._allocBlast();
-        dustWave.active = true; dustWave.age = 0; dustWave.life = 0.85;
+        dustWave.active = true; dustWave.age = 0; dustWave.delay = 0;
+        dustWave.life = 1.48 * Math.min(1.35, blastScale);
         dustWave.layerKind = 4; dustWave.tag = 'heavy_wave_1';
-        dustWave.x = bx; dustWave.y = gy + 0.24; dustWave.z = bz;
-        dustWave.baseScale = 5.5; dustWave.endScale = 64.0; dustWave.intensity = 1.15;
+        dustWave.x = bx; dustWave.y = gy + 0.26; dustWave.z = bz;
+        dustWave.baseScale = 7.2 * blastScale; dustWave.endScale = 92.0 * blastScale; dustWave.intensity = 1.26;
         dustWave.seed = seedBase + 1.3; dustWave.rotY = hash11(seedBase + 2.1) * Math.PI * 2;
+
+        // SCAV-64：9 束 55°~75° 斜向上高速焦土/破片喷射柱（Ejecta）
+        this._spawnObliqueEjectaColumns(bx, gy, bz, 'heavy', blastScale, lobeCount, seedBase, simNowSec);
 
         // L2：破碎云絮冷灰白破片烟缕（8–10 条，适度缩短避免满屏笔直蜘蛛白网）
         this._spawnRadialFragmentJets(bx, gy, bz, HEAVY_FRAGMENT_JET_OPTS, lod === 'near' ? 9 : 5, lobeCount, simNowSec);
@@ -2657,38 +3496,71 @@ export class RealisticVfxEngine {
         // L3：极细 HDR 拉丝火花雨（独立于暗褐泥块）
         this._spawnSparkStreaks(bx, by, bz, HEAVY_SPARK_OPTS, Math.max(8, Math.round(24 * density)), lobeCount, simNowSec);
 
-        // L2/L4：非对称浅灰白贴地翻滚气浪尘墙（与中轴炭黑烟柱形成《Defilade》高反差）
-        const dustCloudCount = Math.max(5, Math.round(18 * density));
+        // L2/L4 内层：火球根部暖橙内散射主尘浪（提供立体厚度与暖光过渡）
+        const dustCloudCount = Math.max(6, Math.round(18 * density));
         for (let i = 0; i < dustCloudCount; i += 1) {
           const s = this._allocSmoke();
           const h1 = hash11(seedBase + i * 7.31);
           const h2 = hash11(seedBase + i * 13.7);
           const lobeIdx = i % lobeCount;
-          const ang = this._lobeAngles[lobeIdx] + (h1 - 0.5) * 1.15;
-          const spd = (34 + h2 * 22) * this._lobeWeights[lobeIdx];
+          const ang = this._lobeAngles[lobeIdx] + (h1 - 0.5) * 1.18;
+          const spd = (40 + h2 * 26) * Math.min(1.35, blastScale) * this._lobeWeights[lobeIdx];
           s.active = true; s.age = 0;
-          s.life = 2.0 + h1 * 1.05;
+          s.life = 2.35 + h1 * 1.15;
           s.layerKind = 5;
-          s.x = bx + Math.cos(ang) * (2.5 + h2 * 3.0);
-          s.y = gy + 1.4 + h1 * 1.2;
-          s.z = bz + Math.sin(ang) * (2.5 + h2 * 3.0);
+          s.x = bx + Math.cos(ang) * (3.0 + h2 * 3.4);
+          s.y = gy + 1.5 + h1 * 1.4;
+          s.z = bz + Math.sin(ang) * (3.0 + h2 * 3.4);
           s.vx = Math.cos(ang) * spd;
-          s.vy = 4.2 + h2 * 3.4;
+          s.vy = 4.6 + h2 * 3.8;
           s.vz = Math.sin(ang) * spd;
           s.windX = 1.6; s.windZ = 0.7;
-          s.gravity = 0.8;
-          s.drag = 1.45;
-          s.burstDrag = 7.8;
-          s.burstWindowSec = 0.26;
-          s.buoyancy = 0.45;
-          s.expGrowK = 5.5;
-          s.baseScale = 4.2 + h1 * 2.2;
-          s.endScale = 16.5 + h2 * 7.5;
+          s.gravity = 0.85;
+          s.drag = 1.40;
+          s.burstDrag = 6.8;
+          s.burstWindowSec = 0.28;
+          s.buoyancy = 0.48;
+          s.expGrowK = 5.8;
+          s.baseScale = (5.2 + h1 * 2.6) * Math.min(1.35, blastScale);
+          s.endScale = (21.5 + h2 * 9.5) * Math.min(1.35, blastScale);
           s.rot = h1 * Math.PI * 2;
           s.rotSpeed = (h2 - 0.5) * 1.1;
           s.seed = (i * 0.23 + simNowSec) % 10;
           s.clusterHeightNorm = 0.22 + h2 * 0.24;
-          s.heatGain = 0;
+          s.heatGain = 0.86 + h1 * 0.30;
+        }
+
+        // L2 外层：1.25R 贴地高速大尘幕裙摆（Ground Dust Skirt，0 新增 DC；贴地横扫 26~40m 遮蔽生杀切换后缓缓沉降）
+        const skirtCount = Math.max(6, Math.round(16 * density));
+        for (let i = 0; i < skirtCount; i += 1) {
+          const s = this._allocSmoke();
+          const h1 = hash11(seedBase + 101.7 + i * 9.37);
+          const h2 = hash11(seedBase + 211.3 + i * 15.1);
+          const ang = (i / skirtCount) * Math.PI * 2 + (h1 - 0.5) * 0.36;
+          const spd = (58 + h2 * 32) * Math.min(1.38, blastScale);
+          s.active = true; s.age = 0;
+          s.life = 2.15 + h1 * 0.95;
+          s.layerKind = 5;
+          s.x = bx + Math.cos(ang) * (4.2 + h2 * 3.8);
+          s.y = gy + 0.85 + h1 * 0.75;
+          s.z = bz + Math.sin(ang) * (4.2 + h2 * 3.8);
+          s.vx = Math.cos(ang) * spd;
+          s.vy = 1.6 + h2 * 1.4;
+          s.vz = Math.sin(ang) * spd;
+          s.windX = 1.4; s.windZ = 0.6;
+          s.gravity = 0.65;
+          s.drag = 1.55;
+          s.burstDrag = 3.1;
+          s.burstWindowSec = 0.42;
+          s.buoyancy = 0.20;
+          s.expGrowK = 4.6;
+          s.baseScale = (5.8 + h1 * 2.8) * Math.min(1.38, blastScale);
+          s.endScale = (25.0 + h2 * 11.5) * Math.min(1.38, blastScale);
+          s.rot = h1 * Math.PI * 2;
+          s.rotSpeed = (h2 - 0.5) * 0.85;
+          s.seed = (i * 0.37 + 4.1 + simNowSec) % 10;
+          s.clusterHeightNorm = 0.14 + h2 * 0.14;
+          s.heatGain = 0.24 + h1 * 0.16;
         }
       }
 
@@ -2844,12 +3716,25 @@ export class RealisticVfxEngine {
       glow.baseScale = 5.0; glow.endScale = 24.0; glow.intensity = 1.08;
 
       if (lod !== 'far') {
+        // SCAV-64：155mm/导弹中程锐利超压冷凝冲击波白环（0~0.19s 扩张至 1.45R）
+        const medShock = this._allocBlast();
+        medShock.active = true; medShock.age = 0; medShock.delay = 0;
+        medShock.life = 0.19 * Math.min(1.25, blastScale);
+        medShock.layerKind = 5; medShock.tag = 'medium_shock';
+        medShock.x = bx; medShock.y = gy + 0.28; medShock.z = bz;
+        medShock.baseScale = 2.4 * blastScale; medShock.endScale = 23.0 * blastScale; medShock.intensity = 1.04;
+        medShock.seed = seedBase + 4.3; medShock.rotY = hash11(seedBase + 3.9) * Math.PI * 2;
+
         const dustWave = this._allocBlast();
-        dustWave.active = true; dustWave.age = 0; dustWave.life = 0.56;
+        dustWave.active = true; dustWave.age = 0; dustWave.delay = 0;
+        dustWave.life = 0.68 * Math.min(1.4, blastScale);
         dustWave.layerKind = 4; dustWave.tag = 'medium_wave';
         dustWave.x = bx; dustWave.y = gy + 0.18; dustWave.z = bz;
-        dustWave.baseScale = 2.6; dustWave.endScale = 30.0; dustWave.intensity = 1.0;
+        dustWave.baseScale = 3.0 * blastScale; dustWave.endScale = 35.0 * blastScale; dustWave.intensity = 1.08;
         dustWave.seed = seedBase + 2.7; dustWave.rotY = hash11(seedBase + 1.7) * Math.PI * 2;
+
+        // SCAV-64：5 束 55°~75° 斜向上高速焦土喷射柱
+        this._spawnObliqueEjectaColumns(bx, gy, bz, 'medium', blastScale, lobeCount, seedBase, simNowSec);
 
         // 破碎云絮冷灰白破片烟缕（4–6 条）
         this._spawnRadialFragmentJets(bx, gy, bz, MEDIUM_FRAGMENT_JET_OPTS, lod === 'near' ? 6 : 4, lobeCount, simNowSec);
@@ -2857,38 +3742,38 @@ export class RealisticVfxEngine {
         // 极细拉丝火花
         this._spawnSparkStreaks(bx, by, bz, MEDIUM_SPARK_OPTS, Math.max(5, Math.round(14 * density)), lobeCount, simNowSec);
 
-        // 非对称浅灰白翻滚气浪尘团
-        const medDustCount = Math.max(3, Math.round(9 * density));
+        // 暖橙内散射大尘浪 + 贴地裙摆（速度与扩散尺度覆盖 1.15R 杀伤环）
+        const medDustCount = Math.max(6, Math.round(16 * density));
         for (let i = 0; i < medDustCount; i += 1) {
           const s = this._allocSmoke();
           const h1 = hash11(seedBase + i * 9.1);
           const h2 = hash11(seedBase + i * 17.3);
           const lobeIdx = i % lobeCount;
           const ang = this._lobeAngles[lobeIdx] + (h1 - 0.5) * 1.1;
-          const spd = (20 + h2 * 14) * this._lobeWeights[lobeIdx];
+          const spd = (32 + h2 * 22) * blastScale * this._lobeWeights[lobeIdx];
           s.active = true; s.age = 0;
-          s.life = 1.35 + h1 * 0.65;
+          s.life = (1.95 + h1 * 0.90) * Math.min(1.35, blastScale);
           s.layerKind = 5;
-          s.x = bx + Math.cos(ang) * 1.6;
-          s.y = gy + 0.9 + h2 * 0.7;
-          s.z = bz + Math.sin(ang) * 1.6;
+          s.x = bx + Math.cos(ang) * (2.2 * blastScale);
+          s.y = gy + 0.95 + h2 * 0.75;
+          s.z = bz + Math.sin(ang) * (2.2 * blastScale);
           s.vx = Math.cos(ang) * spd;
-          s.vy = 2.6 + h2 * 2.2;
+          s.vy = 2.4 + h2 * 2.0;
           s.vz = Math.sin(ang) * spd;
           s.windX = 1.3; s.windZ = 0.5;
-          s.gravity = 0.6;
-          s.drag = 1.65;
-          s.burstDrag = 8.0;
-          s.burstWindowSec = 0.22;
-          s.buoyancy = 0.35;
-          s.expGrowK = 5.4;
-          s.baseScale = 2.4 + h1 * 1.2;
-          s.endScale = 9.2 + h2 * 3.8;
+          s.gravity = 0.65;
+          s.drag = 1.45;
+          s.burstDrag = 4.6;
+          s.burstWindowSec = 0.34;
+          s.buoyancy = 0.32;
+          s.expGrowK = 5.0;
+          s.baseScale = (3.4 + h1 * 1.6) * Math.min(1.45, blastScale);
+          s.endScale = (16.0 + h2 * 6.8) * Math.min(1.55, blastScale);
           s.rot = h1 * Math.PI * 2;
-          s.rotSpeed = (h2 - 0.5) * 1.2;
+          s.rotSpeed = (h2 - 0.5) * 1.1;
           s.seed = (i * 0.31 + simNowSec) % 10;
-          s.clusterHeightNorm = 0.25 + h2 * 0.25;
-          s.heatGain = 0;
+          s.clusterHeightNorm = 0.20 + h2 * 0.20;
+          s.heatGain = 0.56 + h1 * 0.24;
         }
       }
 
@@ -3151,9 +4036,21 @@ export class RealisticVfxEngine {
     glow.x = bx; glow.y = gy + 0.18; glow.z = bz;
     glow.baseScale = 2.4; glow.endScale = 8.4; glow.intensity = 1.02;
 
+    // SCAV-64：30mm HEI 短促紧凑超压微环（0.11s, 6.8m）拉开与中/重炮冲击层级
+    if (lod !== 'far') {
+      const lightShock = this._allocBlast();
+      lightShock.active = true; lightShock.age = 0; lightShock.delay = 0;
+      lightShock.life = 0.11;
+      lightShock.layerKind = 5; lightShock.tag = 'light_shock';
+      lightShock.x = bx; lightShock.y = gy + 0.22; lightShock.z = bz;
+      lightShock.baseScale = 1.0; lightShock.endScale = 6.8; lightShock.intensity = 0.76;
+      lightShock.seed = seedBase + 3.1; lightShock.rotY = hash11(seedBase + 1.3) * Math.PI * 2;
+    }
+
     // 贴地非发光溅射扬尘波（1.4 -> 8.5m, 0.36s，强化扫射走廊连片翻滚冲击感）
     const splashDust = this._allocBlast();
-    splashDust.active = true; splashDust.age = 0; splashDust.life = 0.36;
+    splashDust.active = true; splashDust.age = 0; splashDust.delay = 0;
+    splashDust.life = 0.36;
     splashDust.layerKind = 4; splashDust.tag = 'light_splash';
     splashDust.x = bx; splashDust.y = gy + 0.18; splashDust.z = bz;
     splashDust.baseScale = 1.4; splashDust.endScale = 8.5; splashDust.intensity = 0.96;
@@ -3411,7 +4308,7 @@ export class RealisticVfxEngine {
     if (!worldPos) return 0;
     if (this.lodTier === 'far' || !this._isInFrustum(worldPos, 8)) return 0;
     const maxPerFrame = this.lodTier === 'mid' ? MAX_BLOOD_SPAWNS_MID : MAX_BLOOD_SPAWNS_PER_FRAME;
-    if (this._bloodFrameSpawned >= maxPerFrame || this._activeBloodChunkCount >= MAX_ACTIVE_BLOOD_CHUNKS) return 0;
+    if (this._bloodFrameSpawned >= maxPerFrame) return 0;
 
     const kind = opts?.kind ?? 'hit';
     const dir = opts?.dir ?? null;
@@ -3445,31 +4342,32 @@ export class RealisticVfxEngine {
       }
     }
 
-    const gy = this.terrainSupport?.heightAt?.(wx, wz) ?? (Number.isFinite(worldPos.y) ? worldPos.y : 0);
+    const gy = safeTerrainHeightAt(this.terrainSupport, wx, wz, Number.isFinite(worldPos.y) ? worldPos.y : 0);
     const wy = Number.isFinite(worldPos.y) ? Math.max(gy + 0.18, worldPos.y) : (gy + 0.9);
     const sc = clamp(Number.isFinite(scale) ? scale : 1.0, 0.4, 2.5);
     const seedBase = wx * 0.37 + wz * 0.61 + nowSec * 17.3 + this.bloodBurstEmittedCount * 1.13;
     const h0 = hash11(seedBase);
 
     let wantCount = 1;
-    let minLife = 0.18;
-    let maxLife = 0.28;
-    let minScale = 0.26;
-    let maxScale = 0.85;
-    if (kind === 'blast_group') {
-      wantCount = this.lodTier === 'mid' ? 3 : 4;
-      minLife = 0.28;
-      maxLife = 0.44;
-      minScale = 0.55;
-      maxScale = 1.85;
+    let minLife = 0.14;
+    let maxLife = 0.24;
+    let minScale = 0.28;
+    let maxScale = 0.88;
+    if (kind === 'blast_group' || kind === 'gib') {
+      const isBlastGroup = kind === 'blast_group';
+      wantCount = this.lodTier === 'mid' ? 2 : (isBlastGroup ? 4 : 3);
+      minLife = 0.20;
+      maxLife = isBlastGroup ? 0.38 : 0.32;
+      minScale = isBlastGroup ? 0.58 : 0.46;
+      maxScale = isBlastGroup ? 2.05 : 1.65;
     } else if (kind === 'kill') {
-      wantCount = this.lodTier === 'mid' ? 2 : (h0 > 0.45 ? 3 : 2);
-      minLife = 0.28;
-      maxLife = 0.44;
-      minScale = 0.40;
-      maxScale = 1.45;
+      wantCount = this.lodTier === 'mid' ? 1 : 2;
+      minLife = 0.18;
+      maxLife = 0.30;
+      minScale = 0.38;
+      maxScale = 1.25;
     } else {
-      wantCount = this.lodTier === 'mid' ? 1 : (h0 > 0.5 ? 2 : 1);
+      wantCount = 1;
     }
 
     let dirX = 0;
@@ -3489,14 +4387,15 @@ export class RealisticVfxEngine {
 
     let emitted = 0;
     for (let i = 0; i < wantCount; i += 1) {
-      if (this._bloodFrameSpawned >= maxPerFrame || this._activeBloodChunkCount >= MAX_ACTIVE_BLOOD_CHUNKS) break;
-      const s = this._allocFreeSmokeOnly();
+      if (this._bloodFrameSpawned >= maxPerFrame) break;
+      const s = this._allocBloodSmoke();
       if (!s) break;
       const h1 = hash11(seedBase + i * 13.7 + 1.9);
       const h2 = hash11(seedBase + i * 29.3 + 4.1);
       const h3 = hash11(seedBase + i * 43.1 + 7.3);
       const ang = (h1 + i * 0.37) * Math.PI * 2;
-      const radSpd = (kind === 'blast_group' ? 4.2 : (kind === 'kill' ? 3.2 : 2.2)) + h2 * 2.0;
+      const radSpd = (kind === 'blast_group' || kind === 'gib' ? 4.8 : (kind === 'kill' ? 3.4 : 2.4)) + h2 * 2.2;
+      const dirPush = (kind === 'gib' || kind === 'blast_group') ? 5.6 : 3.8;
 
       s.active = true;
       s.age = 0;
@@ -3505,21 +4404,21 @@ export class RealisticVfxEngine {
       s.x = wx + (h1 - 0.5) * 0.35 * sc;
       s.y = wy + (h2 - 0.5) * 0.25 * sc;
       s.z = wz + (h3 - 0.5) * 0.35 * sc;
-      s.vx = Math.cos(ang) * radSpd + dirX * 2.6;
-      s.vy = 1.4 + h2 * 2.1 + dirY * 1.4;
-      s.vz = Math.sin(ang) * radSpd + dirZ * 2.6;
+      s.vx = Math.cos(ang) * radSpd + dirX * dirPush;
+      s.vy = 1.6 + h2 * 2.4 + dirY * 2.0;
+      s.vz = Math.sin(ang) * radSpd + dirZ * dirPush;
       s.windX = 0.35;
       s.windZ = 0.15;
-      s.gravity = 4.2;
-      s.drag = 4.6;
+      s.gravity = 5.4;
+      s.drag = 5.2;
       s.burstDrag = 0;
       s.burstWindowSec = 0;
       s.buoyancy = 0;
-      s.expGrowK = 4.5;
+      s.expGrowK = 6.2;
       s.baseScale = minScale * sc * (0.88 + h1 * 0.24);
       s.endScale = maxScale * sc * (0.88 + h2 * 0.24);
       s.rot = h3 * Math.PI * 2;
-      s.rotSpeed = (h1 - 0.5) * 3.2;
+      s.rotSpeed = (h1 - 0.5) * 3.8;
       s.seed = fract(seedBase + i * 0.41) * 10.0;
       s.clusterHeightNorm = 0.5;
       s.heatGain = 0;
@@ -3529,7 +4428,11 @@ export class RealisticVfxEngine {
       this._activeBloodChunkCount += 1;
     }
 
-    if (emitted > 0) {
+    // SCAV-60/V2：同步发射 1 DC 抛物线立体血块、飙血丝线与弹着泥屑（支持冲击波波前延迟 delaySec）
+    const delaySec = Number.isFinite(opts?.delaySec) ? opts.delaySec : 0;
+    const goreEmitted = this._spawnGoreStreaks(wx, wy, wz, dirX, dirY, dirZ, kind, sc, seedBase, delaySec);
+
+    if (emitted > 0 || goreEmitted > 0) {
       const slot = this._bloodDedupCursor;
       const wOff = slot * 2;
       ringPos[wOff] = wx;
@@ -3539,7 +4442,7 @@ export class RealisticVfxEngine {
       if (this._bloodDedupCount < BLOOD_DEDUP_SLOTS) this._bloodDedupCount += 1;
       this.bloodBurstEmittedCount += 1;
     }
-    return emitted;
+    return emitted + goreEmitted;
   }
 
   /**
@@ -3933,7 +4836,7 @@ export class RealisticVfxEngine {
     for (let i = 0; i < offsets.length; i += 1) {
       const px = origin.x + hx * offsets[i];
       const pz = origin.z + hz * offsets[i];
-      const py = (this.terrainSupport?.heightAt?.(px, pz) ?? origin.y) + 0.12;
+      const py = safeTerrainHeightAt(this.terrainSupport, px, pz, Number.isFinite(origin.y) ? origin.y : 0) + 0.12;
       const pt = { x: px, y: py, z: pz };
       this._addCrater(pt, radii[i]);
       this.spawnDamageSmokePuff(pt, false, {
@@ -4212,7 +5115,7 @@ export class RealisticVfxEngine {
         continue;
       }
       const depthKey = -(b.x * lookX + b.y * lookY + b.z * lookZ);
-      const layerBias = b.layerKind === 0 ? 50000.0 : (b.layerKind === 3 ? 25000.0 : 0.0);
+      const layerBias = b.layerKind === 0 ? 50000.0 : (b.layerKind === 3 ? 25000.0 : (b.layerKind === 5 ? 12000.0 : 0.0));
       this._blastOrder[blastCount] = i;
       this._blastKeys[blastCount] = depthKey + layerBias;
       blastCount += 1;
@@ -4222,7 +5125,9 @@ export class RealisticVfxEngine {
     for (let out = 0; out < blastCount; out += 1) {
       const b = this._blastSlots[this._blastOrder[out]];
       const norm = clamp(b.age / b.life, 0, 1);
-      const easeOut = b.layerKind === 4 ? easeOutExpo(norm, 5.2) : (1 - Math.pow(1 - norm, 2.4));
+      const easeOut = b.layerKind === 5
+        ? easeOutExpo(norm, 6.2)
+        : (b.layerKind === 4 ? easeOutExpo(norm, 5.2) : (1 - Math.pow(1 - norm, 2.4)));
       const sc = b.baseScale + (b.endScale - b.baseScale) * easeOut;
       this._pos.set(b.x, b.y, b.z);
       this._quat.identity();
@@ -4275,7 +5180,7 @@ export class RealisticVfxEngine {
       s.rot += s.rotSpeed * dt;
 
       if (s.layerKind === 1) {
-        const gy = this.terrainSupport?.heightAt?.(s.x, s.z) ?? 0;
+        const gy = safeTerrainHeightAt(this.terrainSupport, s.x, s.z, 0);
         if (s.y < gy + 0.15) {
           s.y = gy + 0.15;
           s.vx *= 0.28;
@@ -4331,8 +5236,8 @@ export class RealisticVfxEngine {
       this._smokeAttrMeta.needsUpdate = true;
     }
 
-    // 4. 更新池 4：FBM 非规则弹坑与余烬时间衰减
-    this._syncCraterPool(dt);
+    // 4. 更新池 4：立体视差弹坑、L2 3D 翻土/碎板与分级软淘汰
+    this._syncCraterPool(dt, simNowSec);
     if (this._activeCraterCount > 0) this.activeExplosionLayers.add('L5_crater');
 
     // 5. 更新池 5：共享 Billboard 软边条带网格（零每帧闭包 + 翼尖涡流空闲自动衰减回收 + 坠落炭黑烟带）
@@ -4524,7 +5429,7 @@ export class RealisticVfxEngine {
         c.x += c.vx * dt;
         c.y += c.vy * dt;
         c.z += c.vz * dt;
-        const gy = this.terrainSupport?.heightAt?.(c.x, c.z) ?? 0;
+        const gy = safeTerrainHeightAt(this.terrainSupport, c.x, c.z, 0);
         if (c.y < gy + 0.12) {
           c.y = gy + 0.12;
           c.vx *= 0.48;
@@ -4621,6 +5526,248 @@ export class RealisticVfxEngine {
         this._shimmerAttrGeo.needsUpdate = true;
       }
     }
+
+    // 8. 更新独立 1 DC 抛物线立体血块、飙血丝线与弹着泥屑池（支持波前延迟，落地无缝转交持久落场血块池）
+    if (this.goreStreakPool) {
+      let goreWrite = 0;
+      const minPixelWidth = clamp((this.spanMeters / 540.0) * 0.90, 0.09, 0.44);
+      const kindArr = this._goreAttrKind.array;
+      const alphaArr = this._goreAttrAlpha.array;
+      for (let i = 0; i < MAX_GORE_STREAKS; i += 1) {
+        const g = this._goreSlots[i];
+        if (!g.active) continue;
+        if (g.delay > 0) {
+          g.delay -= dt;
+          continue;
+        }
+        g.age += dt;
+        const maxT = g.landed ? (g.life + g.restLife) : g.life;
+        if (g.age >= maxT) {
+          g.active = false;
+          continue;
+        }
+        if (!g.landed) {
+          const drag = Math.exp(-1.65 * dt);
+          g.vx *= drag;
+          g.vz *= drag;
+          g.vy = g.vy * drag - 18.5 * dt;
+          g.x += g.vx * dt;
+          g.y += g.vy * dt;
+          g.z += g.vz * dt;
+          const gy = safeTerrainHeightAt(this.terrainSupport, g.x, g.z, 0);
+          if (g.y <= gy + 0.06) {
+            g.y = gy + 0.06;
+            if (!g.bounced && Math.abs(g.vy) > 3.2 && g.kind !== 0) {
+              g.bounced = true;
+              g.vy = Math.abs(g.vy) * 0.24;
+              g.vx *= 0.38;
+              g.vz *= 0.38;
+              if (g.kind !== 2) this._onGoreImpact?.(g.x, g.z, g.size * 6.5);
+            } else {
+              g.landed = true;
+              g.vx = g.vy = g.vz = 0;
+              g.age = Math.max(g.age, g.life * 0.92);
+              if (g.kind !== 2) this._onGoreImpact?.(g.x, g.z, g.size * 7.0);
+              if (!g.settled && g.kind !== 0) {
+                g.settled = true;
+                const settledKind = g.kind === 2 ? 2 : (g.size >= 0.21 ? 0 : 1);
+                this._pushSettledGore(g.x, gy, g.z, g.size, settledKind, this._simClockSec);
+              }
+            }
+          }
+        }
+        const spd = Math.hypot(g.vx, g.vy, g.vz);
+        const wSize = Math.max(g.size, minPixelWidth * (g.kind === 0 ? 0.72 : 1.0));
+        let lenZ = wSize;
+        if (!g.landed && spd > 0.4) {
+          this._dir.set(g.vx / spd, g.vy / spd, g.vz / spd);
+          this._quat.setFromUnitVectors(this._forwardAxis, this._dir);
+          const stretch = g.kind === 0 ? clamp(spd * 0.14, 1.5, 5.2) : clamp(spd * 0.05, 1.0, 1.75);
+          lenZ = wSize * stretch;
+        } else {
+          this._quat.identity();
+        }
+        const fade = g.landed
+          ? clamp(1.0 - (g.age - g.life * 0.92) / Math.max(0.06, g.restLife + g.life * 0.08), 0, 1)
+          : clamp(1.0 - (g.age / g.life) * 0.38, 0.30, 1.0);
+        const shrink = g.landed ? (0.55 + 0.45 * fade) : 1.0;
+        this._pos.set(g.x, g.y, g.z);
+        this._scale.set(wSize * shrink, (g.landed ? wSize * 0.42 : wSize) * shrink, lenZ * shrink);
+        this._mat4.compose(this._pos, this._quat, this._scale);
+        this.goreStreakPool.setMatrixAt(goreWrite, this._mat4);
+        kindArr[goreWrite] = g.kind;
+        alphaArr[goreWrite] = fade * (g.kind === 0 ? 0.92 : 0.90);
+        goreWrite += 1;
+      }
+      this._activeGoreStreakCount = goreWrite;
+      this.goreStreakPool.count = goreWrite;
+      this.goreStreakPool.visible = goreWrite > 0;
+      if (goreWrite > 0) {
+        this.goreStreakPool.instanceMatrix.needsUpdate = true;
+        this._goreAttrKind.needsUpdate = true;
+        this._goreAttrAlpha.needsUpdate = true;
+      }
+    }
+
+    // 9. 更新 1 DC 持久落场血块与焦土碎渣池时间 uniform（仅新增写入时上传 GPU，全部过期自动归零 0 DC）
+    if (this.settledGorePool && this._settledGoreUniforms) {
+      this._settledGoreUniforms.uTime.value = this._simClockSec;
+      if (this._settledGoreUsed > 0 && (this._simClockSec - (this._settledGoreLastPushSec || 0)) > SETTLED_GORE_TTL_SEC * 1.30) {
+        this._settledGoreUsed = 0;
+        this._settledGoreCursor = 0;
+      }
+      this.settledGorePool.count = this._settledGoreUsed;
+      this.settledGorePool.visible = this._settledGoreUsed > 0;
+      if (this._settledGoreDirty) {
+        this.settledGorePool.instanceMatrix.needsUpdate = true;
+        this._settledGoreAttrMeta.needsUpdate = true;
+        this._settledGoreDirty = false;
+      }
+    }
+
+    // 10. SCAV-64：更新 1 DC 掀飞翻滚尸骸与贴地高度投影池（重力翻滚、空中滴血、砸地弹跳血滑痕、滑停碎解沉淀）
+    if (this.launchedBodyPool) {
+      let bodyInstWrite = 0;
+      let activeBodies = 0;
+      const metaArr = this._launchedBodyAttrMeta.array;
+      const airDrag = Math.exp(-0.28 * dt);
+      for (let i = 0; i < MAX_LAUNCHED_BODIES; i += 1) {
+        const b = this._launchedBodies[i];
+        if (!b.active) continue;
+        if (b.delay > 0) {
+          b.delay -= dt;
+          continue;
+        }
+        b.age += dt;
+        if (b.age >= b.life) {
+          b.active = false;
+          continue;
+        }
+        let fadeAlpha = 1.0;
+        if (!b.landed) {
+          b.vx *= airDrag;
+          b.vz *= airDrag;
+          b.vy = b.vy * airDrag - 24.0 * dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          b.z += b.vz * dt;
+          b.rx += b.avx * dt;
+          b.ry += b.avy * dt;
+          b.rz += b.avz * dt;
+          const gy = safeTerrainHeightAt(this.terrainSupport, b.x, b.z, b.groundY);
+          b.groundY = gy;
+          // 空中高度 > 0.65m 节流撒下细碎血滴尾迹（不抢占主池，热路径零 GC）
+          const hAbove = b.y - gy;
+          if (hAbove > 0.65 && this.goreStreakPool && this.lodTier === 'near') {
+            b.dripTimer -= dt;
+            if (b.dripTimer <= 0) {
+              b.dripTimer = 0.11 + b.seed * 0.05;
+              const g = this._allocGoreSlot();
+              g.active = true;
+              g.delay = 0;
+              g.age = 0;
+              g.life = 0.34;
+              g.kind = 0;
+              g.x = b.x;
+              g.y = b.y;
+              g.z = b.z;
+              g.vx = b.vx * 0.28;
+              g.vy = Math.min(-0.8, b.vy * 0.25);
+              g.vz = b.vz * 0.28;
+              g.size = 0.11;
+              g.landed = false;
+              g.bounced = true;
+              g.settled = true;
+              g.restLife = 0.05;
+              this.goreStreaksEmittedCount += 1;
+            }
+          }
+          if (b.y <= gy + 0.24) {
+            b.y = gy + 0.24;
+            if (!b.bounced && Math.abs(b.vy) > 3.6) {
+              b.bounced = true;
+              b.vy = Math.abs(b.vy) * (0.28 + b.seed * 0.10);
+              b.vx *= 0.48;
+              b.vz *= 0.48;
+              b.avx *= 0.55;
+              b.avy *= 0.55;
+              b.avz *= 0.55;
+              // 首次重砸地面：拖出方案 A 长条血滑痕 + 飞溅小血块
+              this._onBodyGroundImpact?.(b.x, b.z, b.vx, b.vz, true);
+            } else {
+              b.landed = true;
+              b.slideAge = 0;
+              b.vy = 0;
+              b.vx *= 0.45;
+              b.vz *= 0.45;
+              b.avx = b.avy = b.avz = 0;
+              // 二次落停：抹出终末血痕并直接碎解沉淀为 3D 静态血肉碎块（绝不退回僵硬倒地模型）
+              this._onBodyGroundImpact?.(b.x, b.z, b.vx, b.vz, false);
+              const hSpd = Math.hypot(b.vx, b.vz);
+              const udx = hSpd > 0.1 ? (b.vx / hSpd) : 0;
+              const udz = hSpd > 0.1 ? (b.vz / hSpd) : 0;
+              this.scatterZombieBloodChunks(b.x, b.z, udx, udz, b.variant !== 2, this._simClockSec);
+            }
+          }
+        } else {
+          // 落停贴地短滑并快速淡出回收（0.28s 融入地表血肉残骸）
+          const slideDrag = Math.exp(-8.5 * dt);
+          b.vx *= slideDrag;
+          b.vz *= slideDrag;
+          b.x += b.vx * dt;
+          b.z += b.vz * dt;
+          b.y = safeTerrainHeightAt(this.terrainSupport, b.x, b.z, b.groundY) + 0.14;
+          b.slideAge += dt;
+          if (b.slideAge >= 0.28) {
+            b.active = false;
+            continue;
+          }
+          fadeAlpha = 1.0 - b.slideAge / 0.28;
+        }
+
+        const heightAbove = Math.max(0, b.y - b.groundY);
+        const heightNorm = clamp(heightAbove / 14.0, 0, 1);
+
+        // 实例 A：空中/翻滚尸骸本体（带 540p 最小可视体量保护）
+        const bodyScale = b.scale * (b.landed ? (0.86 + 0.14 * fadeAlpha) : 1.0);
+        this._pos.set(b.x, b.y, b.z);
+        this._euler.set(b.rx, b.ry, b.rz);
+        this._quat.setFromEuler(this._euler);
+        this._scale.set(bodyScale, bodyScale, bodyScale);
+        this._mat4.compose(this._pos, this._quat, this._scale);
+        this.launchedBodyPool.setMatrixAt(bodyInstWrite, this._mat4);
+        const mo = bodyInstWrite * 4;
+        metaArr[mo] = b.variant;
+        metaArr[mo + 1] = fadeAlpha * 0.96;
+        metaArr[mo + 2] = b.seed;
+        metaArr[mo + 3] = heightNorm;
+        bodyInstWrite += 1;
+
+        // 实例 B：贴地高度软投影圆盘（随高度略微放大并柔和淡化，540p 俯视高度感核心）
+        if (bodyInstWrite < MAX_LAUNCHED_INSTANCES && heightAbove > 0.20) {
+          const shadowScale = b.scale * (b.variant === 2 ? 0.58 : 0.95) * (0.85 + heightNorm * 0.95);
+          this._pos.set(b.x, b.groundY + 0.03, b.z);
+          this._quat.identity();
+          this._scale.set(shadowScale, 1.0, shadowScale);
+          this._mat4.compose(this._pos, this._quat, this._scale);
+          this.launchedBodyPool.setMatrixAt(bodyInstWrite, this._mat4);
+          const so = bodyInstWrite * 4;
+          metaArr[so] = 3.0;
+          metaArr[so + 1] = fadeAlpha * (0.44 * (1.0 - heightNorm * 0.62));
+          metaArr[so + 2] = b.seed;
+          metaArr[so + 3] = heightNorm;
+          bodyInstWrite += 1;
+        }
+        activeBodies += 1;
+      }
+      this._activeLaunchedBodyCount = activeBodies;
+      this.launchedBodyPool.count = bodyInstWrite;
+      this.launchedBodyPool.visible = bodyInstWrite > 0;
+      if (bodyInstWrite > 0) {
+        this.launchedBodyPool.instanceMatrix.needsUpdate = true;
+        this._launchedBodyAttrMeta.needsUpdate = true;
+      }
+    }
     this._bloodFrameSpawned = 0;
   }
 
@@ -4633,6 +5780,27 @@ export class RealisticVfxEngine {
       this.heatShimmerPool.count = 0;
       this.heatShimmerPool.visible = false;
     }
+    if (this.goreStreakPool) {
+      this.goreStreakPool.count = 0;
+      this.goreStreakPool.visible = false;
+    }
+    if (this.settledGorePool) {
+      this.settledGorePool.count = 0;
+      this.settledGorePool.visible = false;
+    }
+    if (this.launchedBodyPool) {
+      this.launchedBodyPool.count = 0;
+      this.launchedBodyPool.visible = false;
+    }
+    for (const b of this._launchedBodies) b.active = false;
+    this._launchedBodyCursor = 0;
+    this._activeLaunchedBodyCount = 0;
+    this.launchedBodiesEmittedCount = 0;
+    this.bloodFountainsEmittedCount = 0;
+    this._settledGoreCursor = 0;
+    this._settledGoreUsed = 0;
+    this._settledGoreDirty = false;
+    this.settledGoreCount = 0;
     this.tracerEmittedRed = 0;
     this.tracerEmittedGreen = 0;
     this.fumerEmittedCount = 0;
@@ -4641,8 +5809,12 @@ export class RealisticVfxEngine {
     this.apiImpactCount = 0;
     this.sparkStreakEmittedCount = 0;
     this.bloodBurstEmittedCount = 0;
+    this.goreStreaksEmittedCount = 0;
     this._activeBloodChunkCount = 0;
+    this._activeGoreStreakCount = 0;
     this._bloodFrameSpawned = 0;
+    this._goreCursor = 0;
+    for (const g of this._goreSlots) g.active = false;
     this._bloodDedupRing.fill(0);
     this._bloodDedupTimes.fill(-Infinity);
     this._bloodDedupLastNowSec = -Infinity;
@@ -4657,9 +5829,7 @@ export class RealisticVfxEngine {
     for (const f of this._flareSlots) f.active = false;
     for (const b of this._blastSlots) { b.active = false; b.delay = 0; b.tag = ''; }
     for (const s of this._smokeSlots) s.active = false;
-    for (const c of this._craterSlots) { c.active = false; c.ageSec = 0; c.isMajor = false; }
-    this._majorCraterCursor = 0;
-    this._lightCraterCursor = 0;
+    this.craterSystem?.clearAll?.();
     this._activeCraterCount = 0;
     this._activeMajorCraterCount = 0;
     this._activeLightCraterCount = 0;
@@ -4667,7 +5837,6 @@ export class RealisticVfxEngine {
     for (const r of this._ribbons) { r.active = false; r.count = 0; r.alpha = 0; }
     this._ribbonByKey.clear();
     for (const c of this._coneSlots) c.active = false;
-    this._craterDirty = true;
     this.update(0.001, 0);
   }
 
@@ -4675,9 +5844,10 @@ export class RealisticVfxEngine {
     const p1 = this.ordnancePool.visible && this.ordnancePool.count > 0 ? 1 : 0;
     const p2 = this.blastShellPool.visible && this.blastShellPool.count > 0 ? 1 : 0;
     const p3 = this.smokeChunkPool.visible && this.smokeChunkPool.count > 0 ? 1 : 0;
-    const p4 = this.craterPool.visible && this.craterPool.count > 0 ? 1 : 0;
+    const p4 = this.craterPool?.visible && this.craterPool.count > 0 ? 1 : 0;
     const p5 = this.sharedRibbonMesh.visible ? 1 : 0;
     const p6 = this.coneFxPool.visible && this.coneFxPool.count > 0 ? 1 : 0;
+    const stereoStats = this.craterSystem?.getStats?.() || null;
     const res = {
       vfxVersion: this.vfxVersion,
       poolDrawCalls: p1 + p2 + p3 + p4 + p5 + p6,
@@ -4686,10 +5856,12 @@ export class RealisticVfxEngine {
         ordnance: this.ordnancePool.count,
         blastShell: this.blastShellPool.count,
         smokeChunk: this.smokeChunkPool.count,
-        crater: this.craterPool.count,
+        crater: this.craterPool?.count || 0,
+        craterRubble: stereoStats?.activeRubbleCount || 0,
         ribbon: this._activeRibbonCount || 0,
         coneFx: this.coneFxPool.count,
       },
+      stereoCrater: stereoStats,
       activeParticles: this.ordnancePool.count + this.blastShellPool.count + this.smokeChunkPool.count + this.coneFxPool.count,
       activeRibbons: this._activeRibbonCount || 0,
       activeCraters: this._activeCraterCount,
@@ -4719,6 +5891,17 @@ export class RealisticVfxEngine {
       heatShimmerEnabled: this.heatShimmerEnabled,
       heatShimmerCount: this.heatShimmerEnabled ? (this._shimmerActiveCount || 0) : 0,
       heatShimmerDrawCalls: this.hasActiveHeatShimmer() ? 1 : 0,
+      goreStreaksActive: this._activeGoreStreakCount || 0,
+      goreStreaksEmitted: this.goreStreaksEmittedCount || 0,
+      goreDrawCalls: (this.goreStreakPool?.visible && this.goreStreakPool.count > 0 ? 1 : 0)
+        + (this.settledGorePool?.visible && this.settledGorePool.count > 0 ? 1 : 0)
+        + (this.launchedBodyPool?.visible && this.launchedBodyPool.count > 0 ? 1 : 0),
+      settledGoreUsed: this._settledGoreUsed || 0,
+      settledGoreTotal: this.settledGoreCount || 0,
+      launchedBodiesActive: this._activeLaunchedBodyCount || 0,
+      launchedBodiesEmitted: this.launchedBodiesEmittedCount || 0,
+      launchedBodyDrawCalls: (this.launchedBodyPool?.visible && this.launchedBodyPool.count > 0) ? 1 : 0,
+      bloodFountainsEmitted: this.bloodFountainsEmittedCount || 0,
     };
     if (includeSamples) {
       res.samples = this.getDebugSamples();
@@ -4777,6 +5960,8 @@ export class RealisticVfxEngine {
       totalApiImpactsSpawned: this.apiImpactCount,
       bloodBurstEmittedCount: this.bloodBurstEmittedCount,
       activeBloodChunks: this._activeBloodChunkCount,
+      goreStreaksEmittedCount: this.goreStreaksEmittedCount,
+      activeGoreStreaks: this._activeGoreStreakCount,
       smokes,
       cones,
       ords,
@@ -4788,18 +5973,29 @@ export class RealisticVfxEngine {
     if (this._disposed) return;
     this._disposed = true;
     this.setSceneDepth(null);
+    this.craterSystem?.dispose?.();
     this.vfxRoot.removeFromParent();
-    for (const m of [this.ordnancePool, this.blastShellPool, this.smokeChunkPool, this.craterPool, this.sharedRibbonMesh, this.coneFxPool, this.heatShimmerPool]) {
+    for (const m of [this.ordnancePool, this.blastShellPool, this.smokeChunkPool, this.sharedRibbonMesh, this.coneFxPool, this.heatShimmerPool, this.goreStreakPool, this.settledGorePool, this.launchedBodyPool]) {
       m?.geometry?.dispose?.();
       m?.material?.dispose?.();
       if (m?.isInstancedMesh && typeof m.dispose === 'function') {
         m.dispose();
       }
     }
+    this._notifyVolumetricSmokeAtlasListeners({
+      normalAlphaTex: null,
+      heatThickTex: null,
+      ready: false,
+    });
+    this._smokeAtlasListeners.clear();
+    this._settledGoreFogTex?.dispose?.();
     this._fallbackNormalAlphaTex?.dispose?.();
     this._fallbackHeatThickTex?.dispose?.();
     this._dummyDepthTex?.dispose?.();
     this._loadedNormalAlphaTex?.dispose?.();
     this._loadedHeatThickTex?.dispose?.();
+    this._loadedNormalAlphaTex = null;
+    this._loadedHeatThickTex = null;
+    this.atlasReady = false;
   }
 }

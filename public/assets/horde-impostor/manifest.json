@@ -1,0 +1,66 @@
+{
+  "schema": "horde-impostor-atlas-v1",
+  "atlasWidth": 2048,
+  "atlasHeight": 1024,
+  "tilePx": 64,
+  "gridCols": 4,
+  "gridRows": 2,
+  "dirs": 8,
+  "frames": 8,
+  "elevationDeg": 38.0,
+  "roles": [
+    {
+      "slot": 0,
+      "roleId": "ZOM_Walker1",
+      "clip": "move"
+    },
+    {
+      "slot": 1,
+      "roleId": "ZOM_Walker2",
+      "clip": "move"
+    },
+    {
+      "slot": 2,
+      "roleId": "ZOM_Walker3",
+      "clip": "move"
+    },
+    {
+      "slot": 3,
+      "roleId": "ZOM_Walker4",
+      "clip": "move"
+    },
+    {
+      "slot": 4,
+      "roleId": "ZOM_Runner1",
+      "clip": "move"
+    },
+    {
+      "slot": 5,
+      "roleId": "ZOM_Runner2",
+      "clip": "move"
+    },
+    {
+      "slot": 6,
+      "roleId": "ZOM_Runner3",
+      "clip": "move"
+    },
+    {
+      "slot": 7,
+      "roleId": "ZOM_Walker1",
+      "clip": "idle"
+    }
+  ],
+  "files": {
+    "albedo": {
+      "path": "horde-impostor-albedo.png",
+      "bytes": 978689,
+      "sha256": "17759cecebb900aa34c563cb9312c179202b9fed735b1f342a1809eafd8be3de"
+    },
+    "normal": {
+      "path": "horde-impostor-normal.png",
+      "bytes": 1148289,
+      "sha256": "a5f57691e38c9b9efb56cff8cb5bdce6af4a78eb1152279668f350631fd333a2"
+    }
+  },
+  "opaqueCoverage": 0.13436
+}

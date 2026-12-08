@@ -1,0 +1,1567 @@
+<!doctype html>
+<html lang="zh-CN" data-ui-motion="spring">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 系统设置模块化重构预览（V001 · 方案 A 三栏 / 方案 B 双栏）</title>
+  <style>
+    :root {
+      --bg-canvas: #0b0d13;
+      --bg-pod: #12151f;
+      --bg-pod-2: #171b27;
+      --bg-slot: rgba(255, 255, 255, 0.032);
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --line-subtle: rgba(255, 255, 255, 0.075);
+      --line-base: rgba(255, 255, 255, 0.13);
+      --line-strong: rgba(255, 255, 255, 0.22);
+      --text-primary: #eef2f9;
+      --text-secondary: #9aa4b8;
+      --text-muted: #687389;
+      --text-inverse: #0c0e15;
+      --select: #f0d372;
+      --select-fill: rgba(240, 211, 114, 0.14);
+      --select-glow: rgba(240, 211, 114, 0.28);
+      --ground: #38e5c0;
+      --heli: #56c0ff;
+      --plane: #ff9b42;
+      --danger: #ff5266;
+      --warn: #ffb800;
+      --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+      --r-sm: 4px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --motion-scale: 1;
+      --dur-micro: calc(150ms * var(--motion-scale));
+      --dur-std: calc(270ms * var(--motion-scale));
+      --ease-enter: cubic-bezier(0.22, 1.24, 0.36, 1);
+      --ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+      --ease-flip: cubic-bezier(0.30, 1.28, 0.42, 1);
+    }
+
+    html[data-ui-motion="esports"] {
+      --motion-scale: 0.42;
+      --ease-enter: cubic-bezier(0.1, 0.9, 0.2, 1);
+      --ease-flip: cubic-bezier(0.12, 0.92, 0.22, 1);
+    }
+
+    html[data-ui-motion="reduced"] {
+      --motion-scale: 0.01;
+      --ease-enter: linear;
+      --ease-exit: linear;
+      --ease-flip: linear;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background:
+        radial-gradient(900px 440px at 84% -8%, rgba(240, 211, 114, 0.07), transparent 62%),
+        radial-gradient(760px 420px at 10% 35%, rgba(56, 229, 192, 0.045), transparent 64%),
+        var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .shell {
+      height: 100dvh;
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 14px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 顶栏（对齐 Scavenger 主壳） */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 9px 16px;
+      border-radius: var(--r-lg);
+      background: var(--bg-pod);
+      border: 1px solid var(--line-base);
+      flex: 0 0 auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .sigil {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #f6df8f, #d7b148);
+      color: var(--text-inverse);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 14px var(--select-glow);
+      flex: 0 0 auto;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--select);
+      line-height: 1.1;
+    }
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+
+    .skew-tabs {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .skew-tab {
+      border: 1px solid var(--line-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      padding: 7px 16px;
+      border-radius: var(--r-sm);
+      font-weight: 700;
+      font-size: 12.5px;
+      transform: skewX(-13deg);
+      cursor: pointer;
+      transition: background var(--dur-micro), color var(--dur-micro);
+    }
+    .skew-tab > span { display: inline-block; transform: skewX(13deg); }
+    .skew-tab.is-active {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: var(--text-inverse);
+      box-shadow: 0 4px 14px rgba(255, 255, 255, 0.16);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .layout-switch {
+      display: inline-flex;
+      position: relative;
+      padding: 3px;
+      border-radius: 7px;
+      background: rgba(9, 11, 17, 0.92);
+      border: 1px solid var(--line-base);
+      gap: 2px;
+    }
+    .layout-switch .flip-ink {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: calc(100% - 6px);
+      border-radius: 5px;
+      background: var(--select);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform var(--dur-std) var(--ease-flip), width var(--dur-std) var(--ease-flip);
+    }
+    .layout-switch button {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color var(--dur-micro);
+    }
+    .layout-switch button.is-active { color: var(--text-inverse); }
+
+    .cta-play {
+      border: 0;
+      background: linear-gradient(135deg, #f5dc86, #d9b44a);
+      color: var(--text-inverse);
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 8px 15px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(240, 211, 114, 0.22);
+    }
+
+    /* 主设置工作区：方案 A 三栏 / 方案 B 双栏 */
+    .settings-workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 236px minmax(0, 1fr) 360px;
+      gap: 14px;
+    }
+    .settings-workspace.is-scheme-b {
+      grid-template-columns: 236px minmax(0, 1fr);
+    }
+    .settings-workspace.is-scheme-b .preview-col {
+      display: none;
+    }
+
+    .panel {
+      background: var(--bg-pod);
+      border: 1px solid var(--line-base);
+      border-radius: var(--r-lg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左栏：分类导航 */
+    .nav-col {
+      padding: 14px 12px;
+      justify-content: space-between;
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .nav-head {
+      padding: 2px 8px 12px;
+      border-bottom: 1px solid var(--line-subtle);
+      margin-bottom: 10px;
+    }
+    .nav-head h2 {
+      margin: 4px 0 0;
+      font-size: 17px;
+      letter-spacing: 0.03em;
+    }
+
+    .cat-nav {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .cat-nav-ink {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      border-radius: var(--r-md);
+      background: linear-gradient(90deg, rgba(240, 211, 114, 0.16), rgba(240, 211, 114, 0.04));
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform var(--dur-std) var(--ease-flip), height var(--dur-std) var(--ease-flip);
+    }
+    .cat-nav-ink::before {
+      content: "";
+      position: absolute;
+      left: -1px;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--select);
+    }
+    .cat-btn {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: var(--r-md);
+      background: transparent;
+      color: var(--text-secondary);
+      text-align: left;
+      cursor: pointer;
+      transition: color var(--dur-micro), transform var(--dur-micro) var(--ease-enter);
+    }
+    .cat-btn:hover:not(.is-active) {
+      color: var(--text-primary);
+      background: var(--bg-slot);
+    }
+    .cat-btn.is-active {
+      color: var(--text-primary);
+    }
+    .cat-idx {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      width: 20px;
+      flex: 0 0 auto;
+    }
+    .cat-btn.is-active .cat-idx { color: var(--select); font-weight: 700; }
+    .cat-label {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cat-label strong { font-size: 13.5px; font-weight: 700; }
+    .cat-label small { font-size: 11px; color: var(--text-muted); }
+    .cat-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+    }
+    .cat-btn.is-active .cat-count {
+      background: rgba(240, 211, 114, 0.16);
+      color: var(--select);
+    }
+
+    .nav-foot {
+      padding: 10px 8px 2px;
+      border-top: 1px solid var(--line-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sync-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ground);
+      box-shadow: 0 0 8px rgba(56, 229, 192, 0.65);
+    }
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* 中栏：当前模块参数列表 */
+    .content-col {
+      display: flex;
+      flex-direction: column;
+    }
+    .content-head {
+      padding: 16px 20px 14px;
+      border-bottom: 1px solid var(--line-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex: 0 0 auto;
+    }
+    .content-head h3 {
+      margin: 4px 0 0;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+    }
+    .head-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(240, 211, 114, 0.36);
+      background: rgba(240, 211, 114, 0.1);
+      color: var(--select);
+    }
+
+    .content-scroll {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      padding: 14px 20px 18px;
+      scrollbar-width: thin;
+    }
+    @keyframes paneIn {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .cat-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: paneIn var(--dur-std) var(--ease-enter) both;
+    }
+    .cat-pane[hidden] { display: none; }
+
+    .section-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin: 8px 0 2px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-tag::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line-subtle);
+    }
+
+    /* 极简高对比参数行（单行 56px，右列统一 268px） */
+    .setting-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 268px;
+      align-items: center;
+      gap: 16px;
+      min-height: 56px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      background: var(--bg-slot);
+      border: 1px solid transparent;
+      transition: background var(--dur-micro), border-color var(--dur-micro), transform var(--dur-micro) var(--ease-enter);
+      cursor: default;
+    }
+    .setting-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 2.5px;
+      border-radius: 2px;
+      background: var(--select);
+      opacity: 0;
+      transition: opacity var(--dur-micro);
+    }
+    .setting-row:hover,
+    .setting-row.is-focused {
+      background: var(--bg-hover);
+      border-color: var(--line-base);
+    }
+    .setting-row.is-focused::before,
+    .setting-row:hover::before {
+      opacity: 1;
+    }
+
+    .row-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .row-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .row-brief {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: none;
+    }
+    /* 仅方案 B（无右栏时）显示精简一句副标题 */
+    .settings-workspace.is-scheme-b .row-brief {
+      display: block;
+    }
+    .row-ctrl {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* 统一定制下拉 .ui-select */
+    .ui-select {
+      position: relative;
+      width: 100%;
+    }
+    .ui-select-trigger {
+      width: 100%;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 6px;
+      border: 1px solid var(--line-base);
+      background: rgba(9, 11, 17, 0.9);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .ui-select-trigger:hover { border-color: var(--line-strong); }
+    .ui-select-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      padding: 4px;
+      border-radius: 8px;
+      background: #171b27;
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ui-select-menu[hidden] { display: none; }
+    .ui-select-opt {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ui-select-opt:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .ui-select-opt.is-selected { background: var(--select-fill); color: var(--select); }
+
+    /* 统一三档 FLIP 分段器（宽敞不裁字！） */
+    .seg-group {
+      position: relative;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+      padding: 3px;
+      border-radius: 7px;
+      background: rgba(9, 11, 17, 0.92);
+      border: 1px solid var(--line-base);
+    }
+    .seg-ink {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: calc(100% - 6px);
+      border-radius: 5px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(255, 255, 255, 0.22);
+      pointer-events: none;
+      z-index: 0;
+      transition: transform var(--dur-std) var(--ease-flip), width var(--dur-std) var(--ease-flip);
+    }
+    .seg-btn {
+      position: relative;
+      z-index: 1;
+      border: 0;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: color var(--dur-micro);
+    }
+    .seg-btn:hover:not(.is-active) { color: var(--text-primary); }
+    .seg-btn.is-active { color: var(--text-inverse); }
+
+    /* 开关 */
+    .toggle {
+      position: relative;
+      width: 46px;
+      height: 25px;
+      border-radius: 99px;
+      border: 1px solid var(--line-base);
+      background: rgba(9, 11, 17, 0.92);
+      cursor: pointer;
+      padding: 0;
+      transition: background var(--dur-micro), border-color var(--dur-micro);
+    }
+    .toggle::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--text-secondary);
+      transition: transform var(--dur-std) var(--ease-flip), background var(--dur-micro);
+    }
+    .toggle[aria-checked="true"] {
+      background: rgba(240, 211, 114, 0.22);
+      border-color: var(--select);
+    }
+    .toggle[aria-checked="true"]::after {
+      transform: translate3d(21px, 0, 0);
+      background: var(--select);
+    }
+    .toggle-state {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      min-width: 28px;
+      text-align: right;
+    }
+    .toggle-state.is-on { color: var(--select); }
+
+    /* 滑块（右侧贴百分比 + 轨道高光） */
+    .slider-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .range {
+      flex: 1;
+      accent-color: var(--select);
+      cursor: pointer;
+      height: 4px;
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      min-width: 40px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-btn {
+      border: 1px solid var(--line-base);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background var(--dur-micro), border-color var(--dur-micro);
+    }
+    .mini-btn:hover { background: rgba(240, 211, 114, 0.14); border-color: var(--select); color: var(--select); }
+
+    /* 手柄硬件诊断精简卡 */
+    .pad-card {
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: linear-gradient(135deg, rgba(86, 192, 255, 0.07), rgba(18, 21, 31, 0.9));
+      border: 1px solid rgba(86, 192, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+    .pad-card-info strong { display: block; font-size: 13px; color: var(--text-primary); }
+    .pad-card-info small { font-size: 11.5px; color: var(--text-secondary); }
+    .pad-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    details.exp-fold {
+      margin-top: 6px;
+      border-radius: var(--r-md);
+      border: 1px dashed var(--line-subtle);
+      padding: 8px 12px;
+    }
+    details.exp-fold summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      user-select: none;
+    }
+
+    /* 右栏：动态上下文示意与说明卡（方案 A 核心质感区） */
+    .preview-col {
+      padding: 16px;
+      gap: 14px;
+      background: linear-gradient(180deg, #141824 0%, #10131c 100%);
+    }
+    .preview-stage {
+      height: 196px;
+      border-radius: 9px;
+      border: 1px solid var(--line-base);
+      background: radial-gradient(circle at 50% 38%, #1d2334 0%, #0d1018 100%);
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+    }
+    .preview-stage-tag {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(11, 13, 19, 0.8);
+      border: 1px solid var(--line-subtle);
+      color: var(--select);
+    }
+    .preview-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+    .preview-body h4 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text-primary);
+    }
+    .preview-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+    .preview-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .p-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--line-subtle);
+      color: var(--text-secondary);
+    }
+    .p-chip strong { color: var(--text-primary); margin-left: 4px; }
+    .p-chip.is-good strong { color: var(--ground); }
+    .p-chip.is-gold strong { color: var(--select); }
+
+    /* 底栏 */
+    .bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: var(--r-lg);
+      background: var(--bg-pod);
+      border: 1px solid var(--line-base);
+      flex: 0 0 auto;
+    }
+    .bottom-keys {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--line-base);
+      color: var(--text-primary);
+      margin-right: 4px;
+    }
+    .bottom-actions { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid var(--line-base);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.09); }
+    .btn-danger { border-color: rgba(255, 82, 102, 0.45); color: #ff8c9a; background: rgba(255, 82, 102, 0.08); }
+    .btn-danger:hover { background: rgba(255, 82, 102, 0.18); }
+    .btn-primary { border: 0; background: var(--select); color: var(--text-inverse); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 72px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: #171b27;
+      border: 1px solid rgba(240, 211, 114, 0.5);
+      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translate3d(0, 10px, 0);
+      pointer-events: none;
+      transition: opacity var(--dur-micro), transform var(--dur-std) var(--ease-enter);
+      z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translate3d(0, 0, 0); }
+
+    /* 动效预览小演示条 */
+    @keyframes demoSlide {
+      0%, 15% { transform: translate3d(0, 0, 0); }
+      50%, 65% { transform: translate3d(124px, 0, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+    .motion-demo-track {
+      width: 210px;
+      height: 34px;
+      border-radius: 7px;
+      background: rgba(9, 11, 17, 0.9);
+      border: 1px solid var(--line-base);
+      padding: 4px;
+      position: relative;
+    }
+    .motion-demo-pill {
+      width: 78px;
+      height: 24px;
+      border-radius: 5px;
+      background: var(--select);
+      animation: demoSlide 1.8s var(--ease-flip) infinite;
+    }
+    html[data-ui-motion="esports"] .motion-demo-pill { animation-duration: 0.95s; }
+    html[data-ui-motion="reduced"] .motion-demo-pill { animation: none; transform: translate3d(62px, 0, 0); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- 顶部主导航（模拟 Scavenger 主壳 + 方案对比切换） -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="sigil" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L20.5 7V14.5C20.5 18.6 16.8 21.3 12 22.5C7.2 21.3 3.5 18.6 3.5 14.5V7L12 2.5Z" fill="currentColor"/>
+            <path d="M12 6.5L16.5 9.2V13.8C16.5 16.1 14.5 17.7 12 18.5C9.5 17.7 7.5 16.1 7.5 13.8V9.2L12 6.5Z" fill="#0c0e15"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SCAVENGER</div>
+          <div class="brand-sub">AIRBASE 9KM</div>
+        </div>
+      </div>
+
+      <nav class="skew-tabs" aria-label="主路由示意">
+        <button type="button" class="skew-tab"><span>作战大厅</span></button>
+        <button type="button" class="skew-tab"><span>武器库</span></button>
+        <button type="button" class="skew-tab is-active"><span>系统设置</span></button>
+      </nav>
+
+      <div class="top-right">
+        <div class="layout-switch" id="scheme-switch" role="group" aria-label="切换布局">
+          <span class="flip-ink" aria-hidden="true"></span>
+          <button type="button" class="is-active" data-scheme="A">三栏预览</button>
+          <button type="button" data-scheme="B">双栏简洁</button>
+        </div>
+        <button type="button" class="cta-play" id="btn-demo-play">进入战场</button>
+      </div>
+    </header>
+
+    <!-- 设置主体 -->
+    <main class="settings-workspace" id="workspace">
+      <!-- 左栏：4 大功能模块导航 -->
+      <aside class="panel nav-col" aria-label="设置分类">
+        <div>
+          <div class="nav-head">
+            <h2>系统设置</h2>
+          </div>
+          <nav class="cat-nav" id="cat-nav" role="tablist">
+            <span class="cat-nav-ink" id="cat-nav-ink" aria-hidden="true"></span>
+            <button type="button" class="cat-btn is-active" data-cat="video" role="tab" aria-selected="true">
+              <span class="cat-idx">01</span>
+              <span class="cat-label"><strong>画面与视效</strong></span>
+              <span class="cat-count">3</span>
+            </button>
+            <button type="button" class="cat-btn" data-cat="hud" role="tab" aria-selected="false">
+              <span class="cat-idx">02</span>
+              <span class="cat-label"><strong>界面与 HUD</strong></span>
+              <span class="cat-count">3</span>
+            </button>
+            <button type="button" class="cat-btn" data-cat="audio" role="tab" aria-selected="false">
+              <span class="cat-idx">03</span>
+              <span class="cat-label"><strong>音频与混音</strong></span>
+              <span class="cat-count">4</span>
+            </button>
+            <button type="button" class="cat-btn" data-cat="gamepad" role="tab" aria-selected="false">
+              <span class="cat-idx">04</span>
+              <span class="cat-label"><strong>操控与手柄</strong></span>
+              <span class="cat-count">5</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="nav-foot">
+          <div class="sync-badge"><span class="sync-dot"></span><span>自动保存</span></div>
+        </div>
+      </aside>
+
+      <!-- 中栏：纯净单行参数列表 -->
+      <section class="panel content-col" aria-label="设置项">
+        <div class="content-head">
+          <h3 id="pane-title" style="margin:0">画面与视效</h3>
+        </div>
+
+        <div class="content-scroll">
+          <!-- 模块 1：画面与视效 -->
+          <div class="cat-pane" data-pane="video">
+            <div class="setting-row is-focused" data-preview="aspect" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">画幅模式</span>
+                <span class="row-brief">540p 全屏自适应或 16:9 / 21:9</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="ui-select" id="sel-aspect" data-value="full">
+                  <button type="button" class="ui-select-trigger">
+                    <span class="ui-select-txt">全屏 540p</span>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
+                  </button>
+                  <div class="ui-select-menu" hidden>
+                    <button type="button" class="ui-select-opt is-selected" data-val="full">全屏 540p<span>✓</span></button>
+                    <button type="button" class="ui-select-opt" data-val="16:9">16:9<span></span></button>
+                    <button type="button" class="ui-select-opt" data-val="21:9">21:9 超宽<span></span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="bloom" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">HDR 辉光</span>
+                <span class="row-brief">增强爆炸与曳光弹溢光</span>
+              </div>
+              <div class="row-ctrl">
+                <button type="button" class="toggle" data-toggle="bloom" role="switch" aria-checked="true" aria-label="HDR 辉光"></button>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="dof" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">远景景深</span>
+                <span class="row-brief">仅柔化远景，前景与 HUD 锐利</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="seg-group" data-seg="dof">
+                  <span class="seg-ink" aria-hidden="true"></span>
+                  <button type="button" class="seg-btn" data-val="off">关闭</button>
+                  <button type="button" class="seg-btn is-active" data-val="soft">柔和</button>
+                  <button type="button" class="seg-btn" data-val="standard">标准</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 模块 2：界面与 HUD -->
+          <div class="cat-pane" data-pane="hud" hidden>
+            <div class="setting-row" data-preview="radar" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">雷达风格</span>
+                <span class="row-brief">小雷达军图，大地图暗绿</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="seg-group" data-seg="radar">
+                  <span class="seg-ink" aria-hidden="true"></span>
+                  <button type="button" class="seg-btn is-active" data-val="auto">双态</button>
+                  <button type="button" class="seg-btn" data-val="military">军图</button>
+                  <button type="button" class="seg-btn" data-val="phosphor">暗绿</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="size" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">界面尺码</span>
+                <span class="row-brief">原生字号与按钮高度</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="seg-group" data-seg="size">
+                  <span class="seg-ink" aria-hidden="true"></span>
+                  <button type="button" class="seg-btn" data-val="compact">紧凑</button>
+                  <button type="button" class="seg-btn is-active" data-val="lg">标准</button>
+                  <button type="button" class="seg-btn" data-val="xl">超大</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="motion" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">动效档位</span>
+                <span class="row-brief">弹力过渡 / 极速 / 关闭</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="seg-group" data-seg="motion">
+                  <span class="seg-ink" aria-hidden="true"></span>
+                  <button type="button" class="seg-btn is-active" data-val="spring">弹力</button>
+                  <button type="button" class="seg-btn" data-val="esports">极速</button>
+                  <button type="button" class="seg-btn" data-val="reduced">关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 模块 3：音频与混音 -->
+          <div class="cat-pane" data-pane="audio" hidden>
+            <div class="setting-row" data-preview="sfx" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">界面提示音</span>
+                <span class="row-brief">菜单确认音效</span>
+              </div>
+              <div class="row-ctrl">
+                <button type="button" class="mini-btn" id="btn-test-sfx">试听</button>
+                <button type="button" class="toggle" data-toggle="sfx" role="switch" aria-checked="true" aria-label="界面提示音"></button>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="sfxVol" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">提示音量</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="slider-wrap">
+                  <input type="range" class="range" data-range="sfxVol" min="0" max="100" value="35" />
+                  <span class="slider-val" data-val-for="sfxVol">35%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="vehAudio" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">载具引擎音</span>
+                <span class="row-brief">战场 3D 空间引擎混音</span>
+              </div>
+              <div class="row-ctrl">
+                <button type="button" class="toggle" data-toggle="vehAudio" role="switch" aria-checked="true" aria-label="载具引擎音"></button>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="vehVol" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">引擎音量</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="slider-wrap">
+                  <input type="range" class="range" data-range="vehVol" min="0" max="100" value="45" />
+                  <span class="slider-val" data-val-for="vehVol">45%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 模块 4：操控与手柄 -->
+          <div class="cat-pane" data-pane="gamepad" hidden>
+            <div class="pad-card" data-preview="padDiag">
+              <div class="pad-card-info">
+                <strong id="pad-status-title">DualSense 未连接</strong>
+              </div>
+              <div class="pad-actions">
+                <button type="button" class="mini-btn" id="btn-sim-pad">模拟连接 PS5</button>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="prompt" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">按键图标</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="ui-select" id="sel-prompt" data-value="auto">
+                  <button type="button" class="ui-select-trigger">
+                    <span class="ui-select-txt">自动</span>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
+                  </button>
+                  <div class="ui-select-menu" hidden>
+                    <button type="button" class="ui-select-opt is-selected" data-val="auto">自动<span>✓</span></button>
+                    <button type="button" class="ui-select-opt" data-val="kbm">键鼠<span></span></button>
+                    <button type="button" class="ui-select-opt" data-val="ps5">PS5<span></span></button>
+                    <button type="button" class="ui-select-opt" data-val="xbox">Xbox<span></span></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="psSwap" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">○ / × 确认互换</span>
+              </div>
+              <div class="row-ctrl">
+                <button type="button" class="toggle" data-toggle="psSwap" role="switch" aria-checked="false" aria-label="确认取消互换"></button>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="trigger" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">扳机阻力</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="slider-wrap">
+                  <input type="range" class="range" data-range="trigger" min="0" max="100" value="85" />
+                  <span class="slider-val" data-val-for="trigger">85%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="haptic" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">手柄震动</span>
+              </div>
+              <div class="row-ctrl">
+                <div class="slider-wrap">
+                  <input type="range" class="range" data-range="haptic" min="0" max="100" value="80" />
+                  <span class="slider-val" data-val-for="haptic">80%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row" data-preview="gyro" tabindex="0">
+              <div class="row-meta">
+                <span class="row-title">陀螺仪辅助</span>
+              </div>
+              <div class="row-ctrl">
+                <button type="button" class="toggle" data-toggle="gyro" role="switch" aria-checked="true" aria-label="陀螺仪辅助"></button>
+              </div>
+            </div>
+
+            <details class="exp-fold">
+              <summary>预留选项</summary>
+              <div class="setting-row" data-preview="speaker" style="margin-top:8px" tabindex="0">
+                <div class="row-meta">
+                  <span class="row-title">手柄扬声器</span>
+                </div>
+                <div class="row-ctrl">
+                  <button type="button" class="toggle" data-toggle="speaker" role="switch" aria-checked="false" aria-label="手柄扬声器"></button>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右栏：实时视觉示意与极简说明（方案 A 专属） -->
+      <aside class="panel preview-col" id="preview-col" aria-label="视觉示意">
+        <div class="preview-stage" id="preview-stage"></div>
+        <div class="preview-body">
+          <h4 id="preview-title">画幅模式</h4>
+          <p class="preview-desc" id="preview-desc"></p>
+        </div>
+      </aside>
+    </main>
+
+    <!-- 底部操作条 -->
+    <footer class="bottom-bar">
+      <div class="bottom-keys">
+        <span><kbd class="kbd">1-4</kbd>分类</span>
+        <span><kbd class="kbd">R</kbd>重置</span>
+      </div>
+      <div class="bottom-actions">
+        <button type="button" class="btn btn-danger" id="btn-reset-cat">恢复默认</button>
+        <button type="button" class="btn btn-primary" id="btn-back-lobby">返回大厅</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const state = {
+      scheme: 'A',
+      cat: 'video',
+      previewKey: 'aspect',
+      aspect: 'full',
+      bloom: true,
+      dof: 'soft',
+      radar: 'auto',
+      size: 'lg',
+      motion: 'spring',
+      sfx: true,
+      sfxVol: 35,
+      vehAudio: true,
+      vehVol: 45,
+      padConnected: false,
+      prompt: 'auto',
+      psSwap: false,
+      trigger: 85,
+      haptic: 80,
+      gyro: true,
+      speaker: false,
+    };
+
+    const CAT_META = {
+      video: { eyebrow: '01 // DISPLAY & POST-FX', title: '画面与视效', firstPreview: 'aspect' },
+      hud: { eyebrow: '02 // INTERFACE & MOTION', title: '界面与 HUD', firstPreview: 'radar' },
+      audio: { eyebrow: '03 // AUDIO & SPATIAL MIX', title: '音频与混音', firstPreview: 'sfx' },
+      gamepad: { eyebrow: '04 // CONTROLS & DUALSENSE', title: '操控与手柄', firstPreview: 'prompt' },
+    };
+
+    let toastTimer = 0;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('is-show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('is-show'), 1800);
+    }
+
+    let audioCtx = null;
+    function playBeep(freq = 560, endFreq = 860, dur = 0.09) {
+      if (!state.sfx || state.sfxVol <= 0) return;
+      try {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        if (!audioCtx) audioCtx = new Ctor();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t0 = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+        g.gain.setValueAtTime(Math.max(0.001, (state.sfxVol / 100) * 0.25), t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.01);
+      } catch { /* ignore */ }
+    }
+
+    function updateFlipInk(container, ink, activeBtn, vertical = false) {
+      if (!container || !ink || !activeBtn) return;
+      if (vertical) {
+        ink.style.height = activeBtn.offsetHeight + 'px';
+        ink.style.transform = `translate3d(0, ${activeBtn.offsetTop}px, 0)`;
+      } else {
+        ink.style.width = activeBtn.offsetWidth + 'px';
+        ink.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+      }
+    }
+
+    function syncAllFlips() {
+      const catNav = document.getElementById('cat-nav');
+      updateFlipInk(catNav, document.getElementById('cat-nav-ink'), catNav.querySelector('.cat-btn.is-active'), true);
+      const sw = document.getElementById('scheme-switch');
+      updateFlipInk(sw, sw.querySelector('.flip-ink'), sw.querySelector('button.is-active'), false);
+      document.querySelectorAll('.seg-group').forEach(grp => {
+        if (grp.offsetWidth > 0) {
+          updateFlipInk(grp, grp.querySelector('.seg-ink'), grp.querySelector('.seg-btn.is-active'), false);
+        }
+      });
+    }
+
+    function renderPreview(key) {
+      state.previewKey = key;
+      document.querySelectorAll('.setting-row').forEach(r => {
+        r.classList.toggle('is-focused', r.dataset.preview === key);
+      });
+      const stage = document.getElementById('preview-stage');
+      const title = document.getElementById('preview-title');
+      const desc = document.getElementById('preview-desc');
+
+      const map = {
+        aspect: () => ({
+          title: '画幅模式',
+          desc: '默认全屏 540p 零黑边，也可切换 16:9 或 21:9 超宽取景。',
+          svg: (() => {
+            const w = state.aspect === '16:9' ? 176 : (state.aspect === '21:9' ? 236 : 260);
+            const h = state.aspect === '21:9' ? 100 : (state.aspect === '16:9' ? 100 : 136);
+            const x = (280 - w) / 2;
+            const y = (156 - h) / 2;
+            return `<svg width="280" height="156" viewBox="0 0 280 156">
+                <rect x="8" y="8" width="264" height="140" rx="6" fill="#090b11" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4"/>
+                <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="rgba(240,211,114,0.12)" stroke="#f0d372" stroke-width="2"/>
+                <text x="140" y="82" text-anchor="middle" fill="#eef2f9" font-size="11.5" font-family="monospace" font-weight="700">${state.aspect === '16:9' ? '960×540' : (state.aspect === '21:9' ? '1280×540' : 'FULL 540P')}</text>
+              </svg>`;
+          })(),
+        }),
+        bloom: () => ({
+          title: 'HDR 辉光',
+          desc: '增强爆炸火光与曳光弹溢光，保持场景锐利。',
+          svg: `<svg width="260" height="148" viewBox="0 0 260 148">
+              <defs><radialGradient id="bglow"><stop offset="0%" stop-color="#fff4c4" stop-opacity="${state.bloom ? 0.95 : 0.7}"/><stop offset="45%" stop-color="#ff9b42" stop-opacity="${state.bloom ? 0.55 : 0}"/><stop offset="100%" stop-color="#ff9b42" stop-opacity="0"/></radialGradient></defs>
+              <rect x="18" y="106" width="224" height="22" rx="4" fill="#1b2131"/>
+              <circle cx="130" cy="74" r="${state.bloom ? 56 : 18}" fill="url(#bglow)"/>
+              <circle cx="130" cy="74" r="14" fill="#fff3c2"/>
+              <line x1="42" y1="98" x2="112" y2="78" stroke="#f0d372" stroke-width="${state.bloom ? 3.5 : 1.8}" stroke-linecap="round" opacity="${state.bloom ? 0.95 : 0.7}"/>
+            </svg>`,
+        }),
+        dof: () => ({
+          title: '远景景深',
+          desc: '仅柔化远方地貌，前景单位与 HUD 始终锐利。',
+          svg: `<svg width="260" height="148" viewBox="0 0 260 148">
+              <rect x="16" y="20" width="228" height="34" rx="5" fill="#232c40" opacity="${state.dof === 'off' ? 1 : (state.dof === 'soft' ? 0.58 : 0.34)}"/>
+              <text x="130" y="41" text-anchor="middle" fill="#9aa4b8" font-size="11">远景（${state.dof === 'off' ? '锐利' : (state.dof === 'soft' ? '轻柔虚化' : '明显虚化')}）</text>
+              <rect x="16" y="64" width="228" height="62" rx="6" fill="#182030" stroke="#38e5c0" stroke-width="1.5"/>
+              <text x="130" y="99" text-anchor="middle" fill="#38e5c0" font-size="12" font-weight="700">前景与 HUD · 锐利</text>
+            </svg>`,
+        }),
+        radar: () => ({
+          title: '雷达风格',
+          desc: '双态模式：小雷达军图微光，按 M 大地图自动切暗绿屏。',
+          svg: (() => {
+            const leftCol = state.radar === 'phosphor' ? '#103524' : '#252c26';
+            const leftGrid = state.radar === 'phosphor' ? '#38e5c0' : '#d6c184';
+            const rightCol = state.radar === 'military' ? '#252c26' : '#0b261b';
+            const rightGrid = state.radar === 'military' ? '#d6c184' : '#38e5c0';
+            return `<svg width="268" height="146" viewBox="0 0 268 146">
+                <rect x="14" y="20" width="110" height="98" rx="7" fill="${leftCol}" stroke="${leftGrid}" stroke-opacity="0.7"/>
+                <circle cx="69" cy="69" r="30" fill="none" stroke="${leftGrid}" stroke-opacity="0.35"/>
+                <circle cx="62" cy="64" r="3.5" fill="#f0d372"/>
+                <text x="69" y="134" text-anchor="middle" fill="#9aa4b8" font-size="10.5">小雷达</text>
+                <rect x="144" y="20" width="110" height="98" rx="7" fill="${rightCol}" stroke="${rightGrid}" stroke-opacity="0.75"/>
+                <circle cx="199" cy="69" r="34" fill="none" stroke="${rightGrid}" stroke-opacity="0.4"/>
+                <line x1="199" y1="69" x2="225" y2="48" stroke="${rightGrid}" stroke-width="2"/>
+                <text x="199" y="134" text-anchor="middle" fill="#9aa4b8" font-size="10.5">大地图</text>
+              </svg>`;
+          })(),
+        }),
+        size: () => ({
+          title: '界面尺码',
+          desc: '原生调整字号与按钮高度，无缩放发虚。',
+          svg: (() => {
+            const h = state.size === 'compact' ? 24 : (state.size === 'xl' ? 40 : 32);
+            const fs = state.size === 'compact' ? 11 : (state.size === 'xl' ? 14 : 12.5);
+            return `<div style="height:${h}px;padding:0 18px;border-radius:6px;background:#f0d372;color:#0c0e15;font-weight:800;font-size:${fs}px;display:flex;align-items:center">确认部署</div>`;
+          })(),
+        }),
+        motion: () => ({
+          title: '动效档位',
+          desc: '弹力带轻回弹，极速去过冲，关闭则全部瞬切。',
+          svg: `<div class="motion-demo-track"><div class="motion-demo-pill"></div></div>`,
+        }),
+        sfx: () => ({
+          title: '界面提示音',
+          desc: '仅菜单与编队操作发声，实战高频选车静音。',
+          svg: `<div style="display:flex;align-items:flex-end;gap:6px;height:68px">
+              ${[0.35, 0.72, 1, 0.62, 0.88, 0.45, 0.78, 0.3].map(h => `<span style="width:10px;height:${state.sfx ? Math.max(8, Math.round(h * (state.sfxVol / 100) * 64 + 8)) : 6}px;border-radius:3px;background:${state.sfx ? '#f0d372' : '#3a4254'};transition:height 180ms"></span>`).join('')}
+            </div>`,
+        }),
+        sfxVol: () => map.sfx(),
+        vehAudio: () => ({
+          title: '载具引擎音',
+          desc: '3D 空间引擎混音，镜头拉高自动淡出。',
+          svg: `<div style="display:flex;align-items:flex-end;gap:6px;height:68px">
+              ${[0.5, 0.9, 0.65, 1, 0.75, 0.55, 0.82, 0.4].map(h => `<span style="width:10px;height:${state.vehAudio ? Math.max(8, Math.round(h * (state.vehVol / 100) * 64 + 8)) : 6}px;border-radius:3px;background:${state.vehAudio ? '#38e5c0' : '#3a4254'};transition:height 180ms"></span>`).join('')}
+            </div>`,
+        }),
+        vehVol: () => map.vehAudio(),
+        prompt: () => ({
+          title: '按键图标',
+          desc: '自动识别键鼠或手柄输入，也可手动锁定图标风格。',
+          svg: `<div style="display:flex;gap:12px;align-items:center">
+              <span style="padding:8px 14px;border-radius:7px;background:#1a2030;border:1px solid #f0d372;font-weight:800;color:#f0d372">${state.prompt === 'kbm' ? 'SPACE' : (state.prompt === 'xbox' ? 'A 确认' : (state.psSwap ? '○ 确认' : '× 确认'))}</span>
+              <span style="padding:8px 14px;border-radius:7px;background:#1a2030;border:1px solid rgba(255,255,255,0.2);font-weight:700;color:#eef2f9">${state.prompt === 'kbm' ? 'ESC' : (state.prompt === 'xbox' ? 'B 返回' : (state.psSwap ? '× 返回' : '○ 返回'))}</span>
+            </div>`,
+        }),
+        padDiag: () => map.prompt(),
+        psSwap: () => map.prompt(),
+        trigger: () => ({
+          title: '扳机与震动',
+          desc: '调节 DualSense R2 扳机阻尼与马达震动强度。',
+          svg: `<div style="width:220px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:11px;color:#9aa4b8;display:flex;justify-content:space-between"><span>扳机阻力</span><b style="color:#f0d372">${state.trigger}%</b></div>
+              <div style="height:8px;border-radius:99px;background:#0b0d13;overflow:hidden"><div style="height:100%;width:${state.trigger}%;background:#f0d372;transition:width 140ms"></div></div>
+              <div style="font-size:11px;color:#9aa4b8;display:flex;justify-content:space-between"><span>马达震动</span><b style="color:#56c0ff">${state.haptic}%</b></div>
+              <div style="height:8px;border-radius:99px;background:#0b0d13;overflow:hidden"><div style="height:100%;width:${state.haptic}%;background:#56c0ff;transition:width 140ms"></div></div>
+            </div>`,
+        }),
+        haptic: () => map.trigger(),
+        gyro: () => ({
+          title: '陀螺仪辅助',
+          desc: '支持武器库微视差与空袭落点手腕微调。',
+          svg: `<svg width="160" height="120" viewBox="0 0 160 120">
+              <circle cx="80" cy="60" r="40" fill="none" stroke="${state.gyro ? '#56c0ff' : '#4a5368'}" stroke-width="1.6" stroke-dasharray="4 4"/>
+              <line x1="80" y1="12" x2="80" y2="108" stroke="${state.gyro ? '#56c0ff' : '#4a5368'}" stroke-opacity="0.45"/>
+              <line x1="32" y1="60" x2="128" y2="60" stroke="${state.gyro ? '#56c0ff' : '#4a5368'}" stroke-opacity="0.45"/>
+              <circle cx="80" cy="60" r="6" fill="${state.gyro ? '#f0d372' : '#4a5368'}"/>
+            </svg>`,
+        }),
+        speaker: () => ({
+          title: '手柄扬声器',
+          desc: '远期电台声效预留开关。',
+          svg: `<div style="font-size:12px;color:#687389">预留项</div>`,
+        }),
+      };
+
+      const item = (map[key] || map.aspect)();
+      stage.innerHTML = item.svg;
+      title.textContent = item.title;
+      desc.textContent = item.desc;
+    }
+
+    function switchCategory(catKey) {
+      if (!CAT_META[catKey]) return;
+      state.cat = catKey;
+      document.querySelectorAll('#cat-nav .cat-btn').forEach(btn => {
+        const hit = btn.dataset.cat === catKey;
+        btn.classList.toggle('is-active', hit);
+        btn.setAttribute('aria-selected', String(hit));
+      });
+      document.querySelectorAll('.cat-pane').forEach(p => {
+        p.hidden = p.dataset.pane !== catKey;
+      });
+      document.getElementById('pane-title').textContent = CAT_META[catKey].title;
+      renderPreview(CAT_META[catKey].firstPreview);
+      syncAllFlips();
+      requestAnimationFrame(syncAllFlips);
+    }
+
+    // 绑定左侧分类
+    document.getElementById('cat-nav').addEventListener('click', e => {
+      const btn = e.target.closest('.cat-btn');
+      if (!btn) return;
+      playBeep(480, 720, 0.06);
+      switchCategory(btn.dataset.cat);
+    });
+
+    // 方案 A / B 一键对比切换
+    document.getElementById('scheme-switch').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-scheme]');
+      if (!btn) return;
+      state.scheme = btn.dataset.scheme;
+      document.querySelectorAll('#scheme-switch button').forEach(b => b.classList.toggle('is-active', b === btn));
+      document.getElementById('workspace').classList.toggle('is-scheme-b', state.scheme === 'B');
+      playBeep(520, 760, 0.06);
+      syncAllFlips();
+      requestAnimationFrame(syncAllFlips);
+      showToast(state.scheme === 'A' ? '已切换至 方案 A · 3A 三栏（带实时示意）' : '已切换至 方案 B · 轻量双栏');
+    });
+
+    // 行悬停/聚焦实时联动右侧示意
+    document.querySelectorAll('[data-preview]').forEach(row => {
+      row.addEventListener('pointerenter', () => renderPreview(row.dataset.preview));
+      row.addEventListener('focusin', () => renderPreview(row.dataset.preview));
+    });
+
+    // 定制下拉
+    document.querySelectorAll('.ui-select').forEach(sel => {
+      const trig = sel.querySelector('.ui-select-trigger');
+      const menu = sel.querySelector('.ui-select-menu');
+      const txt = sel.querySelector('.ui-select-txt');
+      trig.addEventListener('click', e => {
+        e.stopPropagation();
+        const willOpen = menu.hidden;
+        document.querySelectorAll('.ui-select-menu').forEach(m => { m.hidden = true; });
+        menu.hidden = !willOpen;
+      });
+      menu.addEventListener('click', e => {
+        const opt = e.target.closest('.ui-select-opt');
+        if (!opt) return;
+        menu.querySelectorAll('.ui-select-opt').forEach(o => {
+          o.classList.toggle('is-selected', o === opt);
+          o.querySelector('span').textContent = o === opt ? '✓' : '';
+        });
+        txt.textContent = opt.childNodes[0].textContent.trim();
+        menu.hidden = true;
+        if (sel.id === 'sel-aspect') state.aspect = opt.dataset.val;
+        if (sel.id === 'sel-prompt') state.prompt = opt.dataset.val;
+        playBeep(520, 820, 0.08);
+        renderPreview(state.previewKey);
+      });
+    });
+    document.addEventListener('click', () => {
+      document.querySelectorAll('.ui-select-menu').forEach(m => { m.hidden = true; });
+    });
+
+    // 三档 FLIP 分段器
+    document.querySelectorAll('.seg-group').forEach(grp => {
+      grp.addEventListener('click', e => {
+        const btn = e.target.closest('.seg-btn');
+        if (!btn) return;
+        grp.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('is-active', b === btn));
+        const key = grp.dataset.seg;
+        state[key] = btn.dataset.val;
+        if (key === 'motion') {
+          document.documentElement.dataset.uiMotion = state.motion;
+        }
+        playBeep(460, 740, 0.07);
+        syncAllFlips();
+        renderPreview(key);
+      });
+    });
+
+    // 开关
+    document.querySelectorAll('.toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.toggle;
+        state[k] = !state[k];
+        btn.setAttribute('aria-checked', String(state[k]));
+        const lbl = document.querySelector(`[data-state-for="${k}"]`);
+        if (lbl) {
+          lbl.textContent = state[k] ? '开启' : (k === 'speaker' ? '预留' : '关闭');
+          lbl.classList.toggle('is-on', state[k]);
+        }
+        playBeep(state[k] ? 520 : 420, state[k] ? 820 : 280, 0.07);
+        renderPreview(k);
+      });
+    });
+
+    // 滑块
+    document.querySelectorAll('.range').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const k = inp.dataset.range;
+        state[k] = Number(inp.value);
+        const out = document.querySelector(`[data-val-for="${k}"]`);
+        if (out) out.textContent = state[k] + '%';
+        renderPreview(k);
+      });
+    });
+
+    document.getElementById('btn-test-sfx').addEventListener('click', () => {
+      playBeep(520, 880, 0.11);
+      showToast(`已播放确认音效（当前音量 ${state.sfxVol}%）`);
+    });
+
+    document.getElementById('btn-sim-pad').addEventListener('click', e => {
+      state.padConnected = !state.padConnected;
+      document.getElementById('pad-status-title').textContent = state.padConnected
+        ? 'DualSense 已连接 · 86%'
+        : 'DualSense 未连接';
+      e.target.textContent = state.padConnected ? '断开' : '模拟连接 PS5';
+      playBeep(520, 860, 0.08);
+      renderPreview('prompt');
+    });
+
+    document.getElementById('btn-reset-cat').addEventListener('click', () => {
+      playBeep(420, 260, 0.08);
+      showToast(`已重置「${CAT_META[state.cat].title}」`);
+    });
+
+    document.getElementById('btn-back-lobby').addEventListener('click', () => {
+      playBeep(520, 840, 0.09);
+      showToast('返回大厅');
+    });
+
+    document.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      const idxMap = { '1': 'video', '2': 'hud', '3': 'audio', '4': 'gamepad' };
+      if (idxMap[e.key]) {
+        playBeep(480, 720, 0.06);
+        switchCategory(idxMap[e.key]);
+      } else if (e.key.toLowerCase() === 'r') {
+        document.getElementById('btn-reset-cat').click();
+      }
+    });
+
+    window.addEventListener('resize', syncAllFlips);
+    renderPreview('aspect');
+    syncAllFlips();
+    requestAnimationFrame(syncAllFlips);
+  </script>
+</body>
+</html>

@@ -190,8 +190,6 @@ function drawSensorReticleOverlay(ctx2d, w, h, isStatic = false, unit = null) {
     const att = unit.flightAttitude;
     const pitchDeg = clamp(Number(att.pitchDeg) || 0, -30, 30);
     const bankDeg = clamp(Number(att.bankDeg) || 0, -75, 75);
-    const speedKmh = Math.max(0, Math.round((Number(att.speedMps) || 0) * 3.6));
-    const altM = Math.max(0, Math.round(Number(unit.node?.position?.y) || 0));
 
     const cx = w * 0.5;
     const cy = h * 0.5 + pitchDeg * 0.72;
@@ -212,19 +210,6 @@ function drawSensorReticleOverlay(ctx2d, w, h, isStatic = false, unit = null) {
     ctx2d.lineTo(4, 2);
     ctx2d.stroke();
     ctx2d.restore();
-
-    ctx2d.font = '700 8.5px monospace';
-    ctx2d.textBaseline = 'middle';
-    const spdTxt = `${speedKmh}km/h`;
-    const altTxt = `${altM}m`;
-    ctx2d.fillStyle = 'rgba(10, 14, 20, 0.52)';
-    ctx2d.fillRect(6, h * 0.5 - 7, 46, 14);
-    ctx2d.fillRect(w - 42, h * 0.5 - 7, 36, 14);
-    ctx2d.fillStyle = 'rgba(190, 224, 208, 0.78)';
-    ctx2d.textAlign = 'left';
-    ctx2d.fillText(spdTxt, 9, h * 0.5);
-    ctx2d.textAlign = 'right';
-    ctx2d.fillText(altTxt, w - 9, h * 0.5);
   }
   ctx2d.restore();
 }

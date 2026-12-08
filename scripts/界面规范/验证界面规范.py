@@ -67,12 +67,12 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
         page.on("console", lambda msg: report["errors"].append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
 
         try:
-            # 1. 核对 /ui-spec 入口与 V2.2 全组件初始化就绪
+            # 1. 核对 /ui-spec 入口与 V2.3 全组件及动效实验室初始化就绪
             page.goto(f"{base_url}/ui-spec", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("window.uiSpec?.ready === true && window.uiSpec.getStatusIdentity() !== null", timeout=15000)
             report["browser_version"] = browser.version
-            v22_ok = page.evaluate("window.uiSpec.ready === true && window.uiSpec.version === 'V2.2' && window.uiSpec.getV22ComponentsReady() === true")
-            record("/ui-spec V2.2 全组件初始化就绪", v22_ok)
+            v23_ok = page.evaluate("window.uiSpec.ready === true && window.uiSpec.version === 'V2.3' && window.uiSpec.getV22ComponentsReady() === true && window.uiSpec.getV23MotionReady() === true")
+            record("/ui-spec V2.3 全组件与物理弹力动效实验室初始化就绪", v23_ok)
 
             # 2. 核对同源源码指纹一致性
             live_id = page.evaluate("window.uiSpec.getStatusIdentity()")
@@ -102,7 +102,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 token_result,
             )
 
-            # 4. 12 类武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚情景警示图标 ＋ 26 枚功能图标验证
+            # 4. 12 类武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚情景警示图标 ＋ 27 枚功能图标验证
             silhouette_info = page.evaluate(
                 """() => {
                     const kinds = ['mbt', 'ifv', 'recon', 'arty', 'aa', 'atgm', 'supply', 'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav'];
@@ -138,7 +138,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                         const box = svg?.getBoundingClientRect();
                         haz[h] = { exists: Boolean(svg), width: box?.width ?? 0, height: box?.height ?? 0 };
                     }
-                    const reqHud = ['flare', 'altitude', 'evacuate', 'sprint', 'autofire', 'follow', 'wheel', 'stop', 'focus'];
+                    const reqHud = ['flare', 'altitude', 'evacuate', 'sprint', 'autofire', 'follow', 'wheel', 'stop', 'focus', 'eye', 'airdrop'];
                     const hudIcons = {};
                     for (const h of reqHud) {
                         const svg = document.querySelector(`#hud-icon-mount svg[data-hud-icon="${h}"]`);
@@ -166,8 +166,8 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             ) and all(
                 v["exists"] and v["width"] > 0 and v["height"] > 0
                 for v in silhouette_info["hudIcons"].values()
-            ) and silhouette_info["totalHudCount"] >= 26
-            record("12类兵种与4大武器剪影及4枚情景和26枚HUD图标均正常渲染", ok_sil, silhouette_info)
+            ) and silhouette_info["totalHudCount"] >= 28
+            record("12类兵种与4大武器剪影及4枚情景和28枚HUD图标均正常渲染", ok_sil, silhouette_info)
 
             # 4.1 品牌标识（生化肃清三楔盾）4 档光学尺码、色调切换、顶栏 Sigil 与 Path2D 停机坪实绘校验
             brand_before = page.evaluate(
@@ -351,29 +351,46 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 {"ground": wheel_ground, "plane_cd": wheel_plane_cd, "plane_dis": wheel_plane_dis, "mixed": wheel_mixed},
             )
 
-            # 5. 演训与调试抽屉默认隐藏及键鼠开关验证
-            default_closed = page.evaluate("document.getElementById('debug-drawer').hidden === true && !window.uiSpec.isDrawerOpen()")
-            page.locator("#btn-toggle-drawer").click()
-            opened_by_btn = page.evaluate("document.getElementById('debug-drawer').hidden === false && window.uiSpec.isDrawerOpen()")
-            page.locator("#drawer-close").click()
-            closed_by_btn = page.evaluate("document.getElementById('debug-drawer').hidden === true")
-            page.keyboard.press("Backquote")
-            opened_by_key = page.evaluate("window.uiSpec.isDrawerOpen()")
-            page.keyboard.press("Backquote")
-            closed_by_key = page.evaluate("!window.uiSpec.isDrawerOpen()")
-            record(
-                "演训调试抽屉默认隐藏且按钮/反引号键正常开合",
-                default_closed and opened_by_btn and closed_by_btn and opened_by_key and closed_by_key,
-                {
-                    "default_closed": default_closed,
-                    "opened_by_btn": opened_by_btn,
-                    "closed_by_btn": closed_by_btn,
-                    "opened_by_key": opened_by_key,
-                    "closed_by_key": closed_by_key,
-                },
+            # 5. 方案 3 实战战术三岛顶栏、无缝单层毛玻璃切换与高亮 FPS 监控胶囊三档交互校验（已清退旧演训调试抽屉）
+            page.locator("#v22-topbar-tri-card").scroll_into_view_if_needed()
+            page.wait_for_timeout(80)
+            glass_default = page.evaluate("window.uiSpec.getHudGlassMetrics()")
+            page.locator('#v22-topbar-glass-seg button[data-glass="solid"]').click()
+            page.wait_for_timeout(40)
+            glass_solid = page.evaluate("window.uiSpec.getHudGlassMetrics()")
+            page.locator('#v22-topbar-glass-seg button[data-glass="glass"]').click()
+            page.wait_for_timeout(40)
+            glass_restored = page.evaluate("window.uiSpec.getHudGlassMetrics()")
+            fps_states = []
+            for fps_key in ("warn", "low", "good"):
+                page.locator(f'#v22-topbar-fps-seg button[data-tb-fps="{fps_key}"]').click()
+                page.wait_for_timeout(40)
+                fps_states.append(page.evaluate("() => ({ text: document.getElementById('v22-tb-fps-demo')?.textContent?.trim(), cls: document.getElementById('v22-tb-fps-demo')?.className || '' })"))
+            ok_topbar_fps = (
+                page.evaluate("document.getElementById('debug-drawer') === null && document.querySelectorAll('.ui-cat-rail, .ui-cmd-slot, .ui-capsule, .ui-command-list, .ui-cap-bar').length === 0")
+                and glass_default["hudGlassMode"] == "glass"
+                and "blur(10px)" in glass_default["notchBeforeBlur"]
+                and glass_default["filletFill"] == "none"
+                and "blur(10px)" in glass_default["toastBlur"]
+                and "blur(10px)" in glass_default["triggerBlur"]
+                and glass_solid["hudGlassMode"] == "solid"
+                and glass_solid["notchBeforeBlur"] == "none"
+                and glass_solid["toastBlur"] == "none"
+                and glass_solid["triggerBlur"] == "none"
+                and glass_restored["hudGlassMode"] == "glass"
+                and "blur(10px)" in glass_restored["notchBeforeBlur"]
+                and fps_states[0]["text"] == "46FPS" and "is-warn" in fps_states[0]["cls"]
+                and fps_states[1]["text"] == "24FPS" and "is-low" in fps_states[1]["cls"]
+                and fps_states[2]["text"] == "142FPS" and "is-good" in fps_states[2]["cls"]
             )
+            record(
+                "已清退废弃旧UI、无缝顶栏L1毛玻璃/实底切换及FPS三档联动正常",
+                ok_topbar_fps,
+                {"fps": fps_states, "glass_default": glass_default, "glass_solid": glass_solid, "glass_restored": glass_restored},
+            )
+            page.locator("#v22-topbar-tri-card").screenshot(path=str(out_dir / "04-方案3顶栏无缝毛玻璃.png"))
 
-            # 6. 680p 双层分离高清沙盒与固定翼无地面双环验证
+            # 6. 540p 双层分离高清沙盒与固定翼无地面双环验证
             page.locator("#sec-sandbox").scroll_into_view_if_needed()
             page.wait_for_timeout(120)
             before_sb = page.evaluate("window.uiSpec.getSandboxMetrics()")
@@ -383,14 +400,13 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             dual_layer_ok = (
                 not before_sb["pixelSim"]
                 and after_sb["pixelSim"]
-                and after_sb["groundCanvasHeight"] == 680
-                and after_sb["vehicleCanvasHeight"] == 680
-                and "sepia" in (after_sb.get("groundFilter") or "")
+                and after_sb["groundCanvasHeight"] == 540
+                and after_sb["vehicleCanvasHeight"] == 540
                 and after_sb["airCanvasWidth"] == after_sb["stageCssWidth"] * 2
                 and not before_sb["planeRingVisible"]
                 and not after_sb["planeRingVisible"]
             )
-            record("680p暖滤镜模拟下UI标绘层保持原生DPR高清且固定翼无地面双环", dual_layer_ok, {"before": before_sb, "after": after_sb})
+            record("540p微缩模拟下UI标绘层保持原生DPR高清且固定翼无地面双环", dual_layer_ok, {"before": before_sb, "after": after_sb})
             page.screenshot(path=str(out_dir / "05-沙盒双层高清对照.png"))
 
             # 7. 密集编队车底锚定防叠字、悬停展开与 Tab 循环验证
@@ -457,7 +473,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             esc_closed = page.evaluate(
                 """() => {
                     const box = document.getElementById('scale-roe-select');
-                    return !box.classList.contains('is-open') && box.querySelector('.ui-select-menu').hidden === true && !window.uiSpec.isDrawerOpen();
+                    return !box.classList.contains('is-open') && box.querySelector('.ui-select-menu').hidden === true;
                 }"""
             )
             record(
@@ -487,6 +503,62 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             )
             record("三档原生物理尺码严格递增且零transform缩放", scale_ok, scale_samples)
             page.screenshot(path=str(out_dir / "07-三档物理尺码与HUD骨架.png"))
+
+            # 10. V2.3 物理弹力流体动效实验室、enhanceSegmentedFlip 与 toggleOverlayMotion 可中断退场验证
+            page.locator("#sec-motion-lab").scroll_into_view_if_needed()
+            page.wait_for_timeout(120)
+            page.locator('#v23-flip-strip button[data-mode="airstrike"]').click()
+            page.locator("#v23-toggle-drawer").click()
+            page.locator("#v23-toggle-modal").click()
+            page.locator('#v23-motion-seg button[data-motion="esports"]').click()
+            page.wait_for_timeout(120)
+            m_esports = page.evaluate("window.uiSpec.getV23MotionMetrics()")
+            page.locator('#v23-motion-seg button[data-motion="spring"]').click()
+            page.wait_for_timeout(120)
+            m_spring = page.evaluate("window.uiSpec.getV23MotionMetrics()")
+
+            # 10.1 验证 toggleOverlayMotion：打开 -> 触发快撤(.is-leaving) -> 半途打断重开 -> 最终关闭 hidden=true
+            overlay_probe = page.evaluate(
+                """() => {
+                    window.uiSpec.toggleDemoOverlayModal(true);
+                    const opened = window.uiSpec.getV23MotionMetrics();
+                    window.uiSpec.toggleDemoOverlayModal(false);
+                    const leaving = window.uiSpec.getV23MotionMetrics();
+                    window.uiSpec.toggleDemoOverlayModal(true);
+                    const interrupted = window.uiSpec.getV23MotionMetrics();
+                    window.uiSpec.toggleDemoOverlayModal(false);
+                    return { opened, leaving, interrupted };
+                }"""
+            )
+            page.wait_for_timeout(320)
+            overlay_after = page.evaluate("window.uiSpec.getV23MotionMetrics()")
+
+            motion_ok = (
+                m_esports["motionLevel"] == "esports"
+                and m_spring["motionLevel"] == "spring"
+                and "1.28" in m_spring["easeEnter"]
+                and m_spring["drawerOpen"] is True
+                and m_spring["modalOpen"] is True
+                and m_spring["flipInkWidth"] > 40
+                and m_spring["motionSegFlipEnhanced"] is True
+                and m_spring["slowSegFlipEnhanced"] is True
+                and m_esports["motionSegFlipX"] > m_spring["motionSegFlipX"]
+                and m_spring["motionSegFlipW"] > 40
+                and overlay_probe["opened"]["overlayBackdropHidden"] is False
+                and overlay_probe["opened"]["overlayBackdropLeaving"] is False
+                and overlay_probe["leaving"]["overlayBackdropHidden"] is False
+                and overlay_probe["leaving"]["overlayBackdropLeaving"] is True
+                and overlay_probe["interrupted"]["overlayBackdropHidden"] is False
+                and overlay_probe["interrupted"]["overlayBackdropLeaving"] is False
+                and overlay_after["overlayBackdropHidden"] is True
+                and overlay_after["overlayBackdropLeaving"] is False
+            )
+            record(
+                "V2.3动效实验室FLIP分段滑块与toggleOverlayMotion可中断退场",
+                motion_ok,
+                {"esports": m_esports, "spring": m_spring, "overlay_probe": overlay_probe, "overlay_after": overlay_after},
+            )
+            page.screenshot(path=str(out_dir / "09-V2_3动效实验室.png"))
 
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(100)

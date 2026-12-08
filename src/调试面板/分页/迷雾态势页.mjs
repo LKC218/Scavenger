@@ -22,7 +22,7 @@ export const FOG_TACTICAL_DEV_TAB = Object.freeze({
   shortTitle: '迷雾态势',
   description: 'SCAV-8/9 战争迷雾开关、点位视野探针与战术小地图双态控制',
   order: 30,
-  routes: ['play', 'editor'],
+  routes: ['play', 'horde-lab', 'editor'],
   lifecycle: 'persistent',
   ownerTask: 'SCAV-40',
   render(ctx) {

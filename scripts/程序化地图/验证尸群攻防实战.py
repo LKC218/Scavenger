@@ -743,8 +743,8 @@ def run_browser_verification(
                     await window.__SCV_MAP__.setCameraView(0, 85, 135, 0);
                 }"""
             )
-            # 通过正式小地图工具栏按钮 #btn-mm-follow 激活 followMode
-            page.locator("#btn-mm-follow").click()
+            # 通过快捷键 G 激活 followMode（右上方案 A 已精简非地图按钮）
+            page.keyboard.press("g")
             page.wait_for_timeout(80)
 
             wreck_res = page.evaluate(

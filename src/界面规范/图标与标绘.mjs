@@ -141,7 +141,7 @@ export function resolveWeaponIconKind(rawKind) {
   return 'cannon';
 }
 
-/** 外围平面 HUD 线性战术图标（26 枚，24x24，统一 1.75px 圆角线宽，含专属命令语义）。 */
+/** 外围平面 HUD 线性与战术图标（28 枚，24x24，含专属命令语义与样式 2 分瓣战术空投伞）。 */
 export const HUD_ICONS = Object.freeze({
   move: ['M5 12h13', 'M13 6l6 6-6 6'],
   attack: ['M12 3v4', 'M12 17v4', 'M3 12h4', 'M17 12h4', 'M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0'],
@@ -209,6 +209,15 @@ export const HUD_ICONS = Object.freeze({
     'M12 15.5V21',
     'M3 12h5.5',
     'M15.5 12H21',
+  ],
+  eye: [
+    'M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12Z',
+    'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  ],
+  airdrop: [
+    'M4.5 10.8L9.6 16.6',
+    'M19.5 10.8L14.4 16.6',
+    'M12 10.2V16.2',
   ],
 });
 
@@ -319,21 +328,52 @@ export function createWeaponIconSvg(kind, { size = 24, className = '' } = {}) {
   return svg;
 }
 
-/** 生成外围平面 HUD 线性战术图标 SVG 节点。 */
+/** 生成外围平面 HUD 线性战术图标 SVG 节点（airdrop 使用工程师定稿样式 2 分瓣实心战术空投伞）。 */
 export function createHudIconSvg(name, { size = 16, className = '' } = {}) {
-  const strokes = HUD_ICONS[name] ?? HUD_ICONS.focus;
+  const resolved = HUD_ICONS[name] ? name : 'focus';
+  const strokes = HUD_ICONS[resolved];
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.dataset.hudIcon = resolved;
+  if (className) svg.setAttribute('class', className);
+  if (resolved === 'airdrop') {
+    const canopyPaths = [
+      'M11.2 2.6C6.1 2.9 2.5 6.4 2.5 10.6c1.4-.9 3-.9 4.5-.1.5-3.4 2-6.1 4.2-7.9Z',
+      'M12 2.5c-2 2.1-3.1 4.9-3.3 8.1 1.1-.8 2.2-1 3.3-1s2.2.2 3.3 1c-.2-3.2-1.3-6-3.3-8.1Z',
+      'M12.8 2.6c2.2 1.8 3.7 4.5 4.2 7.9 1.5-.8 3.1-.8 4.5.1 0-4.2-3.6-7.7-8.7-8Z',
+    ];
+    for (const d of canopyPaths) {
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', d);
+      p.setAttribute('fill', 'currentColor');
+      svg.append(p);
+    }
+    for (const d of strokes) {
+      const cord = document.createElementNS(SVG_NS, 'path');
+      cord.setAttribute('d', d);
+      cord.setAttribute('stroke', 'currentColor');
+      cord.setAttribute('stroke-width', '1.45');
+      cord.setAttribute('stroke-linecap', 'round');
+      svg.append(cord);
+    }
+    const crate = document.createElementNS(SVG_NS, 'rect');
+    crate.setAttribute('x', '8.8');
+    crate.setAttribute('y', '16.4');
+    crate.setAttribute('width', '6.4');
+    crate.setAttribute('height', '5');
+    crate.setAttribute('rx', '1');
+    crate.setAttribute('fill', 'currentColor');
+    svg.append(crate);
+    return svg;
+  }
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '1.75');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.dataset.hudIcon = HUD_ICONS[name] ? name : 'focus';
-  if (className) svg.setAttribute('class', className);
   for (const d of strokes) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
@@ -650,6 +690,24 @@ export function colorWithAlpha(cssColor, alpha) {
   const a = Math.max(0, Math.min(1, Number(alpha) || 0));
   if (!rgb) return `rgba(177, 151, 252, ${a})`;
   return `rgba(${Math.round(rgb.r)}, ${Math.round(rgb.g)}, ${Math.round(rgb.b)}, ${a})`;
+}
+
+/** 从高明度语义通道色派生低白度深色内缘光带颜色（保持色相不变，消除暗部迷雾泛白）。 */
+function deriveInnerRimColor(cssColor, alpha) {
+  const rgb = parseCssColor(cssColor);
+  const a = Math.max(0, Math.min(1, Number(alpha) || 0));
+  if (!rgb) return `rgba(112, 70, 236, ${a})`;
+  const mn = Math.min(rgb.r, rgb.g, rgb.b);
+  const mx = Math.max(rgb.r, rgb.g, rgb.b);
+  if (mx - mn < 8) {
+    return `rgba(${Math.round(rgb.r)}, ${Math.round(rgb.g)}, ${Math.round(rgb.b)}, ${a})`;
+  }
+  const offset = mn * 0.72;
+  const scale = 236 / Math.max(1, mx - offset);
+  const r = Math.max(0, Math.min(255, Math.round((rgb.r - offset) * scale)));
+  const g = Math.max(0, Math.min(255, Math.round((rgb.g - offset) * scale)));
+  const b = Math.max(0, Math.min(255, Math.round((rgb.b - offset) * scale)));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 export function computeContrastRatio(fgColor, bgColor) {
@@ -1544,7 +1602,7 @@ export function computeGroundFootProjection(pos, queryGroundHeight, heightOffset
 
 /**
  * 绘制固定翼贴地主范围圈（Stage 1B 核心原语）：
- * 1) 48~64 段起伏地面高程闭合环 + 淡紫微填充 + 深描边双段虚线 + 4 象限切线箭头；
+ * 1) 48~64 段起伏地面高程闭合环 + 中心 100% 透空 + 贴轮廓深紫内缘柔光带 + 深描边双段虚线 + 4 象限像素自适应切线箭头；
  * 2) 地面圆心十字靶标与半径标；
  * 3) 若提供 planePos：高空垂足虚线落至地面实时投影点 + 同步滑动淡紫菱形双环光点。
  */
@@ -1570,19 +1628,75 @@ export function drawGroundOrbitZone(
   const qFn = typeof queryGroundHeight === 'function' ? queryGroundHeight : () => 0;
   const worldPts = sampleGroundOrbitPoints(centerWorld, radiusMeters, qFn, segments, 0.15);
   const screenPts = worldPts.map(p => projectFn(p.x, p.y, p.z));
+  const ringPts = (
+    screenPts.length > 2
+    && Math.hypot(
+      screenPts[0].x - screenPts[screenPts.length - 1].x,
+      screenPts[0].y - screenPts[screenPts.length - 1].y,
+    ) < 0.01
+  )
+    ? screenPts.slice(0, -1)
+    : screenPts;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < ringPts.length; i += 1) {
+    const pt = ringPts[i];
+    if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+  const minSpan = (minX < maxX && minY < maxY)
+    ? Math.min(maxX - minX, maxY - minY) * 0.5
+    : NaN;
+  if (ringPts.length < 3 || !Number.isFinite(minSpan)) return;
+
   const r = Math.max(1, Number(radiusMeters) || 85);
-  const fillCol = colorWithAlpha(pal.plane, highlighted ? 0.10 : 0.05);
   const strokeCol = highlighted ? style.main : pal.plane;
+  const traceOrbitRing = () => {
+    ctx.beginPath();
+    ringPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+  };
 
   ctx.save();
-  // 1) 淡紫微填充 + 双层描边闭合圈
-  ctx.beginPath();
-  screenPts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-  ctx.closePath();
-  ctx.fillStyle = fillCol;
-  ctx.fill();
+  // 1) 中心 100% 透空 + 贴轮廓内缘柔光带（独立 clip 隔离，杜绝整圆满填导致的暗部迷雾发白）
+  const maxHalfW = highlighted ? 15 : 9;
+  const rimHalfW = Math.min(maxHalfW, minSpan * 0.24);
+  if (rimHalfW >= 3) {
+    const rimBaseCol = highlighted ? strokeCol : pal.plane;
+    const rimPasses = highlighted
+      ? [
+        { w: rimHalfW * 2.0, a: 0.030 },
+        { w: rimHalfW * 1.15, a: 0.045 },
+        { w: rimHalfW * 0.48, a: 0.065 },
+      ]
+      : [
+        { w: rimHalfW * 1.35, a: 0.020 },
+        { w: rimHalfW * 0.55, a: 0.032 },
+      ];
+    ctx.save();
+    traceOrbitRing();
+    ctx.clip();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.setLineDash([]);
+    for (const pass of rimPasses) {
+      traceOrbitRing();
+      ctx.strokeStyle = deriveInnerRimColor(rimBaseCol, pass.a);
+      ctx.lineWidth = pass.w;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
-  ctx.globalAlpha = highlighted ? 0.58 : 0.24;
+  // 外圈双层虚线描边
+  traceOrbitRing();
+  ctx.globalAlpha = highlighted ? 0.68 : 0.26;
   ctx.strokeStyle = style.softOutline || style.outline || pal.strokeHalo;
   ctx.lineWidth = highlighted ? 3.0 : 2.0;
   ctx.lineCap = 'round';
@@ -1595,26 +1709,41 @@ export function drawGroundOrbitZone(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 2) 4 象限贴地切线方向小箭头（匹配 orbitPhase 递增方向）
-  if (drawArrows) {
+  // 2) 4 象限贴地切线方向小箭头（屏幕像素自适应，匹配 orbitPhase 递增方向）
+  if (drawArrows && minSpan >= 18) {
+    const headLen = highlighted ? 6.4 : 4.6;
+    const tailBack = headLen * 0.55;
+    const halfW = highlighted ? 3.6 : 2.6;
     for (const a of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
       const cx = centerWorld.x + Math.cos(a) * r;
       const cz = centerWorld.z + Math.sin(a) * r;
       const cy = (Number.isFinite(qFn(cx, cz)) ? qFn(cx, cz) : 0) + 0.15;
       const tx = -Math.sin(a);
       const tz = Math.cos(a);
-      const nx = Math.cos(a);
-      const nz = Math.sin(a);
-      const tip = projectFn(cx + tx * 2.8, cy, cz + tz * 2.8);
-      const bL = projectFn(cx - tx * 1.4 + nx * 1.7, cy, cz - tz * 1.4 + nz * 1.7);
-      const bR = projectFn(cx - tx * 1.4 - nx * 1.7, cy, cz - tz * 1.4 - nz * 1.7);
+      const p0 = projectFn(cx, cy, cz);
+      const pAhead = projectFn(cx + tx * 4, cy, cz + tz * 4);
+      if (!p0 || !pAhead || !Number.isFinite(p0.x) || !Number.isFinite(p0.y) || !Number.isFinite(pAhead.x) || !Number.isFinite(pAhead.y)) {
+        continue;
+      }
+      const dx = pAhead.x - p0.x;
+      const dy = pAhead.y - p0.y;
+      const dLen = Math.hypot(dx, dy);
+      if (dLen <= 0.01) continue;
+      const ux = dx / dLen;
+      const uy = dy / dLen;
+      const nx = -uy;
+      const ny = ux;
+      const tipX = p0.x + ux * headLen;
+      const tipY = p0.y + uy * headLen;
+      const baseX = p0.x - ux * tailBack;
+      const baseY = p0.y - uy * tailBack;
       ctx.fillStyle = strokeCol;
       ctx.strokeStyle = style.softOutline || style.outline || pal.strokeHalo;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(tip.x, tip.y);
-      ctx.lineTo(bL.x, bL.y);
-      ctx.lineTo(bR.x, bR.y);
+      ctx.moveTo(tipX, tipY);
+      ctx.lineTo(baseX + nx * halfW, baseY + ny * halfW);
+      ctx.lineTo(baseX - nx * halfW, baseY - ny * halfW);
       ctx.closePath();
       ctx.stroke();
       ctx.fill();

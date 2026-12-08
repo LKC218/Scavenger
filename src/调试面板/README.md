@@ -11,12 +11,16 @@
 | [标准积木.mjs](标准积木.mjs) | 5 类 Code SSOT V2.2 合规积木工厂（场景一键卡、`.ui-toggle` 开关、`.ui-range` 滑块/步进、`.ui-select` 定制下拉、4Hz 局部刷新遥测网格） |
 | [面板外壳.mjs](面板外壳.mjs) | 懒加载响应式外壳（`wide / medium / compact` 三档自动切换 + 标题栏自由拖拽停靠/边界夹紧/双击与按钮一键复位 + 折叠胶囊 + 单分页 `try/catch` 故障隔离 + 一键复制诊断快照 JSON）；关闭时彻底销毁面板 DOM 与 4Hz 定时器 |
 | [面板样式.css](面板样式.css) | 消费 `/ui/令牌.css` 与 `/ui/组件.css`，禁用 `backdrop-filter`、禁用容器 `transform: scale()`、锁定 `--ui-z-drawer`（`300`） |
-| [默认分页装配.mjs](默认分页装配.mjs) | 首批 5 个核心 `persistent` 分页统一装配入口 |
+| [默认分页装配.mjs](默认分页装配.mjs) | 首批 6 个核心 `persistent` 分页与 `/dev/airdrop-lab` 3 个专属空运审核调优分页统一装配入口 |
 | [分页/尸群攻防页.mjs](分页/尸群攻防页.mjs) | 对接 `window.__SCV_HORDE__`（200/500/1000 尸潮、引怪、试爆、迷雾透视覆盖、预算/尸体/残骸调节、4Hz 遥测） |
-| [分页/载具空战页.mjs](分页/载具空战页.mjs) | 对接 `window.__SCV_MAP__` 与 `window.__SCV_HORDE__`（129 车快速部署、默认编队复位、战损、燃油、4 档曳光、重爆与 PiP；`/air-lab` 物理隔离提示） |
+| [分页/载具空战页.mjs](分页/载具空战页.mjs) | 对接 `window.__SCV_MAP__` 与 `window.__SCV_HORDE__`（129 车快速部署、默认编队复位、战损、燃油、4 档曳光、重爆与 PiP；SCAV-105/107 战区空运投送二期 9 组场景验测卡含 `CH-47F 双钩外挂` 与直达 `/dev/airdrop-lab?dev=1`、5/10 并发、5 档分机型余量、信标/吊索、空运引擎声部 `x/3` 及二期三路音效/下洗遥测；`/air-lab` 物理隔离提示） |
+| [分页/空运导演台页.mjs](分页/空运导演台页.mjs) | `SCAV-107` `/dev/airdrop-lab` 专属（`routes: ['airdrop-lab']`）：对接 `window.__SCV_AIRDROP_LAB__`（6 机型编排与双变体/连投、5 机齐飞、时间倍率/单帧/三段快进、5 档审核镜头、3D 样条/高度标尺/空间音效开关与 4Hz 遥测） |
+| [分页/空运飞行调优页.mjs](分页/空运飞行调优页.mjs) | `SCAV-107` `/dev/airdrop-lab` 专属（`routes: ['airdrop-lab']`）：按构型实时调节巡航与高度、俯仰姿态、旋翼转速与模糊圆盘、V-22 进离场倾转速率及压坡/甩尾拐头返航曲线（含强制左/右转） |
+| [分页/空运投放视效页.mjs](分页/空运投放视效页.mjs) | `SCAV-107` `/dev/airdrop-lab` 专属（`routes: ['airdrop-lab']`）：按构型调节吊索长度/双钩间距/钟摆阻尼、MH-47G 尾跳板时序与尘浪、伞降风场/下洗/信标覆写，支持一键导出 Diff JSON 与还原默认基线 |
 | [分页/迷雾态势页.mjs](分页/迷雾态势页.mjs) | 对接 `window.__SCV_MAP__` 迷雾与小地图 API（迷雾开关、镜头中心探针、1/3/9km 缩放、双态雷达主题） |
 | [分页/渲染性能页.mjs](分页/渲染性能页.mjs) | 对接 `window.__SCV_MAP__`（680p 16:9/21:9/自适应画幅、Bloom/热浪/DoF/草丛、FPS/P95/DrawCalls/GPU 估算） |
 | [分页/输入与玩法扩展页.mjs](分页/输入与玩法扩展页.mjs) | 对接 `window.__SCV_INTERACTION__` / `__SCV_DUALSENSE_LINK__` / `__SCV_APP__` 及 `SCAV-1/2` 玩法扩展槽 |
+| [分页/经济与增援页.mjs](分页/经济与增援页.mjs) | `SCAV-114`（`E3A`）持久化经济沙盒页：对接 `window.__SCV_ECONOMY__` 与 `window.__SCV_MAP__`（无限点数开关、`+1000`/解锁三区池/击杀赏金/安全撤离退费/死局复盘验证与 4Hz 战区严格经济遥测） |
 
 ## 约束红线
 

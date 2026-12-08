@@ -1,7 +1,8 @@
 /**
  * Scavenger 9km 战场载具动效控制模块（Stage 2）：
  * - 129 车通用刚体姿态动画（地面 4 点高程贴坡 + 加减速点头抬头；旋翼悬停呼吸 + 速度前倾/侧倾；固定翼/无人机角速度压坡度滚转）；
- * - 已有 37 车可动部件驱动（main_rotor + 防频闪模糊圆盘、tail_rotor、turret、barrel、gun、radar）；
+ * - 已有 37+ 车可动部件驱动（main_rotor + 防频闪模糊圆盘、tail_rotor、tilt_nacelle_left/right、rotor_left/right、turret、barrel、gun、radar）；
+ * - 支持 6 款旋翼/倾转旋翼运输机型（CH-53K/E、CH-47/MH-47G 纵列反向双桨、MV-22B/CV-22B 0°↔90° 倾转短舱+双桨）挂载与驱动；
  * - 采用外层 u.node（世界位置 + 水平航向 +Z）与内层 rigBodyGroup/modelAlignGroup（-Z -> +Z 校准 + 局部姿态）防万向锁分层。
  * - 无顶层 Three.js / DOM 依赖，支持在 Node ESM 纯规则测试中直接导入求值。
  */
@@ -9,6 +10,8 @@
 import { wrapAngleRad } from '../交互系统/契约与仲裁.mjs';
 
 const DEG2RAD = Math.PI / 180;
+export const TILTROTOR_MIN_DEG = 0;
+export const TILTROTOR_MAX_DEG = 90;
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -75,6 +78,60 @@ export function computeAircraftBankRoll(yawRate, gain = 1.65, maxDeg = 46) {
   return clamp(-yr * gain, -maxRad, maxRad);
 }
 
+/**
+ * 纯数值倾转旋翼短舱角度求解器（支持在 Node 单测）：
+ * - 约定 0° 为水平巡航前飞态（短舱与桨轴沿航向），90° 为垂直悬停/机降态（旋翼朝天）；
+ * - 优先使用显式 targetDeg（钳位 [0, maxDeg]），否则按 mode（hover/transition/cruise）或飞行速度 auto 平滑映射；
+ * - 按 slewRateRadPerSec * dt 限速过渡（instant=true 或 dt<=0 时立即到位）。
+ */
+export function computeTiltrotorNacelleAngle({
+  speedMps = 0,
+  cruiseSpeedMps = 26,
+  mode = 'auto',
+  targetDeg = null,
+  currentRad = 0,
+  dt = 0.016,
+  maxDeg = TILTROTOR_MAX_DEG,
+  slewRateRadPerSec = 1.35,
+  instant = false,
+} = {}) {
+  const safeMaxDeg = clamp(Number.isFinite(Number(maxDeg)) ? Number(maxDeg) : TILTROTOR_MAX_DEG, 0, 110);
+  const maxRad = safeMaxDeg * DEG2RAD;
+  let desiredDeg;
+  if (targetDeg !== null && targetDeg !== undefined && Number.isFinite(Number(targetDeg))) {
+    desiredDeg = clamp(Number(targetDeg), TILTROTOR_MIN_DEG, safeMaxDeg);
+  } else {
+    const m = String(mode || 'auto').toLowerCase();
+    if (m === 'hover' || m === 'vtol' || m === 'vertical') {
+      desiredDeg = Math.min(90, safeMaxDeg);
+    } else if (m === 'transition' || m === 'approach') {
+      desiredDeg = Math.min(45, safeMaxDeg);
+    } else if (m === 'cruise' || m === 'airplane' || m === 'horizontal') {
+      desiredDeg = 0;
+    } else {
+      const spd = Math.max(0, Number(speedMps) || 0);
+      const cruise = Math.max(8, Number(cruiseSpeedMps) || 26);
+      // <=4 m/s 保持 90° 垂直悬停；随速度升至巡航速线性收平至 0°
+      const t = clamp((spd - 4) / Math.max(4, cruise - 4), 0, 1);
+      desiredDeg = Math.min(90, safeMaxDeg) * (1 - t);
+    }
+  }
+  const targetRad = clamp(desiredDeg * DEG2RAD, 0, maxRad);
+  const cur = Number.isFinite(Number(currentRad)) ? clamp(Number(currentRad), 0, maxRad) : targetRad;
+  let nextRad = targetRad;
+  if (!instant && dt > 0 && Number.isFinite(slewRateRadPerSec) && slewRateRadPerSec > 0) {
+    const maxStep = slewRateRadPerSec * dt;
+    const diff = targetRad - cur;
+    nextRad = Math.abs(diff) <= maxStep ? targetRad : cur + Math.sign(diff) * maxStep;
+  }
+  return {
+    targetRad,
+    angleRad: nextRad,
+    angleDeg: nextRad / DEG2RAD,
+    mode: String(mode || 'auto'),
+  };
+}
+
 function extractSlotMetaMap(unitMeta) {
   const map = new Map();
   if (Array.isArray(unitMeta?.sl)) {
@@ -100,32 +157,79 @@ function extractSlotMetaMap(unitMeta) {
   return map;
 }
 
-function estimateRotorRadius(THREE, slotNode) {
-  if (!THREE || !slotNode) return 5.4;
+function estimateRotorRadiusAndOffset(THREE, slotNode, axis = 'y', pivotArr = [0, 0, 0]) {
+  const defaultRadius = 5.4;
+  const defaultOffset = axis === 'z' ? 0.62 : 0.04;
+  if (!THREE || !slotNode || typeof THREE.Box3 !== 'function') {
+    return { radius: defaultRadius, offset: defaultOffset };
+  }
   try {
+    slotNode.updateMatrixWorld?.(true);
     const box = new THREE.Box3().setFromObject(slotNode);
-    const rx = Math.max(Math.abs(box.min.x), Math.abs(box.max.x));
-    const rz = Math.max(Math.abs(box.min.z), Math.abs(box.max.z));
+    const px = Number(pivotArr?.[0]) || 0;
+    const py = Number(pivotArr?.[1]) || 0;
+    const pz = Number(pivotArr?.[2]) || 0;
+    const minX = box.min.x - px;
+    const maxX = box.max.x - px;
+    const minY = box.min.y - py;
+    const maxY = box.max.y - py;
+    const minZ = box.min.z - pz;
+    const maxZ = box.max.z - pz;
+    if (axis === 'z') {
+      const rx = Math.max(Math.abs(minX), Math.abs(maxX));
+      const ry = Math.max(Math.abs(minY), Math.abs(maxY));
+      const r = Math.max(rx, ry);
+      const midZ = (minZ + maxZ) * 0.5;
+      return {
+        radius: clamp(Number.isFinite(r) ? r : defaultRadius, 2.2, 12.5),
+        offset: Number.isFinite(midZ) ? clamp(midZ, 0.12, 1.25) : defaultOffset,
+      };
+    }
+    if (axis === 'x') {
+      const ry = Math.max(Math.abs(minY), Math.abs(maxY));
+      const rz = Math.max(Math.abs(minZ), Math.abs(maxZ));
+      const r = Math.max(ry, rz);
+      const midX = (minX + maxX) * 0.5;
+      return {
+        radius: clamp(Number.isFinite(r) ? r : 1.6, 0.6, 5.0),
+        offset: Number.isFinite(midX) ? midX : 0,
+      };
+    }
+    const rx = Math.max(Math.abs(minX), Math.abs(maxX));
+    const rz = Math.max(Math.abs(minZ), Math.abs(maxZ));
     const r = Math.max(rx, rz);
-    return clamp(Number.isFinite(r) ? r : 5.4, 2.2, 12.5);
+    return {
+      radius: clamp(Number.isFinite(r) ? r : defaultRadius, 2.2, 12.5),
+      offset: defaultOffset,
+    };
   } catch {
-    return 5.4;
+    return { radius: defaultRadius, offset: defaultOffset };
   }
 }
 
-function createRotorBlurDisc(THREE, radiusMeters) {
+function createRotorBlurDisc(THREE, radiusMeters, { axis = 'y', offset = 0.04, opacity = 0.16 } = {}) {
   const geo = new THREE.RingGeometry(radiusMeters * 0.16, radiusMeters * 0.96, 36);
-  geo.rotateX(-Math.PI / 2);
+  if (axis === 'y') {
+    geo.rotateX?.(-Math.PI / 2);
+  } else if (axis === 'x') {
+    geo.rotateY?.(Math.PI / 2);
+  }
   const mat = new THREE.MeshBasicMaterial({
     color: 0x1e2422,
     transparent: true,
-    opacity: 0.16,
+    opacity,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'rotor_blur_disc';
-  mesh.position.y = 0.04;
+  if (mesh.position?.set) {
+    if (axis === 'z') mesh.position.set(0, 0, offset);
+    else if (axis === 'x') mesh.position.set(offset, 0, 0);
+    else mesh.position.set(0, offset, 0);
+  } else if (mesh.position) {
+    mesh.position.y = offset;
+  }
   mesh.castShadow = false;
   mesh.receiveShadow = false;
   mesh.userData.ownsGeoMat = true;
@@ -150,11 +254,26 @@ function buildPivotWrapper(THREE, slotNode, slotName, pivotArr) {
   return piv;
 }
 
+const KNOWN_VEHICLE_SLOTS = new Set([
+  'hull',
+  'turret',
+  'barrel',
+  'main_rotor',
+  'tail_rotor',
+  'tilt_nacelle_left',
+  'tilt_nacelle_right',
+  'rotor_left',
+  'rotor_right',
+  'gun',
+  'radar',
+]);
+
 /**
  * 构建防万向锁两层容器及 `.scvveh` / 降级模型的精确枢轴部件树：
  * - `rigBodyGroup`：负责地形贴坡 pitch/roll、加减速俯仰、悬停呼吸与固定翼压坡度滚转；
  * - `modelAlignGroup`：负责将 Unity 导出 `.scvveh` 局部车头 `-Z` 旋转 `Math.PI` 对齐外层航向 `+Z`；
- * - 可动部件：`turretPivot` -> `barrelPivot`（炮盾零脱节联动）、`mainRotorPivot`（+ 防频闪模糊圆盘）、`tailRotorPivot`、`gunPivot`、`radarPivot`。
+ * - 可动部件：`turretPivot` -> `barrelPivot`（炮盾零脱节联动）、`mainRotorPivot`（+ 防频闪模糊圆盘）、`tailRotorPivot`、
+ *   `tiltNacelleLeftPivot` -> `rotorLeftPivot`（+ 模糊圆盘）、`tiltNacelleRightPivot` -> `rotorRightPivot`（+ 模糊圆盘）、`gunPivot`、`radarPivot`。
  */
 export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE = null, isScvveh = true } = {}) {
   const T = THREE || (typeof globalThis !== 'undefined' ? globalThis.THREE : null);
@@ -171,26 +290,39 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
   modelAlignGroup.rotation.y = isScvveh ? Math.PI : 0;
   rigBodyGroup.add(modelAlignGroup);
 
+  const emptyRig = (slots = [], hull = null) => ({
+    rigBodyGroup,
+    modelAlignGroup,
+    hull,
+    turretPivot: null,
+    barrelPivot: null,
+    mainRotorPivot: null,
+    tailRotorPivot: null,
+    tailAxis: 'x',
+    tiltNacelleLeftPivot: null,
+    tiltNacelleRightPivot: null,
+    tiltNacelleAxis: 'x',
+    rotorLeftPivot: null,
+    rotorRightPivot: null,
+    rotorLeftAxis: 'z',
+    rotorRightAxis: 'z',
+    gunPivot: null,
+    radarPivot: null,
+    rotorBlurDisc: null,
+    tailBlurDisc: null,
+    rotorLeftBlurDisc: null,
+    rotorRightBlurDisc: null,
+    hasTiltrotor: false,
+    isTandemRotor: false,
+    slotsPresent: slots,
+  });
+
   const sourceRoot = parsedOrScene?.scene ? parsedOrScene.scene.clone(true) : parsedOrScene;
   if (!sourceRoot) {
-    return {
-      rigBodyGroup,
-      modelAlignGroup,
-      hull: null,
-      turretPivot: null,
-      barrelPivot: null,
-      mainRotorPivot: null,
-      tailRotorPivot: null,
-      tailAxis: 'x',
-      gunPivot: null,
-      radarPivot: null,
-      rotorBlurDisc: null,
-      tailBlurDisc: null,
-      slotsPresent: [],
-    };
+    return emptyRig([], null);
   }
 
-  sourceRoot.traverse(obj => {
+  sourceRoot.traverse?.(obj => {
     if (!obj.isMesh) return;
     if (obj.userData?.isStylizedOutline) {
       obj.castShadow = false;
@@ -204,29 +336,16 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
 
   if (!isScvveh) {
     modelAlignGroup.add(sourceRoot);
-    return {
-      rigBodyGroup,
-      modelAlignGroup,
-      hull: sourceRoot,
-      turretPivot: null,
-      barrelPivot: null,
-      mainRotorPivot: null,
-      tailRotorPivot: null,
-      tailAxis: 'x',
-      gunPivot: null,
-      radarPivot: null,
-      rotorBlurDisc: null,
-      tailBlurDisc: null,
-      slotsPresent: ['hull'],
-    };
+    return emptyRig(['hull'], sourceRoot);
   }
 
+  sourceRoot.updateMatrixWorld?.(true);
   const slotMetaMap = extractSlotMetaMap(unitMeta);
-  const directChildren = [...sourceRoot.children];
+  const directChildren = [...(sourceRoot.children || [])];
   const slotNodes = new Map();
   const extraNodes = [];
   for (const child of directChildren) {
-    if (['hull', 'turret', 'barrel', 'main_rotor', 'tail_rotor', 'gun', 'radar'].includes(child.name)) {
+    if (KNOWN_VEHICLE_SLOTS.has(child.name)) {
       slotNodes.set(child.name, child);
     } else {
       extraNodes.push(child);
@@ -288,9 +407,9 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
   if (mainRotorNode) {
     const info = slotMetaMap.get('main_rotor');
     const mPiv = info?.pivot || [mainRotorNode.position.x, mainRotorNode.position.y, mainRotorNode.position.z];
-    const rotorRadius = estimateRotorRadius(T, mainRotorNode);
+    const mMetrics = estimateRotorRadiusAndOffset(T, mainRotorNode, 'y', mPiv);
     mainRotorPivot = buildPivotWrapper(T, mainRotorNode, 'main_rotor', mPiv);
-    rotorBlurDisc = createRotorBlurDisc(T, rotorRadius);
+    rotorBlurDisc = createRotorBlurDisc(T, mMetrics.radius, { axis: 'y', offset: mMetrics.offset });
     mainRotorPivot.add(rotorBlurDisc);
     modelAlignGroup.add(mainRotorPivot);
     slotsPresent.push('main_rotor');
@@ -304,15 +423,80 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     const info = slotMetaMap.get('tail_rotor');
     tailAxis = info?.axis || 'x';
     const tPiv = info?.pivot || [tailRotorNode.position.x, tailRotorNode.position.y, tailRotorNode.position.z];
-    const tailRadius = tailAxis === 'y' ? estimateRotorRadius(T, tailRotorNode) : 0;
+    const tMetrics = tailAxis === 'y'
+      ? estimateRotorRadiusAndOffset(T, tailRotorNode, 'y', tPiv)
+      : { radius: 0, offset: 0.04 };
     tailRotorPivot = buildPivotWrapper(T, tailRotorNode, 'tail_rotor', tPiv);
     if (tailAxis === 'y') {
-      tailBlurDisc = createRotorBlurDisc(T, tailRadius);
+      tailBlurDisc = createRotorBlurDisc(T, tMetrics.radius, { axis: 'y', offset: tMetrics.offset });
       tailRotorPivot.add(tailBlurDisc);
     }
     modelAlignGroup.add(tailRotorPivot);
     slotsPresent.push('tail_rotor');
   }
+
+  // 倾转旋翼左右翼尖短舱与旋翼子节点联动挂载
+  const mountTiltSide = (nacelleSlotName, rotorSlotName) => {
+    let nacellePivot = null;
+    let nacelleMetaPivot = [0, 0, 0];
+    let nacelleAxis = 'x';
+    const nacelleNode = slotNodes.get(nacelleSlotName);
+    if (nacelleNode) {
+      const info = slotMetaMap.get(nacelleSlotName);
+      nacelleAxis = info?.axis || 'x';
+      nacelleMetaPivot = info?.pivot || [nacelleNode.position.x, nacelleNode.position.y, nacelleNode.position.z];
+      nacellePivot = buildPivotWrapper(T, nacelleNode, nacelleSlotName, nacelleMetaPivot);
+      modelAlignGroup.add(nacellePivot);
+      slotsPresent.push(nacelleSlotName);
+    }
+
+    let rotorPivot = null;
+    let rotorBlur = null;
+    let rotorAxis = 'z';
+    const rotorNode = slotNodes.get(rotorSlotName);
+    if (rotorNode) {
+      const info = slotMetaMap.get(rotorSlotName);
+      rotorAxis = info?.axis || 'z';
+      const rPiv = info?.pivot || [rotorNode.position.x, rotorNode.position.y, rotorNode.position.z];
+      const rMetrics = estimateRotorRadiusAndOffset(T, rotorNode, rotorAxis, rPiv);
+      rotorBlur = createRotorBlurDisc(T, rMetrics.radius, { axis: rotorAxis, offset: rMetrics.offset });
+      if (nacellePivot) {
+        rotorPivot = new T.Group();
+        rotorPivot.name = `pivot_${rotorSlotName}`;
+        rotorPivot.position.set(
+          rPiv[0] - nacelleMetaPivot[0],
+          rPiv[1] - nacelleMetaPivot[1],
+          rPiv[2] - nacelleMetaPivot[2],
+        );
+        rotorNode.position.set(
+          rotorNode.position.x - rPiv[0],
+          rotorNode.position.y - rPiv[1],
+          rotorNode.position.z - rPiv[2],
+        );
+        rotorPivot.add(rotorNode);
+        rotorPivot.add(rotorBlur);
+        nacellePivot.add(rotorPivot);
+      } else {
+        rotorPivot = buildPivotWrapper(T, rotorNode, rotorSlotName, rPiv);
+        rotorPivot.add(rotorBlur);
+        modelAlignGroup.add(rotorPivot);
+      }
+      slotsPresent.push(rotorSlotName);
+    }
+    return { nacellePivot, nacelleAxis, rotorPivot, rotorBlur, rotorAxis };
+  };
+
+  const tiltLeft = mountTiltSide('tilt_nacelle_left', 'rotor_left');
+  const tiltRight = mountTiltSide('tilt_nacelle_right', 'rotor_right');
+  const tiltNacelleLeftPivot = tiltLeft.nacellePivot;
+  const tiltNacelleRightPivot = tiltRight.nacellePivot;
+  const tiltNacelleAxis = tiltLeft.nacelleAxis || tiltRight.nacelleAxis || 'x';
+  const rotorLeftPivot = tiltLeft.rotorPivot;
+  const rotorRightPivot = tiltRight.rotorPivot;
+  const rotorLeftBlurDisc = tiltLeft.rotorBlur;
+  const rotorRightBlurDisc = tiltRight.rotorBlur;
+  const rotorLeftAxis = tiltLeft.rotorAxis;
+  const rotorRightAxis = tiltRight.rotorAxis;
 
   let gunPivot = null;
   const gunNode = slotNodes.get('gun');
@@ -334,6 +518,11 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     slotsPresent.push('radar');
   }
 
+  const hasTiltrotor = Boolean(
+    tiltNacelleLeftPivot || tiltNacelleRightPivot || rotorLeftPivot || rotorRightPivot,
+  );
+  const isTandemRotor = Boolean(mainRotorPivot && tailRotorPivot && tailAxis === 'y');
+
   return {
     rigBodyGroup,
     modelAlignGroup,
@@ -343,11 +532,201 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     mainRotorPivot,
     tailRotorPivot,
     tailAxis,
+    tiltNacelleLeftPivot,
+    tiltNacelleRightPivot,
+    tiltNacelleAxis,
+    rotorLeftPivot,
+    rotorRightPivot,
+    rotorLeftAxis,
+    rotorRightAxis,
     gunPivot,
     radarPivot,
     rotorBlurDisc,
     tailBlurDisc,
+    rotorLeftBlurDisc,
+    rotorRightBlurDisc,
+    hasTiltrotor,
+    isTandemRotor,
     slotsPresent,
+  };
+}
+
+/**
+ * 直接设置倾转旋翼左右短舱倾转角（0° 水平平飞 ↔ 90° 垂直悬停）。
+ */
+export function setVehicleTiltAngle(rig, tiltDeg = 0, { maxDeg = 97 } = {}) {
+  const safeMax = clamp(Number.isFinite(Number(maxDeg)) ? Number(maxDeg) : 97, 0, 110);
+  const clampedDeg = clamp(Number(tiltDeg) || 0, TILTROTOR_MIN_DEG, safeMax);
+  const rad = clampedDeg * DEG2RAD;
+  if (rig?.tiltNacelleLeftPivot?.rotation) {
+    rig.tiltNacelleLeftPivot.rotation.x = rad;
+  }
+  if (rig?.tiltNacelleRightPivot?.rotation) {
+    rig.tiltNacelleRightPivot.rotation.x = rad;
+  }
+  return { angleDeg: clampedDeg, angleRad: rad };
+}
+
+/**
+ * 统一步进旋翼/倾转旋翼部件树动画与防频闪模糊圆盘状态（兼容常规直升机、纵列双桨 CH-47/MH-47 与倾转旋翼 MV-22/CV-22）。
+ */
+export function stepVehicleRotorRig(rig, state = null, dt = 0.016, options = {}) {
+  if (!rig) return state;
+  const st = state || {};
+  const safeDt = Math.max(0, Number(dt) || 0);
+  const mainSpeed = Number.isFinite(options.mainSpeed) ? options.mainSpeed : 26.0;
+  const tailSpeed = Number.isFinite(options.tailSpeed) ? options.tailSpeed : 48.0;
+  const proprotorSpeed = Number.isFinite(options.proprotorSpeed) ? options.proprotorSpeed : 28.0;
+  const spinEnabled = options.spinEnabled !== false;
+  const blurVisible = options.blurDiscVisible !== undefined ? Boolean(options.blurDiscVisible) : spinEnabled;
+
+  if (!Number.isFinite(st.mainRotorAngle)) st.mainRotorAngle = 0;
+  if (!Number.isFinite(st.tailRotorAngle)) st.tailRotorAngle = 0;
+  if (!Number.isFinite(st.proprotorAngle)) st.proprotorAngle = 0;
+  if (!Number.isFinite(st.tiltAngleRad)) st.tiltAngleRad = 0;
+
+  if (spinEnabled && safeDt > 0) {
+    st.mainRotorAngle = (st.mainRotorAngle + mainSpeed * safeDt) % (Math.PI * 2);
+    st.tailRotorAngle = (st.tailRotorAngle + tailSpeed * safeDt) % (Math.PI * 2);
+    st.proprotorAngle = (st.proprotorAngle + proprotorSpeed * safeDt) % (Math.PI * 2);
+  }
+
+  if (rig.mainRotorPivot?.rotation) {
+    rig.mainRotorPivot.rotation.y = st.mainRotorAngle;
+  }
+  if (rig.tailRotorPivot?.rotation) {
+    if (rig.tailAxis === 'y') {
+      rig.tailRotorPivot.rotation.y = -st.mainRotorAngle;
+    } else {
+      rig.tailRotorPivot.rotation.x = st.tailRotorAngle;
+    }
+  }
+  if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = blurVisible && Boolean(rig.mainRotorPivot);
+  if (rig.tailBlurDisc) rig.tailBlurDisc.visible = blurVisible && Boolean(rig.tailRotorPivot) && rig.tailAxis === 'y';
+
+  if (rig.hasTiltrotor || rig.rotorLeftPivot || rig.rotorRightPivot || rig.tiltNacelleLeftPivot || rig.tiltNacelleRightPivot) {
+    const hasTiltControl =
+      options.tiltDeg !== undefined ||
+      options.targetDeg !== undefined ||
+      options.tiltMode !== undefined ||
+      options.speedMps !== undefined;
+    if (hasTiltControl) {
+      const tiltRes = computeTiltrotorNacelleAngle({
+        speedMps: options.speedMps,
+        cruiseSpeedMps: options.cruiseSpeedMps,
+        mode: options.tiltMode || 'auto',
+        targetDeg: options.tiltDeg !== undefined ? options.tiltDeg : options.targetDeg,
+        currentRad: st.tiltAngleRad,
+        dt: safeDt,
+        maxDeg: options.maxTiltDeg ?? 97,
+        slewRateRadPerSec: options.slewRateRadPerSec ?? 1.35,
+        instant: Boolean(options.instantTilt),
+      });
+      st.tiltAngleRad = tiltRes.angleRad;
+    }
+    if (rig.tiltNacelleLeftPivot?.rotation) rig.tiltNacelleLeftPivot.rotation.x = st.tiltAngleRad;
+    if (rig.tiltNacelleRightPivot?.rotation) rig.tiltNacelleRightPivot.rotation.x = st.tiltAngleRad;
+    if (rig.rotorLeftPivot?.rotation) rig.rotorLeftPivot.rotation.z = st.proprotorAngle;
+    if (rig.rotorRightPivot?.rotation) rig.rotorRightPivot.rotation.z = -st.proprotorAngle;
+    if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = blurVisible && Boolean(rig.rotorLeftPivot);
+    if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = blurVisible && Boolean(rig.rotorRightPivot);
+  }
+
+  return st;
+}
+
+/**
+ * 面向空投运输与旋翼吊运的轻量挂载辅助函数：
+ * - 统一封装 6 款运输旋翼/倾转旋翼（CH-53K/E、CH-47/MH-47G 纵列反桨、MV-22B/CV-22B 倾转双桨）的装配、模糊圆盘与每帧驱动；
+ * - dispose() 仅清理自建模糊圆盘几何与材质，不误释放外部缓存模板共享几何/材质。
+ */
+export function mountTransportRotorRig(
+  parsedOrScene,
+  unitMeta = null,
+  {
+    THREE = null,
+    isScvveh = true,
+    initialTiltDeg = 0,
+    blurDiscVisible = true,
+    blurDiscOpacity = 0.16,
+  } = {},
+) {
+  const rig = buildVehicleRigHierarchy(parsedOrScene, unitMeta, { THREE, isScvveh });
+  const blurDiscs = [rig.rotorBlurDisc, rig.tailBlurDisc, rig.rotorLeftBlurDisc, rig.rotorRightBlurDisc].filter(Boolean);
+  let defaultBlurVisible = Boolean(blurDiscVisible);
+  for (const disc of blurDiscs) {
+    disc.visible = defaultBlurVisible;
+    if (disc.material && Number.isFinite(blurDiscOpacity)) {
+      disc.material.opacity = clamp(Number(blurDiscOpacity), 0, 1);
+    }
+  }
+  const kind = rig.hasTiltrotor
+    ? 'tiltrotor'
+    : rig.isTandemRotor
+      ? 'tandem'
+      : (rig.mainRotorPivot || rig.tailRotorPivot)
+        ? 'conventional'
+        : 'fixed_wing';
+  const hasRotors = kind !== 'fixed_wing';
+  const state = {
+    mainRotorAngle: 0,
+    tailRotorAngle: 0,
+    proprotorAngle: 0,
+    tiltAngleRad: 0,
+  };
+  if (rig.hasTiltrotor) {
+    const applied = setVehicleTiltAngle(rig, initialTiltDeg);
+    state.tiltAngleRad = applied.angleRad;
+  }
+
+  return {
+    rig,
+    root: rig.rigBodyGroup,
+    kind,
+    hasRotors,
+    hasTiltrotor: rig.hasTiltrotor,
+    state,
+    setTiltDeg(deg, opts = {}) {
+      const applied = setVehicleTiltAngle(rig, deg, opts);
+      state.tiltAngleRad = applied.angleRad;
+      return applied;
+    },
+    setBlurDiscVisible(visible) {
+      defaultBlurVisible = Boolean(visible);
+      for (const disc of blurDiscs) disc.visible = defaultBlurVisible;
+    },
+    setBlurDiscOpacity(opacity) {
+      if (!Number.isFinite(Number(opacity))) return;
+      const clamped = clamp(Number(opacity), 0, 1);
+      for (const disc of blurDiscs) {
+        if (disc?.material) disc.material.opacity = clamped;
+      }
+    },
+    step(dt = 0.016, opts = {}) {
+      return stepVehicleRotorRig(rig, state, dt, {
+        blurDiscVisible: defaultBlurVisible,
+        ...opts,
+      });
+    },
+    dispose() {
+      const seenGeo = new Set();
+      const seenMat = new Set();
+      rig.rigBodyGroup?.traverse?.(obj => {
+        if (!obj?.isMesh || !obj.userData?.ownsGeoMat) return;
+        if (obj.geometry && !seenGeo.has(obj.geometry)) {
+          seenGeo.add(obj.geometry);
+          obj.geometry.dispose?.();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m && !seenMat.has(m)) {
+            seenMat.add(m);
+            m.dispose?.();
+          }
+        }
+      });
+      rig.rigBodyGroup?.parent?.remove?.(rig.rigBodyGroup);
+    },
   };
 }
 
@@ -379,7 +758,7 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
   for (let idx = 0; idx < (units || []).length; idx += 1) {
     const u = units[idx];
-    if (!u || u.alive === false) continue;
+    if (!u || u.alive === false || u.deployInbound?.locked) continue;
     const pose = readUnitPose(u);
     const phase = Number.isFinite(u.orbitPhase) ? u.orbitPhase : idx * 1.15;
 
@@ -397,6 +776,8 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         heaveY: 0,
         mainRotorAngle: idx * 0.7,
         tailRotorAngle: idx * 0.9,
+        proprotorAngle: idx * 0.8,
+        tiltAngleRad: 0,
         turretYaw: 0,
         barrelPitch: 0.02,
         gunYaw: 0,
@@ -482,13 +863,19 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         rig.gunPivot.rotation.y = st.gunYaw;
       }
       if (rig?.radarPivot) rig.radarPivot.rotation.y = st.radarAngle;
-    } else if (u.role === 'helicopter') {
+    } else if (u.role === 'helicopter' || rig?.hasTiltrotor) {
       const hoverHeave = Math.sin(nowSec * Math.PI * 2 * 0.9 + phase) * 0.28;
       const hoverPitch = Math.cos(nowSec * 0.65 + phase) * (1.2 * DEG2RAD);
       const hoverRoll = Math.sin(nowSec * 0.78 + phase) * (1.6 * DEG2RAD);
       const speedRatio = clamp(st.speedMps / Math.max(1, u.speed || 26), 0, 1.1);
-      // 前飞时旋翼机低头前倾（正 rotation.x 倾斜至 0°~14°）
-      const movePitch = speedRatio * (13.0 * DEG2RAD);
+      // 前飞时旋翼机低头前倾（正 rotation.x 倾斜至 0°~14°）；若处于四向进场近距 Flare 刹车态则透传抬头角（负 rotation.x 约 -14°）
+      const isHeliInbound = u.deployInbound?.kind === 'heli_edge';
+      const inboundPhase = isHeliInbound ? u.deployInbound.phase : null;
+      const movePitch = isHeliInbound && Number.isFinite(u.deployInbound?.flarePitchRad)
+        ? u.deployInbound.flarePitchRad
+        : inboundPhase === 'flare'
+          ? (-14.0 * DEG2RAD)
+          : (inboundPhase === 'approach' ? (12.0 * DEG2RAD) : (speedRatio * (13.0 * DEG2RAD)));
       const moveRoll = clamp(-st.yawRate * 0.55, -22 * DEG2RAD, 22 * DEG2RAD);
 
       st.heaveY = hoverHeave;
@@ -513,6 +900,33 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
       if (rig?.tailRotorPivot) {
         if (rig.tailAxis === 'y') rig.tailRotorPivot.rotation.y = -st.mainRotorAngle;
         else rig.tailRotorPivot.rotation.x = st.tailRotorAngle;
+      }
+      if (rig?.hasTiltrotor || rig?.rotorLeftPivot || rig?.rotorRightPivot || rig?.tiltNacelleLeftPivot || rig?.tiltNacelleRightPivot) {
+        const explicitDeg = Number.isFinite(Number(u.tiltTargetDeg))
+          ? Number(u.tiltTargetDeg)
+          : (Number.isFinite(Number(u.deployInbound?.tiltDeg)) ? Number(u.deployInbound.tiltDeg) : null);
+        const tiltMode = typeof u.tiltMode === 'string'
+          ? u.tiltMode
+          : (inboundPhase === 'flare' ? 'hover' : (inboundPhase === 'approach' ? 'cruise' : 'auto'));
+        const tiltRes = computeTiltrotorNacelleAngle({
+          speedMps: st.speedMps,
+          cruiseSpeedMps: Math.max(12, u.speed || 32),
+          mode: tiltMode,
+          targetDeg: explicitDeg,
+          currentRad: st.tiltAngleRad,
+          dt: safeDt,
+          slewRateRadPerSec: Number.isFinite(u.tiltSlewRateRadPerSec) ? u.tiltSlewRateRadPerSec : 1.35,
+          instant: Boolean(u.instantTilt),
+        });
+        st.tiltAngleRad = tiltRes.angleRad;
+        st.proprotorAngle = (st.proprotorAngle + 28.0 * safeDt) % (Math.PI * 2);
+        if (rig.tiltNacelleLeftPivot?.rotation) rig.tiltNacelleLeftPivot.rotation.x = st.tiltAngleRad;
+        if (rig.tiltNacelleRightPivot?.rotation) rig.tiltNacelleRightPivot.rotation.x = st.tiltAngleRad;
+        if (rig.rotorLeftPivot?.rotation) rig.rotorLeftPivot.rotation.z = st.proprotorAngle;
+        if (rig.rotorRightPivot?.rotation) rig.rotorRightPivot.rotation.z = -st.proprotorAngle;
+        const showBlur = u.blurDiscVisible !== false;
+        if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = showBlur && Boolean(rig.rotorLeftPivot);
+        if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = showBlur && Boolean(rig.rotorRightPivot);
       }
       if (rig?.gunPivot) rig.gunPivot.rotation.y = st.gunYaw;
     } else {
@@ -547,6 +961,9 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
       heaveY: Number(st.heaveY.toFixed(4)),
       mainRotorAngle: Number(st.mainRotorAngle.toFixed(4)),
       tailRotorAngle: Number(st.tailRotorAngle.toFixed(4)),
+      proprotorAngle: Number((st.proprotorAngle || 0).toFixed(4)),
+      tiltAngleRad: Number((st.tiltAngleRad || 0).toFixed(4)),
+      tiltAngleDeg: Number((((st.tiltAngleRad || 0) / DEG2RAD)).toFixed(2)),
       turretYaw: Number(st.turretYaw.toFixed(4)),
       barrelPitch: Number(st.barrelPitch.toFixed(4)),
       gunYaw: Number(st.gunYaw.toFixed(4)),

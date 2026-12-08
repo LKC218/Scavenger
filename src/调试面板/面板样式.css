@@ -1,6 +1,46 @@
-/* Scavenger 多页响应式开发者测试面板样式（严格消费 /ui/令牌.css 与 /ui/组件.css，Code SSOT V2.2）
+/* Scavenger 多页响应式开发者测试面板样式（严格消费 /ui/令牌.css 与 /ui/组件.css，Code SSOT V2.3 · M2 物理弹力流体）
  * 约束：严禁重定义 --ui-ch-* / --ui-state-*，严禁 backdrop-filter，严禁容器 transform: scale()，锁定 --ui-z-drawer (300)。
  */
+
+@keyframes devpDrawerEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes devpDrawerExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+}
+
+@keyframes devpTabBodyEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.devp-root,
+.devp-root *,
+.devp-root *::before,
+.devp-root *::after {
+  box-sizing: border-box;
+}
 
 .devp-root {
   position: fixed;
@@ -16,13 +56,31 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
   overflow: hidden;
   pointer-events: auto;
+  animation: devpDrawerEnter var(--ui-dur-panel) var(--ui-ease-mech) both;
+}
+
+.devp-root.is-leaving {
+  pointer-events: none;
+  animation: devpDrawerExit var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.devp-body.is-tab-entering {
+  animation: devpTabBodyEnter var(--ui-dur-micro) var(--ui-ease-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .devp-root,
+  .devp-root.is-leaving,
+  .devp-body.is-tab-entering {
+    animation: none !important;
+  }
 }
 
 /* 宽屏 (>=1280px 且高度 >=620px)：左侧悬浮抽屉，/play 下底部自动预留左下 1:1 战术雷达与工具条空间 */
 .devp-root[data-layout="wide"] {
   left: 12px;
   top: 60px;
-  width: 348px;
+  width: 418px;
   max-height: calc(100vh - 344px);
 }
 
@@ -138,17 +196,19 @@
   flex: 0 0 auto;
 }
 
-.devp-head-btn {
+.devp-head-btn,
+.devp-root .devp-head-btn.ui-btn--sm {
+  height: auto;
   min-height: 24px;
-  padding: 0 8px;
+  padding: 0 9px;
   font-size: var(--ui-fs-2xs, 10px);
 }
 
 .devp-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: 3px;
+  padding: 6px 10px;
   overflow-x: auto;
   overflow-y: hidden;
   border-bottom: 1px solid var(--ui-line-subtle);
@@ -162,7 +222,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 26px;
+  min-height: 28px;
   padding: 0 7px;
   border-radius: var(--ui-r-sm, 4px);
   border: 1px solid transparent;
@@ -172,17 +232,34 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color var(--ui-dur-micro, 100ms), color var(--ui-dur-micro, 100ms), background var(--ui-dur-micro, 100ms);
+  transition:
+    border-color var(--ui-dur-micro, 150ms) var(--ui-ease-enter),
+    color var(--ui-dur-micro, 150ms) var(--ui-ease-enter),
+    background var(--ui-dur-micro, 150ms) var(--ui-ease-enter),
+    transform var(--ui-dur-instant, 90ms) var(--ui-ease-enter);
 }
 
 .devp-tab:hover {
   border-color: var(--ui-line-base);
   color: var(--ui-text-primary);
+  transform: translate3d(0, -1px, 0);
 }
 
 .devp-tab.is-active {
   border-color: var(--ui-state-select);
   background: var(--ui-state-select-fill);
+  color: var(--ui-state-select);
+}
+
+.devp-tabs.is-flip-enhanced > .ui-flip-ink {
+  background: var(--ui-state-select-fill);
+  border: 1px solid var(--ui-state-select);
+  border-radius: var(--ui-r-sm, 4px);
+}
+
+.devp-tabs.is-flip-enhanced > .devp-tab.is-active {
+  border-color: transparent;
+  background: transparent;
   color: var(--ui-state-select);
 }
 
@@ -205,6 +282,25 @@
   flex-direction: column;
   gap: 9px;
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: rgba(255, 255, 255, 0.20) transparent;
+}
+
+.devp-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.devp-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.devp-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+.devp-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
 }
 
 .devp-root[data-layout="medium"] .devp-body {
@@ -214,13 +310,13 @@
 }
 
 .devp-sec {
-  padding: 8px 9px;
-  border-radius: 8px;
+  padding: 10px;
+  border-radius: 9px;
   border: 1px solid var(--ui-line-subtle);
   background: var(--ui-bg-slot);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .devp-sec-head {
@@ -228,6 +324,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .devp-sec-title {
@@ -241,30 +339,46 @@
   gap: 6px;
 }
 
-.devp-scenario-btn {
+.devp-scenario-grid + .devp-row {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.devp-scenario-btn,
+.devp-root .devp-scenario-btn.ui-btn--sm {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 1px;
-  min-height: 34px;
-  padding: 5px 8px;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 9px;
+  overflow: hidden;
+  white-space: normal;
   text-align: left;
   line-height: 1.25;
+  background: rgba(16, 20, 30, 0.78);
 }
 
-.devp-scenario-btn[data-tone="danger"] {
-  border-color: var(--ui-state-danger);
+.devp-root .devp-scenario-btn[data-tone="danger"] {
+  border-color: rgba(255, 82, 102, 0.58);
+  background: var(--ui-state-danger-fill);
   color: var(--ui-state-danger);
 }
 
-.devp-scenario-btn[data-tone="warn"] {
-  border-color: var(--ui-state-warn);
+.devp-root .devp-scenario-btn[data-tone="warn"] {
+  border-color: rgba(245, 166, 35, 0.58);
+  background: var(--ui-state-warn-fill);
   color: var(--ui-state-warn);
 }
 
-.devp-scenario-btn[data-tone="safe"] {
-  border-color: var(--ui-state-safe);
+.devp-root .devp-scenario-btn[data-tone="safe"] {
+  border-color: rgba(56, 229, 192, 0.55);
+  background: var(--ui-state-safe-fill);
   color: var(--ui-state-safe);
 }
 
@@ -274,30 +388,53 @@
 }
 
 .devp-scenario-lbl {
-  font-size: var(--ui-fs-xs, 11px);
-  font-weight: 600;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .devp-scenario-hint {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--ui-font-mono);
-  font-size: var(--ui-fs-2xs, 10px);
+  font-size: 10px;
+  line-height: 1.2;
   color: var(--ui-text-muted);
+}
+
+.devp-scenario-btn:hover:not(:disabled) .devp-scenario-hint {
+  color: var(--ui-text-secondary);
 }
 
 .devp-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  min-height: 28px;
+  gap: 10px;
 }
 
 .devp-row--range {
+  min-height: 0;
   flex-direction: column;
   align-items: stretch;
   gap: 5px;
 }
 
 .devp-row-meta {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -305,12 +442,17 @@
 }
 
 .devp-row-lbl {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: var(--ui-fs-xs, 11px);
+  font-weight: 500;
+  line-height: 1.3;
   color: var(--ui-text-primary);
 }
 
 .devp-row-desc {
   font-size: var(--ui-fs-2xs, 10px);
+  line-height: 1.35;
   color: var(--ui-text-muted);
 }
 
@@ -338,7 +480,9 @@
   flex: 0 0 auto;
 }
 
-.devp-step-btn {
+.devp-step-btn,
+.devp-root .devp-step-btn.ui-btn--sm {
+  height: auto;
   min-width: 26px;
   min-height: 24px;
   padding: 0 6px;
@@ -354,15 +498,38 @@
 }
 
 .devp-select {
-  min-width: 136px;
-  max-width: 168px;
-  flex: 0 0 auto;
+  width: 186px;
+  min-width: 156px;
+  max-width: 186px;
+  flex: 0 0 186px;
 }
 
-.devp-select .ui-select-trigger {
-  min-height: 26px;
-  padding: 3px 8px;
+.devp-root[data-layout="medium"] .devp-select,
+.devp-root[data-layout="compact"] .devp-select {
+  width: auto;
+  min-width: 136px;
+  max-width: 176px;
+  flex: 0 1 176px;
+}
+
+.devp-select .ui-select-trigger,
+.devp-root .devp-select .ui-select-trigger {
+  height: auto;
+  min-height: 28px;
+  padding: 4px 8px 4px 9px;
   font-size: var(--ui-fs-xs, 11px);
+}
+
+.devp-select .ui-select-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.devp-select .ui-select-caret {
+  flex: 0 0 auto;
+  color: var(--ui-text-muted);
+  font-size: 10px;
 }
 
 .devp-tele-grid {
@@ -455,7 +622,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   background: var(--ui-bg-pod-elevated);
   border-top: 1px solid var(--ui-line-subtle);
   flex: 0 0 auto;

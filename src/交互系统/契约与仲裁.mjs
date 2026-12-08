@@ -4,6 +4,7 @@
  */
 
 import { VEHICLE_META } from '../界面规范/图标与标绘.mjs';
+import { resolveVehicleKindFromRecord } from '../程序化地图/数值基底与倍率规范.mjs';
 
 export const INTERACTION_MODES = Object.freeze({
   PLAY: 'play',
@@ -32,8 +33,12 @@ const SHORT_MODEL_OVERRIDES = Object.freeze({
   US_A10: { shortModel: 'A-10C', fullModel: 'A-10C Thunderbolt II' },
   US_AC130J: { shortModel: 'AC-130J', fullModel: 'AC-130J Ghostrider' },
   US_AC130U: { shortModel: 'AC-130U', fullModel: 'AC-130U Spooky II' },
-  'US_LAV_AT-M_body': { shortModel: 'LAV-AT-M', fullModel: 'LAV-AT-M' },
-  US_M1_ABV: { shortModel: 'M1150 ABV', fullModel: 'M1150 Assault Breacher' },
+  'US_LAV_AT-M_body': { shortModel: 'LAV-C2', fullModel: 'LAV-C2' },
+  US_m1288_base: { shortModel: 'M1288 GMV 1.1', fullModel: 'M1288 GMV 1.1' },
+  US_M1_ABV: { shortModel: 'M1150 ABV', fullModel: 'M1150 ABV' },
+  US_M1117_M1200: { shortModel: 'M1117 Guardian', fullModel: 'M1117 Guardian' },
+  US_AAVP_Arty: { shortModel: 'AAVP-7A1 MICLIC', fullModel: 'AAVP-7A1 MICLIC' },
+  US_LMTV_Brutus: { shortModel: 'Brutus 155mm', fullModel: 'Brutus 155mm' },
   US_PATRIOT_PAC3MSE: { shortModel: 'Patriot PAC-3', fullModel: 'Patriot PAC-3 MSE' },
   US_AV8B_NightAttack: { shortModel: 'AV-8B(NA)', fullModel: 'AV-8B Night attack' },
   US_AV8B_Plus: { shortModel: 'AV-8B+', fullModel: 'AV-8B Harrier II Plus' },
@@ -254,42 +259,11 @@ const KIND_PICK_RADIUS = Object.freeze({
 });
 
 /**
- * 将载具元数据统一映射至 12 类标准兵种剪影、通道及运动角色。
+ * 将载具元数据统一映射至 12 类标准兵种剪影、通道及运动角色（直接复用 数值基底与倍率规范.mjs 单一数据源）。
  */
 export function resolveVehicleArchetype(recOrSlug) {
   const rec = typeof recOrSlug === 'string' ? { slug: recOrSlug } : (recOrSlug || {});
-  const slug = String(rec.slug || rec.id || '').toLowerCase();
-  const isAir = rec.category === 'air'
-    || slug.includes('ah64') || slug.includes('ah1') || slug.includes('oh58') || slug.includes('rah66')
-    || slug.includes('uh60') || slug.includes('ch47') || slug.includes('ch53') || slug.includes('mh')
-    || slug.includes('v22') || slug.includes('v-22') || slug.includes('a10') || slug.includes('ac130')
-    || slug.includes('av8') || slug.includes('f15') || slug.includes('f16') || slug.includes('f22')
-    || slug.includes('f35') || slug.includes('b1b') || slug.includes('b2') || slug.includes('b52') || slug.includes('mq')
-    || slug.includes('rq') || slug.includes('c130') || slug.includes('c17') || slug.includes('kc130')
-    || slug.includes('ea6') || slug.includes('ea18') || slug.includes('p8') || slug.includes('e3')
-    || slug.includes('f18');
-
-  let iconKind = 'ifv';
-  if (isAir) {
-    if (slug.includes('ah') || slug.includes('oh58') || slug.includes('rah66')) iconKind = 'attack_heli';
-    else if (slug.includes('uh') || slug.includes('ch') || slug.includes('mh') || slug.includes('v22') || slug.includes('v-22')) iconKind = 'trans_heli';
-    else if (slug.includes('mq') || slug.includes('rq')) iconKind = 'uav';
-    else if (slug.includes('f15') || slug.includes('f16') || slug.includes('f22') || slug.includes('f35') || slug.includes('f18') || slug.includes('b1') || slug.includes('b2') || slug.includes('b52')) iconKind = 'fighter';
-    else iconKind = 'cas';
-  } else if (slug.includes('m1a') || slug.includes('m8') || slug.includes('booker') || slug.includes('m60') || slug.includes('abrams')) {
-    iconKind = 'mbt';
-  } else if (slug.includes('mlrs') || slug.includes('himars') || slug.includes('m109') || slug.includes('paladin') || slug.includes('arty')) {
-    iconKind = 'arty';
-  } else if (slug.includes('adats') || slug.includes('avenger') || slug.includes('shorad') || slug.includes('patriot') || slug.includes('cram') || slug.includes('slamraam')) {
-    iconKind = 'aa';
-  } else if (slug.includes('lav_at') || slug.includes('tow') || slug.includes('m901')) {
-    iconKind = 'atgm';
-  } else if (slug.includes('lmtv') || slug.includes('hemtt') || slug.includes('supply') || slug.includes('m548') || slug.includes('pls') || slug.includes('f350')) {
-    iconKind = 'supply';
-  } else if (slug.includes('hmmwv') || slug.includes('m1151') || slug.includes('flyer') || slug.includes('isv') || slug.includes('matv')) {
-    iconKind = 'recon';
-  }
-
+  const iconKind = resolveVehicleKindFromRecord(rec);
   const meta = VEHICLE_META[iconKind] || VEHICLE_META.ifv;
   const role = meta.channel === 'heli'
     ? 'helicopter'

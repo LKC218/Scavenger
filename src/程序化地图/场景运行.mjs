@@ -15,20 +15,25 @@ import {
   HORDE_ROLE_TABLE,
   HORDE_SOUND_KINDS,
   HORDE_STATES,
+  HORDE_TERRAIN_RULES,
   createHordeClusterBuffer,
   createHordeState,
+  pickDefaultHordeRoleIdx,
 } from '/src/程序化地图/尸群/尸群契约.mjs';
 import {
   HordeTieredRenderer,
   createFallbackHordeEngine,
   sampleFogVisibleExact,
 } from '/src/程序化地图/尸群/尸群分级渲染.mjs';
+import { BattlefieldBloodSeaLayer } from '/src/程序化地图/尸群/地表血海画布.mjs';
+import { createHordeWorkerClient } from '/src/程序化地图/尸群/尸群仿真工作线程.mjs';
 import {
   GLOBAL_BALANCE_SCALES,
   WEAPON_BLAST_BASE_BY_ID,
   deriveVehicleCombatStats,
   deriveWeaponStatsFromSourceRef,
   deriveHordeCombatRules,
+  resolveVehicleDisplayName,
 } from './数值基底与倍率规范.mjs';
 import {
   createHordeCombat,
@@ -55,6 +60,21 @@ import {
   cancelFleetUnits,
 } from '/src/交互系统/契约与仲裁.mjs';
 
+import {
+  DEFAULT_BATTLEFIELD_BOUNDS,
+  computeNearestEdgeInbound,
+  computeOrbitTangentEntry,
+  getFixedWingSpec,
+  resolveFixedWingInboundSpeedMps,
+} from './固定翼底座.mjs';
+import {
+  resolveAirdropPayloadQuota,
+  AIRDROP_DROGUE_SEC,
+  AIRDROP_DESCENT_SPEED_MPS,
+} from './运输机空投.mjs';
+import { BattlefieldEconomyRunner } from './战区经济运行器.mjs';
+import { safeTerrainHeightAt } from './高度支撑.mjs';
+
 export const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
 export {
   MAX_HERO_UNITS,
@@ -63,6 +83,9 @@ export {
   normalizeDeployCategoryKey,
   resolveDeployCategory,
   computeDeployQuotaSummary,
+  DEFAULT_BATTLEFIELD_BOUNDS,
+  computeNearestEdgeInbound,
+  computeOrbitTangentEntry,
 };
 
 /**
@@ -304,12 +327,48 @@ export class TacticalVehicleAndCombatSystem {
       },
     });
     this._fogLastNowSec = 0;
+    this._inboundLaneSlots = new Map();
 
     // 9km 尸群分级渲染与行为引擎极薄挂载（SCAV-34：默认惰性启动，严禁阻塞冷启，隔离模式 0 请求 0 DC）
     this._hordeAllowed = Boolean(hordeOptions?.enabled);
     this._hordeFogRevealOverride = Boolean(hordeOptions?.fogRevealOverride);
     this._hordeBaseUrl = hordeOptions?.baseUrl || '/zombies-v1';
     this._hordeInitPopulation = Number.isInteger(hordeOptions?.population) ? hordeOptions.population : 750;
+    this._hordeInitFocusCenter = (
+      hordeOptions?.focusCenter &&
+      Number.isFinite(hordeOptions.focusCenter.x) &&
+      Number.isFinite(hordeOptions.focusCenter.z)
+    ) ? { ...hordeOptions.focusCenter } : null;
+    this._hordeExternalTargets = [];
+    this._hordeVirtualRecon = null;
+    this._hordeFogUnitsScratch = [];
+    this._activeFogUnitsScratch = [];
+    this._extraFogUnitsProvider = null;
+    this._hordeVirtualReconUnit = {
+      id: 'horde_lab_virtual_recon',
+      role: 'uav',
+      iconKind: 'uav',
+      archetype: 'fixed_wing_uav',
+      faction: 'friendly',
+      alive: true,
+      destroyed: false,
+      evacuated: false,
+      visionRangeM: 220,
+      reconProfile: {
+        shape: 'circle',
+        highRadiusFactor: 1.0,
+        lowRadiusFactor: 1.0,
+        corridorHalfWidthFactor: 0,
+        corridorForwardFactor: 0,
+        ewPulseRadiusFactor: 0,
+        writesExploredG: true,
+        highPenetrationTier: 255,
+        lowPenetrationTier: 255,
+        ignoresGroundOcclusion: true,
+      },
+      altitudeMode: 'low',
+      node: { visible: true, position: { x: 0, y: 80, z: 0 }, rotation: { y: 0 } },
+    };
     this._editorActive = false;
     this._hordeBootDeferred = false;
     this._hordeEngineKind = 'none';
@@ -329,6 +388,8 @@ export class TacticalVehicleAndCombatSystem {
     this._hordeNavDirtyListeners = new Set();
     this._hordeSupportHint = { referenceY: 0 };
     this._hordeSupportOut = { state: 'ready', supported: true, y: 0, height: 0, role: 1, normalY: 1, waterHeight: NaN, waterDepth: 0, isWater: false };
+    this._hordeMudCraterBuf = new Float32Array(HORDE_TERRAIN_RULES.craterMaxZones * 5);
+    this._hordeMudCraterVersion = -1;
     this._hordeSoundScratch = {
       id: 0,
       kind: HORDE_SOUND_KINDS.EXPLOSION,
@@ -344,11 +405,35 @@ export class TacticalVehicleAndCombatSystem {
     this._drainNowSec = 0;
     this._drainLastKilledSlot = -1;
     this._drainDeathCount = 0;
+    this._drainGibCount = 0;
+    this._drainBlastKillCount = 0;
+    this._drainBlastKillSumX = 0;
+    this._drainBlastKillSumZ = 0;
+    this._drainBlastMaxOuterM = 0;
+    this._drainLaunchedBodies = 0;
+    this._pendingBlastFountain = { active: false, x: 0, z: 0, outerM: 0, expiresAtSec: 0 };
+    this._launchBodyOpts = { variant: 0, scale: 1.0, delaySec: 0, yaw: 0, seed: 0 };
     this._drainDeathSumX = 0;
     this._drainDeathSumZ = 0;
     this._drainMeleeHitCount = 0;
     this._drainMeleeSumX = 0;
     this._drainMeleeSumZ = 0;
+    this._vfxBloodDir = { x: 0, y: 0, z: 0 };
+    this._impactFeedbackScratch = {
+      slot: -1,
+      entityId: 0,
+      dirX: 0,
+      dirY: 0,
+      dirZ: 0,
+      impulse: 0,
+      killed: false,
+      gibbed: false,
+      blastDistM: 0,
+      blastOuterM: 0,
+      timeSec: 0,
+    };
+    this._onCameraTrauma = null;
+    this._cameraShakeEnabled = true;
     this.hordeAudio = null;
     this._hordeAudioStepArgs = {
       state: null,
@@ -363,32 +448,161 @@ export class TacticalVehicleAndCombatSystem {
       x: 0,
       z: 0,
       count: 0,
+      gibCount: 0,
       nowSec: 0,
       fogSnapshot: null,
       fogRevealOverride: false,
     };
     this._onDrainPresentationEvent = (evt) => {
+      if (evt.type === COMBAT_EVENT_TYPES.HIT) {
+        if (evt.hp > 0 && this.hordeRenderer) {
+          const fb = this._impactFeedbackScratch;
+          fb.slot = evt.zombieSlot;
+          fb.entityId = evt.zombieId;
+          fb.dirX = evt.dirX || 0;
+          fb.dirY = evt.dirY || 0;
+          fb.dirZ = evt.dirZ || 0;
+          fb.impulse = evt.impulse || 0.4;
+          fb.killed = false;
+          fb.gibbed = false;
+          fb.timeSec = this._drainNowSec;
+          this.hordeRenderer.notifyImpactFeedback?.(fb);
+        }
+        return;
+      }
       if (evt.type === COMBAT_EVENT_TYPES.KILL || evt.type === COMBAT_EVENT_TYPES.CRUSH_KILL) {
+        const isCrush = evt.type === COMBAT_EVENT_TYPES.CRUSH_KILL;
+        const gibTier = isCrush ? 2 : (evt.gibbed | 0);
+        const isHeavyGib = gibTier >= 2;
+        const bOuter = evt.blastOuterM || 0;
+        const bDist = evt.blastDistM || 0;
         this._drainLastKilledSlot = evt.zombieSlot;
+        let wasLaunched = false;
         if (Number.isFinite(evt.x) && Number.isFinite(evt.z)) {
           this._drainDeathCount++;
+          if (isHeavyGib) this._drainGibCount++;
           this._drainDeathSumX += evt.x;
           this._drainDeathSumZ += evt.z;
+          // 重型爆炸（>=9m）外环避免每个死点都盖圆斑红豆：内圈/重度解体全盖，中/外圈以 42% 采样留放射血滑痕，配合满地放射状倒尸更写实
+          const eid = (evt.zombieId >>> 0) || (this._drainDeathCount * 2654435761) >>> 0;
+          const hBlood = ((eid * 1597334677) >>> 0) / 4294967296;
+          const shouldStampBlood = bOuter < 9.0 || bDist < bOuter * 0.36 || isCrush || hBlood < 0.42;
+          if (shouldStampBlood) {
+            this.bloodSeaLayer?.stampKill(
+              evt.x,
+              evt.z,
+              evt.yaw,
+              isCrush ? 'crush' : (isHeavyGib ? 'gib' : 'kill'),
+              evt.dirX || 0,
+              evt.dirZ || 0,
+            );
+          }
+          // 爆心/直击解体沉淀立体暗红血块；重型爆炸外环主要由放射状倒伏尸堆承接视觉体量
+          const shouldScatterChunk = bOuter < 9.0 || bDist < bOuter * 0.42 || (this._drainDeathCount & 3) === 0;
+          if (shouldScatterChunk && (this._drainDeathCount <= 120 || (this._drainDeathCount & 3) === 0)) {
+            this.vfxEngine?.scatterZombieBloodChunks?.(evt.x, evt.z, evt.dirX || 0, evt.dirZ || 0, isHeavyGib, this._drainNowSec);
+          }
+          // 爆炸击杀分层：累计真实爆炸击杀数，中圈按波前抽样接管 10~52 具高抛翻滚尸骸（与地面倒伏尸体严格互斥零重影）
+          if (bOuter >= 4.0) {
+            this._drainBlastKillCount++;
+            this._drainBlastKillSumX += evt.x;
+            this._drainBlastKillSumZ += evt.z;
+            if (bOuter > this._drainBlastMaxOuterM) this._drainBlastMaxOuterM = bOuter;
+            const launchCap = bOuter >= 16.0 ? 52 : (bOuter >= 9.0 ? 32 : 10);
+            const inLaunchRing = bOuter < 7.0 ? (bDist >= 0.4) : (bDist >= bOuter * 0.26 && bDist <= bOuter * 0.96);
+            if (inLaunchRing && this._drainLaunchedBodies < launchCap && this.vfxEngine?.launchBlastBody) {
+              const h0 = ((eid * 2246822519) >>> 0) / 4294967296;
+              const h1 = (((eid ^ 0x9e3779b9) * 3266489917) >>> 0) / 4294967296;
+              const h2 = (((eid ^ 0x85ebca6b) * 668265263) >>> 0) / 4294967296;
+              const acceptProb = bOuter >= 16.0 ? 0.34 : (bOuter >= 9.0 ? 0.48 : 0.85);
+              if (this._drainLaunchedBodies < 14 || h0 <= acceptProb) {
+                let ux = evt.dirX || 0;
+                let uz = evt.dirZ || 0;
+                const uLen = Math.hypot(ux, uz);
+                if (uLen > 1e-4) {
+                  ux /= uLen;
+                  uz /= uLen;
+                } else {
+                  const ang = h1 * Math.PI * 2;
+                  ux = Math.cos(ang);
+                  uz = Math.sin(ang);
+                }
+                const distNorm = Math.max(0, Math.min(1, bDist / Math.max(4.0, bOuter)));
+                const powerScale = bOuter >= 16.0 ? 1.38 : (bOuter >= 9.0 ? 1.04 : 0.72);
+                const horizSpd = (12.0 + (1.0 - distNorm) * 13.5 + h1 * 5.2) * powerScale;
+                const vertSpd = (11.0 + (1.0 - distNorm) * 8.6 + h2 * 4.2) * powerScale;
+                const lo = this._launchBodyOpts;
+                lo.variant = h2 < 0.56 ? 0 : (h2 < 0.85 ? 1 : 2);
+                lo.scale = 1.02 + h1 * 0.24;
+                lo.delaySec = bDist > 0.6 ? Math.min(0.32, (bDist / 96.0) * (0.86 + h0 * 0.28)) : 0;
+                lo.yaw = Number.isFinite(evt.yaw) ? evt.yaw : (h1 * Math.PI * 2);
+                lo.seed = h0;
+                if (this.vfxEngine.launchBlastBody(evt.x, evt.y, evt.z, ux * horizSpd, vertSpd, uz * horizSpd, lo)) {
+                  this._drainLaunchedBodies++;
+                  wasLaunched = true;
+                }
+              }
+            }
+          }
+        }
+        if (this.hordeRenderer) {
+          const fb = this._impactFeedbackScratch;
+          fb.slot = evt.zombieSlot;
+          fb.entityId = evt.zombieId;
+          fb.dirX = evt.dirX || 0;
+          fb.dirY = evt.dirY || 0;
+          fb.dirZ = evt.dirZ || 0;
+          fb.impulse = evt.impulse || 0;
+          fb.killed = true;
+          fb.gibbed = gibTier > 0;
+          fb.blastDistM = bDist;
+          fb.blastOuterM = bOuter;
+          fb.launchedBody = wasLaunched;
+          fb.timeSec = this._drainNowSec;
+          this.hordeRenderer.notifyImpactFeedback?.(fb);
         }
         return;
       }
       if (evt.type === COMBAT_EVENT_TYPES.BLOOD_BURST && this.vfxEngine) {
+        const burstSeq = ++this._drainBloodBurstSeen;
+        // 高并发激战（单帧 >18 笔血雾请求）采用确定性步长均匀抽样 + 焦点优先放行，
+        // 彻底杜绝数组前 15 只吃光单帧血雾名额、后 500 只一滴血不喷
+        if (burstSeq > 18) {
+          const fdx = (evt.x || 0) - this._hordeFocus.x;
+          const fdz = (evt.z || 0) - this._hordeFocus.z;
+          const nearFocus = (fdx * fdx + fdz * fdz) <= 75 * 75;
+          const stride = burstSeq <= 72 ? (nearFocus ? 2 : 3) : (burstSeq <= 220 ? (nearFocus ? 3 : 6) : (nearFocus ? 5 : 10));
+          if ((burstSeq % stride) !== 0) return;
+        }
         this._vfxTmpPos.set(evt.x, evt.y, evt.z);
         const opts = this._bloodBurstOpts;
-        if (evt.sourceKind === DAMAGE_SOURCES.FIXED_WING || evt.damage >= 7.0) {
+        const gibTier = evt.sourceKind === DAMAGE_SOURCES.CRUSH ? 2 : (evt.gibbed | 0);
+        const isHeavyGib = gibTier >= 2;
+        if ((isHeavyGib && (evt.impulse >= 1.35 || evt.sourceKind === DAMAGE_SOURCES.FIXED_WING)) || (burstSeq > 24 && isHeavyGib)) {
           opts.kind = 'blast_group';
-        } else if (evt.zombieSlot === this._drainLastKilledSlot) {
+        } else if (isHeavyGib) {
+          opts.kind = 'gib';
+        } else if (gibTier === 1 || evt.zombieSlot === this._drainLastKilledSlot || evt.hp <= 0) {
           opts.kind = 'kill';
         } else {
           opts.kind = 'hit';
         }
-        opts.dir = null;
-        opts.scale = evt.sourceKind === DAMAGE_SOURCES.CRUSH ? 1.2 : 1.0;
+        const dx = evt.dirX || 0;
+        const dy = evt.dirY || 0;
+        const dz = evt.dirZ || 0;
+        if (dx * dx + dy * dy + dz * dz > 1e-4) {
+          this._vfxBloodDir.x = dx;
+          this._vfxBloodDir.y = dy;
+          this._vfxBloodDir.z = dz;
+          opts.dir = this._vfxBloodDir;
+        } else {
+          opts.dir = null;
+        }
+        // V2 冲击波波前错峰延迟：与尸群分级渲染器保持同速 (~105 m/s) 逐圈爆出立体血块
+        opts.delaySec = (evt.blastOuterM >= 4.0 && evt.blastDistM > 0.6)
+          ? Math.min(0.24, evt.blastDistM / 105.0)
+          : 0;
+        opts.scale = evt.sourceKind === DAMAGE_SOURCES.CRUSH ? 1.25 : (isHeavyGib ? 1.15 : 0.98);
         opts.simNowSec = this._drainNowSec;
         this.vfxEngine.spawnBloodBurst?.(this._vfxTmpPos, opts);
       }
@@ -452,6 +666,26 @@ export class TacticalVehicleAndCombatSystem {
     this._vfxTmpPos = new THREE.Vector3();
     this._vfxTmpDir = new THREE.Vector3();
     this._muzzleTmpPos = new THREE.Vector3();
+    this._unitGunfireSoundScratch = {
+      id: 0,
+      kind: HORDE_SOUND_KINDS.GUNFIRE,
+      x: 0,
+      z: 0,
+      radiusM: 210,
+      weight: 0.65,
+      durationSec: 4.5,
+      nowSec: 0,
+    };
+    this._unitEngineSoundScratch = {
+      id: 0,
+      kind: HORDE_SOUND_KINDS.ENGINE,
+      x: 0,
+      z: 0,
+      radiusM: 60,
+      weight: 0.30,
+      durationSec: 1.6,
+      nowSec: 0,
+    };
     this._directHitScratch = {
       hit: false,
       slot: -1,
@@ -464,7 +698,7 @@ export class TacticalVehicleAndCombatSystem {
       y: 0,
       z: 0,
     };
-    this._bloodBurstOpts = { kind: 'hit', dir: null, scale: 1.0, simNowSec: 0 };
+    this._bloodBurstOpts = { kind: 'hit', dir: null, scale: 1.0, delaySec: 0, simNowSec: 0 };
     this._dmgSmokeOpts = { isCrashWreck: false, scale: 1.0, flameIntensity: 0.0, simNowSec: 0 };
     this._poseSyncScratch = { x: 0, y: 0, z: 0, yaw: 0, speedMps: 0, alive: true, active: true, evacuated: false };
     this._groundImpactScratch = {
@@ -479,6 +713,7 @@ export class TacticalVehicleAndCombatSystem {
       directId: 0,
       canBlastThroughWalls: false,
       sourceKind: DAMAGE_SOURCES.GROUND,
+      fromGroundUnit: false,
       tier: 'none',
     };
     this._groundProjectilePoolSize = 96;
@@ -524,6 +759,17 @@ export class TacticalVehicleAndCombatSystem {
     };
     this._boundSyncFogEnemies = (list, t) => this.syncFogEnemies(list, t);
     this._boundIsHordeActive = () => this._isHordeActive();
+    this._airdropCountProvider = null;
+    this.economyRunner = new BattlefieldEconomyRunner({
+      initialTotalZombies: 25000,
+      scales: GLOBAL_BALANCE_SCALES,
+      onUnitRestored: (ally, hpDelta) => {
+        if (ally && hpDelta > 1e-6 && this._hordeCombat && ally.combatUnitId && ally._hordeCombatRegistered) {
+          this._unregisterUnitFromHordeCombat(ally);
+          this._registerUnitInHordeCombat(ally);
+        }
+      },
+    });
     this._hordeSyncArgs = {
       state: null,
       clusters: null,
@@ -580,6 +826,14 @@ export class TacticalVehicleAndCombatSystem {
     if (this.hordeRenderer) {
       this.hordeRenderer.dispose();
       this.hordeRenderer = null;
+    }
+    if (this.bloodSeaLayer) {
+      this.bloodSeaLayer.dispose();
+      this.bloodSeaLayer = null;
+    }
+    if (this._hordeWorkerClient) {
+      this._hordeWorkerClient.dispose();
+      this._hordeWorkerClient = null;
     }
     if (this.hordeAudio) {
       this.hordeAudio.dispose();
@@ -980,6 +1234,8 @@ export class TacticalVehicleAndCombatSystem {
       submitTargets: runSetTargets,
       emitSound: rawEngine.emitSound,
       pushSoundEvent: rawEngine.pushSoundEvent || rawEngine.emitSound,
+      getIdleBehavior: rawEngine.getIdleBehavior || (() => 'rest_cluster'),
+      setIdleBehavior: rawEngine.setIdleBehavior || (() => 'rest_cluster'),
       stepFixed: runStepFixed,
       step: runStep,
       invalidateNavigation: rawEngine.invalidateNavigation,
@@ -1039,19 +1295,24 @@ export class TacticalVehicleAndCombatSystem {
       }
       try {
         const spawnFn = engine.initPreset || engine.spawnPreset;
-        spawnFn?.(this._normalizeHordeSpawnOpts({ preset: 'airbase_default', count: this._hordeInitPopulation }));
+        const initOpts = { preset: 'airbase_default', count: this._hordeInitPopulation };
+        if (this._hordeInitFocusCenter) initOpts.focusCenter = this._hordeInitFocusCenter;
+        spawnFn?.(this._normalizeHordeSpawnOpts(initOpts));
       } catch (err) {
         engine.dispose?.();
         throw err;
       }
       this.hordeEngine = engine;
       this._hordeEngineKind = engineKind;
+      this._hordeMudCraterVersion = -1;
+      this.economyRunner?.syncTotalZombies(this._hordeSharedState?.aliveCount || this._hordeInitPopulation || 25000);
       this._hordeCombat?.dispose?.();
       this._hordeCombat = createHordeCombat({
         engine,
         rules: this._hordeCombatRules,
         scales: GLOBAL_BALANCE_SCALES,
         vehicleCapacity: 64,
+        eventCapacity: 12288,
         queries: {
           hasLineOfSight: (x0, y0, z0, x1, y1, z1) => this._hasCombatLineOfSight(x0, y0, z0, x1, y1, z1),
           isPointVisible: (x, z) => this._isHordePointVisible(x, z),
@@ -1103,7 +1364,29 @@ export class TacticalVehicleAndCombatSystem {
             isBootAllowed: this._boundIsHordeActive,
           });
         }
+        if (!this.bloodSeaLayer) {
+          this.bloodSeaLayer = new BattlefieldBloodSeaLayer({
+            scene: this.scene,
+            support: this.support,
+            centerX: this._hordeInitFocusCenter?.x ?? 0,
+            centerZ: this._hordeInitFocusCenter?.z ?? 85,
+            spanM: 256,
+            maxTiles: 6,
+          });
+          this.vfxEngine?.setGoreImpactCallback?.((gx, gz, sc) => {
+            this.bloodSeaLayer?.stampDroplet?.(gx, gz, sc);
+          });
+          this.vfxEngine?.setBodyGroundImpactCallback?.((bx, bz, vx, vz, isFirstBounce) => {
+            const spd = Math.hypot(vx, vz);
+            const ux = spd > 0.1 ? (vx / spd) : 0;
+            const uz = spd > 0.1 ? (vz / spd) : 0;
+            const yaw = spd > 0.1 ? Math.atan2(ux, uz) : 0;
+            // 砸地与滑停沿飞行方向拖出方案 A 长条血滑痕，自然融入地表血海
+            this.bloodSeaLayer?.stampKill?.(bx, bz, yaw, isFirstBounce ? 'gib' : 'kill', ux, uz);
+          });
+        }
         this.hordeRenderer.setEnabled(this._isHordeActive());
+        this.bloodSeaLayer.setEnabled(this._isHordeActive());
         const res = await this.hordeRenderer.bootAssets();
         if (res?.status === 'deferred' && !this._disposed) {
           this._hordeBootDeferred = true;
@@ -1148,6 +1431,7 @@ export class TacticalVehicleAndCombatSystem {
     }
     if (this.hordeRenderer) {
       this.hordeRenderer.setEnabled(active);
+      this.bloodSeaLayer?.setEnabled(active);
       if (!active) {
         this.syncFogEnemies([], this._fogLastNowSec);
       }
@@ -1228,8 +1512,8 @@ export class TacticalVehicleAndCombatSystem {
       let id;
       if (Number.isInteger(x.id) && x.id >= 1 && x.id <= 0xFFFFFFFF) {
         id = x.id;
-        // 显式正 UInt32 ID 同步推进自增水位并写入近期环缓冲，避免后续分配及回绕撞号
-        if (id > this._hordeSoundSeq) this._hordeSoundSeq = id;
+        // 显式正 UInt32 ID 同步推进自增水位（稳态单位枪声保留号段 >=0x40000000 除外）并写入近期环缓冲防撞号
+        if (id < 0x40000000 && id > this._hordeSoundSeq) this._hordeSoundSeq = id;
         this._recordHordeSoundId(id);
       } else {
         id = this._allocAutoHordeSoundId();
@@ -1449,7 +1733,9 @@ export class TacticalVehicleAndCombatSystem {
 
   _syncAllHeroUnitsToHordeCombat() {
     for (let i = 0; i < this.heroUnits.length; i++) {
-      this._registerUnitInHordeCombat(this.heroUnits[i]);
+      const u = this.heroUnits[i];
+      if (!u || u.deployInbound?.locked) continue;
+      this._registerUnitInHordeCombat(u);
     }
   }
 
@@ -1460,6 +1746,15 @@ export class TacticalVehicleAndCombatSystem {
     this._groundProjectilesActive = 0;
   }
 
+  setCameraTraumaCallback(fn) {
+    this._onCameraTrauma = typeof fn === 'function' ? fn : null;
+  }
+
+  _triggerCameraTrauma(wx, wz, amount) {
+    if (!this._cameraShakeEnabled || !this._onCameraTrauma || !Number.isFinite(amount) || amount <= 0) return;
+    this._onCameraTrauma(wx, wz, amount);
+  }
+
   handleWeaponImpact(impact, simNowSec = this._fogLastNowSec) {
     if (!this._isHordeActive() || !this._hordeCombat || !impact) return false;
     const ok = this._hordeCombat.enqueueWeaponImpact(impact);
@@ -1468,14 +1763,59 @@ export class TacticalVehicleAndCombatSystem {
       const iz = impact.z ?? impact.pos?.z;
       if (Number.isFinite(ix) && Number.isFinite(iz)) {
         const splashOuter = Number(impact.splashOuterM ?? impact.radius ?? 0);
-        const isBlast = splashOuter >= 4.0 || impact.tier === 'heavy' || impact.tier === 'medium';
-        this.triggerHordeSoundEvent(
-          ix,
-          iz,
-          isBlast ? 300 : 210,
-          isBlast ? 0.85 : 0.65,
-          isBlast ? HORDE_SOUND_KINDS.EXPLOSION : HORDE_SOUND_KINDS.GUNFIRE,
-        );
+        const explicitNoBlast = impact.tier === 'none';
+        const isLightBlast = impact.tier === 'light';
+        const isHeavyBlast = !explicitNoBlast && (impact.tier === 'heavy' || splashOuter >= 16.0);
+        const isBlast = !explicitNoBlast && (splashOuter >= 4.0 || impact.tier === 'heavy' || impact.tier === 'medium' || isLightBlast);
+        if (isBlast) {
+          // 方案 A（SCAV-69 V2.2）：立体弹坑系统就绪时，由 L0 柔和辐射烟熏在坑底绘制（彻底消除血海层 64% 黑饼盖死弹坑与 16 根硬刺），
+          // bloodSeaLayer 专注在 renderOrder=1 承载新血覆坑；仅无立体弹坑系统时回退旧焦痕
+          const effOuter = Math.max(4.5, splashOuter || (isHeavyBlast ? 18.0 : (isLightBlast ? 5.0 : 10.0)));
+          if (!this.vfxEngine?.craterSystem) {
+            const scorchR = isLightBlast
+              ? Math.min(4.6, Math.max(2.4, effOuter * 0.56))
+              : Math.min(24.0, Math.max(4.5, effOuter * 0.72));
+            this.bloodSeaLayer?.stampScorch?.(ix, iz, scorchR);
+          }
+          // 航弹/重炮连续波前气浪麦浪推退（100% 走 OBB 连续扫掠与活载具防侵入）+ 毫秒同频波前视觉后仰
+          const pushMaxM = isHeavyBlast ? 2.35 : (isLightBlast ? 0.82 : 1.55);
+          this.hordeEngine?.applyBlastPush?.(ix, iz, effOuter, pushMaxM);
+          if (this._hordeSharedState && this.hordeRenderer) {
+            this.hordeRenderer.applyBlastShockwave?.(this._hordeSharedState, ix, iz, effOuter, simNowSec);
+          }
+          // 登记待结算爆炸上下文：仅当后续权威击杀结算 >= 6 只时才喷发血雾喷泉（炸空地严格 0 血雾）
+          const pb = this._pendingBlastFountain;
+          pb.active = true;
+          pb.x = ix;
+          pb.z = iz;
+          pb.outerM = effOuter;
+          pb.expiresAtSec = simNowSec + 0.25;
+          if (!impact.tier && this.vfxEngine) {
+            this._vfxTmpPos.set(ix, Number.isFinite(impact.y) ? impact.y : safeTerrainHeightAt(this.support, ix, iz, 0), iz);
+            this.vfxEngine.scatterBlastRubble?.(this._vfxTmpPos, effOuter, simNowSec);
+          }
+          this._triggerCameraTrauma(ix, iz, isHeavyBlast ? 0.58 : (isLightBlast ? 0.18 : 0.34));
+        } else if (impact.sourceKind === DAMAGE_SOURCES.FIXED_WING || impact.damage >= 5.0) {
+          this._triggerCameraTrauma(ix, iz, 0.14);
+        }
+        if (isBlast && impact.fromGroundUnit !== true) {
+          this.triggerHordeSoundEvent(
+            ix,
+            iz,
+            300,
+            0.85,
+            HORDE_SOUND_KINDS.EXPLOSION,
+          );
+        } else if (impact.sourceKind === DAMAGE_SOURCES.FIXED_WING) {
+          // 纯直击空袭（无地面枪口声源）在落点发低优先级扰动；地面载具直击绝不在着弹点发假 GUNFIRE 抢夺枪口仇恨
+          this.triggerHordeSoundEvent(
+            ix,
+            iz,
+            160,
+            0.55,
+            HORDE_SOUND_KINDS.EXPLOSION,
+          );
+        }
       }
     }
     return ok;
@@ -1702,13 +2042,27 @@ export class TacticalVehicleAndCombatSystem {
 
         this._vfxTmpDir.set(shotDx / shotLen, shotDy / shotLen, shotDz / shotLen);
         this.vfxEngine?.spawnGroundMuzzleFlash?.(this._muzzleTmpPos, this._vfxTmpDir, w.caliberTier, nowSeconds);
-        this.triggerHordeSoundEvent(
-          ux,
-          uz,
-          w.caliberTier === 'heavy' ? 300 : 210,
-          w.caliberTier === 'heavy' ? 0.85 : 0.65,
-          HORDE_SOUND_KINDS.GUNFIRE,
-        );
+        // 同一载具持续开火复用稳定声源 ID 原地刷新坐标与 TTL，不反复重摇全图目标；地面载具扩大声场并延长 TTL 跨越装填间隔保仇恨
+        const gunEvt = this._unitGunfireSoundScratch;
+        const isGroundShooter = u.role === 'ground';
+        const baseSoundR = isGroundShooter
+          ? (w.caliberTier === 'heavy' ? 320 : 240)
+          : (w.caliberTier === 'heavy' ? 300 : 210);
+        gunEvt.id = (0x40000000 + ((u.combatUnitId || (ui + 1)) & 0x0FFFFFFF)) >>> 0;
+        gunEvt.kind = HORDE_SOUND_KINDS.GUNFIRE;
+        gunEvt.x = ux;
+        gunEvt.z = uz;
+        gunEvt.radiusM = isGroundShooter
+          ? Math.max(baseSoundR, Math.min(460, targetDist + 90))
+          : Math.max(baseSoundR, Math.min(420, targetDist + 35));
+        gunEvt.weight = isGroundShooter
+          ? (w.caliberTier === 'heavy' ? 0.95 : 0.78)
+          : (w.caliberTier === 'heavy' ? 0.85 : 0.65);
+        gunEvt.durationSec = isGroundShooter
+          ? (w.caliberTier === 'heavy' ? 9.5 : 8.0)
+          : 4.5;
+        gunEvt.nowSec = nowSeconds;
+        this.triggerHordeSoundEvent(gunEvt);
       }
     }
 
@@ -1827,7 +2181,7 @@ export class TacticalVehicleAndCombatSystem {
         if (p.explosionTier && p.explosionTier !== 'none') {
           this._vfxTmpPos.set(ix, iy, iz);
           this._vfxTmpDir.set(p.vx, p.vy, p.vz);
-          this.vfxEngine?.spawnExplosion?.(this._vfxTmpPos, p.explosionTier, this._vfxTmpDir, nowSeconds);
+          this.vfxEngine?.spawnExplosion?.(this._vfxTmpPos, p.explosionTier, this._vfxTmpDir, nowSeconds, p.splashOuterM || 0);
         }
         impact.x = ix;
         impact.y = iy;
@@ -1840,7 +2194,11 @@ export class TacticalVehicleAndCombatSystem {
         impact.directId = direct ? direct.entityId : 0;
         impact.canBlastThroughWalls = p.canBlastThroughWalls;
         impact.sourceKind = p.sourceKind;
+        impact.fromGroundUnit = (p.sourceKind === DAMAGE_SOURCES.GROUND);
         impact.tier = p.explosionTier;
+        impact.dirX = p.vx;
+        impact.dirY = p.vy;
+        impact.dirZ = p.vz;
         this.handleWeaponImpact(impact, nowSeconds);
         p.active = false;
         continue;
@@ -1955,6 +2313,9 @@ export class TacticalVehicleAndCombatSystem {
     const idx = this.heroUnits.indexOf(unit);
     if (idx >= 0) this.heroUnits.splice(idx, 1);
     this._unregisterUnitFromHordeCombat(unit);
+    if (unit.role === 'fixed_wing') {
+      this.economyRunner?.markFixedWingLost(unit.slug, unit.id);
+    }
     this._vehiclesDestroyedCount++;
 
     while (this.wreckUnits.length >= this._maxWrecks && this.wreckUnits.length > 0) {
@@ -2106,6 +2467,7 @@ export class TacticalVehicleAndCombatSystem {
     if (!active) {
       if (this.hordeRenderer.enabled) {
         this.hordeRenderer.setEnabled(false);
+        this.bloodSeaLayer?.setEnabled(false);
         this.syncFogEnemies([], nowSeconds);
       }
       if (this.hordeAudio) {
@@ -2121,6 +2483,7 @@ export class TacticalVehicleAndCombatSystem {
     }
     if (!this.hordeRenderer.enabled) {
       this.hordeRenderer.setEnabled(true);
+      this.bloodSeaLayer?.setEnabled(true);
     }
 
     if (focusCenter && Number.isFinite(focusCenter.x) && Number.isFinite(focusCenter.z)) {
@@ -2135,7 +2498,7 @@ export class TacticalVehicleAndCombatSystem {
     let tCount = 0;
     for (let i = 0; i < this.heroUnits.length; i++) {
       const u = this.heroUnits[i];
-      if (!u || u.evacuated || u.destroyed || u.alive === false || !u.node?.visible) continue;
+      if (!u || u.evacuated || u.destroyed || u.alive === false || !u.node?.visible || u.deployInbound?.locked) continue;
       const pos = u.node.position;
       if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
       const kind = this._resolveHordeTargetKind(u);
@@ -2202,12 +2565,96 @@ export class TacticalVehicleAndCombatSystem {
         u._lastCombatSyncX = pos.x;
         u._lastCombatSyncZ = pos.z;
       }
+      if (kind === 'ground' && Number.isFinite(nowSeconds)) {
+        const dtEng = Number.isFinite(u._lastEngineSoundSec) ? (nowSeconds - u._lastEngineSoundSec) : Infinity;
+        let movedEng = false;
+        if (!(dtEng < 0 || dtEng >= 0.55) && Number.isFinite(u._lastEngineSoundX) && Number.isFinite(u._lastEngineSoundZ)) {
+          const edx = pos.x - u._lastEngineSoundX;
+          const edz = pos.z - u._lastEngineSoundZ;
+          movedEng = (edx * edx + edz * edz) >= 36;
+        }
+        if (dtEng < 0 || dtEng >= 0.55 || movedEng) {
+          const isMoving = speedMps >= 1.2;
+          const isHeavyVeh = u.iconKind === 'mbt' || (u.halfLengthM || 0) >= 4.0;
+          const isMedVeh = !isHeavyVeh && (u.iconKind === 'ifv' || (u.halfLengthM || 0) >= 3.0);
+          const engEvt = this._unitEngineSoundScratch;
+          engEvt.id = (0x50000000 + ((u.combatUnitId || (i + 1)) & 0x0FFFFFFF)) >>> 0;
+          engEvt.kind = HORDE_SOUND_KINDS.ENGINE;
+          engEvt.x = pos.x;
+          engEvt.z = pos.z;
+          engEvt.radiusM = isMoving
+            ? (isHeavyVeh ? 145 : (isMedVeh ? 125 : 105))
+            : (isHeavyVeh ? 72 : (isMedVeh ? 62 : 52));
+          engEvt.weight = isMoving
+            ? (isHeavyVeh ? 0.62 : (isMedVeh ? 0.52 : 0.44))
+            : (isHeavyVeh ? 0.36 : (isMedVeh ? 0.30 : 0.25));
+          engEvt.durationSec = 1.6;
+          engEvt.nowSec = nowSeconds;
+          this.triggerHordeSoundEvent(engEvt);
+          u._lastEngineSoundSec = nowSeconds;
+          u._lastEngineSoundX = pos.x;
+          u._lastEngineSoundZ = pos.z;
+        }
+      }
+    }
+    if (this._hordeExternalTargets.length > 0) {
+      for (let i = 0; i < this._hordeExternalTargets.length; i++) {
+        const ext = this._hordeExternalTargets[i];
+        if (!ext || !Number.isFinite(ext.x) || !Number.isFinite(ext.z)) continue;
+        let slot = pool[tCount];
+        if (!slot) {
+          slot = {
+            id: '', combatUnitId: 0, x: 0, y: 0, z: 0, yaw: 0,
+            halfWidthM: 1.4, halfLengthM: 1.4, speedMps: 0,
+            kind: 'ground', role: 'ground', heightM: 0, usesFuelConstraint: false,
+            alive: true, active: true, destroyed: false, evacuated: false,
+          };
+          pool[tCount] = slot;
+        }
+        const ey = Number.isFinite(ext.y)
+          ? ext.y
+          : (this._sampleSupportZeroAlloc(ext.x, ext.z, 0, this._hordeSupportOut) ? this._hordeSupportOut.y : 0);
+        slot.id = String(ext.id || `ext_target_${i + 1}`);
+        slot.combatUnitId = Number.isInteger(ext.combatUnitId) && ext.combatUnitId > 0 ? ext.combatUnitId : (900000 + i + 1);
+        slot.x = ext.x;
+        slot.y = ey;
+        slot.z = ext.z;
+        slot.yaw = Number.isFinite(ext.yaw) ? ext.yaw : 0;
+        slot.halfWidthM = Number.isFinite(ext.halfWidthM) && ext.halfWidthM > 0 ? ext.halfWidthM : 1.2;
+        slot.halfLengthM = Number.isFinite(ext.halfLengthM) && ext.halfLengthM > 0 ? ext.halfLengthM : 1.2;
+        slot.speedMps = 0;
+        slot.kind = 'ground';
+        slot.role = 'ground';
+        slot.heightM = 0;
+        slot.usesFuelConstraint = false;
+        slot.alive = true;
+        slot.active = true;
+        slot.destroyed = false;
+        slot.evacuated = false;
+        targets[tCount] = slot;
+        tCount++;
+      }
     }
     targets.length = tCount;
     targets.count = tCount;
     targets.nowSec = nowSeconds;
 
     const t0 = performance.now();
+    // SCAV-80：仅在立体弹坑版本变化时零堆分配同步活跃重/中型弹坑泥泞减速区至尸群引擎
+    if (typeof this.hordeEngine.syncMudCraters === 'function') {
+      const cs = this.vfxEngine?.craterSystem;
+      if (cs && typeof cs.getCraterZoneVersion === 'function' && typeof cs.fillActiveMudCraterZones === 'function') {
+        const ver = cs.getCraterZoneVersion();
+        if (ver !== this._hordeMudCraterVersion) {
+          const nCraters = cs.fillActiveMudCraterZones(this._hordeMudCraterBuf, HORDE_TERRAIN_RULES.craterMaxZones);
+          this.hordeEngine.syncMudCraters(this._hordeMudCraterBuf, nCraters, ver);
+          this._hordeMudCraterVersion = ver;
+        }
+      } else if (this._hordeMudCraterVersion !== 0) {
+        this.hordeEngine.syncMudCraters(null, 0, 0);
+        this._hordeMudCraterVersion = 0;
+      }
+    }
     (this.hordeEngine.submitTargets || this.hordeEngine.setTargets)?.(targets);
 
     const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
@@ -2247,6 +2694,13 @@ export class TacticalVehicleAndCombatSystem {
 
     // 同步连续受击 HP 并消费表现/车损权威事件（含血雾、冒烟起火分级与原子爆毁）
     this._drainDeathCount = 0;
+    this._drainGibCount = 0;
+    this._drainBlastKillCount = 0;
+    this._drainBlastKillSumX = 0;
+    this._drainBlastKillSumZ = 0;
+    this._drainBlastMaxOuterM = 0;
+    this._drainLaunchedBodies = 0;
+    this._drainBloodBurstSeen = 0;
     this._drainDeathSumX = 0;
     this._drainDeathSumZ = 0;
     this._drainMeleeHitCount = 0;
@@ -2269,6 +2723,17 @@ export class TacticalVehicleAndCombatSystem {
         }
       }
       this._drainHordeCombatEvents(nowSeconds);
+      // SCAV-64：仅当爆炸实际造成 >= 6 具击杀时才于爆心触发血雾喷泉与冲天血肉雨，炸空地严格 0 误喷血
+      const pb = this._pendingBlastFountain;
+      if (this._drainBlastKillCount >= 6) {
+        const fx = pb.active ? pb.x : (this._drainBlastKillSumX / this._drainBlastKillCount);
+        const fz = pb.active ? pb.z : (this._drainBlastKillSumZ / this._drainBlastKillCount);
+        const fOuter = Math.max(pb.active ? pb.outerM : 0, this._drainBlastMaxOuterM || 10.0);
+        this.vfxEngine?.spawnBlastBloodFountain?.(fx, fz, fOuter, this._drainBlastKillCount, nowSeconds);
+        pb.active = false;
+      } else if (pb.active && nowSeconds > pb.expiresAtSec) {
+        pb.active = false;
+      }
     }
 
     const t1 = performance.now();
@@ -2305,16 +2770,22 @@ export class TacticalVehicleAndCombatSystem {
     syncArgs.fogSnapshot = fog ? fogView : null;
     this.hordeRenderer.syncFrame(syncArgs);
 
+    // 驱动击杀归一化赏金（独立于音频开启状态）
+    if (this._drainDeathCount > 0) {
+      this.economyRunner?.onZombieKills(this._drainDeathCount);
+    }
+
     // 驱动 SCAV-5 团簇聚合 3D 空间群声（严格单向消费状态，绝不影响底层声源引怪规则）
+    const fogReveal = Boolean(this.hordeRenderer?.fogRevealOverride);
+    const activeFog = fog ? fogView : null;
     if (this.hordeAudio) {
-      const fogReveal = Boolean(this.hordeRenderer?.fogRevealOverride);
-      const activeFog = fog ? fogView : null;
       if (this._drainDeathCount > 0) {
         const b = this._hordeAudioBurstArgs;
         b.kind = 'death';
         b.x = this._drainDeathSumX / this._drainDeathCount;
         b.z = this._drainDeathSumZ / this._drainDeathCount;
         b.count = this._drainDeathCount;
+        b.gibCount = this._drainGibCount;
         b.nowSec = nowSeconds;
         b.fogSnapshot = activeFog;
         b.fogRevealOverride = fogReveal;
@@ -2340,6 +2811,17 @@ export class TacticalVehicleAndCombatSystem {
       a.active = true;
       this.hordeAudio.step(a);
     }
+
+    if (this.bloodSeaLayer) {
+      this.bloodSeaLayer.sync({
+        fogSnapshot: activeFog,
+        fogRevealOverride: fogReveal,
+        focusX: this._hordeFocus.x,
+        focusZ: this._hordeFocus.z,
+        nowMs: performance.now(),
+      });
+    }
+    this.vfxEngine?.syncFogSnapshot?.(activeFog, fogReveal);
 
     const t2 = performance.now();
     this._hordeLastSimMs = t1 - t0;
@@ -2376,6 +2858,14 @@ export class TacticalVehicleAndCombatSystem {
     return null;
   }
 
+  getVisibleHordeClusters(outArray = null) {
+    if (!this._isHordeActive() || !this.hordeRenderer) {
+      if (Array.isArray(outArray)) outArray.length = 0;
+      return outArray || [];
+    }
+    return this.hordeRenderer.getVisibleClusterMarkers(outArray);
+  }
+
   getHordeHandle() {
     const self = this;
     return {
@@ -2389,7 +2879,7 @@ export class TacticalVehicleAndCombatSystem {
             loadedRoleCount: 0,
             totalRoles: 14,
             fogRevealOverride: self._hordeFogRevealOverride,
-            nearBudget: 320,
+            nearBudget: 2400,
             fullFarActive: false,
             lod1SpanActive: false,
             footprintActive: false,
@@ -2475,7 +2965,13 @@ export class TacticalVehicleAndCombatSystem {
         return self.hordeRenderer ? self.hordeRenderer.setFogRevealOverride(flag) : self._hordeFogRevealOverride;
       },
       setNearBudget(budget) {
-        return self.hordeRenderer ? self.hordeRenderer.setNearBudget(budget) : Math.max(0, Math.min(400, Math.floor(Number(budget) || 0)));
+        return self.hordeRenderer ? self.hordeRenderer.setNearBudget(budget) : Math.max(0, Math.min(3500, Math.floor(Number(budget) || 0)));
+      },
+      getIdleBehavior() {
+        return self.hordeEngine?.getIdleBehavior?.() || 'rest_cluster';
+      },
+      setIdleBehavior(mode) {
+        return self.hordeEngine?.setIdleBehavior?.(mode) || 'rest_cluster';
       },
       async spawnPreset(opts = {}) {
         if (!self._hordeAllowed || self._disposed) return null;
@@ -2488,6 +2984,10 @@ export class TacticalVehicleAndCombatSystem {
         self._clearGroundProjectiles();
         self._syncAllHeroUnitsToHordeCombat();
         self.hordeRenderer?.resetTimeline();
+        self.hordeRenderer?.clearImpactKinematics?.();
+        const resetCx = normalized.focusCenter?.x ?? 0;
+        const resetCz = normalized.focusCenter?.z ?? 85;
+        self.bloodSeaLayer?.reset(resetCx, resetCz);
         return res || null;
       },
       triggerSoundEvent(x, z, radiusM = 300, intensity = 1.0, kind = 'explosion') {
@@ -2495,6 +2995,63 @@ export class TacticalVehicleAndCombatSystem {
       },
       setSpanDebug(spanOrNull) {
         return self.hordeRenderer ? self.hordeRenderer.setSpanDebug(spanOrNull) : null;
+      },
+      getMaterialPreset() {
+        return self.hordeRenderer ? self.hordeRenderer.getMaterialPreset() : 'standard';
+      },
+      setMaterialPreset(presetKey) {
+        return self.hordeRenderer ? self.hordeRenderer.setMaterialPreset(presetKey) : 'standard';
+      },
+      getMaterialPresets() {
+        return self.hordeRenderer ? self.hordeRenderer.getMaterialPresets() : [];
+      },
+      getBloodSeaStats() {
+        return self.bloodSeaLayer ? self.bloodSeaLayer.getStats() : { enabled: false, visible: false, drawCalls: 0, totalStamps: 0 };
+      },
+      getCraterStats() {
+        return self.vfxEngine?.craterSystem?.getStats?.() || null;
+      },
+      clearBloodSea(cx = null, cz = null) {
+        if (!self.bloodSeaLayer) return false;
+        self.bloodSeaLayer.reset(
+          Number.isFinite(cx) ? cx : self.bloodSeaLayer.centerX,
+          Number.isFinite(cz) ? cz : self.bloodSeaLayer.centerZ,
+        );
+        return true;
+      },
+      setBloodSeaOxidize(enabled) {
+        if (!self.bloodSeaLayer) return false;
+        self.bloodSeaLayer.setOxidizeEnabled?.(Boolean(enabled));
+        return Boolean(self.bloodSeaLayer.oxidizeEnabled);
+      },
+      setCameraShakeEnabled(enabled) {
+        self._cameraShakeEnabled = Boolean(enabled);
+        return self._cameraShakeEnabled;
+      },
+      getCameraShakeEnabled() {
+        return Boolean(self._cameraShakeEnabled);
+      },
+      async runWorkerBenchmark(count = 15000, steps = 30) {
+        if (!self._hordeWorkerClient) self._hordeWorkerClient = createHordeWorkerClient();
+        const client = self._hordeWorkerClient;
+        if (!client.supported) return { supported: false };
+        const n = Math.max(100, Math.min(20000, Math.floor(Number(count) || 15000)));
+        const st = Math.max(1, Math.min(60, Math.floor(Number(steps) || 30)));
+        await client.init({ capacity: Math.max(n, 20000), population: n });
+        await client.spawn({ preset: n >= 20000 ? 'stress_20000' : (n >= 15000 ? 'stress_15000' : 'airbase_default'), count: n, focusCenter: { x: 0, z: 85, radiusM: 195 } });
+        await client.emitSound({ id: 'worker-bench', kind: 'decoy', x: 25, z: 85, radiusM: 360 });
+        const tStart = performance.now();
+        const frame = await client.step(st);
+        const wallMs = performance.now() - tStart;
+        return {
+          supported: true,
+          count: frame.count,
+          aliveCount: frame.aliveCount,
+          steps: st,
+          workerAvgStepMs: Number((frame.lastStepMs || 0).toFixed(3)),
+          wallTotalMs: Number(wallMs.toFixed(2)),
+          stats: client.getStats(),
+        };
       },
       getAudioStats() {
         if (self.hordeAudio) return self.hordeAudio.getDebugStats();
@@ -2551,6 +3108,14 @@ export class TacticalVehicleAndCombatSystem {
           vehiclesDestroyed: self._vehiclesDestroyedCount,
           bloodBurstsEmitted: self.vfxEngine?.bloodBurstEmittedCount || 0,
           activeBloodChunks: self.vfxEngine?._activeBloodChunkCount || 0,
+          goreStreaksEmitted: self.vfxEngine?.goreStreaksEmittedCount || 0,
+          activeGoreStreaks: self.vfxEngine?._activeGoreStreakCount || 0,
+          settledGoreUsed: self.vfxEngine?._settledGoreUsed || 0,
+          settledGoreTotal: self.vfxEngine?.settledGoreCount || 0,
+          launchedBodiesActive: self.vfxEngine?._activeLaunchedBodyCount || 0,
+          launchedBodiesEmitted: self.vfxEngine?.launchedBodiesEmittedCount || 0,
+          bloodFountainsEmitted: self.vfxEngine?.bloodFountainsEmittedCount || 0,
+          gibKills: cs ? (cs.gibKills || 0) : 0,
           groundProjectilesActive: self._groundProjectilesActive,
           engineKind: self._hordeEngineKind,
           aliveCount: soa ? soa.aliveCount : 0,
@@ -2590,13 +3155,22 @@ export class TacticalVehicleAndCombatSystem {
         const ix = Number.isFinite(impact.x) ? impact.x : (Number.isFinite(impact.pos?.x) ? impact.pos.x : 0);
         const iz = Number.isFinite(impact.z) ? impact.z : (Number.isFinite(impact.pos?.z) ? impact.pos.z : 0);
         const rawIy = impact.y ?? impact.pos?.y;
-        const iy = Number.isFinite(rawIy) ? rawIy : ((self.support?.heightAt?.(ix, iz) ?? 0) + 0.15);
+        const iy = Number.isFinite(rawIy) ? rawIy : (safeTerrainHeightAt(self.support, ix, iz, 0) + 0.15);
         if (impact.tier && impact.tier !== 'none' && self.vfxEngine) {
           self._vfxTmpPos.set(ix, iy, iz);
           self._vfxTmpDir.set(0, 1, 0);
-          self.vfxEngine.spawnExplosion?.(self._vfxTmpPos, impact.tier, self._vfxTmpDir, simNow);
+          const blastR = Number(impact.splashOuterM ?? impact.radius ?? impact.radiusM ?? 0) || 0;
+          self.vfxEngine.spawnExplosion?.(self._vfxTmpPos, impact.tier, self._vfxTmpDir, simNow, blastR);
         }
-        return self.handleWeaponImpact({ ...impact, x: ix, y: iy, z: iz }, simNow);
+        return self.handleWeaponImpact({
+          ...impact,
+          x: ix,
+          y: iy,
+          z: iz,
+          splashInnerM: impact.splashInnerM ?? impact.innerRadius ?? impact.innerRadiusM,
+          splashOuterM: impact.splashOuterM ?? impact.radius ?? impact.radiusM,
+          sourceKind: impact.sourceKind ?? impact.attackerRole ?? impact.source,
+        }, simNow);
       },
       getUnitsCombatSnapshot() {
         return self.heroUnits.map(u => ({
@@ -2692,11 +3266,184 @@ export class TacticalVehicleAndCombatSystem {
         if (best < 0) return null;
         return { slot: best, id: soa.id[best], x: soa.x[best], y: soa.y[best], z: soa.z[best] };
       },
+      clearAllHeroVehicles() {
+        return self.clearAllHeroVehicles();
+      },
+      getHeroCount() {
+        return self.heroUnits.length;
+      },
+      setExternalTargets(list = []) {
+        self._hordeExternalTargets = Array.isArray(list) ? list.filter(Boolean) : [];
+        return self._hordeExternalTargets.length;
+      },
+      getExternalTargets() {
+        return self._hordeExternalTargets.map(it => ({ ...it }));
+      },
+      setVirtualReconProbe(probe = null) {
+        if (!probe || !probe.enabled) {
+          self._hordeVirtualRecon = null;
+        } else {
+          self._hordeVirtualRecon = {
+            enabled: true,
+            x: Number.isFinite(probe.x) ? probe.x : 0,
+            z: Number.isFinite(probe.z) ? probe.z : 85,
+            radiusM: Number.isFinite(probe.radiusM) && probe.radiusM > 10 ? probe.radiusM : 220,
+          };
+        }
+        if (self.fogOfWar) {
+          self.fogOfWar.update({
+            units: self._getActiveFogUnits(),
+            nowSec: self._fogLastNowSec,
+            force: true,
+          });
+        }
+        return self._hordeVirtualRecon ? { ...self._hordeVirtualRecon } : { enabled: false };
+      },
+      getSoAAndClusters() {
+        const soa = self.hordeEngine?.getState?.() || self.hordeEngine?.getSoAState?.() || null;
+        const clusters = self.hordeEngine?.getClusters?.() || null;
+        return { state: soa, clusters };
+      },
+      getVisibleClusters() {
+        return self.getVisibleHordeClusters().map(m => ({ ...m }));
+      },
+      async spawnPatchAt({ x = 0, z = 0, count = 50, radiusM = 18 } = {}) {
+        if (!self._isHordeActive()) return { ok: false, spawned: 0, reason: 'inactive' };
+        const engine = await self._ensureHordeEngine();
+        const soa = engine?.getState?.() || engine?.getSoAState?.();
+        if (!soa) return { ok: false, spawned: 0, reason: 'no_state' };
+        const want = Math.max(1, Math.min(200, Math.floor(Number(count) || 50)));
+        const rad = Math.max(4, Math.min(90, Number(radiusM) || 18));
+        const cap = soa.capacity;
+        const ALIVE_BIT = HORDE_ENTITY_FLAGS.ALIVE;
+        const ACTIVE_BIT = HORDE_ENTITY_FLAGS.ACTIVE;
+        let maxId = 0;
+        for (let i = 0; i < soa.count; i++) {
+          if (soa.id[i] > maxId) maxId = soa.id[i];
+        }
+        let spawned = 0;
+        let cursor = 0;
+        const pickSlot = () => {
+          while (cursor < soa.count) {
+            const idx = cursor++;
+            if ((soa.flags[idx] & ACTIVE_BIT) === 0 && (soa.flags[idx] & ALIVE_BIT) === 0) return idx;
+          }
+          if (soa.count < cap) {
+            return soa.count++;
+          }
+          return -1;
+        };
+        const zones = DEFAULT_HORDE_CONFIG.zones;
+        const bounds = DEFAULT_HORDE_CONFIG.bounds;
+        const checkBldg = typeof self.physics?.isPointBlockedByBuildingOBB === 'function';
+        for (let k = 0; k < want; k++) {
+          const slot = pickSlot();
+          if (slot < 0) break;
+          let placed = false;
+          let px = x;
+          let pz = z;
+          let py = 0;
+          for (let attempt = 0; attempt < 36; attempt++) {
+            const ang = Math.random() * Math.PI * 2;
+            // 高斯聚堆补刷，点地即刷出紧凑黑群
+            const u1 = Math.max(1e-5, Math.random());
+            const gR = Math.min(2.2, Math.sqrt(-2 * Math.log(u1))) / 2.2;
+            const d = gR * rad * (attempt < 14 ? 0.58 : 1.0);
+            const cx = Math.max(bounds.minX + 4, Math.min(bounds.maxX - 4, x + Math.cos(ang) * d));
+            const cz = Math.max(bounds.minZ + 4, Math.min(bounds.maxZ - 4, z + Math.sin(ang) * d));
+            if (checkBldg && self.physics.isPointBlockedByBuildingOBB(cx, cz, 0.9)) continue;
+            // 最小 0.72m 个体间距校验，防止定点追加刷怪重叠
+            if (attempt < 24) {
+              let tooClose = false;
+              for (let j = 0; j < soa.count; j++) {
+                if ((soa.flags[j] & ALIVE_BIT) === 0) continue;
+                const ddx = cx - soa.x[j], ddz = cz - soa.z[j];
+                if (ddx * ddx + ddz * ddz < 0.72 * 0.72) {
+                  tooClose = true;
+                  break;
+                }
+              }
+              if (tooClose) continue;
+            }
+            if (!self._sampleSupportZeroAlloc(cx, cz, 0, self._hordeSupportOut)) continue;
+            const so = self._hordeSupportOut;
+            if (!Number.isFinite(so.y) || so.normalY < 0.65 || so.waterDepth > 0.25 || so.role === 4 || so.role === 5) continue;
+            px = Math.fround(cx);
+            pz = Math.fround(cz);
+            py = Math.fround(so.y);
+            placed = true;
+            break;
+          }
+          if (!placed) continue;
+          let zid = 1;
+          for (let zi = 0; zi < zones.length; zi++) {
+            const zn = zones[zi];
+            if (px >= zn.minX && px <= zn.maxX && pz >= zn.minZ && pz <= zn.maxZ) {
+              zid = zi;
+              break;
+            }
+          }
+          soa.id[slot] = ++maxId;
+          soa.x[slot] = soa.prevX[slot] = soa.targetX[slot] = px;
+          soa.y[slot] = soa.prevY[slot] = soa.targetY[slot] = py;
+          soa.z[slot] = soa.prevZ[slot] = soa.targetZ[slot] = pz;
+          soa.vx[slot] = soa.vz[slot] = soa.speed[slot] = 0;
+          soa.yaw[slot] = Math.random() * Math.PI * 2 - Math.PI;
+          soa.scale[slot] = Math.fround(0.92 + Math.random() * 0.16);
+          soa.roleIdx[slot] = pickDefaultHordeRoleIdx(Math.random());
+          soa.phase[slot] = Math.random();
+          soa.hitFlash[slot] = 0;
+          soa.hp[slot] = soa.maxHp[slot] = soa.defaultHp;
+          soa.zoneId[slot] = zid;
+          soa.state[slot] = HORDE_STATES.ROAM;
+          soa.clipCode[slot] = HORDE_CLIPS.IDLE;
+          soa.flags[slot] = ALIVE_BIT | ACTIVE_BIT;
+          soa.simStride[slot] = 1;
+          soa.targetId[slot] = soa.soundId[slot] = 0;
+          soa.stateSinceTick[slot] = soa.clipSinceTick[slot] = soa.tick;
+          soa.stateUntilTick[slot] = 0;
+          soa.nextSenseTick[slot] = soa.tick + 1 + (slot % 6);
+          spawned++;
+        }
+        return { ok: spawned > 0, spawned, totalCount: soa.count, aliveCount: soa.aliveCount };
+      },
     };
   }
 
+  /**
+   * 挂载外部额外视野提供器（如 TransportAirdropController.getFogReconUnits），零每帧堆分配合并进战争迷雾刷新。
+   */
+  setExtraFogUnitsProvider(providerFn) {
+    this._extraFogUnitsProvider = typeof providerFn === 'function' ? providerFn : null;
+  }
+
   _getActiveFogUnits() {
-    return this.combatMode === 'g01_vehicles' ? this.heroUnits : this._friendlySquadUnits;
+    const base = this.combatMode === 'g01_vehicles' ? this.heroUnits : this._friendlySquadUnits;
+    const scratch = this._activeFogUnitsScratch;
+    scratch.length = 0;
+    for (let i = 0; i < base.length; i += 1) {
+      const u = base[i];
+      if (!u || u.deployInbound?.locked) continue;
+      scratch.push(u);
+    }
+    if (typeof this._extraFogUnitsProvider === 'function') {
+      const extras = this._extraFogUnitsProvider();
+      if (Array.isArray(extras)) {
+        for (let i = 0; i < extras.length; i += 1) {
+          const ex = extras[i];
+          if (ex) scratch.push(ex);
+        }
+      }
+    }
+    const probe = this._hordeVirtualRecon;
+    if (probe && probe.enabled && Number.isFinite(probe.x) && Number.isFinite(probe.z)) {
+      const vu = this._hordeVirtualReconUnit;
+      vu.visionRangeM = Number.isFinite(probe.radiusM) && probe.radiusM > 10 ? probe.radiusM : 220;
+      vu.node.position.x = probe.x;
+      vu.node.position.z = probe.z;
+      scratch.push(vu);
+    }
+    return scratch;
   }
 
   getFogSnapshot(nowSec = this._fogLastNowSec) {
@@ -2705,6 +3452,38 @@ export class TacticalVehicleAndCombatSystem {
 
   queryFogAt(wx, wz, opts = null) {
     return this.fogOfWar ? this.fogOfWar.queryPoint(wx, wz, opts) : { visible: true, explored: true, liveAlpha: 1, exploredAlpha: 1, penetrationTier: 255, ewPulse: 0 };
+  }
+
+  /**
+   * 零堆分配只读查询指定世界坐标的实时侦察协同来源（'uav' | 'ground' | 'air' | 'none'）。
+   */
+  queryFogSpotter(wx, wz) {
+    if (!this.fogOfWar || !this.fogOfWar.enabled || this.fogOfWar.revealAllDebug) return 'none';
+    const q = this.fogOfWar.queryPoint(wx, wz);
+    if (!q || !q.visible) return 'none';
+    const emitters = this.fogOfWar._emitters;
+    let foundGround = false;
+    let foundAir = false;
+    for (let i = 0; i < emitters.length; i += 1) {
+      const em = emitters[i];
+      if (!em || !em.active) continue;
+      if (em.role === 'uav' || em.shape === 'orbit_pod') {
+        const cx = em.orbitCenterX !== null ? em.orbitCenterX : em.x;
+        const cz = em.orbitCenterZ !== null ? em.orbitCenterZ : em.z;
+        const r = em.liveRadiusM || 0;
+        const dx = wx - cx;
+        const dz = wz - cz;
+        if (dx * dx + dz * dz <= r * r) return 'uav';
+      } else if (em.role === 'ground' || em.role === 'helicopter') {
+        const r = em.liveRadiusM || 0;
+        const dx = wx - em.x;
+        const dz = wz - em.z;
+        if (dx * dx + dz * dz <= r * r) foundGround = true;
+      } else {
+        foundAir = true;
+      }
+    }
+    return foundGround ? 'ground' : (foundAir ? 'air' : 'none');
   }
 
   setFogEnabled(enabled) {
@@ -2865,12 +3644,13 @@ export class TacticalVehicleAndCombatSystem {
       const u = this.heroUnits[i];
       if (!u || u.role !== 'fixed_wing' || u.alive === false || u.evacuated || !u.node?.visible) continue;
       const pos = u.node.position;
-      const groundUnder = this.support?.heightAt?.(pos.x, pos.z) ?? 0;
+      if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y) || !Number.isFinite(pos.z)) continue;
+      const groundUnder = safeTerrainHeightAt(this.support, pos.x, pos.z, 0);
       const agl = Math.max(0, pos.y - groundUnder);
       const sx = pos.x - agl * dirOverY_X;
       const sz = pos.z - agl * dirOverY_Z;
-      const rawSy = this.support?.heightAt?.(sx, sz);
-      const sy = (Number.isFinite(rawSy) ? rawSy : groundUnder) + 0.14;
+      const sy = safeTerrainHeightAt(this.support, sx, sz, groundUnder) + 0.14;
+      if (!Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sz)) continue;
 
       const size = u.fixedWingController?.getUnitState?.(u)?.spec?.size || u.fixedWingSpec?.size;
       const wingSpan = Number(size?.[0]) || 17.6;
@@ -2925,6 +3705,7 @@ export class TacticalVehicleAndCombatSystem {
                 const baseSlots = Object.keys(slotCounts).length ? Object.keys(slotCounts) : ['hull'];
                 this._catalogBySlug.set(rec.slug, {
                   ...rec,
+                  name: resolveVehicleDisplayName(rec),
                   slots: rec.slots || baseSlots,
                 });
               }
@@ -2938,7 +3719,7 @@ export class TacticalVehicleAndCombatSystem {
                 this._catalogBySlug.set(rec.slug, {
                   ...prev,
                   ...rec,
-                  name: prev.name || rec.name || rec.slug,
+                  name: resolveVehicleDisplayName({ slug: rec.slug, name: prev.name || rec.name || rec.slug }),
                   category: prev.category || (rec.role === 'ground' ? 'ground' : 'air'),
                   slots: Array.isArray(rec.slots) && rec.slots.length ? rec.slots : (prev.slots || ['hull']),
                 });
@@ -3073,6 +3854,42 @@ export class TacticalVehicleAndCombatSystem {
     return parsed?.scene ? { parsed, meta } : null;
   }
 
+  async loadVehicleTemplateAsset(slug, lod = 1) {
+    if (!this.renderer || !slug) return null;
+    if (!this._vehicleStreamLoader) {
+      this._vehicleStreamLoader = new ProceduralVehicleLoader(this.renderer, {
+        mode: 'archive',
+        archiveBaseUrl: '/v3',
+        baseUrl: '/v2',
+        stylePreset: 'miniature_sand',
+        envMap: this.vehicleEnvMap,
+        width: this._renderResolution.width,
+        height: this._renderResolution.height,
+      });
+    }
+    await this._vehicleStreamLoader.loadIndex();
+    await this._vehicleStreamLoader.ensureFarBase();
+    const safeLod = Math.max(0, Math.min(2, Number(lod) || 0));
+    const [parsed, meta] = await Promise.all([
+      this._vehicleStreamLoader.loadVehicleLod(slug, safeLod).catch(() => this._vehicleStreamLoader.loadVehicleLod(slug, 0)),
+      this._vehicleStreamLoader.loadVehicleMeta(slug).catch(() => null),
+    ]);
+    return parsed?.scene ? { parsed, meta } : null;
+  }
+
+  _allocateInboundLaneSlot(edge, nowSec = performance.now() * 0.001) {
+    const k = String(edge || 'E');
+    const prev = this._inboundLaneSlots.get(k);
+    if (!prev || (nowSec - prev.lastSec) > 2.5) {
+      this._inboundLaneSlots.set(k, { slot: 0, lastSec: nowSec });
+      return 0;
+    }
+    const nextSlot = (prev.slot + 1) % 6;
+    prev.slot = nextSlot;
+    prev.lastSec = nowSec;
+    return nextSlot;
+  }
+
   setVehicleRenderResolution(width, height) {
     const w = Math.max(1, Number(width) || 1208);
     const h = Math.max(1, Number(height) || 680);
@@ -3150,6 +3967,7 @@ export class TacticalVehicleAndCombatSystem {
     orbitRadius = 85.0,
     orbitPhase = 0,
     loadRealGlb = true,
+    deferRealGlbMs = 0,
   } = {}) {
     const preset = DEFAULT_HERO_PRESETS[slug] || null;
     const catalogRec = this._catalogBySlug.get(slug) || { slug, name: slug };
@@ -3163,7 +3981,8 @@ export class TacticalVehicleAndCombatSystem {
     const node = new THREE.Group();
     let ownsDisposables = false;
     let rig = null;
-    if (loadRealGlb) {
+    const shouldDeferGlb = Boolean(loadRealGlb && Number(deferRealGlbMs) > 0);
+    if (loadRealGlb && !shouldDeferGlb) {
       // 优先加载包含拆件枢纽（turret/barrel/main_rotor/tail_rotor/gun）的 .scvveh LOD0
       try {
         const scvveh = await this._loadScvvehVehicleAsset(slug);
@@ -3189,16 +4008,17 @@ export class TacticalVehicleAndCombatSystem {
     }
     node.add(rig.rigBodyGroup);
 
-    const gy = this.support.heightAt(spawn.x, spawn.z) || 0;
+    const gy = this.support.heightAt(spawn.x, spawn.z) + 0.08;
+    const isAirdropLocked = Boolean(spawn?.airdropLocked);
     const startY = arch.role === 'ground'
-      ? gy
+      ? (Number.isFinite(spawn?.y) ? spawn.y : gy)
       : arch.role === 'helicopter'
-        ? this.physics.queryHelicopterSafeAltitude(spawn.x, spawn.z, 1, 0).safeAltitudeY
-        : 234.0;
+        ? (Number.isFinite(spawn?.y) ? spawn.y : this.physics.queryHelicopterSafeAltitude(spawn.x, spawn.z, 1, 0).safeAltitudeY)
+        : (Number.isFinite(spawn?.y) ? spawn.y : 234.0);
 
     node.position.set(spawn.x, startY, spawn.z);
     node.rotation.y = spawn.yaw ?? (Math.PI * 0.5);
-    node.visible = this.combatMode === 'g01_vehicles';
+    node.visible = this.combatMode === 'g01_vehicles' && !isAirdropLocked;
     this.root.add(node);
 
     const labelEl = document.createElement('div');
@@ -3352,15 +4172,90 @@ export class TacticalVehicleAndCombatSystem {
       _ownsDisposables: ownsDisposables,
     };
     this.heroUnits.push(unit);
-    this._registerUnitInHordeCombat(unit);
+    if (!isAirdropLocked) {
+      this._registerUnitInHordeCombat(unit);
+    }
     this._refreshSameSlugDisplayNames();
+    if (shouldDeferGlb) {
+      this._scheduleDeferredHeroGlbUpgrade(unit, slug, preset, arch, Number(deferRealGlbMs));
+    }
     return unit;
   }
 
-  _findSafeDeploySpot(role, anchorX, anchorZ, { isExplicitPoint = false } = {}) {
+  _scheduleDeferredHeroGlbUpgrade(unit, slug, preset, arch, delayMs = 90) {
+    const safeDelay = Math.max(16, Number(delayMs) || 90);
+    window.setTimeout(async () => {
+      if (!this.heroUnits.includes(unit) || unit.destroyed || unit.evacuated) return;
+      let nextRig = null;
+      try {
+        const scvveh = await this._loadScvvehVehicleAsset(slug);
+        if (scvveh) {
+          nextRig = buildVehicleRigHierarchy(scvveh.parsed, scvveh.meta, { THREE, isScvveh: true });
+        }
+      } catch {
+        nextRig = null;
+      }
+      if (!nextRig && preset?.url && this.loader) {
+        try {
+          const gltf = await this.loader.loadAsync(preset.url);
+          nextRig = buildVehicleRigHierarchy(gltf.scene, null, { THREE, isScvveh: true });
+        } catch {
+          nextRig = null;
+        }
+      }
+      if (!nextRig || !this.heroUnits.includes(unit) || unit.destroyed || unit.evacuated) return;
+
+      const oldRigGroup = unit.rig?.rigBodyGroup || null;
+      if (oldRigGroup) {
+        const pylonsRoot = oldRigGroup.getObjectByName?.('fixed_wing_pylons_root') || null;
+        if (pylonsRoot) {
+          nextRig.rigBodyGroup.add(pylonsRoot);
+        }
+        nextRig.rigBodyGroup.position.copy(oldRigGroup.position);
+        nextRig.rigBodyGroup.rotation.copy(oldRigGroup.rotation);
+        unit.node.remove(oldRigGroup);
+        if (unit._ownsDisposables) {
+          oldRigGroup.traverse(obj => {
+            if (!obj.isMesh) return;
+            obj.geometry?.dispose?.();
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (m && m !== this._sharedWreckMaterial) m.dispose?.();
+            }
+          });
+        }
+      }
+      unit.node.add(nextRig.rigBodyGroup);
+      unit.rig = nextRig;
+      unit._ownsDisposables = false;
+      unit._anim = null;
+      try {
+        const box = new THREE.Box3().setFromObject(nextRig.rigBodyGroup);
+        if (!box.isEmpty()) {
+          const sph = new THREE.Sphere();
+          box.getBoundingSphere(sph);
+          if (Number.isFinite(sph.radius) && sph.radius > 1.2) {
+            unit.boundingRadius = Math.max(3.5, Math.min(22.0, sph.radius));
+          }
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          if (arch.role !== 'fixed_wing' && Number.isFinite(sz.x) && sz.x > 0.5 && Number.isFinite(sz.z) && sz.z > 0.5) {
+            unit.halfWidthM = Math.max(1.1, Math.min(4.5, sz.x * 0.5));
+            unit.halfLengthM = Math.max(2.0, Math.min(8.0, sz.z * 0.5));
+            unit.heightM = Math.max(1.6, Math.min(6.0, sz.y));
+          }
+        }
+      } catch {
+        // 维持既有保底尺寸即可
+      }
+    }, safeDelay);
+  }
+
+  _findSafeDeploySpot(role, anchorX, anchorZ, { isExplicitPoint = false, excludePoints = null, minBatchSep = 12.0 } = {}) {
     const bounds = this.physics?.b3Manifest?.bounds || { minX: -4425, maxX: 4575, minZ: -4150, maxZ: 4850 };
     const margin = 20.0;
     const minSep = role === 'ground' ? 9.5 : 14.0;
+    const batchSep = Math.max(minSep, Number(minBatchSep) || minSep);
 
     const isSpotClear = (cx, cz) => {
       if (!Number.isFinite(cx) || !Number.isFinite(cz)) return false;
@@ -3369,6 +4264,13 @@ export class TacticalVehicleAndCombatSystem {
       }
       if (role === 'ground' && this.physics?.isPointBlocked?.(cx, cz, 5.5)) {
         return false;
+      }
+      if (Array.isArray(excludePoints)) {
+        for (let i = 0; i < excludePoints.length; i += 1) {
+          const ep = excludePoints[i];
+          if (!ep || !Number.isFinite(ep.x) || !Number.isFinite(ep.z)) continue;
+          if (Math.hypot(cx - ep.x, cz - ep.z) < batchSep) return false;
+        }
       }
       for (const u of this.heroUnits) {
         if (u.role === role) {
@@ -3406,7 +4308,14 @@ export class TacticalVehicleAndCombatSystem {
     return { ok: true, x: anchorX + 14.0, z: anchorZ + 14.0, slid: true, offsetM: 20 };
   }
 
-  async deployVehicle(slug, worldPos = null, { autoSelect = true, loadRealGlb = true, centerHint = null } = {}) {
+  /**
+   * 公开安全落点校算接口：供单机多车沿航线一字排布或快投锚点预先逐点避障且互避同批前序点。
+   */
+  resolveSafeDeployPoint(role, anchorX, anchorZ, opts = {}) {
+    return this._findSafeDeploySpot(role, anchorX, anchorZ, opts);
+  }
+
+  async deployVehicle(slug, worldPos = null, { autoSelect = true, loadRealGlb = true, deferRealGlbMs = 0, centerHint = null, inboundMode = null, facingYaw = null, excludePoints = null, inboundInfo = null, skipSafeSpotSearch = false } = {}) {
     if (!slug) return { ok: false, reason: '未指定载具型号 slug' };
     if (this.combatMode !== 'g01_vehicles') {
       this.setLoadMode('g01_vehicles');
@@ -3449,42 +4358,168 @@ export class TacticalVehicleAndCombatSystem {
         ? centerHint.z
         : (primaryUnit?.node?.position?.z ?? 85.0);
 
-    const spot = this._findSafeDeploySpot(arch.role, ax, az, { isExplicitPoint });
+    const spot = skipSafeSpotSearch && isExplicitPoint
+      ? { ok: true, x: ax, z: az, slid: false, offsetM: 0 }
+      : this._findSafeDeploySpot(arch.role, ax, az, { isExplicitPoint, excludePoints });
     if (!spot.ok) {
       return { ok: false, reason: spot.reason };
     }
 
-    const orbitRadius = 85.0;
+    const resolvedInbound = String(inboundMode || 'instant');
+    const nowSec = performance.now() * 0.001;
+    const mapBounds = this.physics?.b3Manifest?.bounds || DEFAULT_BATTLEFIELD_BOUNDS;
+    const targetGy = this.support.heightAt(spot.x, spot.z) || 0;
+    const yawFacing = Number.isFinite(facingYaw) ? facingYaw : null;
+
+    const fwSpec = arch.role === 'fixed_wing' ? getFixedWingSpec(slug) : null;
+    const orbitRadius = arch.role === 'fixed_wing'
+      ? (fwSpec?.flightProfile?.orbitRadiusM || 150.0)
+      : 150.0;
     const planeCount = this.heroUnits.filter(u => u.role === 'fixed_wing').length;
     const orbitPhase = (planeCount * 1.4) % (Math.PI * 2);
     const orbitCenter = { x: spot.x, z: spot.z };
-    const spawn = arch.role === 'fixed_wing'
-      ? {
+
+    let spawn = null;
+    let inboundEntry = null;
+    let heliInbound = null;
+    let airdropInbound = null;
+
+    if (arch.role === 'fixed_wing' && resolvedInbound === 'edge') {
+      const fwInboundSpeed = resolveFixedWingInboundSpeedMps(fwSpec);
+      const edgeInfo = computeNearestEdgeInbound(spot.x, spot.z, mapBounds, {
+        kind: 'fixed_wing',
+        customYaw: yawFacing,
+        cruiseSpeedMps: fwInboundSpeed,
+      });
+      const laneSlot = this._allocateInboundLaneSlot(edgeInfo.edge, nowSec);
+      const slotted = computeNearestEdgeInbound(spot.x, spot.z, mapBounds, {
+        kind: 'fixed_wing',
+        laneSlot,
+        customYaw: yawFacing,
+        cruiseSpeedMps: fwInboundSpeed,
+      });
+      const tangent = computeOrbitTangentEntry(slotted.spawnX, slotted.spawnZ, orbitCenter.x, orbitCenter.z, orbitRadius, true);
+      inboundEntry = {
+        ...slotted,
+        ...tangent,
+      };
+      spawn = {
+        x: slotted.spawnX,
+        z: slotted.spawnZ,
+        yaw: tangent.approachYaw,
+      };
+    } else if (arch.role === 'fixed_wing') {
+      spawn = {
         x: orbitCenter.x + Math.cos(orbitPhase) * orbitRadius,
         z: orbitCenter.z + Math.sin(orbitPhase) * orbitRadius,
         yaw: Math.atan2(-Math.sin(orbitPhase), Math.cos(orbitPhase)),
-      }
-      : {
+      };
+    } else if (arch.role === 'helicopter' && resolvedInbound === 'edge') {
+      const edgeInfo = computeNearestEdgeInbound(spot.x, spot.z, mapBounds, { kind: 'helicopter', cruiseSpeedMps: 72 });
+      const laneSlot = this._allocateInboundLaneSlot(edgeInfo.edge, nowSec);
+      heliInbound = computeNearestEdgeInbound(spot.x, spot.z, mapBounds, { kind: 'helicopter', laneSlot, cruiseSpeedMps: 72 });
+      const spawnGy = this.support.heightAt(heliInbound.spawnX, heliInbound.spawnZ) || targetGy;
+      spawn = {
+        x: heliInbound.spawnX,
+        y: spawnGy + 48.0 + (heliInbound.altOffsetM || 0),
+        z: heliInbound.spawnZ,
+        yaw: heliInbound.entryYaw,
+      };
+    } else if (arch.role === 'ground' && resolvedInbound === 'airdrop') {
+      const dropSpec = resolveAirdropPayloadQuota({ slug, iconKind: arch.iconKind, deployCategory: deployCat });
+      const dropInfo = inboundInfo || computeNearestEdgeInbound(spot.x, spot.z, mapBounds, {
+        kind: 'airdrop',
+        customYaw: yawFacing,
+        cruiseSpeedMps: dropSpec.cruiseSpeedMps,
+        dropSpeedMps: dropSpec.dropSpeedMps,
+        decelDistM: dropSpec.decelDistM,
+        leadDistM: dropSpec.leadDistM,
+        dropAltM: dropSpec.dropAltM,
+        drogueSec: AIRDROP_DROGUE_SEC,
+        descentSpeedMps: dropSpec.descentSpeedMps || AIRDROP_DESCENT_SPEED_MPS,
+        fireAltM: dropSpec.fireAltM,
+      });
+      airdropInbound = dropInfo;
+      spawn = {
+        x: spot.x,
+        y: targetGy,
+        z: spot.z,
+        yaw: yawFacing ?? dropInfo.entryYaw,
+        airdropLocked: true,
+      };
+    } else {
+      spawn = {
         x: spot.x,
         z: spot.z,
-        yaw: Math.PI * 0.5,
+        yaw: yawFacing ?? (Math.PI * 0.5),
       };
+    }
 
     const unit = await this._spawnSingleHeroVehicle(slug, {
       spawn,
       orbitCenter,
       orbitRadius,
-      orbitPhase,
+      orbitPhase: inboundEntry ? inboundEntry.tangentPhase : orbitPhase,
       loadRealGlb,
+      deferRealGlbMs,
     });
+
+    if (airdropInbound) {
+      unit.deployInbound = {
+        kind: 'airdrop',
+        phase: 'inbound',
+        locked: true,
+        edge: airdropInbound.edge,
+        edgeLabel: airdropInbound.edgeLabel,
+        etaSec: airdropInbound.etaSec,
+        remainSec: airdropInbound.etaSec,
+        targetX: spot.x,
+        targetY: targetGy,
+        targetZ: spot.z,
+        facingYaw: yawFacing ?? airdropInbound.entryYaw,
+        inboundInfo: airdropInbound,
+      };
+      if (unit.labelEl) unit.labelEl.style.display = 'none';
+      if (unit._lblCache) unit._lblCache.visible = false;
+    } else if (heliInbound) {
+      unit.deployInbound = {
+        kind: 'heli_edge',
+        phase: 'approach',
+        locked: false,
+        edge: heliInbound.edge,
+        edgeLabel: heliInbound.edgeLabel,
+        etaSec: heliInbound.etaSec,
+        remainSec: heliInbound.etaSec,
+        targetX: spot.x,
+        targetZ: spot.z,
+      };
+      unit._inboundBoostSpeed = 72;
+      unit.waypoints = [new THREE.Vector3(spot.x, targetGy + 30.0, spot.z)];
+      unit.wpIndex = 0;
+      unit.targetFacing = yawFacing ?? heliInbound.entryYaw;
+      unit.job = { type: 'move', point: { x: spot.x, z: spot.z }, inbound: true };
+    } else if (inboundEntry) {
+      unit._pendingInboundEntry = inboundEntry;
+      unit.deployInbound = {
+        kind: 'fixed_wing_edge',
+        phase: 'approach',
+        locked: false,
+        edge: inboundEntry.edge,
+        edgeLabel: inboundEntry.edgeLabel,
+        etaSec: inboundEntry.etaSec,
+        remainSec: inboundEntry.etaSec,
+        targetX: orbitCenter.x,
+        targetZ: orbitCenter.z,
+      };
+    }
 
     stepVehicleAnimations([unit], {
       dt: 0.016,
-      nowSec: performance.now() * 0.001,
+      nowSec,
       support: this.support,
     });
 
-    if (autoSelect) {
+    if (autoSelect && !unit.deployInbound?.locked) {
       this.setSelection([unit.id], unit.id);
     }
     this.onRosterChanged?.({
@@ -3509,7 +4544,113 @@ export class TacticalVehicleAndCombatSystem {
       offsetM: spot.offsetM || 0,
       heroCount: this.heroUnits.length,
       quota: this.getDeployQuotaSummary(),
+      inbound: unit.deployInbound ? { ...unit.deployInbound } : null,
+      inboundEntry,
     };
+  }
+
+  /**
+   * 供 SCAV-73 运输机尾舱释出货盘瞬间挂载真实地面载具 3D 节点，开始伞降视觉演出。
+   */
+  attachAirdropPayload(unitId) {
+    const unit = this.heroUnits.find(u => u.id === unitId);
+    if (!unit || !unit.node) return null;
+    if (unit.deployInbound) {
+      unit.deployInbound.phase = 'descending';
+    }
+    unit.node.visible = this.combatMode === 'g01_vehicles';
+    return {
+      unit,
+      node: unit.node,
+      targetX: unit.deployInbound?.targetX ?? unit.node.position.x,
+      targetY: unit.deployInbound?.targetY ?? (this.support.heightAt(unit.node.position.x, unit.node.position.z) || 0),
+      targetZ: unit.deployInbound?.targetZ ?? unit.node.position.z,
+      facingYaw: unit.deployInbound?.facingYaw ?? unit.node.rotation.y,
+    };
+  }
+
+  /**
+   * 供 SCAV-73 空投触地瞬间移交地面载具：贴地对齐预设朝向、清零倾斜角并解除锁定正式参战。
+   */
+  completeAirdropUnit(unitId, landingPos = null) {
+    const unit = this.heroUnits.find(u => u.id === unitId);
+    if (!unit) return false;
+    if (unit.node && unit.node.parent !== this.root) {
+      this.root.add(unit.node);
+    }
+    const tx = Number.isFinite(landingPos?.x) ? landingPos.x : (unit.deployInbound?.targetX ?? unit.node.position.x);
+    const tz = Number.isFinite(landingPos?.z) ? landingPos.z : (unit.deployInbound?.targetZ ?? unit.node.position.z);
+    const gy = this.support.heightAt(tx, tz) || 0;
+    const yaw = Number.isFinite(unit.deployInbound?.facingYaw) ? unit.deployInbound.facingYaw : unit.node.rotation.y;
+    if (unit.node) {
+      unit.node.visible = this.combatMode === 'g01_vehicles';
+      unit.node.position.set(tx, gy, tz);
+      unit.node.rotation.set(0, yaw, 0);
+    }
+    if (unit.rig?.rigBodyGroup) {
+      unit.rig.rigBodyGroup.rotation.set(0, 0, 0);
+    }
+    unit.deployInbound = null;
+    unit._anim = null;
+    unit._lastCombatSyncX = tx;
+    unit._lastCombatSyncZ = tz;
+    if (unit.combatUnitId && this._hordeCombat && !this._hordeCombat.getVehicleState(unit.combatUnitId)) {
+      this._registerUnitInHordeCombat(unit);
+    }
+    this.onRosterChanged?.({
+      action: 'deploy_arrived',
+      unit,
+      unitId: unit.id,
+      ids: [...this.selectedIds],
+    });
+    return true;
+  }
+
+  retreatUnitWithRefund(unitId) {
+    const targetId = unitId || this.selectedUnitId;
+    if (!targetId) return { ok: false, blocked: true, refund: 0, reason: '当前未选中任何可撤离载具' };
+    const unit = this.heroUnits.find(u => u.id === targetId);
+    if (!unit) return { ok: false, blocked: true, refund: 0, reason: `未找到载具 ${targetId}` };
+    if (unit.destroyed || unit.alive === false || (Number.isFinite(Number(unit.hp)) && Number(unit.hp) <= 0)) {
+      return { ok: false, blocked: true, refund: 0, freightRefund: 0, reason: '单位已战损毁伤，不可撤离退费' };
+    }
+    const refundRes = this.economyRunner?.refundRetreatedUnit(unit) || {
+      ok: true,
+      refund: 0,
+      freightRefund: 0,
+      balance: 0,
+    };
+    const remRes = this.removeVehicle(targetId);
+    return {
+      ...remRes,
+      refund: refundRes.refund || 0,
+      freightRefund: 0,
+      balance: refundRes.balance ?? this.economyRunner?.getSnapshot()?.balance ?? 0,
+    };
+  }
+
+  getEconomyRunner() {
+    return this.economyRunner;
+  }
+
+  getEconomySnapshot() {
+    return this.economyRunner ? this.economyRunner.getSnapshot(this.heroUnits) : null;
+  }
+
+  setAirdropCountProvider(fn) {
+    this._airdropCountProvider = typeof fn === 'function' ? fn : null;
+  }
+
+  recordZoneCapture(zoneId) {
+    return this.economyRunner ? this.economyRunner.onZoneCaptured(zoneId) : null;
+  }
+
+  applyEconomySandbox(action, payload = {}) {
+    return this.economyRunner ? this.economyRunner.applySandbox(action, payload) : null;
+  }
+
+  subscribeEconomy(fn) {
+    return this.economyRunner ? this.economyRunner.subscribe(fn) : () => {};
   }
 
   removeVehicle(unitId) {
@@ -3563,6 +4704,30 @@ export class TacticalVehicleAndCombatSystem {
     };
   }
 
+  clearAllHeroVehicles() {
+    this._clearGroundProjectiles();
+    this._clearAllWrecks();
+    for (const u of this.heroUnits) {
+      this._unregisterUnitFromHordeCombat(u);
+      this._disposeHeroUnitResources(u);
+    }
+    this.heroUnits = [];
+    this.selectedUnitId = null;
+    this.selectedIds = new Set();
+    if (this.fogOfWar) {
+      this.fogOfWar.update({
+        units: this._getActiveFogUnits(),
+        nowSec: this._fogLastNowSec,
+        force: true,
+      });
+    }
+    this.onRosterChanged?.({
+      action: 'clear',
+      ids: [],
+    });
+    return { ok: true, heroCount: 0, ids: [], selectedIds: [] };
+  }
+
   async initHeroVehicles(loadRealGlb = true, rosterSlugsOverride = null) {
     this._clearGroundProjectiles();
     this._clearAllWrecks();
@@ -3571,6 +4736,13 @@ export class TacticalVehicleAndCombatSystem {
       this._disposeHeroUnitResources(u);
     }
     this.heroUnits = [];
+
+    // 显式传入空数组 [] 表示合法 0 载具冷启（用于 /horde-lab 无载具尸群实验室）
+    if (Array.isArray(rosterSlugsOverride) && rosterSlugsOverride.length === 0) {
+      this.selectedUnitId = null;
+      this.selectedIds = new Set();
+      return;
+    }
 
     const rawSlugs = (Array.isArray(rosterSlugsOverride) && rosterSlugsOverride.length > 0
       ? rosterSlugsOverride
@@ -3696,6 +4868,16 @@ export class TacticalVehicleAndCombatSystem {
    * 执行调度指令（支持覆盖/追加多段队列、朝向设置与不可达拒收保原任务）。
    */
   dispatchCommand(ids, command, append = false, plannedRows = null) {
+    // 若旋翼在四向边缘进场中途收到新指挥命令，平滑解除进场加速模式并按正常巡航转向新目标
+    if (Array.isArray(ids) && command?.type !== 'stop') {
+      for (const id of ids) {
+        const u = this.heroUnits.find(it => it.id === id);
+        if (u && u.deployInbound?.kind === 'heli_edge') {
+          u.deployInbound = null;
+          u._inboundBoostSpeed = 0;
+        }
+      }
+    }
     const res = dispatchFleetCommand({
       units: this.heroUnits,
       ids,
@@ -3966,17 +5148,41 @@ export class TacticalVehicleAndCombatSystem {
 
       for (const u of this.heroUnits) {
         if (u.fixedWingController) continue;
+        if (u.deployInbound?.locked) continue;
         if (u.waypoints.length > 0 && u.wpIndex < u.waypoints.length) {
           const target = u.waypoints[u.wpIndex];
           const dx = target.x - u.node.position.x;
           const dz = target.z - u.node.position.z;
           const distXZ = Math.hypot(dx, dz);
-          const step = u.speed * dt;
+
+          // 旋翼四向边缘写实进场阶段：72 m/s 长途巡航切入，220m 内线性减速并触发抬头 Flare 刹车稳悬
+          let effSpeed = u.speed;
+          if (u.role === 'helicopter' && u.deployInbound?.kind === 'heli_edge') {
+            const boost = Number(u._inboundBoostSpeed) || 72;
+            const flareDistM = 220;
+            if (distXZ > flareDistM) {
+              effSpeed = boost;
+              u.deployInbound.phase = 'approach';
+              u.deployInbound.flarePitchRad = 10.0 * (Math.PI / 180);
+            } else {
+              const frac = Math.max(0.18, Math.min(1, distXZ / flareDistM));
+              effSpeed = u.speed + (boost - u.speed) * frac;
+              u.deployInbound.phase = 'flare';
+              const flareEnvelope = Math.sin(Math.min(1, Math.max(0, distXZ / flareDistM)) * Math.PI);
+              u.deployInbound.flarePitchRad = -14.0 * (Math.PI / 180) * flareEnvelope;
+            }
+            u.deployInbound.remainSec = Math.max(0, Number((distXZ / Math.max(20, effSpeed)).toFixed(1)));
+          }
+          const step = effSpeed * dt;
 
           if (distXZ <= step + 0.35) {
             u.node.position.x = target.x;
             u.node.position.z = target.z;
             u.wpIndex++;
+            if (u.wpIndex >= u.waypoints.length && u.deployInbound?.kind === 'heli_edge') {
+              u.deployInbound = null;
+              u._inboundBoostSpeed = 0;
+            }
           } else {
             const ux = dx / distXZ;
             const uz = dz / distXZ;
@@ -4085,7 +5291,7 @@ export class TacticalVehicleAndCombatSystem {
       };
 
       for (const u of this.heroUnits) {
-        if (u.evacuated || !u.node?.visible) {
+        if (u.evacuated || !u.node?.visible || u.deployInbound?.locked) {
           hideUnitLabel(u);
           u.labelAnchorOffset = null;
           continue;
@@ -4269,6 +5475,21 @@ export class TacticalVehicleAndCombatSystem {
     this._stepHorde(dt, nowSeconds, currentSpan, focusCenter);
     this._stepDamagedUnitSmoke(dt, nowSeconds);
     this._stepWrecks(dt, nowSeconds);
+
+    // 1.7 推进战区严格经济流水、固定翼返航机库入库、补给车光环修补与死局检测
+    if (this.economyRunner) {
+      for (let i = 0; i < this.heroUnits.length; i++) {
+        const u = this.heroUnits[i];
+        if (u && u.role === 'fixed_wing' && u.evacuated && !u.destroyed && !u._economyRtbRegistered) {
+          u._economyRtbRegistered = true;
+          this.economyRunner.registerFixedWingRtbReady(u.slug, u.id);
+        } else if (u && u.role === 'fixed_wing' && !u.evacuated && u._economyRtbRegistered) {
+          u._economyRtbRegistered = false;
+        }
+      }
+      const inFlight = typeof this._airdropCountProvider === 'function' ? (Number(this._airdropCountProvider()) || 0) : 0;
+      this.economyRunner.step(dt, { units: this.heroUnits, inFlightAirdrops: inFlight });
+    }
 
     // 2. 更新 10 / 100 混编单位连续机动与弹道（严密隔离，不运行逐车名牌）
     if (this.squadUnits.length > 0) {

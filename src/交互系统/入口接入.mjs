@@ -28,6 +28,8 @@ const HUD_BLOCK_SELECTOR = [
   '.scv-deck-popover',
   '.scv-right-dock',
   '.scv-unit-detail-card',
+  '.scv-deploy-pick-banner',
+  '.ui-deploy-qty-seg',
   '.ui-prompt-btn',
   '.ui-btn',
   '.ui-select',
@@ -119,6 +121,9 @@ export function createTacticalInteraction({
   });
 
   cameraCtrl.setUnitAnchorProvider(id => adapter.getUnitFocus(id));
+  combatSystem?.setCameraTraumaCallback?.((wx, wz, amt) => {
+    cameraCtrl.addTrauma?.(amt, wx, wz);
+  });
 
   selectionCtrl = createSelectionAndGroupController({
     host,
@@ -152,6 +157,8 @@ export function createTacticalInteraction({
   let drag = null;
   let lastPointerLocal = null;
   let lastBrushWorld = null;
+  let deployPreviewYaw = 0;
+  const DEPLOY_VECTOR_DRAG_PX = 12;
   let activeAirStrikeSpec = null;
   let pendingDropPoints = [];
   let pendingDropQueue = false;
@@ -241,6 +248,11 @@ export function createTacticalInteraction({
         touchpadDrawState = null;
         overlayLayer?.setAirStrikePreview?.(null);
         overlayLayer?.setTargetingPoint?.(null);
+      }
+      if (mode !== INTERACTION_MODES.DEPLOY) {
+        overlayLayer?.setDeployPreview?.(null);
+      } else if (lastPointerLocal) {
+        refreshDeployPreviewAt(lastPointerLocal);
       }
       if (host) {
         host.dataset.interactionMode = mode;
@@ -373,6 +385,61 @@ export function createTacticalInteraction({
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  function refreshDeployPreviewAt(
+    localPt,
+    { anchorWorld = null, draggingVector = false, hasCustomYaw = false } = {},
+  ) {
+    if ((!localPt && !anchorWorld) || arbiter.getMode() !== INTERACTION_MODES.DEPLOY) {
+      overlayLayer?.setDeployPreview?.(null);
+      return null;
+    }
+    const slug = arbiter.getDeploySlug() || 'US_M1A2';
+    const hasAnchor = Boolean(anchorWorld && Number.isFinite(anchorWorld.x) && Number.isFinite(anchorWorld.z));
+    const ground = hasAnchor
+      ? { status: 'ok', point: { ...anchorWorld } }
+      : adapter.queryGroundAt(localPt.x, localPt.y);
+    if (!ground || ground.status === 'unsupported' || !ground.point) {
+      overlayLayer?.setDeployPreview?.(null);
+      arbiter.setCursor('invalid');
+      return null;
+    }
+    const meta = hudBridge.resolveDeployPreviewMeta?.(slug) || {
+      name: slug,
+      iconKind: 'tank',
+      role: 'ground',
+      channel: 'ground',
+      deployCategory: '',
+    };
+    const check = hudBridge.checkDeployPointValid?.(slug, ground.point) || { valid: true, reason: '' };
+    const effectiveHasYaw = Boolean(hasCustomYaw || draggingVector);
+    const batchCount = Math.max(
+      1,
+      Math.floor(Number(meta.count ?? hudBridge.getDeployBatchCount?.() ?? 1) || 1),
+    );
+    const preview = {
+      slug,
+      name: meta.name || slug,
+      iconKind: meta.iconKind || 'tank',
+      role: meta.role || 'ground',
+      channel: meta.channel || 'ground',
+      deployCategory: meta.deployCategory || '',
+      orbitRadiusM: meta.orbitRadiusM,
+      inboundSpeedMps: meta.inboundSpeedMps,
+      count: meta.channel === 'ground' ? batchCount : 1,
+      spacingM: meta.spacingM,
+      batchItems: Array.isArray(meta.batchItems) && meta.batchItems.length > 0 ? meta.batchItems : null,
+      point: { ...ground.point },
+      yaw: effectiveHasYaw ? deployPreviewYaw : 0,
+      hasCustomYaw: effectiveHasYaw,
+      draggingVector: Boolean(draggingVector),
+      valid: check.valid !== false,
+      reason: check.reason || '',
+    };
+    overlayLayer?.setDeployPreview?.(preview);
+    arbiter.setCursor(preview.valid ? 'deploy' : 'invalid');
+    return preview;
+  }
+
   function isHudBlockingTarget(target, button = 0) {
     if (!target || typeof target.closest !== 'function') return false;
     if (target.closest('.scv-mode-banner')) return false;
@@ -395,6 +462,7 @@ export function createTacticalInteraction({
   }
 
   function cancelActiveDrag() {
+    const wasDeployVector = drag?.kind === 'deploy_vector';
     if (drag?.previewTimer) {
       clearTimeout(drag.previewTimer);
       drag.previewTimer = null;
@@ -414,6 +482,9 @@ export function createTacticalInteraction({
           ? 'deploy'
           : 'default',
     );
+    if (wasDeployVector && m === INTERACTION_MODES.DEPLOY) {
+      refreshDeployPreviewAt(lastPointerLocal);
+    }
   }
 
   function buildRightMoveCommand(localPt) {
@@ -696,6 +767,11 @@ export function createTacticalInteraction({
       hudBridge.syncCombatHud?.();
       return res;
     }
+    if (res?.fogBlocked) {
+      // SCAV-26：制导锁定目标位于战争迷雾外时保持瞄准态，便于直接改点已点亮目标或右键/Esc取消
+      hudBridge.syncCombatHud?.();
+      return res;
+    }
     if (keepMode) {
       airStrikeQueuedInSession = true;
     } else {
@@ -777,13 +853,13 @@ export function createTacticalInteraction({
     return res;
   }
 
-  function deployAtWorld(worldPt, { keepMode = false } = {}) {
+  function deployAtWorld(worldPt) {
     if (!worldPt) return false;
     const slug = arbiter.getDeploySlug() || 'US_M1A2';
-    if (!keepMode) {
-      arbiter.exitToPlay();
-    }
-    Promise.resolve(hudBridge.deployVehicleAt?.(slug, worldPt, { keepMode }));
+    const count = Math.max(1, Math.floor(Number(hudBridge.getDeployBatchCount?.() ?? 1) || 1));
+    overlayLayer?.setDeployPreview?.(null);
+    arbiter.exitToPlay();
+    Promise.resolve(hudBridge.deployVehicleAt?.(slug, worldPt, { keepMode: false, count }));
     return true;
   }
 
@@ -908,11 +984,26 @@ export function createTacticalInteraction({
   on(host, 'mousedown', e => {
     if (e.button === 1 && !isHudBlockingTarget(e.target, 1)) {
       e.preventDefault();
+      return;
+    }
+    // 左键按住拖拽矢量期间再按右键属于和弦按键，Chromium 不派发第二个 pointerdown，需在 mousedown 即时取消本轮拖拽并留在落点态
+    if (
+      e.button === 2
+      && drag?.kind === 'deploy_vector'
+      && arbiter.getMode() === INTERACTION_MODES.DEPLOY
+    ) {
+      e.preventDefault();
+      cancelActiveDrag();
+      refreshDeployPreviewAt(lastPointerLocal || toLocal(e));
     }
   });
 
   on(host, 'contextmenu', e => {
     e.preventDefault();
+    if (drag?.kind === 'deploy_vector' && arbiter.getMode() === INTERACTION_MODES.DEPLOY) {
+      cancelActiveDrag();
+      refreshDeployPreviewAt(lastPointerLocal || toLocal(e));
+    }
   });
 
   if (typeof document !== 'undefined') {
@@ -962,8 +1053,18 @@ export function createTacticalInteraction({
         curMode === INTERACTION_MODES.TARGETING ||
         curMode === INTERACTION_MODES.DEPLOY
       ) {
+        if (curMode === INTERACTION_MODES.DEPLOY && drag?.kind === 'deploy_vector') {
+          cancelActiveDrag();
+          refreshDeployPreviewAt(lastPointerLocal || local);
+          return;
+        }
+        const wasDeploy = curMode === INTERACTION_MODES.DEPLOY;
+        overlayLayer?.setDeployPreview?.(null);
         arbiter.exitToPlay();
-        toast('已退出当前子模式', '返回作战指挥态', 'select');
+        const handled = wasDeploy ? Boolean(hudBridge.onDeployPickCancelled?.('right_click')) : false;
+        if (!handled) {
+          toast('已退出当前子模式', '返回作战指挥态', 'select');
+        }
         return;
       }
       if (!selectionCtrl.getSelectedIds().length) {
@@ -1014,11 +1115,29 @@ export function createTacticalInteraction({
           toast('部署落点无效', '请指向 9km 有效地形内部', 'warn');
           return;
         }
-        const keepMode = Boolean(e.shiftKey);
-        if (!keepMode) {
-          arbiter.exitToPlay();
+        const check = hudBridge.checkDeployPointValid?.(slug, ground.point) || { valid: true, reason: '' };
+        if (check.valid === false) {
+          refreshDeployPreviewAt(local);
+          toast('此落点不可部署', check.reason || '存在建筑障碍或超出战区边界', 'warn');
+          return;
         }
-        Promise.resolve(hudBridge.deployVehicleAt?.(slug, ground.point, { keepMode }));
+        drag = {
+          kind: 'deploy_vector',
+          pointerId: e.pointerId,
+          start: local,
+          last: local,
+          anchorWorld: { ...ground.point },
+          slug,
+          moved: false,
+          dragYaw: null,
+          shiftAtDown: Boolean(e.shiftKey),
+        };
+        host.setPointerCapture?.(e.pointerId);
+        refreshDeployPreviewAt(local, {
+          anchorWorld: ground.point,
+          draggingVector: false,
+          hasCustomYaw: false,
+        });
         return;
       }
 
@@ -1188,8 +1307,7 @@ export function createTacticalInteraction({
           }
           arbiter.setCursor(ground?.point ? 'attack' : 'invalid');
         } else if (curMode === INTERACTION_MODES.DEPLOY) {
-          const ground = adapter.queryGroundAt(local.x, local.y);
-          arbiter.setCursor(ground?.point ? 'deploy' : 'invalid');
+          refreshDeployPreviewAt(local);
         } else if (curMode === INTERACTION_MODES.PLAY) {
           selectionCtrl.sampleHoverAt(local.x, local.y);
         }
@@ -1272,6 +1390,33 @@ export function createTacticalInteraction({
       }
       return;
     }
+    if (drag.kind === 'deploy_vector' && local) {
+      if ((e.buttons & 2) !== 0 || e.button === 2) {
+        cancelActiveDrag();
+        refreshDeployPreviewAt(lastPointerLocal || local);
+        return;
+      }
+      drag.last = local;
+      const distPx = Math.hypot(local.x - drag.start.x, local.y - drag.start.y);
+      if (drag.moved || distPx >= DEPLOY_VECTOR_DRAG_PX) {
+        drag.moved = true;
+        const curGround = adapter.queryGroundAt(local.x, local.y);
+        if (curGround?.point) {
+          const dxW = curGround.point.x - drag.anchorWorld.x;
+          const dzW = curGround.point.z - drag.anchorWorld.z;
+          if (Math.hypot(dxW, dzW) > 0.5) {
+            drag.dragYaw = Math.atan2(dxW, dzW);
+            deployPreviewYaw = drag.dragYaw;
+          }
+        }
+        refreshDeployPreviewAt(local, {
+          anchorWorld: drag.anchorWorld,
+          draggingVector: true,
+          hasCustomYaw: true,
+        });
+      }
+      return;
+    }
     if (drag.kind === 'editor_brush' && local) {
       const ground = adapter.queryGroundAt(local.x, local.y);
       if (ground?.point) applyEditorBrushAt(ground.point, drag.brush);
@@ -1286,6 +1431,28 @@ export function createTacticalInteraction({
     const commitAllowed = !cancelled && mayCommitPointer(e);
     const cmd = finished.kind === 'right_move' ? buildRightMoveCommand(local) : null;
     cancelActiveDrag();
+
+    if (finished.kind === 'deploy_vector') {
+      if (!cancelled && commitAllowed && finished.anchorWorld) {
+        // 2A 规范：彻底废除 DEPLOY 态 Shift 地图无限连点，提交本架次后统一退出 DEPLOY 态
+        const hasCustomYaw = Boolean(finished.moved && Number.isFinite(finished.dragYaw));
+        const customYaw = hasCustomYaw ? finished.dragYaw : null;
+        const count = Math.max(1, Math.floor(Number(hudBridge.getDeployBatchCount?.() ?? 1) || 1));
+        overlayLayer?.setDeployPreview?.(null);
+        arbiter.exitToPlay();
+        Promise.resolve(hudBridge.deployVehicleAt?.(finished.slug, finished.anchorWorld, {
+          keepMode: false,
+          count,
+          yaw: customYaw ?? 0,
+          hasCustomYaw,
+          customYaw,
+          screenPt: { x: e.clientX, y: e.clientY },
+        }));
+      } else if (arbiter.getMode() === INTERACTION_MODES.DEPLOY) {
+        refreshDeployPreviewAt(local || lastPointerLocal);
+      }
+      return;
+    }
 
     if (finished.kind === 'left_select' && !cancelled) {
       if (finished.moved) {
@@ -1432,6 +1599,14 @@ export function createTacticalInteraction({
       return;
     }
 
+    // DEPLOY 落点态已移除数字/-/= 数量快捷键（全收口至 UI 点击）；此处仅拦截 Digit1~6 防止误切底部编制槽位
+    if (arbiter.getMode() === INTERACTION_MODES.DEPLOY && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (/^Digit([1-6])$/.test(e.code) && !e.shiftKey) {
+        e.preventDefault();
+        return;
+      }
+    }
+
     // Shift+1~9 保存自定义编组；Alt+1~9 召回自定义编组（避开 Ctrl+数字）
     const digitMatch = /^Digit([1-9])$/.exec(e.code);
     if (digitMatch && (e.shiftKey || e.altKey)) {
@@ -1457,6 +1632,10 @@ export function createTacticalInteraction({
 
     if (e.code === 'Tab') {
       e.preventDefault();
+      if (arbiter.getMode() === INTERACTION_MODES.DEPLOY) {
+        hudBridge.cycleDeployTransportTier?.(e.shiftKey ? -1 : 1);
+        return;
+      }
       if (lastPointerLocal) {
         selectionCtrl.cycleOverlap(lastPointerLocal, e.shiftKey);
       }
@@ -1719,6 +1898,7 @@ export function createTacticalInteraction({
       gamepad: gamepadCtrl.getDebugState(),
       activeBrush: arbiter.getActiveBrush(),
       deploySlug: arbiter.getDeploySlug(),
+      deployPreview: overlayLayer.getDeployPreview?.() || null,
       cursor: arbiter.getCursor(),
       selectedIds: selectionCtrl.getSelectedIds(),
       primaryUnitId: selectionCtrl.getPrimaryUnitId(),
@@ -1767,6 +1947,7 @@ export function createTacticalInteraction({
     closeWheel: () => overlayLayer.closeWheel(),
     enterEditorBrush: brush => arbiter.enterEditorBrush(brush),
     enterDeployMode: slug => arbiter.enterDeployMode(slug),
+    refreshDeployPreview: () => refreshDeployPreviewAt(lastPointerLocal),
     enterAirStrikeTargeting,
     getActiveAirStrikeSpec: () => activeAirStrikeSpec,
     getAirStrikePreview: () => overlayLayer?.getAirStrikePreview?.() || null,

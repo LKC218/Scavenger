@@ -1,0 +1,180 @@
+{
+  "date": "2026-12-04",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-08 01:16:32 +0800",
+  "headline": "V2.3 物理弹力动效五个子项分两批验收结单，同时把大厅视频换成 20 秒纯 A-10C 循环，并启动系统设置四模块三栏重构。",
+  "kpis": {
+    "goals_achieved": 1,
+    "goals_total": 3,
+    "pending_actions": 3,
+    "repo_files": 11,
+    "git_dirty": 151
+  },
+  "goals": [
+    {
+      "id": "goal-v23-rollout-close",
+      "title": "V2.3 物理弹力动效全站 5/5 收口",
+      "category": "界面与交互",
+      "status": "done",
+      "status_label": "02:13 与 16:10 两批验收 · 父单结单",
+      "summary": "全站 V2.3 五个子项在凌晨与下午两批验收，弹层退场、武器库与实战分级护栏全部落地。",
+      "highlights": [
+        "SCAV-82/83/84 凌晨 02:13 验收",
+        "SCAV-85/86 下午 16:10 验收",
+        "父单 SCAV-81 5/5 闭环"
+      ],
+      "metrics": [
+        {
+          "label": "V2.3 子项",
+          "before": "-",
+          "after": "5/5"
+        },
+        {
+          "label": "双浏览器回归",
+          "before": "-",
+          "after": "全过"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "9c7752b8",
+          "start": "00:05",
+          "end": "02:13",
+          "label": "82/83/84 落地验收"
+        },
+        {
+          "tool": "Antigravity",
+          "id": "6896056c",
+          "start": "02:14",
+          "end": "16:10",
+          "label": "85/86 与防回退门禁"
+        }
+      ],
+      "files": [
+        "src/界面规范/组件.css",
+        "src/界面规范/交互控件.mjs",
+        "src/主入口/主入口.mjs",
+        "src/调试面板/面板外壳.mjs",
+        "src/技术资料库/应用.mjs",
+        "src/工作项看板/应用.mjs",
+        "docs/全局UI-UX规范.md",
+        "scripts/检查项目结构.py"
+      ],
+      "verification": "子项 5/5 工程师验收；/ui-spec 15/15、Chrome/Edge 双浏览器零报错；门禁新增散装 cubic-bezier 与容器 scale 防回退。"
+    },
+    {
+      "id": "goal-lobby-a10-v003",
+      "title": "主菜单 A-10 纯固定翼 V003 视频",
+      "category": "界面与交互",
+      "status": "waiting_accept",
+      "status_label": "20s 循环已替换 · 随主菜单验收",
+      "summary": "把大厅背景换成 20 秒纯 A-10C 实机无缝循环，重采机炮、火箭、小牛与双机地毯轰炸五段分镜。",
+      "highlights": [
+        "20s 540p 30fps 无缝循环",
+        "五段纯 A-10C 实机分镜",
+        "替换 8800 大厅视频并清理旧任务"
+      ],
+      "metrics": [
+        {
+          "label": "背景视频时长",
+          "before": "-",
+          "after": "20s"
+        },
+        {
+          "label": "分镜段数",
+          "before": "-",
+          "after": "5 段"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "6ae40641",
+          "start": "00:50",
+          "end": "01:47",
+          "label": "A-10 V003 采集"
+        }
+      ],
+      "files": [
+        "public/assets/lobby/scavenger-lobby-a10-540p.mp4",
+        "local-data/主菜单视频素材/V003-6ae40641/",
+        "docs/技术资料库/Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md"
+      ],
+      "verification": "20s 540p 视频已替换并加 +faststart；任务 01:47 关闭，随主菜单 V3.1 于 12-06 02:04 验收。"
+    },
+    {
+      "id": "goal-settings-preview",
+      "title": "系统设置四模块三栏重构预研（SCAV-87）",
+      "category": "界面与交互",
+      "status": "in_progress",
+      "status_label": "方案预览已交 · 实装跨天",
+      "summary": "把 /settings 拆成画面、HUD、音频、操控四模块三栏，右栏实时示意并联调手柄全链路验证脚本。",
+      "highlights": [
+        "四模块三栏 + 右栏实时示意",
+        "DualSense 五态诊断保留",
+        "新增手柄全链路验证脚本"
+      ],
+      "metrics": [
+        {
+          "label": "设置模块",
+          "before": "-",
+          "after": "4 个"
+        },
+        {
+          "label": "手柄验证脚本",
+          "before": "-",
+          "after": "1 套"
+        }
+      ],
+      "sessions": [
+        {
+          "tool": "Antigravity",
+          "id": "6896056c",
+          "start": "16:15",
+          "end": "16:49",
+          "label": "设置预览与手柄验证"
+        }
+      ],
+      "files": [
+        "docs/界面预览/系统设置重构/系统设置模块化重构预览-V001.html",
+        "docs/界面预览/系统设置重构/README.md",
+        "scripts/交互系统/验证手柄全链路.py"
+      ],
+      "verification": "预览四模块与手柄诊断脚本已交付；实装于 12-05 收口，12-06 02:23 验收。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav87-verify",
+      "type": "accept",
+      "title": "实机验收系统设置四模块三栏重构（SCAV-87）",
+      "detail": "在 /settings 按 1~4 切四模块，核对三档分段器零裁切、右栏实时示意、DualSense 五态与 R 恢复默认。",
+      "ref": "http://127.0.0.1:8800/settings"
+    },
+    {
+      "id": "act-commit-split-1204",
+      "type": "decision",
+      "title": "工作区 151 项未提交改动的提交拆分",
+      "detail": "12-04 仍无 Git 提交，V2.3 动效、大厅视频与设置页改动全部堆在工作区；建议按主题拆分提交并先确认归属。",
+      "ref": "http://127.0.0.1:8800/"
+    },
+    {
+      "id": "act-ps5-backlog",
+      "type": "accept",
+      "title": "PS5 手柄全链路 7 单仍待实机验收（SCAV-18~23 / 39）",
+      "detail": "插上 DualSense 后按 /ui-spec、/dev/dualsense-lab、/settings、/play 顺序走键标、焦点导航、扳机与陀螺仪。",
+      "ref": "http://127.0.0.1:8800/ui-spec"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 6,
+    "active_count": 2,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 151
+  }
+}

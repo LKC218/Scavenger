@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import {
   DEV_PANEL_CONTRACT_VERSION,
+  DEV_PANEL_ROUTES,
   validateDevTabDefinition,
   registerDevTab,
   unregisterDevTab,
@@ -77,4 +78,17 @@ test('三档响应式断点解析（wide / medium / compact）', () => {
   assert.equal(resolveDevPanelLayout(899, 720), 'compact');
   assert.equal(resolveDevPanelLayout(1280, 619), 'compact');
   assert.equal(resolveDevPanelLayout(820, 560), 'compact');
+});
+
+test('DEV_PANEL_ROUTES 包含 airdrop-lab 且按路由隔离筛选', () => {
+  assert.ok(DEV_PANEL_ROUTES.includes('airdrop-lab'));
+  registerDevTab({ id: 'play-only', title: 'Play', order: 10, routes: ['play'], render: () => {} });
+  registerDevTab({ id: 'lab-only', title: 'Lab', order: 20, routes: ['airdrop-lab'], render: () => {} });
+  try {
+    assert.deepEqual(listDevTabs('airdrop-lab').map(t => t.id), ['lab-only']);
+    assert.deepEqual(listDevTabs('play').map(t => t.id), ['play-only']);
+  } finally {
+    unregisterDevTab('play-only');
+    unregisterDevTab('lab-only');
+  }
 });

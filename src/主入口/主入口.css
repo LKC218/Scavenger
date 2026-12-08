@@ -25,14 +25,46 @@
   margin: 0 auto;
 }
 
-/* 武器库全景模式：全视口铺满，彻底消除黑边 */
+/* 主菜单沉浸全屏模式：铺满 100dvh，隐藏子页顶栏 */
+.app-shell.is-lobby {
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.app-shell.is-lobby .app-topbar {
+  display: none;
+}
+
+/* 武器库全景模式：全视口零黑边铺满，隐藏子页厚顶栏（改用顶部无框轻浮层导航） */
 .app-shell.is-armory {
   max-width: none;
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  padding: 10px 14px 12px;
-  gap: 10px;
+  padding: 0;
+  gap: 0;
+}
+
+.app-shell.is-armory .app-topbar {
+  display: none;
+}
+
+/* 系统设置模式：全视口零黑边铺满，隐藏子页厚顶栏（改用共享光学底幕 + 无框轻导航） */
+.app-shell.is-settings {
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0;
+  gap: 0;
+}
+
+.app-shell.is-settings .app-topbar {
+  display: none;
 }
 
 .app-shell.is-armory .armory-hide-dev {
@@ -96,185 +128,620 @@
 }
 
 .app-main {
+  position: relative;
+  z-index: 2;
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 
+/* ====== 共享电影光学底幕（/ 与 /settings 同源复用，/armory 隐藏零开销） ====== */
+.shell-optical-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--ui-bg-canvas);
+  background-image:
+    linear-gradient(90deg, rgba(7, 9, 14, 0.86) 0%, rgba(7, 9, 14, 0.44) 48%, rgba(7, 9, 14, 0.20) 100%),
+    url('/src/主入口/战区实景底图.jpg?v=cover-v2');
+  background-size: cover;
+  background-position: 56% 46%;
+}
+
+.shell-optical-backdrop[hidden] {
+  display: none !important;
+}
+
+.shell-optical-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(90deg, rgba(7, 9, 14, 0.90) 0%, rgba(7, 9, 14, 0.72) 56%, rgba(7, 9, 14, 0.48) 100%),
+    linear-gradient(180deg, rgba(7, 9, 14, 0.56) 0%, rgba(7, 9, 14, 0) 22%, rgba(7, 9, 14, 0.42) 100%);
+  transition: opacity var(--ui-dur-panel) ease;
+}
+
+.shell-optical-veil.is-settings-veil {
+  opacity: 1;
+}
+
 .app-main[hidden] {
   display: none !important;
 }
 
-/* ====== 4A 主菜单大厅 ====== */
-.lobby-grid {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
+@keyframes appViewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
-.lobby-menu-pod,
-.lobby-brief-pod {
-  padding: 18px 20px;
+@keyframes appViewLeave {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.app-main.is-view-entering {
+  animation: appViewEnter var(--ui-dur-standard) var(--ui-ease-enter) both;
+}
+
+.app-main.is-view-leaving {
+  pointer-events: none;
+  animation: appViewLeave 125ms var(--ui-ease-exit) both;
+}
+
+/* ====== 4A 主菜单大厅 · V3 极净无框电影方案 B（Dual-Kawase 光学乱码背景 + V2.3 M2 物理弹力流体） ====== */
+.lobby-s1-main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.lobby-s1-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  overflow: hidden;
+  background: transparent;
+}
+
+.lobby-optical-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 左侧无边界电影渐隐暗幕指挥刃 */
+.lobby-cmd-blade {
+  position: relative;
+  z-index: 4;
+  height: 100%;
+  padding: 46px 36px 28px 42px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: space-between;
+  background: linear-gradient(90deg, rgba(7, 9, 14, 0.88) 0%, rgba(7, 9, 14, 0.62) 64%, rgba(7, 9, 14, 0) 100%);
+  transition:
+    transform var(--ui-dur-panel) var(--ui-ease-mech),
+    opacity var(--ui-dur-standard) var(--ui-ease-exit);
 }
 
-.lobby-hero-title {
+.lobby-blade-top {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-bottom: 34px;
+  min-height: 0;
+}
+
+/* Hero 级品牌组合标 + 裁切入场 */
+.lobby-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.lobby-brand-badge {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--ui-r-control);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  background: rgba(240, 211, 114, 0.12);
+  border: 1px solid rgba(240, 211, 114, 0.52);
+  color: var(--ui-state-select);
+  box-shadow: 0 0 22px rgba(240, 211, 114, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  transform: translate3d(-10px, 0, 0) rotate(-14deg);
+  transition:
+    opacity var(--ui-dur-panel) var(--ui-ease-enter),
+    transform var(--ui-dur-cinematic) var(--ui-ease-enter);
+}
+
+.lobby-s1-stage.is-stage-ready .lobby-brand-badge {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+}
+
+.lobby-reveal-mask {
+  display: block;
+  overflow: hidden;
+}
+
+.lobby-brand-name {
   margin: 0;
-  font-size: var(--ui-fs-2xl);
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  line-height: 0.98;
+  color: var(--ui-text-primary);
+  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.72);
+  transform: translate3d(0, 115%, 0);
+  opacity: 0;
+  transition:
+    transform var(--ui-dur-cinematic) var(--ui-ease-enter) calc(70ms * var(--ui-motion-scale)),
+    opacity var(--ui-dur-panel) ease calc(70ms * var(--ui-motion-scale));
+}
+
+.lobby-s1-stage.is-stage-ready .lobby-brand-name {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.lobby-brand-sub {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  color: var(--ui-state-select);
+  opacity: 0.92;
+  min-height: 14px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+/* 中段垂直居中的指挥操作组 */
+.lobby-controls-group {
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-top: 18px;
+}
+
+/* 模式切换器（V2.3 共享 FLIP 弹力滑动底块） */
+.lobby-mode-strip {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 7px;
+  background: rgba(10, 12, 18, 0.44);
+  border: 1px solid var(--ui-line-subtle);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition:
+    opacity var(--ui-dur-panel) var(--ui-ease-enter) calc(120ms * var(--ui-motion-scale)),
+    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(120ms * var(--ui-motion-scale));
+}
+
+.lobby-s1-stage.is-stage-ready .lobby-mode-strip {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.lobby-mode-ink-pill {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: var(--ui-r-sm);
+  background: rgba(240, 211, 114, 0.16);
+  border: 1px solid rgba(240, 211, 114, 0.82);
+  box-shadow: 0 0 18px rgba(240, 211, 114, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+  transition:
+    transform var(--ui-dur-standard) var(--ui-ease-flip),
+    width var(--ui-dur-standard) var(--ui-ease-flip);
+}
+
+.lobby-mode-pill {
+  position: relative;
+  z-index: 1;
+  padding: 7px 6px;
+  border: none;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 12px;
+  font-weight: 800;
   letter-spacing: 0.04em;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 180ms ease;
+}
+
+.lobby-mode-pill:hover {
   color: var(--ui-text-primary);
 }
 
-.lobby-desc {
-  margin: 0;
-  font-size: var(--ui-fs-sm);
-  color: var(--ui-text-secondary);
+.lobby-mode-pill.is-active {
+  color: var(--ui-state-select);
+}
+
+/* 主导航栈 + 阶梯入场 + 双轨滚轮文字 */
+.lobby-nav-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.lobby-nav-enter {
+  opacity: 0;
+  transform: translate3d(-18px, 0, 0);
+  transition:
+    opacity var(--ui-dur-panel) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale)),
+    transform var(--ui-dur-cinematic) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale));
+}
+
+.lobby-s1-stage.is-stage-ready .lobby-nav-enter {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.lobby-slot-roll {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.25em;
+  line-height: 1.25em;
+}
+
+.lobby-slot-roll-track {
+  display: flex;
+  flex-direction: column;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+.lobby-cta:hover .lobby-slot-roll-track,
+.lobby-nav-row:hover .lobby-slot-roll-track {
+  transform: translate3d(0, -50%, 0);
+}
+
+.lobby-slot-roll-clone {
+  color: inherit;
+}
+
+.lobby-nav-row .lobby-slot-roll-clone {
+  color: var(--ui-state-select);
 }
 
 .lobby-cta {
+  position: relative;
+  overflow: hidden;
   width: 100%;
   justify-content: space-between;
-  font-size: var(--ui-fs-md);
+  padding: 13px 16px;
+  font-size: 15.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+  box-shadow: 0 8px 26px rgba(240, 211, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition:
+    box-shadow var(--ui-dur-standard) var(--ui-ease-enter),
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    filter var(--ui-dur-micro) ease;
 }
 
-.lobby-baseline-foot {
-  margin-top: auto;
+.lobby-cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.52) 48%, transparent 72%);
+  transform: translate3d(-135%, 0, 0);
+  transition: transform var(--ui-dur-cinematic) var(--ui-ease-mech);
+  pointer-events: none;
+}
+
+.lobby-cta:hover {
+  box-shadow: 0 10px 34px rgba(240, 211, 114, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transform: translate3d(4px, 0, 0);
+  text-decoration: none;
+}
+
+.lobby-cta:hover::before {
+  transform: translate3d(135%, 0, 0);
+}
+
+.lobby-cta-kbd {
+  background: rgba(13, 14, 19, 0.84);
+  border-color: rgba(13, 14, 19, 0.35);
+  color: var(--ui-state-select);
+  transition: transform var(--ui-dur-standard) var(--ui-ease-flip), background var(--ui-dur-micro) ease;
+}
+
+.lobby-cta:hover .lobby-cta-kbd {
+  transform: translate3d(2px, 0, 0);
+}
+
+/* 次级导航行 + 左侧准星竖条 + 鼠标跟随径向高光 */
+.lobby-nav-row {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 14px 13px 18px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, rgba(12, 15, 23, 0.46) 0%, rgba(12, 15, 23, 0.14) 100%);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  --mx: 50%;
+  --my: 50%;
+  transition:
+    border-color var(--ui-dur-micro) var(--ui-ease-enter),
+    background var(--ui-dur-micro) ease,
+    transform var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+.lobby-nav-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2.5px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--ui-state-select);
+  box-shadow: 0 0 10px var(--ui-state-select);
+  transform: translateY(-50%);
+  transition: height var(--ui-dur-standard) var(--ui-ease-flip);
+}
+
+.lobby-nav-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(160px circle at var(--mx) var(--my), rgba(240, 211, 114, 0.16), transparent 68%);
+  opacity: 0;
+  transition: opacity var(--ui-dur-micro) ease;
+  pointer-events: none;
+}
+
+.lobby-nav-row:hover {
+  background: linear-gradient(90deg, rgba(240, 211, 114, 0.14) 0%, rgba(12, 15, 23, 0.24) 100%);
+  border-color: rgba(240, 211, 114, 0.40);
+  transform: translate3d(var(--ui-motion-nav-shift, 6px), 0, 0);
+  color: var(--ui-text-primary);
+  text-decoration: none;
+}
+
+.lobby-nav-row:hover::before {
+  height: 56%;
+}
+
+.lobby-nav-row:hover::after {
+  opacity: 1;
+}
+
+.lobby-blade-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   padding-top: 12px;
-  border-top: 1px solid var(--ui-line-subtle);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+  transition:
+    opacity var(--ui-dur-panel) ease calc(360ms * var(--ui-motion-scale)),
+    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(360ms * var(--ui-motion-scale));
+}
+
+.lobby-s1-stage.is-stage-ready .lobby-blade-foot {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.lobby-dev-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--ui-dur-micro) var(--ui-ease-out), color var(--ui-dur-micro) var(--ui-ease-out), background var(--ui-dur-micro) var(--ui-ease-out);
+}
+
+.lobby-dev-trigger:hover {
+  border-color: rgba(240, 211, 114, 0.50);
+  color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.08);
+}
+
+.lobby-build-tag {
+  font-size: 11px;
+  color: var(--ui-text-muted);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 出击快门转场遮罩 */
+.lobby-s1-stage.is-deploying .lobby-cmd-blade {
+  transform: translate3d(-110%, 0, 0);
+  opacity: 0;
+}
+
+.lobby-shutter-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ui-z-system) + 10);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.lobby-shutter-leaf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: var(--ui-bg-canvas);
+  transition: transform var(--ui-dur-standard) var(--ui-ease-mech);
+}
+
+.lobby-shutter-leaf.top {
+  top: 0;
+  border-bottom: 1px solid rgba(240, 211, 114, 0.45);
+  transform: translate3d(0, -102%, 0);
+}
+
+.lobby-shutter-leaf.bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(240, 211, 114, 0.45);
+  transform: translate3d(0, 102%, 0);
+}
+
+.lobby-shutter-overlay.is-closed .lobby-shutter-leaf.top,
+.lobby-shutter-overlay.is-closed .lobby-shutter-leaf.bottom {
+  transform: translate3d(0, 0, 0);
+}
+
+.lobby-shutter-readout {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  transition: opacity var(--ui-dur-micro) ease 90ms, transform var(--ui-dur-standard) var(--ui-ease-enter) 90ms;
+}
+
+.lobby-shutter-overlay.is-closed .lobby-shutter-readout {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.lobby-shutter-readout strong {
+  display: block;
+  font-size: 30px;
+  letter-spacing: 0.22em;
+  color: var(--ui-state-select);
+}
+
+.lobby-shutter-readout span {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ui-text-secondary);
+}
+
+@media (max-width: 1280px) {
+  .lobby-s1-stage {
+    grid-template-columns: 356px minmax(0, 1fr);
+  }
+  .lobby-cmd-blade {
+    padding: 36px 26px 24px 30px;
+  }
+  .lobby-brand-name {
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-live-dot {
+    animation: none;
+  }
+}
+
+/* 研发工具箱弹窗内部排版 */
+.lobby-dev-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lobby-dev-modal-title {
+  margin: 4px 0 0;
+  font-size: 19px;
+  color: var(--ui-text-primary);
+}
+
+.lobby-dev-meta-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-muted);
-}
-
-.lobby-baseline-foot strong {
-  color: var(--ui-text-secondary);
-  font-weight: 700;
-}
-
-.brief-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.brief-kpi {
-  padding: 10px 14px;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: var(--ui-r-control);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--ui-line-subtle);
-  border-radius: var(--ui-r-control);
-  background: var(--ui-bg-slot);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.brief-kpi strong {
-  font-size: var(--ui-fs-xl);
-  color: var(--ui-state-select);
-}
-
-.brief-kpi small {
-  font-size: var(--ui-fs-2xs);
-  color: var(--ui-text-muted);
-}
-
-.brief-roster-box {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.brief-roster-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.lobby-roster-item {
-  position: relative;
-  display: flex;
-  min-width: 0;
-}
-
-.lobby-roster-item .ui-unit-card {
-  width: 100%;
-  min-width: 0;
-}
-
-.lobby-roster-item.has-airlab .ui-unit-card {
-  padding-right: 60px;
-}
-
-.lobby-airlab-chip {
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  transform: translateY(-50%);
-  padding: 3px 7px;
-  border-radius: var(--ui-r-sm);
-  border: 1px solid rgba(177, 151, 252, 0.45);
-  background: var(--ui-ch-plane-fill);
-  color: var(--ui-ch-plane-inner);
-  font-size: var(--ui-fs-2xs);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-  z-index: 2;
-  transition: background var(--ui-dur-micro) var(--ui-ease-out), border-color var(--ui-dur-micro) var(--ui-ease-out);
-}
-
-.lobby-airlab-chip:hover {
-  border-color: var(--ui-ch-plane);
-  background: rgba(177, 151, 252, 0.28);
-  color: #ffffff;
-  text-decoration: none;
-}
-
-.lobby-roster-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 54px;
-  padding: 8px 10px;
-  border-radius: var(--ui-r-control);
-  border: 1px dashed var(--ui-line-base);
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--ui-text-muted);
   font-size: var(--ui-fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color var(--ui-dur-micro) var(--ui-ease-out), color var(--ui-dur-micro) var(--ui-ease-out);
+  color: var(--ui-text-secondary);
 }
 
-.lobby-roster-empty:hover {
-  border-color: var(--ui-state-select);
+.lobby-dev-kpi strong {
   color: var(--ui-state-select);
-}
-
-.brief-dev-box {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--ui-line-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-left: 4px;
 }
 
 .dev-card-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.dev-card-grid[hidden] {
-  display: none !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .dev-card {
@@ -285,11 +752,15 @@
   padding: 10px 12px 10px 14px;
   border-radius: var(--ui-r-control);
   border: 1px solid var(--ui-line-subtle);
-  background: var(--ui-bg-slot);
+  background: rgba(255, 255, 255, 0.035);
   color: var(--ui-text-primary);
   text-decoration: none;
   min-width: 0;
-  transition: border-color var(--ui-dur-micro) var(--ui-ease-out), background var(--ui-dur-micro) var(--ui-ease-out);
+  transition:
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    border-color var(--ui-dur-micro) var(--ui-ease-enter),
+    background var(--ui-dur-micro) var(--ui-ease-enter),
+    box-shadow var(--ui-dur-standard) var(--ui-ease-enter);
 }
 
 .dev-card::before {
@@ -307,6 +778,10 @@
   background: var(--ui-ch-plane);
 }
 
+.dev-card[data-tone="warn"]::before {
+  background: var(--ui-state-warn);
+}
+
 .dev-card[data-tone="ground"]::before {
   background: var(--ui-ch-ground);
 }
@@ -318,6 +793,8 @@
 .dev-card:hover {
   border-color: var(--ui-state-select);
   background: rgba(240, 211, 114, 0.08);
+  transform: translate3d(0, var(--ui-motion-hover-lift, -4px), 0);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
   text-decoration: none;
 }
 
@@ -340,13 +817,9 @@
 
 .dev-card-head .ui-mono {
   font-size: var(--ui-fs-2xs);
-  color: var(--ui-text-muted);
+  color: var(--ui-state-select);
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-.dev-card:hover .dev-card-head .ui-mono {
-  color: var(--ui-state-select);
 }
 
 .dev-card small {
@@ -370,14 +843,48 @@
   color: #ffffff;
 }
 
-@media (max-width: 1180px) {
-  .brief-roster-grid,
-  .dev-card-grid {
+@media (prefers-reduced-transparency: reduce) {
+  .lobby-squad-dock {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(14, 17, 26, 0.96);
+  }
+}
+
+@media (max-width: 1120px) {
+  .lobby-s1-stage {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+  .lobby-cmd-blade {
+    width: 320px;
+    padding: 26px 20px 18px;
+  }
+  .lobby-hero-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-/* ====== 4B 129 车武器库全景沉浸式 680p 沙盘整备台 ====== */
+@media (max-height: 740px) {
+  .lobby-cmd-blade {
+    padding: 24px 22px 16px;
+  }
+  .lobby-mode-strip {
+    margin-top: 14px;
+  }
+  .lobby-nav-stack {
+    margin-top: 14px;
+    gap: 6px;
+  }
+  .lobby-hero-card,
+  .lobby-roster-empty {
+    min-height: 118px;
+  }
+  .lobby-hero-foot {
+    padding-top: 30px;
+  }
+}
+
+/* ====== 4B 129 车武器库 · 方案 A 电影指挥刃（无框沉浸机库 + 6 槽立绘出击坞） ====== */
 .armory-main {
   flex: 1;
   min-height: 0;
@@ -389,11 +896,10 @@
   width: 100%;
   height: 100%;
   min-height: 520px;
-  border-radius: var(--ui-r-surface);
-  border: 1px solid var(--ui-line-base);
-  background: #c7dbe6;
+  border-radius: 0;
+  border: 0;
+  background: var(--ui-bg-canvas);
   overflow: hidden;
-  box-shadow: var(--ui-shadow-pod);
 }
 
 #armory-3d-canvas {
@@ -407,51 +913,699 @@
   cursor: grabbing;
 }
 
+/* 多向电影渐隐暗幕，令左/右指挥刃与底坞自然融进 3D 展台 */
 .armory-vignette {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 48%, transparent 56%, rgba(10, 14, 16, 0.24) 100%);
   z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(7, 9, 14, 0.56) 0%, rgba(7, 9, 14, 0) 14%, rgba(7, 9, 14, 0) 76%, rgba(7, 9, 14, 0.72) 100%),
+    radial-gradient(circle at 50% 44%, transparent 50%, rgba(7, 9, 14, 0.34) 100%);
+  transition: background var(--ui-dur-panel) ease;
 }
 
-/* 顶部居中战术铭牌 */
-.armory-hero-row {
+.armory-canvas-wrap[data-lighting="sandbox"] .armory-vignette {
+  background:
+    linear-gradient(180deg, rgba(7, 9, 14, 0.48) 0%, rgba(7, 9, 14, 0) 16%, rgba(7, 9, 14, 0) 74%, rgba(7, 9, 14, 0.68) 100%),
+    radial-gradient(circle at 50% 45%, transparent 48%, rgba(7, 9, 14, 0.42) 100%);
+}
+
+/* 顶部无框轻浮层导航 */
+.armory-topbar-float {
   position: absolute;
-  top: 14px;
-  left: 326px;
-  right: 334px;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  height: 54px;
+  padding: 12px 22px 0;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   pointer-events: none;
-  z-index: 11;
-  transition: left 200ms var(--ui-ease-out);
 }
 
-.armory-canvas-wrap.is-catalog-collapsed .armory-hero-row {
-  left: 160px;
-}
-
-.armory-hero-badge {
+.armory-float-left,
+.armory-float-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   pointer-events: auto;
+}
+
+.armory-float-nav {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  padding: 8px 16px;
-  border-radius: var(--ui-r-surface);
-  background: rgba(16, 18, 25, 0.80);
-  backdrop-filter: blur(12px) saturate(1.15);
-  border: 1px solid var(--ui-line-base);
-  box-shadow: var(--ui-rim-top), 0 8px 24px rgba(0, 0, 0, 0.34);
-  max-width: 100%;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.armory-float-tab {
+  position: relative;
+  padding: 5px 2px 7px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  transition: color var(--ui-dur-micro) ease;
+}
+
+.armory-float-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-state-select);
+  box-shadow: 0 0 10px rgba(240, 211, 114, 0.55);
+  opacity: 0;
+  transform: translate3d(0, 3px, 0);
+  transition: opacity var(--ui-dur-micro) ease, transform var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+.armory-float-tab:hover {
+  color: var(--ui-text-primary);
+}
+
+.armory-float-tab.is-active {
+  color: var(--ui-state-select);
+  cursor: default;
+}
+
+.armory-float-tab.is-active::after {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.armory-lighting-btn {
+  background: rgba(11, 13, 20, 0.68);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.armory-lighting-btn.is-sandbox {
+  border-color: rgba(240, 211, 114, 0.45);
+  color: var(--ui-state-select);
+}
+
+/* 展开目录悬浮钮（位于轻顶栏下方） */
+@keyframes armoryCatalogOpenIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes armoryCatalogOpenOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+}
+
+.armory-catalog-open {
+  position: absolute;
+  top: 62px;
+  left: 20px;
+  z-index: 14;
+  background: rgba(11, 13, 20, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: armoryCatalogOpenIn var(--ui-dur-standard) var(--ui-ease-enter) both;
+}
+
+.armory-catalog-open.is-leaving {
+  pointer-events: none;
+  animation: armoryCatalogOpenOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+/* 左右贴边渐隐电影指挥刃（无硬圆角盒） */
+.armory-blade {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transition:
+    transform var(--ui-dur-panel) var(--ui-ease-mech),
+    opacity var(--ui-dur-standard) ease;
+}
+
+.armory-drawer--left {
+  left: 0;
+  width: 348px;
+  padding: 58px 18px 16px 18px;
+  background: linear-gradient(90deg, rgba(7, 9, 14, 0.94) 0%, rgba(7, 9, 14, 0.80) 78%, rgba(7, 9, 14, 0) 100%);
+  transform: translate3d(-14px, 0, 0);
+  opacity: 0;
+}
+
+.armory-canvas-wrap.is-armory-ready .armory-drawer--left {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.armory-drawer--left.is-collapsed,
+.armory-canvas-wrap.is-armory-ready .armory-drawer--left.is-collapsed {
+  transform: translate3d(calc(-100% - 24px), 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform var(--ui-dur-exit) var(--ui-ease-exit),
+    opacity var(--ui-dur-exit) var(--ui-ease-exit);
+}
+
+.armory-drawer--right {
+  right: 0;
+  width: 372px;
+  padding: 58px 20px 18px 22px;
+  background: linear-gradient(270deg, rgba(7, 9, 14, 0.94) 0%, rgba(7, 9, 14, 0.80) 78%, rgba(7, 9, 14, 0) 100%);
+  transform: translate3d(14px, 0, 0);
+  opacity: 0;
+}
+
+.armory-canvas-wrap.is-armory-ready .armory-drawer--right {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.armory-blade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  flex: 0 0 auto;
+}
+
+.armory-blade-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.armory-blade-title-row strong {
+  font-size: var(--ui-fs-md);
+  letter-spacing: 0.04em;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+}
+
+.armory-collapse-btn {
+  padding-right: 4px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 左侧分类 FLIP 分段器与二级兵种快筛 */
+.armory-cat-seg {
+  background: rgba(10, 12, 18, 0.56);
+  border-color: rgba(255, 255, 255, 0.10);
+  flex: 0 0 auto;
+}
+
+.armory-subkind-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.armory-subkind-bar[hidden] {
+  display: none !important;
+}
+
+.armory-subkind-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(13, 16, 24, 0.72);
+  color: var(--ui-text-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--ui-dur-micro) ease, color var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease;
+}
+
+.armory-subkind-pill span {
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  color: var(--ui-text-muted);
+}
+
+.armory-subkind-pill:hover {
+  border-color: rgba(240, 211, 114, 0.42);
+  color: var(--ui-text-primary);
+}
+
+.armory-subkind-pill.is-active {
+  border-color: rgba(240, 211, 114, 0.74);
+  background: var(--ui-state-select-fill);
+  color: var(--ui-state-select);
+}
+
+.armory-subkind-pill.is-active span {
+  color: var(--ui-state-select);
+  opacity: 0.86;
+}
+
+.armory-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.armory-filter-bar .ui-input {
+  background: rgba(11, 13, 20, 0.76);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.armory-toolbar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.armory-filter-bar .ui-select-trigger {
+  background: rgba(11, 13, 20, 0.76);
+}
+
+.armory-roster-filter-btn {
+  height: 30px;
+  padding: 0 9px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(11, 13, 20, 0.76);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--ui-text-secondary);
+}
+
+.armory-roster-filter-btn:hover {
+  border-color: rgba(240, 211, 114, 0.48);
+  color: var(--ui-text-primary);
+}
+
+.armory-roster-filter-btn.is-active {
+  border-color: rgba(240, 211, 114, 0.80);
+  background: var(--ui-state-select-fill);
+  color: var(--ui-state-select);
+}
+
+.armory-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 7px;
+  padding: 2px 6px 10px 2px;
+}
+
+/* 左刃方案 B：三列 2:3 兵牌海报墙（兼顾 4:3 银白白模，零嵌套 button 与零 scale()） */
+#armory-list .armory-grid-card {
+  --hc-col: var(--ui-ch-ground);
+  --hc-glow: var(--ui-ch-ground-fill);
+  position: relative;
+  overflow: hidden;
+  height: 142px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-left: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 7px;
+  background:
+    radial-gradient(120% 80% at 62% 24%, var(--hc-glow) 0%, rgba(16, 20, 30, 0) 68%),
+    linear-gradient(175deg, rgba(26, 31, 45, 0.78) 0%, rgba(15, 18, 28, 0.68) 58%, rgba(9, 11, 17, 0.90) 100%);
+  text-align: left;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: 95px 142px;
+  transition:
+    border-color var(--ui-dur-micro) var(--ui-ease-enter),
+    box-shadow var(--ui-dur-micro) ease,
+    transform var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+#armory-list .armory-grid-card[data-channel="ground"] {
+  --hc-col: var(--ui-ch-ground);
+  --hc-glow: var(--ui-ch-ground-fill);
+  border-left-color: rgba(255, 255, 255, 0.11);
+}
+
+#armory-list .armory-grid-card[data-channel="heli"] {
+  --hc-col: var(--ui-ch-heli);
+  --hc-glow: var(--ui-ch-heli-fill);
+  border-left-color: rgba(255, 255, 255, 0.11);
+}
+
+#armory-list .armory-grid-card[data-channel="plane"] {
+  --hc-col: var(--ui-ch-plane);
+  --hc-glow: var(--ui-ch-plane-fill);
+  border-left-color: rgba(255, 255, 255, 0.11);
+}
+
+#armory-list .armory-grid-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--hc-col) 0%, rgba(255, 255, 255, 0.56) 50%, var(--hc-col) 100%);
+  opacity: 0.90;
+  z-index: 4;
+  pointer-events: none;
+  transition: height var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease;
+}
+
+#armory-list .armory-grid-card:hover {
+  border-color: rgba(240, 211, 114, 0.62);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52), inset 0 0 18px rgba(240, 211, 114, 0.08);
+  transform: translate3d(0, -2px, 0);
+}
+
+#armory-list .armory-grid-card.active {
+  border-color: var(--ui-state-select);
+  border-left-color: var(--ui-state-select);
+  box-shadow: 0 0 0 1px var(--ui-state-select), 0 8px 24px rgba(240, 211, 114, 0.22);
+}
+
+#armory-list .armory-grid-card.active::before {
+  height: 3px;
+  background: var(--ui-state-select);
+  opacity: 1;
+}
+
+#armory-list .armory-grid-card > .ui-reticle-brackets {
+  z-index: 5;
+}
+
+#armory-list .armory-grid-card > .ui-reticle-brackets i {
+  width: 7px;
+  height: 7px;
+}
+
+#armory-list .armory-grid-card > .ui-reticle-brackets i:nth-child(1) { top: 2px; left: 2px; }
+#armory-list .armory-grid-card > .ui-reticle-brackets i:nth-child(2) { top: 2px; right: 2px; }
+#armory-list .armory-grid-card > .ui-reticle-brackets i:nth-child(3) { bottom: 2px; left: 2px; }
+#armory-list .armory-grid-card > .ui-reticle-brackets i:nth-child(4) { bottom: 2px; right: 2px; }
+
+#armory-list .armory-grid-card.active > .ui-reticle-brackets i {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.armory-grid-thumb {
+  position: absolute;
+  inset: 4px 4px 24px 4px;
+  width: auto;
+  height: auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.armory-grid-thumb::before {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 10%;
+  height: 32%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0) 74%);
+  pointer-events: none;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) {
+  height: 142px;
+  background: var(--ui-bg-inset, #090b11);
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) .armory-grid-top {
+  padding: 3px 4px 0;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) .armory-grid-cost {
+  padding: 1px 4px;
+  font-size: 8.5px;
+  background: rgba(8, 10, 16, 0.70);
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) .armory-grid-roster-btn {
+  width: 17px;
+  height: 17px;
+  font-size: 11px;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) .armory-grid-thumb {
+  inset: 0;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster) .armory-grid-thumb::before {
+  display: none;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(6, 8, 13, 0.54) 0%, rgba(6, 8, 13, 0) 26%),
+    linear-gradient(180deg, rgba(6, 8, 13, 0) 56%, rgba(6, 8, 13, 0.88) 84%, rgba(5, 7, 11, 0.96) 100%);
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster):hover {
+  transform: none;
+}
+
+#armory-list .armory-grid-card:has(.ui-veh-sprite-stage.is-poster):hover .ui-veh-sprite.is-poster {
+  filter: brightness(1.08) contrast(1.03);
+}
+
+#armory-list .armory-grid-thumb .ui-veh-sprite-fallback,
+#armory-list .armory-grid-thumb .ui-unit-icon {
+  grid-row: auto;
+  width: 24px;
+  height: 24px;
+  opacity: 0.68;
+  transition: opacity var(--ui-dur-micro) ease;
+}
+
+.armory-grid-img {
+  transition: opacity var(--ui-dur-micro) ease, transform var(--ui-dur-standard) var(--ui-ease-enter);
+  pointer-events: none;
+}
+
+#armory-list .armory-grid-card:hover .armory-grid-img {
+  transform: translate3d(2px, -2px, 0);
+  opacity: 1;
+}
+
+#armory-list .armory-grid-card.active .armory-grid-img {
+  opacity: 1;
+}
+
+.armory-grid-top {
+  position: relative;
+  z-index: 4;
+  padding: 5px 5px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.armory-grid-cost {
+  padding: 1.5px 5px;
+  border-radius: 3px;
+  background: rgba(8, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ui-state-select);
+}
+
+.armory-grid-roster-btn {
+  pointer-events: auto;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(10, 12, 18, 0.80);
+  color: var(--ui-text-secondary);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.70;
+  transition:
+    opacity var(--ui-dur-micro) ease,
+    border-color var(--ui-dur-micro) ease,
+    background var(--ui-dur-micro) ease,
+    color var(--ui-dur-micro) ease;
+}
+
+#armory-list .armory-grid-card:hover .armory-grid-roster-btn,
+#armory-list .armory-grid-card:focus-within .armory-grid-roster-btn {
+  opacity: 1;
+  border-color: rgba(240, 211, 114, 0.56);
+  color: var(--ui-text-primary);
+}
+
+.armory-grid-roster-btn:hover {
+  border-color: var(--ui-state-select);
+  background: var(--ui-state-select-fill);
+  color: var(--ui-state-select);
+}
+
+.armory-grid-roster-btn.is-in-roster {
+  opacity: 1;
+  border-color: rgba(240, 211, 114, 0.68);
+  background: var(--ui-state-select-fill);
+  color: var(--ui-state-select);
+}
+
+.armory-grid-roster-btn .roster-glyph-hover {
+  display: none;
+}
+
+.armory-grid-roster-btn.is-in-roster:hover {
+  border-color: rgba(255, 82, 102, 0.78);
+  background: var(--ui-state-danger-fill);
+  color: #ffffff;
+}
+
+.armory-grid-roster-btn.is-in-roster:hover .roster-glyph-idle {
+  display: none;
+}
+
+.armory-grid-roster-btn.is-in-roster:hover .roster-glyph-hover {
+  display: inline;
+}
+
+.armory-grid-foot {
+  position: relative;
+  z-index: 3;
+  padding: 12px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+  background: linear-gradient(180deg, rgba(9, 11, 17, 0) 0%, rgba(9, 11, 17, 0.86) 44%, rgba(8, 10, 15, 0.96) 100%);
+  pointer-events: none;
+}
+
+#armory-list .armory-grid-foot strong {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ui-text-primary);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#armory-list .armory-grid-foot small {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 右侧极净纯战术档案 Hero 头（对齐主界面右上无框发光竖线基因） */
+.armory-dossier-hero {
+  position: relative;
+  padding: 2px 0 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  flex: 0 0 auto;
+}
+
+.armory-dossier-accent {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ui-state-select);
+  box-shadow: 0 0 12px rgba(240, 211, 114, 0.52);
+  transition: background var(--ui-dur-micro) ease, box-shadow var(--ui-dur-micro) ease;
+}
+
+.armory-dossier-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .armory-hero-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--ui-r-sm);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--ui-line-subtle);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ui-r-control);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -459,178 +1613,528 @@
 
 .armory-hero-meta {
   min-width: 0;
+  flex: 1;
 }
 
 .armory-stage-title {
   margin: 0;
-  font-size: var(--ui-fs-lg);
-  line-height: 1.18;
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
   color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.armory-stage-sub {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.armory-stage-sub {
-  display: block;
-  margin-top: 1px;
-  font-family: var(--ui-font-mono);
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
-}
-
-/* 展开目录悬浮钮 */
-.armory-catalog-open {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  z-index: 14;
-  background: rgba(16, 18, 25, 0.84);
-  backdrop-filter: blur(12px);
-}
-
-/* 左右毛玻璃悬浮抽屉 */
-.armory-drawer {
-  position: absolute;
-  top: 14px;
-  bottom: 14px;
-  z-index: 12;
-  padding: 12px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background: rgba(16, 18, 25, 0.82);
-  backdrop-filter: blur(14px) saturate(1.15);
-  border: 1px solid var(--ui-line-base);
-  box-shadow: var(--ui-rim-top), 0 12px 32px rgba(0, 0, 0, 0.38);
-  transition: transform 220ms var(--ui-ease-out), opacity 180ms var(--ui-ease-out);
-}
-
-.armory-drawer--left {
-  left: 14px;
-  width: 298px;
-}
-
-.armory-drawer--left.is-collapsed {
-  transform: translateX(calc(-100% - 24px));
-  opacity: 0;
-  pointer-events: none;
-}
-
-.armory-drawer--right {
-  right: 14px;
-  width: 326px;
-}
-
-.armory-drawer-head {
-  margin-bottom: 0;
-  padding-bottom: 8px;
-}
-
-.armory-filter-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.armory-list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 4px;
-}
-
-#armory-list .ui-unit-card strong,
-#armory-list .ui-unit-card small {
-  grid-column: 2;
-}
-
-#armory-list .ui-unit-card:has(.armory-roster-flag) {
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-}
-
-.armory-roster-flag {
-  grid-column: 3;
-  grid-row: 1 / 3;
-  align-self: center;
-  white-space: nowrap;
-  padding: 2px 6px;
-  border-radius: var(--ui-r-sm);
-  border: 1px solid var(--ui-line-accent);
-  background: var(--ui-state-select-fill);
-  font-family: var(--ui-font-mono);
-  font-size: var(--ui-fs-2xs);
-  font-weight: 700;
-  line-height: 1.2;
+.armory-hero-cost {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: var(--ui-r-control);
+  background: rgba(240, 211, 114, 0.10);
+  border: 1px solid rgba(240, 211, 114, 0.34);
   color: var(--ui-state-select);
+  line-height: 1;
+}
+
+.armory-hero-cost strong {
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.armory-hero-cost span {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.armory-roster-action {
+  width: 100%;
+  justify-content: center;
+}
+
+.armory-roster-action.is-add-ready {
+  border-color: rgba(240, 211, 114, 0.72);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+  font-weight: 800;
+}
+
+.armory-roster-action.is-add-ready:hover {
+  border-color: var(--ui-state-select);
+  background: rgba(240, 211, 114, 0.24);
+  color: var(--ui-text-primary);
+}
+
+.armory-roster-action.is-in-roster {
+  border-color: rgba(60, 214, 159, 0.42);
+  background: rgba(60, 214, 159, 0.10);
+  color: var(--ui-state-safe);
+  font-weight: 700;
+}
+
+.armory-roster-action .roster-label-hover {
+  display: none;
+}
+
+.armory-roster-action.is-in-roster:hover,
+.armory-roster-action.is-in-roster:focus-visible {
+  border-color: rgba(255, 82, 102, 0.68);
+  background: var(--ui-state-danger-fill);
+  color: #ff98a4;
+}
+
+.armory-roster-action.is-in-roster:hover .roster-label-idle,
+.armory-roster-action.is-in-roster:focus-visible .roster-label-idle {
+  display: none;
+}
+
+.armory-roster-action.is-in-roster:hover .roster-label-hover,
+.armory-roster-action.is-in-roster:focus-visible .roster-label-hover {
+  display: inline;
 }
 
 .armory-dossier {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 0;
+  padding: 2px 4px 10px 0;
   border: 0;
   background: transparent;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 0;
-  max-height: 62%;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
 .armory-dossier > .ui-vd-card {
-  box-shadow: var(--ui-rim-top);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 
-.dossier-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--ui-fs-xs);
+.armory-dossier > .ui-vd-card::before {
+  display: none;
 }
 
-.armory-roster-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
+/* 频道与造价已提级至 Hero 头，彻底消除内部重复行 */
+.armory-dossier .ui-vd-head {
+  display: none;
 }
 
-.armory-roster-slots {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  overflow-y: auto;
-  padding-right: 2px;
+/* 4B 武器库切车干脆型（~220ms）火力格 16ms 微错峰点亮与 6 槽编队入退槽动效 */
+@keyframes armoryPipLightIn {
+  from {
+    opacity: 0.22;
+    transform: translate3d(0, 2px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
-.armory-deploy-btn {
-  width: 100%;
-  justify-content: space-between;
-  flex: 0 0 auto;
+.armory-dossier .ui-vd-pips.is-pip-stagger > .is-on,
+.armory-dossier .ui-rating-pips.is-pip-stagger > .ui-rating-pip.is-on {
+  animation: armoryPipLightIn 180ms var(--ui-ease-enter) calc(var(--pip-idx, 0) * 16ms) both;
 }
 
-/* 底部悬浮操控胶囊 */
-.armory-dock-row {
+@keyframes armorySlotEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.armory-squad-slot.is-slot-enter {
+  animation: armorySlotEnter var(--ui-dur-standard) var(--ui-ease-enter) both;
+}
+
+/* 底部中央：极细微控条 + 横向 6 槽立绘兵牌出击坞 */
+.armory-bottom-dock {
   position: absolute;
-  left: 326px;
-  right: 334px;
+  left: 356px;
+  right: 380px;
   bottom: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   pointer-events: none;
-  z-index: 12;
-  transition: left 200ms var(--ui-ease-out);
+  z-index: 13;
+  transform: translate3d(0, 14px, 0);
+  opacity: 0;
+  transition:
+    left var(--ui-dur-standard) var(--ui-ease-mech),
+    transform var(--ui-dur-panel) var(--ui-ease-enter),
+    opacity var(--ui-dur-panel) ease;
+}
+
+.armory-canvas-wrap.is-armory-ready .armory-bottom-dock {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+.armory-canvas-wrap.is-catalog-collapsed .armory-bottom-dock {
+  left: 20px;
+}
+
+.armory-gp-hud-hint {
+  display: none;
+  pointer-events: none;
+  padding: 3px 10px;
+  border-radius: var(--ui-r-pill);
+  background: rgba(11, 13, 20, 0.86);
+  border: 1px solid var(--ui-line-accent);
+  color: var(--ui-state-select);
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+body[data-input-mode="gamepad"] .armory-gp-hud-hint {
+  display: inline-flex;
+}
+
+.armory-dock {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: var(--ui-r-control);
+  background: rgba(11, 13, 20, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.armory-cam-seg {
+  padding: 2px;
+  gap: 2px;
+  background: rgba(8, 10, 15, 0.72);
+}
+
+.armory-cam-seg > button {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--ui-fs-2xs);
+}
+
+.armory-dock-btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--ui-fs-2xs);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.armory-dock-btn.is-active {
+  border-color: rgba(240, 211, 114, 0.65);
+  background: rgba(240, 211, 114, 0.16);
+  color: var(--ui-state-select);
+  box-shadow: none;
+}
+
+/* 横向 6 槽出击坞 */
+.armory-squad-dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--ui-r-surface);
+  background: linear-gradient(180deg, rgba(14, 17, 25, 0.88) 0%, rgba(10, 12, 18, 0.94) 100%);
+  backdrop-filter: blur(12px) saturate(1.12);
+  -webkit-backdrop-filter: blur(12px) saturate(1.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--ui-rim-top), 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.armory-squad-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 64px;
+}
+
+.armory-squad-eyebrow {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.armory-squad-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.armory-squad-count {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ui-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.armory-squad-count b {
+  color: var(--ui-state-select);
+}
+
+.armory-squad-reset {
+  padding: 1px 6px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-muted);
+  font-family: var(--ui-font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--ui-dur-micro) ease, color var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease;
+}
+
+.armory-squad-reset:hover {
+  border-color: rgba(255, 82, 102, 0.55);
+  color: var(--ui-state-danger);
+  background: rgba(255, 82, 102, 0.10);
+}
+
+.armory-roster-slots {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+
+.armory-squad-slot {
+  position: relative;
+  width: 58px;
+  height: 87px;
+  border-radius: var(--ui-r-control);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(25, 29, 41, 0.90) 0%, rgba(12, 14, 21, 0.96) 100%);
+  color: var(--ui-text-primary);
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  text-align: left;
+  flex: 0 0 auto;
+  transition:
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    border-color var(--ui-dur-micro) ease,
+    box-shadow var(--ui-dur-micro) ease,
+    background var(--ui-dur-micro) ease;
+}
+
+.armory-squad-slot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--slot-ch, var(--ui-ch-ground));
+  z-index: 3;
+}
+
+.armory-squad-slot[data-channel="ground"] { --slot-ch: var(--ui-ch-ground); }
+.armory-squad-slot[data-channel="heli"]   { --slot-ch: var(--ui-ch-heli); }
+.armory-squad-slot[data-channel="plane"]  { --slot-ch: var(--ui-ch-plane); }
+
+.armory-squad-slot:hover {
+  transform: translate3d(0, var(--ui-motion-hover-lift, -4px), 0);
+  border-color: rgba(240, 211, 114, 0.56);
+}
+
+.armory-squad-slot.is-active {
+  border-color: var(--ui-state-select);
+  box-shadow: 0 0 0 1px var(--ui-state-select), 0 6px 18px rgba(240, 211, 114, 0.24);
+}
+
+.armory-squad-thumb {
+  position: absolute;
+  inset: 2px 4px 16px 4px;
+  width: auto;
+  height: auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.06), transparent 72%);
+}
+
+.armory-squad-slot:has(.ui-veh-sprite-stage.is-poster) .armory-squad-thumb {
+  inset: 0;
+  background: none;
+}
+
+.armory-squad-img {
+  transition: opacity var(--ui-dur-micro) ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.armory-squad-slot:hover .armory-squad-img,
+.armory-squad-slot.is-active .armory-squad-img {
+  opacity: 1;
+}
+
+.armory-squad-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--slot-ch, var(--ui-text-secondary));
+  transition: opacity var(--ui-dur-micro) ease;
+  z-index: 1;
+}
+
+.armory-squad-name {
+  position: relative;
+  z-index: 2;
+  padding: 2px 5px 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, rgba(10, 12, 18, 0) 0%, rgba(10, 12, 18, 0.92) 44%);
+}
+
+.armory-squad-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 4;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 82, 102, 0.65);
+  background: rgba(14, 16, 22, 0.90);
+  color: var(--ui-state-danger);
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease, color var(--ui-dur-micro) ease;
+}
+
+.armory-squad-slot:hover .armory-squad-remove,
+.armory-squad-slot:focus-within .armory-squad-remove {
+  opacity: 1;
+}
+
+.armory-squad-remove:hover {
+  background: var(--ui-state-danger);
+  color: #ffffff;
+}
+
+.armory-squad-slot.is-empty {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--ui-text-muted);
+}
+
+.armory-squad-slot.is-empty::before {
+  display: none;
+}
+
+.armory-squad-slot.is-empty:hover {
+  border-color: rgba(240, 211, 114, 0.56);
+  background: rgba(240, 211, 114, 0.08);
+  color: var(--ui-state-select);
+}
+
+.armory-squad-plus {
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.armory-squad-empty-lbl {
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+/* 全屏唯一 L3 主 CTA：继承主界面扫光与双轨滚轮文字 */
+.armory-deploy-btn {
+  position: relative;
+  overflow: hidden;
+  height: 46px;
+  padding: 0 14px;
+  gap: 10px;
+  flex: 0 0 auto;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(240, 211, 114, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition:
+    box-shadow var(--ui-dur-standard) var(--ui-ease-enter),
+    transform var(--ui-dur-standard) var(--ui-ease-enter);
+}
+
+.armory-deploy-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.52) 48%, transparent 72%);
+  transform: translate3d(-135%, 0, 0);
+  transition: transform var(--ui-dur-cinematic) var(--ui-ease-mech);
+  pointer-events: none;
+}
+
+.armory-deploy-btn:hover {
+  box-shadow: 0 10px 32px rgba(240, 211, 114, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transform: translate3d(0, -2px, 0);
+  text-decoration: none;
+}
+
+.armory-deploy-btn:hover::before {
+  transform: translate3d(135%, 0, 0);
+}
+
+.armory-deploy-btn:hover .lobby-slot-roll-track {
+  transform: translate3d(0, -50%, 0);
+}
+
+.armory-deploy-btn:hover .lobby-cta-kbd {
+  transform: translate3d(2px, 0, 0);
 }
 
 .app-nav-gp-hint {
@@ -652,47 +2156,10 @@ body[data-input-mode="gamepad"] .app-nav-gp-hint {
   display: inline-flex;
 }
 
-.armory-gp-hud-hint {
-  display: none;
-  pointer-events: none;
-  padding: 3px 10px;
-  border-radius: var(--ui-r-pill);
-  background: rgba(12, 14, 20, 0.88);
-  border: 1px solid var(--ui-line-accent);
-  color: var(--ui-state-select);
-  font-family: var(--ui-font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-body[data-input-mode="gamepad"] .armory-gp-hud-hint {
-  display: inline-flex;
-}
-
-.armory-canvas-wrap.is-catalog-collapsed .armory-dock-row {
-  left: 16px;
-}
-
-.armory-dock {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--ui-r-surface);
-  background: rgba(16, 18, 25, 0.84);
-  backdrop-filter: blur(14px) saturate(1.15);
-  border: 1px solid var(--ui-line-base);
-  box-shadow: var(--ui-rim-top), 0 10px 26px rgba(0, 0, 0, 0.38);
-}
-
 .armory-loading-overlay {
   position: absolute;
   left: 50%;
-  bottom: 72px;
+  bottom: 138px;
   margin-left: -130px;
   width: 260px;
   z-index: 15;
@@ -701,148 +2168,85 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
   backdrop-filter: blur(8px);
 }
 
-/* ====== 系统设置 ====== */
-.settings-grid {
-  max-width: 780px;
-  width: 100%;
-  margin: 12px auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.settings-pod {
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.ds-diag-card {
-  padding: 14px 16px;
-  border-radius: var(--ui-r-control);
-  border: 1px solid var(--ui-line-base);
-  background: var(--ui-bg-slot);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ds-diag-card[data-diag-state="tier2_usb"],
-.ds-diag-card[data-diag-state="tier2_bt"] {
-  border-color: var(--ui-state-safe);
-  background: rgba(60, 214, 159, 0.06);
-}
-
-.ds-diag-card[data-diag-state="steam_conflict"] {
-  border-color: var(--ui-state-warn);
-  background: rgba(255, 184, 0, 0.08);
-}
-
-.ds-diag-card[data-diag-state="tier1_pending_hid"] {
-  border-color: var(--ui-line-accent);
-  background: rgba(240, 211, 114, 0.06);
-}
-
-.ds-diag-head strong {
-  display: block;
-  font-size: var(--ui-fs-md);
-  color: var(--ui-text-primary);
-}
-
-.ds-diag-head p {
-  margin: 4px 0 0;
-}
-
-.ds-diag-kv-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.ds-diag-kv {
-  padding: 7px 9px;
-  border-radius: var(--ui-r-sm);
-  background: rgba(9, 11, 17, 0.65);
-  border: 1px solid var(--ui-line-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ds-diag-kv span {
-  font-size: var(--ui-fs-2xs);
-  color: var(--ui-text-muted);
-}
-
-.ds-diag-kv b {
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ds-steam-guide {
-  padding: 10px 12px;
-  border-radius: var(--ui-r-sm);
-  border: 1px solid rgba(255, 184, 0, 0.45);
-  background: rgba(255, 184, 0, 0.08);
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
-}
-
-.ds-steam-guide strong {
-  color: var(--ui-state-warn);
-  display: block;
-  margin-bottom: 5px;
-}
-
-.ds-steam-guide ol {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.ds-diag-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-@media (max-width: 720px) {
-  .ds-diag-kv-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* ====== 系统设置（方案 A · 电影指挥刃与共享光学底幕无框重构 · 复用 /ui/* V2.3 令牌） ====== */
+@media (max-width: 780px) {
+  .app-shell.is-settings {
+    height: auto;
+    min-height: 100dvh;
+    overflow: auto;
   }
 }
 
-.settings-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+@media (max-width: 1380px) {
+  .armory-drawer--left {
+    width: 304px;
+    padding: 56px 12px 12px 14px;
+  }
+  .armory-blade-title-row {
+    gap: 6px;
+  }
+  .armory-blade-title-row strong {
+    font-size: var(--ui-fs-sm);
+  }
+  .armory-blade-head .ui-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    white-space: nowrap;
+  }
+  .armory-drawer--right {
+    width: 316px;
+    padding: 56px 14px 14px 18px;
+  }
+  .armory-bottom-dock {
+    left: 308px;
+    right: 320px;
+    bottom: 10px;
+    gap: 5px;
+  }
+  .armory-squad-dock {
+    gap: 8px;
+    padding: 6px 9px;
+  }
+  .armory-squad-meta {
+    min-width: 56px;
+  }
+  .armory-roster-slots {
+    gap: 5px;
+  }
+  .armory-squad-slot {
+    width: 50px;
+    height: 75px;
+  }
+  .armory-deploy-btn {
+    height: 40px;
+    padding: 0 10px;
+    gap: 7px;
+    font-size: 12px;
+  }
 }
 
-.settings-hint {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-text-muted);
+@media (max-height: 760px) {
+  .armory-topbar-float {
+    height: 48px;
+    padding: 8px 16px 0;
+  }
+  .armory-catalog-open {
+    top: 52px;
+  }
+  .armory-drawer--left,
+  .armory-drawer--right {
+    padding-top: 52px;
+  }
+  .armory-dossier-hero {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+  .armory-stage-title {
+    font-size: 17px;
+  }
 }
 
-.settings-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ui-line-subtle);
-}
-
-@media (max-width: 1180px) {
+@media (max-width: 1060px) {
   .lobby-grid,
   .brief-kpi-grid {
     grid-template-columns: 1fr;
@@ -858,18 +2262,37 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
     min-height: 620px;
     display: flex;
     flex-direction: column;
+    gap: 10px;
+    padding-top: 52px;
   }
 
-  .armory-drawer {
+  .armory-drawer,
+  .armory-bottom-dock {
     position: static;
     width: 100%;
-    margin-top: 10px;
+    left: auto;
+    right: auto;
+    transform: none;
+    opacity: 1;
     max-height: 360px;
   }
 
-  .armory-hero-row,
-  .armory-dock-row {
-    left: 12px;
-    right: 12px;
+  .armory-squad-dock {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .armory-drawer--left,
+  .armory-drawer--right,
+  .armory-bottom-dock {
+    transform: none;
+    opacity: 1;
+    transition: none;
+  }
+  .armory-squad-slot.is-slot-enter,
+  .armory-catalog-open {
+    animation: none;
   }
 }

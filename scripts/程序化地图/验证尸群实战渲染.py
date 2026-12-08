@@ -211,8 +211,11 @@ assert.ok(Math.abs(Math.hypot(farArr[0], farArr[2]) - r0.baseRadiusM * r0.restSc
 for (let k = 0; k < 32; k++) {
   assert.ok(Number.isFinite(farArr[k]), `矩阵元素 [${k}] 必须有限，实际 ${farArr[k]}`);
 }
-// 3) 远底纹完整 clusterId 分槽（ID 1 与 ID 65 绝不合并）
-assert.equal(hr.farFootprintMesh.count, 2, 'clusterId 1 与 65 必须分成 2 个独立底纹槽，绝不能 % 64 碰撞合并');
+// 3) 默认关闭 3D 地面光盘（SCAV-43 方案 A），同时完整 clusterId 分槽（ID 1 与 ID 65 绝不合并）由小地图与 2D 标绘消费
+assert.equal(hr.farFootprintMesh.count, 0, 'SCAV-43 默认应关闭 3D 地面光盘渲染');
+assert.equal(hr.farFootprintMesh.visible, false, 'SCAV-43 默认 farFootprintMesh 不可见');
+assert.equal(hr.getVisibleClusterMarkers().length, 2, 'clusterId 1 与 65 必须分成 2 个独立可见团簇槽，绝不能 % 64 碰撞合并');
+assert.equal(hr.inspectRenderedInstances().footprints.length, 2, '团簇摘要必须保留 2 个独立槽位');
 
 // 4) Float32 迷雾边界 x=0->1, alpha=0.22 严格零泄露（遵循 FogOfWarEngine 最小 32x32 网格）
 const fogEngine = new FogOfWarEngine({ width: 32, height: 32, bounds: { minX: 0, maxX: 31, minZ: 0, maxZ: 31 } });

@@ -1,29 +1,29 @@
 {
   "schema_version": 1,
   "batch_id": "V001-b4570e71",
-  "created_at": "2026-11-20T01:50:46.667935+00:00",
-  "elapsed_sec": 3.08,
+  "created_at": "2026-12-06T17:04:16.051482+00:00",
+  "elapsed_sec": 4.35,
   "vehicle_count": 129,
   "entry_count": 927,
   "index_file": {
     "path": "local-data/程序化载具/V001-b4570e71/V3-归档打包/vehicles-index.scvi",
-    "bytes": 37683,
-    "mtime_ns": 1795139446667935200,
-    "sha256": "793dfafb4b1fc430e0d5818542160f3e10b3470fde85b23f7a082a4964cd8763"
+    "bytes": 37772,
+    "mtime_ns": 1796576656051482600,
+    "sha256": "7e35cc3c2201c5c9afeacda998daad8c8a2082d6cb991e5438dced609d912a82"
   },
-  "index_kib": 36.8,
+  "index_kib": 36.887,
   "archives": [
     {
       "id": 0,
       "file": "vehicles-far.scvveh",
       "entry_count": 129,
-      "bytes": 1619267,
-      "mib": 1.544,
+      "bytes": 1623883,
+      "mib": 1.549,
       "identity": {
         "path": "local-data/程序化载具/V001-b4570e71/V3-归档打包/vehicles-far.scvveh",
-        "bytes": 1619267,
-        "mtime_ns": 1795139446532020200,
-        "sha256": "6f05169213635ea755f9bb65c9e818e90345f5d7bfd34fd94591e1a8f34dbfa9"
+        "bytes": 1623883,
+        "mtime_ns": 1796576655883197100,
+        "sha256": "13cf2ae4a8cef3e98a552ab817ee4674c221bea345ef65ce24faffdeb8cc9004"
       }
     },
     {
@@ -35,7 +35,7 @@
       "identity": {
         "path": "local-data/程序化载具/V001-b4570e71/V3-归档打包/vehicles-shared-tex.scvveh",
         "bytes": 10366136,
-        "mtime_ns": 1795139446541863300,
+        "mtime_ns": 1796576655897236400,
         "sha256": "c68895612209a200a3a84efb964ea4a169d7876a1be1d0cfe673b28615bccd88"
       }
     },
@@ -43,18 +43,18 @@
       "id": 2,
       "file": "vehicles-detail.scvveh",
       "entry_count": 497,
-      "bytes": 64085024,
-      "mib": 61.116,
+      "bytes": 64159856,
+      "mib": 61.188,
       "identity": {
         "path": "local-data/程序化载具/V001-b4570e71/V3-归档打包/vehicles-detail.scvveh",
-        "bytes": 64085024,
-        "mtime_ns": 1795139446615110600,
-        "sha256": "928adc6e2a83fda561a190cdac8a1feb4c421006e2982721b5a3d6d733a46648"
+        "bytes": 64159856,
+        "mtime_ns": 1796576655979014000,
+        "sha256": "35346533454a71232c5b37e4642ec06b23b528db858fcbbe5afe16d50b787f6d"
       }
     }
   ],
-  "total_bytes": 76108110,
-  "total_mib": 72.582,
+  "total_bytes": 76187647,
+  "total_mib": 72.658,
   "entries": [
     {
       "key": "tex/shared_08a726e54386cdd2_b.ktx2",
@@ -7881,34 +7881,34 @@
       "key": "models/US_CV-22_b/lod2.glb",
       "archive_id": 0,
       "offset": 1151320,
-      "length": 11441,
-      "raw_length": 14072,
+      "length": 13690,
+      "raw_length": 17324,
       "kind_code": 130,
       "veh_index": 97,
-      "sha256": "effd7252592dedfbaaa7a863f7ba3b84ba4331de04b026a3850ed21aa098469f",
-      "raw_sha256": "9c2456f9101996d7925d025a6f43baecc31320f0bbc19c6b20ea9efbe1797277"
+      "sha256": "1e18c1f5bd0ac08054c8c2af77343db958ea6fa454b135bf4ff27b3b833e5313",
+      "raw_sha256": "ab81ea44852dc6521a80cebaec9c0ca6e782873ac57a2414aa2beb5c9d97fee0"
     },
     {
       "key": "models/US_CV-22_b/lod1.glb",
       "archive_id": 2,
       "offset": 50753856,
-      "length": 62575,
-      "raw_length": 84528,
+      "length": 78638,
+      "raw_length": 109196,
       "kind_code": 129,
       "veh_index": 97,
-      "sha256": "eb4444d9db7faa900d2721287ac927292b97a371209673d90b723a99f8ea0f04",
-      "raw_sha256": "a8b32ada6cc7567df2df175c9206a837b19f85050b801f7448cf8b6768fd0288"
+      "sha256": "d01f799dacfe171c2ba794a5e8117edcdde08aeb702d0dba5e3ec00a94173c27",
+      "raw_sha256": "92aa263f5e9702a6b27e0e90fbae2ef6e463d52c401aacc7c645dff606430af4"
     },
     {
       "key": "models/US_CV-22_b/lod0.glb",
       "archive_id": 2,
-      "offset": 50816432,
-      "length": 197761,
-      "raw_length": 261756,
+      "offset": 50832496,
+      "length": 220020,
+      "raw_length": 295880,
       "kind_code": 128,
       "veh_index": 97,
-      "sha256": "f32c5c42ae7ae7c83df0780bda5f49d00b377df48191621277dc9747564b2963",
-      "raw_sha256": "b65ac3d2e647163bb1c7f24ccb7e6311d9fa0807632c8b40bd80e06004f03a81"
+      "sha256": "bf1da980cc673c040f3d149ff362df2f18a816af878cb454fe2c9abc43e81c61",
+      "raw_sha256": "016701bb3716d74ebcfd343ca309ee9cf11c6d154fb52009c8f821939227eb47"
     },
     {
       "key": "tex/shared_b3a516223c17f485_b_m256.ktx2",
@@ -7924,7 +7924,7 @@
     {
       "key": "models/US_EA6B_Prowler/lod2.glb",
       "archive_id": 0,
-      "offset": 1162768,
+      "offset": 1165016,
       "length": 13072,
       "raw_length": 16504,
       "kind_code": 130,
@@ -7935,7 +7935,7 @@
     {
       "key": "models/US_EA6B_Prowler/lod1.glb",
       "archive_id": 2,
-      "offset": 51014200,
+      "offset": 51052520,
       "length": 59057,
       "raw_length": 83668,
       "kind_code": 129,
@@ -7946,7 +7946,7 @@
     {
       "key": "models/US_EA6B_Prowler/lod0.glb",
       "archive_id": 2,
-      "offset": 51073264,
+      "offset": 51111584,
       "length": 156634,
       "raw_length": 225660,
       "kind_code": 128,
@@ -7957,7 +7957,7 @@
     {
       "key": "tex/tex_b1437e539e8324_b.ktx2",
       "archive_id": 2,
-      "offset": 51229904,
+      "offset": 51268224,
       "length": 174652,
       "raw_length": 174652,
       "kind_code": 11,
@@ -7979,7 +7979,7 @@
     {
       "key": "tex/tex_22507a9a94a9d8_n.ktx2",
       "archive_id": 2,
-      "offset": 51404560,
+      "offset": 51442880,
       "length": 63221,
       "raw_length": 63221,
       "kind_code": 11,
@@ -8001,7 +8001,7 @@
     {
       "key": "models/US_F117/lod2.glb",
       "archive_id": 0,
-      "offset": 1175840,
+      "offset": 1178088,
       "length": 10742,
       "raw_length": 14008,
       "kind_code": 130,
@@ -8012,7 +8012,7 @@
     {
       "key": "models/US_F117/lod1.glb",
       "archive_id": 2,
-      "offset": 51467784,
+      "offset": 51506104,
       "length": 22308,
       "raw_length": 30008,
       "kind_code": 129,
@@ -8023,7 +8023,7 @@
     {
       "key": "models/US_F117/lod0.glb",
       "archive_id": 2,
-      "offset": 51490096,
+      "offset": 51528416,
       "length": 147508,
       "raw_length": 181628,
       "kind_code": 128,
@@ -8034,7 +8034,7 @@
     {
       "key": "tex/tex_6d15fab7a7500e_b.ktx2",
       "archive_id": 2,
-      "offset": 51637608,
+      "offset": 51675928,
       "length": 146313,
       "raw_length": 146313,
       "kind_code": 11,
@@ -8056,7 +8056,7 @@
     {
       "key": "tex/tex_72a98291142130_n.ktx2",
       "archive_id": 2,
-      "offset": 51783928,
+      "offset": 51822248,
       "length": 41075,
       "raw_length": 41075,
       "kind_code": 11,
@@ -8067,7 +8067,7 @@
     {
       "key": "models/US_F15C/lod2.glb",
       "archive_id": 0,
-      "offset": 1186584,
+      "offset": 1188832,
       "length": 11990,
       "raw_length": 14936,
       "kind_code": 130,
@@ -8078,7 +8078,7 @@
     {
       "key": "models/US_F15C/lod1.glb",
       "archive_id": 2,
-      "offset": 51825008,
+      "offset": 51863328,
       "length": 40942,
       "raw_length": 57468,
       "kind_code": 129,
@@ -8089,7 +8089,7 @@
     {
       "key": "models/US_F15C/lod0.glb",
       "archive_id": 2,
-      "offset": 51865952,
+      "offset": 51904272,
       "length": 187961,
       "raw_length": 252604,
       "kind_code": 128,
@@ -8100,7 +8100,7 @@
     {
       "key": "tex/tex_60ba3878875cd3_b.ktx2",
       "archive_id": 2,
-      "offset": 52053920,
+      "offset": 52092240,
       "length": 147537,
       "raw_length": 147537,
       "kind_code": 11,
@@ -8122,7 +8122,7 @@
     {
       "key": "tex/tex_4a60a1dd867889_n.ktx2",
       "archive_id": 2,
-      "offset": 52201464,
+      "offset": 52239784,
       "length": 72066,
       "raw_length": 72066,
       "kind_code": 11,
@@ -8133,7 +8133,7 @@
     {
       "key": "tex/tex_a5d3e0e595ea28_b.ktx2",
       "archive_id": 2,
-      "offset": 52273536,
+      "offset": 52311856,
       "length": 31798,
       "raw_length": 31798,
       "kind_code": 11,
@@ -8155,7 +8155,7 @@
     {
       "key": "models/US_F15E/lod2.glb",
       "archive_id": 0,
-      "offset": 1198576,
+      "offset": 1200824,
       "length": 10934,
       "raw_length": 13708,
       "kind_code": 130,
@@ -8166,7 +8166,7 @@
     {
       "key": "models/US_F15E/lod1.glb",
       "archive_id": 2,
-      "offset": 52305336,
+      "offset": 52343656,
       "length": 59677,
       "raw_length": 84340,
       "kind_code": 129,
@@ -8177,7 +8177,7 @@
     {
       "key": "models/US_F15E/lod0.glb",
       "archive_id": 2,
-      "offset": 52365016,
+      "offset": 52403336,
       "length": 319192,
       "raw_length": 507796,
       "kind_code": 128,
@@ -8188,7 +8188,7 @@
     {
       "key": "tex/tex_06190d98b2c8bb_b.ktx2",
       "archive_id": 2,
-      "offset": 52684208,
+      "offset": 52722528,
       "length": 117059,
       "raw_length": 117059,
       "kind_code": 11,
@@ -8210,7 +8210,7 @@
     {
       "key": "tex/tex_1c077434e488db_n.ktx2",
       "archive_id": 2,
-      "offset": 52801272,
+      "offset": 52839592,
       "length": 44963,
       "raw_length": 44963,
       "kind_code": 11,
@@ -8221,7 +8221,7 @@
     {
       "key": "tex/tex_529df38b1fed42_b.ktx2",
       "archive_id": 2,
-      "offset": 52846240,
+      "offset": 52884560,
       "length": 29171,
       "raw_length": 29171,
       "kind_code": 11,
@@ -8243,7 +8243,7 @@
     {
       "key": "models/US_F15EX/lod2.glb",
       "archive_id": 0,
-      "offset": 1209512,
+      "offset": 1211760,
       "length": 11805,
       "raw_length": 14980,
       "kind_code": 130,
@@ -8254,7 +8254,7 @@
     {
       "key": "models/US_F15EX/lod1.glb",
       "archive_id": 2,
-      "offset": 52875416,
+      "offset": 52913736,
       "length": 50487,
       "raw_length": 70264,
       "kind_code": 129,
@@ -8265,7 +8265,7 @@
     {
       "key": "models/US_F15EX/lod0.glb",
       "archive_id": 2,
-      "offset": 52925904,
+      "offset": 52964224,
       "length": 218133,
       "raw_length": 319436,
       "kind_code": 128,
@@ -8276,7 +8276,7 @@
     {
       "key": "tex/tex_7627e9d77bce8a_b.ktx2",
       "archive_id": 2,
-      "offset": 53144040,
+      "offset": 53182360,
       "length": 144691,
       "raw_length": 144691,
       "kind_code": 11,
@@ -8298,7 +8298,7 @@
     {
       "key": "tex/tex_57586914c42d2d_n.ktx2",
       "archive_id": 2,
-      "offset": 53288736,
+      "offset": 53327056,
       "length": 71913,
       "raw_length": 71913,
       "kind_code": 11,
@@ -8309,7 +8309,7 @@
     {
       "key": "tex/tex_9b34368d194886_b.ktx2",
       "archive_id": 2,
-      "offset": 53360656,
+      "offset": 53398976,
       "length": 28083,
       "raw_length": 28083,
       "kind_code": 11,
@@ -8331,7 +8331,7 @@
     {
       "key": "models/US_F16block52/lod2.glb",
       "archive_id": 0,
-      "offset": 1221320,
+      "offset": 1223568,
       "length": 11547,
       "raw_length": 15380,
       "kind_code": 130,
@@ -8342,7 +8342,7 @@
     {
       "key": "models/US_F16block52/lod1.glb",
       "archive_id": 2,
-      "offset": 53388744,
+      "offset": 53427064,
       "length": 39991,
       "raw_length": 59208,
       "kind_code": 129,
@@ -8353,7 +8353,7 @@
     {
       "key": "models/US_F16block52/lod0.glb",
       "archive_id": 2,
-      "offset": 53428736,
+      "offset": 53467056,
       "length": 171836,
       "raw_length": 261496,
       "kind_code": 128,
@@ -8364,7 +8364,7 @@
     {
       "key": "tex/tex_d9cf32d0ba98da_b.ktx2",
       "archive_id": 2,
-      "offset": 53600576,
+      "offset": 53638896,
       "length": 108727,
       "raw_length": 108727,
       "kind_code": 11,
@@ -8386,7 +8386,7 @@
     {
       "key": "tex/tex_b6e494e142dbfe_n.ktx2",
       "archive_id": 2,
-      "offset": 53709304,
+      "offset": 53747624,
       "length": 38345,
       "raw_length": 38345,
       "kind_code": 11,
@@ -8397,7 +8397,7 @@
     {
       "key": "models/US_F16block70/lod2.glb",
       "archive_id": 0,
-      "offset": 1232872,
+      "offset": 1235120,
       "length": 11248,
       "raw_length": 14464,
       "kind_code": 130,
@@ -8408,7 +8408,7 @@
     {
       "key": "models/US_F16block70/lod1.glb",
       "archive_id": 2,
-      "offset": 53747656,
+      "offset": 53785976,
       "length": 34598,
       "raw_length": 50132,
       "kind_code": 129,
@@ -8419,7 +8419,7 @@
     {
       "key": "models/US_F16block70/lod0.glb",
       "archive_id": 2,
-      "offset": 53782256,
+      "offset": 53820576,
       "length": 176422,
       "raw_length": 232876,
       "kind_code": 128,
@@ -8430,7 +8430,7 @@
     {
       "key": "tex/tex_c730f092dc6108_b.ktx2",
       "archive_id": 2,
-      "offset": 53958680,
+      "offset": 53997000,
       "length": 143225,
       "raw_length": 143225,
       "kind_code": 11,
@@ -8452,7 +8452,7 @@
     {
       "key": "tex/tex_f9e0ff6f37a169_n.ktx2",
       "archive_id": 2,
-      "offset": 54101912,
+      "offset": 54140232,
       "length": 67089,
       "raw_length": 67089,
       "kind_code": 11,
@@ -8474,7 +8474,7 @@
     {
       "key": "models/US_F16CJ/lod2.glb",
       "archive_id": 0,
-      "offset": 1244120,
+      "offset": 1246368,
       "length": 11481,
       "raw_length": 15108,
       "kind_code": 130,
@@ -8485,7 +8485,7 @@
     {
       "key": "models/US_F16CJ/lod1.glb",
       "archive_id": 2,
-      "offset": 54169008,
+      "offset": 54207328,
       "length": 47708,
       "raw_length": 67040,
       "kind_code": 129,
@@ -8496,7 +8496,7 @@
     {
       "key": "models/US_F16CJ/lod0.glb",
       "archive_id": 2,
-      "offset": 54216720,
+      "offset": 54255040,
       "length": 183397,
       "raw_length": 266584,
       "kind_code": 128,
@@ -8507,7 +8507,7 @@
     {
       "key": "tex/tex_d26bde5558975b_b.ktx2",
       "archive_id": 2,
-      "offset": 54400120,
+      "offset": 54438440,
       "length": 124023,
       "raw_length": 124023,
       "kind_code": 11,
@@ -8529,7 +8529,7 @@
     {
       "key": "tex/tex_3c102e87a2197e_n.ktx2",
       "archive_id": 2,
-      "offset": 54524144,
+      "offset": 54562464,
       "length": 40624,
       "raw_length": 40624,
       "kind_code": 11,
@@ -8551,7 +8551,7 @@
     {
       "key": "models/US_F22/lod2.glb",
       "archive_id": 0,
-      "offset": 1255608,
+      "offset": 1257856,
       "length": 11421,
       "raw_length": 14108,
       "kind_code": 130,
@@ -8562,7 +8562,7 @@
     {
       "key": "models/US_F22/lod1.glb",
       "archive_id": 2,
-      "offset": 54564768,
+      "offset": 54603088,
       "length": 41562,
       "raw_length": 56308,
       "kind_code": 129,
@@ -8573,7 +8573,7 @@
     {
       "key": "models/US_F22/lod0.glb",
       "archive_id": 2,
-      "offset": 54606336,
+      "offset": 54644656,
       "length": 236025,
       "raw_length": 327484,
       "kind_code": 128,
@@ -8584,7 +8584,7 @@
     {
       "key": "tex/tex_34d264afaf6088_b.ktx2",
       "archive_id": 2,
-      "offset": 54842368,
+      "offset": 54880688,
       "length": 144693,
       "raw_length": 144693,
       "kind_code": 11,
@@ -8606,7 +8606,7 @@
     {
       "key": "tex/tex_edaf8d65b60379_n.ktx2",
       "archive_id": 2,
-      "offset": 54987064,
+      "offset": 55025384,
       "length": 73001,
       "raw_length": 73001,
       "kind_code": 11,
@@ -8617,7 +8617,7 @@
     {
       "key": "tex/tex_209e8309af9cf5_b.ktx2",
       "archive_id": 2,
-      "offset": 55060072,
+      "offset": 55098392,
       "length": 29065,
       "raw_length": 29065,
       "kind_code": 11,
@@ -8639,7 +8639,7 @@
     {
       "key": "models/US_F35A/lod2.glb",
       "archive_id": 0,
-      "offset": 1267032,
+      "offset": 1269280,
       "length": 12473,
       "raw_length": 16148,
       "kind_code": 130,
@@ -8650,7 +8650,7 @@
     {
       "key": "models/US_F35A/lod1.glb",
       "archive_id": 2,
-      "offset": 55089144,
+      "offset": 55127464,
       "length": 27262,
       "raw_length": 36028,
       "kind_code": 129,
@@ -8661,7 +8661,7 @@
     {
       "key": "models/US_F35A/lod0.glb",
       "archive_id": 2,
-      "offset": 55116408,
+      "offset": 55154728,
       "length": 166222,
       "raw_length": 202868,
       "kind_code": 128,
@@ -8672,7 +8672,7 @@
     {
       "key": "tex/tex_7c0b0fdaad67e5_b.ktx2",
       "archive_id": 2,
-      "offset": 55282632,
+      "offset": 55320952,
       "length": 205490,
       "raw_length": 205490,
       "kind_code": 11,
@@ -8694,7 +8694,7 @@
     {
       "key": "tex/tex_2245a051273273_n.ktx2",
       "archive_id": 2,
-      "offset": 55488128,
+      "offset": 55526448,
       "length": 81360,
       "raw_length": 81360,
       "kind_code": 11,
@@ -8705,7 +8705,7 @@
     {
       "key": "models/US_F35B/lod2.glb",
       "archive_id": 0,
-      "offset": 1279512,
+      "offset": 1281760,
       "length": 13010,
       "raw_length": 16700,
       "kind_code": 130,
@@ -8716,7 +8716,7 @@
     {
       "key": "models/US_F35B/lod1.glb",
       "archive_id": 2,
-      "offset": 55569488,
+      "offset": 55607808,
       "length": 23747,
       "raw_length": 32804,
       "kind_code": 129,
@@ -8727,7 +8727,7 @@
     {
       "key": "models/US_F35B/lod0.glb",
       "archive_id": 2,
-      "offset": 55593240,
+      "offset": 55631560,
       "length": 161057,
       "raw_length": 198808,
       "kind_code": 128,
@@ -8738,7 +8738,7 @@
     {
       "key": "tex/tex_3bdbf72f2ef7f9_b.ktx2",
       "archive_id": 2,
-      "offset": 55754304,
+      "offset": 55792624,
       "length": 182976,
       "raw_length": 182976,
       "kind_code": 11,
@@ -8760,7 +8760,7 @@
     {
       "key": "tex/tex_09488aa10df91b_n.ktx2",
       "archive_id": 2,
-      "offset": 55937280,
+      "offset": 55975600,
       "length": 70130,
       "raw_length": 70130,
       "kind_code": 11,
@@ -8771,7 +8771,7 @@
     {
       "key": "models/US_FA18C/lod2.glb",
       "archive_id": 0,
-      "offset": 1292528,
+      "offset": 1294776,
       "length": 11541,
       "raw_length": 14836,
       "kind_code": 130,
@@ -8782,7 +8782,7 @@
     {
       "key": "models/US_FA18C/lod1.glb",
       "archive_id": 2,
-      "offset": 56007416,
+      "offset": 56045736,
       "length": 47712,
       "raw_length": 66480,
       "kind_code": 129,
@@ -8793,7 +8793,7 @@
     {
       "key": "models/US_FA18C/lod0.glb",
       "archive_id": 2,
-      "offset": 56055128,
+      "offset": 56093448,
       "length": 230413,
       "raw_length": 333924,
       "kind_code": 128,
@@ -8804,7 +8804,7 @@
     {
       "key": "tex/tex_370ba63e7fecf3_b.ktx2",
       "archive_id": 2,
-      "offset": 56285544,
+      "offset": 56323864,
       "length": 116317,
       "raw_length": 116317,
       "kind_code": 11,
@@ -8826,7 +8826,7 @@
     {
       "key": "tex/tex_df978bebc74479_n.ktx2",
       "archive_id": 2,
-      "offset": 56401864,
+      "offset": 56440184,
       "length": 50596,
       "raw_length": 50596,
       "kind_code": 11,
@@ -8837,7 +8837,7 @@
     {
       "key": "models/US_FA18D/lod2.glb",
       "archive_id": 0,
-      "offset": 1304072,
+      "offset": 1306320,
       "length": 12077,
       "raw_length": 15620,
       "kind_code": 130,
@@ -8848,7 +8848,7 @@
     {
       "key": "models/US_FA18D/lod1.glb",
       "archive_id": 2,
-      "offset": 56452464,
+      "offset": 56490784,
       "length": 53136,
       "raw_length": 75508,
       "kind_code": 129,
@@ -8859,7 +8859,7 @@
     {
       "key": "models/US_FA18D/lod0.glb",
       "archive_id": 2,
-      "offset": 56505600,
+      "offset": 56543920,
       "length": 220271,
       "raw_length": 323620,
       "kind_code": 128,
@@ -8870,7 +8870,7 @@
     {
       "key": "tex/tex_0556da4965d145_b.ktx2",
       "archive_id": 2,
-      "offset": 56725872,
+      "offset": 56764192,
       "length": 137553,
       "raw_length": 137553,
       "kind_code": 11,
@@ -8892,7 +8892,7 @@
     {
       "key": "tex/tex_006e2cf97d30d8_n.ktx2",
       "archive_id": 2,
-      "offset": 56863432,
+      "offset": 56901752,
       "length": 44317,
       "raw_length": 44317,
       "kind_code": 11,
@@ -8914,7 +8914,7 @@
     {
       "key": "models/US_KC130_HarvestHawk/lod2.glb",
       "archive_id": 0,
-      "offset": 1316152,
+      "offset": 1318400,
       "length": 11490,
       "raw_length": 14144,
       "kind_code": 130,
@@ -8925,7 +8925,7 @@
     {
       "key": "models/US_KC130_HarvestHawk/lod1.glb",
       "archive_id": 2,
-      "offset": 56907752,
+      "offset": 56946072,
       "length": 57028,
       "raw_length": 89820,
       "kind_code": 129,
@@ -8936,7 +8936,7 @@
     {
       "key": "models/US_KC130_HarvestHawk/lod0.glb",
       "archive_id": 2,
-      "offset": 56964784,
+      "offset": 57003104,
       "length": 161923,
       "raw_length": 235236,
       "kind_code": 128,
@@ -8947,7 +8947,7 @@
     {
       "key": "tex/tex_c42ab07deb0493_b.ktx2",
       "archive_id": 2,
-      "offset": 57126712,
+      "offset": 57165032,
       "length": 140814,
       "raw_length": 140814,
       "kind_code": 11,
@@ -8969,7 +8969,7 @@
     {
       "key": "tex/tex_6388909b96ea2f_n.ktx2",
       "archive_id": 2,
-      "offset": 57267528,
+      "offset": 57305848,
       "length": 64710,
       "raw_length": 64710,
       "kind_code": 11,
@@ -8980,7 +8980,7 @@
     {
       "key": "models/US_MC130H/lod2.glb",
       "archive_id": 0,
-      "offset": 1327648,
+      "offset": 1329896,
       "length": 11345,
       "raw_length": 14064,
       "kind_code": 130,
@@ -8991,7 +8991,7 @@
     {
       "key": "models/US_MC130H/lod1.glb",
       "archive_id": 2,
-      "offset": 57332240,
+      "offset": 57370560,
       "length": 64822,
       "raw_length": 94760,
       "kind_code": 129,
@@ -9002,7 +9002,7 @@
     {
       "key": "models/US_MC130H/lod0.glb",
       "archive_id": 2,
-      "offset": 57397064,
+      "offset": 57435384,
       "length": 165432,
       "raw_length": 237144,
       "kind_code": 128,
@@ -9013,7 +9013,7 @@
     {
       "key": "models/US_MH47/lod2.glb",
       "archive_id": 0,
-      "offset": 1339000,
+      "offset": 1341248,
       "length": 36980,
       "raw_length": 55996,
       "kind_code": 130,
@@ -9024,7 +9024,7 @@
     {
       "key": "models/US_MH47/lod1.glb",
       "archive_id": 2,
-      "offset": 57562496,
+      "offset": 57600816,
       "length": 113610,
       "raw_length": 170068,
       "kind_code": 129,
@@ -9035,7 +9035,7 @@
     {
       "key": "models/US_MH47/lod0.glb",
       "archive_id": 2,
-      "offset": 57676112,
+      "offset": 57714432,
       "length": 262849,
       "raw_length": 380732,
       "kind_code": 128,
@@ -9046,7 +9046,7 @@
     {
       "key": "tex/tex_7b8e1dbcab1f89_b.ktx2",
       "archive_id": 2,
-      "offset": 57938968,
+      "offset": 57977288,
       "length": 181321,
       "raw_length": 181321,
       "kind_code": 11,
@@ -9068,7 +9068,7 @@
     {
       "key": "tex/tex_33cf16cc0776e5_n.ktx2",
       "archive_id": 2,
-      "offset": 58120296,
+      "offset": 58158616,
       "length": 70638,
       "raw_length": 70638,
       "kind_code": 11,
@@ -9079,7 +9079,7 @@
     {
       "key": "models/US_MH6/lod2.glb",
       "archive_id": 0,
-      "offset": 1375984,
+      "offset": 1378232,
       "length": 18885,
       "raw_length": 25636,
       "kind_code": 130,
@@ -9090,7 +9090,7 @@
     {
       "key": "models/US_MH6/lod1.glb",
       "archive_id": 2,
-      "offset": 58190936,
+      "offset": 58229256,
       "length": 45313,
       "raw_length": 66632,
       "kind_code": 129,
@@ -9101,7 +9101,7 @@
     {
       "key": "models/US_MH6/lod0.glb",
       "archive_id": 2,
-      "offset": 58236256,
+      "offset": 58274576,
       "length": 186204,
       "raw_length": 240080,
       "kind_code": 128,
@@ -9112,7 +9112,7 @@
     {
       "key": "models/US_MH60M_IDAP/lod2.glb",
       "archive_id": 0,
-      "offset": 1394872,
+      "offset": 1397120,
       "length": 22721,
       "raw_length": 31032,
       "kind_code": 130,
@@ -9123,7 +9123,7 @@
     {
       "key": "models/US_MH60M_IDAP/lod1.glb",
       "archive_id": 2,
-      "offset": 58422464,
+      "offset": 58460784,
       "length": 110366,
       "raw_length": 155740,
       "kind_code": 129,
@@ -9134,7 +9134,7 @@
     {
       "key": "models/US_MH60M_IDAP/lod0.glb",
       "archive_id": 2,
-      "offset": 58532832,
+      "offset": 58571152,
       "length": 259044,
       "raw_length": 365076,
       "kind_code": 128,
@@ -9145,7 +9145,7 @@
     {
       "key": "tex/tex_2a5707ca588cc8_b.ktx2",
       "archive_id": 2,
-      "offset": 58791880,
+      "offset": 58830200,
       "length": 159829,
       "raw_length": 159829,
       "kind_code": 11,
@@ -9167,7 +9167,7 @@
     {
       "key": "tex/tex_7d20fb56c1dc2b_n.ktx2",
       "archive_id": 2,
-      "offset": 58951712,
+      "offset": 58990032,
       "length": 55452,
       "raw_length": 55452,
       "kind_code": 11,
@@ -9178,7 +9178,7 @@
     {
       "key": "tex/tex_71f4e40a52320f_b.ktx2",
       "archive_id": 2,
-      "offset": 59007168,
+      "offset": 59045488,
       "length": 29274,
       "raw_length": 29274,
       "kind_code": 11,
@@ -9200,7 +9200,7 @@
     {
       "key": "models/US_MH60M_SOAR/lod2.glb",
       "archive_id": 0,
-      "offset": 1417600,
+      "offset": 1419848,
       "length": 27689,
       "raw_length": 39588,
       "kind_code": 130,
@@ -9211,7 +9211,7 @@
     {
       "key": "models/US_MH60M_SOAR/lod1.glb",
       "archive_id": 2,
-      "offset": 59036448,
+      "offset": 59074768,
       "length": 112889,
       "raw_length": 164664,
       "kind_code": 129,
@@ -9222,7 +9222,7 @@
     {
       "key": "models/US_MH60M_SOAR/lod0.glb",
       "archive_id": 2,
-      "offset": 59149344,
+      "offset": 59187664,
       "length": 269754,
       "raw_length": 381452,
       "kind_code": 128,
@@ -9233,7 +9233,7 @@
     {
       "key": "tex/tex_6a26a11b72d215_b.ktx2",
       "archive_id": 2,
-      "offset": 59419104,
+      "offset": 59457424,
       "length": 110405,
       "raw_length": 110405,
       "kind_code": 11,
@@ -9255,7 +9255,7 @@
     {
       "key": "tex/tex_d542d5d4859aef_n.ktx2",
       "archive_id": 2,
-      "offset": 59529512,
+      "offset": 59567832,
       "length": 42799,
       "raw_length": 42799,
       "kind_code": 11,
@@ -9266,7 +9266,7 @@
     {
       "key": "tex/tex_b3a9613fdc4439_b.ktx2",
       "archive_id": 2,
-      "offset": 59572312,
+      "offset": 59610632,
       "length": 26510,
       "raw_length": 26510,
       "kind_code": 11,
@@ -9288,7 +9288,7 @@
     {
       "key": "models/US_MH60X/lod2.glb",
       "archive_id": 0,
-      "offset": 1445296,
+      "offset": 1447544,
       "length": 17042,
       "raw_length": 23208,
       "kind_code": 130,
@@ -9299,7 +9299,7 @@
     {
       "key": "models/US_MH60X/lod1.glb",
       "archive_id": 2,
-      "offset": 59598824,
+      "offset": 59637144,
       "length": 54758,
       "raw_length": 82456,
       "kind_code": 129,
@@ -9310,7 +9310,7 @@
     {
       "key": "models/US_MH60X/lod0.glb",
       "archive_id": 2,
-      "offset": 59653584,
+      "offset": 59691904,
       "length": 181250,
       "raw_length": 255320,
       "kind_code": 128,
@@ -9321,7 +9321,7 @@
     {
       "key": "tex/tex_89bd47b4d08826_b.ktx2",
       "archive_id": 2,
-      "offset": 59834840,
+      "offset": 59873160,
       "length": 192872,
       "raw_length": 192872,
       "kind_code": 11,
@@ -9343,7 +9343,7 @@
     {
       "key": "tex/tex_2cf33b94f7448d_n.ktx2",
       "archive_id": 2,
-      "offset": 60027712,
+      "offset": 60066032,
       "length": 78918,
       "raw_length": 78918,
       "kind_code": 11,
@@ -9354,7 +9354,7 @@
     {
       "key": "models/US_MQ1B/lod2.glb",
       "archive_id": 0,
-      "offset": 1462344,
+      "offset": 1464592,
       "length": 13350,
       "raw_length": 17028,
       "kind_code": 130,
@@ -9365,7 +9365,7 @@
     {
       "key": "models/US_MQ1B/lod1.glb",
       "archive_id": 2,
-      "offset": 60106632,
+      "offset": 60144952,
       "length": 29028,
       "raw_length": 41928,
       "kind_code": 129,
@@ -9376,7 +9376,7 @@
     {
       "key": "models/US_MQ1B/lod0.glb",
       "archive_id": 2,
-      "offset": 60135664,
+      "offset": 60173984,
       "length": 100596,
       "raw_length": 130052,
       "kind_code": 128,
@@ -9387,7 +9387,7 @@
     {
       "key": "tex/tex_c907370d5577f7_b.ktx2",
       "archive_id": 2,
-      "offset": 60236264,
+      "offset": 60274584,
       "length": 64974,
       "raw_length": 64974,
       "kind_code": 11,
@@ -9409,7 +9409,7 @@
     {
       "key": "tex/tex_de800d23cf00cd_n.ktx2",
       "archive_id": 2,
-      "offset": 60301240,
+      "offset": 60339560,
       "length": 55876,
       "raw_length": 55876,
       "kind_code": 11,
@@ -9431,7 +9431,7 @@
     {
       "key": "tex/tex_e81089b630b3f4_b.ktx2",
       "archive_id": 2,
-      "offset": 60357120,
+      "offset": 60395440,
       "length": 21686,
       "raw_length": 21686,
       "kind_code": 11,
@@ -9453,7 +9453,7 @@
     {
       "key": "models/US_MQ1C/lod2.glb",
       "archive_id": 0,
-      "offset": 1475696,
+      "offset": 1477944,
       "length": 12630,
       "raw_length": 17268,
       "kind_code": 130,
@@ -9464,7 +9464,7 @@
     {
       "key": "models/US_MQ1C/lod1.glb",
       "archive_id": 2,
-      "offset": 60378808,
+      "offset": 60417128,
       "length": 28321,
       "raw_length": 44276,
       "kind_code": 129,
@@ -9475,7 +9475,7 @@
     {
       "key": "models/US_MQ1C/lod0.glb",
       "archive_id": 2,
-      "offset": 60407136,
+      "offset": 60445456,
       "length": 93827,
       "raw_length": 137824,
       "kind_code": 128,
@@ -9486,7 +9486,7 @@
     {
       "key": "tex/tex_14cc2a13cd8d82_b.ktx2",
       "archive_id": 2,
-      "offset": 60500968,
+      "offset": 60539288,
       "length": 60352,
       "raw_length": 60352,
       "kind_code": 11,
@@ -9508,7 +9508,7 @@
     {
       "key": "tex/tex_d17c66c557220e_n.ktx2",
       "archive_id": 2,
-      "offset": 60561320,
+      "offset": 60599640,
       "length": 56561,
       "raw_length": 56561,
       "kind_code": 11,
@@ -9519,7 +9519,7 @@
     {
       "key": "tex/tex_cb36be3205419f_b.ktx2",
       "archive_id": 2,
-      "offset": 60617888,
+      "offset": 60656208,
       "length": 20394,
       "raw_length": 20394,
       "kind_code": 11,
@@ -9541,7 +9541,7 @@
     {
       "key": "models/US_MQ9/lod2.glb",
       "archive_id": 0,
-      "offset": 1488328,
+      "offset": 1490576,
       "length": 13327,
       "raw_length": 17264,
       "kind_code": 130,
@@ -9552,7 +9552,7 @@
     {
       "key": "models/US_MQ9/lod1.glb",
       "archive_id": 2,
-      "offset": 60638288,
+      "offset": 60676608,
       "length": 25327,
       "raw_length": 36468,
       "kind_code": 129,
@@ -9563,7 +9563,7 @@
     {
       "key": "models/US_MQ9/lod0.glb",
       "archive_id": 2,
-      "offset": 60663616,
+      "offset": 60701936,
       "length": 93120,
       "raw_length": 124800,
       "kind_code": 128,
@@ -9574,7 +9574,7 @@
     {
       "key": "tex/tex_cff43aa4e27262_b.ktx2",
       "archive_id": 2,
-      "offset": 60756736,
+      "offset": 60795056,
       "length": 47663,
       "raw_length": 47663,
       "kind_code": 11,
@@ -9596,7 +9596,7 @@
     {
       "key": "tex/tex_3bdb8e948a9f9c_n.ktx2",
       "archive_id": 2,
-      "offset": 60804400,
+      "offset": 60842720,
       "length": 75697,
       "raw_length": 75697,
       "kind_code": 11,
@@ -9607,7 +9607,7 @@
     {
       "key": "tex/tex_5bc2c95bf6acf6_b.ktx2",
       "archive_id": 2,
-      "offset": 60880104,
+      "offset": 60918424,
       "length": 16489,
       "raw_length": 16489,
       "kind_code": 11,
@@ -9629,40 +9629,40 @@
     {
       "key": "models/US_MV-22_b/lod2.glb",
       "archive_id": 0,
-      "offset": 1501656,
-      "length": 11260,
-      "raw_length": 13788,
+      "offset": 1503904,
+      "length": 13632,
+      "raw_length": 17076,
       "kind_code": 130,
       "veh_index": 121,
-      "sha256": "3d8499ed6c3c15c4b649d409bde618d48faaa9f7044b7fbb79c5f8e2d5e08f33",
-      "raw_sha256": "26e5eb4f9fcff4ce2ce3244773e25046cff61c0340da74a78cbd2dcff1beb5ca"
+      "sha256": "b1b3696db0377397792afeb69b5dbae4dabf874191c3bcb082f271f192fa15c5",
+      "raw_sha256": "39e79cc71b63689cff0c530cf0b0eac0f5a518dad4f608464a91aa6fb257e8c9"
     },
     {
       "key": "models/US_MV-22_b/lod1.glb",
       "archive_id": 2,
-      "offset": 60896600,
-      "length": 62418,
-      "raw_length": 82808,
+      "offset": 60934920,
+      "length": 78401,
+      "raw_length": 106900,
       "kind_code": 129,
       "veh_index": 121,
-      "sha256": "f191bbcaee433828b91ba122183a4242ad8cb5ba3fb105604eed080d07df95c6",
-      "raw_sha256": "22f3b5b5a1d6539d5ab9f200dd73fe0b22642bdf1b12199ee8365e9c8cf2e667"
+      "sha256": "9350a5eea4c671bd4065c0b67119100e79fd043e38c3d3e4965afd9da9c26a4f",
+      "raw_sha256": "0095276239e3618f6e515f9138f45f729fcb75beade7a485ff4a51c0db23ccc6"
     },
     {
       "key": "models/US_MV-22_b/lod0.glb",
       "archive_id": 2,
-      "offset": 60959024,
-      "length": 196804,
-      "raw_length": 251248,
+      "offset": 61013328,
+      "length": 217330,
+      "raw_length": 284088,
       "kind_code": 128,
       "veh_index": 121,
-      "sha256": "1eb86397523a38f5e8ca3330bbb587259d0b56125c000f241ef1dc88ddad71f2",
-      "raw_sha256": "1046e56b62302ef657ede6ace6dedf7871fa6b8d4684346d52c7653ddd565b9c"
+      "sha256": "a99b1222582e947df711028ef50106562d5aefc88c87838435ae07bb6dad5a3b",
+      "raw_sha256": "778d4ae23dd37c871ad884b95d3b9e441494e63a1810e9f2c04a20a08db63ed9"
     },
     {
       "key": "tex/tex_a93903ed40cf53_b.ktx2",
       "archive_id": 2,
-      "offset": 61155832,
+      "offset": 61230664,
       "length": 116018,
       "raw_length": 116018,
       "kind_code": 11,
@@ -9684,7 +9684,7 @@
     {
       "key": "tex/tex_c38d83c2ab0243_n.ktx2",
       "archive_id": 2,
-      "offset": 61271856,
+      "offset": 61346688,
       "length": 37409,
       "raw_length": 37409,
       "kind_code": 11,
@@ -9695,7 +9695,7 @@
     {
       "key": "tex/tex_53d6f559340d73_b.ktx2",
       "archive_id": 2,
-      "offset": 61309272,
+      "offset": 61384104,
       "length": 192472,
       "raw_length": 192472,
       "kind_code": 11,
@@ -9717,7 +9717,7 @@
     {
       "key": "tex/tex_ee71453b9f2904_n.ktx2",
       "archive_id": 2,
-      "offset": 61501744,
+      "offset": 61576576,
       "length": 68282,
       "raw_length": 68282,
       "kind_code": 11,
@@ -9728,7 +9728,7 @@
     {
       "key": "models/US_OH58Kiowa/lod2.glb",
       "archive_id": 0,
-      "offset": 1512920,
+      "offset": 1517536,
       "length": 16400,
       "raw_length": 21828,
       "kind_code": 130,
@@ -9739,7 +9739,7 @@
     {
       "key": "models/US_OH58Kiowa/lod1.glb",
       "archive_id": 2,
-      "offset": 61570032,
+      "offset": 61644864,
       "length": 53484,
       "raw_length": 76572,
       "kind_code": 129,
@@ -9750,7 +9750,7 @@
     {
       "key": "models/US_OH58Kiowa/lod0.glb",
       "archive_id": 2,
-      "offset": 61623520,
+      "offset": 61698352,
       "length": 179353,
       "raw_length": 245296,
       "kind_code": 128,
@@ -9761,7 +9761,7 @@
     {
       "key": "tex/tex_eef7bb8582764c_b.ktx2",
       "archive_id": 2,
-      "offset": 61802880,
+      "offset": 61877712,
       "length": 201443,
       "raw_length": 201443,
       "kind_code": 11,
@@ -9783,7 +9783,7 @@
     {
       "key": "tex/tex_ce198e546d073e_n.ktx2",
       "archive_id": 2,
-      "offset": 62004328,
+      "offset": 62079160,
       "length": 76738,
       "raw_length": 76738,
       "kind_code": 11,
@@ -9794,7 +9794,7 @@
     {
       "key": "tex/tex_1de531eb40c548_b.ktx2",
       "archive_id": 2,
-      "offset": 62081072,
+      "offset": 62155904,
       "length": 26738,
       "raw_length": 26738,
       "kind_code": 11,
@@ -9816,7 +9816,7 @@
     {
       "key": "models/US_RAH66/lod2.glb",
       "archive_id": 0,
-      "offset": 1529320,
+      "offset": 1533936,
       "length": 14387,
       "raw_length": 18940,
       "kind_code": 130,
@@ -9827,7 +9827,7 @@
     {
       "key": "models/US_RAH66/lod1.glb",
       "archive_id": 2,
-      "offset": 62107816,
+      "offset": 62182648,
       "length": 49458,
       "raw_length": 77400,
       "kind_code": 129,
@@ -9838,7 +9838,7 @@
     {
       "key": "models/US_RAH66/lod0.glb",
       "archive_id": 2,
-      "offset": 62157280,
+      "offset": 62232112,
       "length": 161827,
       "raw_length": 245568,
       "kind_code": 128,
@@ -9849,7 +9849,7 @@
     {
       "key": "tex/tex_6c515bdde3ece3_b.ktx2",
       "archive_id": 2,
-      "offset": 62319112,
+      "offset": 62393944,
       "length": 152885,
       "raw_length": 152885,
       "kind_code": 11,
@@ -9871,7 +9871,7 @@
     {
       "key": "tex/tex_f5eaac9c74674d_n.ktx2",
       "archive_id": 2,
-      "offset": 62472000,
+      "offset": 62546832,
       "length": 42445,
       "raw_length": 42445,
       "kind_code": 11,
@@ -9893,7 +9893,7 @@
     {
       "key": "tex/tex_01fe9cb9ca5e79_b.ktx2",
       "archive_id": 2,
-      "offset": 62514448,
+      "offset": 62589280,
       "length": 21736,
       "raw_length": 21736,
       "kind_code": 11,
@@ -9915,7 +9915,7 @@
     {
       "key": "models/US_RQ170/lod2.glb",
       "archive_id": 0,
-      "offset": 1543712,
+      "offset": 1548328,
       "length": 9527,
       "raw_length": 12532,
       "kind_code": 130,
@@ -9926,7 +9926,7 @@
     {
       "key": "models/US_RQ170/lod1.glb",
       "archive_id": 2,
-      "offset": 62536184,
+      "offset": 62611016,
       "length": 19920,
       "raw_length": 26076,
       "kind_code": 129,
@@ -9937,7 +9937,7 @@
     {
       "key": "models/US_RQ170/lod0.glb",
       "archive_id": 2,
-      "offset": 62556104,
+      "offset": 62630936,
       "length": 35571,
       "raw_length": 46648,
       "kind_code": 128,
@@ -9948,7 +9948,7 @@
     {
       "key": "tex/tex_32a9fafd26086d_b.ktx2",
       "archive_id": 2,
-      "offset": 62591680,
+      "offset": 62666512,
       "length": 55966,
       "raw_length": 55966,
       "kind_code": 11,
@@ -9970,7 +9970,7 @@
     {
       "key": "tex/tex_7999b822773dc5_n.ktx2",
       "archive_id": 2,
-      "offset": 62647648,
+      "offset": 62722480,
       "length": 67477,
       "raw_length": 67477,
       "kind_code": 11,
@@ -9981,7 +9981,7 @@
     {
       "key": "models/US_RQ4B/lod2.glb",
       "archive_id": 0,
-      "offset": 1553240,
+      "offset": 1557856,
       "length": 10288,
       "raw_length": 13172,
       "kind_code": 130,
@@ -9992,7 +9992,7 @@
     {
       "key": "models/US_RQ4B/lod1.glb",
       "archive_id": 2,
-      "offset": 62715128,
+      "offset": 62789960,
       "length": 26272,
       "raw_length": 34940,
       "kind_code": 129,
@@ -10003,7 +10003,7 @@
     {
       "key": "models/US_RQ4B/lod0.glb",
       "archive_id": 2,
-      "offset": 62741400,
+      "offset": 62816232,
       "length": 71658,
       "raw_length": 98732,
       "kind_code": 128,
@@ -10014,7 +10014,7 @@
     {
       "key": "tex/tex_83d447fa9ad35f_b.ktx2",
       "archive_id": 2,
-      "offset": 62813064,
+      "offset": 62887896,
       "length": 59323,
       "raw_length": 59323,
       "kind_code": 11,
@@ -10036,7 +10036,7 @@
     {
       "key": "tex/tex_45f09eff2d57f6_n.ktx2",
       "archive_id": 2,
-      "offset": 62872392,
+      "offset": 62947224,
       "length": 24965,
       "raw_length": 24965,
       "kind_code": 11,
@@ -10047,7 +10047,7 @@
     {
       "key": "models/US_RQ7/lod2.glb",
       "archive_id": 0,
-      "offset": 1563528,
+      "offset": 1568144,
       "length": 8335,
       "raw_length": 11720,
       "kind_code": 130,
@@ -10058,7 +10058,7 @@
     {
       "key": "models/US_RQ7/lod1.glb",
       "archive_id": 2,
-      "offset": 62897360,
+      "offset": 62972192,
       "length": 10158,
       "raw_length": 15116,
       "kind_code": 129,
@@ -10069,7 +10069,7 @@
     {
       "key": "models/US_RQ7/lod0.glb",
       "archive_id": 2,
-      "offset": 62907520,
+      "offset": 62982352,
       "length": 82502,
       "raw_length": 120876,
       "kind_code": 128,
@@ -10080,7 +10080,7 @@
     {
       "key": "tex/tex_1fe8d31c1bc06d_b.ktx2",
       "archive_id": 2,
-      "offset": 62990024,
+      "offset": 63064856,
       "length": 69680,
       "raw_length": 69680,
       "kind_code": 11,
@@ -10102,7 +10102,7 @@
     {
       "key": "tex/tex_b9e61cbb2feb74_n.ktx2",
       "archive_id": 2,
-      "offset": 63059704,
+      "offset": 63134536,
       "length": 72558,
       "raw_length": 72558,
       "kind_code": 11,
@@ -10113,7 +10113,7 @@
     {
       "key": "models/US_UH-1Y/lod2.glb",
       "archive_id": 0,
-      "offset": 1571864,
+      "offset": 1576480,
       "length": 22300,
       "raw_length": 32180,
       "kind_code": 130,
@@ -10124,7 +10124,7 @@
     {
       "key": "models/US_UH-1Y/lod1.glb",
       "archive_id": 2,
-      "offset": 63132264,
+      "offset": 63207096,
       "length": 80427,
       "raw_length": 114848,
       "kind_code": 129,
@@ -10135,7 +10135,7 @@
     {
       "key": "models/US_UH-1Y/lod0.glb",
       "archive_id": 2,
-      "offset": 63212696,
+      "offset": 63287528,
       "length": 275402,
       "raw_length": 374448,
       "kind_code": 128,
@@ -10146,7 +10146,7 @@
     {
       "key": "tex/tex_221e015a672f72_b.ktx2",
       "archive_id": 2,
-      "offset": 63488104,
+      "offset": 63562936,
       "length": 189868,
       "raw_length": 189868,
       "kind_code": 11,
@@ -10168,7 +10168,7 @@
     {
       "key": "tex/tex_860a8caeaa0b12_n.ktx2",
       "archive_id": 2,
-      "offset": 63677976,
+      "offset": 63752808,
       "length": 78321,
       "raw_length": 78321,
       "kind_code": 11,
@@ -10179,7 +10179,7 @@
     {
       "key": "tex/tex_8a6acdff129ba4_b.ktx2",
       "archive_id": 2,
-      "offset": 63756304,
+      "offset": 63831136,
       "length": 24647,
       "raw_length": 24647,
       "kind_code": 11,
@@ -10201,7 +10201,7 @@
     {
       "key": "models/US_UH60M/lod2.glb",
       "archive_id": 0,
-      "offset": 1594168,
+      "offset": 1598784,
       "length": 25099,
       "raw_length": 35260,
       "kind_code": 130,
@@ -10212,7 +10212,7 @@
     {
       "key": "models/US_UH60M/lod1.glb",
       "archive_id": 2,
-      "offset": 63780952,
+      "offset": 63855784,
       "length": 89317,
       "raw_length": 125616,
       "kind_code": 129,
@@ -10223,7 +10223,7 @@
     {
       "key": "models/US_UH60M/lod0.glb",
       "archive_id": 2,
-      "offset": 63870272,
+      "offset": 63945104,
       "length": 214752,
       "raw_length": 294556,
       "kind_code": 128,

@@ -94,7 +94,7 @@ export function createBattlefieldAdapter({
   }
 
   function getUnits() {
-    return (combatSystem?.heroUnits || []).filter(u => !u?.evacuated);
+    return (combatSystem?.heroUnits || []).filter(u => !u?.evacuated && !u?.deployInbound?.locked);
   }
 
   function getUnitFocus(id) {
@@ -102,7 +102,7 @@ export function createBattlefieldAdapter({
     if (!heroList) return null;
     for (let i = 0; i < heroList.length; i += 1) {
       const u = heroList[i];
-      if (!u || u.evacuated || u.id !== id) continue;
+      if (!u || u.evacuated || u.deployInbound?.locked || u.id !== id) continue;
       const p = u.node?.position;
       if (!p) return null;
       return { x: p.x, y: p.y, z: p.z, role: u.role };
@@ -322,6 +322,7 @@ export function createBattlefieldAdapter({
     getCombatMode: () => combatSystem?.combatMode || 'g01_vehicles',
     getLastCommandResult: () => combatSystem?.lastCommandResult || null,
     getFogSnapshot: (nowSec) => combatSystem?.getFogSnapshot?.(nowSec) || null,
+    getVisibleHordeClusters: (out) => combatSystem?.getVisibleHordeClusters?.(out) || [],
     queryFogAt: (wx, wz, opts) => combatSystem?.queryFogAt?.(wx, wz, opts) || null,
     getUnitFocus,
     getUnitAnchor: getUnitFocus,

@@ -1,13 +1,220 @@
-import {Mesh} from 'three';
-import {applyVehicleStyleToObject, createStylizedVehicleEnvMaps} from '../程序化载具/载具风格化材质.mjs';
+import * as THREE from 'three';
+import {createStylizedVehicleEnvMaps} from '../程序化载具/载具风格化材质.mjs';
+
+/**
+ * 丧尸独立写实压暗材质配方表（SCAV-48 · M1）。
+ * 与 129 辆载具的 `miniature_sand` 暗装甲强提亮完全解耦：
+ * - 取消载具暗部暴拉与泛白背光自发光，恢复晴日强主光（sunIntensity=3.20）下的真实明暗交界线与衣褶/腐肉雕刻感；
+ * - 同步导出 `farToneScale / farEnvIntensity` 供远替身同色阶联动，消除近暗远亮断层；
+ * - 保留 `legacy` 对照档用于前后对比验收，默认采用 `standard`（写实污浊立体）。
+ */
+export const DEFAULT_ZOMBIE_MATERIAL_PRESET = 'standard';
+
+export const ZOMBIE_MATERIAL_PRESETS = Object.freeze({
+  light: Object.freeze({
+    key: 'light',
+    label: '轻压暗 · 清透写实',
+    darkLiftMode: 0,
+    albedoScale: 0.72,
+    albedoPow: 1.06,
+    albedoLift: 0.0,
+    saturation: 0.94,
+    tint: Object.freeze([0.98, 0.98, 0.98]),
+    metalnessScale: 0.30,
+    metalnessMax: 0.10,
+    roughnessMin: 0.76,
+    roughnessMax: 0.92,
+    aoMapIntensity: 1.25,
+    normalScale: 1.38,
+    envIntensity: 0.26,
+    heightGradLow: 0.70,
+    heightGradHigh: 0.96,
+    shadowFloor: 0.014,
+    rimStrength: 0.024,
+    rimColor: Object.freeze([0.82, 0.84, 0.86]),
+    shadeJitter: 0.09,
+    farToneScale: 0.74,
+    farEnvIntensity: 0.34,
+  }),
+  standard: Object.freeze({
+    key: 'standard',
+    label: '标准写实 · 污浊立体（默认）',
+    darkLiftMode: 0,
+    albedoScale: 0.65,
+    albedoPow: 1.10,
+    albedoLift: 0.0,
+    saturation: 0.90,
+    tint: Object.freeze([0.96, 0.97, 0.99]),
+    metalnessScale: 0.26,
+    metalnessMax: 0.08,
+    roughnessMin: 0.80,
+    roughnessMax: 0.94,
+    aoMapIntensity: 1.32,
+    normalScale: 1.48,
+    envIntensity: 0.24,
+    heightGradLow: 0.62,
+    heightGradHigh: 1.12,
+    shadowFloor: 0.012,
+    rimStrength: 0.036,
+    rimColor: Object.freeze([0.84, 0.87, 0.90]),
+    shadeJitter: 0.16,
+    farToneScale: 0.66,
+    farEnvIntensity: 0.30,
+  }),
+  heavy: Object.freeze({
+    key: 'heavy',
+    label: '重度黑潮 · RESTAND 暗影',
+    darkLiftMode: 0,
+    albedoScale: 0.38,
+    albedoPow: 1.26,
+    albedoLift: 0.0,
+    saturation: 0.74,
+    tint: Object.freeze([0.92, 0.94, 0.98]),
+    metalnessScale: 0.22,
+    metalnessMax: 0.06,
+    roughnessMin: 0.85,
+    roughnessMax: 0.96,
+    aoMapIntensity: 1.55,
+    normalScale: 1.55,
+    envIntensity: 0.13,
+    heightGradLow: 0.46,
+    heightGradHigh: 0.86,
+    shadowFloor: 0.003,
+    rimStrength: 0.022,
+    rimColor: Object.freeze([0.72, 0.78, 0.84]),
+    shadeJitter: 0.12,
+    farToneScale: 0.40,
+    farEnvIntensity: 0.16,
+  }),
+  legacy: Object.freeze({
+    key: 'legacy',
+    label: '旧版基线 · 载具提亮对照',
+    darkLiftMode: 1,
+    albedoScale: 1.0,
+    albedoPow: 0.72,
+    albedoLift: 0.032,
+    saturation: 1.22,
+    tint: Object.freeze([1.03, 1.01, 0.94]),
+    metalnessScale: 0.36,
+    metalnessMax: 0.12,
+    roughnessMin: 0.66,
+    roughnessMax: 0.88,
+    aoMapIntensity: 1.0,
+    normalScale: 1.28,
+    envIntensity: 0.45,
+    heightGradLow: 0.86,
+    heightGradHigh: 1.04,
+    shadowFloor: 0.055,
+    rimStrength: 0.12,
+    rimColor: Object.freeze([1.0, 0.96, 0.86]),
+    shadeJitter: 0.0,
+    farToneScale: 1.0,
+    farEnvIntensity: 0.78,
+  }),
+});
+
+export const ZOMBIE_MATERIAL_PRESET_LIST = Object.freeze([
+  ZOMBIE_MATERIAL_PRESETS.light,
+  ZOMBIE_MATERIAL_PRESETS.standard,
+  ZOMBIE_MATERIAL_PRESETS.heavy,
+]);
+
+let _activePresetKey = DEFAULT_ZOMBIE_MATERIAL_PRESET;
+const _activeMaterialRecords = new Set();
+const _presetListeners = new Set();
+
+function resolvePreset(key) {
+  return Object.hasOwn(ZOMBIE_MATERIAL_PRESETS, key)
+    ? ZOMBIE_MATERIAL_PRESETS[key]
+    : ZOMBIE_MATERIAL_PRESETS[DEFAULT_ZOMBIE_MATERIAL_PRESET];
+}
+
+const _sharedPresetUniforms = (() => {
+  const p = resolvePreset(_activePresetKey);
+  return {
+    uDarkLiftMode: {value: p.darkLiftMode},
+    uAlbedoScale: {value: p.albedoScale},
+    uAlbedoPow: {value: p.albedoPow},
+    uAlbedoLift: {value: p.albedoLift},
+    uSaturation: {value: p.saturation},
+    uZombieTint: {value: new THREE.Vector3(...p.tint)},
+    uShadowFloor: {value: p.shadowFloor},
+    uHeightLow: {value: p.heightGradLow},
+    uHeightHigh: {value: p.heightGradHigh},
+    uRimStrength: {value: p.rimStrength},
+    uRimColor: {value: new THREE.Color(...p.rimColor)},
+    uShadeJitter: {value: p.shadeJitter},
+  };
+})();
+
+function applyPresetToMaterialRecord(rec, preset) {
+  const {material, origMetal, origRough, normalSignY} = rec;
+  material.metalness = Math.min(preset.metalnessMax, origMetal * preset.metalnessScale);
+  material.roughness = Math.max(preset.roughnessMin, Math.min(preset.roughnessMax, origRough));
+  material.envMapIntensity = preset.envIntensity;
+  if (material.aoMap) {
+    material.aoMapIntensity = preset.aoMapIntensity;
+  }
+  if (material.normalMap) {
+    material.normalScale.set(preset.normalScale, preset.normalScale * normalSignY);
+  }
+}
+
+export function getZombieMaterialPreset() {
+  return _activePresetKey;
+}
+
+export function getZombieMaterialPresetConfig(key = _activePresetKey) {
+  return resolvePreset(key);
+}
+
+export function subscribeZombieMaterialPreset(listener) {
+  if (typeof listener !== 'function') return () => {};
+  _presetListeners.add(listener);
+  return () => {
+    _presetListeners.delete(listener);
+  };
+}
+
+export function setZombieMaterialPreset(presetKey) {
+  const preset = resolvePreset(presetKey);
+  _activePresetKey = preset.key;
+  _sharedPresetUniforms.uDarkLiftMode.value = preset.darkLiftMode;
+  _sharedPresetUniforms.uAlbedoScale.value = preset.albedoScale;
+  _sharedPresetUniforms.uAlbedoPow.value = preset.albedoPow;
+  _sharedPresetUniforms.uAlbedoLift.value = preset.albedoLift;
+  _sharedPresetUniforms.uSaturation.value = preset.saturation;
+  _sharedPresetUniforms.uZombieTint.value.set(...preset.tint);
+  _sharedPresetUniforms.uShadowFloor.value = preset.shadowFloor;
+  _sharedPresetUniforms.uHeightLow.value = preset.heightGradLow;
+  _sharedPresetUniforms.uHeightHigh.value = preset.heightGradHigh;
+  _sharedPresetUniforms.uRimStrength.value = preset.rimStrength;
+  _sharedPresetUniforms.uRimColor.value.setRGB(...preset.rimColor);
+  _sharedPresetUniforms.uShadeJitter.value = preset.shadeJitter;
+  for (const rec of _activeMaterialRecords) {
+    applyPresetToMaterialRecord(rec, preset);
+  }
+  for (const fn of _presetListeners) {
+    try {
+      fn(preset.key, preset);
+    } catch {
+      // 忽略单听者异常，避免中断其他材质联动
+    }
+  }
+  return preset.key;
+}
 
 const SKINNING_DECLARATIONS = /* glsl */ `
   uniform highp sampler2D uZombiePose;
+  uniform vec2 uZombieBoundsY;
   attribute vec4 skinIndex;
   attribute vec4 skinWeight;
   attribute vec3 aPoseRows;
   attribute float aHitFlash;
+  attribute float aZombieShade;
   varying float vZombieHitFlash;
+  varying float vZombieHeightFrac;
+  varying float vZombieShade;
 
   mat3 zombieRotation(vec4 q) {
     vec3 t = 2.0 * q.xyz;
@@ -52,12 +259,16 @@ const SKINNING_DECLARATIONS = /* glsl */ `
 
 const SKINNING_DECLARATIONS_BLENDED = /* glsl */ `
   uniform highp sampler2D uZombiePose;
+  uniform vec2 uZombieBoundsY;
   attribute vec4 skinIndex;
   attribute vec4 skinWeight;
   attribute vec3 aPoseRows;
   attribute vec4 aPrevPoseRows;
   attribute float aHitFlash;
+  attribute float aZombieShade;
   varying float vZombieHitFlash;
+  varying float vZombieHeightFrac;
+  varying float vZombieShade;
 
   mat3 zombieRotation(vec4 q) {
     vec3 t = 2.0 * q.xyz;
@@ -132,48 +343,152 @@ const SKINNING_NORMAL = /* glsl */ `
   #endif
 `;
 
+const FRAGMENT_UNIFORMS = /* glsl */ `
+  uniform float uDarkLiftMode;
+  uniform float uAlbedoScale;
+  uniform float uAlbedoPow;
+  uniform float uAlbedoLift;
+  uniform float uSaturation;
+  uniform vec3 uZombieTint;
+  uniform float uShadowFloor;
+  uniform float uHeightLow;
+  uniform float uHeightHigh;
+  uniform float uRimStrength;
+  uniform vec3 uRimColor;
+  uniform float uShadeJitter;
+  varying float vZombieHitFlash;
+  varying float vZombieHeightFrac;
+  varying float vZombieShade;
+`;
+
 export function createZombieEnvironment(renderer) {
   const maps = createStylizedVehicleEnvMaps(renderer);
   return {envMap: maps.sandboxEnv, dispose: maps.dispose};
 }
 
 export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
-  const original = asset.material.clone();
-  // 让角色统一走共享 PBR 提亮逻辑，随后还原透明状态及法线 Y 轴方向。
-  original.transparent = false;
-  original.name = 'zombie_surface';
-  const template = new Mesh(asset.geometry, original);
-  const style = applyVehicleStyleToObject(template, {
-    envMap,
-    outlineEnabled: false,
-    castShadow: false,
-    receiveShadow: false,
-  });
-  const material = template.material;
+  const material = asset.material.clone();
+  material.name = 'zombie_surface_stylized';
   material.transparent = asset.material.transparent;
-  if (material.normalMap) material.normalScale.y *= Math.sign(asset.material.normalScale.y);
   material.forceSinglePass = true;
-  const styleCompile = material.onBeforeCompile;
-  const styleKey = material.customProgramCacheKey();
+  if (envMap !== undefined) {
+    material.envMap = envMap || null;
+  }
+  if (material.map) {
+    material.map.anisotropy = 8;
+  }
+  if (material.normalMap) {
+    material.normalMap.anisotropy = 8;
+  }
+
+  const origMetal = Number.isFinite(asset.material?.metalness) ? asset.material.metalness : 0.12;
+  const origRough = Number.isFinite(asset.material?.roughness) ? asset.material.roughness : 0.84;
+  const rawNormalY = asset.material?.normalScale?.y;
+  const normalSignY = Number.isFinite(rawNormalY) && rawNormalY < 0 ? -1 : 1;
+
+  let minY = 0;
+  let spanY = 1.85;
+  if (asset.geometry) {
+    if (!asset.geometry.boundingBox) asset.geometry.computeBoundingBox();
+    const box = asset.geometry.boundingBox;
+    if (box && Number.isFinite(box.min.y) && Number.isFinite(box.max.y)) {
+      minY = box.min.y;
+      spanY = Math.max(0.25, box.max.y - box.min.y);
+    }
+  }
+  const boundsY = new THREE.Vector2(minY, spanY);
+
+  const rec = {material, origMetal, origRough, normalSignY};
+  applyPresetToMaterialRecord(rec, resolvePreset(_activePresetKey));
+  _activeMaterialRecords.add(rec);
+
   const pose = {value: asset.pose};
   const useBlend = Boolean(clipBlend);
   const decls = useBlend ? SKINNING_DECLARATIONS_BLENDED : SKINNING_DECLARATIONS;
-  material.customProgramCacheKey = () => `${styleKey}/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
-  material.onBeforeCompile = (shader, renderer) => {
-    styleCompile.call(material, shader, renderer);
+  material.customProgramCacheKey = () => `scv-zombie-stylized-pbr-v4/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
+  material.onBeforeCompile = shader => {
     shader.uniforms.uZombiePose = pose;
+    shader.uniforms.uZombieBoundsY = {value: boundsY};
+    shader.uniforms.uDarkLiftMode = _sharedPresetUniforms.uDarkLiftMode;
+    shader.uniforms.uAlbedoScale = _sharedPresetUniforms.uAlbedoScale;
+    shader.uniforms.uAlbedoPow = _sharedPresetUniforms.uAlbedoPow;
+    shader.uniforms.uAlbedoLift = _sharedPresetUniforms.uAlbedoLift;
+    shader.uniforms.uSaturation = _sharedPresetUniforms.uSaturation;
+    shader.uniforms.uZombieTint = _sharedPresetUniforms.uZombieTint;
+    shader.uniforms.uShadowFloor = _sharedPresetUniforms.uShadowFloor;
+    shader.uniforms.uHeightLow = _sharedPresetUniforms.uHeightLow;
+    shader.uniforms.uHeightHigh = _sharedPresetUniforms.uHeightHigh;
+    shader.uniforms.uRimStrength = _sharedPresetUniforms.uRimStrength;
+    shader.uniforms.uRimColor = _sharedPresetUniforms.uRimColor;
+    shader.uniforms.uShadeJitter = _sharedPresetUniforms.uShadeJitter;
+
     shader.vertexShader = decls + shader.vertexShader
       .replace('#include <skinnormal_vertex>', SKINNING_NORMAL)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         transformed = zombieSkinRotation * transformed + zombieSkinTranslation;
+        vZombieHeightFrac = clamp((transformed.y - uZombieBoundsY.x) / uZombieBoundsY.y, 0.0, 1.0);
+        // SCAV-61：0 DC 顶点级受击弹性震颤（受击瞬间上半身微幅后缩震动，增强 540p 命中手感）
+        float zomJolt = smoothstep(0.08, 1.0, clamp(aHitFlash, 0.0, 1.0));
+        if (zomJolt > 0.001) {
+          float upperW = smoothstep(0.22, 0.95, vZombieHeightFrac);
+          float pulse = sin(zomJolt * 12.56637) * zomJolt;
+          transformed.z -= upperW * zomJolt * 0.14;
+          transformed.x += upperW * pulse * 0.055;
+          transformed.y -= upperW * zomJolt * 0.045;
+        }
         vZombieHitFlash = aHitFlash;
+        vZombieShade = aZombieShade;
       `);
-    shader.fragmentShader = `varying float vZombieHitFlash;\n` + shader.fragmentShader
+
+    shader.fragmentShader = FRAGMENT_UNIFORMS + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 zomLin = max(diffuseColor.rgb, vec3(0.0));
+        float zomSrcLum = dot(zomLin, vec3(0.2126, 0.7152, 0.0722));
+        if (uDarkLiftMode > 0.5) {
+          float zomDarkMask = 1.0 - smoothstep(0.05, 0.38, zomSrcLum);
+          float zomEffPow = mix(1.0, uAlbedoPow, zomDarkMask);
+          zomLin = pow(max(zomLin, vec3(1e-4)), vec3(zomEffPow)) + vec3(uAlbedoLift) * zomDarkMask;
+          zomLin *= mix(vec3(1.0), uZombieTint, 0.5 + 0.5 * zomDarkMask);
+        } else {
+          zomLin = pow(max(zomLin, vec3(1e-4)), vec3(uAlbedoPow)) * uAlbedoScale;
+          zomLin *= uZombieTint;
+        }
+        float zomLum2 = dot(zomLin, vec3(0.2126, 0.7152, 0.0722));
+        zomLin = mix(vec3(zomLum2), zomLin, uSaturation);
+        zomLin *= mix(uHeightLow, uHeightHigh, clamp(vZombieHeightFrac, 0.0, 1.0));
+        zomLin *= clamp(1.0 + vZombieShade * uShadeJitter, 0.72, 1.24);
+        diffuseColor.rgb = clamp(zomLin, 0.0, 0.90);
+      `)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        vec3 zomViewDir = normalize(vViewPosition);
+        vec3 zomViewNorm = normalize(normal);
+        float zomNdotV = clamp(abs(dot(zomViewNorm, zomViewDir)), 0.0, 1.0);
+        float zomGrazing = 1.0 - zomNdotV;
+        float zomDiffLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        float zomShadowMask = (1.0 - smoothstep(0.16, 0.52, zomDiffLum)) * mix(1.15, 0.65, clamp(vZombieHeightFrac, 0.0, 1.0));
+        totalEmissiveRadiance += diffuseColor.rgb * (uShadowFloor * zomShadowMask);
+        float zomRimMask = smoothstep(0.36, 0.78, zomGrazing) * (0.45 + 0.55 * vZombieHeightFrac);
+        totalEmissiveRadiance += mix(diffuseColor.rgb, uRimColor, 0.45) * (uRimStrength * zomRimMask);
+      `)
       .replace('#include <opaque_fragment>', `
-        outgoingLight = max(outgoingLight, vec3(0.012));
-        outgoingLight += vec3(0.65, 0.26, 0.12) * clamp(vZombieHitFlash, 0.0, 1.0);
+        outgoingLight = max(outgoingLight, vec3(0.006));
+        float zomHf = clamp(vZombieHitFlash, 0.0, 1.0);
+        float zomPop = smoothstep(0.58, 1.0, zomHf);
+        float zomCrimson = smoothstep(0.02, 0.72, zomHf);
+        outgoingLight += vec3(0.58, 0.09, 0.06) * (zomCrimson * 0.62) + vec3(1.12, 0.84, 0.66) * (zomPop * 0.78);
         #include <opaque_fragment>
       `);
   };
-  return {material, dispose: style.dispose};
+  material.needsUpdate = true;
+
+  let disposed = false;
+  return {
+    material,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      _activeMaterialRecords.delete(rec);
+      material.dispose();
+    },
+  };
 }

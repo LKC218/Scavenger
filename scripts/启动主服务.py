@@ -7,11 +7,12 @@
 - /play        : 4C 9km 程序化大地图实战 HUD
 - /editor      : 9km 地图编辑器与实时物理派生抽屉
 - /air-lab     : 固定翼单机试飞台快捷路由（重定向至 /play?mode=air-lab&unit=US_A10，透传 unit/aspect）
+- /horde-lab   : 9km 尸群模拟实验室快捷路由（重定向至 /play?mode=horde-lab，默认 0 载具，透传 pop/aspect/fog/dev）
 - /ui-spec     : Code SSOT V2.2 全局 UI/UX 活体规范台
 - /ui/*        : 全局唯一 UI/UX 样式、标绘与交互控件单源
 - /dev/*       : 载具混编演训(/dev/battlefield)、前线资产库(/dev/library/)、音效索引(/dev/audio/)、空战音效试听(/dev/air-audio)
 - /dev/zombies-lab : 程序化丧尸 680p 检视台（src/程序化丧尸/index.html）
-- /b0..b4/* /v0..v3/* /portraits/* /vendor/* /vehicles/* /media/* : 底层资产 HTTP 206 Range / Gzip / ETag 只读分发
+- /b0..b4/* /v0..v3/* /portraits/* /portraits/atlas/* /portraits/posters/* /vendor/* /vehicles/* /media/* : 底层资产 HTTP 206 Range / Gzip / ETag 只读分发
 - /zombies-v1/* : zombies-v1 丧尸索引与 .scvzom 双包归档（三文件齐全的 local-data 优先，不齐回退 public/assets/zombies-v1/）
 """
 from __future__ import annotations
@@ -61,10 +62,14 @@ VEH_APP_DIR = ROOT / "src" / "程序化载具"
 LIB_APP_DIR = ROOT / "src" / "资料库"
 AUDIO_APP_DIR = ROOT / "src" / "音效索引"
 ZOM_APP_DIR = ROOT / "src" / "程序化丧尸"
+TECH_VAULT_APP_DIR = ROOT / "src" / "技术资料库"
+TECH_VAULT_DOCS_DIR = ROOT / "docs" / "技术资料库"
 
 MAP_DATA_DIR = ROOT / "local-data" / "程序化地图" / "V001-fcf46de3"
 VEH_DATA_DIR = ROOT / "local-data" / "程序化载具" / "V001-b4570e71"
 VEH_PORTRAIT_DIR = VEH_DATA_DIR / "V6-兵牌插画"
+VEH_PORTRAIT_ATLAS_DIR = VEH_DATA_DIR / "V7-银白微浮雕图集"
+VEH_POSTER_ATLAS_DIR = VEH_DATA_DIR / "V10-流派B海报图集"
 VEH_TMP_ORIG_DIR = ROOT / "tmp" / "程序化载具-V001-b4570e71" / "originals"
 VEH_REPORT_DIR = ROOT / "reports" / "程序化载具"
 FORMAL_VEH_MODEL_DIR = ROOT / "local-data" / "资源库" / "当前资源" / "模型"
@@ -82,8 +87,8 @@ PUBLIC_ZOM_DIR = PUBLIC_ASSETS_DIR / "zombies-v1"
 ZOM_V1_FILES = ("zombies-index.scvi", "zombies-core.scvzom", "zombies-detail.scvzom")
 HORDE_AUDIO_WHITELIST: dict[str, dict[str, object]] = {
     "swarm_loop": {
-        "file": "Zomb_The-Swarm-默认-a93db0c6.wav",
-        "event": "Zomb_The Swarm",
+        "file": "Zomb_Runner-历史基线-fe60b956.wav",
+        "event": "Zomb_Humanoid_Bed",
         "category": "ambience",
         "loop": True,
     },
@@ -94,7 +99,7 @@ HORDE_AUDIO_WHITELIST: dict[str, dict[str, object]] = {
         "loop": True,
     },
     "runner_chase": {
-        "file": "Zomb_Runner-移动12-地表1-bc3f2259.wav",
+        "file": "Zomb_Runner-移动5-地表1-ade57806.wav",
         "event": "Zomb_Runner",
         "category": "chase",
         "loop": True,
@@ -143,6 +148,8 @@ ROUTE_ALIASES: dict[str, str] = {
     "editor": "/editor",
     "air-lab": "/air-lab",
     "airlab": "/air-lab",
+    "horde-lab": "/horde-lab",
+    "hordelab": "/horde-lab",
     "ui-spec": "/ui-spec",
     "spec": "/ui-spec",
     "battlefield": "/dev/battlefield",
@@ -151,8 +158,11 @@ ROUTE_ALIASES: dict[str, str] = {
     "air-audio": "/dev/air-audio",
     "dualsense-lab": "/dev/dualsense-lab",
     "zombies-lab": "/dev/zombies-lab",
+    "tech-vault": "/dev/tech-vault",
+    "airdrop-lab": "/dev/airdrop-lab",
+    "airdroplab": "/dev/airdrop-lab",
 }
-QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab")
+QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "airdrop-lab", "horde-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab", "tech-vault")
 CONTROL_ACTIONS = ("open", "start", "stop", "restart", "status", "menu", "logs", "serve", "help")
 ALL_ACTIONS = CONTROL_ACTIONS + QUICK_ROUTE_ACTIONS
 
@@ -206,6 +216,8 @@ CONTENT_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
     ".wav": "audio/wav",
     ".ogg": "audio/ogg",
     ".flac": "audio/flac",
@@ -812,6 +824,12 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return INTERACT_APP_DIR / "DualSense试验台.html"
         if raw_path in ("/dev/zombies-lab", "/dev/zombies-lab/"):
             return ZOM_APP_DIR / "index.html"
+        if raw_path in ("/dev/tech-vault", "/dev/tech-vault/"):
+            return TECH_VAULT_APP_DIR / "index.html"
+        if raw_path in ("/dev/airdrop-lab", "/dev/airdrop-lab/"):
+            return MAP_APP_DIR / "空运投送试验台.html"
+        if raw_path.startswith("/tech-vault-docs/"):
+            return safe_under(TECH_VAULT_DOCS_DIR, raw_path[len("/tech-vault-docs/") :])
 
         # 5. 开发工具保留视图：前线资产库 & 音效索引
         if raw_path == "/dev/library/":
@@ -865,6 +883,12 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         if raw_path.startswith("/v3/"):
             base = _pick_asset_dir(VEH_DATA_DIR / "V3-归档打包", PUBLIC_VEH_DIR / "v3", assets_src)
             return safe_under(base, raw_path[4:]) if base else None
+        if raw_path.startswith("/portraits/posters/"):
+            base = _pick_asset_dir(VEH_POSTER_ATLAS_DIR, PUBLIC_VEH_DIR / "posters-atlas", assets_src)
+            return safe_under(base, raw_path[len("/portraits/posters/"):]) if base else None
+        if raw_path.startswith("/portraits/atlas/"):
+            base = _pick_asset_dir(VEH_PORTRAIT_ATLAS_DIR, PUBLIC_VEH_DIR / "portraits-atlas", assets_src)
+            return safe_under(base, raw_path[len("/portraits/atlas/"):]) if base else None
         if raw_path.startswith("/portraits/"):
             base = _pick_asset_dir(VEH_PORTRAIT_DIR, PUBLIC_VEH_DIR / "portraits", assets_src)
             return safe_under(base, raw_path[11:]) if base else None
@@ -966,8 +990,25 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             self._redirect(f"/play?{target_qs}", send_body=send_body)
             return
 
+        if raw_path in ("/horde-lab", "/horde-lab/", "/dev/horde-lab", "/dev/horde-lab/"):
+            params = parse_qs(parsed.query, keep_blank_values=False)
+            extra_pairs = [
+                (k, v)
+                for k, vals in params.items()
+                if k != "mode"
+                for v in vals
+            ]
+            target_qs = urlencode([("mode", "horde-lab")] + extra_pairs)
+            self._redirect(f"/play?{target_qs}", send_body=send_body)
+            return
+
         if raw_path in ("/dev/air-audio", "/dev/air-audio/"):
             self._redirect("/dev/audio/%E7%A9%BA%E6%88%98%E9%9F%B3%E6%95%88%E5%AF%B9%E6%AF%94%E8%AF%95%E5%90%AC.html", send_body=send_body)
+            return
+
+        if raw_path in ("/airdrop-lab", "/airdrop-lab/"):
+            target = "/dev/airdrop-lab" + (f"?{parsed.query}" if parsed.query else "")
+            self._redirect(target, send_body=send_body)
             return
 
         if raw_path == "/healthz":
@@ -986,17 +1027,17 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "uptime_seconds": round(max(0.0, time.monotonic() - self.server.started_monotonic), 3),
                 "script_sha256": self.server.script_sha256,
                 "root_sha256": self.server.root_sha256,
-                "ui_spec_version": "V2.2",
+                "ui_spec_version": "V2.3",
                 "render_baseline": "stylized-680p-v1",
                 "source_sha256": compute_ui_spec_sha(),
-                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab"],
+                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/airdrop-lab", "/horde-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab", "/dev/tech-vault", "/dev/airdrop-lab"],
             }, send_body=send_body)
             return
 
         if raw_path in ("/api/status", "/api/ui-spec/status"):
             self._send_json({
                 "app": "scavenger-ui-ux-live-spec",
-                "version": "V2.2",
+                "version": "V2.3",
                 "unified_server": True,
                 "port": self.server.server_port,
                 "source_sha256": compute_ui_spec_sha(),
@@ -1997,6 +2038,8 @@ def print_foreground_panel(
         f"  9km 实战 : {base}/play",
         f"  地图编辑 : {base}/editor",
         f"  固定翼台 : {base}/air-lab",
+        f"  空运审核 : {base}/dev/airdrop-lab",
+        f"  尸群实验 : {base}/horde-lab",
         f"  UI 规范  : {base}/ui-spec",
         f"  资产来源 : {assets_source}{eff_desc}",
         f"  日志输出 : {log_mode}",
@@ -2216,6 +2259,8 @@ def interactive_menu(port: int) -> int:
         "5": ("全局 UI 规范台", "/ui-spec"),
         "6": ("前线资产库", "/dev/library/"),
         "7": ("系统设置", "/settings"),
+        "8": ("9km 尸群实验室", "/horde-lab"),
+        "9": ("固定翼试飞台", "/air-lab"),
     }
     while True:
         st = collect_status(port)
@@ -2234,7 +2279,7 @@ def interactive_menu(port: int) -> int:
         else:
             print("当前状态: 未运行", flush=True)
 
-        print("快捷键: [1]大厅 [2]武器库 [3]实战 [4]编辑器 [5]UI规范 [6]资产库 [7]设置", flush=True)
+        print("快捷键: [1]大厅 [2]武器库 [3]实战 [4]编辑器 [5]UI规范 [6]资产库 [7]设置 [8]尸群实验 [9]固定翼台", flush=True)
         print("        [r]平滑重启 [s]停止服务 [l]查看最近日志 [回车]刷新 [q]退出", flush=True)
         try:
             choice = input("请选择操作: ").strip().lower()

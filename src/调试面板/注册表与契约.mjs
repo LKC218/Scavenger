@@ -16,6 +16,7 @@ export const DEV_PANEL_ROUTES = Object.freeze([
   'play',
   'editor',
   'air-lab',
+  'airdrop-lab',
   'lobby',
   'armory',
   'settings',

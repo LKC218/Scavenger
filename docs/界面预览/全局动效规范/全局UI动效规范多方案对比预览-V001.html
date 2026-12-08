@@ -1,0 +1,2214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scavenger · 全局 UI 动效规范多方案对比实验室 V001</title>
+  <style>
+    /* =========================================================================
+       Code SSOT V2.2 令牌基线（A3 烟炭双金 × B2 微描边 × C4 外柔内锐 · 零外部依赖）
+       ========================================================================= */
+    :root {
+      color-scheme: dark;
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(19, 20, 28, 0.92);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-bg-hover: rgba(255, 255, 255, 0.085);
+
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.52);
+
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+
+      --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      --ui-accent-glow: rgba(240, 211, 114, 0.24);
+
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-plane: #b197fc;
+      --ui-state-select: #f0d372;
+      --ui-state-warn: #ffb800;
+      --ui-state-danger: #ff5266;
+      --ui-state-safe: #3cd69f;
+
+      --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "Impact", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+
+      /* 动态可切换动效令牌（由当前选定方案 + 慢放倍率驱动） */
+      --m-scale: 1;
+      --m-dur-instant: 70ms;
+      --m-dur-micro: 100ms;
+      --m-dur-std: 190ms;
+      --m-dur-panel: 280ms;
+      --m-dur-exit: 130ms;
+      --m-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+      --m-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --m-ease-flip: cubic-bezier(0.22, 1, 0.36, 1);
+      --m-ease-mech: cubic-bezier(0.2, 0, 0, 1);
+      --m-hover-lift: -3px;
+      --m-press-y: 1px;
+      --m-nav-shift: 4px;
+    }
+
+    /* 四套全局动效方案主题作用域（无任何容器 transform: scale） */
+    body[data-scheme="precision"] {
+      --m-dur-instant: 65ms;
+      --m-dur-micro: 95ms;
+      --m-dur-std: 190ms;
+      --m-dur-panel: 280ms;
+      --m-dur-exit: 130ms;
+      --m-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+      --m-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --m-ease-flip: cubic-bezier(0.22, 1, 0.36, 1);
+      --m-ease-mech: cubic-bezier(0.2, 0, 0, 1);
+      --m-hover-lift: -3px;
+      --m-press-y: 1px;
+      --m-nav-shift: 4px;
+    }
+
+    body[data-scheme="spring"] {
+      --m-dur-instant: 90ms;
+      --m-dur-micro: 150ms;
+      --m-dur-std: 290ms;
+      --m-dur-panel: 420ms;
+      --m-dur-exit: 185ms;
+      --m-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+      --m-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+      --m-ease-flip: cubic-bezier(0.32, 1.32, 0.44, 1);
+      --m-ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
+      --m-hover-lift: -6px;
+      --m-press-y: 2px;
+      --m-nav-shift: 7px;
+    }
+
+    body[data-scheme="optical"] {
+      --m-dur-instant: 70ms;
+      --m-dur-micro: 110ms;
+      --m-dur-std: 230ms;
+      --m-dur-panel: 340ms;
+      --m-dur-exit: 120ms;
+      --m-ease-enter: cubic-bezier(0.12, 0.96, 0.22, 1);
+      --m-ease-exit: cubic-bezier(0.55, 0, 1, 0.45);
+      --m-ease-flip: cubic-bezier(0.16, 1, 0.3, 1);
+      --m-ease-mech: cubic-bezier(0.14, 0.98, 0.2, 1);
+      --m-hover-lift: -4px;
+      --m-press-y: 1px;
+      --m-nav-shift: 6px;
+    }
+
+    body[data-scheme="esports"] {
+      --m-dur-instant: 35ms;
+      --m-dur-micro: 55ms;
+      --m-dur-std: 85ms;
+      --m-dur-panel: 115ms;
+      --m-dur-exit: 60ms;
+      --m-ease-enter: cubic-bezier(0.1, 0.9, 0.2, 1);
+      --m-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --m-ease-flip: cubic-bezier(0.15, 0.95, 0.25, 1);
+      --m-ease-mech: cubic-bezier(0.12, 0.92, 0.2, 1);
+      --m-hover-lift: 0px;
+      --m-press-y: 1px;
+      --m-nav-shift: 0px;
+    }
+
+    body.is-reduced {
+      --m-scale: 0.01 !important;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(960px 440px at 86% -4%, rgba(240, 211, 114, 0.08), transparent 62%),
+        radial-gradient(760px 420px at 8% 30%, rgba(56, 229, 192, 0.045), transparent 62%),
+        var(--ui-bg-canvas);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 13.5px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================================
+       顶部固定评审总控栏（1~4 切方案 · 慢放倍率 · 音效 · Reduced · 导出 JSON）
+       ========================================================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(13, 14, 19, 0.90);
+      backdrop-filter: blur(16px) saturate(1.16);
+      -webkit-backdrop-filter: blur(16px) saturate(1.16);
+      border-bottom: 1px solid var(--ui-line-base);
+      padding: 10px 20px;
+    }
+
+    .topbar-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .brand-sigil {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--ui-r-control);
+      display: grid;
+      place-items: center;
+      background: rgba(240, 211, 114, 0.14);
+      border: 1px solid rgba(240, 211, 114, 0.52);
+    }
+
+    .brand-title {
+      font-family: var(--ui-font-display);
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--ui-state-select);
+      line-height: 1.05;
+    }
+
+    .brand-sub {
+      display: block;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+      letter-spacing: 0.08em;
+    }
+
+    .scheme-tabs {
+      position: relative;
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--ui-line-subtle);
+    }
+
+    .scheme-ink {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      height: calc(100% - 8px);
+      border-radius: var(--ui-r-sm);
+      background: rgba(240, 211, 114, 0.16);
+      border: 1px solid rgba(240, 211, 114, 0.78);
+      box-shadow: 0 0 18px rgba(240, 211, 114, 0.16);
+      pointer-events: none;
+      z-index: 0;
+      transition:
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-flip),
+        width calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-flip);
+    }
+
+    .scheme-btn {
+      position: relative;
+      z-index: 1;
+      padding: 7px 12px;
+      border: none;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .scheme-btn:hover { color: var(--ui-text-primary); }
+    .scheme-btn.is-active { color: var(--ui-state-select); }
+
+    .kbd-mini {
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--ui-line-subtle);
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .scheme-btn.is-active .kbd-mini {
+      background: rgba(240, 211, 114, 0.20);
+      border-color: rgba(240, 211, 114, 0.55);
+      color: var(--ui-state-select);
+    }
+
+    .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      border-radius: var(--ui-r-sm);
+      border: 1px solid var(--ui-line-base);
+      background: rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+    }
+
+    .pill-opt {
+      padding: 5px 9px;
+      border: none;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .pill-opt:hover { color: var(--ui-text-primary); }
+    .pill-opt.is-active {
+      background: rgba(240, 211, 114, 0.18);
+      color: var(--ui-state-select);
+    }
+
+    .tool-btn {
+      padding: 6px 11px;
+      border-radius: var(--ui-r-sm);
+      border: 1px solid var(--ui-line-base);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.10);
+    }
+
+    .tool-btn.is-on {
+      border-color: var(--ui-ch-ground);
+      color: var(--ui-ch-ground);
+      background: rgba(56, 229, 192, 0.12);
+    }
+
+    .tool-btn.is-primary {
+      background: var(--ui-accent-grad);
+      border-color: rgba(255, 232, 152, 0.85);
+      color: var(--ui-text-inverse);
+    }
+
+    .tool-btn.is-primary:hover {
+      filter: brightness(1.06);
+      color: var(--ui-text-inverse);
+    }
+
+    /* =========================================================================
+       主内容画布
+       ========================================================================= */
+    .page-wrap {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 18px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 当前方案档案卡（含 SVG Bezier 实时可视化 + 令牌数值） */
+    .scheme-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr) minmax(260px, 0.75fr);
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: var(--ui-r-surface);
+      background: var(--ui-bg-pod);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(4, 5, 10, 0.45);
+    }
+
+    .eyebrow {
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--ui-state-select);
+      text-transform: uppercase;
+    }
+
+    .scheme-name {
+      margin: 4px 0 6px;
+      font-family: var(--ui-font-display);
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: var(--ui-text-primary);
+    }
+
+    .scheme-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--ui-text-secondary);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tag-chip {
+      padding: 3px 8px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--ui-line-subtle);
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      color: var(--ui-text-secondary);
+    }
+
+    .tag-chip.is-gold {
+      background: rgba(240, 211, 114, 0.12);
+      border-color: rgba(240, 211, 114, 0.42);
+      color: var(--ui-state-select);
+    }
+
+    .token-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-content: start;
+    }
+
+    .token-box {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--ui-line-subtle);
+    }
+
+    .token-box span {
+      display: block;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .token-box strong {
+      display: block;
+      margin-top: 2px;
+      font-family: var(--ui-font-mono);
+      font-size: 12.5px;
+      color: var(--ui-state-select);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .curve-card {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(9, 11, 17, 0.72);
+      border: 1px solid var(--ui-line-subtle);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .curve-svg {
+      width: 100%;
+      height: 112px;
+      display: block;
+    }
+
+    /* 试验台双列网格 */
+    .lab-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .lab-card {
+      position: relative;
+      padding: 16px 18px;
+      border-radius: var(--ui-r-surface);
+      background: var(--ui-bg-pod);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 32px rgba(4, 5, 10, 0.42);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lab-card.is-full {
+      grid-column: 1 / -1;
+    }
+
+    .lab-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--ui-line-subtle);
+    }
+
+    .lab-title {
+      margin: 2px 0 0;
+      font-family: var(--ui-font-display);
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--ui-text-primary);
+    }
+
+    .lab-sub {
+      font-size: 11.5px;
+      color: var(--ui-text-muted);
+      margin-top: 2px;
+    }
+
+    /* =========================================================================
+       试验台 A：四方案同屏同步赛跑轨道（一眼看清入场 vs 急停 vs 退场）
+       ========================================================================= */
+    .race-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .race-row {
+      display: grid;
+      grid-template-columns: 168px minmax(0, 1fr) 92px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .race-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .race-label .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--r-col, var(--ui-state-select));
+    }
+
+    .race-track {
+      position: relative;
+      height: 30px;
+      border-radius: 5px;
+      background: rgba(9, 11, 17, 0.78);
+      border: 1px solid var(--ui-line-subtle);
+      overflow: hidden;
+      padding: 4px;
+    }
+
+    .race-puck {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 68px;
+      height: 20px;
+      border-radius: 3px;
+      background: var(--r-col, var(--ui-state-select));
+      color: var(--ui-text-inverse);
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      transform: translate3d(0, 0, 0);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--r-col, #f0d372) 45%, transparent);
+    }
+
+    .race-meta {
+      font-family: var(--ui-font-mono);
+      font-size: 10.5px;
+      color: var(--ui-text-muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================================
+       试验台 B：主控按钮、双轨滚轮、鼠标微光 & FLIP 共享滑块
+       ========================================================================= */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tac-cta {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 12px 18px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid rgba(255, 232, 152, 0.85);
+      background: var(--ui-accent-grad);
+      color: var(--ui-text-inverse);
+      font-family: var(--ui-font-sans);
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(240, 211, 114, 0.22);
+      transition:
+        transform calc(var(--m-dur-micro) * var(--m-scale)) var(--m-ease-enter),
+        box-shadow calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        filter calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .tac-cta::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.55) 48%, transparent 72%);
+      transform: translate3d(-135%, 0, 0);
+      transition: transform calc(var(--m-dur-panel) * 1.6 * var(--m-scale)) var(--m-ease-enter);
+      pointer-events: none;
+    }
+
+    body[data-scheme="esports"] .tac-cta::before { display: none; }
+
+    .tac-cta:hover {
+      transform: translate3d(0, var(--m-hover-lift), 0);
+      box-shadow: 0 12px 30px rgba(240, 211, 114, 0.42);
+    }
+
+    .tac-cta:hover::before { transform: translate3d(135%, 0, 0); }
+
+    .tac-cta:active {
+      transform: translate3d(0, var(--m-press-y), 0);
+      transition-duration: calc(var(--m-dur-instant) * var(--m-scale));
+    }
+
+    /* 双轨滚轮文字：仅在方案 3 (Optical) 与方案 2 (Spring) 激活垂直滚动，方案 1/4 保持稳重瞬映 */
+    .slot-roll {
+      display: inline-block;
+      overflow: hidden;
+      height: 1.25em;
+      line-height: 1.25em;
+    }
+
+    .slot-roll-track {
+      display: flex;
+      flex-direction: column;
+      transform: translate3d(0, 0, 0);
+      transition: transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    body[data-scheme="optical"] .tac-cta:hover .slot-roll-track,
+    body[data-scheme="optical"] .tac-nav-row:hover .slot-roll-track,
+    body[data-scheme="spring"] .tac-cta:hover .slot-roll-track {
+      transform: translate3d(0, -50%, 0);
+    }
+
+    .tac-btn {
+      position: relative;
+      overflow: hidden;
+      padding: 9px 14px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      --mx: 50%;
+      --my: 50%;
+      transition:
+        transform calc(var(--m-dur-micro) * var(--m-scale)) var(--m-ease-enter),
+        border-color calc(var(--m-dur-micro) * var(--m-scale)) ease,
+        background calc(var(--m-dur-micro) * var(--m-scale)) ease,
+        color calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .tac-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(120px circle at var(--mx) var(--my), rgba(240, 211, 114, 0.20), transparent 68%);
+      opacity: 0;
+      transition: opacity calc(var(--m-dur-std) * var(--m-scale)) ease;
+      pointer-events: none;
+    }
+
+    body[data-scheme="esports"] .tac-btn::after { display: none; }
+
+    .tac-btn:hover {
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+      transform: translate3d(0, var(--m-hover-lift), 0);
+    }
+    .tac-btn:hover::after { opacity: 1; }
+    .tac-btn:active {
+      transform: translate3d(0, var(--m-press-y), 0);
+      transition-duration: calc(var(--m-dur-instant) * var(--m-scale));
+    }
+
+    .tac-btn.is-warn:hover { border-color: var(--ui-state-warn); color: var(--ui-state-warn); }
+    .tac-btn.is-danger:hover { border-color: var(--ui-state-danger); color: var(--ui-state-danger); }
+
+    /* FLIP 共享滑块分段器 */
+    .flip-strip {
+      position: relative;
+      display: inline-grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 7px;
+      background: rgba(9, 11, 17, 0.72);
+      border: 1px solid var(--ui-line-subtle);
+      width: 100%;
+    }
+
+    .flip-ink {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      height: calc(100% - 8px);
+      border-radius: var(--ui-r-sm);
+      background: rgba(240, 211, 114, 0.16);
+      border: 1px solid rgba(240, 211, 114, 0.80);
+      pointer-events: none;
+      z-index: 0;
+      transition:
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-flip),
+        width calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-flip);
+    }
+
+    .flip-opt {
+      position: relative;
+      z-index: 1;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+    .flip-opt:hover { color: var(--ui-text-primary); }
+    .flip-opt.is-active { color: var(--ui-state-select); }
+
+    /* 左侧指挥刃导航行 */
+    .tac-nav-row {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 11px 14px 11px 16px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      --mx: 50%;
+      --my: 50%;
+      transition:
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        border-color calc(var(--m-dur-micro) * var(--m-scale)) ease,
+        background calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .tac-nav-row::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      width: 2.5px;
+      height: 0;
+      background: var(--ui-state-select);
+      box-shadow: 0 0 10px var(--ui-state-select);
+      transform: translateY(-50%);
+      transition: height calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .tac-nav-row::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(150px circle at var(--mx) var(--my), rgba(240, 211, 114, 0.16), transparent 68%);
+      opacity: 0;
+      transition: opacity calc(var(--m-dur-std) * var(--m-scale)) ease;
+      pointer-events: none;
+    }
+
+    .tac-nav-row:hover {
+      transform: translate3d(var(--m-nav-shift), 0, 0);
+      border-color: rgba(240, 211, 114, 0.45);
+      background: rgba(240, 211, 114, 0.08);
+    }
+    .tac-nav-row:hover::before { height: 58%; }
+    .tac-nav-row:hover::after { opacity: 1; }
+
+    /* =========================================================================
+       试验台 C：自定义军工下拉 .ui-select（零原生 <select>）+ Toggle 开关
+       ========================================================================= */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ui-select-box {
+      position: relative;
+    }
+
+    .ui-select-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base);
+      background: rgba(9, 11, 17, 0.72);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .ui-select-btn:hover,
+    .ui-select-box.is-open .ui-select-btn {
+      border-color: var(--ui-state-select);
+    }
+
+    .ui-select-caret {
+      font-size: 10px;
+      color: var(--ui-state-select);
+      transition: transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .ui-select-box.is-open .ui-select-caret {
+      transform: rotate(180deg);
+    }
+
+    .ui-select-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 25;
+      padding: 4px;
+      border-radius: 7px;
+      background: #141620;
+      border: 1px solid rgba(240, 211, 114, 0.44);
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.68);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(0, -8px, 0);
+      clip-path: inset(0 0 100% 0 round 7px);
+      transition:
+        opacity calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit),
+        transform calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit),
+        clip-path calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+    }
+
+    .ui-select-box.is-open .ui-select-menu {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0);
+      clip-path: inset(0 0 0% 0 round 7px);
+      transition:
+        opacity calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        clip-path calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    /* 方案 2 (Spring) 菜单采用纯位移+透明，不裁切以展现轻微弹性过冲 */
+    body[data-scheme="spring"] .ui-select-menu {
+      clip-path: none;
+      transform: translate3d(0, -14px, 0);
+    }
+    body[data-scheme="spring"] .ui-select-box.is-open .ui-select-menu {
+      transform: translate3d(0, 0, 0);
+    }
+
+    .ui-select-opt {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      transition: background calc(var(--m-dur-instant) * var(--m-scale)) ease, color calc(var(--m-dur-instant) * var(--m-scale)) ease;
+    }
+
+    .ui-select-opt:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ui-text-primary);
+    }
+    .ui-select-opt.is-selected {
+      background: rgba(240, 211, 114, 0.14);
+      color: var(--ui-state-select);
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: var(--ui-r-control);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--ui-line-subtle);
+      cursor: pointer;
+    }
+
+    .tac-switch {
+      position: relative;
+      width: 38px;
+      height: 20px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid var(--ui-line-base);
+      transition:
+        background calc(var(--m-dur-micro) * var(--m-scale)) ease,
+        border-color calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .tac-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--ui-text-secondary);
+      transition:
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-flip),
+        background calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .switch-row[aria-checked="true"] .tac-switch {
+      background: rgba(240, 211, 114, 0.24);
+      border-color: var(--ui-state-select);
+    }
+    .switch-row[aria-checked="true"] .tac-switch::after {
+      transform: translate3d(18px, 0, 0);
+      background: var(--ui-state-select);
+    }
+
+    /* =========================================================================
+       试验台 D：7 维通道色兵牌 / 载具卡片（四角准星锁框 + 原位数字 Delta）
+       ========================================================================= */
+    .unit-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .unit-card {
+      position: relative;
+      padding: 11px 12px;
+      border-radius: 8px;
+      background: linear-gradient(170deg, rgba(28, 34, 48, 0.72) 0%, rgba(12, 15, 23, 0.90) 100%);
+      border: 1px solid var(--ui-line-base);
+      color: var(--ui-text-primary);
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      --ch: var(--ui-ch-ground);
+      transition:
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        border-color calc(var(--m-dur-micro) * var(--m-scale)) ease,
+        box-shadow calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .unit-card[data-ch="ground"] { --ch: var(--ui-ch-ground); }
+    .unit-card[data-ch="heli"]   { --ch: var(--ui-ch-heli); }
+    .unit-card[data-ch="plane"]  { --ch: var(--ui-ch-plane); }
+
+    .unit-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--ch) 0%, #ffffff 50%, var(--ch) 100%);
+      background-size: 200% 100%;
+      background-position: 100% 0;
+      transition: background-position calc(var(--m-dur-panel) * 1.4 * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .unit-card:hover,
+    .unit-card.is-selected {
+      border-color: var(--ch);
+      transform: translate3d(0, var(--m-hover-lift), 0);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55), inset 0 0 20px color-mix(in srgb, var(--ch) 12%, transparent);
+    }
+
+    .unit-card:hover::before,
+    .unit-card.is-selected::before {
+      background-position: 0% 0;
+    }
+
+    /* 四角战术准星括号 */
+    .reticle {
+      position: absolute;
+      inset: 8px;
+      pointer-events: none;
+      opacity: 0;
+      transition:
+        inset calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        opacity calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    .unit-card:hover .reticle,
+    .unit-card.is-selected .reticle {
+      inset: 3px;
+      opacity: 1;
+    }
+
+    body[data-scheme="esports"] .reticle {
+      inset: 3px;
+      transition: opacity calc(var(--m-dur-instant) * var(--m-scale)) ease;
+    }
+
+    .reticle i {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-color: var(--ch);
+      border-style: solid;
+      border-width: 0;
+    }
+    .reticle i:nth-child(1) { top: 0; left: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+    .reticle i:nth-child(2) { top: 0; right: 0; border-top-width: 1.5px; border-right-width: 1.5px; }
+    .reticle i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+    .reticle i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+    .unit-role {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: var(--ui-font-mono);
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--ch);
+      background: color-mix(in srgb, var(--ch) 14%, rgba(10, 12, 18, 0.8));
+      border: 1px solid color-mix(in srgb, var(--ch) 44%, transparent);
+    }
+
+    .unit-name {
+      display: block;
+      margin-top: 8px;
+      font-family: var(--ui-font-display);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .unit-sub {
+      display: block;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+      margin-top: 2px;
+    }
+
+    .telemetry-bars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: rgba(9, 11, 17, 0.72);
+      border: 1px solid var(--ui-line-subtle);
+    }
+
+    .stat-item span {
+      display: block;
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      color: var(--ui-text-muted);
+    }
+
+    .stat-val {
+      display: block;
+      margin: 2px 0 6px;
+      font-family: var(--ui-font-mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ui-state-select);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-track {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      width: 50%;
+      background: var(--ui-state-select);
+      transform-origin: left;
+      transition:
+        width calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-enter),
+        background calc(var(--m-dur-micro) * var(--m-scale)) ease;
+    }
+
+    /* =========================================================================
+       试验台 E：模态窗 / 侧边抽屉 / 堆叠 Toast（展示大容器进出场策略）
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: grid;
+      place-items: center;
+      background: rgba(6, 8, 13, 0.72);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .modal-box {
+      position: relative;
+      width: min(520px, calc(100vw - 32px));
+      padding: 20px 22px;
+      border-radius: var(--ui-r-surface);
+      background: var(--ui-bg-pod-elevated);
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      clip-path: inset(0 0 100% 0 round 12px);
+      transition:
+        opacity calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit),
+        transform calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit),
+        clip-path calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+    }
+
+    .modal-backdrop.is-open .modal-box {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      clip-path: inset(0 0 0% 0 round 12px);
+      transition:
+        opacity calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-enter),
+        transform calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-enter),
+        clip-path calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-mech);
+    }
+
+    /* 方案 2 (Spring)：大位移弹性滑入（无 clip-path 裁切） */
+    body[data-scheme="spring"] .modal-box {
+      clip-path: none;
+      transform: translate3d(0, 36px, 0);
+    }
+    body[data-scheme="spring"] .modal-backdrop.is-open .modal-box {
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* 方案 3 (Optical)：光学扫描光束自顶扫过 */
+    .modal-scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -20%;
+      height: 28%;
+      background: linear-gradient(180deg, transparent, rgba(240, 211, 114, 0.28), transparent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body[data-scheme="optical"] .modal-backdrop.is-open .modal-scan-beam {
+      animation: opticalScan calc(460ms * var(--m-scale)) var(--m-ease-enter) forwards;
+    }
+
+    @keyframes opticalScan {
+      0% { top: -25%; opacity: 0.9; }
+      100% { top: 115%; opacity: 0; }
+    }
+
+    /* 方案 4 (Esports)：零位移极速显影 */
+    body[data-scheme="esports"] .modal-box {
+      clip-path: none;
+      transform: none;
+    }
+
+    /* 右侧抽屉 */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 58;
+      background: rgba(6, 8, 13, 0.52);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+    }
+
+    .drawer-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .drawer-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(400px, 90vw);
+      z-index: 59;
+      padding: 22px;
+      background: var(--ui-bg-pod-elevated);
+      border-left: 1px solid var(--ui-line-base);
+      box-shadow: -18px 0 48px rgba(0, 0, 0, 0.65);
+      transform: translate3d(104%, 0, 0);
+      transition: transform calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-panel.is-open {
+      transform: translate3d(0, 0, 0);
+      transition: transform calc(var(--m-dur-panel) * var(--m-scale)) var(--m-ease-mech);
+    }
+
+    /* Toast 栈 */
+    .toast-stack {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      width: 310px;
+    }
+
+    .toast-item {
+      pointer-events: auto;
+      padding: 10px 13px;
+      border-radius: 7px;
+      background: rgba(16, 18, 26, 0.94);
+      border: 1px solid var(--ui-line-base);
+      border-left: 3px solid var(--t-col, var(--ui-state-select));
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
+      opacity: 0;
+      transform: translate3d(28px, 0, 0);
+      transition:
+        opacity calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter),
+        transform calc(var(--m-dur-std) * var(--m-scale)) var(--m-ease-enter);
+    }
+
+    .toast-item.is-in {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .toast-item.is-out {
+      opacity: 0;
+      transform: translate3d(22px, 0, 0);
+      transition:
+        opacity calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit),
+        transform calc(var(--m-dur-exit) * var(--m-scale)) var(--m-ease-exit);
+    }
+
+    .toast-item strong {
+      display: block;
+      font-size: 12.5px;
+      color: var(--t-col, var(--ui-state-select));
+    }
+
+    .toast-item span {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--ui-text-secondary);
+    }
+
+    /* 试验台 F：三场景混搭决策器 */
+    .mix-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .mix-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: rgba(9, 11, 17, 0.65);
+      border: 1px solid var(--ui-line-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mix-box h4 {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ui-text-primary);
+    }
+
+    .mix-box p {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--ui-text-muted);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 1120px) {
+      .scheme-hero, .lab-grid, .mix-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-scheme="precision">
+  <!-- 顶部固定评审总控栏 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-sigil" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24">
+            <path fill="#f0d372" fill-opacity="0.16" stroke="#f0d372" stroke-width="1.6" stroke-linejoin="round" d="M4.5 5.2 L12 3 L19.5 5.2 V13.2 C19.5 16.2 16.2 18.8 12 20.8 C7.8 18.8 4.5 16.2 4.5 13.2 Z"/>
+            <path fill="#f0d372" d="M9.1 7.6 L12 6.5 L14.9 7.6 L13.4 10.6 L12 10.0 L10.6 10.6 Z M17.5 12.1 L17.0 15.1 L14.6 17.0 L13.0 14.3 L14.2 13.4 L14.3 12.0 Z M6.5 12.1 L9.7 12.0 L9.8 13.4 L11.0 14.3 L9.4 17.0 L7.0 15.1 Z"/>
+            <path fill="#ffb800" d="M12 10.6 L13.5 12.1 L12 13.6 L10.5 12.1 Z"/>
+          </svg>
+        </span>
+        <div>
+          <strong class="brand-title">SCAVENGER MOTION LAB</strong>
+          <span class="brand-sub">CODE SSOT V2.3 全局 UI 动效多方案评审沙盒 · [1~4]切方案 · [S]慢放 · [Space]赛跑</span>
+        </div>
+      </div>
+
+      <div class="scheme-tabs" id="scheme-tabs" role="tablist" aria-label="切换全局动效方案">
+        <div class="scheme-ink" id="scheme-ink" aria-hidden="true"></div>
+        <button type="button" class="scheme-btn is-active" data-scheme="precision"><span class="kbd-mini">1</span>冷硬精密军工</button>
+        <button type="button" class="scheme-btn" data-scheme="spring"><span class="kbd-mini">2</span>物理弹力流体</button>
+        <button type="button" class="scheme-btn" data-scheme="optical"><span class="kbd-mini">3</span>战术光学脉冲</button>
+        <button type="button" class="scheme-btn" data-scheme="esports"><span class="kbd-mini">4</span>电竞极速克制</button>
+      </div>
+
+      <div class="toolbar-right">
+        <div class="pill-group" id="speed-seg" aria-label="动效慢放倍率">
+          <button type="button" class="pill-opt is-active" data-speed="1">1.0×</button>
+          <button type="button" class="pill-opt" data-speed="2.85">0.35× 慢放</button>
+          <button type="button" class="pill-opt" data-speed="6.5">0.15× 逐帧</button>
+        </div>
+        <button type="button" class="tool-btn is-on" id="btn-sfx-toggle">🔊 机械音效: 开</button>
+        <button type="button" class="tool-btn" id="btn-reduced-toggle">♿ 无障碍极简 [M]</button>
+        <button type="button" class="tool-btn is-primary" id="btn-export-json">⎘ 复制方案 JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <!-- 当前方案档案 + 令牌表 + SVG 曲线可视化 -->
+    <section class="scheme-hero" aria-label="当前动效方案档案">
+      <div>
+        <span class="eyebrow" id="hero-eyebrow">SCHEME 01 // TACTICAL PRECISION</span>
+        <h1 class="scheme-name" id="hero-name">方案 1 · 冷硬精密军工（推荐基准）</h1>
+        <p class="scheme-desc" id="hero-desc"></p>
+        <div class="tag-row" id="hero-tags"></div>
+      </div>
+
+      <div class="token-grid" id="token-grid"></div>
+
+      <div class="curve-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="eyebrow">EASING CURVE</span>
+          <span style="font-family:var(--ui-font-mono);font-size:10px;color:var(--ui-text-muted);" id="curve-text"></span>
+        </div>
+        <svg class="curve-svg" id="curve-svg" viewBox="0 0 240 120" aria-hidden="true">
+          <line x1="20" y1="100" x2="220" y2="100" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+          <line x1="20" y1="20" x2="220" y2="20" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" stroke-width="1" />
+          <line x1="20" y1="100" x2="20" y2="20" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+          <line x1="20" y1="100" x2="220" y2="20" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 4" stroke-width="1" />
+          <path id="curve-exit-path" d="" fill="none" stroke="rgba(104,200,255,0.55)" stroke-width="1.5" stroke-dasharray="4 3" />
+          <path id="curve-enter-path" d="" fill="none" stroke="#f0d372" stroke-width="2.6" stroke-linecap="round" />
+          <circle id="curve-p1" cx="0" cy="0" r="3.5" fill="#38e5c0" />
+          <circle id="curve-p2" cx="0" cy="0" r="3.5" fill="#b197fc" />
+        </svg>
+        <div style="display:flex;justify-content:space-between;font-family:var(--ui-font-mono);font-size:9.5px;color:var(--ui-text-muted);">
+          <span><b style="color:#f0d372;">━</b> 入场曲线 (Enter)</span>
+          <span><b style="color:#68c8ff;">┅</b> 退场曲线 (Exit 65%)</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="lab-grid">
+      <!-- 试验台 A：四方案同屏同步赛跑 -->
+      <section class="lab-card is-full">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB A // SIDE-BY-SIDE KINEMATICS RACE</span>
+            <h2 class="lab-title">四套方案同台赛跑（一眼对比初速度、急停 / 回弹与退场收尾）</h2>
+            <div class="lab-sub">点击「发射入场」和「快速退场」，或按 [Space] 反复往返测试（可切顶部 0.35× 慢放仔细看过冲与急停）</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="tool-btn is-primary" id="btn-race-toggle">▶ 发射入场 / 退场 [Space]</button>
+          </div>
+        </div>
+        <div class="race-list" id="race-list">
+          <div class="race-row" data-r="precision" style="--r-col:#f0d372;">
+            <span class="race-label"><i class="dot"></i>1. 冷硬精密军工</span>
+            <div class="race-track"><div class="race-puck">TAC</div></div>
+            <span class="race-meta">280ms / 130ms</span>
+          </div>
+          <div class="race-row" data-r="spring" style="--r-col:#68c8ff;">
+            <span class="race-label"><i class="dot"></i>2. 物理弹力流体</span>
+            <div class="race-track"><div class="race-puck">SPR</div></div>
+            <span class="race-meta">420ms / 185ms</span>
+          </div>
+          <div class="race-row" data-r="optical" style="--r-col:#b197fc;">
+            <span class="race-label"><i class="dot"></i>3. 战术光学脉冲</span>
+            <div class="race-track"><div class="race-puck">OPT</div></div>
+            <span class="race-meta">340ms / 120ms</span>
+          </div>
+          <div class="race-row" data-r="esports" style="--r-col:#38e5c0;">
+            <span class="race-label"><i class="dot"></i>4. 电竞极速克制</span>
+            <div class="race-track"><div class="race-puck">ESP</div></div>
+            <span class="race-meta">115ms / 60ms</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 试验台 B：主控按钮、FLIP 共享滑块与导航行 -->
+      <section class="lab-card">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB B // BUTTONS, FLIP &amp; NAVIGATION</span>
+            <h2 class="lab-title">按钮按压反馈、FLIP 滑动锚块与指挥刃导航</h2>
+            <div class="lab-sub">试着快速连点 Tab、划过按钮与导航行，体验各方案的跟手度与可打断性</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="tac-cta" id="demo-cta">
+            <span class="slot-roll">
+              <span class="slot-roll-track">
+                <span>开始作战</span>
+                <span aria-hidden="true">开始作战</span>
+              </span>
+            </span>
+            <span class="kbd-mini" style="background:#0d0e13;color:#f0d372;border-color:transparent;">ENTER</span>
+          </button>
+          <button type="button" class="tac-btn" data-spot="1">部署增援</button>
+          <button type="button" class="tac-btn is-warn" data-spot="1">请求空袭</button>
+          <button type="button" class="tac-btn is-danger" data-spot="1">紧急撤离</button>
+        </div>
+
+        <div class="flip-strip" id="demo-flip-strip">
+          <div class="flip-ink" aria-hidden="true"></div>
+          <button type="button" class="flip-opt is-active" data-val="all">全部 129 车</button>
+          <button type="button" class="flip-opt" data-val="ground">地面装甲</button>
+          <button type="button" class="flip-opt" data-val="heli">旋翼航空</button>
+          <button type="button" class="flip-opt" data-val="plane">固定翼战机</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <button type="button" class="tac-nav-row" data-spot="1">
+            <span class="slot-roll">
+              <span class="slot-roll-track">
+                <span>武器库与编队整备</span>
+                <span style="color:var(--ui-state-select);" aria-hidden="true">武器库与编队整备</span>
+              </span>
+            </span>
+            <span style="font-family:var(--ui-font-mono);font-size:11px;color:var(--ui-text-muted);"><b style="color:var(--ui-state-select);">已编组 6/6</b> · 129 车</span>
+          </button>
+          <button type="button" class="tac-nav-row" data-spot="1">
+            <span class="slot-roll">
+              <span class="slot-roll-track">
+                <span>战场地图工坊</span>
+                <span style="color:var(--ui-state-select);" aria-hidden="true">战场地图工坊</span>
+              </span>
+            </span>
+            <span style="font-family:var(--ui-font-mono);font-size:11px;color:var(--ui-text-muted);">9×9 KM</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 试验台 C：自定义军工下拉 .ui-select & 开关 -->
+      <section class="lab-card">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB C // CUSTOM SELECT &amp; TOGGLES</span>
+            <h2 class="lab-title">军工自定义下拉（零原生 select）与阻尼开关</h2>
+            <div class="lab-sub">反复点击展开/收起，对比「入场 vs 65% 快速退场」的节奏差</div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="ui-select-box" id="demo-select-1">
+            <button type="button" class="ui-select-btn">
+              <span class="sel-label">渲染画幅：16:9 (960×540)</span>
+              <span class="ui-select-caret">▼</span>
+            </button>
+            <div class="ui-select-menu">
+              <button type="button" class="ui-select-opt is-selected" data-text="渲染画幅：16:9 (960×540)"><span>16:9 (960×540)</span><span>推荐</span></button>
+              <button type="button" class="ui-select-opt" data-text="渲染画幅：21:9 (1280×540)"><span>21:9 (1280×540)</span><span>Hor+</span></button>
+              <button type="button" class="ui-select-opt" data-text="渲染画幅：全屏自适应"><span>全屏自适应</span><span>Full</span></button>
+            </div>
+          </div>
+
+          <div class="ui-select-box" id="demo-select-2">
+            <button type="button" class="ui-select-btn">
+              <span class="sel-label">曳光弹色阶：北约红 4:1</span>
+              <span class="ui-select-caret">▼</span>
+            </button>
+            <div class="ui-select-menu">
+              <button type="button" class="ui-select-opt is-selected" data-text="曳光弹色阶：北约红 4:1"><span>北约红 4:1</span><span>NATO</span></button>
+              <button type="button" class="ui-select-opt" data-text="曳光弹色阶：俄系绿 4:1"><span>俄系绿 4:1</span><span>RU</span></button>
+              <button type="button" class="ui-select-opt" data-text="曳光弹色阶：红绿混编"><span>红绿混编</span><span>MIX</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="switch-row" role="switch" aria-checked="true" tabindex="0">
+            <span>启用 540p HDR 爆炸辉光（Bloom）</span>
+            <span class="tac-switch" aria-hidden="true"></span>
+          </div>
+          <div class="switch-row" role="switch" aria-checked="false" tabindex="0">
+            <span>开启 DualSense 扳机后坐力阻尼</span>
+            <span class="tac-switch" aria-hidden="true"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 试验台 D：7 维通道色载具卡片 + 原位数字 Delta -->
+      <section class="lab-card">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB D // UNIT CARDS &amp; LIVE DELTA</span>
+            <h2 class="lab-title">兵牌 / 载具卡准星锁定与参数原位跳字</h2>
+            <div class="lab-sub">切换三辆不同兵种载具，感受四角准星收紧、通道扫光与下方参数跳变方式</div>
+          </div>
+        </div>
+
+        <div class="unit-cards" id="unit-cards">
+          <button type="button" class="unit-card is-selected" data-ch="ground" data-unit="m1a2">
+            <span class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="unit-role">MBT · GROUND</span>
+            <strong class="unit-name">M1A2 Abrams</strong>
+            <span class="unit-sub">120mm 滑膛炮 · 主战</span>
+          </button>
+          <button type="button" class="unit-card" data-ch="heli" data-unit="ah64">
+            <span class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="unit-role">AH · HELI</span>
+            <strong class="unit-name">AH-64D Apache</strong>
+            <span class="unit-sub">AGM-114 ×16 · 旋翼</span>
+          </button>
+          <button type="button" class="unit-card" data-ch="plane" data-unit="a10">
+            <span class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="unit-role">CAS · PLANE</span>
+            <strong class="unit-name">A-10C Warthog</strong>
+            <span class="unit-sub">GAU-8 + GBU-31 ×4</span>
+          </button>
+        </div>
+
+        <div class="telemetry-bars">
+          <div class="stat-item">
+            <span>FIREPOWER // 火力指数</span>
+            <strong class="stat-val" id="stat-fp">880</strong>
+            <div class="stat-track"><div class="stat-fill" id="bar-fp" style="width:82%;"></div></div>
+          </div>
+          <div class="stat-item">
+            <span>ARMOR / SURVIVAL // 防护</span>
+            <strong class="stat-val" id="stat-ar">950</strong>
+            <div class="stat-track"><div class="stat-fill" id="bar-ar" style="width:94%;"></div></div>
+          </div>
+          <div class="stat-item">
+            <span>SPEED // 机动极速</span>
+            <strong class="stat-val" id="stat-sp">68 KM/H</strong>
+            <div class="stat-track"><div class="stat-fill" id="bar-sp" style="width:36%;"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 试验台 E：模态窗 / 侧边抽屉 / Toast 堆叠 -->
+      <section class="lab-card">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB E // SURFACES, OVERLAYS &amp; TOASTS</span>
+            <h2 class="lab-title">模态弹窗、侧边抽屉与战术 Toast 栈</h2>
+            <div class="lab-sub">大面积容器最能体现 4 套方案的气质差（快门裁切 vs 弹性滑入 vs 光学扫描 vs 电竞瞬显）</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="tac-btn" id="btn-open-modal">打开模态弹窗（支持 ESC）</button>
+          <button type="button" class="tac-btn" id="btn-open-drawer">滑出右侧详情抽屉</button>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="tac-btn" data-toast="safe">发射 Toast · 增援就绪</button>
+          <button type="button" class="tac-btn is-warn" data-toast="warn">发射 Toast · 燃油告警</button>
+          <button type="button" class="tac-btn is-danger" data-toast="danger">发射 Toast · 尸潮突破</button>
+        </div>
+      </section>
+
+      <!-- 试验台 F：三场景分层混搭决策器 -->
+      <section class="lab-card is-full">
+        <div class="lab-head">
+          <div>
+            <span class="eyebrow">LAB F // MULTI-TIER MIXER (OPTIONAL HYBRID SPEC)</span>
+            <h2 class="lab-title">三场景分级配对器（可全站统一，也可按场景混搭）</h2>
+            <div class="lab-sub">如：实战 HUD 用「4. 电竞极速」，武器库/看板用「1. 冷硬军工」，主菜单/结算用「3. 战术光学」——选好点右上「复制方案 JSON」发我即可直接落地为 Code SSOT V2.3</div>
+          </div>
+        </div>
+
+        <div class="mix-grid">
+          <div class="mix-box">
+            <span class="eyebrow" style="color:var(--ui-ch-ground);">TIER A · 高频战时 HUD</span>
+            <h4>/play 兵牌 · 命令栏 · 轮盘 · 雷达</h4>
+            <p>每秒多次操作，零阻塞、零重排、严格保障 540p 战场帧率。</p>
+            <div class="ui-select-box" data-tier-select="tierA">
+              <button type="button" class="ui-select-btn"><span class="sel-label">1. 冷硬精密军工</span><span class="ui-select-caret">▼</span></button>
+              <div class="ui-select-menu">
+                <button type="button" class="ui-select-opt is-selected" data-val="precision" data-text="1. 冷硬精密军工"><span>1. 冷硬精密军工</span><span>稳准</span></button>
+                <button type="button" class="ui-select-opt" data-val="esports" data-text="4. 电竞极速克制"><span>4. 电竞极速克制</span><span>极速</span></button>
+                <button type="button" class="ui-select-opt" data-val="optical" data-text="3. 战术光学脉冲"><span>3. 战术光学脉冲</span><span>光学</span></button>
+                <button type="button" class="ui-select-opt" data-val="spring" data-text="2. 物理弹力流体"><span>2. 物理弹力流体</span><span>弹力</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mix-box">
+            <span class="eyebrow" style="color:var(--ui-ch-heli);">TIER B · 整备与工具</span>
+            <h4>/armory · /settings · /editor · 18800 看板</h4>
+            <p>中频浏览与表单整备，需要清晰空间导向、FLIP 滑块与优雅反馈。</p>
+            <div class="ui-select-box" data-tier-select="tierB">
+              <button type="button" class="ui-select-btn"><span class="sel-label">1. 冷硬精密军工</span><span class="ui-select-caret">▼</span></button>
+              <div class="ui-select-menu">
+                <button type="button" class="ui-select-opt is-selected" data-val="precision" data-text="1. 冷硬精密军工"><span>1. 冷硬精密军工</span><span>推荐</span></button>
+                <button type="button" class="ui-select-opt" data-val="spring" data-text="2. 物理弹力流体"><span>2. 物理弹力流体</span><span>丝滑</span></button>
+                <button type="button" class="ui-select-opt" data-val="optical" data-text="3. 战术光学脉冲"><span>3. 战术光学脉冲</span><span>解码</span></button>
+                <button type="button" class="ui-select-opt" data-val="esports" data-text="4. 电竞极速克制"><span>4. 电竞极速克制</span><span>极速</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mix-box">
+            <span class="eyebrow" style="color:var(--ui-ch-plane);">TIER C · 电影与仪式</span>
+            <h4>/ 主菜单 · 出击快门 · 波次 / 胜负结算</h4>
+            <p>低频高价值视觉锚点，可承载光学扫描、字符解码与阶梯入场编排。</p>
+            <div class="ui-select-box" data-tier-select="tierC">
+              <button type="button" class="ui-select-btn"><span class="sel-label">3. 战术光学脉冲</span><span class="ui-select-caret">▼</span></button>
+              <div class="ui-select-menu">
+                <button type="button" class="ui-select-opt is-selected" data-val="optical" data-text="3. 战术光学脉冲"><span>3. 战术光学脉冲</span><span>推荐</span></button>
+                <button type="button" class="ui-select-opt" data-val="precision" data-text="1. 冷硬精密军工"><span>1. 冷硬精密军工</span><span>克制</span></button>
+                <button type="button" class="ui-select-opt" data-val="spring" data-text="2. 物理弹力流体"><span>2. 物理弹力流体</span><span>流体</span></button>
+                <button type="button" class="ui-select-opt" data-val="esports" data-text="4. 电竞极速克制"><span>4. 电竞极速克制</span><span>极速</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 模态窗 -->
+  <div class="modal-backdrop" id="demo-modal-backdrop" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="demo-modal-title">
+      <div class="modal-scan-beam" aria-hidden="true"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+        <div>
+          <span class="eyebrow" id="modal-eyebrow">TACTICAL DIALOG // OVERLAY</span>
+          <h3 id="demo-modal-title" style="margin:4px 0 0;font-family:var(--ui-font-display);font-size:21px;letter-spacing:0.06em;">确认执行空地联合肃清部署？</h3>
+        </div>
+        <button type="button" class="tool-btn" id="btn-close-modal">关闭 ESC</button>
+      </div>
+      <p style="margin:12px 0 16px;color:var(--ui-text-secondary);line-height:1.6;">
+        仔细观察打开与关闭的节奏差异：方案 1 为「快门裁切 + 急停」、方案 2 为「大位移物理回弹」、方案 3 为「光学扫描波 + 字符解码」、方案 4 为「零位移极速显影」。
+      </p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="tac-btn" id="btn-modal-cancel">取消</button>
+        <button type="button" class="tool-btn is-primary" id="btn-modal-confirm">确认部署</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧抽屉 -->
+  <div class="drawer-backdrop" id="demo-drawer-backdrop"></div>
+  <aside class="drawer-panel" id="demo-drawer-panel" aria-label="载具战术档案抽屉">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--ui-line-subtle);">
+      <div>
+        <span class="eyebrow">SIDE DRAWER // DOSSIER</span>
+        <strong style="display:block;font-family:var(--ui-font-display);font-size:20px;margin-top:2px;">A-10C Thunderbolt II</strong>
+      </div>
+      <button type="button" class="tool-btn" id="btn-close-drawer">收起 ESC</button>
+    </div>
+    <p style="margin:0;color:var(--ui-text-secondary);line-height:1.6;">
+      所有侧边抽屉均强制仅操作 GPU 合成属性 <code style="color:var(--ui-state-select);">translate3d(104%, 0, 0)</code>，零回流、可随时点击遮罩或按 ESC 中途打断退回。
+    </p>
+    <div class="token-grid" style="margin-top:4px;">
+      <div class="token-box"><span>主炮</span><strong>GAU-8 30mm</strong></div>
+      <div class="token-box"><span>重磅航弹</span><strong>GBU-31 ×4</strong></div>
+      <div class="token-box"><span>火箭巢</span><strong>Hydra 70 ×21</strong></div>
+      <div class="token-box"><span>退场策略</span><strong>65% 速收</strong></div>
+    </div>
+  </aside>
+
+  <!-- Toast 堆叠区 -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const SCHEMES = {
+        precision: {
+          eyebrow: 'SCHEME 01 // TACTICAL PRECISION · 推荐全局基准',
+          name: '方案 1 · 冷硬精密军工（IBM Carbon × 战地指挥仪）',
+          desc: '高初速急停、零 Q 弹过冲、退场永远比入场快 35%。以 clip-path 机械裁切、四角准星锁框与微幅位移构成冷静克制的军工仪器手感，兼顾大厅高级感与实战零拖沓。',
+          tags: ['高初速急停', '零过冲', '快门裁切 Clip-Path', '退场快 35%', 'Emil Kowalski 铁律'],
+          tokens: {
+            durInstant: '65ms', durMicro: '95ms', durStd: '190ms', durPanel: '280ms', durExit: '130ms',
+            easeEnter: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            easeExit: 'cubic-bezier(0.4, 0, 1, 1)',
+            easeFlip: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            deltaMode: 'count',
+          },
+          bezierEnter: [0.16, 1.0, 0.30, 1.0],
+          bezierExit: [0.40, 0.0, 1.0, 1.0],
+          sfxFreq: [640, 880],
+        },
+        spring: {
+          eyebrow: 'SCHEME 02 // KINETIC SPRING · 现代设计工程风',
+          name: '方案 2 · 物理弹力流体（Rauno × Linear × M3 Expressive）',
+          desc: '带克制物理过冲的弹性惯性手感：FLIP 滑块、弹窗、开关与卡片浮升具备灵动生命力与阻尼回弹。整备/看板浏览极度丝滑润泽，但实战高频操作会比方案 1 略显柔和。',
+          tags: ['轻微物理过冲', '弹性 FLIP', '滑入阻尼', '桌面级精致手感', 'Linear / Apple 味'],
+          tokens: {
+            durInstant: '90ms', durMicro: '150ms', durStd: '290ms', durPanel: '420ms', durExit: '185ms',
+            easeEnter: 'cubic-bezier(0.22, 1.28, 0.36, 1)',
+            easeExit: 'cubic-bezier(0.42, 0, 0.72, 1)',
+            easeFlip: 'cubic-bezier(0.32, 1.32, 0.44, 1)',
+            deltaMode: 'count',
+          },
+          bezierEnter: [0.22, 1.28, 0.36, 1.0],
+          bezierExit: [0.42, 0.0, 0.72, 1.0],
+          sfxFreq: [480, 720],
+        },
+        optical: {
+          eyebrow: 'SCHEME 03 // OPTICAL GLITCH & DECODE · 装甲核心 × Awwwards',
+          name: '方案 3 · 战术光学脉冲（字符解码 × 扫光 × 双轨滚轮）',
+          desc: '最契合我们刚实装的主菜单 A-10C 光学乱码背景！结合双轨滚轮文字、弹窗光学扫描光束、数据切换 ScrambleText 字符解码与极速锐利收尾，辨识度与仪式感最强。',
+          tags: ['字符解码 Scramble', '双轨滚轮文字', '弹窗扫描光束', '强视觉记忆点', '主菜单同源基因'],
+          tokens: {
+            durInstant: '70ms', durMicro: '110ms', durStd: '230ms', durPanel: '340ms', durExit: '120ms',
+            easeEnter: 'cubic-bezier(0.12, 0.96, 0.22, 1)',
+            easeExit: 'cubic-bezier(0.55, 0, 1, 0.45)',
+            easeFlip: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            deltaMode: 'scramble',
+          },
+          bezierEnter: [0.12, 0.96, 0.22, 1.0],
+          bezierExit: [0.55, 0.0, 1.0, 0.45],
+          sfxFreq: [820, 1240],
+        },
+        esports: {
+          eyebrow: 'SCHEME 04 // ESPORTS ZERO-LAG · 竞技 RTS 零阻力',
+          name: '方案 4 · 电竞极速克制（星际 / 断箭实战极速档）',
+          desc: '极致低延迟（35~115ms），取消所有悬停位移动画与装饰扫光，仅保留即时边框高亮、焦点切换与轻淡入。最适合高压实战 HUD 或作为 /settings「电竞精简动效档」。',
+          tags: ['极速 35~115ms', '零位移干扰', '零装饰扫光', '高压实战友好', '电竞无障碍首选'],
+          tokens: {
+            durInstant: '35ms', durMicro: '55ms', durStd: '85ms', durPanel: '115ms', durExit: '60ms',
+            easeEnter: 'cubic-bezier(0.1, 0.9, 0.2, 1)',
+            easeExit: 'cubic-bezier(0.4, 0, 1, 1)',
+            easeFlip: 'cubic-bezier(0.15, 0.95, 0.25, 1)',
+            deltaMode: 'instant',
+          },
+          bezierEnter: [0.10, 0.90, 0.20, 1.0],
+          bezierExit: [0.40, 0.0, 1.0, 1.0],
+          sfxFreq: [960, 1080],
+        },
+      };
+
+      const UNITS = {
+        m1a2: { fp: 880, fpPct: 82, ar: 950, arPct: 94, sp: 68, spUnit: 'KM/H', spPct: 36, color: '#38e5c0' },
+        ah64: { fp: 920, fpPct: 88, ar: 520, arPct: 50, sp: 293, spUnit: 'KM/H', spPct: 64, color: '#68c8ff' },
+        a10:  { fp: 990, fpPct: 98, ar: 760, arPct: 74, sp: 706, spUnit: 'KM/H', spPct: 96, color: '#b197fc' },
+      };
+
+      let activeScheme = 'precision';
+      let speedScale = 1;
+      let sfxEnabled = true;
+      let reducedMode = false;
+      let raceForward = false;
+      const tierMix = { tierA: 'precision', tierB: 'precision', tierC: 'optical' };
+
+      /* 离线 Web Audio 轻量机械提示音 */
+      let audioCtx = null;
+      function playTick(kind = 'tap') {
+        if (!sfxEnabled) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          const [f1, f2] = SCHEMES[activeScheme].sfxFreq;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = activeScheme === 'spring' ? 'sine' : 'triangle';
+          const freq = kind === 'confirm' ? f2 : kind === 'open' ? f1 * 1.15 : f1;
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(kind === 'open' ? freq * 1.25 : freq * 0.72, now + 0.055);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.065);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch {
+          // 忽略浏览器音频自动播放限制
+        }
+      }
+
+      /* 字符解码与数字跳动 */
+      const POOL = '0123456789ABCDEF=+-*#/:XΔ';
+      const animTimers = new WeakMap();
+      function scrambleText(el, finalText, ms = 320) {
+        if (!el) return;
+        const prev = animTimers.get(el);
+        if (prev) cancelAnimationFrame(prev);
+        if (reducedMode || activeScheme === 'esports') {
+          el.textContent = finalText;
+          return;
+        }
+        const dur = ms * speedScale;
+        const t0 = performance.now();
+        const chars = Array.from(finalText);
+        function step(now) {
+          const u = Math.min(1, (now - t0) / dur);
+          const locked = Math.floor((1 - Math.pow(1 - u, 3)) * chars.length);
+          let out = '';
+          for (let i = 0; i < chars.length; i++) {
+            const c = chars[i];
+            out += (i < locked || c === ' ' || c === '/' || c === '·') ? c : POOL[Math.floor(Math.random() * POOL.length)];
+          }
+          el.textContent = out;
+          if (u < 1) animTimers.set(el, requestAnimationFrame(step));
+          else { el.textContent = finalText; animTimers.delete(el); }
+        }
+        animTimers.set(el, requestAnimationFrame(step));
+      }
+
+      function animateValue(el, fromVal, toVal, suffix = '') {
+        if (!el) return;
+        const prev = animTimers.get(el);
+        if (prev) cancelAnimationFrame(prev);
+        const mode = SCHEMES[activeScheme].tokens.deltaMode;
+        if (reducedMode || mode === 'instant') {
+          el.textContent = `${toVal}${suffix ? ' ' + suffix : ''}`;
+          return;
+        }
+        if (mode === 'scramble') {
+          scrambleText(el, `${toVal}${suffix ? ' ' + suffix : ''}`, 280);
+          return;
+        }
+        const dur = (activeScheme === 'spring' ? 360 : 220) * speedScale;
+        const t0 = performance.now();
+        function step(now) {
+          const u = Math.min(1, (now - t0) / dur);
+          const eased = 1 - Math.pow(1 - u, 3);
+          const cur = Math.round(fromVal + (toVal - fromVal) * eased);
+          el.textContent = `${cur}${suffix ? ' ' + suffix : ''}`;
+          if (u < 1) animTimers.set(el, requestAnimationFrame(step));
+          else { el.textContent = `${toVal}${suffix ? ' ' + suffix : ''}`; animTimers.delete(el); }
+        }
+        animTimers.set(el, requestAnimationFrame(step));
+      }
+
+      /* FLIP 共享滑块更新器 */
+      function syncFlipInk(container, itemSelector, inkSelector) {
+        const active = container.querySelector(`${itemSelector}.is-active`);
+        const ink = container.querySelector(inkSelector);
+        if (!active || !ink) return;
+        ink.style.width = `${active.offsetWidth}px`;
+        ink.style.transform = `translate3d(${active.offsetLeft - 4}px, 0, 0)`;
+      }
+
+      /* 绘制 SVG Bezier 曲线（支持 y > 1 的弹性过冲可视化） */
+      function drawBezierSvg(enterArr, exitArr) {
+        const mapX = x => 20 + x * 200;
+        const mapY = y => 100 - y * 72;
+        const [x1, y1, x2, y2] = enterArr;
+        const [ex1, ey1, ex2, ey2] = exitArr;
+        document.getElementById('curve-enter-path').setAttribute(
+          'd',
+          `M ${mapX(0)} ${mapY(0)} C ${mapX(x1)} ${mapY(y1)}, ${mapX(x2)} ${mapY(y2)}, ${mapX(1)} ${mapY(1)}`
+        );
+        document.getElementById('curve-exit-path').setAttribute(
+          'd',
+          `M ${mapX(0)} ${mapY(0)} C ${mapX(ex1)} ${mapY(ey1)}, ${mapX(ex2)} ${mapY(ey2)}, ${mapX(1)} ${mapY(1)}`
+        );
+        document.getElementById('curve-p1').setAttribute('cx', mapX(x1));
+        document.getElementById('curve-p1').setAttribute('cy', mapY(y1));
+        document.getElementById('curve-p2').setAttribute('cx', mapX(x2));
+        document.getElementById('curve-p2').setAttribute('cy', mapY(y2));
+        document.getElementById('curve-text').textContent = `(${enterArr.join(', ')})`;
+      }
+
+      /* 切换全局方案 */
+      const schemeTabs = document.getElementById('scheme-tabs');
+      function applyScheme(key, notify = false) {
+        if (!SCHEMES[key]) return;
+        activeScheme = key;
+        document.body.dataset.scheme = key;
+        schemeTabs.querySelectorAll('.scheme-btn').forEach(b => b.classList.toggle('is-active', b.dataset.scheme === key));
+        syncFlipInk(schemeTabs, '.scheme-btn', '.scheme-ink');
+
+        const s = SCHEMES[key];
+        document.getElementById('hero-eyebrow').textContent = s.eyebrow;
+        if (key === 'optical') scrambleText(document.getElementById('hero-name'), s.name, 260);
+        else document.getElementById('hero-name').textContent = s.name;
+        document.getElementById('hero-desc').textContent = s.desc;
+
+        const tagsEl = document.getElementById('hero-tags');
+        tagsEl.innerHTML = s.tags.map((t, i) => `<span class="tag-chip${i === 0 ? ' is-gold' : ''}">${t}</span>`).join('');
+
+        document.getElementById('token-grid').innerHTML = `
+          <div class="token-box"><span>微交互 / 按压</span><strong>${s.tokens.durInstant} / ${s.tokens.durMicro}</strong></div>
+          <div class="token-box"><span>标准 / 面板入场</span><strong>${s.tokens.durStd} / ${s.tokens.durPanel}</strong></div>
+          <div class="token-box"><span>退场时长（快收）</span><strong>${s.tokens.durExit}</strong></div>
+          <div class="token-box"><span>数值跳变策略</span><strong>${s.tokens.deltaMode.toUpperCase()}</strong></div>
+        `;
+        drawBezierSvg(s.bezierEnter, s.bezierExit);
+        if (notify) {
+          playTick('confirm');
+          pushToast('已切换动效方案', s.name, 'select');
+        }
+      }
+
+      schemeTabs.querySelectorAll('.scheme-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyScheme(btn.dataset.scheme, true));
+      });
+
+      /* 慢放倍率 & 音效 & 无障碍 */
+      const speedSeg = document.getElementById('speed-seg');
+      function setSpeed(scale) {
+        speedScale = scale;
+        document.documentElement.style.setProperty('--m-scale', String(scale));
+        speedSeg.querySelectorAll('.pill-opt').forEach(b => b.classList.toggle('is-active', Number(b.dataset.speed) === scale));
+        playTick('tap');
+      }
+      speedSeg.querySelectorAll('.pill-opt').forEach(btn => {
+        btn.addEventListener('click', () => setSpeed(Number(btn.dataset.speed)));
+      });
+
+      const btnSfx = document.getElementById('btn-sfx-toggle');
+      btnSfx.addEventListener('click', () => {
+        sfxEnabled = !sfxEnabled;
+        btnSfx.classList.toggle('is-on', sfxEnabled);
+        btnSfx.textContent = sfxEnabled ? '🔊 机械音效: 开' : '🔇 机械音效: 关';
+        if (sfxEnabled) playTick('confirm');
+      });
+
+      const btnReduced = document.getElementById('btn-reduced-toggle');
+      function toggleReduced() {
+        reducedMode = !reducedMode;
+        document.body.classList.toggle('is-reduced', reducedMode);
+        btnReduced.classList.toggle('is-on', reducedMode);
+        pushToast(reducedMode ? '已模拟 Reduced Motion' : '已恢复常规动效', reducedMode ? '全站动效降至 0.01× 无障碍极简态' : '恢复当前方案时长与曲线', 'select');
+      }
+      btnReduced.addEventListener('click', toggleReduced);
+
+      /* 试验台 A：四套方案同台赛跑 */
+      function triggerRace() {
+        raceForward = !raceForward;
+        playTick(raceForward ? 'confirm' : 'tap');
+        document.querySelectorAll('#race-list .race-row').forEach(row => {
+          const key = row.dataset.r;
+          const s = SCHEMES[key];
+          const track = row.querySelector('.race-track');
+          const puck = row.querySelector('.race-puck');
+          const dist = Math.max(40, track.clientWidth - puck.offsetWidth - 10);
+          const dur = (raceForward ? parseFloat(s.tokens.durPanel) : parseFloat(s.tokens.durExit)) * (reducedMode ? 0.01 : speedScale);
+          const ease = raceForward ? s.tokens.easeEnter : s.tokens.easeExit;
+          puck.style.transition = `transform ${dur}ms ${ease}`;
+          puck.style.transform = raceForward ? `translate3d(${dist}px, 0, 0)` : 'translate3d(0, 0, 0)';
+        });
+      }
+      document.getElementById('btn-race-toggle').addEventListener('click', triggerRace);
+
+      /* 试验台 B：Spotlight、CTA 与 FLIP 滑块 */
+      document.querySelectorAll('[data-spot="1"]').forEach(el => {
+        el.addEventListener('pointermove', e => {
+          const r = el.getBoundingClientRect();
+          el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+          el.style.setProperty('--my', `${e.clientY - r.top}px`);
+        });
+        el.addEventListener('click', () => playTick('tap'));
+      });
+      document.getElementById('demo-cta').addEventListener('click', () => {
+        playTick('confirm');
+        pushToast('主操作已触发', '高优先级确认反馈（视效 + 音效联动）', 'safe');
+      });
+
+      const demoFlip = document.getElementById('demo-flip-strip');
+      demoFlip.querySelectorAll('.flip-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          demoFlip.querySelectorAll('.flip-opt').forEach(b => b.classList.toggle('is-active', b === btn));
+          syncFlipInk(demoFlip, '.flip-opt', '.flip-ink');
+          playTick('tap');
+        });
+      });
+
+      /* 试验台 C & F：所有自定义 .ui-select-box 统一托管（零原生 <select>） */
+      function closeAllSelects(except = null) {
+        document.querySelectorAll('.ui-select-box.is-open').forEach(box => {
+          if (box !== except) box.classList.remove('is-open');
+        });
+      }
+      document.querySelectorAll('.ui-select-box').forEach(box => {
+        const btn = box.querySelector('.ui-select-btn');
+        const lbl = box.querySelector('.sel-label');
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const willOpen = !box.classList.contains('is-open');
+          closeAllSelects(box);
+          box.classList.toggle('is-open', willOpen);
+          playTick(willOpen ? 'open' : 'tap');
+        });
+        box.querySelectorAll('.ui-select-opt').forEach(opt => {
+          opt.addEventListener('click', e => {
+            e.stopPropagation();
+            box.querySelectorAll('.ui-select-opt').forEach(o => o.classList.toggle('is-selected', o === opt));
+            lbl.textContent = opt.dataset.text || opt.textContent.trim();
+            box.classList.remove('is-open');
+            playTick('confirm');
+            if (box.dataset.tierSelect && opt.dataset.val) {
+              tierMix[box.dataset.tierSelect] = opt.dataset.val;
+            }
+          });
+        });
+      });
+      document.addEventListener('click', () => closeAllSelects());
+
+      document.querySelectorAll('.switch-row').forEach(sw => {
+        const toggle = () => {
+          const next = sw.getAttribute('aria-checked') !== 'true';
+          sw.setAttribute('aria-checked', String(next));
+          playTick('tap');
+        };
+        sw.addEventListener('click', toggle);
+        sw.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } });
+      });
+
+      /* 试验台 D：载具卡片切换与原位数字 Delta */
+      let curUnit = UNITS.m1a2;
+      const statFp = document.getElementById('stat-fp');
+      const statAr = document.getElementById('stat-ar');
+      const statSp = document.getElementById('stat-sp');
+      const barFp = document.getElementById('bar-fp');
+      const barAr = document.getElementById('bar-ar');
+      const barSp = document.getElementById('bar-sp');
+
+      document.querySelectorAll('#unit-cards .unit-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const next = UNITS[card.dataset.unit];
+          if (!next) return;
+          document.querySelectorAll('#unit-cards .unit-card').forEach(c => c.classList.toggle('is-selected', c === card));
+          animateValue(statFp, curUnit.fp, next.fp);
+          animateValue(statAr, curUnit.ar, next.ar);
+          animateValue(statSp, curUnit.sp, next.sp, next.spUnit);
+          barFp.style.width = `${next.fpPct}%`;
+          barAr.style.width = `${next.arPct}%`;
+          barSp.style.width = `${next.spPct}%`;
+          barFp.style.background = next.color;
+          barAr.style.background = next.color;
+          barSp.style.background = next.color;
+          curUnit = next;
+          playTick('confirm');
+        });
+      });
+
+      /* 试验台 E：模态窗 / 抽屉 / Toast 栈 */
+      const modalBd = document.getElementById('demo-modal-backdrop');
+      const drawerBd = document.getElementById('demo-drawer-backdrop');
+      const drawerPanel = document.getElementById('demo-drawer-panel');
+
+      function setModal(open) {
+        modalBd.classList.toggle('is-open', open);
+        modalBd.setAttribute('aria-hidden', String(!open));
+        playTick(open ? 'open' : 'tap');
+        if (open && activeScheme === 'optical') {
+          scrambleText(document.getElementById('modal-eyebrow'), 'TACTICAL DIALOG // OVERLAY', 320);
+        }
+      }
+      function setDrawer(open) {
+        drawerBd.classList.toggle('is-open', open);
+        drawerPanel.classList.toggle('is-open', open);
+        playTick(open ? 'open' : 'tap');
+      }
+
+      document.getElementById('btn-open-modal').addEventListener('click', () => setModal(true));
+      document.getElementById('btn-close-modal').addEventListener('click', () => setModal(false));
+      document.getElementById('btn-modal-cancel').addEventListener('click', () => setModal(false));
+      document.getElementById('btn-modal-confirm').addEventListener('click', () => {
+        setModal(false);
+        pushToast('联合空地部署已确认', 'A-10C 打击编队已进入待命航线', 'safe');
+      });
+      modalBd.addEventListener('click', e => { if (e.target === modalBd) setModal(false); });
+
+      document.getElementById('btn-open-drawer').addEventListener('click', () => setDrawer(true));
+      document.getElementById('btn-close-drawer').addEventListener('click', () => setDrawer(false));
+      drawerBd.addEventListener('click', () => setDrawer(false));
+
+      const toastStack = document.getElementById('toast-stack');
+      const TONE_MAP = {
+        select: '#f0d372',
+        safe: '#3cd69f',
+        warn: '#ffb800',
+        danger: '#ff5266',
+      };
+      function pushToast(title, desc, tone = 'select') {
+        const el = document.createElement('div');
+        el.className = 'toast-item';
+        el.style.setProperty('--t-col', TONE_MAP[tone] || TONE_MAP.select);
+        el.innerHTML = `<strong>${title}</strong><span>${desc}</span>`;
+        toastStack.appendChild(el);
+        while (toastStack.children.length > 4) toastStack.firstElementChild.remove();
+        requestAnimationFrame(() => el.classList.add('is-in'));
+        setTimeout(() => {
+          el.classList.remove('is-in');
+          el.classList.add('is-out');
+          setTimeout(() => el.remove(), Math.max(120, 320 * speedScale));
+        }, 2400);
+      }
+
+      document.querySelectorAll('[data-toast]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.toast;
+          playTick('confirm');
+          if (t === 'safe') pushToast('增援编队已就位', 'M1A2 ×2 抵达 A 区停机坪', 'safe');
+          else if (t === 'warn') pushToast('BINGO FUEL 告警', 'A-10C 燃油低于 14%，准备自动返航', 'warn');
+          else pushToast('防线危急 // 尸潮突破', 'B 区南侧缺口发现大规模感染群涌入', 'danger');
+        });
+      });
+
+      /* 导出选定方案 / 混搭方案 JSON */
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const payload = {
+          primaryScheme: activeScheme,
+          primaryTokens: SCHEMES[activeScheme].tokens,
+          tierHybridMapping: { ...tierMix },
+        };
+        const json = JSON.stringify(payload, null, 2);
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(json).then(
+            () => pushToast('已复制全局动效方案 JSON', `主方案：${activeScheme}（含三场景配对）`, 'safe'),
+            () => pushToast('已打印至浏览器控制台', `主方案：${activeScheme}`, 'select')
+          );
+        } else {
+          pushToast('已打印至浏览器控制台', `主方案：${activeScheme}`, 'select');
+        }
+        console.log('[Scavenger Motion Spec Selection]', json);
+      });
+
+      /* 快捷键 */
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          if (modalBd.classList.contains('is-open')) { setModal(false); return; }
+          if (drawerPanel.classList.contains('is-open')) { setDrawer(false); return; }
+          closeAllSelects();
+          return;
+        }
+        const k = e.key.toLowerCase();
+        if (k === '1') applyScheme('precision', true);
+        else if (k === '2') applyScheme('spring', true);
+        else if (k === '3') applyScheme('optical', true);
+        else if (k === '4') applyScheme('esports', true);
+        else if (k === 's') {
+          const next = speedScale === 1 ? 2.85 : speedScale === 2.85 ? 6.5 : 1;
+          setSpeed(next);
+        } else if (k === 'm') toggleReduced();
+        else if (e.code === 'Space' && document.activeElement === document.body) {
+          e.preventDefault();
+          triggerRace();
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        syncFlipInk(schemeTabs, '.scheme-btn', '.scheme-ink');
+        syncFlipInk(demoFlip, '.flip-opt', '.flip-ink');
+      });
+
+      /* 初始化 */
+      applyScheme('precision', false);
+      requestAnimationFrame(() => {
+        syncFlipInk(schemeTabs, '.scheme-btn', '.scheme-ink');
+        syncFlipInk(demoFlip, '.flip-opt', '.flip-ink');
+      });
+    })();
+  </script>
+</body>
+</html>

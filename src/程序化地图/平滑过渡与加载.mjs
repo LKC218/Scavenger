@@ -72,12 +72,14 @@ const ARCHIVE_CACHE_NAME = 'scvmap-archive-v9';
  * 支持发布期 .scvmap 标准 HTTP Range 合并请求与开发期散文件热更新双模式的加载客户端。
  */
 export class SCVMapRangeClient {
-  constructor({archiveBaseUrl = '/b4/', mode = 'archive'} = {}) {
+  constructor({archiveBaseUrl = '/b4/', mode = 'archive', maxSliceCacheBytes = 16 * 1024 * 1024} = {}) {
     this.archiveBaseUrl = archiveBaseUrl.endsWith('/') ? archiveBaseUrl : archiveBaseUrl + '/';
     this.mode = mode; // 'archive' | 'scatter'
     this.index = null;
     this.coreBuffer = null;
-    this.sliceCache = new Map(); // logicalKey -> ArrayBuffer
+    this.sliceCache = new Map(); // logicalKey -> ArrayBuffer (按插入/访问顺序维护 LRU)
+    this.maxSliceCacheBytes = Math.max(2 * 1024 * 1024, Number(maxSliceCacheBytes) || (16 * 1024 * 1024));
+    this._sliceCacheBytes = 0;
     this.inFlight = new Map();
     this.deferLowPriorityPrefetch = false;
     this._deferredSupportTileKeys = new Set();
@@ -86,6 +88,8 @@ export class SCVMapRangeClient {
       rangeRequests: 0,
       cacheHits: 0,
       mapBytesTransferred: 0,
+      evictedSlices: 0,
+      sliceCacheBytes: 0,
     };
     // 自动清理旧版 v1–v8 归档缓存，确保新归档与带版本 URL 立即生效
     if (typeof window !== 'undefined' && window.caches) {
@@ -106,6 +110,55 @@ export class SCVMapRangeClient {
 
   _archiveUrl(filename) {
     return `${this.archiveBaseUrl}${filename}?av=${ARCHIVE_VERSION}`;
+  }
+
+  _recalcSliceCacheBytes() {
+    let sum = 0;
+    for (const v of this.sliceCache.values()) {
+      sum += v?.byteLength || 0;
+    }
+    this._sliceCacheBytes = sum;
+    this.stats.sliceCacheBytes = sum;
+  }
+
+  _setSliceCache(key, buf) {
+    if (!buf) return;
+    if (this.sliceCache.has(key)) {
+      const old = this.sliceCache.get(key);
+      this._sliceCacheBytes = Math.max(0, this._sliceCacheBytes - (old?.byteLength || 0));
+      this.sliceCache.delete(key);
+    }
+    const byteLen = buf.byteLength || 0;
+    // 单个切片超过上限一半时不强行挤爆缓存，交给底层 CacheStorage 磁盘命中
+    if (byteLen > this.maxSliceCacheBytes) {
+      this.stats.sliceCacheBytes = this._sliceCacheBytes;
+      return;
+    }
+    this.sliceCache.set(key, buf);
+    this._sliceCacheBytes += byteLen;
+    while (this._sliceCacheBytes > this.maxSliceCacheBytes && this.sliceCache.size > 1) {
+      const oldestKey = this.sliceCache.keys().next().value;
+      const oldestBuf = this.sliceCache.get(oldestKey);
+      this.sliceCache.delete(oldestKey);
+      this._sliceCacheBytes = Math.max(0, this._sliceCacheBytes - (oldestBuf?.byteLength || 0));
+      this.stats.evictedSlices++;
+    }
+    this.stats.sliceCacheBytes = this._sliceCacheBytes;
+  }
+
+  _getSliceCache(key) {
+    if (!this.sliceCache.has(key)) return null;
+    const val = this.sliceCache.get(key);
+    // 刷新 LRU 顺序
+    this.sliceCache.delete(key);
+    this.sliceCache.set(key, val);
+    return val;
+  }
+
+  clearSliceCache() {
+    this.sliceCache.clear();
+    this._sliceCacheBytes = 0;
+    this.stats.sliceCacheBytes = 0;
   }
 
   async _fetchRangeWithCache(url, rangeStr, cacheKey) {
@@ -161,7 +214,7 @@ export class SCVMapRangeClient {
 
     for (const [key, [archId, offset, length]] of Object.entries(this.index.routeTable)) {
       if (archId === 0 && offset + length <= buf.byteLength) {
-        this.sliceCache.set(key, buf.slice(offset, offset + length));
+        this._setSliceCache(key, buf.slice(offset, offset + length));
       }
     }
     return buf;
@@ -188,7 +241,7 @@ export class SCVMapRangeClient {
     for (const [key, [archId, offset, length]] of Object.entries(this.index.routeTable)) {
       if (archId === 0 && offset >= startByte && offset + length <= startByte + buf.byteLength) {
         const relOff = offset - startByte;
-        this.sliceCache.set(key, buf.slice(relOff, relOff + length));
+        this._setSliceCache(key, buf.slice(relOff, relOff + length));
       }
     }
     return buf;
@@ -202,7 +255,7 @@ export class SCVMapRangeClient {
     const cleanKey = logicalKey.replace(/^\/+/, '');
     if (this.sliceCache.has(cleanKey)) {
       this.stats.cacheHits++;
-      const cached = this.sliceCache.get(cleanKey);
+      const cached = this._getSliceCache(cleanKey);
       return cacheSlice ? cached : cached.slice(0);
     }
     if (cacheSlice && this.inFlight.has(cleanKey)) {
@@ -215,7 +268,7 @@ export class SCVMapRangeClient {
         if (!res.ok) throw new Error('散文件加载失败: ' + cleanKey);
         const buf = await res.arrayBuffer();
         this.stats.mapBytesTransferred += buf.byteLength;
-        if (cacheSlice) this.sliceCache.set(cleanKey, buf);
+        if (cacheSlice) this._setSliceCache(cleanKey, buf);
         return buf;
       }
 
@@ -239,7 +292,7 @@ export class SCVMapRangeClient {
       const buf = await res.arrayBuffer();
       this.stats.rangeRequests++;
       this.stats.mapBytesTransferred += buf.byteLength;
-      if (cacheSlice) this.sliceCache.set(cleanKey, buf);
+      if (cacheSlice) this._setSliceCache(cleanKey, buf);
       return buf;
     })();
 
@@ -327,7 +380,7 @@ export class SCVMapRangeClient {
       for (const item of g.items) {
         const rel = item.offset - g.start;
         if (rel >= 0 && rel + item.length <= buf.byteLength) {
-          this.sliceCache.set(item.logical, buf.slice(rel, rel + item.length));
+          this._setSliceCache(item.logical, buf.slice(rel, rel + item.length));
         }
       }
     }));

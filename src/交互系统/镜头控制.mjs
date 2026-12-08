@@ -105,6 +105,14 @@ export function createCameraController({
   let followOffset = { x: 0, z: 0 };
   let getUnitAnchorFn = null;
   let lastTouchJumpSnapshot = null;
+  // SCAV-61：主镜头视距自适应轻量 Trauma 微震（绝不改写逻辑焦点 state.center 与太阳阴影相机）
+  let trauma = 0;
+  let traumaPhase = 0;
+  let shakeEnabled = true;
+  let shakeOffX = 0;
+  let shakeOffY = 0;
+  let shakeOffZ = 0;
+  let shakeLookTarget = { x: 0, y: 0, z: 0 };
 
   const isHostDomElement = Boolean(host && typeof Element === 'function' && host instanceof Element);
   let observedHostW = Math.max(1, Number(host?.clientWidth) || 1280);
@@ -187,12 +195,20 @@ export function createCameraController({
     const dist = Math.max(380, state.span * 1.6);
     const horiz = Math.cos(CAMERA_TILT_RAD) * dist;
     const vert = Math.sin(CAMERA_TILT_RAD) * dist;
+    const hasShake = shakeEnabled && (Math.abs(shakeOffX) > 1e-4 || Math.abs(shakeOffY) > 1e-4 || Math.abs(shakeOffZ) > 1e-4);
     camera.position.set(
-      state.center.x + Math.sin(state.angle) * horiz,
-      state.center.y + vert,
-      state.center.z + Math.cos(state.angle) * horiz,
+      state.center.x + Math.sin(state.angle) * horiz + (hasShake ? shakeOffX : 0),
+      state.center.y + vert + (hasShake ? shakeOffY : 0),
+      state.center.z + Math.cos(state.angle) * horiz + (hasShake ? shakeOffZ : 0),
     );
-    camera.lookAt(state.center);
+    if (hasShake) {
+      shakeLookTarget.x = state.center.x + shakeOffX;
+      shakeLookTarget.y = state.center.y + shakeOffY;
+      shakeLookTarget.z = state.center.z + shakeOffZ;
+      camera.lookAt(shakeLookTarget.x, shakeLookTarget.y, shakeLookTarget.z);
+    } else {
+      camera.lookAt(state.center);
+    }
     camera.updateMatrixWorld();
 
     if (sun) {
@@ -782,6 +798,29 @@ export function createCameraController({
       : (camTarget.angle - state.angle);
 
     const hasMove = Math.abs(dx) > 1e-3 || Math.abs(dz) > 1e-3 || Math.abs(dLog) > 1e-5 || Math.abs(dAng) > 1e-5;
+    let shakeUpdated = false;
+    if (trauma > 0.001) {
+      trauma = Math.max(0, trauma - dtSec * 3.1);
+      if (shakeEnabled && trauma > 0.001) {
+        traumaPhase += dtSec * 52.0;
+        const t2 = trauma * trauma;
+        // 540p 下精准限制在 1~3.2 像素量级（高频短促、绝不眩晕）
+        const maxWorldOff = (state.span / 540.0) * 3.0 * t2;
+        const { rightX, rightZ, forwardX, forwardZ } = computeCameraAxes(state.angle);
+        const sx = (Math.sin(traumaPhase * 1.13) * 0.72 + Math.cos(traumaPhase * 2.31) * 0.28) * maxWorldOff;
+        const sf = (Math.cos(traumaPhase * 1.37 + 0.8) * 0.68 + Math.sin(traumaPhase * 2.71) * 0.32) * maxWorldOff * 0.78;
+        shakeOffX = rightX * sx + forwardX * sf;
+        shakeOffZ = rightZ * sx + forwardZ * sf;
+        shakeOffY = Math.sin(traumaPhase * 1.91) * maxWorldOff * 0.35;
+      } else {
+        shakeOffX = shakeOffY = shakeOffZ = 0;
+      }
+      shakeUpdated = true;
+    } else if (shakeOffX !== 0 || shakeOffY !== 0 || shakeOffZ !== 0) {
+      shakeOffX = shakeOffY = shakeOffZ = 0;
+      shakeUpdated = true;
+    }
+
     if (hasMove) {
       if (Math.hypot(dx, dz) < 0.03) {
         state.center.x = camTarget.x;
@@ -813,6 +852,8 @@ export function createCameraController({
         flyMode = false;
         flyFocusFn = null;
       }
+      updateCameraAndSun();
+    } else if (shakeUpdated) {
       updateCameraAndSun();
     }
 
@@ -966,6 +1007,32 @@ export function createCameraController({
     };
   }
 
+  function addTrauma(amount, worldX = NaN, worldZ = NaN) {
+    if (!shakeEnabled || !Number.isFinite(amount) || amount <= 0) return trauma;
+    let atten = 1.0;
+    if (Number.isFinite(worldX) && Number.isFinite(worldZ)) {
+      const dist = Math.hypot(worldX - state.center.x, worldZ - state.center.z);
+      const maxReach = Math.max(180, state.span * 1.45);
+      if (dist >= maxReach) return trauma;
+      const u = 1.0 - dist / maxReach;
+      atten = u * u;
+    }
+    // 高空战略视距自然衰减微震，保持大局观清晰稳定
+    const spanAtten = state.span > 650 ? Math.max(0.18, 1.0 - (state.span - 650) / 1400) : 1.0;
+    trauma = Math.min(1.0, trauma + amount * atten * spanAtten);
+    return trauma;
+  }
+
+  function setShakeEnabled(flag) {
+    shakeEnabled = Boolean(flag);
+    if (!shakeEnabled) {
+      trauma = 0;
+      shakeOffX = shakeOffY = shakeOffZ = 0;
+      updateCameraAndSun();
+    }
+    return shakeEnabled;
+  }
+
   return Object.freeze({
     camTarget,
     clampCoords,
@@ -987,6 +1054,10 @@ export function createCameraController({
     clearTouchJumpRollback,
     rollbackLastTouchJump,
     step,
+    addTrauma,
+    setShakeEnabled,
+    getShakeEnabled: () => shakeEnabled,
+    getTrauma: () => trauma,
     setFollowUnit,
     resetFollowOffset,
     getFollowOffset: () => ({ x: followOffset.x, z: followOffset.z }),

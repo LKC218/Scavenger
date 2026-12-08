@@ -1,6 +1,16 @@
 import * as THREE from 'three';
-import {decodeSCVHHeightfield, decodeSCVPPatch, HybridTerrainSupport} from './高度支撑.mjs?v=680p-v9';
-export {decodeSCVHHeightfield, decodeSCVPPatch, HybridTerrainSupport};
+import {
+  decodeSCVHHeightfield,
+  decodeSCVPPatch,
+  HybridTerrainSupport,
+  safeTerrainHeightAt,
+} from './高度支撑.mjs?v=v50-nan-guard';
+export {
+  decodeSCVHHeightfield,
+  decodeSCVPPatch,
+  HybridTerrainSupport,
+  safeTerrainHeightAt,
+};
 
 /**
  * 构建带向下裙边（Skirt）的共享平面几何体，消除不同分辨率地形块之间的 T 型接缝裂纹。
@@ -99,30 +109,45 @@ export function createSkirtedPlaneGeometry(segments = 32) {
 }
 
 /**
- * 从 4x3 图集 PNG 解码构造 WebGL2 DataArrayTexture (512x512x12)。
+ * 从 4x3 图集 PNG 解码构造 WebGL2 DataArrayTexture（默认按 540p 基线高质量下采样至 256×256×12，显存 16→4 MiB）。
  */
-export async function loadTerrainArrayTexture(url) {
+export async function loadTerrainArrayTexture(url, { targetTileSize = 256 } = {}) {
   const response = await fetch(url);
   if (!response.ok) throw new Error('无法加载地表纹理数组图集: ' + url);
   const blob = await response.blob();
   const bitmap = await createImageBitmap(blob);
-  const tileSize = 512;
+  const srcTileSize = Math.max(64, Math.floor((bitmap.width || 2048) / 4));
+  const tileSize = Math.max(64, Math.min(srcTileSize, Math.round(Number(targetTileSize) || 256)));
   const layers = 12;
   const canvas = document.createElement('canvas');
   canvas.width = tileSize;
   canvas.height = tileSize;
   const ctx = canvas.getContext('2d', {willReadFrequently: true});
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const arrayData = new Uint8Array(tileSize * tileSize * 4 * layers);
 
   for (let i = 0; i < layers; i++) {
     const row = Math.floor(i / 4);
     const col = i % 4;
     ctx.clearRect(0, 0, tileSize, tileSize);
-    ctx.drawImage(bitmap, col * tileSize, row * tileSize, tileSize, tileSize, 0, 0, tileSize, tileSize);
+    ctx.drawImage(
+      bitmap,
+      col * srcTileSize,
+      row * srcTileSize,
+      srcTileSize,
+      srcTileSize,
+      0,
+      0,
+      tileSize,
+      tileSize,
+    );
     const imgData = ctx.getImageData(0, 0, tileSize, tileSize).data;
     arrayData.set(imgData, i * tileSize * tileSize * 4);
   }
   bitmap.close?.();
+  canvas.width = 0;
+  canvas.height = 0;
 
   const tex = new THREE.DataArrayTexture(arrayData, tileSize, tileSize, layers);
   tex.format = THREE.RGBAFormat;

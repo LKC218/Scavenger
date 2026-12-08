@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Scavenger · 正式战术指挥主入口</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/ui/令牌.css" />
-  <link rel="stylesheet" href="/ui/组件.css" />
+  <link rel="stylesheet" href="/ui/令牌.css?v=v25-poster-atlas" />
+  <link rel="stylesheet" href="/ui/组件.css?v=v25-poster-atlas" />
   <link rel="stylesheet" href="/ui/场内视觉.css" />
-  <link rel="stylesheet" href="/src/主入口/主入口.css" />
+  <link rel="stylesheet" href="/src/主入口/主入口.css?v=v25-poster-atlas" />
   <script type="importmap">
   {
     "imports": {
@@ -44,197 +44,268 @@
       </div>
     </header>
 
-    <!-- 视图 1：4A 主菜单大厅 (/) -->
-    <main class="app-main" id="view-lobby" data-view="/">
-      <section class="lobby-grid">
-        <aside class="ui-pod lobby-menu-pod">
-          <div class="ui-pod-head">
-            <span class="ui-eyebrow">COMMAND CENTER // UNIFIED PORT 8800</span>
-            <span class="ui-badge" data-tone="ground">单一正式入口</span>
+    <!-- 共享电影光学底幕（/ 主菜单与 /settings 系统设置同源复用，/armory 隐藏零开销） -->
+    <div class="shell-optical-backdrop" id="shell-optical-backdrop" aria-hidden="true">
+      <canvas class="lobby-optical-canvas" id="lobby-optical-canvas"></canvas>
+      <div class="shell-optical-veil" id="shell-optical-veil"></div>
+    </div>
+
+    <!-- 视图 1：4A 主菜单大厅 (/) · V3 极净电影方案 B（Dual-Kawase 光学乱码背景 + 无框左侧指挥刃） -->
+    <main class="app-main lobby-s1-main" id="view-lobby" data-view="/">
+      <div class="lobby-s1-stage" id="lobby-stage-root">
+
+        <!-- 左侧无框电影渐隐暗幕指挥刃 -->
+        <aside class="lobby-cmd-blade" aria-label="主菜单作战指挥刃">
+          <div class="lobby-blade-top">
+            <div class="lobby-brand-lockup">
+              <span class="lobby-brand-badge" id="lobby-brand-sigil" aria-hidden="true"></span>
+              <div>
+                <span class="lobby-reveal-mask"><h1 class="ui-display lobby-brand-name">SCAVENGER</h1></span>
+                <span class="lobby-brand-sub" id="lobby-brand-sub">TACTICAL AIRBASE COMMAND</span>
+              </div>
+            </div>
+
+            <div class="lobby-controls-group">
+              <div class="lobby-mode-strip" id="lobby-mode-strip" role="tablist" aria-label="出击模式选择">
+                <div class="lobby-mode-ink-pill" id="lobby-mode-ink-pill" aria-hidden="true"></div>
+                <button type="button" class="lobby-mode-pill is-active" role="tab" aria-selected="true" data-mode="clearance">三区肃清</button>
+                <button type="button" class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="sandbox">自由演训</button>
+                <button type="button" class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="editor">地图工坊</button>
+              </div>
+
+              <nav class="lobby-nav-stack" id="lobby-sweep-menu" aria-label="主菜单导航">
+                <div class="lobby-nav-enter" style="--stagger: 180ms;">
+                  <a class="ui-btn ui-btn--large ui-btn--primary lobby-cta" id="btn-deploy-main" data-gp-default-focus="true" href="/play">
+                    <span class="lobby-slot-roll">
+                      <span class="lobby-slot-roll-track">
+                        <span id="btn-deploy-main-label">开始作战</span>
+                        <span class="lobby-slot-roll-clone" id="btn-deploy-main-label-clone" aria-hidden="true">开始作战</span>
+                      </span>
+                    </span>
+                    <kbd class="ui-kbd lobby-cta-kbd" data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd>
+                  </a>
+                </div>
+
+                <div class="lobby-nav-enter" style="--stagger: 235ms;">
+                  <button type="button" class="lobby-nav-row" data-goto="/armory">
+                    <span class="lobby-slot-roll">
+                      <span class="lobby-slot-roll-track">
+                        <span>武器库与编队整备</span>
+                        <span class="lobby-slot-roll-clone" aria-hidden="true">武器库与编队整备</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="lobby-nav-enter" style="--stagger: 290ms;">
+                  <a class="lobby-nav-row" href="/editor">
+                    <span class="lobby-slot-roll">
+                      <span class="lobby-slot-roll-track">
+                        <span>战场地图工坊</span>
+                        <span class="lobby-slot-roll-clone" aria-hidden="true">战场地图工坊</span>
+                      </span>
+                    </span>
+                  </a>
+                </div>
+
+                <div class="lobby-nav-enter" style="--stagger: 345ms;">
+                  <button type="button" class="lobby-nav-row" data-goto="/settings">
+                    <span class="lobby-slot-roll">
+                      <span class="lobby-slot-roll-track">
+                        <span>系统设置</span>
+                        <span class="lobby-slot-roll-clone" aria-hidden="true">系统设置</span>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </nav>
+            </div>
           </div>
-          <h1 class="ui-display lobby-hero-title">前线清剿行动 · AIRBASE 9KM</h1>
-          <p class="lobby-desc">统一挂载 680p 复古微缩 3D 战场、129 辆实装载具武器库与全局 UI/UX V2.2 规范单源。</p>
 
-          <a class="ui-btn ui-btn--large ui-btn--primary lobby-cta" id="btn-deploy-main" data-gp-default-focus="true" href="/play">
-            <span>部署至 9km 战场（680p）</span>
-            <kbd class="ui-kbd" data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd>
-          </a>
-
-          <div class="ui-sweep-list" id="lobby-sweep-menu">
-            <button type="button" class="ui-sweep-row" data-goto="/armory">
-              <span>武器库与 129 车全景整备台</span>
-              <span class="ui-mono">/armory</span>
+          <div class="lobby-blade-foot">
+            <button type="button" class="lobby-dev-trigger" id="lobby-dev-open" aria-haspopup="dialog" aria-controls="lobby-dev-modal-backdrop" title="打开研发与测试工具箱（共 10 项内部台）">
+              <span aria-hidden="true">⚙</span>
+              <span>研发工具箱 (10)</span>
             </button>
-            <a class="ui-sweep-row" href="/editor">
-              <span>9km 地图编辑器与实时物理派生</span>
-              <span class="ui-mono">/editor</span>
-            </a>
-            <button type="button" class="ui-sweep-row" data-goto="/settings">
-              <span>680p 画幅、物理尺码与音效设置</span>
-              <span class="ui-mono">/settings</span>
-            </button>
-          </div>
-
-          <div class="lobby-baseline-foot">
-            <span>渲染基线 <strong>680p Stylized</strong></span>
-            <span>·</span>
-            <span>规范单源 <strong>Code SSOT V2.2</strong></span>
-            <span>·</span>
-            <span><kbd class="ui-kbd">ENTER</kbd> 快速出击</span>
+            <span class="lobby-build-tag ui-mono">540P · V2.3</span>
           </div>
         </aside>
 
-        <section class="ui-pod lobby-brief-pod">
-          <div class="ui-pod-head">
-            <span class="ui-eyebrow">DEPLOYMENT BRIEFING // 战备简报</span>
-            <span class="ui-badge" id="brief-sha-badge" data-tone="select">SHA 校验中</span>
-          </div>
+      </div>
 
-          <div class="brief-kpi-grid">
-            <div class="brief-kpi">
-              <span class="ui-eyebrow">流式载具总库</span>
-              <strong class="ui-display" id="kpi-veh-total">--</strong>
-              <small>`.scvveh` 武器库与战场同源直载</small>
-            </div>
-            <div class="brief-kpi">
-              <span class="ui-eyebrow">战场纵深</span>
-              <strong class="ui-display">9 × 9 KM</strong>
-              <small>`.scvmap` 2m 高精支撑</small>
-            </div>
-            <div class="brief-kpi">
-              <span class="ui-eyebrow">默认画幅与尺码</span>
-              <strong class="ui-mono" id="kpi-pref-summary">16:9 · lg</strong>
-              <small>全局偏好跨页面自动同步</small>
-            </div>
-          </div>
-
-          <div class="brief-roster-box">
-            <div class="ui-pod-head">
-              <span class="ui-eyebrow">当前作战编队（3 × 2 槽位 · 固定翼支持单机试飞）</span>
-              <button type="button" class="ui-btn ui-btn--sm" data-goto="/armory">前往武器库选编</button>
-            </div>
-            <div class="brief-roster-grid" id="lobby-roster-preview"></div>
-          </div>
-
-          <div class="brief-dev-box" id="lobby-dev-workbench">
-            <div class="ui-pod-head">
+      <!-- 研发工具箱弹出抽屉（10 项研发/测试台全量收折，绝不污染玩家主界面） -->
+      <div class="ui-dev-modal-backdrop" id="lobby-dev-modal-backdrop" hidden>
+        <div class="ui-dev-modal" id="lobby-dev-workbench" role="dialog" aria-modal="true" aria-labelledby="lobby-dev-modal-title">
+          <div class="lobby-dev-modal-head">
+            <div>
               <span class="ui-eyebrow">DEV &amp; QA WORKBENCH // 研发与调试工作台</span>
-              <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="lobby-dev-toggle" aria-expanded="true" aria-controls="lobby-dev-grid">收起 ▴</button>
+              <h2 class="ui-display lobby-dev-modal-title" id="lobby-dev-modal-title">内部测试台与工程工具（10 项全量入口）</h2>
             </div>
-            <div class="dev-card-grid" id="lobby-dev-grid">
-              <a class="dev-card" data-tone="plane" href="/air-lab">
-                <div class="dev-card-head">
-                  <strong>固定翼试飞台 (A-10C)</strong>
-                  <span class="ui-mono">/air-lab</span>
-                </div>
-                <small>单机靶场 · 武器投放 / VFX / 空战声学调试</small>
-              </a>
-              <a class="dev-card" data-tone="ground" href="/dev/battlefield">
-                <div class="dev-card-head">
-                  <strong>129 车混编演训场</strong>
-                  <span class="ui-mono">/dev/battlefield</span>
-                </div>
-                <small>百车同屏压测 · 70m↔9000m 连续缩放</small>
-              </a>
-              <a class="dev-card" data-tone="select" href="/ui-spec">
-                <div class="dev-card-head">
-                  <strong>UI/UX 活体规范台 V2.2</strong>
-                  <span class="ui-mono">/ui-spec</span>
-                </div>
-                <small>全套共享设计令牌、剪影与标绘单源</small>
-              </a>
-              <a class="dev-card" href="/dev/library/">
-                <div class="dev-card-head">
-                  <strong>前线资产库检索</strong>
-                  <span class="ui-mono">/dev/library/</span>
-                </div>
-                <small>全量模型 / 贴图 / 声音只读索引检验</small>
-              </a>
-              <a class="dev-card" href="/dev/audio/">
-                <div class="dev-card-head">
-                  <strong>载具音效索引验证</strong>
-                  <span class="ui-mono">/dev/audio/</span>
-                </div>
-                <small>载具绑定关系与 3D 空间声场样例台</small>
-              </a>
-              <a class="dev-card" data-tone="plane" href="/dev/air-audio">
-                <div class="dev-card-head">
-                  <strong>空战音效对比试听</strong>
-                  <span class="ui-mono">/dev/air-audio</span>
-                </div>
-                <small>GAU-8 机炮与火箭齐射物理声学 A/B 台</small>
-              </a>
-              <a class="dev-card" data-tone="select" href="/dev/dualsense-lab">
-                <div class="dev-card-head">
-                  <strong>DualSense 协议试验台</strong>
-                  <span class="ui-mono">/dev/dualsense-lab</span>
-                </div>
-                <small>WebHID 自适应扳机 / 蓝牙 0x31 / 触控板 / 陀螺仪检验</small>
-              </a>
-            </div>
+            <button type="button" class="ui-btn ui-btn--sm" id="lobby-dev-close">关闭 <kbd class="ui-kbd">ESC</kbd></button>
           </div>
-        </section>
-      </section>
+
+          <div class="lobby-dev-meta-strip">
+            <span class="ui-badge" id="brief-sha-badge" data-tone="select">SHA 校验中</span>
+            <span class="lobby-dev-kpi">载具总库 <strong class="ui-mono" id="kpi-veh-total">--</strong></span>
+            <span class="lobby-dev-kpi">全局偏好 <strong class="ui-mono" id="kpi-pref-summary">全屏 · lg</strong></span>
+          </div>
+
+          <div class="dev-card-grid" id="lobby-dev-grid">
+            <a class="dev-card" data-tone="plane" href="/air-lab">
+              <div class="dev-card-head">
+                <strong>固定翼试飞台 (A-10C)</strong>
+                <span class="ui-mono">/air-lab</span>
+              </div>
+              <small>单机靶场 · 武器投放 / VFX / 空战声学调试</small>
+            </a>
+            <a class="dev-card" data-tone="plane" href="/dev/airdrop-lab">
+              <div class="dev-card-head">
+                <strong>6 机型空运投送动画审核台</strong>
+                <span class="ui-mono">/dev/airdrop-lab</span>
+              </div>
+              <small>短距出生 / 慢放单帧 / 5 档审核镜头 / F8 飞行与吊运调优</small>
+            </a>
+            <a class="dev-card" data-tone="warn" href="/horde-lab">
+              <div class="dev-card-head">
+                <strong>9km 尸群模拟实验室</strong>
+                <span class="ui-mono">/horde-lab</span>
+              </div>
+              <small>0 载具大地图沙盘 · 流场绕障 / 诱饵 / 群声与分级调优</small>
+            </a>
+            <a class="dev-card" data-tone="warn" href="/dev/zombies-lab">
+              <div class="dev-card-head">
+                <strong>14 款丧尸 540p 检视台</strong>
+                <span class="ui-mono">/dev/zombies-lab</span>
+              </div>
+              <small>zombies-v1 流式归档 · 动作姿态与微缩材质检视</small>
+            </a>
+            <a class="dev-card" data-tone="ground" href="/dev/battlefield">
+              <div class="dev-card-head">
+                <strong>129 车混编演训场</strong>
+                <span class="ui-mono">/dev/battlefield</span>
+              </div>
+              <small>百车同屏压测 · 70m↔9000m 连续缩放</small>
+            </a>
+            <a class="dev-card" data-tone="select" href="/ui-spec">
+              <div class="dev-card-head">
+                <strong>UI/UX 活体规范台 V2.3</strong>
+                <span class="ui-mono">/ui-spec</span>
+              </div>
+              <small>全套共享设计令牌、剪影与标绘单源</small>
+            </a>
+            <a class="dev-card" href="/dev/library/">
+              <div class="dev-card-head">
+                <strong>前线资产库检索</strong>
+                <span class="ui-mono">/dev/library/</span>
+              </div>
+              <small>全量模型 / 贴图 / 声音只读索引检验</small>
+            </a>
+            <a class="dev-card" href="/dev/audio/">
+              <div class="dev-card-head">
+                <strong>载具音效索引验证</strong>
+                <span class="ui-mono">/dev/audio/</span>
+              </div>
+              <small>载具绑定关系与 3D 空间声场样例台</small>
+            </a>
+            <a class="dev-card" data-tone="plane" href="/dev/air-audio">
+              <div class="dev-card-head">
+                <strong>空战音效对比试听</strong>
+                <span class="ui-mono">/dev/air-audio</span>
+              </div>
+              <small>GAU-8 机炮与火箭齐射物理声学 A/B 台</small>
+            </a>
+            <a class="dev-card" data-tone="select" href="/dev/dualsense-lab">
+              <div class="dev-card-head">
+                <strong>DualSense 协议试验台</strong>
+                <span class="ui-mono">/dev/dualsense-lab</span>
+              </div>
+              <small>WebHID 自适应扳机 / 蓝牙 0x31 / 触控板 / 陀螺仪检验</small>
+            </a>
+            <a class="dev-card" data-tone="select" href="/dev/tech-vault">
+              <div class="dev-card-head">
+                <strong>技术资料库与 Shader 预览台</strong>
+                <span class="ui-mono">/dev/tech-vault</span>
+              </div>
+              <small>Shader 配方 / 微交互 / 性能可视化 · 540p 对照与 GLSL 热编译</small>
+            </a>
+          </div>
+        </div>
+      </div>
     </main>
 
-    <!-- 视图 2：4B 129 车武器库全景沉浸式 680p 沙盘整备台 (/armory) -->
+    <!-- 视图 2：4B 129 车武器库 · 方案 A 电影指挥刃无框沉浸机库 (/armory) -->
     <main class="app-main armory-main" id="view-armory" data-view="/armory" hidden>
-      <div class="armory-canvas-wrap" id="armory-canvas-wrap">
-        <!-- 底层：100% 全幅铺满 680p full 复古微缩 3D 沙盘展台 -->
+      <div class="armory-canvas-wrap" id="armory-canvas-wrap" data-lighting="armory">
+        <!-- 底层：100% 全幅零黑边 540p 复古微缩 3D 机库/沙盘展台 -->
         <canvas id="armory-3d-canvas"></canvas>
         <div class="armory-vignette" aria-hidden="true"></div>
 
-        <!-- 顶部中央：轻盈载具名称战术铭牌 -->
-        <div class="armory-hero-row">
-          <div class="armory-hero-badge">
-            <span class="armory-hero-icon" id="armory-hero-icon" aria-hidden="true"></span>
-            <div class="armory-hero-meta">
-              <h2 class="ui-display armory-stage-title" id="armory-stage-title">正在准备载具…</h2>
-              <span class="armory-stage-sub" id="armory-stage-sub">前线武器库 // 沙盘实装检视</span>
-            </div>
+        <!-- 顶部无框轻浮层导航（左：大厅返回 + 轻切页；右：展台光效切换） -->
+        <header class="armory-topbar-float" aria-label="武器库轻导航">
+          <div class="armory-float-left">
+            <button type="button" class="ui-back-home" data-goto="/" title="返回作战大厅 (ESC)">
+              <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span>
+              <span>返回大厅</span>
+            </button>
+            <nav class="armory-float-nav" aria-label="主界面功能切换">
+              <span class="app-nav-gp-hint" id="armory-gp-l1" aria-hidden="true"></span>
+              <button type="button" class="armory-float-tab is-active" aria-current="page">武器库 129 车</button>
+              <button type="button" class="armory-float-tab" data-goto="/settings">系统设置</button>
+              <span class="app-nav-gp-hint" id="armory-gp-r1" aria-hidden="true"></span>
+            </nav>
           </div>
-        </div>
+          <div class="armory-float-right">
+            <button type="button" class="ui-btn ui-btn--sm armory-lighting-btn" id="armory-lighting-toggle" title="切换机库夜光 / 沙盘日光 [L]">☾ 机库夜光</button>
+          </div>
+        </header>
 
-        <!-- 左上悬浮唤醒按钮（左栏收起后显现） -->
+        <!-- 左上悬浮唤醒按钮（左刃收起后显现） -->
         <button type="button" class="ui-btn ui-btn--sm armory-catalog-open" id="armory-catalog-open" hidden>
           <span>展开载具目录</span>
           <span aria-hidden="true">▸</span>
         </button>
 
-        <!-- 左栏悬浮毛玻璃：129 车载具目录检索 -->
-        <aside class="ui-pod armory-drawer armory-drawer--left" id="armory-drawer-left" aria-label="载具目录">
-          <div class="ui-pod-head armory-drawer-head">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <strong style="font-size:var(--ui-fs-md)">载具武器库</strong>
+        <!-- 左侧电影渐隐暗幕目录刃：129 车载具检索 -->
+        <aside class="armory-blade armory-drawer armory-drawer--left" id="armory-drawer-left" aria-label="载具目录">
+          <div class="armory-blade-head">
+            <div class="armory-blade-title-row">
+              <strong>载具武器库</strong>
               <span class="ui-badge" id="armory-count-badge" data-tone="select">加载中…</span>
             </div>
-            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="armory-catalog-close" title="收起目录全屏赏车">收起 ◂</button>
+            <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost armory-collapse-btn" id="armory-catalog-close" title="收起目录全屏赏车 [H]">收起 ◂</button>
           </div>
 
-          <div class="ui-seg" id="armory-cat-seg">
+          <div class="ui-seg armory-cat-seg" id="armory-cat-seg">
             <button type="button" class="active" data-cat="all">全部</button>
             <button type="button" data-cat="ground">地面</button>
             <button type="button" data-cat="heli">旋翼</button>
             <button type="button" data-cat="plane">固定翼</button>
           </div>
 
+          <div class="armory-subkind-bar" id="armory-subkind-bar" role="group" aria-label="细分兵种过滤" hidden></div>
+
           <div class="armory-filter-bar">
-            <input type="search" class="ui-input" id="armory-search" placeholder="搜索型号/名称/代号（如 M1A2 / F18）" aria-label="搜索武器库载具" />
-            <div class="ui-select" id="armory-sort-select" data-value="index">
-              <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="载具排序方式">
-                <span class="ui-select-val"><span class="ui-select-txt">默认编号排序</span></span>
-                <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-              </button>
-              <div class="ui-select-menu" role="listbox" hidden>
-                <button type="button" class="ui-select-option" role="option" data-val="index" aria-selected="true"><span class="ui-select-option-title">默认编号排序</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                <button type="button" class="ui-select-option" role="option" data-val="name" aria-selected="false"><span class="ui-select-option-title">按名称 A-Z</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                <button type="button" class="ui-select-option" role="option" data-val="ground" aria-selected="false"><span class="ui-select-option-title">地面载具优先</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                <button type="button" class="ui-select-option" role="option" data-val="air" aria-selected="false"><span class="ui-select-option-title">空中载具优先</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+            <input type="search" class="ui-input" id="armory-search" placeholder="搜索型号 / 兵种…" aria-label="搜索武器库载具" />
+            <div class="armory-toolbar-row">
+              <div class="ui-select" id="armory-sort-select" data-value="index">
+                <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="载具排序方式">
+                  <span class="ui-select-val"><span class="ui-select-txt">默认编号排序</span></span>
+                  <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+                </button>
+                <div class="ui-select-menu" role="listbox" hidden>
+                  <button type="button" class="ui-select-option" role="option" data-val="index" aria-selected="true"><span class="ui-select-option-title">默认编号排序</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="kind" aria-selected="false"><span class="ui-select-option-title">按兵种归类</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="cost-desc" aria-selected="false"><span class="ui-select-option-title">造价从高到低</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="cost-asc" aria-selected="false"><span class="ui-select-option-title">造价从低到高</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="roster" aria-selected="false"><span class="ui-select-option-title">已编队优先</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                  <button type="button" class="ui-select-option" role="option" data-val="name" aria-selected="false"><span class="ui-select-option-title">按名称 A-Z</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
+                </div>
               </div>
+              <button type="button" class="ui-btn ui-btn--sm armory-roster-filter-btn" id="armory-roster-only-btn" aria-pressed="false" title="仅显示当前编队内载具">★ 编队</button>
             </div>
           </div>
 
-          <div class="armory-list-scroll" id="armory-list"></div>
+          <div class="armory-list-scroll ui-scroll" id="armory-list"></div>
           <div class="ui-empty" id="armory-empty" hidden>
             <strong>未检索到匹配载具</strong>
             <span>请检查关键词拼写或重置分类过滤条件。</span>
@@ -242,48 +313,69 @@
           </div>
         </aside>
 
-        <!-- 右栏悬浮毛玻璃：战术档案与 6 槽出击编队 -->
-        <aside class="ui-pod armory-drawer armory-drawer--right" id="armory-drawer-right" aria-label="战术档案与出击编队">
-          <div class="ui-pod-head armory-drawer-head">
-            <strong style="font-size:var(--ui-fs-md);white-space:nowrap;">战术档案</strong>
-            <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="armory-toggle-roster">加入作战编队</button>
-          </div>
-
-          <div class="armory-dossier" id="armory-dossier"></div>
-
-          <div class="armory-roster-section">
-            <div class="ui-pod-head armory-drawer-head">
-              <span class="ui-eyebrow">出击编队（<b id="armory-roster-count">0</b>/6）</span>
-              <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" id="armory-clear-roster">恢复默认</button>
+        <!-- 右侧电影渐隐暗幕战术档案刃（高可读无框档案） -->
+        <aside class="armory-blade armory-drawer armory-drawer--right" id="armory-drawer-right" aria-label="战术档案">
+          <div class="armory-dossier-hero">
+            <div class="armory-dossier-accent" id="armory-dossier-accent" aria-hidden="true"></div>
+            <div class="armory-dossier-hero-top">
+              <span class="armory-hero-icon" id="armory-hero-icon" aria-hidden="true"></span>
+              <div class="armory-hero-meta">
+                <h2 class="ui-display armory-stage-title" id="armory-stage-title">正在准备载具…</h2>
+                <span class="armory-stage-sub" id="armory-stage-sub">前线武器库 // 机库实装检视</span>
+              </div>
+              <div class="armory-hero-cost" id="armory-hero-cost" aria-label="部署造价">
+                <strong class="ui-mono" id="armory-hero-cost-val">--</strong>
+                <span class="ui-mono">pt</span>
+              </div>
             </div>
-            <div class="armory-roster-slots" id="armory-roster-slots"></div>
+            <button type="button" class="ui-btn ui-btn--sm armory-roster-action" id="armory-toggle-roster">加入作战编队</button>
           </div>
+
+          <div class="armory-dossier ui-scroll" id="armory-dossier"></div>
 
           <a class="ui-btn armory-airlab-btn" id="armory-airlab-btn" href="/air-lab?unit=US_A10" hidden>
             <span>固定翼单机试飞</span>
             <span class="ui-mono">/air-lab →</span>
           </a>
-
-          <a class="ui-btn ui-btn--primary armory-deploy-btn" href="/play">
-            <span>携编队部署 9km 战场</span>
-            <span class="ui-mono">/play →</span>
-          </a>
         </aside>
 
-        <!-- 底部中央悬浮操控胶囊 -->
-        <div class="armory-dock-row" id="armory-dock-row">
-          <div class="armory-dock" role="toolbar" aria-label="展台视角与演示控制">
-            <button type="button" class="ui-btn ui-btn--sm is-active" data-cam-view="hero" aria-pressed="true">3/4 检视</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-cam-view="side" aria-pressed="false">侧视轮廓</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-cam-view="top" aria-pressed="false">沙盘俯视</button>
-            <button type="button" class="ui-btn ui-btn--sm" id="armory-cam-reset">视角复位</button>
-            <span class="ui-divider"></span>
-            <button type="button" class="ui-btn ui-btn--sm" id="armory-demo-toggle" aria-pressed="false">部件演示</button>
-            <button type="button" class="ui-btn ui-btn--sm is-active" id="armory-autorotate-toggle" aria-pressed="true">自动旋转</button>
-            <span class="ui-divider"></span>
-            <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="armory-lighting-toggle">沙盘日光</button>
-          </div>
+        <!-- 底部居中：极细展台微控条 + 横向 6 槽立绘兵牌出击坞 + 唯一主 CTA -->
+        <div class="armory-bottom-dock" id="armory-dock-row">
           <div class="armory-gp-hud-hint" id="armory-gp-hud-hint" aria-hidden="true">RS 360° 环视缩放 · R2 部件演示 · △ 编队 · □ 视角 · L1/R1 切页</div>
+
+          <div class="armory-dock" role="toolbar" aria-label="展台视角与演示控制">
+            <div class="ui-seg armory-cam-seg" id="armory-cam-seg" role="group" aria-label="展台视角切换">
+              <button type="button" class="is-active active" data-cam-view="hero" aria-pressed="true">3/4 检视</button>
+              <button type="button" data-cam-view="side" aria-pressed="false">侧视轮廓</button>
+              <button type="button" data-cam-view="top" aria-pressed="false">沙盘俯视</button>
+            </div>
+            <span class="ui-divider"></span>
+            <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-cam-reset">视角复位</button>
+            <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-demo-toggle" aria-pressed="false">部件演示</button>
+            <button type="button" class="ui-btn ui-btn--sm armory-dock-btn is-active" id="armory-autorotate-toggle" aria-pressed="true">自动旋转</button>
+          </div>
+
+          <section class="armory-squad-dock" aria-label="出击编队坞">
+            <div class="armory-squad-meta">
+              <span class="ui-eyebrow armory-squad-eyebrow">出击编队</span>
+              <div class="armory-squad-stat">
+                <span class="armory-squad-count ui-mono"><b id="armory-roster-count">0</b>/6</span>
+                <button type="button" class="armory-squad-reset" id="armory-clear-roster" title="恢复默认 3 车核心编队">重置</button>
+              </div>
+            </div>
+
+            <div class="armory-roster-slots" id="armory-roster-slots"></div>
+
+            <a class="ui-btn ui-btn--primary armory-deploy-btn" href="/play">
+              <span class="lobby-slot-roll">
+                <span class="lobby-slot-roll-track">
+                  <span>部署 9km 战场</span>
+                  <span class="lobby-slot-roll-clone" aria-hidden="true">部署 9km 战场</span>
+                </span>
+              </span>
+              <kbd class="ui-kbd lobby-cta-kbd" data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd>
+            </a>
+          </section>
         </div>
 
         <!-- 载具加载提示 -->
@@ -294,230 +386,23 @@
       </div>
     </main>
 
-    <!-- 视图 3：系统与渲染设置 (/settings) -->
-    <main class="app-main" id="view-settings" data-view="/settings" hidden>
-      <section class="settings-grid">
-        <div class="ui-pod settings-pod">
-          <div class="ui-pod-head">
-            <div>
-              <span class="ui-eyebrow">SYSTEM &amp; RENDER BASELINE</span>
-              <h2 style="margin:3px 0 0;font-size:var(--ui-fs-xl)">系统、画幅与全局 UI 偏好设置</h2>
-            </div>
-            <span class="ui-badge" data-tone="select">即时持久化</span>
-          </div>
+    <!-- 视图 3：系统设置 (/settings) · 全站共享双刃模块 (.ui-settings-shell) 动态挂载宿主 -->
+    <main class="app-main settings-main ui-settings-shell" id="view-settings" data-view="/settings" hidden></main>
 
-          <div class="settings-rows">
-            <div class="ui-field-row">
-              <div>
-                <strong>默认 680p 渲染画幅</strong>
-                <small class="settings-hint">固定垂直 680px，21:9 (1588×680 Hor+) 横向拓展视野</small>
-              </div>
-              <div class="ui-select" id="set-aspect-select" data-value="16:9" style="width:210px">
-                <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="默认 680p 画幅">
-                  <span class="ui-select-val"><span class="ui-select-txt">16:9 (1208×680)</span></span>
-                  <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-                </button>
-                <div class="ui-select-menu" role="listbox" hidden>
-                  <button type="button" class="ui-select-option" role="option" data-val="16:9" aria-selected="true"><span class="ui-select-option-title">16:9 (1208×680)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                  <button type="button" class="ui-select-option" role="option" data-val="21:9" aria-selected="false"><span class="ui-select-option-title">21:9 (1588×680 Hor+)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                </div>
-              </div>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>自发光后期辉光（680p HDR Bloom）</strong>
-                <small class="settings-hint">仅对超亮爆炸、枪口焰、曳光弹与导弹尾焰溢光，保留 680p 锐利微缩画风</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-bloom-toggle" role="switch" aria-checked="true" aria-label="开关自发光后期辉光"></button>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>远景自然景深（Far-Only 3D DoF）</strong>
-                <small class="settings-hint">按真实 3D 深度仅柔化焦平面之后的远景并配合轻空气透视，前景、高空固定翼与同栋建筑零误伤，拉高至战略视角自动归 0%（绝不模糊 2D 名牌/HUD）</small>
-              </div>
-              <div class="ui-size-seg" id="set-dof-seg" role="group" aria-label="远景自然景深强度">
-                <button type="button" class="ui-size-seg-btn" data-dof="off">关闭</button>
-                <button type="button" class="ui-size-seg-btn active" data-dof="soft">柔和</button>
-                <button type="button" class="ui-size-seg-btn" data-dof="standard">标准</button>
-              </div>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>战术雷达视觉风格（Minimap Radar Theme）</strong>
-                <small class="settings-hint">默认「双态联动」：平时左下小雷达使用军图微光（B+）与昼间 3D 地貌直觉对齐，按 M 展开大号战术地图自动切换暗 P31 磷光绿雷达屏</small>
-              </div>
-              <div class="ui-size-seg" id="set-minimap-theme-seg" role="group" aria-label="战术雷达视觉风格">
-                <button type="button" class="ui-size-seg-btn active" data-mm-theme="auto">双态联动</button>
-                <button type="button" class="ui-size-seg-btn" data-mm-theme="military_glow">军图微光</button>
-                <button type="button" class="ui-size-seg-btn" data-mm-theme="phosphor_radar">暗绿雷达</button>
-              </div>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>界面物理尺码（无缩放失真）</strong>
-                <small class="settings-hint">驱动全站 CSS `--ui-sz-*` 原生字号、按钮高度与 HUD 面板尺度</small>
-              </div>
-              <div class="ui-size-seg" id="set-size-seg" role="group" aria-label="默认物理尺码">
-                <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑 680p</button>
-                <button type="button" class="ui-size-seg-btn active" data-size="lg">标准大号</button>
-                <button type="button" class="ui-size-seg-btn" data-size="xl">超大高分</button>
-              </div>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>UI 交互提示音效（Web Audio）</strong>
-                <small class="settings-hint">点击切换与下令时输出低延迟战术确认提示音</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-sfx-toggle" role="switch" aria-checked="true" aria-label="开关 UI 交互提示音"></button>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>UI 提示音主音量</strong>
-                <small class="settings-hint" id="set-vol-txt">35%</small>
-              </div>
-              <input type="range" class="ui-range" id="set-vol-range" min="0" max="100" value="35" style="width:210px" />
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>载具引擎环境音（3D 空间混音）</strong>
-                <small class="settings-hint">9km 战场最多 8 声部真实载具引擎声（拉远自动淡出，点选下令零 UI 提示音）</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-veh-audio-toggle" role="switch" aria-checked="true" aria-label="开关载具引擎环境音"></button>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>载具引擎环境音量</strong>
-                <small class="settings-hint" id="set-veh-vol-txt">45%</small>
-              </div>
-              <input type="range" class="ui-range" id="set-veh-vol-range" min="0" max="100" value="45" style="width:210px" />
-            </div>
-          </div>
-
-          <div class="settings-actions">
-            <button type="button" class="ui-btn" id="set-test-sfx">试听确认音效</button>
-            <button type="button" class="ui-btn ui-btn--danger" id="set-reset-prefs">恢复默认设置</button>
-            <button type="button" class="ui-btn ui-btn--primary" data-goto="/">保存并返回大厅</button>
-          </div>
-        </div>
-
-        <!-- SCAV-21：手柄与 DualSense WebHID 硬件诊断与偏好控制中心 -->
-        <div class="ui-pod settings-pod" id="settings-gamepad-pod">
-          <div class="ui-pod-head">
-            <div>
-              <span class="ui-eyebrow">GAMEPAD &amp; DUALSENSE WEB-HID // TIER 1 + TIER 2</span>
-              <h2 style="margin:3px 0 0;font-size:var(--ui-fs-xl)">手柄与 DualSense 硬件增强</h2>
-            </div>
-            <span class="ui-badge" id="set-ds-state-badge" data-tone="muted">未连接手柄</span>
-          </div>
-
-          <div class="ds-diag-card" id="set-ds-diag-card" data-diag-state="none">
-            <div class="ds-diag-head">
-              <div>
-                <strong id="set-ds-diag-title">未检测到已连接手柄</strong>
-                <p class="settings-hint" id="set-ds-diag-desc">接入任意 Xbox / PlayStation 标准手柄即可启用 Tier 1 通用操作；授权 Sony DualSense WebHID 可解锁自适应扳机、光条、电量与触控板增强。</p>
-              </div>
-            </div>
-
-            <div class="ds-diag-kv-row">
-              <div class="ds-diag-kv"><span>传输协议</span><b class="ui-mono" id="set-ds-transport">未授权</b></div>
-              <div class="ds-diag-kv"><span>手柄电量</span><b class="ui-mono" id="set-ds-battery">--</b></div>
-              <div class="ds-diag-kv"><span>标准输入</span><b class="ui-mono" id="set-ds-pad-name">无设备</b></div>
-              <div class="ds-diag-kv"><span>蓝牙解锁</span><b class="ui-mono" id="set-ds-feat05">--</b></div>
-            </div>
-
-            <div class="ds-steam-guide" id="set-ds-steam-guide" hidden>
-              <strong>检测到疑似 Steam Input 接管或第三方虚拟手柄映射</strong>
-              <ol>
-                <li>在 Steam 客户端进入「设置 → 控制器」，关闭「为 PlayStation 控制器启用 Steam 输入」或暂时退出 Steam 后台。</li>
-                <li>重新拔插 USB-C 数据线，或直接按下方按钮重新授权原生 Sony DualSense WebHID 接口。</li>
-                <li>也可保持默认标准映射继续使用 Tier 1 全量实战手柄操控。</li>
-              </ol>
-            </div>
-
-            <div class="ds-diag-actions">
-              <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="set-ds-auth">授权 DualSense (WebHID)</button>
-              <button type="button" class="ui-btn ui-btn--sm" id="set-ds-reconnect">尝试静默重连</button>
-              <button type="button" class="ui-btn ui-btn--sm" id="set-ds-zero">一键清零扳机与灯条</button>
-              <a class="ui-btn ui-btn--sm ui-btn--ghost" href="/dev/dualsense-lab" target="_blank" rel="noopener">DualSense 试验台 ↗</a>
-            </div>
-          </div>
-
-          <div class="settings-rows">
-            <div class="ui-field-row">
-              <div>
-                <strong>界面按键提示方案</strong>
-                <small class="settings-hint">自动模式将在检测到摇杆/按键活动时无缝切至 PS5/Xbox 矢量键标，鼠标移动 &gt;12px 自动回切键鼠</small>
-              </div>
-              <div class="ui-select" id="set-input-prompt-select" data-value="auto" style="width:210px">
-                <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="界面按键提示方案">
-                  <span class="ui-select-val"><span class="ui-select-txt">自动检测 (Auto)</span></span>
-                  <svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
-                </button>
-                <div class="ui-select-menu" role="listbox" hidden>
-                  <button type="button" class="ui-select-option" role="option" data-val="auto" aria-selected="true"><span class="ui-select-option-title">自动检测 (Auto)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                  <button type="button" class="ui-select-option" role="option" data-val="kbm" aria-selected="false"><span class="ui-select-option-title">锁定键鼠 (KBM)</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                  <button type="button" class="ui-select-option" role="option" data-val="ps5" aria-selected="false"><span class="ui-select-option-title">强制 PS5 键标</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                  <button type="button" class="ui-select-option" role="option" data-val="xbox" aria-selected="false"><span class="ui-select-option-title">强制 Xbox 键标</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
-                </div>
-              </div>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>PS5 确认/取消互换（○ 确认 / × 取消）</strong>
-                <small class="settings-hint">仅作用于 PS5 语义确认与取消键；R2 右下 2×2 物理固定四键（△/○/□/×）永不翻转</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-ps-swap-toggle" role="switch" aria-checked="false" aria-label="开关 PS5 确认与取消键互换"></button>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>自适应扳机阻力强度</strong>
-                <small class="settings-hint" id="set-ds-trigger-txt">80%</small>
-              </div>
-              <input type="range" class="ui-range" id="set-ds-trigger-range" min="0" max="100" value="80" style="width:210px" aria-label="调节自适应扳机阻力强度" />
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>战场触觉与马达震动强度</strong>
-                <small class="settings-hint" id="set-ds-haptic-txt">70%</small>
-              </div>
-              <input type="range" class="ui-range" id="set-ds-haptic-range" min="0" max="100" value="70" style="width:210px" aria-label="调节战场触觉与马达震动强度" />
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>陀螺仪微调辅助（武器库微视差 &amp; 瞄准手腕微修）</strong>
-                <small class="settings-hint">开启后在 3D 武器库提供轻视差响应，在空袭精确瞄准时支持手腕微调落点</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-ds-gyro-toggle" role="switch" aria-checked="false" aria-label="开关 DualSense 陀螺仪微调辅助"></button>
-            </div>
-
-            <div class="ui-field-row">
-              <div>
-                <strong>手柄扬声器与高保真声圈路由（远期预留）</strong>
-                <small class="settings-hint">Tier 3 实验能力（SCAV-24 待排期），当前仅保留偏好占位，暂不向手柄声卡外放</small>
-              </div>
-              <button type="button" class="ui-toggle" id="set-ds-speaker-toggle" role="switch" aria-checked="false" aria-label="预留 DualSense 扬声器偏好开关"></button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
+    <!-- 全局出击战术快门转场遮罩（/ 主菜单与 /armory 武器库部署 9km 同源复用） -->
+    <div class="lobby-shutter-overlay" id="lobby-shutter-overlay" aria-hidden="true">
+      <div class="lobby-shutter-leaf top"></div>
+      <div class="lobby-shutter-leaf bottom"></div>
+      <div class="lobby-shutter-readout">
+        <strong class="ui-display" id="lobby-shutter-title">DEPLOYING // AIRBASE</strong>
+        <span class="ui-mono">OPTICAL LOCK ACQUIRED · ENTERING 9KM SECTOR</span>
+      </div>
+    </div>
 
     <!-- 全局 Toast 通知栈 -->
     <div class="ui-toast-stack" id="app-toast-stack" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="/src/主入口/主入口.mjs"></script>
+  <script type="module" src="/src/主入口/主入口.mjs?v=v25-poster-atlas"></script>
 </body>
 </html>

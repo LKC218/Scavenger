@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>空投降落伞布料风场与火箭反推缓降对比预览 V001 — 方案 C 混合模拟</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: rgba(14, 19, 25, 0.92);
+    --border: rgba(154, 174, 194, 0.18);
+    --border-hi: rgba(216, 162, 74, 0.55);
+    --text: #dce5ee;
+    --muted: #8697a8;
+    --accent: #d8a24a;
+    --cyan: #5cb3d6;
+    --green: #69b88a;
+    --danger: #d95a54;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 12px; }
+
+  #stage-wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #090d12; }
+  #gl-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+  #gl-canvas:active { cursor: grabbing; }
+  #gl-canvas.pixelated { image-rendering: pixelated; }
+
+  .topbar {
+    position: fixed; top: 10px; left: 12px; right: 12px; height: 42px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    backdrop-filter: blur(8px); z-index: 20; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-tag { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #0d1218; background: var(--accent); padding: 2px 7px; border-radius: 2px; flex-shrink: 0; }
+  .brand-title { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .brand-sub { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-metrics { display: flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; flex-shrink: 0; }
+  .metric-chip { color: var(--muted); padding: 2px 7px; background: rgba(255,255,255,0.035); border: 1px solid rgba(154,174,194,0.14); border-radius: 2px; white-space: nowrap; }
+  .metric-chip strong { color: var(--text); }
+  .metric-chip.ok strong { color: var(--green); }
+  .metric-chip.warn strong { color: var(--accent); }
+  .metric-chip.hot { border-color: rgba(216,162,74,0.55); background: rgba(216,162,74,0.14); }
+  .metric-chip.hot strong { color: #ffd48a; }
+  .btn-toggle-panel { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text); padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 11px; }
+  .btn-toggle-panel:hover { border-color: var(--accent); color: var(--accent); }
+
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+  .world-label {
+    position: absolute; transform: translate(-50%, -100%);
+    padding: 4px 8px; background: rgba(11,16,22,0.86); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 3px; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+  }
+  .world-label.v1 { border-left-color: var(--danger); }
+  .world-label.v2 { border-left-color: var(--green); }
+  .world-label .wl-title { font-size: 11px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .world-label .wl-badge { font-family: var(--mono); font-size: 9.5px; padding: 1px 4px; border-radius: 2px; }
+  .world-label.v1 .wl-badge { background: rgba(217,90,84,0.24); color: #f7a6a2; }
+  .world-label.v2 .wl-badge { background: rgba(105,184,138,0.22); color: #9de4ba; }
+  .world-label .wl-sub { margin-top: 2px; font-size: 10px; color: var(--muted); }
+
+  .sidebar {
+    position: fixed; top: 60px; right: 12px; bottom: 12px; width: 312px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    backdrop-filter: blur(10px); z-index: 20; display: flex; flex-direction: column; overflow: hidden;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .sidebar.collapsed { transform: translateX(332px); opacity: 0; pointer-events: none; }
+  .sidebar-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
+  .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(154,174,194,0.24); border-radius: 3px; }
+
+  .sec { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(154,174,194,0.12); }
+  .sec:last-child { border-bottom: none; margin-bottom: 0; }
+  .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+  .sec-title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); }
+  .sec-hint { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  .seg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .seg-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .seg-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .seg-btn {
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(154,174,194,0.16); color: var(--text);
+    padding: 5.5px 4px; border-radius: 3px; cursor: pointer; font-size: 11px; text-align: center;
+  }
+  .seg-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(154,174,194,0.34); }
+  .seg-btn.active { background: rgba(216,162,74,0.18); border-color: var(--accent); color: #f7d99e; font-weight: 600; }
+  .seg-btn.green.active { background: rgba(105,184,138,0.18); border-color: var(--green); color: #a7ebc3; }
+
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; gap: 8px; }
+  .toggle-row label { color: var(--text); font-size: 11.5px; cursor: pointer; flex: 1; }
+  .toggle-row .sub-note { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .switch {
+    position: relative; width: 34px; height: 18px; background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(154,174,194,0.24); border-radius: 10px; cursor: pointer; flex-shrink: 0;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+    border-radius: 50%; background: #b7c4d0; transition: transform 0.15s, background 0.15s;
+  }
+  .switch.on { background: rgba(216,162,74,0.28); border-color: var(--accent); }
+  .switch.on::after { transform: translateX(16px); background: var(--accent); }
+
+  .slider-row { margin-top: 6px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .slider-head strong { font-family: var(--mono); color: var(--text); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); height: 4px; cursor: pointer; }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .action-btn {
+    width: 100%; padding: 6.5px 8px; border-radius: 3px; border: 1px solid var(--border-hi);
+    background: rgba(216,162,74,0.15); color: #f6d799; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .action-btn:hover { background: rgba(216,162,74,0.28); }
+  .action-btn.sec-btn { border-color: var(--border); background: rgba(255,255,255,0.05); color: var(--text); }
+  .action-btn.sec-btn:hover { border-color: var(--cyan); color: #bfe8f7; }
+
+  .timeline-card {
+    position: fixed; left: 12px; bottom: 12px; width: 492px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    padding: 8px 10px; backdrop-filter: blur(8px); z-index: 16; display: flex; flex-direction: column; gap: 6px;
+  }
+  .tl-beats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .tl-beat {
+    padding: 4px 5px; border-radius: 3px; border: 1px solid rgba(154,174,194,0.14);
+    background: rgba(255,255,255,0.025); font-size: 10px; color: var(--muted); text-align: center; cursor: pointer;
+  }
+  .tl-beat:hover { border-color: rgba(154,174,194,0.38); color: var(--text); }
+  .tl-beat.active { border-color: var(--accent); background: rgba(216,162,74,0.16); color: #ffe1a8; font-weight: 600; }
+  .tl-beat.done { border-color: rgba(105,184,138,0.32); color: #9de4ba; }
+  .tl-bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.07); border-radius: 2px; overflow: hidden; }
+  .tl-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--accent), var(--green)); transition: width 0.05s linear; }
+  .help-bar { font-size: 10.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; }
+  .help-bar kbd { font-family: var(--mono); font-size: 10px; color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; padding: 0 4px; margin-right: 2px; }
+
+  .wind-compass {
+    position: fixed; left: 12px; top: 62px; width: 112px; padding: 7px 9px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px; backdrop-filter: blur(8px);
+    z-index: 15; display: flex; align-items: center; gap: 8px;
+  }
+  .wind-dial { width: 32px; height: 32px; border-radius: 50%; border: 1px solid rgba(92,179,214,0.45); background: rgba(92,179,214,0.08); position: relative; flex-shrink: 0; }
+  .wind-arrow { position: absolute; left: 50%; top: 50%; width: 2px; height: 20px; background: var(--cyan); transform-origin: center center; border-radius: 1px; }
+  .wind-arrow::after { content: ""; position: absolute; top: -2px; left: -3px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid var(--cyan); }
+  .wind-info { font-family: var(--mono); font-size: 10px; line-height: 1.35; color: var(--muted); }
+  .wind-info strong { color: var(--text); display: block; font-size: 11px; }
+
+  #fallback-msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #0c1016; color: #f0b0aa; font-size: 14px; z-index: 99; }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="gl-canvas" class="pixelated"></canvas>
+</div>
+
+<div id="labels-layer">
+  <div class="world-label v1" id="lbl-v1">
+    <div class="wl-title">现役 V1 · 空投基线 <span class="wl-badge">痛点对照</span></div>
+    <div class="wl-sub">10×6 穿模球壳 · 12m/s 匀速砸地 · 压扁透叠</div>
+  </div>
+  <div class="world-label v2" id="lbl-v2">
+    <div class="wl-title">新版 V2 · 方案 C 混合模拟 <span class="wl-badge">推荐效果</span></div>
+    <div class="wl-sub">24 瓣布料伞 · 风摆解耦 · 战地火箭反推急刹 · 脱钩塌陷</div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-tag">AIRDROP · V001</span>
+    <span class="brand-title">地面载具降落伞布料 · 风场双摆 · 火箭反推缓降对比沙盒</span>
+    <span class="brand-sub">离线纯 WebGL2 · 540p A1 微缩沙盘基线 · 零外链</span>
+  </div>
+  <div class="top-metrics">
+    <div class="metric-chip hot">阶段 <strong id="m-phase">牵引出舱</strong></div>
+    <div class="metric-chip">高度 <strong id="m-alt">88.0 m</strong></div>
+    <div class="metric-chip warn">降速 <strong id="m-vel">18.0 m/s</strong></div>
+    <div class="metric-chip ok">渲染 <strong id="m-res">960×540</strong></div>
+    <div class="metric-chip">FPS <strong id="m-fps">60</strong></div>
+    <button class="btn-toggle-panel" id="btn-panel">收起面板</button>
+  </div>
+</header>
+
+<div class="wind-compass" id="wind-compass">
+  <div class="wind-dial"><div class="wind-arrow" id="wind-arrow"></div></div>
+  <div class="wind-info">
+    <strong id="wind-speed-lbl">6.5 m/s</strong>
+    <span id="wind-dir-lbl">22° 阵风</span>
+  </div>
+</div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-scroll">
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">1. 回放与关键拍定位</span>
+        <span class="sec-hint">R 重播 / Space 暂停</span>
+      </div>
+      <div class="seg-grid cols-4">
+        <button class="seg-btn active" data-stage="drogue">1 开伞</button>
+        <button class="seg-btn" data-stage="descent">2 悬降</button>
+        <button class="seg-btn" data-stage="retro">3 反推</button>
+        <button class="seg-btn" data-stage="touchdown">4 塌陷</button>
+      </div>
+      <div class="btn-row">
+        <button class="action-btn" id="btn-replay">从 90m 完整重播 (R)</button>
+        <button class="action-btn sec-btn" id="btn-pause">暂停定格 (Space)</button>
+      </div>
+      <div class="seg-grid cols-3" style="margin-top:6px;">
+        <button class="seg-btn active" data-speed="1">1.0× 常速</button>
+        <button class="seg-btn" data-speed="0.5">0.5× 慢放</button>
+        <button class="seg-btn" data-speed="0.25">0.25× 精看</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">2. 地面载具吨位分级</span>
+        <span class="sec-hint">全地面配反推</span>
+      </div>
+      <div class="seg-grid cols-3">
+        <button class="seg-btn active" data-weight="heavy">重甲 M1A2</button>
+        <button class="seg-btn" data-weight="medium">中型 LAV-25</button>
+        <button class="seg-btn" data-weight="light">轻型 HMMWV</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">3. 视图、配色与 540p 基线</span>
+        <span class="sec-hint">C 切对照</span>
+      </div>
+      <div class="seg-grid" style="margin-bottom:5px;">
+        <button class="seg-btn active" data-compare="both">左右对照 (V1 vs V2)</button>
+        <button class="seg-btn green" data-compare="v2">仅看 V2 居中特写</button>
+      </div>
+      <div class="seg-grid cols-4" style="margin-bottom:5px;">
+        <button class="seg-btn active" data-cam="tac">48° 实战</button>
+        <button class="seg-btn" data-cam="low">22° 低掠</button>
+        <button class="seg-btn" data-cam="side">16° 平视</button>
+        <button class="seg-btn" data-cam="top">顶视分瓣</button>
+      </div>
+      <div class="seg-grid" style="margin-bottom:5px;">
+        <button class="seg-btn active" data-palette="od">现代橄榄绿 + 识辨瓣</button>
+        <button class="seg-btn" data-palette="desert">沙漠卡其 + 深褐带</button>
+      </div>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-res="540p">540p 像素微缩基线</button>
+        <button class="seg-btn" data-res="hd">原生高清审视</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head">
+        <span class="sec-title">4. 风场、布料与火箭参数</span>
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>风速（影响草浪/双摆/漂移/倒伞）</span><strong id="v-wind-spd">6.5 m/s</strong></div>
+        <input type="range" id="r-wind-spd" min="0" max="16" step="0.5" value="6.5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>风向方位角（默认东北偏东 22°）</span><strong id="v-wind-dir">22°</strong></div>
+        <input type="range" id="r-wind-dir" min="0" max="360" step="1" value="22">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>阵风脉动强度</span><strong id="v-gust">0.70</strong></div>
+        <input type="range" id="r-gust" min="0" max="1.5" step="0.05" value="0.70">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>布料抖振幅度</span><strong id="v-flutter">1.00×</strong></div>
+        <input type="range" id="r-flutter" min="0" max="2.0" step="0.05" value="1.00">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>火箭反推点火高度</span><strong id="v-fire-alt">11.0 m</strong></div>
+        <input type="range" id="r-fire-alt" min="6" max="16" step="0.5" value="11.0">
+      </div>
+      <div class="toggle-row" style="margin-top:6px;">
+        <label for="sw-rocket">战地火箭反推缓降<span class="sub-note">对比开启 15→1.8m/s 急刹 vs 纯伞降</span></label>
+        <div class="switch on" id="sw-rocket"></div>
+      </div>
+      <div class="toggle-row">
+        <label for="sw-drive">触地后载具立即脱钩驶离<span class="sub-note">演示“车走伞留”，不压车顶</span></label>
+        <div class="switch on" id="sw-drive"></div>
+      </div>
+      <div class="toggle-row">
+        <label for="sw-sfx">合成空投演示音效<span class="sub-note">开伞嘭响 + 火箭喷流 + 着陆冲击</span></label>
+        <div class="switch" id="sw-sfx"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div class="timeline-card">
+  <div class="tl-beats">
+    <div class="tl-beat active" data-beat="drogue">01 牵引拉伞</div>
+    <div class="tl-beat" data-beat="inflate">02 充气炸开</div>
+    <div class="tl-beat" data-beat="descent">03 风摆悬降</div>
+    <div class="tl-beat" data-beat="retro">04 火箭反推 ★</div>
+    <div class="tl-beat" data-beat="touchdown">05 脱钩塌陷</div>
+  </div>
+  <div class="tl-bar-bg"><div class="tl-bar-fill" id="tl-fill"></div></div>
+  <div class="help-bar">
+    <span><kbd>左键</kbd>旋转</span>
+    <span><kbd>右/中键</kbd>平移</span>
+    <span><kbd>滚轮</kbd>缩放</span>
+    <span><kbd>1~4</kbd>直跳关键拍</span>
+    <span><kbd>R</kbd>重播</span>
+    <span><kbd>Space</kbd>暂停</span>
+    <span><kbd>C</kbd>切单双屏</span>
+  </div>
+</div>
+
+<div id="fallback-msg">当前浏览器未启用 WebGL2，无法渲染空投降落伞对比沙盒。</div>
+
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('gl-canvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, preserveDrawingBuffer: true });
+  if (!gl) { document.getElementById('fallback-msg').style.display = 'flex'; return; }
+
+  const DEG2RAD = Math.PI / 180;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const lerp = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  // ==================== 数学与矩阵 ====================
+  const M4 = {
+    create() { return new Float32Array(16); },
+    identity(o) {
+      o.fill(0); o[0] = o[5] = o[10] = o[15] = 1; return o;
+    },
+    mul(o, a, b) {
+      const r = new Float32Array(16);
+      for (let c = 0; c < 4; c += 1) {
+        for (let i = 0; i < 4; i += 1) {
+          r[c * 4 + i] = a[i] * b[c * 4] + a[4 + i] * b[c * 4 + 1] + a[8 + i] * b[c * 4 + 2] + a[12 + i] * b[c * 4 + 3];
+        }
+      }
+      o.set(r);
+      return o;
+    },
+    perspective(o, fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy * 0.5), nf = 1 / (near - far);
+      o.fill(0); o[0] = f / aspect; o[5] = f; o[10] = (far + near) * nf; o[11] = -1; o[14] = 2 * far * near * nf;
+      return o;
+    },
+    lookAt(o, eye, center, up) {
+      let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+      let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+      let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+      l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+      const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+      o[0] = xx; o[4] = xy; o[8] = xz; o[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      o[1] = yx; o[5] = yy; o[9] = yz; o[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      o[2] = zx; o[6] = zy; o[10] = zz; o[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      o[3] = 0; o[7] = 0; o[11] = 0; o[15] = 1;
+      return o;
+    },
+    fromEulerTrans(o, tx, ty, tz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+      // Y-X-Z Euler + scale + translation
+      const cy = Math.cos(ry), syA = Math.sin(ry);
+      const cx = Math.cos(rx), sxA = Math.sin(rx);
+      const cz = Math.cos(rz), szA = Math.sin(rz);
+      o[0] = (cy * cz + syA * sxA * szA) * sx;
+      o[1] = (cx * szA) * sx;
+      o[2] = (-syA * cz + cy * sxA * szA) * sx;
+      o[3] = 0;
+      o[4] = (-cy * szA + syA * sxA * cz) * sy;
+      o[5] = (cx * cz) * sy;
+      o[6] = (syA * szA + cy * sxA * cz) * sy;
+      o[7] = 0;
+      o[8] = (syA * cx) * sz;
+      o[9] = (-sxA) * sz;
+      o[10] = (cy * cx) * sz;
+      o[11] = 0;
+      o[12] = tx; o[13] = ty; o[14] = tz; o[15] = 1;
+      return o;
+    },
+  };
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      console.error('Shader error:', log);
+      throw new Error(log);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog);
+      console.error('Program link error:', log);
+      throw new Error(log);
+    }
+    return prog;
+  }
+
+  const GLSL_TONEMAP = `
+    vec3 acesToneMap(vec3 x) {
+      x *= 1.05;
+      float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+    vec3 toSrgb(vec3 c) { return pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); }
+  `;
+
+  // ==================== 1. 着色器：基地跑道与草地风浪 + 动态地表软影/火箭光 ====================
+  const groundProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uViewProj;
+    out vec3 vWorld;
+    void main() {
+      vWorld = aPos;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vWorld;
+    uniform vec3 uSunDir;
+    uniform vec2 uWindDir;
+    uniform float uWindTime;
+    uniform float uWindSpeed;
+    uniform vec4 uV1Shadow; // x, z, radius, opacity
+    uniform vec4 uV2Shadow; // x, z, radius, opacity
+    uniform vec4 uRocketGlow; // x, z, radius, strength
+    out vec4 outColor;
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float noise2(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i), b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    ${GLSL_TONEMAP}
+    void main() {
+      float z = vWorld.z;
+      float x = vWorld.x;
+      // 跑道沿 X 轴延展，宽 ±21m；外侧为 Airbase 橄榄黄绿草地风浪区
+      float edgeMask = smoothstep(19.5, 22.0, abs(z));
+      float micro = noise2(vWorld.xz * 0.45) * 0.55 + noise2(vWorld.xz * 2.1) * 0.45;
+      float macro = noise2(vWorld.xz * 0.045);
+
+      // 暖深灰沥青跑道底色 + 中心黄虚线 + 边线白带
+      vec3 asphalt = vec3(0.115, 0.112, 0.105) * (0.88 + micro * 0.24);
+      asphalt += vec3(0.015, 0.012, 0.01) * smoothstep(0.65, 0.9, macro);
+      float yellowDash = step(abs(z), 0.32) * step(0.42, fract(x * 0.075));
+      float whiteLine = smoothstep(0.38, 0.14, abs(abs(z) - 18.2));
+      asphalt = mix(asphalt, vec3(0.48, 0.36, 0.07), yellowDash * 0.85);
+      asphalt = mix(asphalt, vec3(0.46, 0.45, 0.42), whiteLine * 0.72);
+      // V1 / V2 分区标线（只在对比模式下轻微提示）
+      float centerSep = smoothstep(0.26, 0.08, abs(x)) * (1.0 - edgeMask);
+      asphalt = mix(asphalt, vec3(0.24, 0.22, 0.18), centerSep * 0.35);
+
+      // 草地底色 + 同源矩阵风浪涟漪
+      float windShift = dot(vWorld.xz, uWindDir) * 0.08 - uWindTime * (0.8 + uWindSpeed * 0.24);
+      float grassWave = sin(windShift + noise2(vWorld.xz * 0.12) * 3.0) * 0.5 + 0.5;
+      vec3 grassBase = mix(vec3(0.095, 0.132, 0.058), vec3(0.165, 0.185, 0.078), macro * 0.65 + micro * 0.35);
+      grassBase *= (0.90 + 0.20 * grassWave * clamp(uWindSpeed / 8.0, 0.15, 1.3));
+
+      vec3 col = mix(asphalt, grassBase, edgeMask);
+      float ndl = max(uSunDir.y, 0.0);
+      vec3 lit = col * (vec3(0.32, 0.36, 0.44) + vec3(1.18, 1.08, 0.92) * ndl);
+
+      // 投影软影
+      if (uV1Shadow.w > 0.001) {
+        float d1 = length(vWorld.xz - uV1Shadow.xy) / max(0.5, uV1Shadow.z);
+        float sh1 = smoothstep(1.0, 0.85, d1); // V1 硬边圆盘
+        lit = mix(lit, vec3(0.015, 0.018, 0.022), sh1 * uV1Shadow.w);
+      }
+      if (uV2Shadow.w > 0.001) {
+        float d2 = length(vWorld.xz - uV2Shadow.xy) / max(0.5, uV2Shadow.z);
+        float sh2 = exp(-d2 * d2 * 2.2) * smoothstep(1.35, 0.25, d2);
+        lit *= (1.0 - sh2 * uV2Shadow.w);
+      }
+      // 火箭反推短暂地表暖光反射（零 PointLight）
+      if (uRocketGlow.w > 0.001) {
+        float dg = length(vWorld.xz - uRocketGlow.xy) / max(1.0, uRocketGlow.z);
+        float glow = exp(-dg * dg * 1.9) * uRocketGlow.w;
+        lit += vec3(1.55, 0.68, 0.18) * glow;
+      }
+
+      // 远景微融雾
+      float fog = smoothstep(95.0, 210.0, length(vWorld.xz));
+      lit = mix(lit, vec3(0.11, 0.135, 0.165), fog);
+      outColor = vec4(toSrgb(acesToneMap(lit)), 1.0);
+    }`,
+  );
+
+  // ==================== 2. 着色器：精模载具与货盘（A1 冷暖斜阳 + 微暗棱） ====================
+  const solidProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNormal;
+    layout(location=2) in vec3 aColor;
+    uniform mat4 uViewProj;
+    uniform mat4 uModel;
+    out vec3 vNormal;
+    out vec3 vColor;
+    out vec3 vWorld;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorld = wp.xyz;
+      vNormal = normalize(mat3(uModel) * aNormal);
+      vColor = aColor;
+      gl_Position = uViewProj * wp;
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vNormal;
+    in vec3 vColor;
+    in vec3 vWorld;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform float uOpacity;
+    uniform vec4 uRocketGlow;
+    out vec4 outColor;
+    ${GLSL_TONEMAP}
+    void main() {
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(uCamPos - vWorld);
+      float ndl = max(dot(N, uSunDir), 0.0);
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+      vec3 sky = mix(vec3(0.24, 0.27, 0.30), vec3(0.36, 0.44, 0.56), N.y * 0.5 + 0.5);
+      vec3 lit = vColor * (sky * 0.72 + vec3(1.25, 1.14, 0.96) * ndl);
+      // 轻微暗轮廓压边强化 540p 微缩感
+      lit = mix(lit, lit * 0.52, rim * 0.42);
+      if (uRocketGlow.w > 0.001) {
+        float d = length(vWorld.xz - uRocketGlow.xy) / max(1.0, uRocketGlow.z * 0.7);
+        float underLit = exp(-d * d * 1.4) * smoothstep(2.6, -0.4, N.y) * uRocketGlow.w * 0.85;
+        lit += vec3(1.25, 0.55, 0.16) * underLit;
+      }
+      outColor = vec4(toSrgb(acesToneMap(lit)), uOpacity);
+    }`,
+  );
+
+  // ==================== 3. 着色器：V2 多瓣布料伞盖（Ripstop 编织 + 充气 + 风颤 + 背光透射 + Bayer 溶解） ====================
+  const canopyProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNormal;
+    layout(location=2) in vec2 aUv;      // x=theta/(2pi), y=0(apex) -> 1(hem)
+    uniform mat4 uViewProj;
+    uniform mat4 uModel;
+    uniform float uUseVerlet;            // 0 = GPU 解析布料；1 = CPU Verlet 物理坐标直传
+    uniform vec2 uLocalWindDir;          // 转换至伞自身局部 XZ 平面的风向
+    uniform float uWindStrength;         // 局部有效风强
+    uniform float uTime;
+    uniform float uFlutterGain;
+    uniform float uInflate;              // 0.15(bud) -> 1.12(bloom) -> 1.0(steady)
+    uniform float uReef;                 // 1=收束花苞, 0=完全炸开
+    uniform float uUnloadArch;           // 反推火箭点火瞬间失重上拱 (0..1)
+    uniform float uPhaseSeed;
+    out vec3 vNormal;
+    out vec3 vWorld;
+    out vec2 vUv;
+
+    void main() {
+      vec3 pos = aPos;
+      vec3 norm = normalize(aNormal);
+      float v = aUv.y;
+      float theta = aUv.x * 6.28318530718;
+
+      if (uUseVerlet < 0.5) {
+        // 1) 充气缩口包络 (Reefing -> Bloom)
+        float radProfile = mix(1.0, 0.22 + 0.52 * (1.0 - v), uReef);
+        float spread = uInflate * radProfile;
+        pos.xz *= spread;
+        pos.y = mix(pos.y * (1.28 - 0.28 * v), pos.y, clamp(uInflate, 0.0, 1.0));
+
+        // 反推瞬间：失重向上微拱、下摆外扩轻卸压
+        pos.y += uUnloadArch * (0.36 + 0.22 * (1.0 - v));
+        pos.xz *= (1.0 - uUnloadArch * 0.06 * v);
+
+        // 2) 24 瓣呼吸 + 风场下摆颤振 + 迎风面微压瘪
+        vec2 radDir = vec2(cos(theta), sin(theta));
+        float windDot = dot(radDir, uLocalWindDir);
+        float pressIndent = -max(0.0, -windDot) * uWindStrength * 0.08 * smoothstep(0.15, 0.95, v);
+        float downwindBulge = max(0.0, windDot) * uWindStrength * 0.06 * smoothstep(0.2, 1.0, v);
+
+        float goreBreath = sin(uTime * 4.2 + uPhaseSeed + theta * 2.0 + v * 3.1) * 0.035;
+        float hemWave = (
+          sin(theta * 5.0 - uTime * 9.5 + uPhaseSeed) * 0.60 +
+          sin(theta * 9.0 + uTime * 14.0 + uPhaseSeed * 1.7) * 0.40
+        ) * (0.045 + uWindStrength * 0.055) * uFlutterGain * smoothstep(0.45, 1.0, v);
+        float verticalFlutter = cos(theta * 5.0 - uTime * 10.5 + uPhaseSeed) * (0.04 + uWindStrength * 0.04) * uFlutterGain * smoothstep(0.5, 1.0, v);
+
+        float rDisp = pressIndent + downwindBulge + goreBreath * smoothstep(0.25, 0.9, v) + hemWave;
+        pos.xz += radDir * rDisp;
+        pos.y += verticalFlutter;
+
+        // 近似微法线扰动，让布面光影随褶皱波动
+        vec3 tanTheta = vec3(-sin(theta), 0.0, cos(theta));
+        float dWave = cos(theta * 5.0 - uTime * 9.5 + uPhaseSeed) * 0.35 * smoothstep(0.45, 1.0, v) * uFlutterGain;
+        norm = normalize(norm + tanTheta * dWave + vec3(0.0, pressIndent * 0.6, 0.0));
+      }
+
+      vec4 wp = uModel * vec4(pos, 1.0);
+      vWorld = wp.xyz;
+      vNormal = normalize(mat3(uModel) * norm);
+      vUv = aUv;
+      gl_Position = uViewProj * wp;
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec3 vNormal;
+    in vec3 vWorld;
+    in vec2 vUv;
+    uniform vec3 uSunDir;
+    uniform vec3 uCamPos;
+    uniform vec3 uColorMain;
+    uniform vec3 uColorAccent;
+    uniform vec3 uColorSeam;
+    uniform float uBayerFade; // 1.0 = 全不透明; <1.0 使用 4x4 Bayer 屏幕抖动溶解
+
+    out vec4 outColor;
+    ${GLSL_TONEMAP}
+
+    float bayer4x4(vec2 fragCoord) {
+      int x = int(mod(fragCoord.x, 4.0));
+      int y = int(mod(fragCoord.y, 4.0));
+      int idx = y * 4 + x;
+      float m[16] = float[16](
+         0.0,  8.0,  2.0, 10.0,
+        12.0,  4.0, 14.0,  6.0,
+         3.0, 11.0,  1.0,  9.0,
+        15.0,  7.0, 13.0,  5.0
+      );
+      return (m[idx] + 0.5) / 16.0;
+    }
+
+    void main() {
+      if (uBayerFade < 0.999) {
+        if (bayer4x4(gl_FragCoord.xy) > uBayerFade) discard;
+      }
+
+      vec3 N = normalize(vNormal);
+      if (!gl_FrontFacing) N = -N;
+      vec3 V = normalize(uCamPos - vWorld);
+
+      // 24 瓣缝线加强带与同心防撕裂环
+      float u = vUv.x;
+      float v = vUv.y;
+      float goreIdx = floor(u * 24.0);
+      float goreLocal = fract(u * 24.0);
+      float seamRadial = smoothstep(0.06, 0.015, min(goreLocal, 1.0 - goreLocal));
+      float seamRing = max(
+        smoothstep(0.022, 0.006, abs(v - 0.34)),
+        max(smoothstep(0.022, 0.006, abs(v - 0.67)), smoothstep(0.032, 0.010, 1.0 - v))
+      );
+      float seam = max(seamRadial, seamRing);
+
+      // 3 瓣识别高可视瓣 (#0, #1, #2)
+      float isAccent = (goreIdx >= 2.0 && goreIdx <= 4.0) ? 1.0 : 0.0;
+      float ripstop = sin(u * 384.0) * sin(v * 144.0) * 0.022;
+      vec3 fabricCol = mix(uColorMain, uColorAccent, isAccent) + ripstop;
+      fabricCol = mix(fabricCol, uColorSeam, seam * 0.85);
+
+      float ndl = max(dot(N, uSunDir), 0.0);
+      float wrapNdl = max(0.0, (dot(N, uSunDir) + 0.35) / 1.35);
+      // 尼龙布料背光次表面透射（暖金日光照穿薄伞衣）
+      float backScatter = pow(max(dot(V, -uSunDir), 0.0), 2.3) * (0.28 + 0.72 * (1.0 - ndl));
+      vec3 skyAmb = mix(vec3(0.24, 0.28, 0.33), vec3(0.42, 0.50, 0.62), N.y * 0.5 + 0.5);
+      // 内腔深度压暗 AO，强化伞盖碗状立体感
+      float interiorAo = gl_FrontFacing ? 1.0 : mix(0.56, 0.92, v);
+
+      vec3 lit = fabricCol * interiorAo * (skyAmb * 0.68 + vec3(1.18, 1.08, 0.92) * wrapNdl);
+      lit += fabricCol * vec3(1.25, 0.96, 0.56) * backScatter * 0.58 * interiorAo;
+      // 微缩高光布料边
+      float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      lit += fabricCol * fres * 0.12;
+
+      outColor = vec4(toSrgb(acesToneMap(lit)), 1.0);
+    }`,
+  );
+
+  // ==================== 4. 着色器：粒子烟尘、风丝与马赫环火箭焰锥 ====================
+  const fxProg = createProgram(
+    `#version 300 es
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec4 aColor;
+    layout(location=2) in vec2 aUv;
+    uniform mat4 uViewProj;
+    out vec4 vColor;
+    out vec2 vUv;
+    void main() {
+      vColor = aColor;
+      vUv = aUv;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }`,
+    `#version 300 es
+    precision highp float;
+    in vec4 vColor;
+    in vec2 vUv;
+    uniform float uMode; // 0 = 体积烟尘, 1 = 风丝羽带, 2 = 圆形余烬火花, 3 = 高斯等离子火箭喷焰
+    uniform float uTime;
+    out vec4 outColor;
+    ${GLSL_TONEMAP}
+    void main() {
+      float alpha = vColor.a;
+      vec3 rgb = vColor.rgb;
+      if (uMode < 0.5) {
+        float d = length(vUv - 0.5) * 2.0;
+        float puff = smoothstep(1.0, 0.14, d);
+        alpha *= puff * puff;
+      } else if (uMode < 1.5) {
+        float across = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
+        float along = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+        alpha *= pow(max(across, 0.0), 1.6) * along;
+      } else if (uMode < 2.5) {
+        // 速度拉伸余烬火花束：中心炽橙高热、两端顺速度方向拖尾渐隐
+        float across = abs(vUv.x - 0.5) * 2.0;
+        float axial = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.25, vUv.y);
+        float core = exp(-across * across * 5.2) * smoothstep(1.0, 0.15, across) * axial;
+        alpha *= core;
+        rgb *= (0.95 + 0.50 * core);
+      } else {
+        float rad = abs(vUv.x - 0.5) * 2.0;
+        float radial = exp(-rad * rad * 3.4) * smoothstep(1.0, 0.20, rad);
+        float axial = smoothstep(0.0, 0.06, vUv.y) * pow(max(0.0, 1.0 - vUv.y), 1.05);
+        float wave = max(0.0, sin((vUv.y * 14.0 - uTime * 36.0) * 3.14159265));
+        float mach = 0.76 + 0.48 * pow(wave, 2.0) * (1.0 - vUv.y);
+        float heat = radial * axial * mach;
+        alpha *= heat;
+        rgb *= (0.90 + 0.35 * mach);
+      }
+      if (alpha < 0.005) discard;
+      outColor = vec4(toSrgb(acesToneMap(rgb)), alpha);
+    }`,
+  );
+
+  // ==================== 5. 几何体构建器 ====================
+  function createMeshBuffers(verts, norms, cols, uvs = null) {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const bindAttr = (loc, data, size) => {
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      return buf;
+    };
+    bindAttr(0, new Float32Array(verts), 3);
+    if (norms) bindAttr(1, new Float32Array(norms), 3);
+    if (cols) bindAttr(2, new Float32Array(cols), 3);
+    if (uvs) bindAttr(2, new Float32Array(uvs), 2);
+    gl.bindVertexArray(null);
+    return { vao, count: Math.floor(verts.length / 3) };
+  }
+
+  function pushBox(verts, norms, cols, cx, cy, cz, wx, wy, wz, col, slopeTopZ = 0) {
+    const hx = wx * 0.5, hy = wy * 0.5, hz = wz * 0.5;
+    const p = [
+      [cx - hx, cy - hy, cz - hz], [cx + hx, cy - hy, cz - hz],
+      [cx + hx, cy - hy, cz + hz], [cx - hx, cy - hy, cz + hz],
+      [cx - hx, cy + hy, cz - hz + slopeTopZ], [cx + hx, cy + hy, cz - hz + slopeTopZ],
+      [cx + hx, cy + hy, cz + hz - slopeTopZ], [cx - hx, cy + hy, cz + hz - slopeTopZ],
+    ];
+    const faces = [
+      [4, 5, 6, 7, 1.06], // top
+      [3, 2, 1, 0, 0.58], // bottom
+      [7, 6, 2, 3, 0.94], // front +z
+      [5, 4, 0, 1, 0.80], // back -z
+      [6, 5, 1, 2, 0.88], // right +x
+      [4, 7, 3, 0, 0.82], // left -x
+    ];
+    for (const [i0, i1, i2, i3, shade] of faces) {
+      const a = p[i0], b = p[i1], c = p[i2], d = p[i3];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const cr = col[0] * shade, cg = col[1] * shade, cb = col[2] * shade;
+      for (const pt of [a, b, c, a, c, d]) {
+        verts.push(pt[0], pt[1], pt[2]);
+        norms.push(nx, ny, nz);
+        cols.push(cr, cg, cb);
+      }
+    }
+  }
+
+  function pushCylX(verts, norms, cols, cx, cy, cz, radius, len, segs, col) {
+    const hx = len * 0.5;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const y0 = Math.cos(a0) * radius, z0 = Math.sin(a0) * radius;
+      const y1 = Math.cos(a1) * radius, z1 = Math.sin(a1) * radius;
+      const p0 = [cx - hx, cy + y0, cz + z0], p1 = [cx + hx, cy + y0, cz + z0];
+      const p2 = [cx + hx, cy + y1, cz + z1], p3 = [cx - hx, cy + y1, cz + z1];
+      const ny = Math.cos((a0 + a1) * 0.5), nz = Math.sin((a0 + a1) * 0.5);
+      for (const pt of [p0, p1, p2, p0, p2, p3]) {
+        verts.push(pt[0], pt[1], pt[2]);
+        norms.push(0, ny, nz);
+        cols.push(col[0], col[1], col[2]);
+      }
+      // caps
+      for (const pt of [[cx + hx, cy, cz], p1, p2]) {
+        verts.push(pt[0], pt[1], pt[2]); norms.push(1, 0, 0); cols.push(col[0] * 0.85, col[1] * 0.85, col[2] * 0.85);
+      }
+      for (const pt of [[cx - hx, cy, cz], p3, p0]) {
+        verts.push(pt[0], pt[1], pt[2]); norms.push(-1, 0, 0); cols.push(col[0] * 0.85, col[1] * 0.85, col[2] * 0.85);
+      }
+    }
+  }
+
+  // 构建地面
+  const groundMesh = (() => {
+    const S = 220;
+    const verts = [-S, 0, -S, S, 0, -S, S, 0, S, -S, 0, -S, S, 0, S, -S, 0, S];
+    return createMeshBuffers(verts, null, null, null);
+  })();
+
+  // 构建三种吨位微缩军用载具（纯载具车身，与空投货盘分开方便触地后车开走、货盘或连同驶离）
+  function buildVehicleMesh(weight) {
+    const v = [], n = [], c = [];
+    const sand = [0.48, 0.43, 0.31], tanDark = [0.34, 0.30, 0.22], olive = [0.23, 0.27, 0.18], track = [0.09, 0.095, 0.10];
+    if (weight === 'heavy') {
+      // M1A2 SEP v3
+      pushBox(v, n, c, -1.55, 0.45, 0.0, 0.65, 0.82, 6.7, track);
+      pushBox(v, n, c, 1.55, 0.45, 0.0, 0.65, 0.82, 6.7, track);
+      pushBox(v, n, c, 0.0, 0.92, 0.0, 2.75, 0.68, 6.8, tanDark, 0.35);
+      pushBox(v, n, c, 0.0, 1.38, -0.25, 2.50, 0.56, 3.6, sand, 0.25); // turret
+      pushBox(v, n, c, 0.0, 1.44, -2.35, 0.92, 0.38, 1.1, tanDark); // bustle
+      pushBox(v, n, c, 0.0, 1.42, 3.45, 0.20, 0.20, 4.4, sand); // 120mm gun
+      pushBox(v, n, c, 0.55, 1.82, -0.1, 0.48, 0.32, 0.48, olive); // cupola
+    } else if (weight === 'medium') {
+      // LAV-25
+      for (const sx of [-1.24, 1.24]) {
+        for (const wz of [-2.05, -0.72, 0.68, 2.02]) {
+          pushCylX(v, n, c, sx, 0.46, wz, 0.46, 0.34, 10, track);
+        }
+      }
+      pushBox(v, n, c, 0.0, 1.05, 0.0, 2.25, 0.88, 5.7, olive, 0.45);
+      pushBox(v, n, c, 0.0, 1.65, -0.1, 1.45, 0.50, 1.9, olive, 0.22);
+      pushBox(v, n, c, 0.0, 1.68, 1.95, 0.14, 0.14, 2.4, [0.18, 0.20, 0.15]);
+    } else {
+      // HMMWV
+      for (const sx of [-1.04, 1.04]) {
+        for (const wz of [-1.42, 1.42]) {
+          pushCylX(v, n, c, sx, 0.38, wz, 0.38, 0.30, 10, track);
+        }
+      }
+      pushBox(v, n, c, 0.0, 0.82, 0.0, 1.95, 0.58, 4.2, sand, 0.15);
+      pushBox(v, n, c, 0.0, 1.32, -0.25, 1.78, 0.54, 2.35, sand, 0.15);
+      pushBox(v, n, c, 0.0, 1.70, -0.15, 0.65, 0.25, 0.65, tanDark);
+      pushBox(v, n, c, 0.0, 1.78, 0.72, 0.10, 0.10, 1.25, track);
+    }
+    return createMeshBuffers(v, n, c, null);
+  }
+
+  // 构建蜂窝空投货盘 + 4/2 个反推火箭喷口盒
+  function buildPalletMesh(weight) {
+    const v = [], n = [], c = [];
+    const dims = weight === 'heavy' ? [4.3, 0.36, 7.6, 4] : weight === 'medium' ? [3.2, 0.30, 6.4, 4] : [2.7, 0.26, 5.1, 2];
+    const [pw, ph, pz, podCnt] = dims;
+    pushBox(v, n, c, 0, ph * 0.5, 0, pw, ph, pz, [0.32, 0.30, 0.24]);
+    pushBox(v, n, c, 0, ph + 0.05, 0, pw * 0.92, 0.10, pz * 0.94, [0.46, 0.36, 0.18]); // honeycomb pad
+    // Corner rocket pods
+    const offsets = podCnt === 4
+      ? [[-pw * 0.52, pz * 0.42], [pw * 0.52, pz * 0.42], [-pw * 0.52, -pz * 0.42], [pw * 0.52, -pz * 0.42]]
+      : [[-pw * 0.52, 0], [pw * 0.52, 0]];
+    for (const [px, oz] of offsets) {
+      pushBox(v, n, c, px, ph + 0.25, oz, 0.34, 0.58, 0.34, [0.16, 0.18, 0.20]);
+      pushBox(v, n, c, px * 1.04, ph + 0.48, oz, 0.22, 0.12, 0.22, [0.76, 0.52, 0.16]);
+    }
+    return { mesh: createMeshBuffers(v, n, c, null), podOffsets: offsets, palletY: ph + 0.12 };
+  }
+
+  // V1 现役痛点模型：10×6 低模光滑米白半球 + 牵引小伞 + 4 根直线伞绳 + 单色扁尘环
+  const v1CanopyMesh = (() => {
+    const v = [], n = [], c = [];
+    const segs = 10, rings = 6, R = 3.4, maxPhi = Math.PI * 0.52;
+    const baseCol = [0.85, 0.82, 0.74];
+    for (let r = 0; r < rings; r += 1) {
+      const p0 = (r / rings) * maxPhi, p1 = ((r + 1) / rings) * maxPhi;
+      for (let s = 0; s < segs; s += 1) {
+        const t0 = (s / segs) * Math.PI * 2, t1 = ((s + 1) / segs) * Math.PI * 2;
+        const pt = (p, t) => [Math.sin(p) * Math.cos(t) * R, Math.cos(p) * R, Math.sin(p) * Math.sin(t) * R];
+        const a = pt(p0, t0), b = pt(p1, t0), c2 = pt(p1, t1), d = pt(p0, t1);
+        for (const q of [a, b, c2, a, c2, d]) {
+          v.push(q[0], q[1], q[2]);
+          const nl = Math.hypot(q[0], q[1], q[2]) || 1;
+          n.push(q[0] / nl, q[1] / nl, q[2] / nl);
+          c.push(baseCol[0], baseCol[1], baseCol[2]);
+        }
+      }
+    }
+    return createMeshBuffers(v, n, c, null);
+  })();
+
+  const v1CordMesh = (() => {
+    const v = [], c = [];
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k / 4) * Math.PI * 2;
+      v.push(0, 1.4, 0, Math.cos(a) * 3.1, 9.6, Math.sin(a) * 3.1);
+      c.push(0.74, 0.72, 0.66, 0.74, 0.72, 0.66);
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const b0 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b0); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const b1 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const b2 = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(c), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao, count: 8 };
+  })();
+
+  const v1DustRingMesh = (() => {
+    const v = [], n = [], c = [];
+    const segs = 24, r0 = 1.4, r1 = 3.6;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (i / segs) * Math.PI * 2, a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p0 = [Math.cos(a0) * r0, 0.14, Math.sin(a0) * r0], p1 = [Math.cos(a0) * r1, 0.14, Math.sin(a0) * r1];
+      const p2 = [Math.cos(a1) * r1, 0.14, Math.sin(a1) * r1], p3 = [Math.cos(a1) * r0, 0.14, Math.sin(a1) * r0];
+      for (const q of [p0, p1, p2, p0, p2, p3]) {
+        v.push(q[0], q[1], q[2]); n.push(0, 1, 0); c.push(0.76, 0.71, 0.58);
+      }
+    }
+    return createMeshBuffers(v, n, c, null);
+  })();
+
+  // ==================== 6. V2 24瓣鼓包伞盖模板（支持 GPU 静态缓冲 + 触地 Verlet 动态缓冲） ====================
+  const CANOPY_RINGS = 10; // 11 rings (v=0..1)
+  const CANOPY_SEGS = 48;  // 24 gores × 2 sub-segments
+  const VERLET_RINGS = 6;  // 7 rings
+  const VERLET_SEGS = 12;  // 12 radial spokes
+
+  function buildGoreCanopyTemplate(radius = 3.5, height = 2.65) {
+    const cols = CANOPY_SEGS + 1;
+    const rows = CANOPY_RINGS + 1;
+    const basePos = new Float32Array(rows * cols * 3);
+    const baseNorm = new Float32Array(rows * cols * 3);
+    const uvs = new Float32Array(rows * cols * 2);
+
+    const evalPt = (u, v) => {
+      const theta = u * Math.PI * 2;
+      // 12% 顶孔泄压口 → 圆拱形伞冠 → 轻微内收收口 + 24 瓣鼓包 + 裙边波形
+      const phi = lerp(0.16, Math.PI * 0.53, v);
+      const goreWave = Math.abs(Math.sin(theta * 12.0)); // 24 gores
+      const bulge = 1.0 + 0.085 * Math.pow(goreWave, 0.75) * Math.sin(v * Math.PI);
+      const tuck = 1.0 - 0.06 * smoothstep(0.78, 1.0, v);
+      const r = Math.sin(phi) * radius * bulge * tuck;
+      const skirtScallop = (goreWave - 0.5) * 0.14 * smoothstep(0.65, 1.0, v);
+      const y = (Math.cos(phi) - Math.cos(Math.PI * 0.53)) * height + skirtScallop;
+      return [Math.cos(theta) * r, y, Math.sin(theta) * r];
+    };
+
+    for (let r = 0; r < rows; r += 1) {
+      const v = r / CANOPY_RINGS;
+      for (let s = 0; s < cols; s += 1) {
+        const u = s / CANOPY_SEGS;
+        const idx = r * cols + s;
+        const pt = evalPt(u, v);
+        basePos[idx * 3] = pt[0];
+        basePos[idx * 3 + 1] = pt[1];
+        basePos[idx * 3 + 2] = pt[2];
+        uvs[idx * 2] = u;
+        uvs[idx * 2 + 1] = v;
+
+        const du = 0.004, dv = 0.01;
+        const pu = evalPt(u + du, v), pv = evalPt(u, Math.min(1, v + dv));
+        const tx = pu[0] - pt[0], ty = pu[1] - pt[1], tz = pu[2] - pt[2];
+        const bx = pv[0] - pt[0], by = pv[1] - pt[1], bz = pv[2] - pt[2];
+        let nx = ty * bz - tz * by, ny = tz * bx - tx * bz, nz = tx * by - ty * bx;
+        // 确保法线朝外向上
+        if (nx * pt[0] + ny * (pt[1] + 0.8) + nz * pt[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        baseNorm[idx * 3] = nx / nl; baseNorm[idx * 3 + 1] = ny / nl; baseNorm[idx * 3 + 2] = nz / nl;
+      }
+    }
+
+    const indices = [];
+    for (let r = 0; r < CANOPY_RINGS; r += 1) {
+      for (let s = 0; s < CANOPY_SEGS; s += 1) {
+        const a = r * cols + s, b = a + cols, c = b + 1, d = a + 1;
+        indices.push(a, b, c, a, c, d);
+      }
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const posBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, basePos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+    const normBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, baseNorm, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+    const uvBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+
+    const ibo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+
+    return {
+      vao, posBuf, normBuf,
+      basePos, baseNorm,
+      workPos: new Float32Array(basePos.length),
+      workNorm: new Float32Array(baseNorm.length),
+      indexCount: indices.length,
+      radius, height, rows, cols,
+    };
+  }
+
+  // 与 GPU 顶点着色器严格同源的裙边解析求值器，确保 16 根伞绳与伞边缘零脱节
+  function evalCanopyHemLocal(template, theta, stateParams) {
+    const { localWindDirX, localWindDirZ, windStrength, time, flutterGain, inflate, reef, unloadArch, seed } = stateParams;
+    const radProfile = lerp(1.0, 0.22, reef); // v=1 时
+    const spread = inflate * radProfile;
+    const baseR = Math.sin(Math.PI * 0.53) * template.radius * (1.0 + 0.085 * Math.pow(Math.abs(Math.sin(theta * 12.0)), 0.75) * 0) * 0.94;
+    const goreWave = Math.abs(Math.sin(theta * 12.0));
+    const skirtScallop = (goreWave - 0.5) * 0.14;
+    const r0 = baseR * spread * (1.0 - unloadArch * 0.06);
+    const rx = Math.cos(theta), rz = Math.sin(theta);
+    let px = rx * r0;
+    let pz = rz * r0;
+    let py = skirtScallop;
+
+    py += unloadArch * 0.36;
+    const windDot = rx * localWindDirX + rz * localWindDirZ;
+    const pressIndent = -Math.max(0, -windDot) * windStrength * 0.08;
+    const downwindBulge = Math.max(0, windDot) * windStrength * 0.06;
+    const hemWave = (
+      Math.sin(theta * 5.0 - time * 9.5 + seed) * 0.60 +
+      Math.sin(theta * 9.0 + time * 14.0 + seed * 1.7) * 0.40
+    ) * (0.045 + windStrength * 0.055) * flutterGain;
+    const verticalFlutter = Math.cos(theta * 5.0 - time * 10.5 + seed) * (0.04 + windStrength * 0.04) * flutterGain;
+    const rDisp = pressIndent + downwindBulge + hemWave;
+    px += rx * rDisp;
+    pz += rz * rDisp;
+    py += verticalFlutter;
+    return [px, py, pz];
+  }
+
+  // 动态三角带网格（伞绳 + 吊带 + 汇流环 + 牵引伞绳）
+  const dynamicStraps = (() => {
+    const maxTris = 600;
+    const v = new Float32Array(maxTris * 9);
+    const n = new Float32Array(maxTris * 9);
+    const c = new Float32Array(maxTris * 9);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vBuf); gl.bufferData(gl.ARRAY_BUFFER, v.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const nBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nBuf); gl.bufferData(gl.ARRAY_BUFFER, n.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+    const cBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cBuf); gl.bufferData(gl.ARRAY_BUFFER, c.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao, vBuf, nBuf, cBuf, v, n, c, count: 0 };
+  })();
+
+  function resetStraps() { dynamicStraps.count = 0; }
+  function pushStrapRibbon(p0, p1, halfW, col, slack = 0, camPos = [0, 40, 40], segs = 1) {
+    const maxVerts = dynamicStraps.v.length / 3;
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    const mx = (p0[0] + p1[0]) * 0.5, my = (p0[1] + p1[1]) * 0.5, mz = (p0[2] + p1[2]) * 0.5;
+    let vx = camPos[0] - mx, vy = camPos[1] - my, vz = camPos[2] - mz;
+    // side = normalize(cross(dir, view))
+    let sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
+    const sl = Math.hypot(sx, sy, sz) || 1;
+    sx = (sx / sl) * halfW; sy = (sy / sl) * halfW; sz = (sz / sl) * halfW;
+    let nl = Math.hypot(vx, vy, vz) || 1;
+    vx /= nl; vy /= nl; vz /= nl;
+
+    for (let s = 0; s < segs; s += 1) {
+      if (dynamicStraps.count + 6 > maxVerts) return;
+      const t0 = s / segs, t1 = (s + 1) / segs;
+      const bow0 = slack * Math.sin(t0 * Math.PI);
+      const bow1 = slack * Math.sin(t1 * Math.PI);
+      const ax = p0[0] + dx * t0 + bow0 * 0.35, ay = p0[1] + dy * t0 - bow0 * 0.45, az = p0[2] + dz * t0;
+      const bx = p0[0] + dx * t1 + bow1 * 0.35, by = p0[1] + dy * t1 - bow1 * 0.45, bz = p0[2] + dz * t1;
+      const pts = [
+        [ax - sx, ay - sy, az - sz], [ax + sx, ay + sy, az + sz], [bx + sx, by + sy, bz + sz],
+        [ax - sx, ay - sy, az - sz], [bx + sx, by + sy, bz + sz], [bx - sx, by - sy, bz - sz],
+      ];
+      for (const pt of pts) {
+        const i = dynamicStraps.count * 3;
+        dynamicStraps.v[i] = pt[0]; dynamicStraps.v[i + 1] = pt[1]; dynamicStraps.v[i + 2] = pt[2];
+        dynamicStraps.n[i] = vx; dynamicStraps.n[i + 1] = vy; dynamicStraps.n[i + 2] = vz;
+        dynamicStraps.c[i] = col[0]; dynamicStraps.c[i + 1] = col[1]; dynamicStraps.c[i + 2] = col[2];
+        dynamicStraps.count += 1;
+      }
+    }
+  }
+  function flushStraps(viewProj, sunDir, camPos) {
+    if (dynamicStraps.count === 0) return;
+    gl.useProgram(solidProg);
+    const idMat = M4.identity(M4.create());
+    gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uViewProj'), false, viewProj);
+    gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uModel'), false, idMat);
+    gl.uniform3fv(gl.getUniformLocation(solidProg, 'uSunDir'), sunDir);
+    gl.uniform3fv(gl.getUniformLocation(solidProg, 'uCamPos'), camPos);
+    gl.uniform1f(gl.getUniformLocation(solidProg, 'uOpacity'), 1.0);
+    gl.uniform4f(gl.getUniformLocation(solidProg, 'uRocketGlow'), 0, 0, 1, 0);
+
+    gl.bindVertexArray(dynamicStraps.vao);
+    const byteCount = dynamicStraps.count * 12;
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynamicStraps.vBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynamicStraps.v.subarray(0, dynamicStraps.count * 3));
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynamicStraps.nBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynamicStraps.n.subarray(0, dynamicStraps.count * 3));
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynamicStraps.cBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dynamicStraps.c.subarray(0, dynamicStraps.count * 3));
+    gl.drawArrays(gl.TRIANGLES, 0, dynamicStraps.count);
+    gl.bindVertexArray(null);
+  }
+
+  // 动态特效批（烟尘粒子 + 反推焰锥 + 火星 + 风丝）
+  const fxBatch = (() => {
+    const maxVerts = 2400;
+    const v = new Float32Array(maxVerts * 3);
+    const c = new Float32Array(maxVerts * 4);
+    const uv = new Float32Array(maxVerts * 2);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vBuf); gl.bufferData(gl.ARRAY_BUFFER, v.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    const cBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cBuf); gl.bufferData(gl.ARRAY_BUFFER, c.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+    const uvBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, uv.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao, vBuf, cBuf, uvBuf, v, c, uv, count: 0 };
+  })();
+
+  function resetFx() { fxBatch.count = 0; }
+  function pushQuadBillboard(center, size, rgba, camRight, camUp) {
+    if (fxBatch.count + 6 > fxBatch.v.length / 3) return;
+    const rx = camRight[0] * size, ry = camRight[1] * size, rz = camRight[2] * size;
+    const ux = camUp[0] * size, uy = camUp[1] * size, uz = camUp[2] * size;
+    const p0 = [center[0] - rx - ux, center[1] - ry - uy, center[2] - rz - uz, 0, 0];
+    const p1 = [center[0] + rx - ux, center[1] + ry - uy, center[2] + rz - uz, 1, 0];
+    const p2 = [center[0] + rx + ux, center[1] + ry + uy, center[2] + rz + uz, 1, 1];
+    const p3 = [center[0] - rx + ux, center[1] - ry + uy, center[2] - rz + uz, 0, 1];
+    for (const q of [p0, p1, p2, p0, p2, p3]) {
+      const i = fxBatch.count;
+      fxBatch.v[i * 3] = q[0]; fxBatch.v[i * 3 + 1] = q[1]; fxBatch.v[i * 3 + 2] = q[2];
+      fxBatch.c[i * 4] = rgba[0]; fxBatch.c[i * 4 + 1] = rgba[1]; fxBatch.c[i * 4 + 2] = rgba[2]; fxBatch.c[i * 4 + 3] = rgba[3];
+      fxBatch.uv[i * 2] = q[3]; fxBatch.uv[i * 2 + 1] = q[4];
+      fxBatch.count += 1;
+    }
+  }
+  function pushPlumeCone(origin, dir, len, radTop, radTip, colRoot, colTip, camPos) {
+    // 交叉正交双面高斯焰锥：UV(u∈[0,1]横向对称，v∈[0,1]喷口到尾迹)
+    const end = [origin[0] + dir[0] * len, origin[1] + dir[1] * len, origin[2] + dir[2] * len];
+    const mid = [(origin[0] + end[0]) * 0.5, (origin[1] + end[1]) * 0.5, (origin[2] + end[2]) * 0.5];
+    let vx = camPos[0] - mid[0], vy = camPos[1] - mid[1], vz = camPos[2] - mid[2];
+    let sx = dir[1] * vz - dir[2] * vy, sy = dir[2] * vx - dir[0] * vz, sz = dir[0] * vy - dir[1] * vx;
+    const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
+    let ax = dir[1] * sz - dir[2] * sy, ay = dir[2] * sx - dir[0] * sz, az = dir[0] * sy - dir[1] * sx;
+    const al = Math.hypot(ax, ay, az) || 1; ax /= al; ay /= al; az /= al;
+
+    for (const basis of [[sx, sy, sz], [ax, ay, az]]) {
+      if (fxBatch.count + 6 > fxBatch.v.length / 3) return;
+      const o0 = [origin[0] - basis[0] * radTop, origin[1] - basis[1] * radTop, origin[2] - basis[2] * radTop, ...colRoot, 0, 0];
+      const o1 = [origin[0] + basis[0] * radTop, origin[1] + basis[1] * radTop, origin[2] + basis[2] * radTop, ...colRoot, 1, 0];
+      const t0 = [end[0] - basis[0] * radTip, end[1] - basis[1] * radTip, end[2] - basis[2] * radTip, ...colTip, 0, 1];
+      const t1 = [end[0] + basis[0] * radTip, end[1] + basis[1] * radTip, end[2] + basis[2] * radTip, ...colTip, 1, 1];
+      for (const q of [o0, o1, t1, o0, t1, t0]) {
+        const i = fxBatch.count;
+        fxBatch.v[i * 3] = q[0]; fxBatch.v[i * 3 + 1] = q[1]; fxBatch.v[i * 3 + 2] = q[2];
+        fxBatch.c[i * 4] = q[3]; fxBatch.c[i * 4 + 1] = q[4]; fxBatch.c[i * 4 + 2] = q[5]; fxBatch.c[i * 4 + 3] = q[6];
+        fxBatch.uv[i * 2] = q[7]; fxBatch.uv[i * 2 + 1] = q[8];
+        fxBatch.count += 1;
+      }
+    }
+  }
+  function drawFx(viewProj, modeFloat, additive = false) {
+    if (fxBatch.count === 0) return;
+    gl.useProgram(fxProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(fxProg, 'uViewProj'), false, viewProj);
+    gl.uniform1f(gl.getUniformLocation(fxProg, 'uMode'), modeFloat);
+    gl.uniform1f(gl.getUniformLocation(fxProg, 'uTime'), sim.globalTime);
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(fxBatch.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, fxBatch.vBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxBatch.v.subarray(0, fxBatch.count * 3));
+    gl.bindBuffer(gl.ARRAY_BUFFER, fxBatch.cBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxBatch.c.subarray(0, fxBatch.count * 4));
+    gl.bindBuffer(gl.ARRAY_BUFFER, fxBatch.uvBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, fxBatch.uv.subarray(0, fxBatch.count * 2));
+    gl.drawArrays(gl.TRIANGLES, 0, fxBatch.count);
+    gl.bindVertexArray(null);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+
+  // ==================== 7. 载具规格、统一风场 & Verlet 布料解算器 ====================
+  const WEIGHT_SPECS = {
+    heavy: {
+      name: '重甲 M1A2',
+      chuteCount: 3,
+      chuteRadius: 3.5,
+      chuteHeight: 2.7,
+      rigLen: 14.5,
+      splayAngle: 0.31,
+      riserHeight: 4.4,
+      fallSpeed: 15.2,
+      fireAlt: 11.0,
+      burnDur: 0.45,
+      plumeLen: 6.4,
+      plumeRad: 0.55,
+      swayAmp: 0.65,
+      camShakeAmp: 0.35,
+      slingAnchors: [[-1.95, 3.4], [1.95, 3.4], [-1.95, -3.4], [1.95, -3.4]],
+    },
+    medium: {
+      name: '中型 LAV-25',
+      chuteCount: 2,
+      chuteRadius: 3.35,
+      chuteHeight: 2.55,
+      rigLen: 13.5,
+      splayAngle: 0.30,
+      riserHeight: 4.0,
+      fallSpeed: 14.4,
+      fireAlt: 8.5,
+      burnDur: 0.32,
+      plumeLen: 4.8,
+      plumeRad: 0.42,
+      swayAmp: 0.90,
+      camShakeAmp: 0.20,
+      slingAnchors: [[-1.45, 2.8], [1.45, 2.8], [-1.45, -2.8], [1.45, -2.8]],
+    },
+    light: {
+      name: '轻型 HMMWV',
+      chuteCount: 2,
+      chuteRadius: 2.8,
+      chuteHeight: 2.15,
+      rigLen: 12.2,
+      splayAngle: 0.27,
+      riserHeight: 3.5,
+      fallSpeed: 13.6,
+      fireAlt: 6.5,
+      burnDur: 0.24,
+      plumeLen: 3.6,
+      plumeRad: 0.32,
+      swayAmp: 1.15,
+      camShakeAmp: 0.12,
+      slingAnchors: [[-1.2, 2.2], [1.2, 2.2], [-1.2, -2.2], [1.2, -2.2]],
+    },
+  };
+
+  const vehicles = { heavy: buildVehicleMesh('heavy'), medium: buildVehicleMesh('medium'), light: buildVehicleMesh('light') };
+  const pallets = { heavy: buildPalletMesh('heavy'), medium: buildPalletMesh('medium'), light: buildPalletMesh('light') };
+  const drogueCanopyTpl = buildGoreCanopyTemplate(1.35, 1.05);
+  const v2CanopyTpls = {
+    heavy: buildGoreCanopyTemplate(3.5, 2.7),
+    medium: buildGoreCanopyTemplate(3.35, 2.55),
+    light: buildGoreCanopyTemplate(2.8, 2.15),
+  };
+
+  function getChuteMounting(spec, idx) {
+    const n = spec.chuteCount;
+    if (n === 3) {
+      const az = (idx * 2 * Math.PI) / 3 + 0.25;
+      return { ax: Math.cos(az) * spec.splayAngle, az: Math.sin(az) * spec.splayAngle, azRad: az };
+    }
+    const az = idx === 0 ? 0 : Math.PI;
+    return { ax: Math.cos(az) * spec.splayAngle, az: Math.sin(az) * spec.splayAngle, azRad: az };
+  }
+
+  // 共享全图风场采样
+  const cfg = {
+    weight: 'heavy',
+    compareMode: 'both', // 'both' | 'v2'
+    camPreset: 'tac',    // 'tac' | 'low' | 'side' | 'top'
+    resMode: '540p',     // '540p' | 'hd'
+    palette: 'od',       // 'od' | 'desert'
+    rocketEnabled: true,
+    driveAway: true,
+    sfxEnabled: false,
+    windSpeed: 6.5,
+    windDirDeg: 22,
+    gustStrength: 0.70,
+    flutterGain: 1.00,
+    fireAltOverride: 11.0,
+    timeScale: 1.0,
+    paused: false,
+  };
+
+  function sampleWind(x, y, z, t) {
+    const rad = cfg.windDirDeg * DEG2RAD;
+    const bx = Math.cos(rad), bz = Math.sin(rad);
+    const altScale = 1.0 + 0.55 * clamp(y / 90.0, 0, 1);
+    const gustWave = 1.0 + cfg.gustStrength * (
+      0.55 * Math.sin(t * 1.15 - (x * bx + z * bz) * 0.045) +
+      0.45 * Math.sin(t * 2.1 - x * 0.03 + z * 0.025)
+    );
+    const spd = Math.max(0, cfg.windSpeed * altScale * Math.max(0.2, gustWave));
+    return { x: bx * spd, y: 0, z: bz * spd, dirX: bx, dirZ: bz, speed: spd };
+  }
+
+  // Verlet 触地降落伞物理池（3 顶备用，零 GC）
+  function createVerletChute() {
+    const cols = VERLET_SEGS + 1;
+    const rows = VERLET_RINGS + 1;
+    const nPts = rows * cols;
+    const pos = new Float32Array(nPts * 3);
+    const prev = new Float32Array(nPts * 3);
+    const fixed = new Uint8Array(nPts);
+    const constraints = [];
+    // 结构约束（径向 + 环向）
+    for (let r = 0; r < rows; r += 1) {
+      for (let s = 0; s < cols - 1; s += 1) {
+        constraints.push({ a: r * cols + s, b: r * cols + s + 1, rest: 0, stiff: 0.65 });
+      }
+    }
+    for (let r = 0; r < rows - 1; r += 1) {
+      for (let s = 0; s < cols; s += 1) {
+        constraints.push({ a: r * cols + s, b: (r + 1) * cols + s, rest: 0, stiff: 0.85 });
+      }
+    }
+    return { active: false, pos, prev, fixed, constraints, rows, cols, nPts, ageSec: 0 };
+  }
+  const verletPool = [createVerletChute(), createVerletChute(), createVerletChute()];
+
+  function initVerletFromChute(vc, template, modelMat, wind) {
+    vc.active = true;
+    vc.ageSec = 0;
+    const m = modelMat;
+    for (let r = 0; r < vc.rows; r += 1) {
+      const rv = r / VERLET_RINGS;
+      const srcR = Math.round(rv * CANOPY_RINGS);
+      for (let s = 0; s < vc.cols; s += 1) {
+        const sv = s / VERLET_SEGS;
+        const srcS = Math.round(sv * CANOPY_SEGS);
+        const srcIdx = (srcR * template.cols + srcS) * 3;
+        const lx = template.basePos[srcIdx], ly = template.basePos[srcIdx + 1], lz = template.basePos[srcIdx + 2];
+        const wx = m[0] * lx + m[4] * ly + m[8] * lz + m[12];
+        const wy = m[1] * lx + m[5] * ly + m[9] * lz + m[13];
+        const wz = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
+        const i3 = (r * vc.cols + s) * 3;
+        vc.pos[i3] = wx; vc.pos[i3 + 1] = wy; vc.pos[i3 + 2] = wz;
+        // 给伞衣一个轻风顺向初动量，确保倒地铺展到车旁顺风侧
+        vc.prev[i3] = wx - wind.dirX * 0.06;
+        vc.prev[i3 + 1] = wy + 0.015;
+        vc.prev[i3 + 2] = wz - wind.dirZ * 0.06;
+        vc.fixed[r * vc.cols + s] = 0;
+      }
+    }
+    for (const c of vc.constraints) {
+      const ia = c.a * 3, ib = c.b * 3;
+      c.rest = Math.hypot(vc.pos[ia] - vc.pos[ib], vc.pos[ia + 1] - vc.pos[ib + 1], vc.pos[ia + 2] - vc.pos[ib + 2]);
+    }
+  }
+
+  function stepVerletChute(vc, dt, t) {
+    if (!vc.active) return;
+    vc.ageSec += dt;
+    const damp = 0.965;
+    const grav = -13.5 * dt * dt;
+    for (let i = 0; i < vc.nPts; i += 1) {
+      if (vc.fixed[i]) continue;
+      const i3 = i * 3;
+      const vx = (vc.pos[i3] - vc.prev[i3]) * damp;
+      const vy = (vc.pos[i3 + 1] - vc.prev[i3 + 1]) * damp;
+      const vz = (vc.pos[i3 + 2] - vc.prev[i3 + 2]) * damp;
+      vc.prev[i3] = vc.pos[i3]; vc.prev[i3 + 1] = vc.pos[i3 + 1]; vc.prev[i3 + 2] = vc.pos[i3 + 2];
+
+      const py = vc.pos[i3 + 1];
+      const w = sampleWind(vc.pos[i3], py, vc.pos[i3 + 2], t);
+      const lift = py > 0.35 ? (Math.sin(t * 7.5 + i * 0.9) * 1.6 + 2.2) * dt * dt : 0;
+      const groundDrag = py < 0.25 ? 0.22 : 1.0;
+      vc.pos[i3] += vx * groundDrag + w.x * 0.95 * dt * dt;
+      vc.pos[i3 + 1] += vy + grav + lift;
+      vc.pos[i3 + 2] += vz * groundDrag + w.z * 0.95 * dt * dt;
+
+      if (vc.pos[i3 + 1] < 0.06) {
+        vc.pos[i3 + 1] = 0.06;
+      }
+    }
+    // 首末缝合保证环闭合
+    for (let iter = 0; iter < 4; iter += 1) {
+      for (let r = 0; r < vc.rows; r += 1) {
+        const i0 = (r * vc.cols) * 3, iN = (r * vc.cols + vc.cols - 1) * 3;
+        const mx = (vc.pos[i0] + vc.pos[iN]) * 0.5, my = (vc.pos[i0 + 1] + vc.pos[iN + 1]) * 0.5, mz = (vc.pos[i0 + 2] + vc.pos[iN + 2]) * 0.5;
+        vc.pos[i0] = vc.pos[iN] = mx; vc.pos[i0 + 1] = vc.pos[iN + 1] = my; vc.pos[i0 + 2] = vc.pos[iN + 2] = mz;
+      }
+      for (const c of vc.constraints) {
+        const ia = c.a * 3, ib = c.b * 3;
+        const dx = vc.pos[ib] - vc.pos[ia], dy = vc.pos[ib + 1] - vc.pos[ia + 1], dz = vc.pos[ib + 2] - vc.pos[ia + 2];
+        const dist = Math.hypot(dx, dy, dz) || 1e-5;
+        const corr = ((dist - c.rest) / dist) * 0.5 * c.stiff;
+        vc.pos[ia] += dx * corr; vc.pos[ia + 1] += dy * corr; vc.pos[ia + 2] += dz * corr;
+        vc.pos[ib] -= dx * corr; vc.pos[ib + 1] -= dy * corr; vc.pos[ib + 2] -= dz * corr;
+      }
+      for (let i = 0; i < vc.nPts; i += 1) {
+        if (vc.pos[i * 3 + 1] < 0.06) vc.pos[i * 3 + 1] = 0.06;
+      }
+    }
+  }
+
+  function writeVerletToTemplate(vc, template) {
+    // 双线性插值将 7×13 Verlet 网格平滑写回 11×49 高模曲面，并实时重算法线
+    const dst = template.workPos;
+    const dCols = template.cols, dRows = template.rows;
+    const sCols = vc.cols, sRows = vc.rows;
+    for (let r = 0; r < dRows; r += 1) {
+      const fr = (r / (dRows - 1)) * (sRows - 1);
+      const r0 = Math.min(sRows - 2, Math.floor(fr)), tr = fr - r0;
+      for (let s = 0; s < dCols; s += 1) {
+        const fs = (s / (dCols - 1)) * (sCols - 1);
+        const s0 = Math.min(sCols - 2, Math.floor(fs)), ts = fs - s0;
+        const i00 = (r0 * sCols + s0) * 3, i10 = (r0 * sCols + s0 + 1) * 3;
+        const i01 = ((r0 + 1) * sCols + s0) * 3, i11 = ((r0 + 1) * sCols + s0 + 1) * 3;
+        const o = (r * dCols + s) * 3;
+        for (let k = 0; k < 3; k += 1) {
+          const top = vc.pos[i00 + k] * (1 - ts) + vc.pos[i10 + k] * ts;
+          const bot = vc.pos[i01 + k] * (1 - ts) + vc.pos[i11 + k] * ts;
+          dst[o + k] = top * (1 - tr) + bot * tr;
+        }
+      }
+    }
+    const nrm = template.workNorm;
+    nrm.fill(0);
+    for (let r = 0; r < dRows - 1; r += 1) {
+      for (let s = 0; s < dCols - 1; s += 1) {
+        const ia = (r * dCols + s) * 3, ib = ((r + 1) * dCols + s) * 3;
+        const ic = ((r + 1) * dCols + s + 1) * 3, id = (r * dCols + s + 1) * 3;
+        const ux = dst[ib] - dst[ia], uy = dst[ib + 1] - dst[ia + 1], uz = dst[ib + 2] - dst[ia + 2];
+        const vx = dst[ic] - dst[ia], vy = dst[ic + 1] - dst[ia + 1], vz = dst[ic + 2] - dst[ia + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        for (const k of [ia, ib, ic, id]) {
+          nrm[k] += nx; nrm[k + 1] += ny; nrm[k + 2] += nz;
+        }
+      }
+    }
+    for (let i = 0; i < nrm.length; i += 3) {
+      const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1;
+      nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l;
+    }
+  }
+
+  // ==================== 8. 粒子系统（喷流地面烟尘 + 火花 + 天空风丝） ====================
+  const dustPuffs = Array.from({ length: 120 }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, size: 1, age: 0, ttl: 1, col: [0.5, 0.5, 0.5] }));
+  const sparks = Array.from({ length: 84 }, () => ({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, ttl: 0.4 }));
+  const windStreaks = Array.from({ length: 28 }, (_, i) => ({
+    x: ((i * 37) % 120) - 60,
+    y: 4 + ((i * 19) % 68),
+    z: ((i * 53) % 90) - 45,
+    len: 3.5 + (i % 5) * 1.1,
+  }));
+
+  function spawnBlastDust(cx, cz, power = 1.0, wind = { x: 4, z: 1.5 }, puffOverride = 0) {
+    const count = puffOverride > 0 ? puffOverride : Math.round(28 * power);
+    let spawned = 0;
+    for (const p of dustPuffs) {
+      if (p.active) continue;
+      const a = (spawned / Math.max(1, count)) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+      const spd = (14 + Math.random() * 14) * power;
+      const rx = Math.cos(a), rz = Math.sin(a);
+      const startR = 2.6 + Math.random() * 1.4;
+      p.active = true;
+      p.x = cx + rx * startR;
+      p.y = 0.55 + Math.random() * 0.55;
+      p.z = cz + rz * startR;
+      p.vx = rx * spd + wind.x * 0.42;
+      p.vy = 1.6 + Math.random() * 2.6;
+      p.vz = rz * spd + wind.z * 0.42;
+      p.size = (2.1 + Math.random() * 2.0) * Math.sqrt(power);
+      p.age = 0;
+      p.ttl = 1.15 + Math.random() * 0.90;
+      // 线性 PBR 色阶：深赭沙土 + 推进剂烟灰，避免 toSrgb 后发白糊成一片
+      const onGrass = Math.abs(p.z) > 20;
+      p.col = onGrass
+        ? [0.16, 0.13, 0.08]
+        : ((spawned & 1) ? [0.17, 0.14, 0.11] : [0.09, 0.085, 0.08]);
+      spawned += 1;
+      if (spawned >= count) break;
+    }
+    const sparkGoal = puffOverride > 0 ? Math.max(4, Math.round(puffOverride * 0.65)) : Math.round(20 * power);
+    let spk = 0;
+    for (const sp of sparks) {
+      if (sp.active) continue;
+      const a = Math.random() * Math.PI * 2;
+      const s = (16 + Math.random() * 18) * power;
+      sp.active = true;
+      sp.x = cx + Math.cos(a) * 2.1; sp.y = 0.55 + Math.random() * 0.4; sp.z = cz + Math.sin(a) * 2.1;
+      sp.vx = Math.cos(a) * s; sp.vy = 4.0 + Math.random() * 6.5; sp.vz = Math.sin(a) * s;
+      sp.age = 0; sp.ttl = 0.26 + Math.random() * 0.22;
+      spk += 1;
+      if (spk >= sparkGoal) break;
+    }
+  }
+
+  // ==================== 9. 可选 Web Audio 演示音效 ====================
+  let audioCtx = null;
+  function playDemoSfx(kind) {
+    if (!cfg.sfxEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      if (kind === 'inflate') {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+        g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.24);
+      } else if (kind === 'retro') {
+        const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.48), audioCtx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i += 1) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.32));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const lpf = audioCtx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.setValueAtTime(950, now);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.26, now + 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+        src.connect(lpf); lpf.connect(g); g.connect(audioCtx.destination); src.start(now);
+      } else if (kind === 'land') {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(92, now); osc.frequency.exponentialRampToValueAtTime(30, now + 0.20);
+        g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(g); g.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.24);
+      }
+    } catch {}
+  }
+
+  // ==================== 10. 空投五拍模拟状态机（V1 同步对比 + V2 新版推荐） ====================
+  const sim = {
+    globalTime: 0,
+    dropTime: 0,
+    // V1 左侧
+    v1: { phase: 'drogue', y: 90.0, age: 0, speed: 18.0 },
+    // V2 右侧 / 居中
+    v2: {
+      phase: 'drogue', // drogue -> inflate -> descent -> retro -> touchdown
+      phaseAge: 0,
+      x: 0, y: 90.0, z: 0,
+      vx: 0, vy: -18.0, vz: 0,
+      canopyYawX: 0, canopyYawZ: 0,
+      canopyVelX: 0, canopyVelZ: 0,
+      vehTiltX: 0, vehTiltZ: 0,
+      vehVelX: 0, vehVelZ: 0,
+      vehCompressY: 0, vehCompressVy: 0,
+      driveOffsetZ: 0,
+      inflate: 0.18, reef: 1.0, unloadArch: 0,
+      rocketActive: false, rocketIntensity: 0,
+      groundGlow: 0, dustBurstDone: false, lastDustEmitStep: -1,
+      verletBound: false,
+      bayerFade: 1.0,
+    },
+    camShakeX: 0, camShakeY: 0,
+    lastSfxFlags: { inflate: false, retro: false, land: false },
+  };
+
+  function resetDrop(startStage = 'drogue') {
+    const spec = WEIGHT_SPECS[cfg.weight];
+    sim.dropTime = 0;
+    for (const p of dustPuffs) p.active = false;
+    for (const sp of sparks) sp.active = false;
+    for (const vc of verletPool) vc.active = false;
+    sim.lastSfxFlags = { inflate: false, retro: false, land: false };
+
+    sim.v1 = { phase: 'drogue', y: 90.0, age: 0, speed: 18.0 };
+    const v2 = sim.v2;
+    v2.phase = 'drogue'; v2.phaseAge = 0;
+    v2.x = 0; v2.y = 90.0; v2.z = 0;
+    v2.vx = 0; v2.vy = -18.0; v2.vz = 0;
+    v2.canopyYawX = 0; v2.canopyYawZ = 0; v2.canopyVelX = 0; v2.canopyVelZ = 0;
+    v2.vehTiltX = 0; v2.vehTiltZ = 0; v2.vehVelX = 0; v2.vehVelZ = 0;
+    v2.vehCompressY = 0; v2.vehCompressVy = 0; v2.driveOffsetZ = 0;
+    v2.inflate = 0.20; v2.reef = 1.0; v2.unloadArch = 0;
+    v2.rocketActive = false; v2.rocketIntensity = 0; v2.groundGlow = 0;
+    v2.dustBurstDone = false; v2.lastDustEmitStep = -1; v2.verletBound = false; v2.bayerFade = 1.0;
+
+    if (startStage === 'drogue') { snapCameraTarget(); return; }
+    // 用 0.02s 步长快进到目标拍，确保双摆/风漂移/轨迹连贯真实
+    const targetCheck = (st) => {
+      if (startStage === 'inflate') return v2.phase === 'inflate' && v2.phaseAge >= 0.25;
+      if (startStage === 'descent') return v2.phase === 'descent' && v2.y <= 34.0;
+      if (startStage === 'retro') return v2.phase === 'retro' && v2.phaseAge >= 0.16;
+      if (startStage === 'touchdown') return v2.phase === 'touchdown' && v2.phaseAge >= 0.65;
+      return true;
+    };
+    let guard = 0;
+    while (!targetCheck(startStage) && guard < 1200) {
+      stepSimulation(0.025, true);
+      guard += 1;
+    }
+    snapCameraTarget();
+  }
+
+  function stepSimulation(rawDt, fastForward = false) {
+    const dt = clamp(rawDt, 0.001, 0.05);
+    sim.globalTime += dt;
+    sim.dropTime += dt;
+    const spec = WEIGHT_SPECS[cfg.weight];
+    const fireAlt = cfg.rocketEnabled ? cfg.fireAltOverride : -1;
+
+    // ---- 左侧 V1 旧版状态机 ----
+    const v1 = sim.v1;
+    v1.age += dt;
+    if (v1.phase === 'drogue') {
+      v1.speed = 18.0;
+      v1.y = Math.max(0, v1.y - 18.0 * dt);
+      if (v1.age >= 0.5) { v1.phase = 'descent'; v1.age = 0; }
+    } else if (v1.phase === 'descent') {
+      v1.speed = 12.0;
+      v1.y = Math.max(0, v1.y - 12.0 * dt);
+      if (v1.y <= 0.05) { v1.y = 0; v1.phase = 'touchdown_fade'; v1.age = 0; v1.speed = 0; }
+    }
+
+    // ---- 右侧 V2 新版混合物理 ----
+    const v2 = sim.v2;
+    v2.phaseAge += dt;
+    const w = sampleWind(v2.x, v2.y, v2.z, sim.globalTime);
+
+    if (v2.phase === 'drogue') {
+      v2.vy = -18.0;
+      v2.y = Math.max(2.0, v2.y + v2.vy * dt);
+      v2.inflate = 0.22; v2.reef = 1.0;
+      if (v2.phaseAge >= 0.45) {
+        v2.phase = 'inflate';
+        v2.phaseAge = 0;
+        if (!fastForward && !sim.lastSfxFlags.inflate) {
+          sim.lastSfxFlags.inflate = true;
+          playDemoSfx('inflate');
+        }
+      }
+    } else if (v2.phase === 'inflate') {
+      const p = clamp(v2.phaseAge / 0.65, 0, 1);
+      // 由细长花苞猛然爆开至 1.12x 过冲回弹 1.0x
+      v2.reef = 1.0 - smoothstep(0.0, 0.52, p);
+      v2.inflate = p < 0.58
+        ? lerp(0.24, 1.13, smoothstep(0.0, 0.58, p))
+        : lerp(1.13, 1.0, smoothstep(0.58, 1.0, p));
+      v2.vy = lerp(-18.0, -spec.fallSpeed, smoothstep(0.1, 0.9, p));
+      v2.y = Math.max(fireAlt > 0 ? fireAlt + 0.5 : 1.0, v2.y + v2.vy * dt);
+      if (p >= 1.0) {
+        v2.phase = 'descent';
+        v2.phaseAge = 0;
+      }
+    } else if (v2.phase === 'descent') {
+      v2.reef = 0.0;
+      v2.inflate = 1.0 + Math.sin(sim.globalTime * 3.1) * 0.025;
+      v2.vy = lerp(v2.vy, -spec.fallSpeed, Math.min(1, dt * 6));
+      v2.y = Math.max(0, v2.y + v2.vy * dt);
+      if (cfg.rocketEnabled && v2.y <= fireAlt) {
+        v2.phase = 'retro';
+        v2.phaseAge = 0;
+        v2.rocketActive = true;
+        if (!fastForward && !sim.lastSfxFlags.retro) {
+          sim.lastSfxFlags.retro = true;
+          playDemoSfx('retro');
+        }
+      } else if (v2.y <= 0.04) {
+        triggerTouchdown(spec, w, fastForward);
+      }
+    } else if (v2.phase === 'retro') {
+      const p = clamp(v2.phaseAge / spec.burnDur, 0, 1);
+      v2.rocketActive = p < 0.96;
+      v2.rocketIntensity = p < 0.12 ? smoothstep(0, 0.12, p) : (p > 0.85 ? 1.0 - smoothstep(0.85, 1.0, p) : 1.0);
+      v2.groundGlow = v2.rocketIntensity * smoothstep(fireAlt + 1.5, 0.4, v2.y) * 1.55;
+      // 0.4s 硬刹：15 m/s -> ~1.8 m/s
+      const desiredSpd = lerp(spec.fallSpeed, 1.85, Math.pow(p, 0.72));
+      v2.vy = -desiredSpd;
+      v2.y = Math.max(0, v2.y + v2.vy * dt);
+      // 点火瞬间伞绳失重上拱！
+      v2.unloadArch = Math.sin(clamp(p * 1.15, 0, 1) * Math.PI);
+      v2.inflate = 1.0 - v2.unloadArch * 0.08;
+
+      const weightScale = cfg.weight === 'heavy' ? 1.18 : cfg.weight === 'medium' ? 0.94 : 0.74;
+      const centerX = cfg.compareMode === 'both' ? 13 : 0;
+      if (!v2.dustBurstDone && v2.phaseAge >= 0.04) {
+        v2.dustBurstDone = true;
+        spawnBlastDust(centerX + v2.x, v2.z, weightScale, w);
+      }
+      const emitStep = Math.floor(v2.phaseAge / 0.06);
+      if (v2.rocketActive && emitStep > v2.lastDustEmitStep) {
+        v2.lastDustEmitStep = emitStep;
+        spawnBlastDust(centerX + v2.x, v2.z, weightScale * 0.80, w, 6);
+      }
+      if (!fastForward && v2.rocketActive) {
+        sim.camShakeX = (Math.random() - 0.5) * spec.camShakeAmp;
+        sim.camShakeY = (Math.random() - 0.5) * spec.camShakeAmp * 0.8;
+      }
+      if (v2.y <= 0.04 || p >= 1.0 && v2.y <= 0.45) {
+        triggerTouchdown(spec, w, fastForward);
+      }
+    } else if (v2.phase === 'touchdown') {
+      v2.rocketActive = false;
+      v2.rocketIntensity = 0;
+      v2.unloadArch = lerp(v2.unloadArch, 0, Math.min(1, dt * 8));
+      v2.groundGlow = Math.max(0, v2.groundGlow - dt * 3.8);
+      // 载具避震弹簧压震回弹 + 驶离
+      const springAcc = -240 * v2.vehCompressY - 18 * v2.vehCompressVy;
+      v2.vehCompressVy += springAcc * dt;
+      v2.vehCompressY += v2.vehCompressVy * dt;
+      if (cfg.driveAway && v2.phaseAge >= 0.52) {
+        const driveP = smoothstep(0.52, 2.3, v2.phaseAge);
+        v2.driveOffsetZ = driveP * 14.5;
+      }
+      // 轻量化 Verlet 伞衣顺风铺展并在尾段 Bayer 抖动溶解
+      for (let ci = 0; ci < spec.chuteCount; ci += 1) {
+        stepVerletChute(verletPool[ci], dt, sim.globalTime);
+      }
+      v2.bayerFade = v2.phaseAge < 1.55 ? 1.0 : clamp(1.0 - (v2.phaseAge - 1.55) / 0.85, 0.0, 1.0);
+    }
+
+    // 空中双摆阻尼弹簧（伞群先吃风摆动、下方载具滞后小幅摇晃）
+    if (v2.phase === 'inflate' || v2.phase === 'descent' || v2.phase === 'retro') {
+      const windTargetAx = -w.z * 0.015 * spec.swayAmp + Math.sin(sim.globalTime * 2.3) * 0.045;
+      const windTargetAz = w.x * 0.015 * spec.swayAmp + Math.cos(sim.globalTime * 1.9) * 0.045;
+      v2.canopyVelX += ((windTargetAx - v2.canopyYawX) * 18.0 - v2.canopyVelX * 3.2) * dt;
+      v2.canopyVelZ += ((windTargetAz - v2.canopyYawZ) * 18.0 - v2.canopyVelZ * 3.2) * dt;
+      v2.canopyYawX += v2.canopyVelX * dt;
+      v2.canopyYawZ += v2.canopyVelZ * dt;
+
+      // 下方载具随上方吊带力矩微摆（重车滞后小，轻车明显）
+      const vehFollow = cfg.weight === 'heavy' ? 0.35 : cfg.weight === 'medium' ? 0.55 : 0.78;
+      v2.vehVelX += ((v2.canopyYawX * vehFollow - v2.vehTiltX) * 12.0 - v2.vehVelX * 4.5) * dt;
+      v2.vehVelZ += ((v2.canopyYawZ * vehFollow - v2.vehTiltZ) * 12.0 - v2.vehVelZ * 4.5) * dt;
+      v2.vehTiltX += v2.vehVelX * dt;
+      v2.vehTiltZ += v2.vehVelZ * dt;
+
+      // 空中顺风轻微水平飘移（仅 15% 飘感而不偏出落点）
+      v2.x = lerp(v2.x, w.dirX * Math.min(3.5, cfg.windSpeed * 0.25) * smoothstep(90, 0, v2.y), dt * 1.8);
+      v2.z = lerp(v2.z, w.dirZ * Math.min(3.5, cfg.windSpeed * 0.25) * smoothstep(90, 0, v2.y), dt * 1.8);
+    }
+
+    // 推进地面烟尘与火星 + 天空风丝
+    const wVec = sampleWind(0, 12, 0, sim.globalTime);
+    for (const p of dustPuffs) {
+      if (!p.active) continue;
+      p.age += dt;
+      if (p.age >= p.ttl) { p.active = false; continue; }
+      const d = Math.exp(-2.8 * dt);
+      p.vx = p.vx * d + wVec.x * 0.55 * dt;
+      p.vz = p.vz * d + wVec.z * 0.55 * dt;
+      p.vy = p.vy * Math.exp(-1.5 * dt) + 0.8 * dt;
+      p.x += p.vx * dt; p.y = Math.max(0.3, p.y + p.vy * dt); p.z += p.vz * dt;
+      p.size += dt * 1.9;
+    }
+    for (const sp of sparks) {
+      if (!sp.active) continue;
+      sp.age += dt;
+      if (sp.age >= sp.ttl) { sp.active = false; continue; }
+      sp.vy -= 14.0 * dt;
+      sp.x += sp.vx * dt; sp.y = Math.max(0.08, sp.y + sp.vy * dt); sp.z += sp.vz * dt;
+    }
+    for (const ws of windStreaks) {
+      ws.x += (wVec.x * 1.8 + 1.5) * dt;
+      ws.z += (wVec.z * 1.8 + 0.5) * dt;
+      if (ws.x > 65 || ws.x < -65 || ws.z > 55 || ws.z < -55) {
+        ws.x = -wVec.dirX * 52 + (Math.random() - 0.5) * 45;
+        ws.z = -wVec.dirZ * 52 + (Math.random() - 0.5) * 45;
+      }
+    }
+    sim.camShakeX *= Math.exp(-16 * dt);
+    sim.camShakeY *= Math.exp(-16 * dt);
+  }
+
+  function triggerTouchdown(spec, wind, fastForward) {
+    const v2 = sim.v2;
+    v2.y = 0; v2.vy = 0;
+    v2.rocketActive = false; v2.rocketIntensity = 0;
+    v2.phase = 'touchdown'; v2.phaseAge = 0;
+    v2.vehCompressVy = cfg.rocketEnabled ? -2.2 : -4.8;
+    const baseCenterX = cfg.compareMode === 'both' ? 13 : 0;
+    if (!v2.dustBurstDone) {
+      v2.dustBurstDone = true;
+      spawnBlastDust(baseCenterX + v2.x, v2.z, cfg.rocketEnabled ? 0.9 : 0.65, wind);
+    }
+    if (!fastForward && !sim.lastSfxFlags.land) {
+      sim.lastSfxFlags.land = true;
+      playDemoSfx('land');
+    }
+    // 将此时空中每个伞盖精准交接给 Verlet 物理网
+    const tpl = v2CanopyTpls[cfg.weight];
+    const tmpM = M4.create();
+    const riserPos = [baseCenterX + v2.x, spec.riserHeight, v2.z];
+    for (let ci = 0; ci < spec.chuteCount; ci += 1) {
+      const mnt = getChuteMounting(spec, ci);
+      const ax = mnt.ax + v2.canopyYawX, az = mnt.az + v2.canopyYawZ;
+      const arm = spec.rigLen - spec.riserHeight;
+      const dirX = -Math.sin(az);
+      const dirY = Math.cos(ax) * Math.cos(az);
+      const dirZ = Math.sin(ax) * Math.cos(az);
+      const tipX = riserPos[0] + dirX * arm;
+      const tipY = riserPos[1] + dirY * arm;
+      const tipZ = riserPos[2] + dirZ * arm;
+      M4.fromEulerTrans(tmpM, tipX, tipY, tipZ, ax, 0, az, 1, 1, 1);
+      initVerletFromChute(verletPool[ci], tpl, tmpM, wind);
+    }
+    v2.verletBound = true;
+  }
+
+  // ==================== 11. 相机与手势控制 ====================
+  const cam = { yaw: 0.0, pitch: 44 * DEG2RAD, dist: 68, target: [4, 14, 0] };
+  function computeDesiredCamTarget() {
+    const spec = WEIGHT_SPECS[cfg.weight];
+    const v2 = sim.v2;
+    const isBoth = cfg.compareMode === 'both';
+    const focusY = v2.phase === 'touchdown' ? 2.4 : clamp(v2.y + spec.rigLen * 0.42, 2.4, 94);
+    const sbCollapsed = document.getElementById('sidebar')?.classList.contains('collapsed');
+    // 避让右侧 312px 浮层面板：沿相机右方向略微右移焦点，使主模型群落在左侧完整可视舞台中心
+    const sideBias = sbCollapsed ? 0 : (isBoth ? cam.dist * 0.095 : cam.dist * 0.078);
+    const baseX = isBoth ? 0 : v2.x;
+    return [
+      baseX + Math.cos(cam.yaw) * sideBias,
+      focusY,
+      v2.z - Math.sin(cam.yaw) * sideBias,
+    ];
+  }
+  function snapCameraTarget() {
+    const t = computeDesiredCamTarget();
+    cam.target[0] = t[0]; cam.target[1] = t[1]; cam.target[2] = t[2];
+  }
+  function applyCamPreset(preset) {
+    cfg.camPreset = preset;
+    const isBoth = cfg.compareMode === 'both';
+    if (preset === 'tac') { cam.yaw = 0.0; cam.pitch = 44 * DEG2RAD; cam.dist = isBoth ? 68 : 48; }
+    else if (preset === 'low') { cam.yaw = 0.35; cam.pitch = 20 * DEG2RAD; cam.dist = isBoth ? 64 : 52; }
+    else if (preset === 'side') { cam.yaw = 0.62; cam.pitch = 16 * DEG2RAD; cam.dist = isBoth ? 60 : 47; }
+    else if (preset === 'top') { cam.yaw = 0.0; cam.pitch = 82 * DEG2RAD; cam.dist = isBoth ? 68 : 48; }
+    snapCameraTarget();
+  }
+  applyCamPreset('tac');
+
+  let dragMode = null, lastMx = 0, lastMy = 0;
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    dragMode = e.button === 0 && !e.altKey ? 'rotate' : 'pan';
+    lastMx = e.clientX; lastMy = e.clientY;
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragMode) return;
+    const dx = e.clientX - lastMx, dy = e.clientY - lastMy;
+    lastMx = e.clientX; lastMy = e.clientY;
+    if (dragMode === 'rotate') {
+      cam.yaw -= dx * 0.0075;
+      cam.pitch = clamp(cam.pitch + dy * 0.0065, 8 * DEG2RAD, 86 * DEG2RAD);
+    } else {
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+      const scale = cam.dist * 0.0018;
+      cam.target[0] -= (dx * cy + dy * sy) * scale;
+      cam.target[2] -= (-dx * sy + dy * cy) * scale;
+    }
+  });
+  window.addEventListener('pointerup', () => { dragMode = null; });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    cam.dist = clamp(cam.dist * (e.deltaY > 0 ? 1.1 : 0.91), 16, 125);
+  }, { passive: false });
+
+  // ==================== 12. 渲染整帧 ====================
+  const viewMat = M4.create(), projMat = M4.create(), vpMat = M4.create(), modelMat = M4.create();
+  const sunDir = (() => {
+    const x = -0.96, y = 1.32, z = 0.58;
+    const l = Math.hypot(x, y, z);
+    return new Float32Array([x / l, y / l, z / l]);
+  })();
+
+  function projectToScreen(wx, wy, wz, w, h) {
+    const m = vpMat;
+    const cx = m[0] * wx + m[4] * wy + m[8] * wz + m[12];
+    const cy = m[1] * wx + m[5] * wy + m[9] * wz + m[13];
+    const cw = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
+    if (cw <= 0.05) return null;
+    return [(cx / cw * 0.5 + 0.5) * w, (1.0 - (cy / cw * 0.5 + 0.5)) * h];
+  }
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const wCss = Math.max(320, rect.width || window.innerWidth);
+    const hCss = Math.max(240, rect.height || window.innerHeight);
+    let rw, rh;
+    if (cfg.resMode === '540p') {
+      rh = 540;
+      rw = Math.max(320, Math.round((540 * (wCss / hCss)) / 2) * 2);
+      canvas.classList.add('pixelated');
+    } else {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      rw = Math.round(wCss * dpr);
+      rh = Math.round(hCss * dpr);
+      canvas.classList.remove('pixelated');
+    }
+    if (canvas.width !== rw || canvas.height !== rh) {
+      canvas.width = rw; canvas.height = rh;
+      document.getElementById('m-res').textContent = `${rw}×${rh}`;
+    }
+  }
+
+  function drawSolidMesh(mesh, modMat, camPos, opacity = 1.0, glow = [0, 0, 1, 0]) {
+    gl.useProgram(solidProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uViewProj'), false, vpMat);
+    gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uModel'), false, modMat);
+    gl.uniform3fv(gl.getUniformLocation(solidProg, 'uSunDir'), sunDir);
+    gl.uniform3fv(gl.getUniformLocation(solidProg, 'uCamPos'), camPos);
+    gl.uniform1f(gl.getUniformLocation(solidProg, 'uOpacity'), opacity);
+    gl.uniform4fv(gl.getUniformLocation(solidProg, 'uRocketGlow'), glow);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    gl.bindVertexArray(null);
+  }
+
+  function renderFrame() {
+    resizeCanvas();
+    const spec = WEIGHT_SPECS[cfg.weight];
+    const v2 = sim.v2;
+    const isBoth = cfg.compareMode === 'both';
+    const v2BaseX = isBoth ? 13 : 0;
+
+    // 相机平稳追踪空投高度焦点（同时补偿右侧参数栏遮挡）
+    const desiredTarget = computeDesiredCamTarget();
+    cam.target[0] = lerp(cam.target[0], desiredTarget[0], 0.12);
+    cam.target[1] = lerp(cam.target[1], desiredTarget[1], 0.16);
+    cam.target[2] = lerp(cam.target[2], desiredTarget[2], 0.12);
+
+    const horiz = Math.cos(cam.pitch) * cam.dist;
+    const eye = new Float32Array([
+      cam.target[0] + Math.sin(cam.yaw) * horiz + sim.camShakeX,
+      cam.target[1] + Math.sin(cam.pitch) * cam.dist + sim.camShakeY,
+      cam.target[2] + Math.cos(cam.yaw) * horiz,
+    ]);
+    M4.perspective(projMat, 36 * DEG2RAD, canvas.width / Math.max(1, canvas.height), 0.5, 420);
+    M4.lookAt(viewMat, eye, cam.target, [0, 1, 0]);
+    M4.mul(vpMat, projMat, viewMat);
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.08, 0.10, 0.13, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+
+    const w0 = sampleWind(v2BaseX + v2.x, v2.y, v2.z, sim.globalTime);
+    const glowInfo = [v2BaseX + v2.x, v2.z, 13.0, v2.groundGlow];
+
+    // 1. 绘制基地跑道与动态草浪地面
+    gl.useProgram(groundProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(groundProg, 'uViewProj'), false, vpMat);
+    gl.uniform3fv(gl.getUniformLocation(groundProg, 'uSunDir'), sunDir);
+    gl.uniform2f(gl.getUniformLocation(groundProg, 'uWindDir'), w0.dirX, w0.dirZ);
+    gl.uniform1f(gl.getUniformLocation(groundProg, 'uWindTime'), sim.globalTime);
+    gl.uniform1f(gl.getUniformLocation(groundProg, 'uWindSpeed'), cfg.windSpeed);
+    if (isBoth) {
+      const shR1 = lerp(6.5, 3.6, clamp(sim.v1.y / 85, 0, 1));
+      const shA1 = sim.v1.phase === 'touchdown_fade' ? 0 : lerp(0.42, 0.12, clamp(sim.v1.y / 85, 0, 1));
+      gl.uniform4f(gl.getUniformLocation(groundProg, 'uV1Shadow'), -13.0, 0.0, shR1, shA1);
+    } else {
+      gl.uniform4f(gl.getUniformLocation(groundProg, 'uV1Shadow'), 0, 0, 1, 0);
+    }
+    const shR2 = lerp(7.8, 12.0, clamp(v2.y / 90, 0, 1));
+    const shA2 = v2.phase === 'touchdown' ? 0.34 : lerp(0.55, 0.18, clamp(v2.y / 90, 0, 1));
+    gl.uniform4f(gl.getUniformLocation(groundProg, 'uV2Shadow'), v2BaseX + v2.x, v2.z, shR2, shA2);
+    gl.uniform4fv(gl.getUniformLocation(groundProg, 'uRocketGlow'), glowInfo);
+    gl.bindVertexArray(groundMesh.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, groundMesh.count);
+    gl.bindVertexArray(null);
+
+    // 2. 绘制左侧现役 V1 对照
+    if (isBoth) {
+      const v1x = -13.0;
+      const v1y = sim.v1.y;
+      const veh = vehicles[cfg.weight];
+      M4.fromEulerTrans(modelMat, v1x, v1y, 0, 0, 0, 0);
+      drawSolidMesh(veh, modelMat, eye, 1.0, [0, 0, 1, 0]);
+
+      if (sim.v1.phase === 'drogue') {
+        M4.fromEulerTrans(modelMat, v1x, v1y + 4.2, 0, 0, 0, 0, 0.38, 0.38, 0.38);
+        drawSolidMesh(v1CanopyMesh, modelMat, eye, 0.92, [0, 0, 1, 0]);
+      } else if (sim.v1.phase === 'descent' || sim.v1.phase === 'touchdown_fade') {
+        const splayV1 = spec.chuteCount === 3
+          ? [[-0.24, 0], [0.24, -0.14], [0.24, 0.14]]
+          : [[-0.18, 0], [0.18, 0]];
+        const tf = sim.v1.phase === 'touchdown_fade' ? clamp(sim.v1.age / 0.5, 0, 1) : 0;
+        const opacityV1 = 0.92 * (1 - tf);
+        const syV1 = Math.max(0.08, 1 - tf * 0.92);
+        const sxzV1 = 1 + tf * 0.15;
+        if (opacityV1 > 0.02) {
+          if (sim.v1.phase === 'touchdown_fade') gl.enable(gl.BLEND), gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          for (const [rx, rz] of splayV1) {
+            const grpRotZ = rx + tf * 0.68;
+            // 先绘制穿帮穿模细直线
+            if (tf < 0.3) {
+              gl.useProgram(solidProg);
+              M4.fromEulerTrans(modelMat, v1x, v1y, 0, rz, 0, grpRotZ, sxzV1, syV1, sxzV1);
+              gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uViewProj'), false, vpMat);
+              gl.uniformMatrix4fv(gl.getUniformLocation(solidProg, 'uModel'), false, modelMat);
+              gl.uniform1f(gl.getUniformLocation(solidProg, 'uOpacity'), 0.72 * (1 - tf));
+              gl.bindVertexArray(v1CordMesh.vao);
+              gl.drawArrays(gl.LINES, 0, v1CordMesh.count);
+              gl.bindVertexArray(null);
+            }
+            const sinZ = Math.sin(grpRotZ), cosZ = Math.cos(grpRotZ);
+            const sinX = Math.sin(rz), cosX = Math.cos(rz);
+            const hCan = 9.6 * syV1;
+            const cy = v1y + hCan * cosZ * cosX;
+            const cx = v1x - hCan * sinZ;
+            const cz = hCan * sinX;
+            M4.fromEulerTrans(modelMat, cx, cy, cz, rz, 0, grpRotZ, sxzV1, syV1, sxzV1);
+            drawSolidMesh(v1CanopyMesh, modelMat, eye, opacityV1, [0, 0, 1, 0]);
+          }
+          if (sim.v1.phase === 'touchdown_fade') {
+            gl.disable(gl.BLEND);
+            // 旧版纯色硬边圆环
+            const ringScale = 1 + clamp(sim.v1.age / 0.65, 0, 1) * 3.4;
+            gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            M4.fromEulerTrans(modelMat, v1x, 0.05, 0, 0, 0, 0, ringScale, 1, ringScale);
+            drawSolidMesh(v1DustRingMesh, modelMat, eye, 0.48 * (1 - clamp(sim.v1.age / 0.65, 0, 1)), [0, 0, 1, 0]);
+            gl.disable(gl.BLEND);
+          }
+        }
+      }
+    }
+
+    // 3. 绘制右侧/居中 V2 载具 + 空投货盘 + 伞具 + 伞绳
+    const pal = pallets[cfg.weight];
+    const veh = vehicles[cfg.weight];
+    const v2wx = v2BaseX + v2.x, v2wy = v2.y, v2wz = v2.z;
+    // 货盘停在落点，坦克触地后开出货盘
+    M4.fromEulerTrans(modelMat, v2wx, v2wy, v2wz, v2.vehTiltX, 0, v2.vehTiltZ);
+    drawSolidMesh(pal.mesh, modelMat, eye, 1.0, glowInfo);
+
+    const vehY = v2wy + pal.palletY + v2.vehCompressY;
+    M4.fromEulerTrans(modelMat, v2wx, vehY, v2wz + v2.driveOffsetZ, v2.vehTiltX, 0, v2.vehTiltZ);
+    drawSolidMesh(veh, modelMat, eye, 1.0, glowInfo);
+
+    // 配色参数
+    const colMain = cfg.palette === 'od' ? [0.22, 0.30, 0.16] : [0.56, 0.49, 0.35];
+    const colAcc  = cfg.palette === 'od' ? [0.68, 0.43, 0.14] : [0.46, 0.27, 0.14];
+    const colSeam = cfg.palette === 'od' ? [0.10, 0.13, 0.08] : [0.22, 0.18, 0.12];
+    const cordCol = [0.78, 0.75, 0.66];
+    const slingCol = [0.44, 0.38, 0.26];
+
+    resetStraps();
+    const riserPos = [v2wx, v2wy + spec.riserHeight, v2wz];
+    const rotLocalOffset = (lx, ly, lz) => {
+      // 只考虑载具微倾斜
+      const cx = Math.cos(v2.vehTiltX), sx = Math.sin(v2.vehTiltX);
+      const cz = Math.cos(v2.vehTiltZ), sz = Math.sin(v2.vehTiltZ);
+      const x1 = lx * cz - ly * sz, y1 = lx * sz + ly * cz;
+      const y2 = y1 * cx - lz * sx, z2 = y1 * sx + lz * cx;
+      return [v2wx + x1, v2wy + y2, v2wz + z2];
+    };
+
+    if (v2.phase === 'drogue') {
+      // 牵引小伞 + 连接绳
+      const dPos = [
+        v2wx - w0.dirX * 1.4,
+        v2wy + 6.2,
+        v2wz - w0.dirZ * 1.4,
+      ];
+      pushStrapRibbon([v2wx, v2wy + 1.8, v2wz], dPos, 0.055, cordCol, 0.1, eye, 3);
+      M4.fromEulerTrans(modelMat, dPos[0], dPos[1], dPos[2], -w0.dirZ * 0.25, 0, w0.dirX * 0.25);
+      drawCanopy(drogueCanopyTpl, modelMat, false, w0, 1.0, 0.0, 0.0, colMain, colAcc, colSeam, 1.0, 0);
+    } else if (v2.phase === 'inflate' || v2.phase === 'descent' || v2.phase === 'retro') {
+      // 4 根货盘重型吊带连到顶部汇流卸扣
+      for (const [ax, az] of spec.slingAnchors) {
+        const pAnchor = rotLocalOffset(ax, pal.palletY, az);
+        pushStrapRibbon(pAnchor, riserPos, 0.075, slingCol, v2.unloadArch * 0.25, eye, 3);
+      }
+      const tpl = v2CanopyTpls[cfg.weight];
+      const slackAmt = v2.unloadArch * 0.55;
+      for (let ci = 0; ci < spec.chuteCount; ci += 1) {
+        const mnt = getChuteMounting(spec, ci);
+        const ax = mnt.ax + v2.canopyYawX, az = mnt.az + v2.canopyYawZ;
+        const arm = spec.rigLen - spec.riserHeight;
+        // 伞盖重心顶点位姿
+        const dirY = Math.cos(az) * Math.cos(ax);
+        const dirX = -Math.sin(az);
+        const dirZ = Math.sin(ax) * Math.cos(az);
+        const tipX = riserPos[0] + dirX * arm;
+        const tipY = riserPos[1] + dirY * arm;
+        const tipZ = riserPos[2] + dirZ * arm;
+        M4.fromEulerTrans(modelMat, tipX, tipY, tipZ, ax, 0, az);
+
+        // 局部风矢
+        const lWind = {
+          localWindDirX: w0.dirX,
+          localWindDirZ: w0.dirZ,
+          windStrength: clamp(w0.speed / 10.0, 0, 1.5),
+          time: sim.globalTime,
+          flutterGain: cfg.flutterGain,
+          inflate: v2.inflate,
+          reef: v2.reef,
+          unloadArch: v2.unloadArch,
+          seed: ci * 2.13,
+        };
+        drawCanopy(tpl, modelMat, false, w0, v2.inflate, v2.reef, v2.unloadArch, colMain, colAcc, colSeam, 1.0, ci * 2.13);
+
+        // 16 根实时联动伞绳（上端锁定 24 瓣裙边对应节点）
+        for (let k = 0; k < 16; k += 1) {
+          const th = (k / 16) * Math.PI * 2;
+          const lp = evalCanopyHemLocal(tpl, th, lWind);
+          const wx = modelMat[0] * lp[0] + modelMat[4] * lp[1] + modelMat[8] * lp[2] + modelMat[12];
+          const wy = modelMat[1] * lp[0] + modelMat[5] * lp[1] + modelMat[9] * lp[2] + modelMat[13];
+          const wz = modelMat[2] * lp[0] + modelMat[6] * lp[1] + modelMat[10] * lp[2] + modelMat[14];
+          pushStrapRibbon(riserPos, [wx, wy, wz], 0.038, cordCol, slackAmt, eye, 4);
+        }
+      }
+    } else if (v2.phase === 'touchdown' && v2.verletBound && v2.bayerFade > 0.01) {
+      // Verlet 脱钩伞衣贴地铺展 + Bayer 抖动淡出
+      const tpl = v2CanopyTpls[cfg.weight];
+      const idMat = M4.identity(M4.create());
+      // 松弛散落吊带
+      const anchorDrop = [v2wx, 0.25, v2wz];
+      for (let ci = 0; ci < spec.chuteCount; ci += 1) {
+        const vc = verletPool[ci];
+        writeVerletToTemplate(vc, tpl);
+        drawCanopy(tpl, idMat, true, w0, 1.0, 0.0, 0.0, colMain, colAcc, colSeam, v2.bayerFade, ci * 2.13);
+        const rLast = (vc.rows - 1) * vc.cols;
+        for (let k = 0; k < vc.cols - 1; k += 2) {
+          const i3 = (rLast + k) * 3;
+          pushStrapRibbon(anchorDrop, [vc.pos[i3], vc.pos[i3 + 1], vc.pos[i3 + 2]], 0.032, cordCol, 0.08, eye, 2);
+        }
+      }
+    }
+
+    flushStraps(vpMat, sunDir, eye);
+
+    // 4. 绘制地面吹散尘浪 + 天空风丝 + 反推火箭焰锥/火星
+    const camRight = [viewMat[0], viewMat[4], viewMat[8]];
+    const camUp = [viewMat[1], viewMat[5], viewMat[9]];
+
+    // 烟尘粒子（Alpha 混合）
+    resetFx();
+    for (const p of dustPuffs) {
+      if (!p.active) continue;
+      const t = p.age / p.ttl;
+      const alpha = 0.42 * (1.0 - t) * smoothstep(0.0, 0.12, t);
+      pushQuadBillboard([p.x, p.y, p.z], p.size, [p.col[0], p.col[1], p.col[2], alpha], camRight, camUp);
+    }
+    drawFx(vpMat, 0.0, false);
+
+    // 4B. 天空纤细风丝羽带（独立模式 1，归一化法线宽度，消除粗棍感）
+    resetFx();
+    if (cfg.windSpeed >= 1.5) {
+      const wAlpha = clamp(cfg.windSpeed / 22.0, 0.04, 0.22);
+      for (const ws of windStreaks) {
+        const p0 = [ws.x, ws.y, ws.z];
+        const p1 = [ws.x + w0.dirX * ws.len, ws.y, ws.z + w0.dirZ * ws.len];
+        const dx = p1[0] - p0[0], dz = p1[2] - p0[2];
+        const invLen = 1.0 / (Math.hypot(dx, dz) || 1.0);
+        const hw = 0.032;
+        const rx = -dz * invLen * hw, rz = dx * invLen * hw;
+        const pts = [
+          [p0[0] - rx, p0[1], p0[2] - rz, 0, 0], [p0[0] + rx, p0[1], p0[2] + rz, 1, 0], [p1[0] + rx, p1[1], p1[2] + rz, 1, 1],
+          [p0[0] - rx, p0[1], p0[2] - rz, 0, 0], [p1[0] + rx, p1[1], p1[2] + rz, 1, 1], [p1[0] - rx, p1[1], p1[2] - rz, 0, 1],
+        ];
+        for (const pt of pts) {
+          if (fxBatch.count >= fxBatch.v.length / 3) break;
+          const idx = fxBatch.count;
+          fxBatch.v[idx * 3] = pt[0]; fxBatch.v[idx * 3 + 1] = pt[1]; fxBatch.v[idx * 3 + 2] = pt[2];
+          fxBatch.c[idx * 4] = 0.72; fxBatch.c[idx * 4 + 1] = 0.85; fxBatch.c[idx * 4 + 2] = 0.96; fxBatch.c[idx * 4 + 3] = wAlpha;
+          fxBatch.uv[idx * 2] = pt[3]; fxBatch.uv[idx * 2 + 1] = pt[4];
+          fxBatch.count += 1;
+        }
+      }
+    }
+    drawFx(vpMat, 1.0, true);
+
+    // 4C. 高斯等离子火箭喷焰与马赫激波环（独立模式 3，柔和无纸片锐边）
+    resetFx();
+    const nozzleFlares = [];
+    if (v2.rocketActive && v2.rocketIntensity > 0.02) {
+      for (const [ox, oz] of pal.podOffsets) {
+        const signX = ox >= 0 ? 1 : -1;
+        const signZ = oz >= 0 ? 1 : -1;
+        const origin = [v2wx + ox * 1.02, v2wy + 0.58, v2wz + oz];
+        const tiltRad = 22 * DEG2RAD;
+        const outX = signX * Math.sin(tiltRad) * 0.85;
+        const outZ = signZ * Math.sin(tiltRad) * 0.52;
+        const dy = -Math.cos(tiltRad);
+        const dl = Math.hypot(outX, dy, outZ) || 1;
+        const dir = [outX / dl, dy / dl, outZ / dl];
+        const flick = 0.84 + 0.24 * Math.sin(sim.globalTime * 48 + ox * 7 + oz * 3);
+        const plen = spec.plumeLen * v2.rocketIntensity * flick;
+        // 宽高斯羽流包络 + 白炽激波核心
+        pushPlumeCone(origin, dir, plen, spec.plumeRad * 1.48, spec.plumeRad * 0.88, [2.3, 0.88, 0.22, 0.90], [1.1, 0.24, 0.04, 0.0], eye);
+        pushPlumeCone(origin, dir, plen * 0.68, spec.plumeRad * 0.86, spec.plumeRad * 0.34, [3.4, 2.8, 1.9, 1.0], [2.4, 1.15, 0.32, 0.0], eye);
+        nozzleFlares.push(origin);
+      }
+    }
+    drawFx(vpMat, 3.0, true);
+
+    // 4D. 速度拉伸橙金余烬火星 + 喷口高热核光晕（独立模式 2，消除白色雪球斑点）
+    resetFx();
+    for (const flarePos of nozzleFlares) {
+      pushQuadBillboard(flarePos, spec.plumeRad * 1.15 * v2.rocketIntensity, [2.4, 1.45, 0.48, 0.88], camRight, camUp);
+    }
+    for (const sp of sparks) {
+      if (!sp.active || fxBatch.count + 6 > fxBatch.v.length / 3) continue;
+      const a = 1.0 - sp.age / sp.ttl;
+      const spLen = 0.55 + Math.hypot(sp.vx, sp.vy, sp.vz) * 0.025;
+      const vl = Math.hypot(sp.vx, sp.vy, sp.vz) || 1;
+      const vx = sp.vx / vl, vy = sp.vy / vl, vz = sp.vz / vl;
+      // 垂直于速度与视线的细长火花束
+      const cx = eye[0] - sp.x, cy = eye[1] - sp.y, cz = eye[2] - sp.z;
+      let sx = vy * cz - vz * cy, sy = vz * cx - vx * cz, sz = vx * cy - vy * cx;
+      const sl = Math.hypot(sx, sy, sz) || 1;
+      const hw = 0.075;
+      sx = (sx / sl) * hw; sy = (sy / sl) * hw; sz = (sz / sl) * hw;
+      const tailX = sp.x - vx * spLen * 0.55, tailY = sp.y - vy * spLen * 0.55, tailZ = sp.z - vz * spLen * 0.55;
+      const headX = sp.x + vx * spLen * 0.45, headY = sp.y + vy * spLen * 0.45, headZ = sp.z + vz * spLen * 0.45;
+      const colTail = [1.4, 0.34, 0.04, a * 0.35], colHead = [2.2, 0.92, 0.20, a];
+      const q0 = [tailX - sx, tailY - sy, tailZ - sz, ...colTail, 0, 0];
+      const q1 = [tailX + sx, tailY + sy, tailZ + sz, ...colTail, 1, 0];
+      const q2 = [headX + sx, headY + sy, headZ + sz, ...colHead, 1, 1];
+      const q3 = [headX - sx, headY - sy, headZ - sz, ...colHead, 0, 1];
+      for (const pt of [q0, q1, q2, q0, q2, q3]) {
+        const idx = fxBatch.count;
+        fxBatch.v[idx * 3] = pt[0]; fxBatch.v[idx * 3 + 1] = pt[1]; fxBatch.v[idx * 3 + 2] = pt[2];
+        fxBatch.c[idx * 4] = pt[3]; fxBatch.c[idx * 4 + 1] = pt[4]; fxBatch.c[idx * 4 + 2] = pt[5]; fxBatch.c[idx * 4 + 3] = pt[6];
+        fxBatch.uv[idx * 2] = pt[7]; fxBatch.uv[idx * 2 + 1] = pt[8];
+        fxBatch.count += 1;
+      }
+    }
+    drawFx(vpMat, 2.0, true);
+
+    // 5. 同步 3D 悬浮标签与顶栏/时间轴状态
+    updateHudDom(v2BaseX);
+  }
+
+  function drawCanopy(tpl, modMat, useVerlet, wind, inflate, reef, unloadArch, colMain, colAcc, colSeam, bayerFade, seed) {
+    gl.useProgram(canopyProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(canopyProg, 'uViewProj'), false, vpMat);
+    gl.uniformMatrix4fv(gl.getUniformLocation(canopyProg, 'uModel'), false, modMat);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uUseVerlet'), useVerlet ? 1.0 : 0.0);
+    gl.uniform2f(gl.getUniformLocation(canopyProg, 'uLocalWindDir'), wind.dirX, wind.dirZ);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uWindStrength'), clamp(wind.speed / 10.0, 0, 1.5));
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uTime'), sim.globalTime);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uFlutterGain'), cfg.flutterGain);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uInflate'), inflate);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uReef'), reef);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uUnloadArch'), unloadArch);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uPhaseSeed'), seed);
+
+    gl.uniform3fv(gl.getUniformLocation(canopyProg, 'uSunDir'), sunDir);
+    gl.uniform3fv(gl.getUniformLocation(canopyProg, 'uCamPos'), [
+      cam.target[0] + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+      cam.target[1] + Math.sin(cam.pitch) * cam.dist,
+      cam.target[2] + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+    ]);
+    gl.uniform3fv(gl.getUniformLocation(canopyProg, 'uColorMain'), colMain);
+    gl.uniform3fv(gl.getUniformLocation(canopyProg, 'uColorAccent'), colAcc);
+    gl.uniform3fv(gl.getUniformLocation(canopyProg, 'uColorSeam'), colSeam);
+    gl.uniform1f(gl.getUniformLocation(canopyProg, 'uBayerFade'), bayerFade);
+
+    gl.bindVertexArray(tpl.vao);
+    if (useVerlet) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, tpl.posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tpl.workPos);
+      gl.bindBuffer(gl.ARRAY_BUFFER, tpl.normBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tpl.workNorm);
+    } else {
+      // 还原静态模板缓冲（若上次同一模板用于 Verlet 过）
+      gl.bindBuffer(gl.ARRAY_BUFFER, tpl.posBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tpl.basePos);
+      gl.bindBuffer(gl.ARRAY_BUFFER, tpl.normBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, tpl.baseNorm);
+    }
+    gl.drawElements(gl.TRIANGLES, tpl.indexCount, gl.UNSIGNED_SHORT, 0);
+    gl.bindVertexArray(null);
+  }
+
+  const PHASE_LABEL_MAP = {
+    drogue: '01 牵引拉伞',
+    inflate: '02 充气炸开',
+    descent: '03 风摆悬降',
+    retro: '04 火箭反推 ★',
+    touchdown: '05 脱钩塌陷',
+  };
+  const PHASE_ORDER = ['drogue', 'inflate', 'descent', 'retro', 'touchdown'];
+
+  function updateHudDom(v2BaseX) {
+    const v2 = sim.v2;
+    const spec = WEIGHT_SPECS[cfg.weight];
+    document.getElementById('m-phase').textContent = PHASE_LABEL_MAP[v2.phase] || v2.phase;
+    document.getElementById('m-alt').textContent = `${v2.y.toFixed(1)} m`;
+    document.getElementById('m-vel').textContent = `${Math.abs(v2.vy).toFixed(1)} m/s`;
+
+    const curIdx = PHASE_ORDER.indexOf(v2.phase);
+    document.querySelectorAll('.tl-beat').forEach((el) => {
+      const bi = PHASE_ORDER.indexOf(el.dataset.beat);
+      el.classList.toggle('active', bi === curIdx);
+      el.classList.toggle('done', bi < curIdx);
+    });
+    const pct = v2.phase === 'touchdown' ? 100 : clamp(((90 - v2.y) / 90) * 100, 0, 99);
+    document.getElementById('tl-fill').style.width = `${pct.toFixed(1)}%`;
+
+    document.getElementById('wind-arrow').style.transform = `translate(-50%, -50%) rotate(${cfg.windDirDeg + 90}deg)`;
+    document.getElementById('wind-speed-lbl').textContent = `${cfg.windSpeed.toFixed(1)} m/s`;
+    document.getElementById('wind-dir-lbl').textContent = `${cfg.windDirDeg}° 阵风`;
+
+    const rect = canvas.getBoundingClientRect();
+    const lbl1 = document.getElementById('lbl-v1');
+    const lbl2 = document.getElementById('lbl-v2');
+    if (cfg.compareMode === 'both') {
+      const p1 = projectToScreen(-13, sim.v1.y + 13.5, 0, rect.width, rect.height);
+      if (p1) { lbl1.style.display = 'block'; lbl1.style.left = `${p1[0]}px`; lbl1.style.top = `${p1[1]}px`; }
+      else lbl1.style.display = 'none';
+    } else {
+      lbl1.style.display = 'none';
+    }
+    const labelY = v2.phase === 'touchdown' ? 6.6 : (v2.y + spec.rigLen + 4.4);
+    const p2 = projectToScreen(v2BaseX + v2.x, labelY, v2.z, rect.width, rect.height);
+    if (p2) { lbl2.style.display = 'block'; lbl2.style.left = `${p2[0]}px`; lbl2.style.top = `${p2[1]}px`; }
+    else lbl2.style.display = 'none';
+  }
+
+  // ==================== 13. UI 交互绑定 ====================
+  function syncActiveBtn(selector, attr, val) {
+    document.querySelectorAll(selector).forEach(b => b.classList.toggle('active', b.getAttribute(attr) === String(val)));
+  }
+  function syncUiFromConfig() {
+    syncActiveBtn('[data-weight]', 'data-weight', cfg.weight);
+    syncActiveBtn('[data-compare]', 'data-compare', cfg.compareMode);
+    syncActiveBtn('[data-cam]', 'data-cam', cfg.camPreset);
+    syncActiveBtn('[data-palette]', 'data-palette', cfg.palette);
+    syncActiveBtn('[data-res]', 'data-res', cfg.resMode);
+    syncActiveBtn('[data-speed]', 'data-speed', cfg.timeScale);
+    const setRange = (id, lblId, val, txt) => {
+      const el = document.getElementById(id);
+      const lb = document.getElementById(lblId);
+      if (el) el.value = String(val);
+      if (lb) lb.textContent = txt;
+    };
+    setRange('r-wind-spd', 'v-wind-spd', cfg.windSpeed, `${Number(cfg.windSpeed).toFixed(1)} m/s`);
+    setRange('r-wind-dir', 'v-wind-dir', cfg.windDirDeg, `${Math.round(cfg.windDirDeg)}°`);
+    setRange('r-gust', 'v-gust', cfg.gustStrength, Number(cfg.gustStrength).toFixed(2));
+    setRange('r-flutter', 'v-flutter', cfg.flutterGain, `${Number(cfg.flutterGain).toFixed(2)}×`);
+    setRange('r-fire-alt', 'v-fire-alt', cfg.fireAltOverride, `${Number(cfg.fireAltOverride).toFixed(1)} m`);
+    document.getElementById('sw-rocket')?.classList.toggle('on', !!cfg.rocketEnabled);
+    document.getElementById('sw-drive')?.classList.toggle('on', !!cfg.driveAway);
+    document.getElementById('sw-sfx')?.classList.toggle('on', !!cfg.sfxEnabled);
+    const pauseBtn = document.getElementById('btn-pause');
+    if (pauseBtn) pauseBtn.textContent = cfg.paused ? '继续播放 (Space)' : '暂停定格 (Space)';
+  }
+
+  document.querySelectorAll('[data-stage], .tl-beat').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const st = btn.dataset.stage || btn.dataset.beat;
+      resetDrop(st);
+      syncActiveBtn('[data-stage]', 'data-stage', st);
+    });
+  });
+  document.querySelectorAll('[data-speed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cfg.timeScale = Number(btn.dataset.speed) || 1;
+      syncActiveBtn('[data-speed]', 'data-speed', btn.dataset.speed);
+    });
+  });
+  document.querySelectorAll('[data-weight]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cfg.weight = btn.dataset.weight;
+      cfg.fireAltOverride = WEIGHT_SPECS[cfg.weight].fireAlt;
+      document.getElementById('r-fire-alt').value = String(cfg.fireAltOverride);
+      document.getElementById('v-fire-alt').textContent = `${cfg.fireAltOverride.toFixed(1)} m`;
+      syncActiveBtn('[data-weight]', 'data-weight', cfg.weight);
+      resetDrop('drogue');
+    });
+  });
+  document.querySelectorAll('[data-compare]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cfg.compareMode = btn.dataset.compare;
+      syncActiveBtn('[data-compare]', 'data-compare', cfg.compareMode);
+      applyCamPreset(cfg.camPreset);
+    });
+  });
+  document.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      applyCamPreset(btn.dataset.cam);
+      syncActiveBtn('[data-cam]', 'data-cam', cfg.camPreset);
+    });
+  });
+  document.querySelectorAll('[data-palette]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cfg.palette = btn.dataset.palette;
+      syncActiveBtn('[data-palette]', 'data-palette', cfg.palette);
+    });
+  });
+  document.querySelectorAll('[data-res]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      cfg.resMode = btn.dataset.res;
+      syncActiveBtn('[data-res]', 'data-res', cfg.resMode);
+    });
+  });
+
+  const bindRange = (id, lblId, fmt, key) => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => {
+      const v = Number(el.value);
+      cfg[key] = v;
+      document.getElementById(lblId).textContent = fmt(v);
+    });
+  };
+  bindRange('r-wind-spd', 'v-wind-spd', v => `${v.toFixed(1)} m/s`, 'windSpeed');
+  bindRange('r-wind-dir', 'v-wind-dir', v => `${Math.round(v)}°`, 'windDirDeg');
+  bindRange('r-gust', 'v-gust', v => v.toFixed(2), 'gustStrength');
+  bindRange('r-flutter', 'v-flutter', v => `${v.toFixed(2)}×`, 'flutterGain');
+  bindRange('r-fire-alt', 'v-fire-alt', v => `${v.toFixed(1)} m`, 'fireAltOverride');
+
+  const bindSwitch = (id, key) => {
+    const el = document.getElementById(id);
+    el.addEventListener('click', () => {
+      cfg[key] = !cfg[key];
+      el.classList.toggle('on', cfg[key]);
+    });
+  };
+  bindSwitch('sw-rocket', 'rocketEnabled');
+  bindSwitch('sw-drive', 'driveAway');
+  bindSwitch('sw-sfx', 'sfxEnabled');
+
+  document.getElementById('btn-replay').addEventListener('click', () => resetDrop('drogue'));
+  document.getElementById('btn-pause').addEventListener('click', () => {
+    cfg.paused = !cfg.paused;
+    document.getElementById('btn-pause').textContent = cfg.paused ? '继续播放 (Space)' : '暂停定格 (Space)';
+  });
+  document.getElementById('btn-panel').addEventListener('click', () => {
+    const sb = document.getElementById('sidebar');
+    const col = sb.classList.toggle('collapsed');
+    document.getElementById('btn-panel').textContent = col ? '展开面板' : '收起面板';
+    snapCameraTarget();
+    renderFrame();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'KeyR') resetDrop('drogue');
+    else if (e.code === 'Space') { e.preventDefault(); document.getElementById('btn-pause').click(); }
+    else if (e.key === '1') resetDrop('drogue');
+    else if (e.key === '2') resetDrop('descent');
+    else if (e.key === '3') resetDrop('retro');
+    else if (e.key === '4') resetDrop('touchdown');
+    else if (e.code === 'KeyC') {
+      const next = cfg.compareMode === 'both' ? 'v2' : 'both';
+      document.querySelector(`[data-compare="${next}"]`)?.click();
+    }
+  });
+
+  // 暴露供离线验收脚本复现的接口
+  window.__PARACHUTE_SANDBOX__ = {
+    getState: () => ({
+      phase: sim.v2.phase,
+      phaseAge: Number(sim.v2.phaseAge.toFixed(3)),
+      altM: Number(sim.v2.y.toFixed(2)),
+      speedMps: Number(Math.abs(sim.v2.vy).toFixed(2)),
+      weight: cfg.weight,
+      compareMode: cfg.compareMode,
+      camPreset: cfg.camPreset,
+      resMode: cfg.resMode,
+      palette: cfg.palette,
+      rocketEnabled: cfg.rocketEnabled,
+      rocketActive: sim.v2.rocketActive,
+      windSpeed: cfg.windSpeed,
+      windDirDeg: cfg.windDirDeg,
+      bayerFade: Number(sim.v2.bayerFade.toFixed(3)),
+      canvasSize: [canvas.width, canvas.height],
+      activeDustPuffs: dustPuffs.filter(p => p.active).length,
+      verletBound: sim.v2.verletBound,
+    }),
+    setConfig: (patch = {}) => {
+      Object.assign(cfg, patch);
+      if (patch.weight) {
+        cfg.fireAltOverride = patch.fireAltOverride ?? WEIGHT_SPECS[cfg.weight].fireAlt;
+      }
+      if (patch.camPreset || patch.compareMode) {
+        applyCamPreset(cfg.camPreset);
+      } else {
+        snapCameraTarget();
+      }
+      syncUiFromConfig();
+      renderFrame();
+    },
+    jumpToStage: (stage) => {
+      resetDrop(stage);
+      syncActiveBtn('[data-stage]', 'data-stage', stage);
+      renderFrame();
+    },
+    stepSim: (dt = 0.016, steps = 1) => {
+      for (let i = 0; i < steps; i += 1) stepSimulation(dt);
+      renderFrame();
+    },
+  };
+
+  // ==================== 14. 主循环（落地完成后 3.2s 自动循环重播以便沉浸审视） ====================
+  let lastNow = performance.now(), fpsFrames = 0, fpsAcc = 0, fpsVal = 60;
+  resetDrop('drogue');
+  function loop(now) {
+    const dtReal = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
+    lastNow = now;
+    fpsFrames += 1; fpsAcc += dtReal;
+    if (fpsAcc >= 0.4) {
+      fpsVal = Math.round(fpsFrames / fpsAcc);
+      document.getElementById('m-fps').textContent = String(fpsVal);
+      fpsFrames = 0; fpsAcc = 0;
+    }
+    if (!cfg.paused) {
+      stepSimulation(dtReal * cfg.timeScale);
+      if (sim.v2.phase === 'touchdown' && sim.v2.phaseAge >= 3.3) {
+        resetDrop('drogue');
+      }
+    }
+    renderFrame();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

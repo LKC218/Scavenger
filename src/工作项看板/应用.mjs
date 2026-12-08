@@ -2,11 +2,27 @@
  * 工作任务看板前端主控 V003（全面对齐 /ui-spec Code SSOT V2.2：A3 烟炭双金 × B2 微描边 × C4 外柔内锐）
  */
 
-import { bindAllUiSelects, createEscStack } from "/ui/交互控件.mjs";
+import {
+  bindAllUiSelects,
+  createEscStack,
+  enhanceSegmentedFlip,
+  loadUiPrefs,
+  toggleOverlayMotion,
+  UI_PREF_STORAGE_KEY,
+} from "/ui/交互控件.mjs";
 import { createBrandLogoSvg } from "/ui/图标与标绘.mjs";
 
 const escStack = createEscStack();
 const selectBinders = { login: null, drawer: null, modal: null };
+let viewSegmentFlip = null;
+let modulesCatFlip = null;
+let modalSessionToken = 0;
+
+function syncWorkboardMotionPref(incoming = null) {
+  const prefs = incoming || loadUiPrefs();
+  const sysReduced = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  document.documentElement.dataset.uiMotion = sysReduced ? "reduced" : (prefs.motionLevel || "spring");
+}
 
 const DEFAULT_DISPLAY = {
   layout: "board", // board | list
@@ -14,6 +30,7 @@ const DEFAULT_DISPLAY = {
   autoCollapseEmpty: true,
   compact: false,
   topLevelOnly: false,
+  groupChildrenByParent: true,
   fields: {
     priority: true,
     module: true,
@@ -36,6 +53,7 @@ function loadDisplayPrefs() {
       autoCollapseEmpty: raw.autoCollapseEmpty !== false,
       compact: Boolean(raw.compact),
       topLevelOnly: Boolean(raw.topLevelOnly),
+      groupChildrenByParent: raw.groupChildrenByParent !== false,
       fields: { ...DEFAULT_DISPLAY.fields, ...(raw.fields || {}) },
     };
   } catch {
@@ -45,6 +63,19 @@ function loadDisplayPrefs() {
 
 function saveDisplayPrefs() {
   localStorage.setItem("lb_display_v2", JSON.stringify(state.display));
+}
+
+function loadParentGroupPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("lb_parent_groups_v1") || "null");
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveParentGroupPrefs() {
+  localStorage.setItem("lb_parent_groups_v1", JSON.stringify(state.parentGroupCollapsed));
 }
 
 const state = {
@@ -67,6 +98,7 @@ const state = {
   activeModuleTab: "",
   sidebarCollapsed: localStorage.getItem("lb_sidebar_collapsed") === "1",
   display: loadDisplayPrefs(),
+  parentGroupCollapsed: loadParentGroupPrefs(),
   manualCollapsedCols: new Set(),
   manualExpandedCols: new Set(),
   openPopover: null, // "actor" | "filter" | "display" | null
@@ -467,12 +499,22 @@ function bindSelectScope(scopeKey, rootEl, boundaryEl = null) {
 // ---------- 初始化与数据刷新 ----------
 
 async function boot() {
+  syncWorkboardMotionPref();
+  window.addEventListener("scv-ui-prefs-change", (e) => syncWorkboardMotionPref(e?.detail));
+  window.addEventListener("storage", (e) => {
+    if (!e || e.key === null || e.key === UI_PREF_STORAGE_KEY) syncWorkboardMotionPref();
+  });
   const sigilHost = $("#brand-sigil-host");
   if (sigilHost) {
     sigilHost.replaceChildren(createBrandLogoSvg({ variant: "sigil", size: 17 }));
   }
   applySidebarState();
   bindStaticEvents();
+  const segEl = $(".view-segment");
+  if (segEl) {
+    viewSegmentFlip = enhanceSegmentedFlip(segEl, { itemSelector: ".seg-btn", activeSelector: ".is-active" });
+    viewSegmentFlip?.update();
+  }
   const auth = await fetch("/api/v1/auth/state").then((r) => r.json());
   state.authMode = auth.auth_mode || "local_single";
   if (state.authMode === "lan_pin" && !auth.authenticated) {
@@ -1008,6 +1050,10 @@ function renderDisplayPopover() {
         <span>仅看顶层工作项（折叠隐藏子项）</span>
         <span class="switch-track ${d.topLevelOnly ? "is-on" : ""}"></span>
       </div>
+      <div class="pop-row-toggle" data-toggle-display="groupChildrenByParent">
+        <span>列内按父工作项折叠子项（≥2项）</span>
+        <span class="switch-track ${d.groupChildrenByParent ? "is-on" : ""}"></span>
+      </div>
       <div class="pop-row-toggle" data-toggle-display="autoCollapseEmpty">
         <span>自动折叠空列为窄竖条</span>
         <span class="switch-track ${d.autoCollapseEmpty ? "is-on" : ""}"></span>
@@ -1236,6 +1282,74 @@ function syncActiveViewPanes() {
   $$(".view-pane").forEach((p) => p.classList.toggle("is-active", p.id === targetPaneId));
 }
 
+function renderColumnBodyHtml(col) {
+  if (!col.items.length) return `<div class="col-empty">拖拽卡片到此列</div>`;
+  const shouldGroup =
+    state.display.groupChildrenByParent &&
+    state.display.groupBy !== "parent" &&
+    !state.display.topLevelOnly;
+  if (!shouldGroup) {
+    return col.items.map((it) => renderCardHtml(it)).join("");
+  }
+
+  const byParent = new Map();
+  for (const it of col.items) {
+    if (it.parent_id) {
+      if (!byParent.has(it.parent_id)) byParent.set(it.parent_id, []);
+      byParent.get(it.parent_id).push(it);
+    }
+  }
+
+  // 仅当同一列内同一父项的子工作项达到 ≥2 条时聚合折叠，避免单条套壳
+  const groupedParentIds = new Set();
+  for (const [pid, list] of byParent.entries()) {
+    if (list.length >= 2) groupedParentIds.add(pid);
+  }
+  if (!groupedParentIds.size) {
+    return col.items.map((it) => renderCardHtml(it)).join("");
+  }
+
+  const standalone = col.items.filter((it) => !it.parent_id || !groupedParentIds.has(it.parent_id));
+  const groupsHtml = [];
+  for (const pid of groupedParentIds) {
+    const items = byParent.get(pid);
+    const parentObj = state.items.find((x) => x.id === pid);
+    const parentKey = parentObj?.item_key || items[0].parent_key || `#${pid}`;
+    const parentTitle = parentObj?.title || items[0].parent_title || "父工作项子任务";
+    const groupKey = `${col.colId}::${pid}`;
+    const hasSaved = Object.prototype.hasOwnProperty.call(state.parentGroupCollapsed, groupKey);
+    const isCollapsed = hasSaved ? Boolean(state.parentGroupCollapsed[groupKey]) : true;
+    const blockedCount = items.filter((x) => x.blocked_open_count > 0).length;
+    const conflictCount = items.filter((x) => x.conflicts && x.conflicts.length).length;
+
+    const metaBadges = [
+      `<span class="cpg-count ui-mono" title="本列包含 ${items.length} 个子工作项">${items.length} 项</span>`,
+    ];
+    if (blockedCount > 0) {
+      metaBadges.push(`<span class="cpg-badge is-blocked" title="含 ${blockedCount} 项未解除前置阻塞">⊘ ${blockedCount}</span>`);
+    }
+    if (conflictCount > 0) {
+      metaBadges.push(`<span class="cpg-badge is-conflict" title="含 ${conflictCount} 项路径冲突">⚠ ${conflictCount}</span>`);
+    }
+
+    groupsHtml.push(`
+      <div class="col-parent-group ${isCollapsed ? "is-collapsed" : "is-expanded"}">
+        <div class="col-parent-group-head" data-toggle-parent-group="${esc(groupKey)}" data-collapsed="${isCollapsed ? "1" : "0"}" title="${isCollapsed ? "点击展开" : "点击折叠"}「${esc(parentKey)}」下的 ${items.length} 个子工作项">
+          <span class="cpg-chevron" aria-hidden="true">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 4 10 8 6 12"/></svg>
+          </span>
+          <button type="button" class="cpg-parent-key ui-mono" data-open-parent-key="${esc(parentKey)}" title="打开父工作项：${esc(parentKey)} ${esc(parentTitle)}">↑ ${esc(parentKey)}</button>
+          <span class="cpg-title" title="${esc(parentTitle)}">${esc(parentTitle)}</span>
+          <span class="cpg-meta">${metaBadges.join("")}</span>
+        </div>
+        ${isCollapsed ? "" : `<div class="col-parent-group-body">${items.map((it) => renderCardHtml(it)).join("")}</div>`}
+      </div>
+    `);
+  }
+
+  return `${standalone.map((it) => renderCardHtml(it)).join("")}${groupsHtml.join("")}`;
+}
+
 function renderBoard() {
   const container = $("#kanban-columns");
   container.classList.toggle("is-compact", state.display.compact);
@@ -1261,9 +1375,7 @@ function renderBoard() {
           </div>`;
       }
 
-      const cardsHtml = col.items.length
-        ? col.items.map((it) => renderCardHtml(it)).join("")
-        : `<div class="col-empty">拖拽卡片到此列</div>`;
+      const cardsHtml = renderColumnBodyHtml(col);
 
       return `
         <div class="kanban-col ${gateCls}" ${dataAttrs}>
@@ -1494,7 +1606,7 @@ function renderModulesView() {
     state.activeModuleTab = "";
   }
 
-  tabsEl.innerHTML =
+  const tabsHtml =
     `<button class="cat-tab ${!state.activeModuleTab ? "is-active" : ""}" data-mod-tab="">全部模块 (${state.modules.length})</button>` +
     groups
       .map(
@@ -1504,6 +1616,13 @@ function renderModulesView() {
           </button>`
       )
       .join("");
+  tabsEl.querySelectorAll(".cat-tab").forEach((n) => n.remove());
+  tabsEl.insertAdjacentHTML("beforeend", tabsHtml);
+  if (!modulesCatFlip) {
+    modulesCatFlip = enhanceSegmentedFlip(tabsEl, { itemSelector: ".cat-tab", activeSelector: ".is-active" });
+  }
+  modulesCatFlip?.update();
+  requestAnimationFrame(() => modulesCatFlip?.update());
 
   if (!state.modules.length) {
     grid.innerHTML = `<div class="col-empty">暂无模块，点击右上角「新增模块」创建 AI 上下文包</div>`;
@@ -1713,18 +1832,18 @@ function renderSettingsView() {
 // ---------- 右侧双栏详情抽屉（Plane Issue Detail 风格） ----------
 
 async function openDrawer(itemKey, { silent = false } = {}) {
+  const backdrop = $("#drawer-backdrop");
+  const drawer = $("#item-drawer");
   if (!silent) {
     closePopovers();
-    $("#drawer-backdrop").hidden = false;
-    $("#item-drawer").hidden = false;
+    toggleOverlayMotion(backdrop, drawer, true);
   }
   try {
     const res = await api(`/api/v1/items/${encodeURIComponent(itemKey)}`);
     state.openItemKey = res.item.item_key;
     state.openItemDetail = res.item;
     renderDrawer(res.item);
-    $("#drawer-backdrop").hidden = false;
-    $("#item-drawer").hidden = false;
+    toggleOverlayMotion(backdrop, drawer, true);
   } catch (err) {
     if (!silent) {
       closeDrawer();
@@ -1733,11 +1852,10 @@ async function openDrawer(itemKey, { silent = false } = {}) {
   }
 }
 
-function closeDrawer() {
+function closeDrawer({ immediate = false } = {}) {
   state.openItemKey = null;
   state.openItemDetail = null;
-  $("#drawer-backdrop").hidden = true;
-  $("#item-drawer").hidden = true;
+  toggleOverlayMotion($("#drawer-backdrop"), $("#item-drawer"), false, { hidePanel: true, immediate });
 }
 
 function renderDrawer(item) {
@@ -2197,17 +2315,25 @@ async function uploadAttachmentFile(itemKey, file) {
 
 function showModal(html) {
   closePopovers();
+  modalSessionToken += 1;
   $("#modal-box").innerHTML = html;
-  $("#modal-root").hidden = false;
+  toggleOverlayMotion($("#modal-root"), $("#modal-box"), true);
   bindSelectScope("modal", $("#modal-box"), $("#modal-box"));
 }
-function closeModal() {
+function closeModal({ immediate = false } = {}) {
+  const closeToken = modalSessionToken;
   if (selectBinders.modal) {
     selectBinders.modal.destroy();
     selectBinders.modal = null;
   }
-  $("#modal-root").hidden = true;
-  $("#modal-box").innerHTML = "";
+  toggleOverlayMotion($("#modal-root"), $("#modal-box"), false, {
+    immediate,
+    onClosed: () => {
+      if (modalSessionToken === closeToken) {
+        $("#modal-box").innerHTML = "";
+      }
+    },
+  });
 }
 
 function openCreateItemModal(defaults = {}) {
@@ -2868,6 +2994,16 @@ function bindStaticEvents() {
       openDrawer(parentJump.dataset.openParentKey);
       return;
     }
+    const toggleParentGroup = e.target.closest("[data-toggle-parent-group]");
+    if (toggleParentGroup) {
+      e.stopPropagation();
+      const gk = toggleParentGroup.dataset.toggleParentGroup;
+      const isNowCollapsed = toggleParentGroup.dataset.collapsed === "1";
+      state.parentGroupCollapsed[gk] = !isNowCollapsed;
+      saveParentGroupPrefs();
+      renderBoard();
+      return;
+    }
     const collapseBtn = e.target.closest("[data-collapse-col]");
     if (collapseBtn) {
       e.stopPropagation();
@@ -3281,9 +3417,9 @@ function bindStaticEvents() {
     const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (e.key === "Escape") {
       if (escStack.handleKeydown(e)) return;
-      if (!$("#modal-root").hidden) return closeModal();
+      if (!$("#modal-root").hidden && !$("#modal-root").classList.contains("is-leaving")) return closeModal();
       if (state.openPopover) return closePopovers();
-      if (!$("#item-drawer").hidden) return closeDrawer();
+      if (!$("#item-drawer").hidden && !$("#item-drawer").classList.contains("is-leaving")) return closeDrawer();
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();

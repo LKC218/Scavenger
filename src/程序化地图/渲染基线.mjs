@@ -1,5 +1,5 @@
 /**
- * 项目唯一风格化渲染基线配置源（680p 冷硬微缩沙盘 Stylized A1 + 远景 3D 移轴景深 + 16:9 / 21:9 Hor+ 双画幅）。
+ * 项目唯一风格化渲染基线配置源（540p 冷硬微缩沙盘 Stylized A1 + 2×MSAA + 1024 阴影 + 按需移轴/热浪 + 默认 full 全屏自适应 / 16:9 / 21:9 Hor+ 画幅）。
  * 适用范围：程序化大地图、4B 武器库及今后全部新开发、测试与实战 3D 场景模块（不回溯修改历史已冻结旧端口）。
  * 对应规范文档：docs/渲染风格与分辨率基线规范.md（由 scripts/检查项目结构.py 自动校验同步性）。
  */
@@ -7,34 +7,34 @@
 export const ASPECT_CYCLE = Object.freeze(['16:9', '21:9', 'full']);
 
 export const RENDER_STYLE_BASELINE = Object.freeze({
-  id: 'stylized-680p-v1',
+  id: 'stylized-540p-v1',
   styleRevision: 'a1-tactical-diorama-v2',
-  name: '680p 冷硬微缩沙盘 Stylized',
-  verticalHeight: 680,
-  defaultAspect: '16:9',
+  name: '540p 冷硬微缩沙盘 Stylized',
+  verticalHeight: 540,
+  defaultAspect: 'full',
   aspects: Object.freeze({
     '16:9': Object.freeze({
       key: '16:9',
-      width: 1208,
-      height: 680,
+      width: 960,
+      height: 540,
       ratio: 16 / 9,
-      label: '16:9 (1208×680)',
+      label: '16:9 (960×540)',
       shortLabel: '16:9',
     }),
     '21:9': Object.freeze({
       key: '21:9',
-      width: 1588,
-      height: 680,
+      width: 1280,
+      height: 540,
       ratio: 2560 / 1080,
-      label: '21:9 (1588×680)',
+      label: '21:9 (1280×540)',
       shortLabel: '21:9',
     }),
     full: Object.freeze({
       key: 'full',
-      width: 1208,
-      height: 680,
+      width: 960,
+      height: 540,
       ratio: 16 / 9,
-      label: '全屏自适应 (680p)',
+      label: '全屏自适应 (540p)',
       shortLabel: '全屏',
     }),
   }),
@@ -58,10 +58,12 @@ export const RENDER_STYLE_BASELINE = Object.freeze({
     bloomThreshold: 1.35, // 高于普通白天地形/机棚线性亮度，避免非发光体误泛光
     bloomStrength: 0.46,
     bloomRadius: 0.36,
-    msaaSamples: 4,
+    msaaSamples: 2,
+    shadowMapSize: 1024,
+    shimmerHalfResLazy: true,
     tiltShiftDof: Object.freeze({
-      kind: 'far-depth-3d', // 仅远景 3D 深度自然移轴景深（前景与高空固定翼 CoC=0 绝对锐利，同栋建筑零腰斩）
-      defaultMode: 'soft', // 'off' | 'soft' (A1+ 精致移轴) | 'standard' (A1-M 微距强移轴)
+      kind: 'far-depth-3d', // 仅远景 3D 深度自然移轴景深（默认 off 零 RT 显存；按需懒创建）
+      defaultMode: 'off', // 'off' (默认零显存) | 'soft' (A1+ 精致移轴) | 'standard' (A1-M 微距强移轴)
       modes: Object.freeze({
         off: Object.freeze({
           label: '关闭',
@@ -131,25 +133,26 @@ export function nextAspectKey(currentKey) {
 }
 
 /**
- * 规范化并返回指定画幅比例（'16:9' | '21:9' | 'full'）的 680p 精确输出规格。
- * 当 aspectKey === 'full' 时，锁定 height = 680，按当前视口宽高比自适应计算偶数宽度并铺满视口。
+ * 规范化并返回指定画幅比例（'16:9' | '21:9' | 'full'）的 540p 精确输出规格。
+ * 当 aspectKey === 'full' 时，锁定 height = 540，按当前视口宽高比自适应计算偶数宽度并铺满视口。
  */
 export function getStandardAspectSpec(aspectKey, viewportW = null, viewportH = null) {
   if (aspectKey === 'full') {
+    const baseH = RENDER_STYLE_BASELINE.verticalHeight || 540;
     const vw = Number.isFinite(viewportW) && viewportW > 0
       ? viewportW
-      : (typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 1208);
+      : (typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : 960);
     const vh = Number.isFinite(viewportH) && viewportH > 0
       ? viewportH
-      : (typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : 680);
+      : (typeof window !== 'undefined' && window.innerHeight ? window.innerHeight : baseH);
     const ratio = Math.max(1.2, Math.min(3.5, vw / Math.max(1, vh)));
-    const width = Math.max(816, Math.round((680 * ratio) / 2) * 2);
+    const width = Math.max(648, Math.round((baseH * ratio) / 2) * 2);
     return Object.freeze({
       key: 'full',
       width,
-      height: 680,
-      ratio: width / 680,
-      label: `全屏 (${width}×680)`,
+      height: baseH,
+      ratio: width / baseH,
+      label: `全屏 (${width}×${baseH})`,
       shortLabel: '全屏',
     });
   }
@@ -159,12 +162,12 @@ export function getStandardAspectSpec(aspectKey, viewportW = null, viewportH = n
 }
 
 /**
- * 将唯一 680p 冷硬微缩沙盘 Stylized 样式严格绑定至 3D WebGL <canvas>：
+ * 将唯一 540p 冷硬微缩沙盘 Stylized 样式严格绑定至 3D WebGL <canvas>：
  * - 开启硬件 MSAA (antialias: true) 抑制镜头平移闪烁，锁定 pixelRatio = 1；
- * - 3D 画布应用 pixelated 最近邻锐利上采样（调色统一由 TacticalDioramaGradePass 精确执行，不再叠加泛黄 CSS filter）；
+ * - 3D 画布应用 pixelated 最近邻锐利上采样（1080p 屏幕完美 2×2 整数缩放，调色统一由 TacticalDioramaGradePass 精确执行）；
  * - 上层 DOM HUD、按钮与载具名牌保持 100% 显示器原生超清。
  */
-export function applyStylized680pCanvas(
+export function applyStylized540pCanvas(
   renderer,
   aspectKey = RENDER_STYLE_BASELINE.defaultAspect,
   viewportW = null,
@@ -188,6 +191,9 @@ export function applyStylized680pCanvas(
   cv.dataset.aspect = spec.key;
   return spec;
 }
+
+// 向后兼容旧导出名，避免未同步改名的外部检视/演训脚本断裂
+export const applyStylized680pCanvas = applyStylized540pCanvas;
 
 /**
  * 按 Hor+ 垂直一致原则计算正交相机视锥半宽与半高：

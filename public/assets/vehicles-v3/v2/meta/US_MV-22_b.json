@@ -11,7 +11,7 @@
   "source_sha256": "3d941605b4d27a1ef4fb1932dcd1e4ff0bacdbe2ac7b1a3b03fdd4e1abe1b8d1",
   "used_golden_assembly": false,
   "retry_level": 0,
-  "elapsed_sec": 0.95,
+  "elapsed_sec": 7.8,
   "baseline_256_bytes": 1115788,
   "baseline_256_tris": 40122,
   "original_tris": 67956,
@@ -73,9 +73,9 @@
     ]
   },
   "avgLinearColor": [
-    0.1429,
-    0.1126,
-    0.1027
+    0.1428,
+    0.1124,
+    0.1025
   ],
   "opaqueMaterialsCount": 3,
   "hasGlassMaterial": true,
@@ -89,19 +89,67 @@
         0
       ],
       "axis": "none",
-      "tris_lod0": 14631,
-      "tris_lod1": 4509,
+      "tris_lod0": 13642,
+      "tris_lod1": 3861,
       "drawCalls": 4
+    },
+    {
+      "slot": "rotor_left",
+      "pivot": [
+        -7.1945,
+        4.1785,
+        -3.3497
+      ],
+      "axis": "z",
+      "tris_lod0": 520,
+      "tris_lod1": 460,
+      "drawCalls": 1
+    },
+    {
+      "slot": "tilt_nacelle_left",
+      "pivot": [
+        -6.3138,
+        4.1047,
+        -0.4651
+      ],
+      "axis": "x",
+      "tris_lod0": 957,
+      "tris_lod1": 662,
+      "drawCalls": 1
+    },
+    {
+      "slot": "rotor_right",
+      "pivot": [
+        7.1957,
+        4.1785,
+        -3.3497
+      ],
+      "axis": "z",
+      "tris_lod0": 520,
+      "tris_lod1": 460,
+      "drawCalls": 1
+    },
+    {
+      "slot": "tilt_nacelle_right",
+      "pivot": [
+        6.3151,
+        4.1047,
+        -0.4651
+      ],
+      "axis": "x",
+      "tris_lod0": 965,
+      "tris_lod1": 651,
+      "drawCalls": 1
     }
   ],
   "lods": {
     "lod0": {
-      "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_MV-22_b/lod0.glb",
-      "bytes": 251248,
-      "sha256": "1046e56b62302ef657ede6ace6dedf7871fa6b8d4684346d52c7653ddd565b9c",
-      "triangles": 14631,
-      "drawCalls": 4,
-      "nodes": 1,
+      "path": "local-data/程序化载具/V001-b4570e71/V2-鱼鹰倾转拆分-SCAV102/models/US_MV-22_b/lod0.glb",
+      "bytes": 284088,
+      "sha256": "778d4ae23dd37c871ad884b95d3b9e441494e63a1810e9f2c04a20a08db63ed9",
+      "triangles": 16604,
+      "drawCalls": 8,
+      "nodes": 5,
       "textures": [
         {
           "key": "tex_a93903ed40cf53_b",
@@ -148,12 +196,12 @@
       ]
     },
     "lod1": {
-      "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_MV-22_b/lod1.glb",
-      "bytes": 82808,
-      "sha256": "22f3b5b5a1d6539d5ab9f200dd73fe0b22642bdf1b12199ee8365e9c8cf2e667",
-      "triangles": 4509,
-      "drawCalls": 4,
-      "nodes": 1,
+      "path": "local-data/程序化载具/V001-b4570e71/V2-鱼鹰倾转拆分-SCAV102/models/US_MV-22_b/lod1.glb",
+      "bytes": 106900,
+      "sha256": "0095276239e3618f6e515f9138f45f729fcb75beade7a485ff4a51c0db23ccc6",
+      "triangles": 6094,
+      "drawCalls": 8,
+      "nodes": 5,
       "textures": [
         {
           "key": "tex_a93903ed40cf53_b",
@@ -200,10 +248,10 @@
       ]
     },
     "lod2": {
-      "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_MV-22_b/lod2.glb",
-      "bytes": 13788,
-      "sha256": "26e5eb4f9fcff4ce2ce3244773e25046cff61c0340da74a78cbd2dcff1beb5ca",
-      "triangles": 1333,
+      "path": "local-data/程序化载具/V001-b4570e71/V2-鱼鹰倾转拆分-SCAV102/models/US_MV-22_b/lod2.glb",
+      "bytes": 17076,
+      "sha256": "39e79cc71b63689cff0c530cf0b0eac0f5a518dad4f608464a91aa6fb257e8c9",
+      "triangles": 1592,
       "drawCalls": 1,
       "nodes": 1,
       "textures": []
@@ -254,11 +302,11 @@
     }
   ],
   "totals": {
-    "lod0_plus_own_tex_bytes": 665429,
-    "lod0_lod1_plus_own_tex_bytes": 748237,
-    "lod0_plus_all_tex_bytes": 813306,
+    "lod0_plus_own_tex_bytes": 698269,
+    "lod0_lod1_plus_own_tex_bytes": 805169,
+    "lod0_plus_all_tex_bytes": 846146,
     "shared_tex_bytes": 147877,
     "own_tex_bytes": 414181,
-    "opaque_draw_calls": 3
+    "opaque_draw_calls": 7
   }
 }

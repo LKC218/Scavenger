@@ -18,8 +18,11 @@ import {
   HORDE_FOG_AUDIBLE_MAX_M,
   HORDE_FOG_EVENT_MAX_M,
   HORDE_FOG_PAN_MAX,
+  HORDE_SOUNDSCAPE_MODE,
   MAX_CLUSTER_AMBIENCE_VOICES,
+  MAX_FOG_AMBIENCE_VOICES,
   MAX_HORDE_EVENT_VOICES,
+  MAX_VISIBLE_BED_VOICES,
   HordeSpatialAudioEngine,
   computeFogObfuscatedAudioHint,
   computeInstanceAnimProfile,
@@ -80,6 +83,7 @@ function makeFakeWebAudioSpatial({ enabled = true, volume = 0.5, paused = false 
       gain: makeParam(1),
       frequency: makeParam(4000),
       Q: makeParam(0.707),
+      pan: makeParam(0),
       playbackRate: makeParam(1),
       connect() { this.connected++; },
       disconnect() { this.disconnected = true; },
@@ -96,6 +100,7 @@ function makeFakeWebAudioSpatial({ enabled = true, volume = 0.5, paused = false 
     createBufferSource: () => makeNode('BufferSource'),
     createGain: () => makeNode('Gain'),
     createBiquadFilter: () => makeNode('BiquadFilter'),
+    createStereoPanner: () => makeNode('StereoPanner'),
     createBuffer: (chs, len, sr) => {
       const data = Array.from({ length: chs }, () => new Float32Array(len));
       return {
@@ -123,7 +128,12 @@ function makeFakeWebAudioSpatial({ enabled = true, volume = 0.5, paused = false 
     input: makeNode('BusInput'),
     panInputs: Array.from({ length: 5 }, () => makeNode('PanLane')),
   });
-  const bus = { near: makeBucket(), mid: makeBucket(), far: makeBucket() };
+  const bus = {
+    near: makeBucket(),
+    mid: makeBucket(),
+    far: makeBucket(),
+    hordeDryInput: makeNode('BusInput'),
+  };
   const spatial = {
     enabled,
     volume,
@@ -199,7 +209,7 @@ test('2. 跨剪辑平滑过渡表按语义分档且禁止死尸复用倒放起�
   assert.equal(resolveClipCrossfadeSec(HORDE_CLIPS.DEATH, HORDE_CLIPS.MOVE), 0);
 });
 
-test('3. 64 满载团簇严格聚合并受限于 <= 4 路持续声槽与 1/sqrt(n) 并发响度守恒', () => {
+test('3. 64 满载可见团簇收敛为 1 路统一克制底床（dryRoute直通），叠加迷雾槽仍守恒 <= 4 路', () => {
   const clusters = createHordeClusterBuffer(64);
   clusters.clusterCount = 64;
   for (let i = 0; i < 64; i++) {
@@ -218,30 +228,33 @@ test('3. 64 满载团簇严格聚合并受限于 <= 4 路持续声槽与 1/sqrt(
     timeSec: 1.0,
     spanGain: 1.0,
   }, scratch);
-  assert.equal(plan64.activeCount, MAX_CLUSTER_AMBIENCE_VOICES);
-  assert.equal(plan64.visibleVoiceCount, 4);
+  assert.equal(plan64.activeCount, MAX_VISIBLE_BED_VOICES);
+  assert.equal(plan64.visibleVoiceCount, 1);
   assert.equal(plan64.fogObfuscatedVoiceCount, 0);
+  assert.equal(plan64.voices[0].trackKey, 'swarm_loop');
+  assert.equal(plan64.voices[0].dryRoute, true);
+  assert.ok(plan64.voices[0].gain <= 0.26, `统一可见底床增益应克制封顶 <= 0.26，实测 ${plan64.voices[0].gain}`);
 
-  // 对比单团簇 vs 4 团簇同距同规模的单路增益，验证 1/sqrt(4) = 0.5 并发压低
-  const c1 = createHordeClusterBuffer(4);
+  // 可见 1 路 + 迷雾 2 路叠加时，单路底床应严格按 1/sqrt(3) 并发压低且不超 MAX_CLUSTER_AMBIENCE_VOICES
+  const fog = makeFogGrid(64, 64, (wx, wz) => Math.hypot(wx, wz) < 120);
+  const c1 = createHordeClusterBuffer(2);
   c1.clusterCount = 1;
   c1.id[0] = 1; c1.centerX[0] = 50; c1.centerZ[0] = 0; c1.aliveCount[0] = 24; c1.flags[0] = HORDE_ENTITY_FLAGS.ALIVE;
-  const p1 = planHordeAcousticVoices({ clusters: c1, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true });
-  const c4 = createHordeClusterBuffer(4);
-  c4.clusterCount = 4;
-  for (let i = 0; i < 4; i++) {
-    c4.id[i] = i + 1;
-    c4.centerX[i] = i % 2 === 0 ? 50 : -50;
-    c4.centerZ[i] = i < 2 ? 0 : 0;
-    c4.aliveCount[i] = 24;
-    c4.flags[i] = HORDE_ENTITY_FLAGS.ALIVE;
-  }
-  const p4 = planHordeAcousticVoices({ clusters: c4, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true });
-  assert.ok(p4.voices[0].gain < p1.voices[0].gain * 0.55, `4 路并发单路应按 1/sqrt(4) 压低: ${p4.voices[0].gain} vs ${p1.voices[0].gain}`);
-  assert.ok(p4.voices[0].gain <= 0.56);
+  const p1 = planHordeAcousticVoices({ clusters: c1, listenerPos: { x: 0, y: 80, z: 0 }, fogSnapshot: fog, fogRevealOverride: false });
+
+  const mix = createHordeClusterBuffer(4);
+  mix.clusterCount = 3;
+  mix.id[0] = 1; mix.centerX[0] = 50; mix.centerZ[0] = 0; mix.aliveCount[0] = 24; mix.flags[0] = HORDE_ENTITY_FLAGS.ALIVE;
+  mix.id[1] = 2; mix.centerX[1] = 260; mix.centerZ[1] = 0; mix.aliveCount[1] = 24; mix.flags[1] = HORDE_ENTITY_FLAGS.ALIVE;
+  mix.id[2] = 3; mix.centerX[2] = -260; mix.centerZ[2] = 0; mix.aliveCount[2] = 24; mix.flags[2] = HORDE_ENTITY_FLAGS.ALIVE;
+  const pMix = planHordeAcousticVoices({ clusters: mix, listenerPos: { x: 0, y: 80, z: 0 }, fogSnapshot: fog, fogRevealOverride: false });
+  assert.equal(pMix.visibleVoiceCount, 1);
+  assert.equal(pMix.fogObfuscatedVoiceCount, MAX_FOG_AMBIENCE_VOICES);
+  assert.ok(pMix.activeCount <= MAX_CLUSTER_AMBIENCE_VOICES);
+  assert.ok(pMix.voices[0].gain < p1.voices[0].gain * 0.62, `3 路并发单路应按 1/sqrt(3) 压低: ${pMix.voices[0].gain} vs ${p1.voices[0].gain}`);
 });
 
-test('4. 视野内规模呈对数缩放且按行为/重型切换音轨，旋转相机左右声像精确翻转', () => {
+test('4. 视野内规模呈对数缩放，行为平滑调制滤波/速率且无巨型怪音轨，旋转相机声像精确翻转', () => {
   const makeSingle = (alive, behavior, clip, roleIdx, x, z) => {
     const state = createHordeState(DEFAULT_HORDE_CONFIG);
     state.count = alive;
@@ -272,12 +285,24 @@ test('4. 视野内规模呈对数缩放且按行为/重型切换音轨，旋转�
   assert.ok(g1 < g2 && g2 < g3, `规模增益应对数递增: ${g1} < ${g2} < ${g3}`);
   assert.ok(g3 / g1 < 4.0, '应为对数缩放而非线性 30× 放大');
 
+  const roam = makeSingle(10, HORDE_STATES.ROAM, HORDE_CLIPS.MOVE, 0, 150, 0);
+  const restIdle = makeSingle(10, HORDE_STATES.ROAM, HORDE_CLIPS.IDLE, 0, 150, 0);
   const chase = makeSingle(10, HORDE_STATES.CHASE, HORDE_CLIPS.MOVE, 4, 150, 0);
-  const heavy = makeSingle(10, HORDE_STATES.ROAM, HORDE_CLIPS.MOVE, 13, 150, 0);
+  const legacyHeavy = makeSingle(10, HORDE_STATES.ROAM, HORDE_CLIPS.MOVE, 13, 150, 0);
   const atk = makeSingle(20, HORDE_STATES.CHASE, HORDE_CLIPS.ATTACK, 0, 150, 0);
-  assert.equal(planHordeAcousticVoices({ ...chase, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0].trackKey, 'runner_chase');
-  assert.equal(planHordeAcousticVoices({ ...heavy, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0].trackKey, 'crusher_loop');
-  assert.equal(planHordeAcousticVoices({ ...atk, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0].behaviorKind, 'attack');
+  const pRest = planHordeAcousticVoices({ ...restIdle, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true });
+  const vRest = pRest.voices[0];
+  const vRoam = planHordeAcousticVoices({ ...roam, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0];
+  const vChase = planHordeAcousticVoices({ ...chase, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0];
+  const vHeavy = planHordeAcousticVoices({ ...legacyHeavy, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0];
+  const vAtk = planHordeAcousticVoices({ ...atk, listenerPos: { x: 0, y: 80, z: 0 }, fogRevealOverride: true }).voices[0];
+
+  assert.equal(pRest.visibleRestingOnly, true);
+  assert.ok(vRest.gain < vChase.gain * 0.45, `全员静止待机应显著压低底床形成静动反差: ${vRest.gain} vs ${vChase.gain}`);
+  assert.equal(vChase.trackKey, 'swarm_loop');
+  assert.equal(vHeavy.trackKey, 'swarm_loop', '已淘汰巨型怪重型声判定，严禁回退 crusher_loop');
+  assert.equal(vAtk.behaviorKind, 'attack');
+  assert.ok(vRoam.lpfHz < vChase.lpfHz && vChase.lpfHz < vAtk.lpfHz, `行为应逐级提亮滤波而非硬切音轨: ${vRoam.lpfHz} < ${vChase.lpfHz} < ${vAtk.lpfHz}`);
 
   // 旋转相机 180° 后声像正负精确翻转
   const panNorth = planHordeAcousticVoices({ ...chase, listenerPos: { x: 0, y: 80, z: 0 }, cameraRight: { x: 1, y: 0, z: 0 }, fogRevealOverride: true }).voices[0].pan;
@@ -332,25 +357,28 @@ test('5. 迷雾内群声严格脱敏：模糊粗扇区、收窄声像、强制 f
   }
 });
 
-test('6. 已播团簇享有 1.18× 滞回加权防止等距边界乒乓切换', () => {
+test('6. 已播迷雾团簇享有 1.18× 滞回加权防止等距边界乒乓切换', () => {
+  const fog = makeFogGrid(64, 64, () => false);
   const clusters = createHordeClusterBuffer(5);
   clusters.clusterCount = 5;
   for (let i = 0; i < 5; i++) {
     clusters.id[i] = 100 + i;
-    clusters.centerX[i] = 180 + i * 2; // 极微小的距离差
+    clusters.centerX[i] = 240 + i * 2; // 极微小的距离差
     clusters.centerZ[i] = 0;
     clusters.aliveCount[i] = 15;
     clusters.flags[i] = HORDE_ENTITY_FLAGS.ALIVE;
   }
-  const prev = new Set([104, 103, 102, 101]);
+  const prev = new Set([104, 103]);
   const plan = planHordeAcousticVoices({
     clusters,
     listenerPos: { x: 0, y: 80, z: 0 },
-    fogRevealOverride: true,
+    fogSnapshot: fog,
+    fogRevealOverride: false,
     prevActiveIds: prev,
   });
   const picked = new Set(plan.voices.slice(0, plan.activeCount).map(v => v.clusterId));
-  assert.equal(picked.has(104), true, '已在播的 104 应凭滞回保住槽位不乒乓切走');
+  assert.equal(plan.fogObfuscatedVoiceCount, MAX_FOG_AMBIENCE_VOICES);
+  assert.equal(picked.has(104), true, '已在播的迷雾团簇 104 应凭滞回保住槽位不乒乓切走');
 });
 
 test('7. 瞬态群事件防抖、4 路硬上限、集群合并对数封顶与迷雾外裁剪', () => {
@@ -454,7 +482,10 @@ test('8. 玩家音量/静音设置与底层流场引怪规则彻底解耦，且�
 
   const statsOn = hordeAudio.getDebugStats();
   assert.equal(statsOn.version, HORDE_AUDIO_VERSION);
+  assert.equal(statsOn.soundscapeMode, HORDE_SOUNDSCAPE_MODE);
   assert.equal(statsOn.manifestStatus, 'ready');
+  assert.equal(statsOn.visibleVoiceCount, 1);
+  assert.equal(statsOn.dryRouteActive, true);
   assert.ok(statsOn.activeAmbienceVoices >= 1 && statsOn.activeAmbienceVoices <= MAX_CLUSTER_AMBIENCE_VOICES);
 
   // 触发 2 次瞬态事件（manifest 就绪已预热 death_fall 与 melee_hit，首击即响）

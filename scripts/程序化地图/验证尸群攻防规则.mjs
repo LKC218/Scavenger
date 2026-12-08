@@ -728,3 +728,182 @@ test('1000 只密集接敌、连续着弹和同步碾压的联合固定步', t =
   t.diagnostic(`1000 只联合攻防，预热 20 步，采样 ${samples.length} 步，P50 ${percentile(0.50)} ms，P95 ${percentile(0.95)} ms，` +
     `着弹命中 ${queuedHits} 次，碾压击杀 ${combat.getCombatStats().killsBySource[SOURCE.CRUSH]} 只`);
 });
+
+test('重型航弹（splashOuterM=32m）四区多瓣破片锯齿过渡：内圈必杀、外缘稀疏渐变打破正圆橡皮擦硬切', () => {
+  const pts = [];
+  // 在 0~52m 均匀分布 400 只丧尸，重点检查内圈(<15m)、破片过渡带(24m~38m)与极外圈(>47m)
+  for (let i = 0; i < 400; i++) {
+    const ang = i * 2.399963229728653;
+    const rad = 2.0 + (i / 400) * 50.0;
+    pts.push({x: Math.cos(ang) * rad, z: Math.sin(ang) * rad, hp: 4});
+  }
+  const {state, combat} = fixture(pts);
+  combat.applyWeaponImpact({
+    x: 0, y: 0.5, z: 0,
+    damage: 56,
+    splashInnerM: 12,
+    splashOuterM: 32,
+    edgeMultiplier: 0.25,
+    sourceKind: SOURCE.FIXED_WING,
+    canBlastThroughWalls: true,
+  }, 1);
+  let innerTotal = 0, innerDead = 0;
+  let fragTotal = 0, fragDead = 0, fragAlive = 0;
+  let outerBeyondTotal = 0, outerBeyondDead = 0;
+  for (let i = 0; i < state.count; i++) {
+    const r = Math.hypot(state.x[i], state.z[i]);
+    const dead = (state.flags[i] & HORDE_ENTITY_FLAGS.ALIVE) === 0;
+    if (r < 15) {
+      innerTotal++;
+      if (dead) innerDead++;
+    } else if (r >= 24 && r <= 38) {
+      fragTotal++;
+      if (dead) fragDead++;
+      else fragAlive++;
+    } else if (r > 47) {
+      outerBeyondTotal++;
+      if (dead) outerBeyondDead++;
+    }
+  }
+  assert.equal(innerDead, innerTotal, `内圈 <15m 应 100% 必杀，实测 ${innerDead}/${innerTotal}`);
+  assert.ok(fragDead > 15 && fragAlive > 15,
+    `外缘破片过渡带 24~38m 必须呈稀疏锯齿渐变（既有倒下也有幸存，绝非正圆硬切），实测死=${fragDead}/活=${fragAlive} (总${fragTotal})`);
+  assert.equal(outerBeyondDead, 0, `极外圈 >47m 不应被破片越界误杀，实测 ${outerBeyondDead}/${outerBeyondTotal}`);
+});
+
+test('高并发事件通道回归：eventCapacity=12288 单帧 1000 杀零丢事件（根治 >170 杀半边失血）', () => {
+  const pts = [];
+  for (let i = 0; i < 1000; i++) {
+    const ang = i * 2.399963229728653;
+    const rad = 0.5 + (i / 1000) * 14.0;
+    pts.push({x: Math.cos(ang) * rad, z: Math.sin(ang) * rad, hp: 4});
+  }
+  const {combat} = fixture(pts, {options: {eventCapacity: 12288}});
+  combat.applyWeaponImpact({
+    x: 0, y: 0.5, z: 0,
+    damage: 56,
+    splashInnerM: 12,
+    splashOuterM: 32,
+    edgeMultiplier: 0.25,
+    sourceKind: SOURCE.FIXED_WING,
+    canBlastThroughWalls: true,
+  }, 1);
+  let kills = 0, bursts = 0;
+  combat.drainPresentationEvents(evt => {
+    if (evt.type === EVENT.KILL) kills++;
+    else if (evt.type === EVENT.BLOOD_BURST) bursts++;
+  });
+  assert.equal(combat.getCombatStats().presentationEventsDropped, 0, '单帧 1000 杀严禁丢弃任何表现事件');
+  assert.equal(kills, 1000, `应完整交付全部 1000 条 KILL 事件，实测 ${kills}`);
+  assert.equal(bursts, 1000, `应完整交付全部 1000 条 BLOOD_BURST 事件，实测 ${bursts}`);
+});
+
+test('地表血海重构回归：R/G/B 通道隔离、新血重燃、整型老化 100% 归零至 0 DC 及 9km 多战区 LRU 分块池', async () => {
+  const {registerHooks} = await import('node:module');
+  const vendorUrl = new URL('../../public/assets/vendor/three/0.187.0/', import.meta.url);
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === 'three') return next(new URL('build/three.module.js', vendorUrl).href, context);
+      return next(specifier, context);
+    },
+  });
+  const THREE = await import('three');
+  const {BattlefieldBloodSeaLayer, BLOOD_TILE_SIZE} = await import('../../src/程序化地图/尸群/地表血海画布.mjs');
+  const {RealisticVfxEngine} = await import('../../src/程序化地图/写实爆炸特效.mjs');
+
+  const scene = new THREE.Scene();
+  const layer = new BattlefieldBloodSeaLayer({scene, spanM: 256, maxTiles: 6});
+
+  // 1) R/G/B 通道隔离 + 新血重燃 + 血/焦寿命解耦 + 100% 彻底归零至 0 DC
+  let nowMs = 1000;
+  assert.equal(layer.stampKill(40, 60, 0, 'gib', 1, 0), true);
+  assert.equal(layer.stampScorch(40, 60, 8), true);
+  layer.sync({focusX: 40, focusZ: 60, nowMs});
+  const tile0 = layer._tileByKey.get('0,0');
+  assert.ok(tile0 && tile0.hasContent, '应惰性激活 (0,0) 区块');
+  const [px0, py0] = layer._worldToTilePixel(tile0, 40, 60);
+  const o0 = (Math.floor(py0) * BLOOD_TILE_SIZE + Math.floor(px0)) * 4;
+  assert.ok(tile0.data[o0] > 80, `血迹 R 通道应写入，实测 ${tile0.data[o0]}`);
+  assert.ok(tile0.data[o0 + 1] > 80, `焦痕 G 通道应写入，实测 ${tile0.data[o0 + 1]}`);
+  assert.ok(tile0.data[o0 + 2] >= 120, `新鲜度 B 通道应写入，实测 ${tile0.data[o0 + 2]}`);
+
+  // 推进 30 秒老化（12 × 2.5s）：B 明显氧化下降
+  for (let s = 0; s < 12; s++) {
+    nowMs += 2600;
+    layer.sync({focusX: 40, focusZ: 60, nowMs});
+  }
+  const bAfterDry = tile0.data[o0 + 2];
+  assert.ok(bAfterDry < 120, `30 秒后血液新鲜度 B 应显著氧化降低，实测 ${bAfterDry}`);
+
+  // 在陈年老血上再次泼新血：B 通道必须瞬间重燃
+  layer.stampKill(40, 60, 0, 'gib', 1, 0);
+  assert.ok(tile0.data[o0 + 2] >= 200, `陈年血场上新血必须重燃 B 通道（>=200），实测 ${tile0.data[o0 + 2]}`);
+
+  // 再推进 95 秒（38 × 2.5s）：血迹 R/B 应 100% 彻底归零，而焦痕 G 仍保留
+  for (let s = 0; s < 38; s++) {
+    nowMs += 2600;
+    layer.sync({focusX: 40, focusZ: 60, nowMs});
+  }
+  assert.equal(tile0.data[o0], 0, `血迹 R 经 ~95s 必须 100% 彻底归零（无 8-bit 残影），实测 ${tile0.data[o0]}`);
+  assert.equal(tile0.data[o0 + 2], 0, `新鲜度 B 归零后必须为 0，实测 ${tile0.data[o0 + 2]}`);
+  assert.ok(tile0.data[o0 + 1] > 0, `焦痕 G 寿命应显著长于血液（此时仍 >0），实测 ${tile0.data[o0 + 1]}`);
+
+  // 继续推进至焦痕彻底风化：整块必须自动休眠回归 0 DC
+  for (let s = 0; s < 60; s++) {
+    nowMs += 2600;
+    layer.sync({focusX: 40, focusZ: 60, nowMs});
+  }
+  const stIdle = layer.getStats();
+  assert.equal(stIdle.activeTiles, 0, '彻底风干后活跃区块数必须归零');
+  assert.equal(stIdle.drawCalls, 0, '彻底风干后 DrawCall 必须自动回归 0');
+  assert.equal(stIdle.visible, false, '彻底风干后根容器必须隐藏');
+
+  // 2) 跨 256m 边界无缝落笔 + 9km 多战区 6 块 LRU 淘汰
+  layer.reset(0, 0);
+  nowMs += 100;
+  layer.stampKill(255.8, 120, 0, 'gib', 1, 0);
+  assert.ok(layer._tileByKey.has('0,0') && layer._tileByKey.has('1,0'), '跨 256m 边界击杀应无缝双侧写入相邻区块');
+
+  const hotZones = [
+    [100, 100], [600, 100], [1100, 100], [1600, 100], [2100, 100], [2600, 100], [3100, 100],
+  ];
+  for (let i = 0; i < hotZones.length; i++) {
+    nowMs += 500;
+    layer.sync({focusX: 3100, focusZ: 100, nowMs});
+    layer.stampKill(hotZones[i][0], hotZones[i][1], 0, 'kill', 1, 0);
+  }
+  layer.sync({focusX: 3100, focusZ: 100, nowMs: nowMs + 200});
+  const stLru = layer.getStats();
+  assert.equal(stLru.allocatedTiles, 6, `LRU 分块池上限应严格锁定 6 块，实测 ${stLru.allocatedTiles}`);
+  assert.equal(stLru.activeTiles, 6, `7 处战区后活跃块应稳定在 6 块，实测 ${stLru.activeTiles}`);
+  assert.ok(stLru.evictedTiles >= 1, `超出 6 块后应触发 LRU 淘汰，实测 ${stLru.evictedTiles}`);
+  assert.ok(layer._tileByKey.has('12,0'), '当前相机焦点 (3100,100) 所在最新区块 (12,0) 必须保留');
+  layer.dispose();
+
+  // 3) RealisticVfxEngine 烟雾池满载下 _allocBloodSmoke() 回收最老血雾且绝不抢占爆炸烟尘
+  const vfx = new RealisticVfxEngine({THREE, scene});
+  const slots = vfx._smokeSlots;
+  let smokeCount = 0;
+  for (let i = 0; i < slots.length; i++) {
+    slots[i].active = true;
+    slots[i].life = 1.0;
+    if (i < slots.length - 40) {
+      slots[i].layerKind = 0; // 爆炸烟尘
+      slots[i].age = 0.9;
+      smokeCount++;
+    } else {
+      slots[i].layerKind = 7; // 血雾
+      slots[i].age = (i - (slots.length - 40)) / 40;
+    }
+  }
+  vfx._activeBloodChunkCount = 40;
+  const oldestBloodIdx = slots.length - 1; // age = 39/40 最老
+  const got = vfx._allocBloodSmoke();
+  assert.equal(got, slots[oldestBloodIdx], '烟雾池满载时 _allocBloodSmoke 必须精准回收最老的血雾槽位');
+  let intactSmoke = 0;
+  for (let i = 0; i < slots.length - 40; i++) {
+    if (slots[i].active && slots[i].layerKind === 0) intactSmoke++;
+  }
+  assert.equal(intactSmoke, smokeCount, '血雾回收严禁抢占任何爆炸烟尘槽位');
+  vfx.dispose();
+});

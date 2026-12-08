@@ -1,0 +1,533 @@
+{
+  "schema_version": 2,
+  "style": "style-b-military-poster-2x3-v1",
+  "version": "d206f1507283",
+  "imageFile": "posters-atlas.webp",
+  "imageUrl": "/portraits/posters/posters-atlas.webp?v=d206f1507283",
+  "atlasWidth": 2880,
+  "atlasHeight": 3960,
+  "cols": 12,
+  "rows": 11,
+  "cellWidth": 240,
+  "cellHeight": 360,
+  "total": 129,
+  "bytes": 954304,
+  "slots": {
+    "US_A10": [
+      0,
+      0
+    ],
+    "US_AV8B_Plus": [
+      1,
+      0
+    ],
+    "US_AV8B_NightAttack": [
+      2,
+      0
+    ],
+    "US_AC130_Base": [
+      3,
+      0
+    ],
+    "US_AC130U": [
+      4,
+      0
+    ],
+    "US_AC130J": [
+      5,
+      0
+    ],
+    "US_F22": [
+      6,
+      0
+    ],
+    "US_F35A": [
+      7,
+      0
+    ],
+    "US_F35B": [
+      8,
+      0
+    ],
+    "US_B2": [
+      9,
+      0
+    ],
+    "US_F117": [
+      10,
+      0
+    ],
+    "US_F15C": [
+      11,
+      0
+    ],
+    "US_F15E": [
+      0,
+      1
+    ],
+    "US_F15EX": [
+      1,
+      1
+    ],
+    "US_F16block52": [
+      2,
+      1
+    ],
+    "US_F16block70": [
+      3,
+      1
+    ],
+    "US_FA18C": [
+      4,
+      1
+    ],
+    "US_FA18D": [
+      5,
+      1
+    ],
+    "US_EA6B_Prowler": [
+      6,
+      1
+    ],
+    "US_F16CJ": [
+      7,
+      1
+    ],
+    "US_B1B": [
+      8,
+      1
+    ],
+    "US_B52H": [
+      9,
+      1
+    ],
+    "US_C17_GLOBEMASTER": [
+      10,
+      1
+    ],
+    "US_C130_SuperHercules": [
+      11,
+      1
+    ],
+    "US_KC130_HarvestHawk": [
+      0,
+      2
+    ],
+    "US_MC130H": [
+      1,
+      2
+    ],
+    "US_MQ1B": [
+      2,
+      2
+    ],
+    "US_MQ1C": [
+      3,
+      2
+    ],
+    "US_MQ9": [
+      4,
+      2
+    ],
+    "US_RQ170": [
+      5,
+      2
+    ],
+    "US_RQ4B": [
+      6,
+      2
+    ],
+    "US_RQ7": [
+      7,
+      2
+    ],
+    "US_AH64D": [
+      8,
+      2
+    ],
+    "US_AH64L": [
+      9,
+      2
+    ],
+    "US_AH64E": [
+      10,
+      2
+    ],
+    "US_AH-1W_Super_Cobra": [
+      11,
+      2
+    ],
+    "US_AH-1Z_Viper": [
+      0,
+      3
+    ],
+    "US_OH58Kiowa": [
+      1,
+      3
+    ],
+    "US_AH6": [
+      2,
+      3
+    ],
+    "US_RAH66": [
+      3,
+      3
+    ],
+    "US_MH60X": [
+      4,
+      3
+    ],
+    "US_MH6": [
+      5,
+      3
+    ],
+    "US_MH60M_SOAR": [
+      6,
+      3
+    ],
+    "US_MH60M_IDAP": [
+      7,
+      3
+    ],
+    "US_MH47": [
+      8,
+      3
+    ],
+    "US_CV-22_b": [
+      9,
+      3
+    ],
+    "US_UH60M": [
+      10,
+      3
+    ],
+    "US_UH-1Y": [
+      11,
+      3
+    ],
+    "US_Ch47": [
+      0,
+      4
+    ],
+    "US_CH53": [
+      1,
+      4
+    ],
+    "US_CH53K": [
+      2,
+      4
+    ],
+    "US_MV-22_b": [
+      3,
+      4
+    ],
+    "US_M60": [
+      4,
+      4
+    ],
+    "US_M1A1HC": [
+      5,
+      4
+    ],
+    "US_M1A1FEP": [
+      6,
+      4
+    ],
+    "US_M1A2": [
+      7,
+      4
+    ],
+    "US_M1A2SEP": [
+      8,
+      4
+    ],
+    "US_M1A2SEP2": [
+      9,
+      4
+    ],
+    "US_M1A2C": [
+      10,
+      4
+    ],
+    "US_AbramsTUA": [
+      11,
+      4
+    ],
+    "US_M1_ABV": [
+      0,
+      5
+    ],
+    "US_M10": [
+      1,
+      5
+    ],
+    "US_M8Thunderbolt": [
+      2,
+      5
+    ],
+    "US_M551A1": [
+      3,
+      5
+    ],
+    "US_stryker_mgs": [
+      4,
+      5
+    ],
+    "US_STRYKER_ATGM": [
+      5,
+      5
+    ],
+    "US_LAV_AT": [
+      6,
+      5
+    ],
+    "US_M901A3": [
+      7,
+      5
+    ],
+    "US_HMMWV_TOW": [
+      8,
+      5
+    ],
+    "US_M2A2": [
+      9,
+      5
+    ],
+    "US_M2A2_BEV": [
+      10,
+      5
+    ],
+    "US_M2A3": [
+      11,
+      5
+    ],
+    "US_M2A3_BEV": [
+      0,
+      6
+    ],
+    "US_LAV25": [
+      1,
+      6
+    ],
+    "US_STRYKER_ICV": [
+      2,
+      6
+    ],
+    "US_STRYKER_ESV": [
+      3,
+      6
+    ],
+    "US_AMPV": [
+      4,
+      6
+    ],
+    "US_AAVP7A1": [
+      5,
+      6
+    ],
+    "US_ACV": [
+      6,
+      6
+    ],
+    "US_M113A3": [
+      7,
+      6
+    ],
+    "US_M1117_M1200": [
+      8,
+      6
+    ],
+    "US_M3A2": [
+      9,
+      6
+    ],
+    "US_M3A3": [
+      10,
+      6
+    ],
+    "US_M7_BFIST": [
+      11,
+      6
+    ],
+    "US_m981_fist": [
+      0,
+      7
+    ],
+    "US_STRYKER_RV": [
+      1,
+      7
+    ],
+    "US_HMMWV_LRAS3": [
+      2,
+      7
+    ],
+    "US_HMMWV_BASE": [
+      3,
+      7
+    ],
+    "US_MATV": [
+      4,
+      7
+    ],
+    "US_M1301_ISV": [
+      5,
+      7
+    ],
+    "US_IFAV": [
+      6,
+      7
+    ],
+    "US_HMMWV_gmv": [
+      7,
+      7
+    ],
+    "US_m1288_base": [
+      8,
+      7
+    ],
+    "US_RSOV": [
+      9,
+      7
+    ],
+    "US_LMTV_Warpig": [
+      10,
+      7
+    ],
+    "US_M985_Battleship": [
+      11,
+      7
+    ],
+    "US_M109A6": [
+      0,
+      8
+    ],
+    "US_M109a7": [
+      1,
+      8
+    ],
+    "US_M270_A1": [
+      2,
+      8
+    ],
+    "US_M270_A2": [
+      3,
+      8
+    ],
+    "US_HIMARS": [
+      4,
+      8
+    ],
+    "US_LMTV_Brutus": [
+      5,
+      8
+    ],
+    "US_HMMWV_Hawkeye": [
+      6,
+      8
+    ],
+    "US_STRYKER_SPH": [
+      7,
+      8
+    ],
+    "US_AAVP_Arty": [
+      8,
+      8
+    ],
+    "US_AMPV_MCV": [
+      9,
+      8
+    ],
+    "US_M1064A3": [
+      10,
+      8
+    ],
+    "US_LAV_M": [
+      11,
+      8
+    ],
+    "US_stryker_mc": [
+      0,
+      9
+    ],
+    "US_PATRIOT_PAC2": [
+      1,
+      9
+    ],
+    "US_PATRIOT_PAC3": [
+      2,
+      9
+    ],
+    "US_PATRIOT_PAC3MSE": [
+      3,
+      9
+    ],
+    "US_LMTV_MML": [
+      4,
+      9
+    ],
+    "US_LMTV_SLAMRAAM": [
+      5,
+      9
+    ],
+    "US_CRAM": [
+      6,
+      9
+    ],
+    "US_STRYKER_SHORAD": [
+      7,
+      9
+    ],
+    "US_M6_Linebacker": [
+      8,
+      9
+    ],
+    "US_LAV_AD": [
+      9,
+      9
+    ],
+    "US_HMMWV_Avenger": [
+      10,
+      9
+    ],
+    "US_M163_PIVADS": [
+      11,
+      9
+    ],
+    "US_HEMTT": [
+      0,
+      10
+    ],
+    "US_PLS": [
+      1,
+      10
+    ],
+    "US_LVSR": [
+      2,
+      10
+    ],
+    "US_MTVR": [
+      3,
+      10
+    ],
+    "US_MTV": [
+      4,
+      10
+    ],
+    "US_LMTV": [
+      5,
+      10
+    ],
+    "US_M548A3": [
+      6,
+      10
+    ],
+    "US_LAV_L": [
+      7,
+      10
+    ],
+    "US_LAV_AT-M_body": [
+      8,
+      10
+    ]
+  }
+}

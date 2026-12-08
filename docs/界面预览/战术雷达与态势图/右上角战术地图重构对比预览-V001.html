@@ -1,0 +1,3279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scavenger · 右上角战术地图重构多方案对比预览 V001</title>
+  <style>
+    /* =========================================================================
+       Code SSOT V2.3 令牌基线（A3 烟炭双金 × B2 微描边 × C4 外柔内锐 × M2 物理弹力）
+       约束：100% 离线自包含 · 无外部网络依赖 · 无原生 <select> · 严禁容器 transform: scale()
+       ========================================================================= */
+    :root {
+      color-scheme: dark;
+      --ui-bg-canvas: #0d0e13;
+      --ui-bg-pod: rgba(13, 15, 22, 0.74);
+      --ui-bg-pod-solid: rgba(19, 20, 28, 0.94);
+      --ui-bg-pod-elevated: #14151e;
+      --ui-bg-slot: rgba(35, 37, 48, 0.88);
+      --ui-bg-hover: rgba(255, 255, 255, 0.085);
+      --ui-topbar-obsidian: rgba(11, 13, 19, 0.80);
+      --ui-topbar-obsidian-line: rgba(255, 255, 255, 0.14);
+      --ui-blur-hud: blur(10px) saturate(1.16);
+      --ui-rim-glass: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+      --ui-shadow-pod: 0 14px 36px rgba(4, 5, 10, 0.52), 0 4px 12px rgba(0, 0, 0, 0.30);
+
+      --ui-line-subtle: rgba(255, 255, 255, 0.09);
+      --ui-line-base: rgba(255, 255, 255, 0.19);
+      --ui-line-strong: rgba(255, 255, 255, 0.34);
+      --ui-line-accent: rgba(240, 211, 114, 0.52);
+
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-text-inverse: #0d0e13;
+
+      --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-ground-inner: #9bf5e0;
+      --ui-ch-heli: #68c8ff;
+      --ui-ch-plane: #b197fc;
+      --ui-state-select: #f0d372;
+      --ui-state-warn: #ffb800;
+      --ui-state-danger: #ff5266;
+      --ui-state-safe: #3cd69f;
+
+      --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "Impact", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+
+      --ui-fs-2xs: 10px;
+      --ui-fs-xs: 11px;
+      --ui-fs-sm: 12px;
+      --ui-fs-md: 13.5px;
+
+      --ui-r-surface: 12px;
+      --ui-r-control: 5px;
+      --ui-r-sm: 4px;
+      --ui-r-pill: 9999px;
+
+      /* M2 物理弹力流体动效令牌 */
+      --ui-motion-scale: 1;
+      --ui-dur-instant: calc(90ms * var(--ui-motion-scale));
+      --ui-dur-micro: calc(150ms * var(--ui-motion-scale));
+      --ui-dur-standard: calc(290ms * var(--ui-motion-scale));
+      --ui-dur-panel: calc(420ms * var(--ui-motion-scale));
+      --ui-dur-exit: calc(185ms * var(--ui-motion-scale));
+      --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+      --ui-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+      --ui-ease-flip: cubic-bezier(0.32, 1.32, 0.44, 1);
+      --ui-ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
+    }
+
+    body[data-motion="spring"] {
+      --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+      --ui-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+      --ui-ease-flip: cubic-bezier(0.32, 1.32, 0.44, 1);
+    }
+    body[data-motion="esports"] {
+      --ui-ease-enter: cubic-bezier(0.12, 0.92, 0.24, 1);
+      --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+      --ui-ease-flip: cubic-bezier(0.16, 0.96, 0.28, 1);
+    }
+    body[data-motion="reduced"] {
+      --ui-ease-enter: linear;
+      --ui-ease-exit: linear;
+      --ui-ease-flip: linear;
+    }
+
+    /* HUD 材质模式：L1 轻烟炭毛玻璃 vs 极速实底 */
+    #stage-host[data-ui-glass="glass"] {
+      --hud-surface: var(--ui-bg-pod);
+      --hud-topbar-bg: var(--ui-topbar-obsidian);
+      --hud-blur: var(--ui-blur-hud);
+    }
+    #stage-host[data-ui-glass="solid"] {
+      --hud-surface: var(--ui-bg-pod-solid);
+      --hud-topbar-bg: rgba(13, 14, 19, 0.96);
+      --hud-blur: none;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06070a;
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      font-size: var(--ui-fs-md);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    button, input { font-family: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    .ui-mono { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+
+    /* =========================================================================
+       总布局：上方全视口仿真实战舞台 + 下方双排紧凑评审控制台
+       ========================================================================= */
+    .lab-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 0%, rgba(240, 211, 114, 0.04), transparent 55%), #06070a;
+    }
+
+    .lab-stage-wrap {
+      flex: 1 1 auto;
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 10px 6px;
+      overflow: hidden;
+      position: relative;
+    }
+    .lab-stage-wrap.is-full-pad { padding: 0; }
+
+    #stage-host {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      background: #0d0e13;
+      transition:
+        width var(--ui-dur-standard) var(--ui-ease-mech),
+        height var(--ui-dur-standard) var(--ui-ease-mech),
+        border-color var(--ui-dur-micro) linear;
+    }
+    #stage-host[data-aspect="full"] {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      border-radius: 0;
+    }
+    #stage-host[data-aspect="16:9"] {
+      width: min(100%, calc((100vh - 180px) * 16 / 9));
+      height: min(100%, calc((100vw - 24px) * 9 / 16));
+      max-width: 1280px;
+      border: 1px solid rgba(240, 211, 114, 0.34);
+      border-radius: 8px;
+      box-shadow: 0 22px 64px rgba(0, 0, 0, 0.85);
+    }
+    #stage-host[data-aspect="21:9"] {
+      width: min(100%, calc((100vh - 180px) * 21 / 9));
+      height: min(100%, calc((100vw - 24px) * 9 / 21));
+      max-width: 1580px;
+      border: 1px solid rgba(56, 229, 192, 0.38);
+      border-radius: 8px;
+      box-shadow: 0 22px 64px rgba(0, 0, 0, 0.85);
+    }
+
+    #battle-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      cursor: grab;
+    }
+    #battle-canvas:active { cursor: grabbing; }
+
+    /* =========================================================================
+       三档原生物理尺码令牌（严禁容器 transform: scale）
+       ========================================================================= */
+    #stage-host[data-ui-size="compact"] {
+      --hud-pad-x: 14px;
+      --hud-pad-b: 8px;
+      --top-h: 36px;
+      --top-fs: 12px;
+      --top-num-fs: 13px;
+      --ring-sz: 24px;
+      --mini-ring-sz: 22px;
+      --sigil-sz: 16px;
+      --fillet-r: 14px;
+      --sat-size: 32px;
+      --mm-size: 192px;
+      --mm-legacy-size: 204px;
+      --deck-h: 118px;
+      --card-w: 58px;
+      --right-w: 334px;
+      --pip-w: 116px;
+      --pip-h: 78px;
+      --cmd-h: 44px;
+    }
+    #stage-host[data-ui-size="lg"] {
+      --hud-pad-x: 18px;
+      --hud-pad-b: 12px;
+      --top-h: 44px;
+      --top-fs: 13px;
+      --top-num-fs: 14.5px;
+      --ring-sz: 28px;
+      --mini-ring-sz: 25px;
+      --sigil-sz: 19px;
+      --fillet-r: 18px;
+      --sat-size: 38px;
+      --mm-size: 232px;
+      --mm-legacy-size: 248px;
+      --deck-h: 138px;
+      --card-w: 68px;
+      --right-w: 392px;
+      --pip-w: 140px;
+      --pip-h: 100px;
+      --cmd-h: 52px;
+    }
+    #stage-host[data-ui-size="xl"] {
+      --hud-pad-x: 22px;
+      --hud-pad-b: 14px;
+      --top-h: 50px;
+      --top-fs: 14.5px;
+      --top-num-fs: 16px;
+      --ring-sz: 32px;
+      --mini-ring-sz: 28px;
+      --sigil-sz: 21px;
+      --fillet-r: 20px;
+      --sat-size: 42px;
+      --mm-size: 264px;
+      --mm-legacy-size: 276px;
+      --deck-h: 152px;
+      --card-w: 76px;
+      --right-w: 426px;
+      --pip-w: 152px;
+      --pip-h: 112px;
+      --cmd-h: 58px;
+    }
+
+    /* =========================================================================
+       HUD 3 行安全区网格（100% 还原 /play 空间结构）
+       ========================================================================= */
+    .scv-hud-grid {
+      position: absolute;
+      inset: 0;
+      z-index: 200;
+      padding: 0 var(--hud-pad-x) var(--hud-pad-b);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      pointer-events: none;
+      transition: opacity var(--ui-dur-exit) var(--ui-ease-exit), visibility var(--ui-dur-exit);
+    }
+    .scv-hud-grid.is-hidden-hud { opacity: 0; visibility: hidden; }
+
+    .ui-pod {
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid var(--ui-line-base);
+      border-radius: var(--ui-r-surface);
+      box-shadow: var(--ui-rim-glass), var(--ui-shadow-pod);
+    }
+
+    /* 透视辅助标尺层 [G] */
+    .wireframe-guides {
+      position: absolute;
+      inset: 0;
+      z-index: 260;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity var(--ui-dur-micro) linear;
+    }
+    #stage-host.is-wireframe .wireframe-guides { opacity: 1; }
+    .wf-axis-v {
+      position: absolute;
+      top: 0; bottom: 0; left: 50%; width: 1px;
+      background: repeating-linear-gradient(180deg, rgba(60, 214, 159, 0.48) 0 6px, transparent 6px 10px);
+    }
+    .wf-tr-zone {
+      position: absolute;
+      top: calc(var(--top-h) + 8px);
+      right: var(--hud-pad-x);
+      width: var(--mm-size);
+      height: var(--mm-size);
+      border: 1px dashed rgba(240, 211, 114, 0.78);
+      border-radius: 10px;
+      background: rgba(240, 211, 114, 0.05);
+    }
+    .wf-tr-zone::after {
+      content: "ROW2 右上雷达锚位 (零顶栏碰撞)";
+      position: absolute; left: 6px; bottom: 6px;
+      font-family: var(--ui-font-mono); font-size: 9.5px; font-weight: 800;
+      color: var(--ui-state-select); background: rgba(9, 10, 15, 0.88);
+      padding: 2px 5px; border-radius: 3px;
+    }
+    #stage-host[data-scheme="0"] .wf-tr-zone::after {
+      content: "ROW2 右上空置区 (现役未利用)";
+      color: var(--ui-state-safe);
+    }
+    .wf-bl-freed {
+      position: absolute;
+      left: var(--hud-pad-x);
+      bottom: var(--hud-pad-b);
+      width: calc(var(--mm-legacy-size) + 12px);
+      height: var(--deck-h);
+      border: 1px dashed rgba(56, 229, 192, 0.72);
+      border-radius: 10px;
+      background: rgba(56, 229, 192, 0.06);
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-family: var(--ui-font-mono); font-size: 10px; font-weight: 800;
+      color: var(--ui-ch-ground); padding: 6px;
+    }
+    #stage-host[data-scheme="0"] .wf-bl-freed { display: none; }
+
+    /* =========================================================================
+       ROW 1：1:1 复刻已实装方案 3 贴顶反圆角刘海顶栏
+       ========================================================================= */
+    .scv-hud-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: start;
+      column-gap: 12px;
+      min-width: 0;
+      pointer-events: none;
+    }
+    .scv-top-left, .scv-top-center, .scv-top-right {
+      display: flex; align-items: flex-start; min-width: 0; pointer-events: none;
+    }
+    .scv-top-left > *, .scv-top-center > *, .scv-top-right > * { pointer-events: auto; }
+    .scv-top-left { justify-self: start; padding-top: 8px; gap: 8px; }
+    .scv-top-center { justify-self: center; justify-content: center; }
+    .scv-top-right { justify-self: end; justify-content: flex-end; gap: 8px; }
+
+    /* 伴生深曜石胶囊增援钮 */
+    .scv-deploy-pill {
+      height: calc(var(--top-h) - 6px);
+      padding: 0 12px 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      background: var(--hud-topbar-bg);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      box-shadow: var(--ui-rim-glass), 0 8px 20px rgba(0, 0, 0, 0.48);
+      display: inline-flex; align-items: center; gap: 7px;
+      cursor: pointer; font-size: var(--top-fs); font-weight: 800; color: var(--ui-text-primary);
+      transition: border-color var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+    }
+    .scv-deploy-pill:hover {
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+      transform: translate3d(0, -1px, 0);
+    }
+    .scv-deploy-pill .kbd-gold {
+      font-family: var(--ui-font-mono); font-size: 10px; font-weight: 900;
+      padding: 1px 5px; border-radius: 4px;
+      background: rgba(240, 211, 114, 0.18); color: var(--ui-state-select);
+    }
+
+    /* 贴顶半岛与反圆角翼片 */
+    .peninsula { position: relative; display: flex; align-items: center; }
+    .peninsula-body {
+      position: relative; z-index: 2;
+      height: var(--top-h);
+      padding: 0 13px;
+      background: var(--hud-topbar-bg);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border-left: 1px solid var(--ui-topbar-obsidian-line);
+      border-right: 1px solid var(--ui-topbar-obsidian-line);
+      border-bottom: 1px solid var(--ui-topbar-obsidian-line);
+      border-radius: 0 0 15px 15px;
+      display: inline-flex; align-items: center; gap: 9px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56);
+    }
+    .peninsula.is-center .peninsula-body {
+      border-color: rgba(240, 211, 114, 0.25);
+      border-top: 0;
+    }
+    .conc-fillet {
+      position: absolute; top: 0;
+      width: calc(var(--fillet-r) + 1px);
+      height: var(--fillet-r);
+      z-index: 3; pointer-events: none; display: block;
+    }
+    .conc-fillet.is-left { left: calc(-1 * var(--fillet-r)); }
+    .conc-fillet.is-right { right: calc(-1 * var(--fillet-r)); }
+    .conc-fillet path.f-fill { fill: var(--hud-topbar-bg); }
+    .conc-fillet path.f-stroke { fill: none; stroke: var(--ui-topbar-obsidian-line); stroke-width: 1; }
+    .peninsula.is-center .conc-fillet path.f-stroke { stroke: rgba(240, 211, 114, 0.25); }
+
+    .brand-sigil { width: var(--sigil-sz); height: var(--sigil-sz); color: var(--ui-state-select); flex: 0 0 auto; }
+    .top-sector { font-family: var(--ui-font-display); font-size: calc(var(--top-num-fs) + 1px); font-weight: 800; letter-spacing: 0.08em; }
+    .top-sep { width: 1px; height: 15px; background: rgba(255, 255, 255, 0.14); flex: 0 0 auto; }
+    .top-metric { display: inline-flex; align-items: center; gap: 5px; font-size: var(--top-num-fs); font-weight: 800; }
+    .top-metric sub { font-size: 0.72em; color: var(--ui-text-muted); font-weight: 700; bottom: 0; }
+
+    .micro-ring {
+      position: relative; width: var(--mini-ring-sz); height: var(--mini-ring-sz);
+      display: inline-grid; place-items: center; flex: 0 0 auto;
+    }
+    .micro-ring svg.ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .micro-ring circle.r-trk { fill: rgba(255,255,255,0.04); stroke: rgba(255,255,255,0.16); stroke-width: 2.5; }
+    .micro-ring circle.r-arc { fill: none; stroke-width: 2.8; stroke-linecap: round; }
+    .micro-ring-ico { position: relative; z-index: 1; width: 12px; height: 12px; display: inline-grid; place-items: center; }
+
+    .zone-ring {
+      position: relative; width: var(--ring-sz); height: var(--ring-sz);
+      display: inline-grid; place-items: center; cursor: pointer; border: 0; padding: 0; background: transparent;
+    }
+    .zone-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+    .zone-ring circle.r-trk { fill: rgba(255,255,255,0.04); stroke: rgba(255,255,255,0.16); stroke-width: 2.5; }
+    .zone-ring circle.r-arc { fill: none; stroke-width: 2.8; stroke-linecap: round; }
+    .zone-ring span { position: relative; z-index: 1; font-family: var(--ui-font-mono); font-size: 11px; font-weight: 900; }
+    .zone-ring.is-safe { color: var(--ui-state-safe); }
+    .zone-ring.is-safe circle.r-arc { stroke: var(--ui-state-safe); }
+    .zone-ring.is-warn { color: var(--ui-state-warn); }
+    .zone-ring.is-warn circle.r-arc { stroke: var(--ui-state-warn); }
+    .zone-ring.is-danger { color: var(--ui-state-danger); }
+    .zone-ring.is-danger circle.r-arc { stroke: var(--ui-state-danger); }
+
+    .live-clock { display: inline-flex; align-items: center; gap: 6px; font-size: var(--top-num-fs); font-weight: 800; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ui-state-safe); box-shadow: 0 0 8px var(--ui-state-safe); }
+    .fps-whisper { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--ui-text-muted); }
+    .fps-whisper i { width: 5px; height: 5px; border-radius: 50%; background: var(--ui-state-safe); }
+
+    /* 右上贴顶 ESC 刘海与卫星抽屉 */
+    .top-right-wrap { position: relative; display: flex; align-items: flex-start; gap: 8px; }
+    .top-editor-pill {
+      margin-top: 6px;
+      height: calc(var(--top-h) - 10px);
+      padding: 0 9px;
+      border-radius: var(--ui-r-sm);
+      border: 1px solid var(--ui-line-accent);
+      background: rgba(240, 211, 114, 0.13);
+      color: var(--ui-state-select);
+      font-size: 11px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px;
+      transition: background var(--ui-dur-micro), border-color var(--ui-dur-micro);
+    }
+    .top-editor-pill:hover, .top-editor-pill.is-active {
+      background: rgba(240, 211, 114, 0.25); border-color: var(--ui-state-select);
+    }
+
+    .top-sat-drawer {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 4px;
+      max-width: 0; opacity: 0; overflow: hidden;
+      transform: translate3d(10px, 0, 0);
+      transition: max-width var(--ui-dur-standard) var(--ui-ease-enter), opacity var(--ui-dur-micro), transform var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+    .top-right-wrap.is-sat-open .top-sat-drawer {
+      max-width: 160px; opacity: 1; transform: translate3d(0, 0, 0);
+    }
+    .top-sat-btn {
+      width: calc(var(--sat-size) - 6px); height: calc(var(--sat-size) - 6px);
+      border-radius: 50%; border: 1px solid var(--ui-line-base);
+      background: var(--hud-topbar-bg); color: var(--ui-text-secondary);
+      display: inline-grid; place-items: center; cursor: pointer; flex: 0 0 auto;
+    }
+    .top-sat-btn:hover { border-color: var(--ui-state-select); color: var(--ui-state-select); }
+
+    .esc-peninsula .peninsula-body { padding: 0 11px 0 8px; gap: 6px; }
+    .arc-handle {
+      width: 24px; height: 24px; border: 0; background: transparent; padding: 0;
+      display: grid; place-items: center; cursor: pointer; color: var(--ui-text-secondary);
+    }
+    .arc-handle:hover { color: var(--ui-state-select); }
+    .esc-btn {
+      border: 0; background: transparent; padding: 3px 5px; border-radius: 5px;
+      display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      color: var(--ui-text-primary); font-size: 12px; font-weight: 800;
+    }
+    .esc-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .esc-lbl { color: var(--ui-state-select); font-family: var(--ui-font-mono); font-size: 11px; }
+
+    /* =========================================================================
+       ROW 2：中间走廊（右侧：右上小地图 + 可选编辑抽屉避让联动）
+       ========================================================================= */
+    .scv-hud-middle {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      min-height: 0;
+      min-width: 0;
+      pointer-events: none;
+    }
+
+    .scv-mid-left {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+      pointer-events: none; min-width: 0;
+    }
+    .scv-mid-left > * { pointer-events: auto; }
+
+    .scv-mid-right {
+      position: relative;
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 10px;
+      height: 100%;
+      min-height: 0;
+      pointer-events: none;
+    }
+    .scv-mid-right > * { pointer-events: auto; }
+
+    /* 左上极简对比指标胶囊（不喧宾夺主，随时展示改造定量收益） */
+    .hud-compare-pill {
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: rgba(9, 10, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      display: flex; flex-direction: column; gap: 3px;
+      max-width: 310px;
+      font-size: 11px;
+    }
+    .hud-compare-title {
+      display: flex; align-items: center; gap: 6px;
+      color: var(--ui-state-select); font-weight: 800;
+    }
+    .hud-compare-metrics {
+      display: flex; flex-wrap: wrap; gap: 4px 8px;
+      font-family: var(--ui-font-mono); font-size: 10px; color: var(--ui-text-secondary);
+    }
+    .cmp-chip {
+      padding: 1px 5px; border-radius: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .cmp-chip.is-good {
+      background: rgba(60, 214, 159, 0.13);
+      border-color: rgba(60, 214, 159, 0.36);
+      color: var(--ui-state-safe);
+    }
+    .cmp-chip.is-warn {
+      background: rgba(255, 184, 0, 0.14);
+      border-color: rgba(255, 184, 0, 0.40);
+      color: var(--ui-state-warn);
+    }
+
+    /* 模拟演训配置与地图编辑抽屉 [P] */
+    .sim-editor-drawer {
+      order: 2;
+      width: 268px;
+      max-height: 100%;
+      padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 8px;
+      overflow-y: auto;
+      animation: slideInRight var(--ui-dur-standard) var(--ui-ease-enter) both;
+    }
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translate3d(18px, 0, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .sim-drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .sim-drawer-head strong { font-size: 12.5px; color: var(--ui-state-select); }
+    .sim-drawer-note {
+      font-size: 11px; color: var(--ui-text-secondary); line-height: 1.5;
+    }
+    .sim-drawer-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px;
+    }
+    .sim-stat-box {
+      padding: 5px 7px; border-radius: 5px;
+      background: rgba(255, 255, 255, 0.045); border: 1px solid var(--ui-line-subtle);
+      font-size: 10.5px;
+    }
+    .sim-stat-box span { display: block; color: var(--ui-text-muted); font-size: 9.5px; }
+    .sim-stat-box b { font-family: var(--ui-font-mono); color: var(--ui-ch-ground); }
+
+    /* =========================================================================
+       核心：统一战术小地图宿主（支持 0 现役左下 / 1 方案A左耳条 / 2 方案B眉条 / 3 方案C无框悬停）
+       ========================================================================= */
+    .scv-map-mount {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      transition: transform var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+    .scv-mid-right .scv-map-mount { order: 1; }
+
+    /* 雷达舱外框：随方案形态变形 */
+    .scv-radar-dock {
+      position: relative;
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      transition:
+        border-color var(--ui-dur-micro),
+        box-shadow var(--ui-dur-micro),
+        width var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+
+    /* 0 现役左下雷达（复现原有笨重结构：顶栏5钮 + 地图 + 浮钮 + 底部6编组条） */
+    .scv-radar-dock.is-scheme-0 {
+      flex-direction: column;
+      width: calc(var(--mm-legacy-size) + 2px);
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid var(--ui-line-base);
+      border-radius: var(--ui-r-surface);
+      box-shadow: var(--ui-rim-glass), var(--ui-shadow-pod);
+      overflow: hidden;
+    }
+
+    .legacy-topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 3px; padding: 4px 5px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .legacy-topbar-grp { display: inline-flex; align-items: center; gap: 3px; }
+    .legacy-micro-btn {
+      height: 23px; padding: 0 5px;
+      border-radius: var(--ui-r-sm);
+      border: 1px solid var(--ui-line-subtle);
+      background: rgba(255, 255, 255, 0.055);
+      color: var(--ui-text-secondary);
+      font-size: 10px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+    }
+    .legacy-micro-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .legacy-micro-btn.is-on {
+      background: rgba(240, 211, 114, 0.20);
+      border-color: var(--ui-state-select);
+      color: var(--ui-state-select);
+    }
+    .legacy-micro-btn.is-layer {
+      background: rgba(56, 229, 192, 0.14);
+      border-color: rgba(56, 229, 192, 0.44);
+      color: var(--ui-ch-ground);
+    }
+    .legacy-follow-dot {
+      width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.32);
+    }
+
+    /* 方案 1 · 左侧微耳条 + 无顶栏精工军图窗（推荐） */
+    .scv-radar-dock.is-scheme-1 {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .ear-rail {
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 4px 3px;
+      width: 28px;
+      border-radius: 8px;
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: var(--ui-rim-glass), 0 8px 20px rgba(0, 0, 0, 0.45);
+      opacity: 0.78;
+      transition: opacity var(--ui-dur-micro), border-color var(--ui-dur-micro);
+    }
+    .scv-radar-dock.is-scheme-1:hover .ear-rail,
+    .ear-rail:focus-within { opacity: 1; border-color: var(--ui-line-strong); }
+
+    .ico-ctrl-btn {
+      width: 20px; height: 20px; padding: 0;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ui-text-secondary);
+      display: grid; place-items: center;
+      cursor: pointer; position: relative;
+      font-family: var(--ui-font-mono); font-size: 9px; font-weight: 800;
+      transition: background var(--ui-dur-micro), color var(--ui-dur-micro), border-color var(--ui-dur-micro);
+    }
+    .ico-ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: var(--ui-line-base);
+    }
+    .ico-ctrl-btn.is-on {
+      background: rgba(240, 211, 114, 0.18);
+      border-color: rgba(240, 211, 114, 0.62);
+      color: var(--ui-state-select);
+    }
+    .ico-ctrl-btn.is-teal {
+      background: rgba(56, 229, 192, 0.16);
+      border-color: rgba(56, 229, 192, 0.52);
+      color: var(--ui-ch-ground);
+    }
+    .ear-sep { width: 14px; height: 1px; background: var(--ui-line-subtle); margin: 1px auto; }
+
+    .scheme-1-frame {
+      position: relative;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+    .scv-radar-dock.is-scheme-1 .scheme-1-frame {
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      padding: 2px;
+      box-shadow: var(--ui-rim-glass), var(--ui-shadow-pod);
+    }
+    .scv-radar-dock.is-scheme-3 .scheme-1-frame {
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.66), 0 0 0 1px rgba(0, 0, 0, 0.78);
+      transition: border-color var(--ui-dur-micro);
+    }
+    .scv-radar-dock.is-scheme-3:hover .scheme-1-frame {
+      border-color: rgba(240, 211, 114, 0.58);
+    }
+    .scv-radar-dock[data-radar-theme="phosphor_radar"].is-scheme-1 .scheme-1-frame,
+    .scv-radar-dock[data-radar-theme="phosphor_radar"].is-scheme-2,
+    .scv-radar-dock[data-radar-theme="phosphor_radar"].is-scheme-0,
+    .scv-radar-dock[data-radar-theme="phosphor_radar"].is-scheme-3 .scheme-1-frame {
+      border-color: rgba(72, 224, 134, 0.48);
+    }
+
+    /* 方案 1 四角 L 型军工微准星折角 */
+    .reticle-corner {
+      position: absolute; width: 8px; height: 8px; pointer-events: none; z-index: 6;
+      border-color: rgba(240, 211, 114, 0.65); border-style: solid; border-width: 0;
+    }
+    .reticle-corner.tl { top: -1px; left: -1px; border-top-width: 1.5px; border-left-width: 1.5px; border-top-left-radius: 10px; }
+    .reticle-corner.tr { top: -1px; right: -1px; border-top-width: 1.5px; border-right-width: 1.5px; border-top-right-radius: 10px; }
+    .reticle-corner.bl { bottom: -1px; left: -1px; border-bottom-width: 1.5px; border-left-width: 1.5px; border-bottom-left-radius: 10px; }
+    .reticle-corner.br { bottom: -1px; right: -1px; border-bottom-width: 1.5px; border-right-width: 1.5px; border-bottom-right-radius: 10px; }
+
+    /* 方案 2 · 极细 20px 军工眉条 C4ISR（WARNO / BA 风格） */
+    .scv-radar-dock.is-scheme-2 {
+      flex-direction: column;
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid var(--ui-line-base);
+      border-radius: 9px;
+      box-shadow: var(--ui-rim-glass), var(--ui-shadow-pod);
+      overflow: hidden;
+    }
+    .c4isr-eyebrow {
+      height: 21px;
+      padding: 0 5px 0 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: rgba(9, 11, 16, 0.72);
+      border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .scv-radar-dock[data-radar-theme="phosphor_radar"] .c4isr-eyebrow {
+      background: rgba(8, 22, 14, 0.78);
+      border-bottom-color: rgba(72, 224, 134, 0.24);
+    }
+    .c4isr-title {
+      font-family: var(--ui-font-mono); font-size: 9.5px; font-weight: 800;
+      letter-spacing: 0.04em; color: var(--ui-text-secondary);
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .c4isr-title b { color: var(--ui-ch-ground); }
+    .c4isr-actions { display: inline-flex; align-items: center; gap: 3px; }
+    .c4isr-actions .ico-ctrl-btn { width: 17px; height: 16px; border-radius: 3px; }
+
+    /* 方案 3 · 无框浮动地图 + 悬停显控（全面战争 / 英雄连 3 极简风格） */
+    .scv-radar-dock.is-scheme-3 {
+      position: relative;
+      background: transparent;
+    }
+    .scheme-3-hover-tray {
+      position: absolute;
+      right: calc(100% + 6px);
+      top: 0;
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 4px;
+      border-radius: 8px;
+      background: var(--hud-surface);
+      backdrop-filter: var(--hud-blur);
+      -webkit-backdrop-filter: var(--hud-blur);
+      border: 1px solid var(--ui-line-base);
+      box-shadow: var(--ui-rim-glass), 0 8px 22px rgba(0, 0, 0, 0.52);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate3d(8px, 0, 0);
+      z-index: 10;
+      transition:
+        opacity var(--ui-dur-micro) linear,
+        transform var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+    .scv-radar-dock.is-scheme-3:hover .scheme-3-hover-tray,
+    .scv-radar-dock.is-scheme-3:focus-within .scheme-3-hover-tray {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0);
+    }
+    /* 确保即使鼠标穿过间隙也不丢 hover */
+    .scv-radar-dock.is-scheme-3::before {
+      content: "";
+      position: absolute;
+      left: -14px; top: 0; bottom: 0; width: 14px;
+      pointer-events: auto;
+    }
+
+    /* 地图画布盒子（统一尺寸引擎） */
+    .scv-minimap-box {
+      position: relative;
+      width: var(--mm-size);
+      height: var(--mm-size);
+      overflow: hidden;
+      background: #0a0f16;
+      cursor: crosshair;
+      border-radius: 7px;
+    }
+    .is-scheme-0 .scv-minimap-box {
+      width: var(--mm-legacy-size);
+      height: var(--mm-legacy-size);
+      border-radius: 0;
+    }
+    .is-scheme-2 .scv-minimap-box { border-radius: 0; }
+    .is-scheme-3 .scv-minimap-box { border-radius: 3px; }
+
+    #hud-minimap-canvas {
+      width: 100%; height: 100%; display: block;
+    }
+    /* 内沿极微暗角，让地图边缘沉稳融入框架 */
+    .minimap-vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.42);
+    }
+
+    /* 图内通用指北针（智能降噪：正北半透、偏转高亮） */
+    .scv-compass-btn {
+      position: absolute; right: 6px; top: 6px;
+      width: 24px; height: 24px; border-radius: 50%;
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      background: rgba(9, 11, 17, 0.84);
+      display: grid; place-items: center; padding: 0; cursor: pointer; z-index: 4;
+      transition: opacity var(--ui-dur-micro), border-color var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+    }
+    .scv-compass-btn.is-north-quiet { opacity: 0.46; border-color: rgba(255, 255, 255, 0.18); }
+    .scv-minimap-box:hover .scv-compass-btn.is-north-quiet { opacity: 0.92; }
+    .scv-compass-btn.is-rotated {
+      opacity: 1; border-color: var(--ui-state-select);
+      box-shadow: 0 0 10px rgba(240, 211, 114, 0.30);
+    }
+    .scv-compass-btn:hover { transform: translate3d(0, -1px, 0); border-color: var(--ui-state-select); }
+    .scv-compass-n {
+      position: absolute; bottom: -2px; right: -2px;
+      font-family: var(--ui-font-mono); font-size: 7.5px; font-weight: 900; line-height: 1;
+      padding: 1px 2px; border-radius: 2px;
+      background: rgba(9, 11, 17, 0.95); color: var(--ui-state-select);
+    }
+
+    /* 方案 0 图内角标与浮钮 */
+    .legacy-badge-tl, .legacy-badge-bl, .legacy-badge-br {
+      position: absolute; font-family: var(--ui-font-mono); font-size: 9px; line-height: 1;
+      padding: 2.5px 5px; border-radius: 4px;
+      background: rgba(9, 11, 17, 0.84); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--ui-text-secondary); pointer-events: none; white-space: nowrap;
+    }
+    .legacy-badge-tl { left: 5px; top: 5px; color: var(--ui-ch-ground); }
+    .legacy-badge-bl { left: 5px; bottom: 5px; }
+    .legacy-badge-br { right: 5px; bottom: 5px; color: var(--ui-state-safe); }
+
+    .legacy-right-ctrls {
+      position: absolute; right: 6px; top: 36px;
+      display: flex; flex-direction: column; gap: 4px; z-index: 4;
+    }
+    .mm-float-btn {
+      width: 21px; height: 21px; border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(11, 13, 20, 0.88);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-mono); font-size: 12px; font-weight: 800; line-height: 1;
+      display: grid; place-items: center; padding: 0; cursor: pointer;
+    }
+    .mm-float-btn:hover { border-color: var(--ui-state-select); color: var(--ui-state-select); }
+
+    /* 方案 1/2/3 Hover 才淡出的坐标与局部缩放微钮 */
+    .hover-coord-pill {
+      position: absolute; left: 50%; bottom: 6px;
+      transform: translate3d(-50%, 6px, 0);
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(9, 11, 17, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: var(--ui-font-mono); font-size: 9px; font-weight: 700;
+      color: var(--ui-text-secondary); white-space: nowrap;
+      pointer-events: none; opacity: 0;
+      transition: opacity var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+      z-index: 5;
+    }
+    .scv-minimap-box:hover .hover-coord-pill {
+      opacity: 1; transform: translate3d(-50%, 0, 0);
+    }
+
+    .hover-zoom-pair {
+      position: absolute; right: 6px; bottom: 6px;
+      display: flex; gap: 3px; z-index: 5;
+      opacity: 0; transform: translate3d(0, 4px, 0);
+      transition: opacity var(--ui-dur-micro), transform var(--ui-dur-micro) var(--ui-ease-enter);
+    }
+    .scv-minimap-box:hover .hover-zoom-pair { opacity: 1; transform: translate3d(0, 0, 0); }
+
+    /* 方案 0 原版底部 1~6 编组条 */
+    .legacy-cg-strip {
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 4px; padding: 5px 6px;
+      background: rgba(8, 10, 16, 0.34);
+      border-top: 1px solid var(--ui-line-subtle);
+    }
+    .cg-slot-btn {
+      height: 25px; border: 1px solid var(--ui-line-subtle);
+      border-radius: 4px; background: rgba(255, 255, 255, 0.055);
+      color: var(--ui-text-muted); font-family: var(--ui-font-mono);
+      font-size: 10.5px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+      transition: border-color var(--ui-dur-micro), color var(--ui-dur-micro), background var(--ui-dur-micro);
+    }
+    .cg-slot-btn.has-group {
+      border-color: rgba(240, 211, 114, 0.48);
+      color: var(--ui-state-select);
+      background: rgba(240, 211, 114, 0.12);
+    }
+    .cg-slot-btn.is-active {
+      background: var(--ui-state-select);
+      color: var(--ui-text-inverse);
+      border-color: var(--ui-state-select);
+    }
+    .cg-slot-btn em { font-style: normal; font-size: 9px; opacity: 0.85; }
+
+    /* =========================================================================
+       M 键大地图展开态：支持「角锚展开」与「居中 CIC 态势台」两种模式
+       ========================================================================= */
+    .scv-map-mount.is-expanded-corner {
+      position: absolute;
+      z-index: 230;
+    }
+    #map-mount-tr.is-expanded-corner {
+      top: 0;
+      right: 0;
+    }
+    #stage-host.has-editor-open #map-mount-tr.is-expanded-corner {
+      right: 278px;
+    }
+    #map-mount-bl.is-expanded-corner {
+      left: 0;
+      bottom: 0;
+    }
+    .scv-map-mount.is-expanded-corner .scv-minimap-box {
+      width: var(--mm-expanded-size, 400px);
+      height: var(--mm-expanded-size, 400px);
+    }
+    .scv-radar-dock.is-in-cic {
+      width: 100% !important;
+      height: 100% !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    .scv-radar-dock.is-in-cic .scheme-1-frame {
+      width: 100%; height: 100%; padding: 0 !important; border: 0 !important; box-shadow: none !important;
+    }
+    .scv-radar-dock.is-in-cic .scv-minimap-box {
+      width: 100% !important; height: 100% !important; border-radius: 0 !important;
+    }
+
+    /* 居中 CIC 战略态势浮窗 */
+    .cic-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 240;
+      background: rgba(6, 7, 11, 0.56);
+      backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 48px 24px 120px;
+      pointer-events: auto;
+      animation: fadeScaleIn var(--ui-dur-standard) var(--ui-ease-enter) both;
+    }
+    @keyframes fadeScaleIn {
+      from { opacity: 0; transform: translate3d(0, 12px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .cic-modal-shell {
+      display: flex; align-items: stretch; gap: 0;
+      border-radius: 14px;
+      border: 1px solid rgba(72, 224, 134, 0.48);
+      background: rgba(7, 11, 12, 0.92);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.82);
+      overflow: hidden;
+    }
+    .cic-map-slot {
+      width: min(470px, calc(100vh - 245px));
+      height: min(470px, calc(100vh - 245px));
+      position: relative;
+    }
+    .cic-map-slot .scv-minimap-box {
+      width: 100%; height: 100%; border-radius: 0;
+    }
+    .cic-sitrep-side {
+      width: 210px;
+      padding: 12px 14px;
+      border-left: 1px solid rgba(72, 224, 134, 0.22);
+      background: linear-gradient(180deg, rgba(10, 22, 16, 0.72), rgba(8, 12, 14, 0.92));
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .cic-side-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .cic-side-head strong {
+      font-family: var(--ui-font-mono); font-size: 11px; letter-spacing: 0.08em;
+      color: #8ef0b6;
+    }
+    .cic-sector-card {
+      padding: 7px 8px; border-radius: 6px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .cic-sector-row { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; }
+    .cic-bar-trk { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .cic-bar-fill { height: 100%; border-radius: 99px; }
+
+    /* =========================================================================
+       ROW 3：底栏三舱 / 双舱动态切换 + 编组减负策略
+       ========================================================================= */
+    .scv-hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-width: 0;
+      pointer-events: none;
+    }
+    .scv-bl-wing {
+      position: relative;
+      flex: 0 0 auto;
+      pointer-events: auto;
+      display: flex; flex-direction: column; align-items: flex-start;
+    }
+    .scv-bl-wing[hidden] { display: none !important; }
+
+    .scv-deck-slot {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      gap: 8px;
+      pointer-events: none;
+    }
+    /* 现役左下模式时中舱被迫居中挤压 */
+    #stage-host[data-scheme="0"] .scv-deck-slot {
+      justify-content: center;
+    }
+
+    /* 按需浮现编组肩栏（贴于兵牌坞左上肩或左侧） */
+    .deck-cg-shoulder {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px;
+      border-radius: 10px;
+      align-self: flex-end;
+    }
+    .deck-cg-shoulder-lbl {
+      font-family: var(--ui-font-mono); font-size: 9px; font-weight: 800;
+      color: var(--ui-text-muted); text-align: center; letter-spacing: 0.04em;
+    }
+    .deck-cg-pills {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .deck-cg-pills.is-grid-6 {
+      display: grid; grid-template-columns: repeat(2, 34px); gap: 4px;
+    }
+    .deck-cg-pill {
+      height: 24px; min-width: 44px; padding: 0 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      background: rgba(240, 211, 114, 0.12);
+      color: var(--ui-state-select);
+      font-family: var(--ui-font-mono); font-size: 10.5px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: space-between; gap: 4px;
+      transition: transform var(--ui-dur-micro) var(--ui-ease-enter), background var(--ui-dur-micro);
+    }
+    .deck-cg-pill:hover { transform: translate3d(0, -1px, 0); background: rgba(240, 211, 114, 0.22); }
+    .deck-cg-pill.is-active { background: var(--ui-state-select); color: var(--ui-text-inverse); border-color: var(--ui-state-select); }
+    .deck-cg-pill.is-empty {
+      border-color: var(--ui-line-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ui-text-muted);
+      min-width: 34px; justify-content: center;
+    }
+
+    /* 全战兵牌坞 */
+    .scv-card-deck {
+      pointer-events: auto;
+      position: relative;
+      flex: 0 1 auto;
+      max-width: 100%;
+      min-width: 240px;
+      height: var(--deck-h);
+      padding: 6px 8px;
+      display: flex; flex-direction: column; gap: 5px;
+      transition: width var(--ui-dur-standard) var(--ui-ease-enter);
+    }
+    #stage-host[data-scheme="0"] .scv-card-deck {
+      max-width: min(490px, 100%);
+    }
+    .scv-deck-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-bottom: 4px; border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .deck-tabs { display: inline-flex; align-items: center; gap: 3px; }
+    .deck-tab {
+      height: 19px; padding: 0 7px; border-radius: 4px;
+      border: 1px solid transparent; background: rgba(255, 255, 255, 0.05);
+      color: var(--ui-text-secondary); font-size: 10px; font-weight: 700; cursor: pointer;
+    }
+    .deck-tab.is-active { background: #ffffff; color: var(--ui-text-inverse); font-weight: 800; }
+    .deck-width-note {
+      font-family: var(--ui-font-mono); font-size: 9.5px; color: var(--ui-ch-ground);
+      white-space: nowrap;
+    }
+    #stage-host[data-scheme="0"] .deck-width-note { color: var(--ui-state-warn); }
+
+    .deck-cards-strip {
+      flex: 1 1 auto; min-height: 0;
+      display: flex; align-items: stretch; gap: 6px;
+      overflow-x: auto; overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(240, 211, 114, 0.42) rgba(8, 10, 16, 0.45);
+    }
+    .unit-card {
+      position: relative;
+      flex: 0 0 var(--card-w);
+      min-width: var(--card-w);
+      border-radius: 7px;
+      border: 1px solid var(--ui-line-base);
+      background: linear-gradient(180deg, rgba(35, 38, 52, 0.72) 0%, rgba(15, 17, 25, 0.92) 100%);
+      padding: 4px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      cursor: pointer; overflow: hidden;
+      transition: transform var(--ui-dur-micro) var(--ui-ease-enter), border-color var(--ui-dur-micro);
+    }
+    .unit-card:hover { transform: translate3d(0, -2px, 0); border-color: var(--ui-line-strong); }
+    .unit-card.is-selected {
+      border-color: var(--ui-state-select);
+      box-shadow: inset 0 0 0 1px rgba(240, 211, 114, 0.45), 0 0 12px rgba(240, 211, 114, 0.22);
+    }
+    .unit-card[data-ch="ground"] { background: linear-gradient(180deg, rgba(56, 229, 192, 0.16) 0%, rgba(14, 17, 24, 0.94) 68%); }
+    .unit-card[data-ch="heli"] { background: linear-gradient(180deg, rgba(104, 200, 255, 0.16) 0%, rgba(14, 17, 24, 0.94) 68%); }
+    .unit-card[data-ch="plane"] { background: linear-gradient(180deg, rgba(177, 151, 252, 0.17) 0%, rgba(14, 17, 24, 0.94) 68%); }
+
+    .unit-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2px; }
+    .unit-cg-badge {
+      min-width: 14px; height: 14px; padding: 0 3px; border-radius: 3px;
+      background: rgba(240, 211, 114, 0.92); color: #090a0f;
+      font-family: var(--ui-font-mono); font-size: 9px; font-weight: 900;
+      display: inline-grid; place-items: center;
+    }
+    .unit-count-pill {
+      font-family: var(--ui-font-mono); font-size: 9px; font-weight: 800;
+      padding: 0 3px; border-radius: 3px;
+      background: rgba(9, 10, 15, 0.85); color: var(--ui-text-primary);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      margin-left: auto;
+    }
+    .unit-sil {
+      width: 34px; height: 26px; margin: auto; display: block;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+    }
+    .unit-card[data-ch="ground"] .unit-sil { color: var(--ui-ch-ground-inner); }
+    .unit-card[data-ch="heli"] .unit-sil { color: #bae4ff; }
+    .unit-card[data-ch="plane"] .unit-sil { color: #dcd0ff; }
+    .unit-name {
+      font-size: 9.5px; font-weight: 800; text-align: center; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; color: var(--ui-text-primary);
+    }
+    .unit-bars { display: flex; flex-direction: column; gap: 2px; }
+    .unit-bar-trk { height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .unit-bar-fill { height: 100%; border-radius: 99px; }
+
+    /* 右下舱：Live PiP + 遥测 + 3×2 命令盘 + 详情卡避让演示 */
+    .scv-br-wing {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex; flex-direction: column; align-items: flex-end;
+      pointer-events: auto;
+    }
+
+    /* 单位详情卡 [I]：紧凑高度下自动左移避让右上角小地图 */
+    .sim-unit-detail {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: 280px;
+      padding: 10px 12px;
+      display: flex; flex-direction: column; gap: 7px;
+      z-index: 215;
+      animation: slideUpIn var(--ui-dur-standard) var(--ui-ease-enter) both;
+    }
+    /* 在 16:9 / compact 小高度视口中，一旦处于右上角模式，详卡贴右舱左侧展开，零垂直碰撞！ */
+    #stage-host[data-ui-size="compact"]:not([data-scheme="0"]) .sim-unit-detail,
+    #stage-host[data-aspect="16:9"]:not([data-scheme="0"]) .sim-unit-detail {
+      right: calc(100% + 10px);
+      bottom: 0;
+    }
+    @keyframes slideUpIn {
+      from { opacity: 0; transform: translate3d(0, 12px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    .scv-right-dock {
+      width: var(--right-w);
+      padding: 8px 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .pip-hero {
+      display: grid; grid-template-columns: var(--pip-w) minmax(0, 1fr); gap: 8px;
+      padding-bottom: 6px; border-bottom: 1px solid var(--ui-line-subtle);
+    }
+    .pip-frame {
+      position: relative; height: var(--pip-h);
+      border-radius: 6px; border: 1px solid var(--ui-line-accent);
+      background: #0a0c12; overflow: hidden;
+    }
+    #hud-pip-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+    .pip-live-tag {
+      position: absolute; left: 4px; top: 4px;
+      padding: 1.5px 5px; border-radius: 3px;
+      background: rgba(9, 11, 17, 0.86); border: 1px solid rgba(60, 214, 159, 0.45);
+      color: var(--ui-state-safe); font-family: var(--ui-font-mono); font-size: 8.5px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 3px;
+    }
+    .pip-live-tag i { width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--ui-state-safe); }
+
+    .insp-tele { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; gap: 4px; }
+    .insp-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .insp-title strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .insp-detail-btn {
+      height: 20px; padding: 0 6px; border-radius: 4px;
+      border: 1px solid var(--ui-line-base); background: rgba(255, 255, 255, 0.06);
+      font-size: 10px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+      flex: 0 0 auto;
+    }
+    .insp-detail-btn.is-active { border-color: var(--ui-state-select); color: var(--ui-state-select); background: rgba(240,211,114,0.16); }
+    .tele-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px 6px; font-size: 10.5px; }
+    .tele-kv { display: flex; justify-content: space-between; color: var(--ui-text-secondary); }
+    .tele-kv b { font-family: var(--ui-font-mono); color: var(--ui-text-primary); }
+
+    .cmd-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+    }
+    .cmd-btn {
+      height: var(--cmd-h); padding: 4px 7px; border-radius: 5px;
+      border: 1px solid var(--ui-line-base); background: rgba(35, 37, 48, 0.72);
+      display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+      cursor: pointer; text-align: left;
+      transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro);
+    }
+    .cmd-btn:hover { border-color: var(--ui-state-select); background: rgba(240, 211, 114, 0.10); }
+    .cmd-btn kbd {
+      font-family: var(--ui-font-mono); font-size: 9.5px; font-weight: 800;
+      color: var(--ui-state-select);
+    }
+    .cmd-btn span { font-size: 11px; font-weight: 700; color: var(--ui-text-primary); }
+
+    /* =========================================================================
+       下方双排紧凑评审控制台（带 FLIP 滑块，无原生 <select>）
+       ========================================================================= */
+    .control-dock {
+      flex: 0 0 auto;
+      background: #0d0e14;
+      border-top: 1px solid rgba(240, 211, 114, 0.22);
+      padding: 8px 14px 9px;
+      display: flex; flex-direction: column; gap: 7px;
+      z-index: 300;
+    }
+    .control-dock.is-collapsed .ctrl-row-2 { display: none; }
+    .ctrl-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 11px; }
+    .ctrl-group { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .ctrl-lbl { font-size: 11px; font-weight: 700; color: var(--ui-text-muted); white-space: nowrap; }
+    .ctrl-sep { width: 1px; height: 18px; background: var(--ui-line-subtle); }
+
+    .flip-seg {
+      position: relative; display: inline-flex; align-items: center;
+      padding: 2px; border-radius: 7px;
+      background: #14161f; border: 1px solid var(--ui-line-subtle); gap: 2px;
+    }
+    .flip-ink {
+      position: absolute; top: 2px; left: 0; height: calc(100% - 4px);
+      border-radius: 5px;
+      background: rgba(240, 211, 114, 0.16);
+      border: 1px solid rgba(240, 211, 114, 0.52);
+      pointer-events: none;
+      transition: transform var(--ui-dur-standard) var(--ui-ease-flip), width var(--ui-dur-standard) var(--ui-ease-flip);
+    }
+    .flip-seg-btn {
+      position: relative; z-index: 1; height: 25px; padding: 0 9px;
+      border: 0; border-radius: 5px; background: transparent;
+      color: var(--ui-text-secondary); font-size: 11.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: color var(--ui-dur-micro);
+    }
+    .flip-seg-btn:hover { color: var(--ui-text-primary); }
+    .flip-seg-btn.is-active { color: var(--ui-state-select); }
+    .rec-badge {
+      padding: 0 4px; border-radius: 3px;
+      background: rgba(60, 214, 159, 0.16); color: var(--ui-state-safe);
+      font-size: 9.5px; font-weight: 800;
+    }
+
+    .ui-btn {
+      height: 26px; padding: 0 9px; border-radius: var(--ui-r-control);
+      border: 1px solid var(--ui-line-base); background: rgba(35, 37, 48, 0.88);
+      color: var(--ui-text-primary); font-size: 11px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: border-color var(--ui-dur-micro), background var(--ui-dur-micro), color var(--ui-dur-micro);
+    }
+    .ui-btn:hover { border-color: rgba(240, 211, 114, 0.65); color: var(--ui-state-select); background: rgba(240, 211, 114, 0.10); }
+    .ui-btn.is-active { border-color: rgba(240, 211, 114, 0.72); background: rgba(240, 211, 114, 0.16); color: var(--ui-state-select); }
+
+    .mini-seg {
+      display: inline-flex; align-items: center;
+      border-radius: 5px; background: #14161f; border: 1px solid var(--ui-line-subtle);
+      padding: 2px; gap: 2px;
+    }
+    .mini-seg button {
+      height: 21px; padding: 0 7px; border: 0; border-radius: 4px;
+      background: transparent; color: var(--ui-text-secondary);
+      font-size: 10.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .mini-seg button:hover { color: var(--ui-text-primary); }
+    .mini-seg button.is-active { background: rgba(240, 211, 114, 0.18); color: var(--ui-state-select); }
+
+    .ui-range-wrap { display: inline-flex; align-items: center; gap: 5px; }
+    .ui-range {
+      -webkit-appearance: none; appearance: none; width: 76px; height: 4px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.16); outline: none; cursor: pointer;
+    }
+    .ui-range::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 6px; height: 14px;
+      border-radius: 2px; background: #f5f6f9; border: 1px solid #090a0f;
+      box-shadow: 0 0 6px rgba(240, 211, 114, 0.45); cursor: ew-resize;
+    }
+    .range-val { font-family: var(--ui-font-mono); font-size: 10.5px; font-weight: 800; min-width: 34px; }
+    .kbd-hint {
+      font-family: var(--ui-font-mono); font-size: 9.5px; padding: 0 4px;
+      border-radius: 3px; background: rgba(255, 255, 255, 0.08); color: var(--ui-text-muted);
+    }
+
+    /* F5 隐界面恢复按钮 */
+    .restore-hud-btn {
+      position: absolute; left: 16px; bottom: 14px; z-index: 250;
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 4px 8px; border: 0; background: transparent; cursor: pointer;
+      opacity: 0; visibility: hidden; pointer-events: none;
+    }
+    .restore-hud-btn.is-shown { opacity: 1; visibility: visible; pointer-events: auto; }
+    .restore-hud-txt {
+      color: #ffffff; font-size: 13px; font-weight: 800;
+      paint-order: stroke fill; -webkit-text-stroke: 3.2px #090a0f;
+    }
+    .restore-hud-key {
+      height: 20px; padding: 0 6px; border-radius: 999px;
+      background: #ffffff; color: #090a0f; border: 2px solid #090a0f;
+      font-family: var(--ui-font-mono); font-size: 10px; font-weight: 900;
+      display: inline-flex; align-items: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root { --ui-motion-scale: 0.01 !important; }
+    }
+  </style>
+</head>
+<body data-motion="spring">
+  <div class="lab-shell">
+    <!-- ==================== 上区：全视口仿真实战 540p 舞台 ==================== -->
+    <main class="lab-stage-wrap is-full-pad" id="stage-wrap">
+      <section id="stage-host" data-aspect="full" data-ui-size="lg" data-ui-glass="glass" data-scheme="1" aria-label="右上角战术地图多方案对比舞台">
+        <canvas id="battle-canvas"></canvas>
+
+        <!-- 结构透视辅助线 [G] -->
+        <div class="wireframe-guides" aria-hidden="true">
+          <div class="wf-axis-v"></div>
+          <div class="wf-tr-zone"></div>
+          <div class="wf-bl-freed">左下角已释放 +258px<br/>底栏兵牌横向舒展红利区</div>
+        </div>
+
+        <!-- Z-200 完整模拟 /play 四边实战 HUD -->
+        <div class="scv-hud-grid" id="hud-grid">
+          <!-- ROW 1：已实装方案 3 贴顶反圆角刘海顶栏 -->
+          <header class="scv-hud-top">
+            <div class="scv-top-left">
+              <button type="button" class="scv-deploy-pill" id="btn-sim-deploy" title="模拟左上呼叫增援胶囊入口 [B]">
+                <span>呼叫增援</span>
+                <span class="kbd-gold">B</span>
+              </button>
+            </div>
+
+            <div class="scv-top-center">
+              <div class="peninsula is-center">
+                <svg class="conc-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="f-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
+                  <path class="f-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
+                </svg>
+                <div class="peninsula-body">
+                  <svg class="brand-sigil" viewBox="0 0 64 64" aria-hidden="true">
+                    <path fill="currentColor" fill-rule="evenodd" d="M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z M15.0 16.9 L32 11.7 L49.0 16.9 V35.8 C49.0 41.4 41.5 46.8 32 51.6 C22.5 46.8 15.0 41.4 15.0 35.8 Z"/>
+                    <path fill="currentColor" d="M24.64 18.58 L32 15.82 L39.36 18.58 L35.50 25.94 L32 24.38 L28.50 25.94 Z"/>
+                    <path fill="currentColor" d="M46.44 30.84 L45.15 38.59 L39.08 43.58 L34.63 36.56 L37.73 34.31 L38.13 30.50 Z"/>
+                    <path fill="currentColor" d="M17.56 30.84 L25.87 30.50 L26.27 34.31 L29.37 36.56 L24.92 43.58 L18.85 38.59 Z"/>
+                    <path fill="currentColor" d="M32 27.1 L35.9 31 L32 34.9 L28.1 31 Z"/>
+                  </svg>
+                  <span class="top-sector">AIRBASE</span>
+                  <span class="top-sep"></span>
+                  <span class="top-metric" title="在场编制">
+                    <span class="micro-ring" style="color:var(--ui-state-select)">
+                      <svg class="ring-svg" viewBox="0 0 22 22"><circle class="r-trk" cx="11" cy="11" r="9"/><circle class="r-arc" cx="11" cy="11" r="9" stroke="currentColor" stroke-dasharray="56.55" stroke-dashoffset="42"/></svg>
+                      <span class="micro-ring-ico">
+                        <svg viewBox="0 0 24 24" width="11" height="11"><path fill="currentColor" fill-rule="evenodd" d="M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z"/></svg>
+                      </span>
+                    </span>
+                    <span class="ui-mono">10<sub>/50</sub></span>
+                  </span>
+                  <span class="top-sep"></span>
+                  <span class="live-clock ui-mono"><i class="live-dot"></i><span id="sim-clock">04:18</span></span>
+                  <span class="top-sep"></span>
+                  <div style="display:inline-flex;align-items:center;gap:6px">
+                    <button type="button" class="zone-ring is-safe" title="ALFA 已肃清">
+                      <svg viewBox="0 0 24 24"><circle class="r-trk" cx="12" cy="12" r="9.5"/><circle class="r-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="0"/></svg>
+                      <span>A</span>
+                    </button>
+                    <button type="button" class="zone-ring is-warn" title="BRAVO 争夺中 64%">
+                      <svg viewBox="0 0 24 24"><circle class="r-trk" cx="12" cy="12" r="9.5"/><circle class="r-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="21.5"/></svg>
+                      <span>B</span>
+                    </button>
+                    <button type="button" class="zone-ring is-danger" title="CHARLIE 沦陷高危">
+                      <svg viewBox="0 0 24 24"><circle class="r-trk" cx="12" cy="12" r="9.5"/><circle class="r-arc" cx="12" cy="12" r="9.5" stroke-dasharray="59.69" stroke-dashoffset="48"/></svg>
+                      <span>C</span>
+                    </button>
+                  </div>
+                  <span class="top-sep"></span>
+                  <span class="top-metric" style="color:var(--ui-state-danger)">
+                    <span class="micro-ring" style="color:var(--ui-state-danger)">
+                      <svg class="ring-svg" viewBox="0 0 22 22"><circle class="r-trk" cx="11" cy="11" r="9"/><circle class="r-arc" cx="11" cy="11" r="9" stroke="currentColor" stroke-dasharray="56.55" stroke-dashoffset="16"/></svg>
+                      <span class="micro-ring-ico">
+                        <svg viewBox="0 0 24 24" width="11" height="11"><path fill="currentColor" fill-rule="evenodd" d="M12 2.4 C6.9 2.4 3.6 6.0 3.6 10.6 C3.6 13.4 5.1 15.6 7.0 16.8 V20.4 C7.0 21.0 7.5 21.4 8.1 21.4 H15.9 C16.5 21.4 17.0 21.0 17.0 20.4 V16.8 C18.9 15.6 20.4 13.4 20.4 10.6 C20.4 6.0 17.1 2.4 12 2.4 Z"/></svg>
+                      </span>
+                    </span>
+                    <span class="ui-mono">840</span>
+                  </span>
+                  <span class="top-sep"></span>
+                  <span class="fps-whisper ui-mono"><i></i>60 FPS</span>
+                </div>
+                <svg class="conc-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="f-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
+                  <path class="f-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="scv-top-right">
+              <div class="top-right-wrap" id="top-right-wrap">
+                <button type="button" class="top-editor-pill" id="btn-top-editor" title="P：切换右侧演训编辑抽屉，检验右上地图避让">编辑 [P]</button>
+                <div class="top-sat-drawer" aria-label="系统快捷卫星按钮">
+                  <button type="button" class="top-sat-btn" title="音量静音开关">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>
+                  </button>
+                  <button type="button" class="top-sat-btn" title="全屏切换">
+                    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+                  </button>
+                  <button type="button" class="top-sat-btn" id="btn-sat-hide-hud" title="F5：隐界面纯净观战">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 12s3.8-6.5 9.5-6.5S21.5 12 21.5 12s-3.8 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+                <div class="peninsula esc-peninsula">
+                  <svg class="conc-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="f-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
+                    <path class="f-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
+                  </svg>
+                  <div class="peninsula-body">
+                    <button type="button" class="arc-handle" id="btn-sat-toggle" title="展开/收起卫星工具抽屉">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+                    </button>
+                    <button type="button" class="esc-btn" title="战局暂停菜单">
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                      <span class="esc-lbl">ESC</span>
+                    </button>
+                  </div>
+                  <svg class="conc-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="f-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
+                    <path class="f-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <!-- ROW 2：中间战场走廊（左侧量化对比指示 + 右侧右上角小地图与编辑抽屉避让） -->
+          <section class="scv-hud-middle">
+            <div class="scv-mid-left">
+              <div class="hud-compare-pill" id="hud-compare-pill">
+                <div class="hud-compare-title" id="cmp-title">方案 A · 右上无顶栏 + 左侧微耳条（推荐）</div>
+                <div class="hud-compare-metrics" id="cmp-metrics"></div>
+              </div>
+            </div>
+
+            <div class="scv-mid-right" id="hud-mid-right">
+              <!-- 右上角地图宿主点（scheme 1/2/3 时挂载在此；scheme 0 时迁回左下翼） -->
+              <div class="scv-map-mount" id="map-mount-tr"></div>
+
+              <!-- 模拟右侧演训配置与地图编辑抽屉（按 P 切换，验证右上小地图自动左移避让） -->
+              <aside class="ui-pod sim-editor-drawer" id="sim-editor-drawer" hidden aria-label="模拟右侧地图编辑抽屉">
+                <div class="sim-drawer-head">
+                  <strong>演训配置与地图编辑 [P]</strong>
+                  <button type="button" class="ui-btn" id="btn-close-sim-editor" style="height:22px;padding:0 7px">收起</button>
+                </div>
+                <div class="sim-drawer-note">
+                  打开右侧抽屉时，右上角战术地图自动顺滑左移 <b style="color:var(--ui-ch-ground)">278px</b> 避让，与编辑面板保持 10px 净空、零视觉遮挡。
+                </div>
+                <div class="sim-drawer-grid">
+                  <div class="sim-stat-box"><span>渲染基线</span><b>540p · A1</b></div>
+                  <div class="sim-stat-box"><span>动态碰撞盒</span><b>142 个</b></div>
+                  <div class="sim-stat-box"><span>M1A2 寻路</span><b>4m 就绪</b></div>
+                  <div class="sim-stat-box"><span>避让状态</span><b>自动左让</b></div>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- ROW 3：底栏（scheme 0 三舱挤压 vs scheme 1/2/3 双舱宽绰兵牌坞） -->
+          <footer class="scv-hud-bottom" id="hud-bottom-bar">
+            <!-- 左下翼：仅 scheme 0 基线对照时可见 -->
+            <div class="scv-bl-wing" id="hud-bl-wing" hidden>
+              <div class="scv-map-mount" id="map-mount-bl"></div>
+            </div>
+
+            <!-- 左/中底舱：按需编组肩栏 + 全战兵牌坞 -->
+            <div class="scv-deck-slot" id="hud-deck-slot">
+              <div class="ui-pod deck-cg-shoulder" id="deck-cg-shoulder" hidden aria-label="战区编组快捷胶囊">
+                <span class="deck-cg-shoulder-lbl" id="deck-cg-lbl">编组</span>
+                <div class="deck-cg-pills" id="deck-cg-pills"></div>
+              </div>
+
+              <section class="ui-pod scv-card-deck" id="hud-card-deck" aria-label="全战载具卡片指挥台">
+                <div class="scv-deck-head">
+                  <div class="deck-tabs">
+                    <button type="button" class="deck-tab is-active" data-tab="all">全军 (10)</button>
+                    <button type="button" class="deck-tab" data-tab="ground">地面 (5)</button>
+                    <button type="button" class="deck-tab" data-tab="heli">旋翼 (2)</button>
+                    <button type="button" class="deck-tab" data-tab="plane">固定翼 (3)</button>
+                  </div>
+                  <span class="deck-width-note" id="deck-width-note">底栏已解放 +258px · 兵牌舒展零挤压</span>
+                </div>
+                <div class="deck-cards-strip" id="deck-cards-strip"></div>
+              </section>
+            </div>
+
+            <!-- 右下翼：Live PiP 实况窗 + 遥测 + 3×2 命令盘 + 详情卡避让 -->
+            <div class="scv-br-wing" id="hud-br-wing">
+              <aside class="ui-pod sim-unit-detail" id="sim-unit-detail" hidden aria-label="模拟单位详情参数面板">
+                <div class="sim-drawer-head">
+                  <strong id="detail-title">M1A2 SEP v3 · 详细参数 [I]</strong>
+                  <button type="button" class="ui-btn" id="btn-close-sim-detail" style="height:20px;padding:0 6px;font-size:10px">×</button>
+                </div>
+                <div class="sim-drawer-note" id="detail-avoid-note">
+                  在 1080p 标准视口中与右上角地图保持充足垂直净空；切换至 <b>compact</b> 或 <b>16:9</b> 紧凑视口时自动贴至右下命令盘左侧。
+                </div>
+                <div class="sim-drawer-grid">
+                  <div class="sim-stat-box"><span>主炮</span><b>120mm M256A1</b></div>
+                  <div class="sim-stat-box"><span>穿深 / 射程</span><b>740mm / 2200m</b></div>
+                  <div class="sim-stat-box"><span>前装甲等效</span><b>920mm KE</b></div>
+                  <div class="sim-stat-box"><span>最大公路速</span><b>67 km/h</b></div>
+                </div>
+              </aside>
+
+              <section class="ui-pod scv-right-dock" aria-label="主选载具实况窗与命令盘">
+                <div class="pip-hero">
+                  <div class="pip-frame">
+                    <canvas id="hud-pip-canvas" width="180" height="128"></canvas>
+                    <span class="pip-live-tag"><i></i>LIVE</span>
+                  </div>
+                  <div class="insp-tele">
+                    <div class="insp-title">
+                      <strong id="insp-name">M1A2 SEP v3</strong>
+                      <button type="button" class="insp-detail-btn" id="btn-sim-detail" title="I：切换详细参数面板并检验避让">详情 I</button>
+                    </div>
+                    <div class="tele-grid">
+                      <div class="tele-kv"><span>状态</span><b id="insp-state" style="color:var(--ui-ch-ground)">巡航机动</b></div>
+                      <div class="tele-kv"><span>航速</span><b id="insp-speed">48 km/h</b></div>
+                      <div class="tele-kv"><span>坐标</span><b id="insp-coord">(420, -180)</b></div>
+                      <div class="tele-kv"><span>弹药</span><b>38 / 42</b></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;padding-top:2px;border-top:1px solid var(--ui-line-subtle)">
+                      <span style="color:var(--ui-state-danger);font-weight:800">● 自由开火</span>
+                      <span class="ui-mono" style="color:var(--ui-text-muted)">编组 [1]</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="cmd-grid">
+                  <button type="button" class="cmd-btn"><kbd>A</kbd><span>进攻机动</span></button>
+                  <button type="button" class="cmd-btn"><kbd>G</kbd><span>持续跟随</span></button>
+                  <button type="button" class="cmd-btn"><kbd>S</kbd><span>急停警戒</span></button>
+                  <button type="button" class="cmd-btn"><kbd>F</kbd><span>视角居中</span></button>
+                  <button type="button" class="cmd-btn"><kbd>Q/E</kbd><span>微调朝向</span></button>
+                  <button type="button" class="cmd-btn"><kbd>T</kbd><span>撤离战区</span></button>
+                </div>
+              </section>
+            </div>
+          </footer>
+        </div>
+
+        <!-- 居中 CIC 战略态势浮窗（仅 M 键选择居中 CIC 模式时显示） -->
+        <div class="cic-modal-backdrop" id="cic-modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="居中 CIC 战略态势图">
+          <div class="cic-modal-shell">
+            <div class="cic-map-slot" id="map-mount-cic"></div>
+            <aside class="cic-sitrep-side">
+              <div>
+                <div class="cic-side-head">
+                  <strong>CIC · AIRBASE 9KM</strong>
+                  <button type="button" class="ui-btn" id="btn-close-cic" style="height:22px;padding:0 7px">Esc</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:7px;margin-top:9px">
+                  <div class="cic-sector-card">
+                    <div class="cic-sector-row"><span>SECTOR ALFA</span><span class="ui-mono" style="color:var(--ui-state-safe)">100% 肃清</span></div>
+                    <div class="cic-bar-trk"><div class="cic-bar-fill" style="width:100%;background:var(--ui-state-safe)"></div></div>
+                  </div>
+                  <div class="cic-sector-card">
+                    <div class="cic-sector-row"><span>SECTOR BRAVO</span><span class="ui-mono" style="color:var(--ui-state-warn)">64% 争夺</span></div>
+                    <div class="cic-bar-trk"><div class="cic-bar-fill" style="width:64%;background:var(--ui-state-warn)"></div></div>
+                  </div>
+                  <div class="cic-sector-card">
+                    <div class="cic-sector-row"><span>SECTOR CHARLIE</span><span class="ui-mono" style="color:var(--ui-state-danger)">18% 威胁</span></div>
+                    <div class="cic-bar-trk"><div class="cic-bar-fill" style="width:18%;background:var(--ui-state-danger)"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div style="font-size:10.5px;color:var(--ui-text-secondary);line-height:1.5;border-top:1px solid rgba(255,255,255,0.10);padding-top:8px">
+                <div>• <b style="color:var(--ui-state-select)">左键拖拽</b>：平移战区视野</div>
+                <div>• <b style="color:var(--ui-state-select)">右键点击</b>：直接下达跨区机动</div>
+                <div>• <b style="color:var(--ui-state-select)">滚轮</b>：9KM ↔ 1KM 无级缩放</div>
+                <div>• <b style="color:var(--ui-state-select)">M / Esc</b>：毫秒收回右上小窗</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- F5 隐界面恢复键 -->
+        <button type="button" class="restore-hud-btn" id="btn-restore-hud" title="F5：恢复 HUD">
+          <span class="restore-hud-txt">恢复 HUD</span>
+          <span class="restore-hud-key">F5</span>
+        </button>
+
+        <!-- 唯一雷达核心DOM壳（在 map-mount-tr / map-mount-bl / map-mount-cic 之间无缝迁移，不销毁状态） -->
+        <div id="radar-dock-pool" hidden>
+          <section class="scv-radar-dock is-scheme-1" id="hud-radar-dock" data-radar-theme="military_glow" aria-label="9km 战术雷达">
+            <!-- 0 现役左下顶栏（仅 scheme 0 显示） -->
+            <div class="legacy-topbar" id="legacy-topbar" hidden>
+              <div class="legacy-topbar-grp">
+                <button type="button" class="legacy-micro-btn is-layer" data-mm-act="zoom-toggle">9KM</button>
+                <button type="button" class="legacy-micro-btn is-on" data-mm-act="routes">航线</button>
+                <button type="button" class="legacy-micro-btn is-on" data-mm-act="grid">网格</button>
+              </div>
+              <div class="legacy-topbar-grp">
+                <button type="button" class="legacy-micro-btn"><i class="legacy-follow-dot"></i>跟随</button>
+                <button type="button" class="legacy-micro-btn">居中 <span style="color:var(--ui-state-select)">F</span></button>
+              </div>
+            </div>
+
+            <!-- 1 方案 A：左侧外挂 26px 微耳条（仅 scheme 1 显示） -->
+            <div class="ear-rail" id="scheme1-ear-rail" aria-label="地图左耳控制条">
+              <button type="button" class="ico-ctrl-btn" data-mm-act="expand" title="展开/收起大地图 [M]"></button>
+              <button type="button" class="ico-ctrl-btn is-teal" data-mm-act="zoom-toggle" title="切换 9KM / 3KM 焦段">9K</button>
+              <div class="ear-sep"></div>
+              <button type="button" class="ico-ctrl-btn is-on" data-mm-act="routes" title="开关航线与盘旋圈"></button>
+              <button type="button" class="ico-ctrl-btn is-on" data-mm-act="grid" title="开关 MGRS 坐标网"></button>
+            </div>
+
+            <!-- 方案 1/2/3 主体面板容器 -->
+            <div class="scheme-1-frame" id="radar-frame-wrap">
+              <!-- 方案 1 四角 L 型准星 -->
+              <i class="reticle-corner tl" aria-hidden="true"></i>
+              <i class="reticle-corner tr" aria-hidden="true"></i>
+              <i class="reticle-corner bl" aria-hidden="true"></i>
+              <i class="reticle-corner br" aria-hidden="true"></i>
+
+              <!-- 2 方案 B：极细 20px 军工眉条（仅 scheme 2 显示） -->
+              <div class="c4isr-eyebrow" id="c4isr-eyebrow" hidden>
+                <span class="c4isr-title"><span>AIRBASE</span> · <b id="c4isr-range-lbl">9KM</b></span>
+                <div class="c4isr-actions">
+                  <button type="button" class="ico-ctrl-btn is-on" data-mm-act="routes" title="开关航线图层"></button>
+                  <button type="button" class="ico-ctrl-btn is-on" data-mm-act="grid" title="开关 MGRS 网格"></button>
+                  <button type="button" class="ico-ctrl-btn" data-mm-act="expand" title="展开/收起大地图 [M]"></button>
+                </div>
+              </div>
+
+              <!-- 3 方案 C：悬停滑出的左翼迷你胶囊（仅 scheme 3 显示） -->
+              <div class="scheme-3-hover-tray" id="scheme3-hover-tray" hidden>
+                <button type="button" class="ico-ctrl-btn" data-mm-act="expand" title="展开/收起大地图 [M]"></button>
+                <button type="button" class="ico-ctrl-btn is-teal" data-mm-act="zoom-toggle" title="切换 9KM / 3KM 焦段">9K</button>
+                <button type="button" class="ico-ctrl-btn is-on" data-mm-act="routes" title="开关航线图层"></button>
+                <button type="button" class="ico-ctrl-btn is-on" data-mm-act="grid" title="开关 MGRS 网格"></button>
+              </div>
+
+              <!-- 核心 1:1 地图画布区 -->
+              <div class="scv-minimap-box" id="hud-minimap-box" title="滚轮无级缩放 (9KM↔1KM) · 左键拖拽移动视野 · 右键下达远程机动">
+                <canvas id="hud-minimap-canvas" width="232" height="232"></canvas>
+                <div class="minimap-vignette" aria-hidden="true"></div>
+
+                <!-- 仅 scheme 0 保留的旧图内角标与浮钮 -->
+                <span class="legacy-badge-tl" id="legacy-badge-tl" hidden>9KM · 1.0×</span>
+                <div class="legacy-right-ctrls" id="legacy-right-ctrls" hidden>
+                  <button type="button" class="mm-float-btn" data-mm-act="zoom-in" title="放大">+</button>
+                  <button type="button" class="mm-float-btn" data-mm-act="zoom-out" title="缩小">−</button>
+                  <button type="button" class="mm-float-btn" data-mm-act="expand" title="展开大地图 [M]">⛶</button>
+                </div>
+                <span class="legacy-badge-bl" id="legacy-badge-bl" hidden>(0, 85) · 135m</span>
+                <span class="legacy-badge-br" id="legacy-badge-br" hidden>144Hz 同步</span>
+
+                <!-- 智能降噪指北针 -->
+                <button type="button" class="scv-compass-btn is-north-quiet" id="btn-mm-north" title="点击一键回正北向 (0°)" aria-label="指北针：回正北向">
+                  <svg id="mm-compass-svg" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+                    <polygon points="12,2.5 15.5,12 12,9.8 8.5,12" fill="#f0d372"></polygon>
+                    <polygon points="12,21.5 15.5,12 12,14.2 8.5,12" fill="#636b7c"></polygon>
+                  </svg>
+                  <span class="scv-compass-n">N</span>
+                </button>
+
+                <!-- 方案 1/2/3 Hover 时才显出的悬停坐标与 +/- 按钮 -->
+                <span class="hover-coord-pill" id="hover-coord-pill" hidden>X 0 · Z 0 · 9KM</span>
+                <div class="hover-zoom-pair" id="hover-zoom-pair">
+                  <button type="button" class="mm-float-btn" data-mm-act="zoom-in" title="放大地图">+</button>
+                  <button type="button" class="mm-float-btn" data-mm-act="zoom-out" title="缩小地图">−</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 0 现役左下雷达底部 1~6 编组条（仅 scheme 0 显示） -->
+            <div class="legacy-cg-strip" id="legacy-cg-strip" hidden></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 下区：双排紧凑评审控制台 ==================== -->
+    <footer class="control-dock" id="control-dock" aria-label="右上角战术地图方案评审控制台">
+      <div class="ctrl-row">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">布局方案</span>
+          <div class="flip-seg" id="scheme-seg" role="group" aria-label="雷达位置与样式对比">
+            <div class="flip-ink" id="scheme-flip-ink" aria-hidden="true"></div>
+            <button type="button" class="flip-seg-btn" data-scheme="0"><span class="kbd-hint">0</span> 现役左下</button>
+            <button type="button" class="flip-seg-btn is-active" data-scheme="1"><span class="kbd-hint">1</span> 方案A·左耳条 <span class="rec-badge">推荐</span></button>
+            <button type="button" class="flip-seg-btn" data-scheme="2"><span class="kbd-hint">2</span> 方案B·军工眉条</button>
+            <button type="button" class="flip-seg-btn" data-scheme="3"><span class="kbd-hint">3</span> 方案C·无框悬停</button>
+          </div>
+        </div>
+
+        <span class="ctrl-sep"></span>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">分组(1~6)</span>
+          <div class="mini-seg" id="group-mode-seg">
+            <button type="button" class="is-active" data-group-mode="on-demand">按需浮现(推荐)</button>
+            <button type="button" data-group-mode="badge-only">仅兵牌角标</button>
+            <button type="button" data-group-mode="legacy-6">传统6槽</button>
+          </div>
+          <button type="button" class="ui-btn" id="btn-toggle-groups" title="切换已有编组数量以测试按需浮现隐去效果">清空/重建编组</button>
+        </div>
+
+        <span class="ctrl-sep"></span>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">M键展开</span>
+          <div class="mini-seg" id="expand-mode-seg">
+            <button type="button" class="is-active" data-expand-mode="corner-anchor">角锚浮窗</button>
+            <button type="button" data-expand-mode="center-cic">居中CIC</button>
+          </div>
+          <button type="button" class="ui-btn" id="btn-expand-map">展开大地图 <span class="kbd-hint">M</span></button>
+          <button type="button" class="ui-btn" id="btn-avoid-editor">编辑避让 <span class="kbd-hint">P</span></button>
+          <button type="button" class="ui-btn" id="btn-avoid-detail">详卡避让 <span class="kbd-hint">I</span></button>
+          <button type="button" class="ui-btn" id="btn-toggle-dock" style="margin-left:auto">收起参数栏</button>
+        </div>
+      </div>
+
+      <div class="ctrl-row ctrl-row-2">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">雷达风格</span>
+          <div class="mini-seg" id="theme-seg">
+            <button type="button" class="is-active" data-theme="auto">双态联动</button>
+            <button type="button" data-theme="military_glow">军图微光</button>
+            <button type="button" data-theme="phosphor_radar">暗绿雷达</button>
+          </div>
+        </div>
+
+        <span class="ctrl-sep"></span>
+
+        <div class="ctrl-group">
+          <div class="ui-range-wrap">
+            <span class="ctrl-lbl">视野旋转</span>
+            <input type="range" class="ui-range" id="rng-yaw" min="-180" max="180" value="0" />
+            <span class="range-val" id="val-yaw">0°</span>
+          </div>
+          <button type="button" class="ui-btn" id="btn-reset-north" title="R：一键回正北向并重置视野">回正北 <span class="kbd-hint">R</span></button>
+        </div>
+
+        <span class="ctrl-sep"></span>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">尺码</span>
+          <div class="mini-seg" id="size-seg">
+            <button type="button" data-size="compact">compact</button>
+            <button type="button" class="is-active" data-size="lg">lg</button>
+            <button type="button" data-size="xl">xl</button>
+          </div>
+          <span class="ctrl-lbl">画幅</span>
+          <div class="mini-seg" id="aspect-seg">
+            <button type="button" class="is-active" data-aspect="full">full</button>
+            <button type="button" data-aspect="16:9">16:9</button>
+            <button type="button" data-aspect="21:9">21:9</button>
+          </div>
+          <span class="ctrl-lbl">材质</span>
+          <div class="mini-seg" id="glass-seg">
+            <button type="button" class="is-active" data-glass="glass">L1毛玻璃</button>
+            <button type="button" data-glass="solid">极速实底</button>
+          </div>
+        </div>
+
+        <span class="ctrl-sep"></span>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">动效</span>
+          <div class="mini-seg" id="motion-seg">
+            <button type="button" class="is-active" data-motion="spring">spring</button>
+            <button type="button" data-motion="esports">esports</button>
+            <button type="button" data-motion="reduced">reduced</button>
+          </div>
+          <div class="mini-seg" id="slowmo-seg">
+            <button type="button" class="is-active" data-slow="1">1.0×</button>
+            <button type="button" data-slow="2.8">0.35×慢</button>
+          </div>
+          <span class="ctrl-lbl">底景</span>
+          <div class="mini-seg" id="bg-seg">
+            <button type="button" class="is-active" data-bg="apron">停机坪</button>
+            <button type="button" data-bg="forest">林区</button>
+            <button type="button" data-bg="night">暗夜</button>
+          </div>
+          <button type="button" class="ui-btn" id="btn-wireframe">透视线 <span class="kbd-hint">G</span></button>
+          <button type="button" class="ui-btn" id="btn-copy-json">导出选定 JSON</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. 单源军事矢量图标（与 src/界面规范/图标与标绘.mjs 同源）
+      // =======================================================================
+      const SIL_PATHS = {
+        mbt: 'M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z M5.6 14.4h2.1v1.7H5.6Z M9.2 14.4h2.1v1.7H9.2Z M12.8 14.4h2.1v1.7H12.8Z M16.4 14.4h2.1v1.7H16.4Z',
+        ifv: 'M2.4 15.6 L3.2 10.2 L7.6 10.2 L8.8 7.5 L14.2 7.5 L15.0 8.8 L21.2 8.2 L21.4 9.3 L15.4 10.0 L18.8 10.5 L21.6 13.4 L21.0 16.0 L19.2 17.6 L4.2 17.6 Z',
+        arty: 'M2.2 15.2 L3.4 12.2 L6.4 12.2 L6.8 9.2 L12.2 9.2 L19.8 3.6 L20.9 5.0 L13.8 10.4 L14.4 12.2 L19.6 12.2 L21.2 14.6 L19.4 17.8 L3.6 17.8 Z',
+        aa: 'M2.6 15.2 L3.4 12.2 L18.8 12.2 L21.4 14.2 L20.0 17.6 L4.0 17.6 Z M5.2 11.4 L11.6 5.0 L13.6 7.0 L7.8 12.2 Z',
+        attack_heli: 'M3.0 6.0 H21.6 V7.4 H13.6 V9.4 H12.0 V7.4 H3.0 Z M2.0 10.6 L3.6 9.4 L4.4 11.8 L9.8 11.8 L11.4 9.4 L15.6 9.4 L18.2 11.2 L21.8 12.6 L22.2 13.8 L18.4 14.8 L15.0 15.4 L14.0 16.6 H9.6 L8.8 14.6 L4.2 13.6 L3.0 15.0 L2.0 14.0 Z',
+        trans_heli: 'M1.8 6.4 H10.8 V7.6 H7.0 V9.8 H5.6 V7.6 H1.8 Z M13.2 6.4 H22.2 V7.6 H18.4 V9.8 H17.0 V7.6 H13.2 Z M3.2 11.2 L5.4 9.8 H18.6 L21.4 11.8 L21.6 14.8 L18.8 16.4 H5.2 L2.6 14.6 Z',
+        cas: 'M12.0 1.8 L13.4 5.2 L13.6 9.4 L22.2 10.0 V13.0 L13.6 12.8 L13.4 15.4 L14.6 15.8 V17.8 H13.2 L13.0 19.0 L17.0 19.6 V21.8 L12.6 21.0 L12.0 22.2 L11.4 21.0 L7.0 21.8 V19.6 L11.0 19.0 L10.8 17.8 H9.4 V15.8 L10.6 15.4 L10.4 12.8 L1.8 13.0 V10.0 L10.4 9.4 L10.6 5.2 Z',
+        fighter: 'M12.0 1.6 L13.8 7.4 L21.8 14.2 L21.8 16.4 L14.2 14.6 L14.0 17.6 L17.4 20.0 L17.4 21.6 L12.8 20.4 L12.0 22.2 L11.2 20.4 L6.6 21.6 L6.6 20.0 L10.0 17.6 L9.8 14.6 L2.2 16.4 L2.2 14.2 L10.2 7.4 Z',
+      };
+
+      const CTRL_ICONS = {
+        expand: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 5.5V2.5h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/></svg>',
+        collapse: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5.5 2.5v3h-3M13.5 5.5h-3v-3M10.5 13.5v-3h3M2.5 10.5h3v3"/></svg>',
+        routes: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="3.5" cy="12.5" r="1.6" fill="currentColor"/><circle cx="12.5" cy="3.5" r="1.6" fill="currentColor"/><path stroke-dasharray="2.4 2" d="M4.8 11.2C7 9 9 7 11.2 4.8"/></svg>',
+        grid: '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5.5 2v12M10.5 2v12M2 5.5h12M2 10.5h12"/></svg>',
+      };
+
+      // =======================================================================
+      // 2. 全局演示状态
+      // =======================================================================
+      const BOUNDS = { minX: -4500, maxX: 4500, minZ: -4500, maxZ: 4500 };
+
+      const DECK_SLOTS = [
+        { id: 'm1a2', name: 'M1A2 SEP', kind: 'mbt', ch: 'ground', count: 3, hp: 0.94, ammo: 0.90, group: 1, x: -320, z: 420 },
+        { id: 'm2a3', name: 'M2A3 步战', kind: 'ifv', ch: 'ground', count: 2, hp: 0.88, ammo: 0.82, group: 1, x: -160, z: 540 },
+        { id: 'm109', name: 'M109A7 炮', kind: 'arty', ch: 'ground', count: 2, hp: 1.00, ammo: 0.76, group: null, x: -980, z: 1200 },
+        { id: 'patriot', name: '爱国者防空', kind: 'aa', ch: 'ground', count: 1, hp: 1.00, ammo: 1.00, group: null, x: -640, z: 1480 },
+        { id: 'ah64d', name: 'AH-64D', kind: 'attack_heli', ch: 'heli', count: 2, hp: 0.91, ammo: 0.72, group: 2, x: 460, z: -240 },
+        { id: 'uh60m', name: 'UH-60M', kind: 'trans_heli', ch: 'heli', count: 1, hp: 1.00, ammo: 1.00, group: null, x: -240, z: 980 },
+        { id: 'a10c', name: 'A-10C 雷电', kind: 'cas', ch: 'plane', count: 1, hp: 0.78, ammo: 0.66, group: 2, x: 1120, z: -980 },
+        { id: 'f35a', name: 'F-35A 闪电', kind: 'fighter', ch: 'plane', count: 1, hp: 0.92, ammo: 0.88, group: null, x: -1800, z: -1500 },
+      ];
+
+      const ZONES = [
+        { id: 'A', name: 'ALFA 航站楼', x: -560, z: 420, r: 520, state: 'safe', color: '#3cd69f' },
+        { id: 'B', name: 'BRAVO 北跑道', x: 1150, z: -480, r: 620, state: 'warn', color: '#ffb800' },
+        { id: 'C', name: 'CHARLIE 东油库', x: 2200, z: 1650, r: 580, state: 'danger', color: '#ff5266' },
+      ];
+
+      const state = {
+        scheme: 1,                  // 0=现役左下 | 1=方案A左耳条 | 2=方案B军工眉条 | 3=方案C无框悬停
+        groupMode: 'on-demand',     // 'on-demand' | 'badge-only' | 'legacy-6'
+        expandMode: 'corner-anchor',// 'corner-anchor' | 'center-cic'
+        expanded: false,
+        themeMode: 'auto',          // 'auto' | 'military_glow' | 'phosphor_radar'
+        layers: { routes: true, grid: true },
+        groupsPopulated: true,
+        activeGroup: 1,
+        selectedCardId: 'm1a2',
+        deckTab: 'all',
+        editorOpen: false,
+        detailOpen: false,
+        satOpen: false,
+        hudHidden: false,
+        wireframe: false,
+        size: 'lg',
+        aspect: 'full',
+        glass: 'glass',
+        motion: 'spring',
+        slowmo: 1,
+        bgMode: 'apron',
+
+        // 镜头与小地图相机
+        camX: 120,
+        camZ: 180,
+        camSpan: 1150,
+        camYawDeg: 0,
+        mmRangeM: 9000,
+        mmTargetRangeM: 9000,
+        mmCenterX: 0,
+        mmCenterZ: 0,
+        mmTargetCenterX: 0,
+        mmTargetCenterZ: 0,
+        hoverWorld: null,
+
+        // 动态航点与波纹
+        pings: [],
+        waypoints: [{ x: 1120, z: -420, t: 0 }],
+        simTimeSec: 258,
+      };
+
+      const UNITS = [
+        { id: 'u1', slot: 'm1a2', ch: 'ground', x: -240, z: 320, tx: 340, tz: 120, yaw: 0.4, speed: 34 },
+        { id: 'u2', slot: 'm1a2', ch: 'ground', x: -340, z: 460, tx: 220, tz: 210, yaw: 0.45, speed: 34 },
+        { id: 'u3', slot: 'm2a3', ch: 'ground', x: -120, z: 540, tx: 460, tz: 240, yaw: 0.3, speed: 40 },
+        { id: 'u4', slot: 'm109', ch: 'ground', x: -960, z: 1220, tx: -960, tz: 1220, yaw: -0.7, speed: 0 },
+        { id: 'u5', slot: 'patriot', ch: 'ground', x: -640, z: 1480, tx: -640, tz: 1480, yaw: -0.5, speed: 0 },
+        { id: 'h1', slot: 'ah64d', ch: 'heli', x: 520, z: -220, yaw: -1.1, orbitCx: 780, orbitCz: -320, orbitR: 380, angle: 0.3 },
+        { id: 'h2', slot: 'uh60m', ch: 'heli', x: -260, z: 920, yaw: 0.1, orbitCx: -260, orbitCz: 920, orbitR: 160, angle: 2.1 },
+        { id: 'p1', slot: 'a10c', ch: 'plane', x: 1200, z: -700, yaw: 1.2, orbitCx: 1150, orbitCz: -480, orbitR: 1100, angle: 0.8 },
+        { id: 'p2', slot: 'f35a', ch: 'plane', x: -1600, z: -1200, yaw: 2.0, orbitCx: 400, orbitCz: 200, orbitR: 2200, angle: 3.1 },
+      ];
+
+      const HORDES = [
+        { x: 1320, z: -560, tier: 2, vx: -12, vz: 6 },
+        { x: 1640, z: -260, tier: 1, vx: -8, vz: -4 },
+        { x: 2120, z: 1460, tier: 3, vx: -10, vz: -8 },
+        { x: 2420, z: 1840, tier: 2, vx: -6, vz: -12 },
+        { x: 1940, z: 1920, tier: 1, vx: 6, vz: -10 },
+        { x: 640, z: 1280, tier: 1, vx: -5, vz: -9 },
+      ];
+
+      // =======================================================================
+      // 3. 离屏烘焙高保真 9km Airbase 地形底图（军图微光 & 暗绿雷达双主题缓存）
+      // =======================================================================
+      const MM_S = 512;
+      const BUILDINGS = [];
+      const ROADS = [];
+
+      function buildProceduralAirbase() {
+        // 主副跑道与滑行道
+        ROADS.push(
+          { type: 'runway', pts: [[-1850, -320], [1650, -320]], w: 120 },
+          { type: 'runway', pts: [[-1450, 220], [1900, 220]], w: 105 },
+          { type: 'taxi', pts: [[-1450, -320], [-1450, 220]], w: 48 },
+          { type: 'taxi', pts: [[-300, -320], [-300, 220]], w: 48 },
+          { type: 'taxi', pts: [[1250, -320], [1250, 220]], w: 52 },
+          // 主要公路网
+          { type: 'major', pts: [[-4400, -1800], [-2400, -1100], [-600, -780], [1800, -780], [4400, -1350]], w: 42 },
+          { type: 'major', pts: [[-4400, 1450], [-1900, 1180], [-200, 820], [1600, 1150], [4400, 1850]], w: 40 },
+          { type: 'major', pts: [[-1100, -4400], [-740, -1200], [-560, 820], [-820, 4400]], w: 40 },
+          { type: 'major', pts: [[1750, -4400], [1650, -780], [2100, 1150], [2480, 4400]], w: 36 },
+          // 次级支路
+          { type: 'minor', pts: [[-2600, -2800], [-1200, -1800], [600, -2100], [3200, -2600]], w: 20 },
+          { type: 'minor', pts: [[380, 820], [520, 2100], [1200, 3400]], w: 20 },
+          { type: 'minor', pts: [[2100, 1150], [3100, 400], [4200, -200]], w: 20 },
+        );
+
+        // 确定性伪随机生成机场机库、航站楼与东侧城区建筑块
+        let seed = 13379;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+        // 航站区与机堡
+        for (let i = 0; i < 42; i++) {
+          BUILDINGS.push({
+            x: -1350 + (i % 7) * 260 + (rnd() - 0.5) * 40,
+            z: 390 + Math.floor(i / 7) * 95 + (rnd() - 0.5) * 24,
+            w: 65 + rnd() * 75,
+            d: 36 + rnd() * 42,
+            tier: i % 3 === 0 ? 2 : 1,
+          });
+        }
+        // 东北/东南城镇建筑群
+        for (let i = 0; i < 240; i++) {
+          const cx = 1400 + rnd() * 2700;
+          const cz = -3400 + rnd() * 6800;
+          if (Math.abs(cz + 60) < 420 && cx < 2000) continue;
+          BUILDINGS.push({
+            x: cx, z: cz,
+            w: 44 + rnd() * 88,
+            d: 40 + rnd() * 78,
+            tier: rnd() > 0.72 ? 2 : 1,
+          });
+        }
+        // 西北仓储区
+        for (let i = 0; i < 75; i++) {
+          BUILDINGS.push({
+            x: -2300 + rnd() * 1400,
+            z: -3200 + rnd() * 1900,
+            w: 55 + rnd() * 95,
+            d: 45 + rnd() * 65,
+            tier: 1,
+          });
+        }
+      }
+      buildProceduralAirbase();
+
+      const cachedThemes = {};
+      function worldToTex(wx, wz, size) {
+        const u = (wx - BOUNDS.minX) / (BOUNDS.maxX - BOUNDS.minX);
+        const v = (wz - BOUNDS.minZ) / (BOUNDS.maxZ - BOUNDS.minZ);
+        return [u * size, v * size];
+      }
+
+      function getBakedThemeCanvas(themeId) {
+        if (cachedThemes[themeId]) return cachedThemes[themeId];
+        const c = document.createElement('canvas');
+        c.width = MM_S; c.height = MM_S;
+        const ctx = c.getContext('2d');
+        const isPhos = themeId === 'phosphor_radar';
+
+        // 1. 基底草地与地貌渐变
+        ctx.fillStyle = isPhos ? '#06120b' : '#1b2c25';
+        ctx.fillRect(0, 0, MM_S, MM_S);
+
+        // 2. 林地生态斑块
+        ctx.fillStyle = isPhos ? 'rgba(22, 82, 46, 0.34)' : 'rgba(34, 66, 52, 0.72)';
+        const woods = [
+          [-2100, 2400, 950], [-800, -2900, 1100], [3100, -2400, 820],
+          [820, 2900, 980], [3550, 2900, 900], [-1400, 3400, 740],
+        ];
+        woods.forEach(([wx, wz, r]) => {
+          const [tx, ty] = worldToTex(wx, wz, MM_S);
+          const tr = (r / 9000) * MM_S;
+          ctx.beginPath();
+          ctx.ellipse(tx, ty, tr, tr * 0.74, 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 3. 停机坪混凝土基底
+        const [ax1, ay1] = worldToTex(-2050, -520, MM_S);
+        const [ax2, ay2] = worldToTex(2050, 560, MM_S);
+        ctx.fillStyle = isPhos ? 'rgba(30, 96, 56, 0.25)' : 'rgba(64, 73, 82, 0.72)';
+        ctx.fillRect(ax1, ay1, ax2 - ax1, ay2 - ay1);
+
+        // 4. 地形等高线
+        ctx.strokeStyle = isPhos ? 'rgba(56, 212, 126, 0.14)' : 'rgba(130, 178, 154, 0.16)';
+        ctx.lineWidth = 1;
+        for (let k = 0; k < 5; k++) {
+          ctx.beginPath();
+          const base = 60 + k * 84;
+          for (let x = 0; x <= MM_S; x += 16) {
+            const y = base + Math.sin(x * 0.018 + k) * 26 + Math.cos(x * 0.008 - k) * 14;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // 5. 西侧弯曲河道 + 岸线柔光
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const riverPath = () => {
+          ctx.beginPath();
+          const pts = [[-3300, -4500], [-3050, -2400], [-3480, -350], [-2920, 1450], [-3400, 4500]];
+          pts.forEach(([wx, wz], idx) => {
+            const [px, py] = worldToTex(wx, wz, MM_S);
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+        };
+        riverPath();
+        ctx.strokeStyle = isPhos ? 'rgba(56, 212, 126, 0.26)' : 'rgba(104, 200, 255, 0.34)';
+        ctx.lineWidth = 34;
+        ctx.stroke();
+        riverPath();
+        ctx.strokeStyle = isPhos ? '#04120c' : '#103152';
+        ctx.lineWidth = 26;
+        ctx.stroke();
+        ctx.restore();
+
+        // 6. 跑道与公路路网（带微光层）
+        ctx.lineCap = 'butt';
+        ROADS.forEach(r => {
+          const pxW = Math.max(1.2, (r.w / 9000) * MM_S);
+          const drawRoad = () => {
+            ctx.beginPath();
+            r.pts.forEach(([wx, wz], idx) => {
+              const [px, py] = worldToTex(wx, wz, MM_S);
+              if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+          };
+          // 光晕
+          drawRoad();
+          ctx.strokeStyle = r.type === 'runway'
+            ? (isPhos ? 'rgba(64, 224, 128, 0.25)' : 'rgba(246, 222, 134, 0.26)')
+            : (isPhos ? 'rgba(42, 168, 92, 0.14)' : 'rgba(210, 220, 226, 0.14)');
+          ctx.lineWidth = pxW + 4;
+          ctx.stroke();
+          // 实心路芯
+          drawRoad();
+          ctx.strokeStyle = r.type === 'runway'
+            ? (isPhos ? '#2e9458' : '#edd57d')
+            : r.type === 'taxi'
+              ? (isPhos ? '#237044' : '#b7bec6')
+              : r.type === 'major'
+                ? (isPhos ? '#247a46' : '#cfd5da')
+                : (isPhos ? '#16482a' : '#8d98a4');
+          ctx.lineWidth = pxW;
+          ctx.stroke();
+        });
+
+        // 7. 建筑群轮廓
+        BUILDINGS.forEach(b => {
+          const [px, py] = worldToTex(b.x, b.z, MM_S);
+          const pw = Math.max(2, (b.w / 9000) * MM_S);
+          const pd = Math.max(2, (b.d / 9000) * MM_S);
+          ctx.fillStyle = isPhos ? 'rgba(42, 188, 102, 0.20)' : 'rgba(202, 210, 220, 0.44)';
+          ctx.strokeStyle = isPhos ? 'rgba(68, 226, 132, 0.56)' : 'rgba(12, 16, 22, 0.78)';
+          ctx.lineWidth = 0.8;
+          ctx.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+          ctx.strokeRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+        });
+
+        cachedThemes[themeId] = c;
+        return c;
+      }
+
+      // 复用离屏迷雾缓冲，避免 60Hz 重复创建 DOM Canvas
+      const fogCanvas = document.createElement('canvas');
+      let fogDotPattern = null;
+      let fogDotPatternColor = '';
+      function getFogDotPattern(ctx, color) {
+        if (fogDotPattern && fogDotPatternColor === color) return fogDotPattern;
+        const pc = document.createElement('canvas');
+        pc.width = 6; pc.height = 6;
+        const pctx = pc.getContext('2d');
+        pctx.fillStyle = color;
+        pctx.fillRect(1, 1, 1.5, 1.5);
+        pctx.fillRect(4, 4, 1.2, 1.2);
+        fogDotPattern = ctx.createPattern(pc, 'repeat');
+        fogDotPatternColor = color;
+        return fogDotPattern;
+      }
+
+      // =======================================================================
+      // 4. 战术小地图实时渲染与交互引擎
+      // =======================================================================
+      function getActiveRadarTheme() {
+        if (state.themeMode === 'military_glow' || state.themeMode === 'phosphor_radar') return state.themeMode;
+        return state.expanded ? 'phosphor_radar' : 'military_glow';
+      }
+
+      function computeViewport() {
+        const range = state.mmRangeM;
+        const half = range * 0.5;
+        const minX = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX - range, state.mmCenterX - half));
+        const minZ = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ - range, state.mmCenterZ - half));
+        return {
+          range,
+          minX,
+          maxX: minX + range,
+          minZ,
+          maxZ: minZ + range,
+          cx: minX + half,
+          cz: minZ + half,
+        };
+      }
+
+      function worldToMm(wx, wz, vp, W, H) {
+        return [
+          ((wx - vp.minX) / vp.range) * W,
+          ((wz - vp.minZ) / vp.range) * H,
+        ];
+      }
+
+      function mmToWorld(px, py, vp, W, H) {
+        return {
+          x: vp.minX + (px / W) * vp.range,
+          z: vp.minZ + (py / H) * vp.range,
+        };
+      }
+
+      function renderMinimap(nowMs) {
+        const canvas = document.getElementById('hud-minimap-canvas');
+        if (!canvas || state.hudHidden) return;
+        const rect = canvas.getBoundingClientRect();
+        const cssW = Math.max(120, Math.round(rect.width));
+        const cssH = Math.max(120, Math.round(rect.height));
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const themeId = getActiveRadarTheme();
+        const isPhos = themeId === 'phosphor_radar';
+        const dock = document.getElementById('hud-radar-dock');
+        if (dock && dock.dataset.radarTheme !== themeId) dock.dataset.radarTheme = themeId;
+
+        const vp = computeViewport();
+        const baked = getBakedThemeCanvas(themeId);
+        const sx = ((vp.minX - BOUNDS.minX) / 9000) * MM_S;
+        const sy = ((vp.minZ - BOUNDS.minZ) / 9000) * MM_S;
+        const sw = (vp.range / 9000) * MM_S;
+        const sh = (vp.range / 9000) * MM_S;
+
+        ctx.clearRect(0, 0, cssW, cssH);
+        ctx.drawImage(baked, sx, sy, sw, sh, 0, 0, cssW, cssH);
+
+        // <=3600m 矢量增强高清道路/建筑重绘
+        if (vp.range <= 3800) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ROADS.forEach(r => {
+            ctx.beginPath();
+            r.pts.forEach(([wx, wz], idx) => {
+              const [px, py] = worldToMm(wx, wz, vp, cssW, cssH);
+              if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.strokeStyle = r.type === 'runway'
+              ? (isPhos ? 'rgba(64,224,128,0.68)' : 'rgba(246,222,134,0.92)')
+              : (isPhos ? 'rgba(42,168,92,0.58)' : 'rgba(220,226,232,0.78)');
+            ctx.lineWidth = Math.max(1.2, (r.w / vp.range) * cssW);
+            ctx.stroke();
+          });
+          BUILDINGS.forEach(b => {
+            if (b.x < vp.minX - 150 || b.x > vp.maxX + 150 || b.z < vp.minZ - 150 || b.z > vp.maxZ + 150) return;
+            const [px, py] = worldToMm(b.x, b.z, vp, cssW, cssH);
+            const pw = (b.w / vp.range) * cssW;
+            const pd = (b.d / vp.range) * cssH;
+            ctx.fillStyle = isPhos ? 'rgba(42,188,102,0.18)' : 'rgba(216,224,234,0.34)';
+            ctx.strokeStyle = isPhos ? 'rgba(68,226,132,0.62)' : 'rgba(10,14,20,0.85)';
+            ctx.lineWidth = 1;
+            ctx.fillRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+            ctx.strokeRect(px - pw * 0.5, py - pd * 0.5, pw, pd);
+          });
+          ctx.restore();
+        }
+
+        // 双通道战争迷雾（未探索深灰罩 + 点阵，挖出友军与占领区 A 视野圆）
+        if (fogCanvas.width !== cssW || fogCanvas.height !== cssH) {
+          fogCanvas.width = cssW; fogCanvas.height = cssH;
+        }
+        const fctx = fogCanvas.getContext('2d');
+        fctx.globalCompositeOperation = 'source-over';
+        fctx.clearRect(0, 0, cssW, cssH);
+        fctx.fillStyle = isPhos ? 'rgba(3, 8, 5, 0.72)' : 'rgba(6, 10, 16, 0.68)';
+        fctx.fillRect(0, 0, cssW, cssH);
+        const pat = getFogDotPattern(fctx, isPhos ? 'rgba(56, 220, 124, 0.22)' : 'rgba(164, 216, 228, 0.20)');
+        if (pat) {
+          fctx.fillStyle = pat;
+          fctx.fillRect(0, 0, cssW, cssH);
+        }
+        fctx.globalCompositeOperation = 'destination-out';
+        const punchVision = (wx, wz, radiusM) => {
+          const [px, py] = worldToMm(wx, wz, vp, cssW, cssH);
+          const pr = (radiusM / vp.range) * cssW;
+          const g = fctx.createRadialGradient(px, py, pr * 0.62, px, py, pr);
+          g.addColorStop(0, 'rgba(0,0,0,1)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          fctx.fillStyle = g;
+          fctx.beginPath();
+          fctx.arc(px, py, pr, 0, Math.PI * 2);
+          fctx.fill();
+        };
+        punchVision(-560, 420, 1550);
+        UNITS.forEach(u => punchVision(u.x, u.z, u.ch === 'plane' ? 1600 : 1050));
+        ctx.drawImage(fogCanvas, 0, 0, cssW, cssH);
+
+        // 暗绿雷达扫描线与距圈刻度
+        if (isPhos) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(68, 226, 132, 0.14)';
+          ctx.lineWidth = 1;
+          [0.25, 0.5, 0.75].forEach(f => {
+            ctx.beginPath();
+            ctx.arc(cssW * 0.5, cssH * 0.5, cssW * 0.5 * f, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+          const sweepA = ((nowMs * 0.0012) % (Math.PI * 2));
+          ctx.strokeStyle = 'rgba(86, 240, 148, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(cssW * 0.5, cssH * 0.5);
+          ctx.lineTo(cssW * 0.5 + Math.cos(sweepA) * cssW * 0.7, cssH * 0.5 + Math.sin(sweepA) * cssH * 0.7);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // MGRS 网格
+        if (state.layers.grid) {
+          const step = vp.range <= 2400 ? 500 : 1500;
+          ctx.save();
+          ctx.strokeStyle = isPhos ? 'rgba(54, 214, 120, 0.15)' : 'rgba(180, 220, 232, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.font = '600 8.5px Consolas, monospace';
+          ctx.fillStyle = isPhos ? 'rgba(116, 232, 162, 0.55)' : 'rgba(216, 232, 240, 0.48)';
+          const startX = Math.ceil(vp.minX / step) * step;
+          for (let gx = startX; gx <= vp.maxX; gx += step) {
+            const [px] = worldToMm(gx, 0, vp, cssW, cssH);
+            ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, cssH); ctx.stroke();
+            if (px > 18 && px < cssW - 22) ctx.fillText(`${(gx / 1000).toFixed(1)}`, px + 2, 10);
+          }
+          const startZ = Math.ceil(vp.minZ / step) * step;
+          for (let gz = startZ; gz <= vp.maxZ; gz += step) {
+            const [, py] = worldToMm(0, gz, vp, cssW, cssH);
+            ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(cssW, py); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // A/B/C 三占领区（45°斜线填充 + 边框）
+        ZONES.forEach(z => {
+          const [px, py] = worldToMm(z.x, z.z, vp, cssW, cssH);
+          const pr = (z.r / vp.range) * cssW;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.strokeStyle = z.color;
+          ctx.globalAlpha = 0.26;
+          ctx.lineWidth = 1.2;
+          for (let d = -pr * 2; d <= pr * 2; d += 7) {
+            ctx.beginPath();
+            ctx.moveTo(px + d - pr, py + pr);
+            ctx.lineTo(px + d + pr, py - pr);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.save();
+          ctx.strokeStyle = z.color;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = '800 10px Consolas, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = '#07090d';
+          ctx.strokeText(z.id, px, py);
+          ctx.fillStyle = z.color;
+          ctx.fillText(z.id, px, py);
+          ctx.restore();
+        });
+
+        // 航线与盘旋圈
+        if (state.layers.routes) {
+          ctx.save();
+          UNITS.forEach(u => {
+            if (u.ch === 'ground' && (Math.hypot(u.tx - u.x, u.tz - u.z) > 20)) {
+              const [ux, uy] = worldToMm(u.x, u.z, vp, cssW, cssH);
+              const [tx, ty] = worldToMm(u.tx, u.tz, vp, cssW, cssH);
+              ctx.strokeStyle = 'rgba(56, 229, 192, 0.72)';
+              ctx.setLineDash([4, 3]);
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(tx, ty); ctx.stroke();
+            } else if (u.ch === 'plane') {
+              const [cx, cy] = worldToMm(u.orbitCx, u.orbitCz, vp, cssW, cssH);
+              const cr = (u.orbitR / vp.range) * cssW;
+              ctx.strokeStyle = 'rgba(177, 151, 252, 0.42)';
+              ctx.setLineDash([4, 4]);
+              ctx.lineWidth = 1.1;
+              ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.stroke();
+            }
+          });
+          ctx.restore();
+        }
+
+        // 右键机动波纹
+        state.pings.forEach(p => {
+          const age = (nowMs - p.born) / 1400;
+          if (age < 0 || age > 1) return;
+          const [px, py] = worldToMm(p.x, p.z, vp, cssW, cssH);
+          ctx.save();
+          ctx.strokeStyle = `rgba(56, 229, 192, ${(1 - age) * 0.9})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(px, py, 3 + age * 18, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 丧尸团簇军标（#ff5266 红菱形）
+        HORDES.forEach(h => {
+          const [px, py] = worldToMm(h.x, h.z, vp, cssW, cssH);
+          const r = 3.2 + h.tier * 1.1;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.fillStyle = '#ff5266';
+          ctx.strokeStyle = '#080a0f';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(0, -r); ctx.lineTo(r, 0); ctx.lineTo(0, r); ctx.lineTo(-r, 0); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        });
+
+        // 友军单位（7 维零撞色硬黑描边）
+        UNITS.forEach(u => {
+          const [px, py] = worldToMm(u.x, u.z, vp, cssW, cssH);
+          ctx.save();
+          ctx.translate(px, py);
+          const col = u.ch === 'ground'
+            ? (isPhos ? '#9bf5e0' : '#38e5c0')
+            : u.ch === 'heli' ? '#68c8ff' : '#b197fc';
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#06080d';
+          ctx.lineWidth = 1.6;
+          if (u.ch === 'ground') {
+            ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          } else if (u.ch === 'heli') {
+            ctx.rotate(u.yaw);
+            ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-3.5, 3.4); ctx.lineTo(-2, 0); ctx.lineTo(-3.5, -3.4); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          } else {
+            ctx.rotate(u.yaw);
+            ctx.beginPath(); ctx.moveTo(6.2, 0); ctx.lineTo(-4.2, 4.4); ctx.lineTo(-2.5, 0); ctx.lineTo(-4.2, -4.4); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // 144Hz 同步旋转视野梯形/黄框
+        const [vx, vy] = worldToMm(state.camX, state.camZ, vp, cssW, cssH);
+        const halfW = ((state.camSpan * 0.65) / vp.range) * cssW;
+        const halfH = ((state.camSpan * 0.42) / vp.range) * cssH;
+        ctx.save();
+        ctx.translate(vx, vy);
+        ctx.rotate((state.camYawDeg * Math.PI) / 180);
+        ctx.strokeStyle = 'rgba(240, 211, 114, 0.94)';
+        ctx.lineWidth = 1.4;
+        ctx.fillStyle = 'rgba(240, 211, 114, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(-halfW * 0.86, -halfH);
+        ctx.lineTo(halfW * 0.86, -halfH);
+        ctx.lineTo(halfW * 1.12, halfH);
+        ctx.lineTo(-halfW * 1.12, halfH);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // 动态军用比例尺微条（放在左下部，方案 0 避开旧角标）
+        const barW = Math.max(26, Math.round(cssW * 0.16));
+        const meters = Math.round((barW / cssW) * vp.range / 100) * 100 || 100;
+        const realBarPx = (meters / vp.range) * cssW;
+        const barY = state.scheme === 0 ? cssH - 28 : cssH - 12;
+        const barX = 8;
+        ctx.save();
+        ctx.strokeStyle = isPhos ? 'rgba(116, 232, 162, 0.82)' : 'rgba(220, 234, 244, 0.82)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(barX, barY - 3); ctx.lineTo(barX, barY); ctx.lineTo(barX + realBarPx, barY); ctx.lineTo(barX + realBarPx, barY - 3);
+        ctx.stroke();
+        ctx.font = '700 8.5px Consolas, monospace';
+        ctx.fillStyle = isPhos ? '#8ef0b6' : '#dbeaf0';
+        ctx.strokeStyle = '#06080d';
+        ctx.lineWidth = 2.4;
+        const lbl = meters >= 1000 ? `${(meters / 1000).toFixed(1)}km` : `${meters}m`;
+        ctx.strokeText(lbl, barX + 2, barY - 4);
+        ctx.fillText(lbl, barX + 2, barY - 4);
+        ctx.restore();
+
+        ctx.restore();
+
+        // 同步指北针与模式文案
+        const compassSvg = document.getElementById('mm-compass-svg');
+        const compassBtn = document.getElementById('btn-mm-north');
+        if (compassSvg && compassBtn) {
+          compassSvg.style.transform = `rotate(${-state.camYawDeg}deg)`;
+          const isQuiet = Math.abs(state.camYawDeg) < 1;
+          compassBtn.classList.toggle('is-north-quiet', isQuiet);
+          compassBtn.classList.toggle('is-rotated', !isQuiet);
+        }
+
+        const rKm = (state.mmRangeM / 1000).toFixed(state.mmRangeM >= 8900 ? 0 : 1);
+        const zoomFactor = (9000 / state.mmRangeM).toFixed(1);
+        const tl = document.getElementById('legacy-badge-tl');
+        if (tl) tl.textContent = `${rKm}KM · ${zoomFactor}×`;
+        const bl = document.getElementById('legacy-badge-bl');
+        if (bl) bl.textContent = `(${Math.round(state.camX)}, ${Math.round(state.camZ)}) · ${Math.round(state.camSpan * 0.14)}m`;
+        const c4lbl = document.getElementById('c4isr-range-lbl');
+        if (c4lbl) c4lbl.textContent = state.mmRangeM >= 8900 ? '9KM' : `${rKm}KM · ${zoomFactor}×`;
+
+        const hoverPill = document.getElementById('hover-coord-pill');
+        if (hoverPill) {
+          if (state.hoverWorld) {
+            hoverPill.textContent = `X ${Math.round(state.hoverWorld.x)} · Z ${Math.round(state.hoverWorld.z)} · ${rKm}KM`;
+          } else {
+            hoverPill.textContent = `${rKm}KM · ${zoomFactor}×`;
+          }
+        }
+      }
+
+      // =======================================================================
+      // 5. 主战场 2.5D 仿真实时舞台画布 & Live PiP 渲染
+      // =======================================================================
+      function renderMainStage(nowMs) {
+        const canvas = document.getElementById('battle-canvas');
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(320, Math.round(rect.width * 0.65));
+        const h = Math.max(180, Math.round(rect.height * 0.65));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w; canvas.height = h;
+        }
+        const ctx = canvas.getContext('2d');
+        const bg = state.bgMode;
+
+        // 540p A1 微缩沙盘风格背景底色
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        if (bg === 'night') {
+          g.addColorStop(0, '#0a0f18'); g.addColorStop(1, '#131d28');
+        } else if (bg === 'forest') {
+          g.addColorStop(0, '#1f2c21'); g.addColorStop(1, '#2d402c');
+        } else {
+          g.addColorStop(0, '#2a2e34'); g.addColorStop(1, '#3b3e42');
+        }
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.rotate((-state.camYawDeg * Math.PI) / 180);
+        const scale = w / Math.max(380, state.camSpan);
+        ctx.scale(scale, scale * 0.82); // 微缩俯视纵深透视压扁感
+        ctx.translate(-state.camX, -state.camZ);
+
+        // 地表区块格与林地
+        ctx.fillStyle = bg === 'night' ? 'rgba(20, 42, 34, 0.45)' : 'rgba(54, 86, 58, 0.48)';
+        [[-2100, 2400, 900], [-800, -2900, 1000], [820, 2900, 920]].forEach(([wx, wz, r]) => {
+          ctx.beginPath(); ctx.ellipse(wx, wz, r, r * 0.72, 0.3, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // 停机坪混凝土地坪
+        ctx.fillStyle = bg === 'night' ? '#1a2029' : '#4a4f56';
+        ctx.fillRect(-2050, -520, 4100, 1080);
+
+        // 公路与跑道
+        ROADS.forEach(r => {
+          ctx.beginPath();
+          r.pts.forEach(([wx, wz], idx) => idx === 0 ? ctx.moveTo(wx, wz) : ctx.lineTo(wx, wz));
+          ctx.strokeStyle = r.type === 'runway'
+            ? (bg === 'night' ? '#363d4a' : '#2d3138')
+            : (bg === 'night' ? '#252b36' : '#5f656e');
+          ctx.lineWidth = r.w;
+          ctx.stroke();
+
+          if (r.type === 'runway') {
+            ctx.save();
+            ctx.setLineDash([42, 36]);
+            ctx.strokeStyle = bg === 'night' ? 'rgba(240, 211, 114, 0.45)' : 'rgba(240, 211, 114, 0.72)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+
+        // 微缩立体建筑与投影
+        BUILDINGS.forEach(b => {
+          if (Math.abs(b.x - state.camX) > state.camSpan && Math.abs(b.z - state.camZ) > state.camSpan) return;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+          ctx.fillRect(b.x - b.w * 0.5 + 10, b.z - b.d * 0.5 + 12, b.w, b.d);
+          ctx.fillStyle = bg === 'night' ? '#2a3340' : '#7b828e';
+          ctx.fillRect(b.x - b.w * 0.5, b.z - b.d * 0.5, b.w, b.d);
+          ctx.strokeStyle = 'rgba(20, 24, 30, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x - b.w * 0.5, b.z - b.d * 0.5, b.w, b.d);
+        });
+
+        // 占领区地面边界圈
+        ZONES.forEach(z => {
+          ctx.strokeStyle = z.color;
+          ctx.lineWidth = 8;
+          ctx.globalAlpha = 0.35;
+          ctx.beginPath(); ctx.arc(z.x, z.z, z.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        });
+
+        // 友军与机动航线
+        UNITS.forEach(u => {
+          if (u.ch === 'ground' && Math.hypot(u.tx - u.x, u.tz - u.z) > 20) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 229, 192, 0.65)';
+            ctx.setLineDash([16, 12]);
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(u.x, u.z); ctx.lineTo(u.tx, u.tz); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.save();
+          ctx.translate(u.x, u.z);
+          ctx.rotate(u.yaw);
+          const col = u.ch === 'ground' ? '#38e5c0' : u.ch === 'heli' ? '#68c8ff' : '#b197fc';
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.fillRect(-14, -6, 32, 18);
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#090a0f';
+          ctx.lineWidth = 3;
+          ctx.fillRect(-16, -9, 32, 18);
+          ctx.strokeRect(-16, -9, 32, 18);
+          ctx.restore();
+        });
+
+        // 丧尸群微缩红点
+        HORDES.forEach(ho => {
+          for (let k = 0; k < 10; k++) {
+            const ox = Math.sin(k * 2.1 + nowMs * 0.001) * 42;
+            const oz = Math.cos(k * 1.7 + nowMs * 0.001) * 42;
+            ctx.fillStyle = '#ff5266';
+            ctx.fillRect(ho.x + ox, ho.z + oz, 9, 9);
+          }
+        });
+
+        ctx.restore();
+
+        // 主画面四周柔暗晕
+        const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.25, w * 0.5, h * 0.5, w * 0.72);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(4,6,10,0.48)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+
+        // Live PiP 右下小窗口同步跟拍渲染
+        const pip = document.getElementById('hud-pip-canvas');
+        if (pip && !state.hudHidden) {
+          const pctx = pip.getContext('2d');
+          const pw = pip.width, ph = pip.height;
+          pctx.fillStyle = '#182128';
+          pctx.fillRect(0, 0, pw, ph);
+          // 模拟 3/4 微缩坦克跟拍地面与装甲车体
+          const t = nowMs * 0.001;
+          pctx.strokeStyle = 'rgba(255,255,255,0.06)';
+          for (let i = -3; i <= 6; i++) {
+            const off = ((t * 28) % 28);
+            pctx.beginPath(); pctx.moveTo(0, ph * 0.35 + i * 18 + off * 0.4); pctx.lineTo(pw, ph * 0.35 + i * 18 + off * 0.4); pctx.stroke();
+          }
+          pctx.save();
+          pctx.translate(pw * 0.5, ph * 0.56);
+          pctx.fillStyle = 'rgba(0,0,0,0.45)';
+          pctx.beginPath(); pctx.ellipse(6, 12, 34, 14, -0.18, 0, Math.PI * 2); pctx.fill();
+          pctx.fillStyle = '#6c7760';
+          pctx.strokeStyle = '#101419';
+          pctx.lineWidth = 2;
+          pctx.fillRect(-30, -10, 58, 22);
+          pctx.strokeRect(-30, -10, 58, 22);
+          pctx.fillStyle = '#859177';
+          pctx.fillRect(-16, -20, 32, 14);
+          pctx.strokeRect(-16, -20, 32, 14);
+          pctx.fillRect(14, -16, 36, 4);
+          pctx.restore();
+        }
+      }
+
+      // =======================================================================
+      // 6. HUD 状态同步、方案切换、编组策略与避让逻辑
+      // =======================================================================
+      function syncSchemeLayout() {
+        const host = document.getElementById('stage-host');
+        host.dataset.scheme = String(state.scheme);
+        host.dataset.uiSize = state.size;
+        host.dataset.aspect = state.aspect;
+        host.dataset.uiGlass = state.glass;
+
+        document.getElementById('stage-wrap').classList.toggle('is-full-pad', state.aspect === 'full');
+
+        const dock = document.getElementById('hud-radar-dock');
+        const mountTr = document.getElementById('map-mount-tr');
+        const mountBl = document.getElementById('map-mount-bl');
+        const mountCic = document.getElementById('map-mount-cic');
+        const blWing = document.getElementById('hud-bl-wing');
+        const cicBackdrop = document.getElementById('cic-modal-backdrop');
+
+        dock.classList.remove('is-scheme-0', 'is-scheme-1', 'is-scheme-2', 'is-scheme-3');
+        dock.classList.add(`is-scheme-${state.scheme}`);
+
+        const isS0 = state.scheme === 0;
+        const isS1 = state.scheme === 1;
+        const isS2 = state.scheme === 2;
+        const isS3 = state.scheme === 3;
+
+        const inCic = state.expanded && state.expandMode === 'center-cic';
+        dock.classList.toggle('is-in-cic', inCic);
+
+        document.getElementById('legacy-topbar').hidden = !isS0 || inCic;
+        document.getElementById('legacy-cg-strip').hidden = !isS0 || inCic;
+        document.getElementById('legacy-badge-tl').hidden = !isS0 || inCic;
+        document.getElementById('legacy-badge-bl').hidden = !isS0 || inCic;
+        document.getElementById('legacy-badge-br').hidden = !isS0 || inCic;
+        document.getElementById('legacy-right-ctrls').hidden = !isS0 || inCic;
+
+        document.getElementById('scheme1-ear-rail').hidden = !isS1 || inCic;
+        document.getElementById('c4isr-eyebrow').hidden = !isS2 || inCic;
+        document.getElementById('scheme3-hover-tray').hidden = !isS3 || inCic;
+        document.querySelectorAll('.reticle-corner').forEach(el => { el.hidden = !isS1 || inCic; });
+
+        document.getElementById('hover-coord-pill').hidden = isS0 && !inCic;
+        document.getElementById('hover-zoom-pair').hidden = isS0 && !inCic;
+
+        // 动态计算角锚展开尺寸，确保在 16:9 / full / 21:9 任何窗口高度下绝不超界
+        const maxExp = Math.max(260, Math.min(448, host.clientHeight - 235, host.clientWidth - 430));
+        host.style.setProperty('--mm-expanded-size', `${Math.round(maxExp)}px`);
+
+        // 挂载目标决策：M 键居中 CIC > 左下(scheme 0) > 右上(scheme 1/2/3)
+        mountTr.classList.remove('is-expanded-corner');
+        mountBl.classList.remove('is-expanded-corner');
+        if (inCic) {
+          cicBackdrop.hidden = false;
+          if (dock.parentElement !== mountCic) mountCic.appendChild(dock);
+          blWing.hidden = true;
+        } else {
+          cicBackdrop.hidden = true;
+          if (isS0) {
+            blWing.hidden = false;
+            if (dock.parentElement !== mountBl) mountBl.appendChild(dock);
+            if (state.expanded) mountBl.classList.add('is-expanded-corner');
+          } else {
+            blWing.hidden = true;
+            if (dock.parentElement !== mountTr) mountTr.appendChild(dock);
+            if (state.expanded) mountTr.classList.add('is-expanded-corner');
+          }
+        }
+
+        // 同步按钮激活态
+        const expIcon = state.expanded ? CTRL_ICONS.collapse : CTRL_ICONS.expand;
+        document.querySelectorAll('[data-mm-act="expand"]').forEach(b => {
+          if (b.classList.contains('ico-ctrl-btn')) b.innerHTML = expIcon;
+          else b.textContent = state.expanded ? '✕' : '⛶';
+          b.classList.toggle('is-on', state.expanded);
+        });
+        document.querySelectorAll('[data-mm-act="routes"]').forEach(b => {
+          if (b.classList.contains('ico-ctrl-btn')) b.innerHTML = CTRL_ICONS.routes;
+          b.classList.toggle('is-on', state.layers.routes);
+        });
+        document.querySelectorAll('[data-mm-act="grid"]').forEach(b => {
+          if (b.classList.contains('ico-ctrl-btn')) b.innerHTML = CTRL_ICONS.grid;
+          b.classList.toggle('is-on', state.layers.grid);
+        });
+        document.querySelectorAll('[data-mm-act="zoom-toggle"]').forEach(b => {
+          const is9k = state.mmTargetRangeM >= 8500;
+          b.textContent = b.classList.contains('ico-ctrl-btn') ? (is9k ? '9K' : '3K') : (is9k ? '9KM' : '3KM');
+        });
+
+        renderControlGroupsAndDeck();
+        syncCompareBanner();
+        syncFlipIndicator();
+      }
+
+      function renderControlGroupsAndDeck() {
+        const legacyStrip = document.getElementById('legacy-cg-strip');
+        const shoulder = document.getElementById('deck-cg-shoulder');
+        const shoulderPills = document.getElementById('deck-cg-pills');
+        const shoulderLbl = document.getElementById('deck-cg-lbl');
+
+        const activeGroups = state.groupsPopulated
+          ? [
+              { id: 1, count: 5, label: '重甲群' },
+              { id: 2, count: 3, label: '空勤群' },
+            ]
+          : [];
+
+        // Scheme 0：始终绘制传统 1~6 槽到地图底部
+        if (state.scheme === 0) {
+          legacyStrip.innerHTML = '';
+          for (let g = 1; g <= 6; g++) {
+            const hit = activeGroups.find(item => item.id === g);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `cg-slot-btn${hit ? ' has-group' : ''}${state.activeGroup === g && hit ? ' is-active' : ''}`;
+            btn.innerHTML = hit ? `${g}<em>×${hit.count}</em>` : `${g}`;
+            btn.onclick = () => { if (hit) { state.activeGroup = g; renderControlGroupsAndDeck(); } };
+            legacyStrip.appendChild(btn);
+          }
+          shoulder.hidden = true;
+        } else {
+          // 右上角方案 1/2/3：按 groupMode 渲染精简编组策略
+          if (state.groupMode === 'badge-only') {
+            shoulder.hidden = true;
+          } else if (state.groupMode === 'on-demand') {
+            if (activeGroups.length === 0) {
+              shoulder.hidden = true;
+            } else {
+              shoulder.hidden = false;
+              shoulderLbl.textContent = '编组';
+              shoulderPills.className = 'deck-cg-pills';
+              shoulderPills.innerHTML = '';
+              activeGroups.forEach(item => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `deck-cg-pill${state.activeGroup === item.id ? ' is-active' : ''}`;
+                b.innerHTML = `<span>${item.id}</span><span>×${item.count}</span>`;
+                b.title = `编组 ${item.id}（${item.label}）`;
+                b.onclick = () => { state.activeGroup = item.id; renderControlGroupsAndDeck(); };
+                shoulderPills.appendChild(b);
+              });
+            }
+          } else {
+            // legacy-6 对照
+            shoulder.hidden = false;
+            shoulderLbl.textContent = '1~6 槽';
+            shoulderPills.className = 'deck-cg-pills is-grid-6';
+            shoulderPills.innerHTML = '';
+            for (let g = 1; g <= 6; g++) {
+              const hit = activeGroups.find(item => item.id === g);
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = `deck-cg-pill${hit ? '' : ' is-empty'}${state.activeGroup === g && hit ? ' is-active' : ''}`;
+              b.innerHTML = hit ? `<span>${g}</span><span>×${hit.count}</span>` : `<span>${g}</span>`;
+              b.onclick = () => { if (hit) { state.activeGroup = g; renderControlGroupsAndDeck(); } };
+              shoulderPills.appendChild(b);
+            }
+          }
+        }
+
+        // 渲染全战兵牌卡片列表
+        const strip = document.getElementById('deck-cards-strip');
+        strip.innerHTML = '';
+        const list = DECK_SLOTS.filter(s => state.deckTab === 'all' || s.ch === state.deckTab);
+        list.forEach(slot => {
+          const card = document.createElement('div');
+          card.className = `unit-card${state.selectedCardId === slot.id ? ' is-selected' : ''}`;
+          card.dataset.ch = slot.ch;
+          const showBadge = state.groupsPopulated && slot.group;
+          const barCol = slot.ch === 'ground' ? '#38e5c0' : slot.ch === 'heli' ? '#68c8ff' : '#b197fc';
+          card.innerHTML = `
+            <div class="unit-card-top">
+              ${showBadge ? `<span class="unit-cg-badge">${slot.group}</span>` : ''}
+              ${slot.count > 1 ? `<span class="unit-count-pill">×${slot.count}</span>` : ''}
+            </div>
+            <svg class="unit-sil" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" fill-rule="evenodd" d="${SIL_PATHS[slot.kind] || SIL_PATHS.mbt}"/>
+            </svg>
+            <div class="unit-name">${slot.name}</div>
+            <div class="unit-bars">
+              <div class="unit-bar-trk"><div class="unit-bar-fill" style="width:${Math.round(slot.hp * 100)}%;background:${barCol}"></div></div>
+              <div class="unit-bar-trk"><div class="unit-bar-fill" style="width:${Math.round(slot.ammo * 100)}%;background:#f0d372"></div></div>
+            </div>
+          `;
+          card.onclick = () => {
+            state.selectedCardId = slot.id;
+            document.getElementById('insp-name').textContent = slot.name;
+            document.getElementById('insp-coord').textContent = `(${slot.x}, ${slot.z})`;
+            document.getElementById('detail-title').textContent = `${slot.name} · 详细参数 [I]`;
+            renderControlGroupsAndDeck();
+          };
+          strip.appendChild(card);
+        });
+
+        // 底栏释放红利文案内联
+        const widthNote = document.getElementById('deck-width-note');
+        widthNote.textContent = state.scheme === 0
+          ? '左下雷达占用 250px · 兵牌横向空间受挤'
+          : '左下已释放 +258px · 兵牌舒展零挤压';
+      }
+
+      function syncCompareBanner() {
+        const meta = {
+          0: { title: '0 现役左下雷达（基线对照）', ratio: '71%', ctrls: '13 枚常驻钮', freed: '+0 px', cls: 'is-warn' },
+          1: { title: '1 方案 A · 右上无顶栏 + 左侧微耳条（推荐）', ratio: '92%', ctrls: '4 枚精简图标', freed: '+258 px', cls: 'is-good' },
+          2: { title: '2 方案 B · 右上极细 20px 军工眉条 C4ISR', ratio: '91%', ctrls: '3 枚迷你图标', freed: '+258 px', cls: 'is-good' },
+          3: { title: '3 方案 C · 右上无框浮动 + 悬停显控', ratio: '97%', ctrls: '0 枚常态钮', freed: '+258 px', cls: 'is-good' },
+        }[state.scheme];
+
+        document.getElementById('cmp-title').textContent = meta.title;
+        const gmLabel = { 'on-demand': '编组按需浮现', 'badge-only': '仅兵牌角标', 'legacy-6': '传统6槽' }[state.groupMode];
+        const avoidTxt = state.editorOpen ? '编辑抽屉避让中' : (state.detailOpen && (state.size === 'compact' || state.aspect === '16:9') && state.scheme !== 0 ? '详卡左侧避让' : '四边零碰撞');
+        document.getElementById('cmp-metrics').innerHTML = `
+          <span class="cmp-chip ${meta.cls}">地图有效占比 ${meta.ratio}</span>
+          <span class="cmp-chip ${meta.cls}">控件 ${meta.ctrls}</span>
+          <span class="cmp-chip ${meta.cls}">底栏释放 ${meta.freed}</span>
+          <span class="cmp-chip">${state.scheme === 0 ? '底层固定6编组槽' : gmLabel}</span>
+          <span class="cmp-chip">${avoidTxt}</span>
+        `;
+      }
+
+      function syncFlipIndicator() {
+        const seg = document.getElementById('scheme-seg');
+        const ink = document.getElementById('scheme-flip-ink');
+        const active = seg.querySelector(`.flip-seg-btn[data-scheme="${state.scheme}"]`);
+        if (!active || !ink) return;
+        seg.querySelectorAll('.flip-seg-btn').forEach(b => b.classList.toggle('is-active', b === active));
+        ink.style.width = `${active.offsetWidth}px`;
+        ink.style.transform = `translate3d(${active.offsetLeft}px, 0, 0)`;
+      }
+
+      function zoomMapBy(factor, normX = 0.5, normY = 0.5) {
+        const oldRange = state.mmTargetRangeM;
+        const newRange = Math.max(1000, Math.min(9000, oldRange * factor));
+        const vp = computeViewport();
+        const anchorX = vp.minX + normX * vp.range;
+        const anchorZ = vp.minZ + normY * vp.range;
+        state.mmTargetRangeM = newRange;
+        state.mmTargetCenterX = anchorX - (normX - 0.5) * newRange;
+        state.mmTargetCenterZ = anchorZ - (normY - 0.5) * newRange;
+        syncSchemeLayout();
+      }
+
+      function toggleExpandMap(force) {
+        state.expanded = force !== undefined ? Boolean(force) : !state.expanded;
+        document.getElementById('btn-expand-map').classList.toggle('is-active', state.expanded);
+        syncSchemeLayout();
+      }
+
+      function toggleEditorAvoid(force) {
+        state.editorOpen = force !== undefined ? Boolean(force) : !state.editorOpen;
+        document.getElementById('stage-host').classList.toggle('has-editor-open', state.editorOpen);
+        document.getElementById('sim-editor-drawer').hidden = !state.editorOpen;
+        document.getElementById('btn-top-editor').classList.toggle('is-active', state.editorOpen);
+        document.getElementById('btn-avoid-editor').classList.toggle('is-active', state.editorOpen);
+        syncCompareBanner();
+      }
+
+      function toggleDetailAvoid(force) {
+        state.detailOpen = force !== undefined ? Boolean(force) : !state.detailOpen;
+        document.getElementById('sim-unit-detail').hidden = !state.detailOpen;
+        document.getElementById('btn-sim-detail').classList.toggle('is-active', state.detailOpen);
+        document.getElementById('btn-avoid-detail').classList.toggle('is-active', state.detailOpen);
+        syncCompareBanner();
+      }
+
+      // =======================================================================
+      // 7. 事件绑定：小地图真交互 + 控制台调参 + 快捷键
+      // =======================================================================
+      const mmBox = document.getElementById('hud-minimap-box');
+      let mmDragging = false;
+
+      mmBox.addEventListener('contextmenu', e => e.preventDefault());
+      mmBox.addEventListener('wheel', e => {
+        e.preventDefault();
+        const r = mmBox.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / Math.max(1, r.width);
+        const ny = (e.clientY - r.top) / Math.max(1, r.height);
+        zoomMapBy(e.deltaY < 0 ? 0.78 : 1.28, nx, ny);
+      }, { passive: false });
+
+      mmBox.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return;
+        const r = mmBox.getBoundingClientRect();
+        const px = e.clientX - r.left;
+        const py = e.clientY - r.top;
+        const vp = computeViewport();
+        const pt = mmToWorld(px, py, vp, r.width, r.height);
+        if (e.button === 2) {
+          state.pings.push({ x: pt.x, z: pt.z, born: performance.now() });
+          UNITS.filter(u => u.ch === 'ground').slice(0, 3).forEach((u, idx) => {
+            u.tx = pt.x + (idx - 1) * 140;
+            u.tz = pt.z + (idx % 2) * 110;
+          });
+        } else if (e.button === 0) {
+          mmDragging = true;
+          state.camX = pt.x;
+          state.camZ = pt.z;
+          mmBox.setPointerCapture?.(e.pointerId);
+        }
+      });
+
+      mmBox.addEventListener('pointermove', e => {
+        const r = mmBox.getBoundingClientRect();
+        const px = Math.max(0, Math.min(r.width, e.clientX - r.left));
+        const py = Math.max(0, Math.min(r.height, e.clientY - r.top));
+        const vp = computeViewport();
+        const pt = mmToWorld(px, py, vp, r.width, r.height);
+        state.hoverWorld = pt;
+        if (mmDragging) {
+          state.camX = pt.x;
+          state.camZ = pt.z;
+        }
+      });
+      mmBox.addEventListener('pointerleave', () => { state.hoverWorld = null; });
+      window.addEventListener('pointerup', () => { mmDragging = false; });
+
+      // 主舞台画布拖拽平移视野
+      const battleCanvas = document.getElementById('battle-canvas');
+      let stageDrag = null;
+      battleCanvas.addEventListener('pointerdown', e => {
+        if (e.button === 0) stageDrag = { x: e.clientX, y: e.clientY, cx: state.camX, cz: state.camZ };
+      });
+      window.addEventListener('pointermove', e => {
+        if (!stageDrag) return;
+        const dx = e.clientX - stageDrag.x;
+        const dy = e.clientY - stageDrag.y;
+        const rad = (state.camYawDeg * Math.PI) / 180;
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        const scale = state.camSpan / Math.max(320, battleCanvas.clientWidth);
+        state.camX = Math.max(-4200, Math.min(4200, stageDrag.cx - (dx * cos - dy * sin) * scale));
+        state.camZ = Math.max(-4200, Math.min(4200, stageDrag.cz - (dx * sin + dy * cos) * scale));
+      });
+      window.addEventListener('pointerup', () => { stageDrag = null; });
+
+      // 雷达内全部按钮委派
+      document.getElementById('hud-radar-dock').addEventListener('click', e => {
+        const btn = e.target.closest('[data-mm-act]');
+        if (!btn) return;
+        e.stopPropagation();
+        const act = btn.dataset.mmAct;
+        if (act === 'expand') toggleExpandMap();
+        else if (act === 'routes') { state.layers.routes = !state.layers.routes; syncSchemeLayout(); }
+        else if (act === 'grid') { state.layers.grid = !state.layers.grid; syncSchemeLayout(); }
+        else if (act === 'zoom-in') zoomMapBy(0.72);
+        else if (act === 'zoom-out') zoomMapBy(1.38);
+        else if (act === 'zoom-toggle') {
+          if (state.mmTargetRangeM >= 8500) {
+            state.mmTargetRangeM = 3000;
+            state.mmTargetCenterX = state.camX;
+            state.mmTargetCenterZ = state.camZ;
+          } else {
+            state.mmTargetRangeM = 9000;
+            state.mmTargetCenterX = 0;
+            state.mmTargetCenterZ = 0;
+          }
+          syncSchemeLayout();
+        }
+      });
+
+      document.getElementById('btn-mm-north').onclick = e => {
+        e.stopPropagation();
+        state.camYawDeg = 0;
+        document.getElementById('rng-yaw').value = '0';
+        document.getElementById('val-yaw').textContent = '0°';
+      };
+
+      // HUD 内其他交互钮
+      document.getElementById('btn-sat-toggle').onclick = () => {
+        state.satOpen = !state.satOpen;
+        document.getElementById('top-right-wrap').classList.toggle('is-sat-open', state.satOpen);
+      };
+      document.getElementById('btn-top-editor').onclick = () => toggleEditorAvoid();
+      document.getElementById('btn-close-sim-editor').onclick = () => toggleEditorAvoid(false);
+      document.getElementById('btn-sim-detail').onclick = () => toggleDetailAvoid();
+      document.getElementById('btn-close-sim-detail').onclick = () => toggleDetailAvoid(false);
+      document.getElementById('btn-close-cic').onclick = () => toggleExpandMap(false);
+      document.getElementById('btn-sat-hide-hud').onclick = () => {
+        state.hudHidden = true;
+        document.getElementById('hud-grid').classList.add('is-hidden-hud');
+        document.getElementById('btn-restore-hud').classList.add('is-shown');
+      };
+      document.getElementById('btn-restore-hud').onclick = () => {
+        state.hudHidden = false;
+        document.getElementById('hud-grid').classList.remove('is-hidden-hud');
+        document.getElementById('btn-restore-hud').classList.remove('is-shown');
+      };
+
+      document.querySelectorAll('.deck-tab').forEach(b => {
+        b.onclick = () => {
+          state.deckTab = b.dataset.tab;
+          document.querySelectorAll('.deck-tab').forEach(x => x.classList.toggle('is-active', x === b));
+          renderControlGroupsAndDeck();
+        };
+      });
+
+      // 下方评审控制台事件
+      document.getElementById('scheme-seg').addEventListener('click', e => {
+        const b = e.target.closest('.flip-seg-btn');
+        if (!b) return;
+        state.scheme = Number(b.dataset.scheme);
+        syncSchemeLayout();
+      });
+
+      const bindMiniSeg = (id, key, attr, onChange) => {
+        document.getElementById(id).addEventListener('click', e => {
+          const b = e.target.closest('button');
+          if (!b) return;
+          state[key] = b.dataset[attr];
+          document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('is-active', x === b));
+          if (onChange) onChange(state[key]);
+        });
+      };
+
+      bindMiniSeg('group-mode-seg', 'groupMode', 'groupMode', () => syncSchemeLayout());
+      bindMiniSeg('expand-mode-seg', 'expandMode', 'expandMode', () => syncSchemeLayout());
+      bindMiniSeg('theme-seg', 'themeMode', 'theme', () => syncSchemeLayout());
+      bindMiniSeg('size-seg', 'size', 'size', () => syncSchemeLayout());
+      bindMiniSeg('aspect-seg', 'aspect', 'aspect', () => syncSchemeLayout());
+      bindMiniSeg('glass-seg', 'glass', 'glass', () => syncSchemeLayout());
+      bindMiniSeg('bg-seg', 'bgMode', 'bg');
+
+      bindMiniSeg('motion-seg', 'motion', 'motion', val => {
+        document.body.dataset.motion = val;
+      });
+      bindMiniSeg('slowmo-seg', 'slowmo', 'slow', val => {
+        document.documentElement.style.setProperty('--ui-motion-scale', String(val));
+      });
+
+      document.getElementById('btn-toggle-groups').onclick = () => {
+        state.groupsPopulated = !state.groupsPopulated;
+        renderControlGroupsAndDeck();
+      };
+      document.getElementById('btn-expand-map').onclick = () => toggleExpandMap();
+      document.getElementById('btn-avoid-editor').onclick = () => toggleEditorAvoid();
+      document.getElementById('btn-avoid-detail').onclick = () => toggleDetailAvoid();
+
+      document.getElementById('btn-toggle-dock').onclick = () => {
+        const dock = document.getElementById('control-dock');
+        const col = dock.classList.toggle('is-collapsed');
+        document.getElementById('btn-toggle-dock').textContent = col ? '展开参数栏' : '收起参数栏';
+      };
+
+      document.getElementById('rng-yaw').oninput = e => {
+        state.camYawDeg = Number(e.target.value);
+        document.getElementById('val-yaw').textContent = `${state.camYawDeg}°`;
+      };
+      document.getElementById('btn-reset-north').onclick = () => {
+        state.camYawDeg = 0;
+        state.camX = 120; state.camZ = 180;
+        state.mmTargetRangeM = 9000; state.mmTargetCenterX = 0; state.mmTargetCenterZ = 0;
+        document.getElementById('rng-yaw').value = '0';
+        document.getElementById('val-yaw').textContent = '0°';
+        syncSchemeLayout();
+      };
+
+      document.getElementById('btn-wireframe').onclick = () => {
+        state.wireframe = !state.wireframe;
+        document.getElementById('stage-host').classList.toggle('is-wireframe', state.wireframe);
+        document.getElementById('btn-wireframe').classList.toggle('is-active', state.wireframe);
+      };
+
+      document.getElementById('btn-copy-json').onclick = () => {
+        const payload = {
+          selectedScheme: state.scheme,
+          schemeLabel: ['现役左下', '方案A_左上左耳条', '方案B_极细军工眉条', '方案C_无框悬停'][state.scheme],
+          groupMode: state.groupMode,
+          expandMode: state.expandMode,
+          themeMode: state.themeMode,
+          uiSize: state.size,
+          glassMode: state.glass,
+        };
+        const btn = document.getElementById('btn-copy-json');
+        navigator.clipboard?.writeText(JSON.stringify(payload, null, 2)).catch(() => {});
+        btn.textContent = '已复制 ✓';
+        setTimeout(() => { btn.textContent = '导出选定 JSON'; }, 1400);
+      };
+
+      // 全局快捷键
+      window.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT') return;
+        const k = e.key.toLowerCase();
+        if (['0', '1', '2', '3'].includes(k)) {
+          state.scheme = Number(k);
+          syncSchemeLayout();
+        } else if (k === 'm') {
+          toggleExpandMap();
+        } else if (k === 'p') {
+          toggleEditorAvoid();
+        } else if (k === 'i') {
+          toggleDetailAvoid();
+        } else if (k === 'g') {
+          document.getElementById('btn-wireframe').click();
+        } else if (k === 'q') {
+          state.camYawDeg = ((state.camYawDeg - 15 + 540) % 360) - 180;
+          document.getElementById('rng-yaw').value = String(state.camYawDeg);
+          document.getElementById('val-yaw').textContent = `${state.camYawDeg}°`;
+        } else if (k === 'e') {
+          state.camYawDeg = ((state.camYawDeg + 15 + 540) % 360) - 180;
+          document.getElementById('rng-yaw').value = String(state.camYawDeg);
+          document.getElementById('val-yaw').textContent = `${state.camYawDeg}°`;
+        } else if (k === 'r') {
+          document.getElementById('btn-reset-north').click();
+        } else if (e.key === 'F5') {
+          e.preventDefault();
+          if (state.hudHidden) document.getElementById('btn-restore-hud').click();
+          else document.getElementById('btn-sat-hide-hud').click();
+        } else if (e.key === 'Escape') {
+          if (state.expanded) toggleExpandMap(false);
+          else if (state.editorOpen) toggleEditorAvoid(false);
+          else if (state.detailOpen) toggleDetailAvoid(false);
+        }
+      });
+
+      // =======================================================================
+      // 8. 60Hz 动画主循环（单位机动 + 小地图阻尼缩放 + 舞台绘制）
+      // =======================================================================
+      let lastTs = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTs) / 1000);
+        lastTs = now;
+
+        // 小地图缩放阻尼平滑
+        const k = 1 - Math.exp(-16 * dt);
+        state.mmRangeM += (state.mmTargetRangeM - state.mmRangeM) * k;
+        state.mmCenterX += (state.mmTargetCenterX - state.mmCenterX) * k;
+        state.mmCenterZ += (state.mmTargetCenterZ - state.mmCenterZ) * k;
+
+        // 地面单位向航点机动 + 空中单位盘旋
+        UNITS.forEach(u => {
+          if (u.ch === 'ground') {
+            const dx = u.tx - u.x, dz = u.tz - u.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 8) {
+              const step = Math.min(d, u.speed * dt * 2.2);
+              u.x += (dx / d) * step;
+              u.z += (dz / d) * step;
+              u.yaw = Math.atan2(dz, dx);
+            }
+          } else {
+            u.angle += (u.ch === 'plane' ? 0.42 : 0.25) * dt;
+            const nx = u.orbitCx + Math.cos(u.angle) * u.orbitR;
+            const nz = u.orbitCz + Math.sin(u.angle) * u.orbitR;
+            u.yaw = Math.atan2(nz - u.z, nx - u.x);
+            u.x = nx; u.z = nz;
+          }
+        });
+
+        HORDES.forEach(h => {
+          h.x += h.vx * dt * 0.6;
+          h.z += h.vz * dt * 0.6;
+          if (Math.hypot(h.x, h.z) > 3600) { h.vx *= -1; h.vz *= -1; }
+        });
+
+        // 清理过期波纹
+        state.pings = state.pings.filter(p => now - p.born < 1500);
+
+        renderMainStage(now);
+        renderMinimap(now);
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener('resize', () => {
+        const host = document.getElementById('stage-host');
+        const maxExp = Math.max(260, Math.min(448, host.clientHeight - 235, host.clientWidth - 430));
+        host.style.setProperty('--mm-expanded-size', `${Math.round(maxExp)}px`);
+        syncFlipIndicator();
+      });
+
+      // 初始化
+      syncSchemeLayout();
+      requestAnimationFrame(syncFlipIndicator);
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -49,8 +49,9 @@ export class ProceduralVehicleLoader {
         ? Promise.all([
             caches.delete('scv-veh-archive-v001').catch(() => {}),
             caches.delete('scv-veh-archive-v001-r2').catch(() => {}),
+            caches.delete('scv-veh-archive-v001-r3').catch(() => {}),
           ])
-            .then(() => caches.open('scv-veh-archive-v001-r3'))
+            .then(() => caches.open('scv-veh-archive-v001-r4'))
             .catch(() => null)
         : Promise.resolve(null);
     this._pendingBatches = new Map();

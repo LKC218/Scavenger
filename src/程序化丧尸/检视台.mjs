@@ -4,7 +4,12 @@ import {createHazardIconSvg, createHudIconSvg} from '@ui/icons';
 import {applyStylized680pCanvas, RENDER_STYLE_BASELINE} from '../程序化地图/渲染基线.mjs';
 import {ZombieArchiveLoader} from './丧尸流式加载器.mjs';
 import {ZombieInstancedRenderer} from './丧尸实例化渲染器.mjs';
-import {createZombieEnvironment} from './丧尸风格化材质.mjs';
+import {
+  createZombieEnvironment,
+  getZombieMaterialPreset,
+  setZombieMaterialPreset,
+  ZOMBIE_MATERIAL_PRESET_LIST,
+} from './丧尸风格化材质.mjs';
 
 const VIEWS = Object.freeze({
   front: [0, 1],
@@ -26,7 +31,7 @@ const signal = lifecycle.signal;
 
 let count = 14;
 let weights = {};
-let aspect = RENDER_STYLE_BASELINE.defaultAspect;
+let aspect = '16:9';
 let spec = RENDER_STYLE_BASELINE.aspects[aspect];
 let clip = 'idle';
 let view = 'iso';
@@ -49,7 +54,7 @@ function snapshot() {
   return {
     renderBaseline: RENDER_STYLE_BASELINE.id, aspect, drawW: spec.width, drawH: spec.height, assetSource,
     ...(zombies?.snapshot() ?? {activeBatches: 0, lodCounts: {lod1: 0, lod2: 0}}),
-    bytesFetched: loader?.bytesFetched ?? 0, clip, view,
+    bytesFetched: loader?.bytesFetched ?? 0, clip, view, materialPreset: getZombieMaterialPreset(),
   };
 }
 
@@ -190,6 +195,9 @@ function dispose() {
 window.zombieLab = Object.freeze({
   get ready() { return ready; },
   dispose, snapshot, setAspect, setView, setCount, setMix, setClip, setRoleDetail,
+  getMaterialPreset: getZombieMaterialPreset,
+  setMaterialPreset: setZombieMaterialPreset,
+  getMaterialPresets: () => ZOMBIE_MATERIAL_PRESET_LIST,
 });
 
 function bindControls() {

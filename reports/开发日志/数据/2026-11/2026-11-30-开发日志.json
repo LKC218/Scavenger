@@ -1,0 +1,336 @@
+{
+  "date": "2026-11-30",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-01 01:45:01 +0800",
+  "headline": "内存瘦身与全站 540p 渲染基线 5/5 结单：巡游显存降 37%、双浏览器实测达标；万人尸海 M3 广告牌提测，3D 迷雾结单，技术资料库预览台落地。",
+  "kpis": {
+    "goals_achieved": 6,
+    "goals_total": 8,
+    "pending_actions": 6,
+    "repo_files": 57,
+    "git_dirty": 64
+  },
+  "goals": [
+    {
+      "id": "goal-scav50-horde-m3-impostor-worker",
+      "title": "万人尸海 M3 广告牌、Worker 仿真与持久血海（SCAV-50）",
+      "category": "性能优化",
+      "status": "waiting_accept",
+      "status_label": "已提测 qa_wait · 待实机验收",
+      "summary": "M2 密潮结单后落地 M3：8 方向带法线动画广告牌 1 DC 画两万只、Web Worker 零拷贝异步仿真与 1 DC 战区持久血海，并按反馈根治 LOD 居中硬圆圈。",
+      "highlights": [
+        "M2 密潮 00:11 结单，M3 于 00:28 提测",
+        "离线烘焙 512 帧 8 向广告牌，两万只仅 4 万面、1 DC",
+        "径向羽化 + 175~235m 随机消融，根除居中硬圆圈"
+      ],
+      "metrics": [
+        { "label": "同屏上限", "before": "8192", "after": "24576" },
+        { "label": "15k 同机位过渡实测", "before": "居中硬圆圈", "after": "2 DC · 137.7 FPS" },
+        { "label": "广告牌与 3D 亮度差", "before": "-", "after": "-1.56%" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "ec56c09c", "start": "00:10", "end": "00:48", "label": "M3 广告牌、Worker 与血海落地及 LOD 校准" },
+        { "tool": "Antigravity", "id": "e8050bb7", "start": "23:28", "end": "23:32", "label": "丧尸打磨方向建议" }
+      ],
+      "files": [
+        "scripts/程序化丧尸/烘焙广告牌图集.py",
+        "public/assets/horde-impostor/manifest.json",
+        "src/程序化地图/尸群/尸群分级渲染.mjs",
+        "src/程序化地图/尸群/尸群契约.mjs",
+        "src/程序化地图/尸群/尸群仿真工作线程.mjs",
+        "src/程序化地图/尸群/地表血海画布.mjs",
+        "src/程序化地图/尸群/流场与行为引擎.mjs",
+        "scripts/程序化地图/验证尸群流场规则.mjs"
+      ],
+      "verification": "15k 同机位 14,015 只全广告牌 2 DC 137.7 FPS、0 pageerror，规则单测新增羽化与消融用例；SCAV-50 于 00:47 提测 qa_wait，父单 SCAV-47 待收口。"
+    },
+    {
+      "id": "goal-scav9-fog-of-war-3d-accept",
+      "title": "9km 3D 战争迷雾与小地图同步验证修复结单（SCAV-9）",
+      "category": "玩法与规范",
+      "status": "done",
+      "status_label": "12/12 实机 · 已结单",
+      "summary": "对 3D 地表迷雾与 1:1 战术小地图同步做双浏览器实机验证，顺手修掉开关迷雾刷出伪失联幽灵标与旧基线断言滞后两处小问题后结单。",
+      "highlights": [
+        "双浏览器专项实机 12/12 PASS，稳跑 144 FPS",
+        "关闭迷雾态隔离真实侦察记忆，杜绝伪幽灵标",
+        "规则单测增至 14/14，HUD 断言对齐新渲染基线"
+      ],
+      "metrics": [
+        { "label": "专项双浏览器实机", "before": "-", "after": "12/12 PASS" },
+        { "label": "迷雾规则单测", "before": "13/13", "after": "14/14 PASS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "e1de6ab6", "start": "00:22", "end": "00:41", "label": "SCAV-9 实机验证、修复与结单" }
+      ],
+      "files": [
+        "src/程序化地图/战争迷雾引擎.mjs",
+        "scripts/程序化地图/验证战争迷雾规则.mjs",
+        "scripts/程序化地图/验证实战HUD.py",
+        "src/程序化地图/战术小地图.mjs"
+      ],
+      "verification": "专项实机 12/12、规则 14/14、HUD Chrome 6/6 + Edge 6/6 全绿；00:40 工程师通过，SCAV-9 于 00:41 结单，前置 SCAV-8 仍待两条子单打磨。"
+    },
+    {
+      "id": "goal-scav52-53-memory-baseline-dedupe",
+      "title": "内存显存摸底基线、双份副本清理与 LRU 止血（SCAV-52 / 53）",
+      "category": "性能优化",
+      "status": "done",
+      "status_label": "2/2 结单 · 零画质损失",
+      "summary": "先为验证脚本新增只读内存审计模式摸清 680p 四阶段真实账单，再给切片缓存与近景建筑原型加 LRU 上限并修补泄漏，零画质损失压下巡游堆积。",
+      "highlights": [
+        "新增 --memory-audit，四层账本定位内存与显存大户",
+        "切片缓存 16 MiB LRU，近景原型 36 个上限并补泄漏",
+        "巡游 Renderer 内存 -14.9%，追踪显存 -16.8%"
+      ],
+      "metrics": [
+        { "label": "巡游稳态 Renderer 内存", "before": "800.0 MiB", "after": "680.9 MiB" },
+        { "label": "巡游 WebGL 追踪显存", "before": "276.8 MiB", "after": "230.4 MiB" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1baec3c5", "start": "11:27", "end": "13:02", "label": "内存专题讨论、建单与摸底去副本" },
+        { "tool": "Codex", "id": "01a22a9b", "start": "11:59", "end": "12:03", "label": "3D 网页资源占用标准咨询" }
+      ],
+      "files": [
+        "scripts/程序化地图/验证网页性能基线.py",
+        "src/程序化地图/平滑过渡与加载.mjs",
+        "src/程序化地图/地图编辑器.mjs"
+      ],
+      "verification": "SCAV-52 于 12:28、SCAV-53 于 13:02 验收结单；硬件复测 Edge D3D11，巡游总私有内存 -159.5 MiB、Three 纹理与几何对象近减半。"
+    },
+    {
+      "id": "goal-scav54-540p-render-baseline",
+      "title": "全站统一 540p 渲染基线与轻量化后处理（SCAV-54）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "已结单 · 像素 -36.9%",
+      "summary": "渲染基线由 680p 升级为 stylized-540p-v1，16:9 取 960×540，配 2× MSAA、1024 阴影与按需懒分配的移轴景深和热浪，规范与门禁同步。",
+      "highlights": [
+        "960×540 在 1080p 屏呈精确 2×2 整数缩放",
+        "屏幕 RT 与阴影显存 110 → 42.4 MiB",
+        "渲染基线规范、AGENTS.md 与结构门禁同轮同步"
+      ],
+      "metrics": [
+        { "label": "3D 内部渲染分辨率", "before": "1208×680", "after": "960×540" },
+        { "label": "巡游 WebGL 追踪显存", "before": "230.4 MiB", "after": "162.8 MiB" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1baec3c5", "start": "13:02", "end": "13:51", "label": "540p 渲染基线切换与轻后处理" }
+      ],
+      "files": [
+        "src/程序化地图/渲染基线.mjs",
+        "src/程序化地图/预览入口.html",
+        "docs/渲染风格与分辨率基线规范.md",
+        "AGENTS.md",
+        "scripts/检查项目结构.py",
+        "scripts/验证主服务全链路.py"
+      ],
+      "verification": "540p 硬件复测 WebGL 追踪显存累计较 680p 基线 -41.2%，双画幅实战 HUD 与主服务全链路回归通过；13:51 工程师通过结单。"
+    },
+    {
+      "id": "goal-scav55-56-51-lazy-alloc-and-accept",
+      "title": "纹理降档、懒分配、细节建筑热修与双浏览器实测结单（SCAV-55 / 56 / 51）",
+      "category": "性能优化",
+      "status": "done",
+      "status_label": "专题 6/6 结单 · 显存 -37.1%",
+      "summary": "地表、小地图与血海纹理降档，尸群缓冲和战场音效改按需懒分配；热修 SCAV-53 引入的细节建筑丢失回归后，Edge 与 Chrome 双浏览器实测达标结单父单。",
+      "highlights": [
+        "地表纹理数组 16 → 4 MiB，小地图与血海画布降到 512",
+        "定位交错顶点 onUpload 抛错且被静默吞错的建筑丢失根因",
+        "双浏览器实测 4/4 全绿，巡游内存 -344.5 MiB"
+      ],
+      "metrics": [
+        { "label": "巡游浏览器总私有内存", "before": "1958.3 MiB", "after": "1613.8 MiB" },
+        { "label": "巡游 WebGL 追踪显存", "before": "276.8 MiB", "after": "174.2 MiB (-37.1%)" },
+        { "label": "20,000 尸海单标签页", "before": "-", "after": "530 MiB · 135 FPS" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "1baec3c5", "start": "13:51", "end": "15:23", "label": "纹理降档与尸群音效懒分配" },
+        { "tool": "Antigravity", "id": "1baec3c5", "start": "20:06", "end": "21:49", "label": "懒分配通过、细节建筑热修与双浏览器实测" }
+      ],
+      "files": [
+        "src/程序化地图/程序化地形.mjs",
+        "src/程序化地图/战术小地图.mjs",
+        "src/程序化地图/尸群/地表血海画布.mjs",
+        "src/程序化地图/尸群/尸群分级渲染.mjs",
+        "src/程序化地图/尸群/攻防与尸体结算.mjs",
+        "src/程序化地图/载具空间音效.mjs",
+        "src/程序化地图/地图编辑器.mjs"
+      ],
+      "verification": "SCAV-55（14:26）、SCAV-56（20:12）、父单 SCAV-51（21:18）验收结单；双浏览器 4/4 全绿 0 报错，7 个清理保护任务全部关闭。"
+    },
+    {
+      "id": "goal-scav57-tech-vault-v1",
+      "title": "技术资料库 tech-vault-v1 与可视化预览台（SCAV-57）",
+      "category": "工程基建",
+      "status": "waiting_accept",
+      "status_label": "已提测 qa_wait · 待实机体验",
+      "summary": "建立 Markdown 卡片加机器索引的双轨技术资料库，首批入库 8 条种子条目，并在 8800 主服务挂载 /dev/tech-vault 活体预览台与 4 个 Demo。",
+      "highlights": [
+        "8 条种子档案覆盖外部参考、Shader、微交互与性能",
+        "原生 HD 与像素风对照，右栏 GLSL 热编译练手",
+        "结构门禁新增资料库同源校验，无头 Chrome 端到端通过"
+      ],
+      "metrics": [
+        { "label": "首批种子条目", "before": "-", "after": "8 条 · 4 活体 Demo" },
+        { "label": "分桶拾取检测量", "before": "全量遍历", "after": "-87.4%" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "3f3abc0b", "start": "12:09", "end": "13:33", "label": "技术资料库方案、建单、实施与提测" }
+      ],
+      "files": [
+        "docs/技术资料库/README.md",
+        "docs/技术资料库/规范与模板.md",
+        "docs/技术资料库/索引.json",
+        "src/技术资料库/index.html",
+        "src/技术资料库/应用.mjs",
+        "scripts/启动主服务.py",
+        "src/主入口/主入口.mjs",
+        "scripts/检查项目结构.py"
+      ],
+      "verification": "全仓结构门禁与无头 Chrome 端到端实机验证通过，上传 4 张实机截图；SCAV-57 于 12:41 提测 qa_wait，待重启 8800 后人工体验。"
+    },
+    {
+      "id": "goal-ref-external-breakdown-vault",
+      "title": "GOB 光缆沙盘与八面体替身外部参考拆解入库（REF-001 / 002）",
+      "category": "材质与表现",
+      "status": "done",
+      "status_label": "2 条入库 · 门禁全绿",
+      "summary": "拆解全球光缆沙盘站的 HUD 克制美学与单 DrawCall 线网着色器，并复现 Kvyverse 八面体树木替身条带裁边方案，两条外部参考均沉淀进技术资料库。",
+      "highlights": [
+        "GOB 站与本项目同为 Three.js 187，四大方向可借鉴",
+        "八面体替身把 6265 面树木压到 16 面，源码已存档",
+        "给出 VFX 实战学习路线：2D 造形到后处理四阶段"
+      ],
+      "metrics": [
+        { "label": "外部参考入库", "before": "-", "after": "REF-001 / REF-002" },
+        { "label": "八面体替身面数", "before": "6265 面", "after": "16 面" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "3f3abc0b", "start": "11:13", "end": "11:16", "label": "GOB 全球光缆沙盘整站拆解" },
+        { "tool": "Antigravity", "id": "3f3abc0b", "start": "12:06", "end": "12:07", "label": "Shader 学习路线建议" },
+        { "tool": "Antigravity", "id": "15943fa2", "start": "15:05", "end": "16:01", "label": "八面体替身拆解、入库与源码存档" }
+      ],
+      "files": [
+        "docs/技术资料库/外部参考/REF-001-gob-uixninja-全球光缆沙盘拆解.md",
+        "docs/技术资料库/外部参考/REF-002-kvyverse-八面体树木替身与动态条带裁边拆解.md",
+        "docs/技术资料库/索引.json",
+        "docs/技术资料库/README.md"
+      ],
+      "verification": "REF-002 入库后结构门禁通过（1300 个正式文件、3472 条本地文档链接）；预览页排版尚待人工复核。"
+    },
+    {
+      "id": "goal-devlog-1129-backfill",
+      "title": "11-29 每日开发日志补录与看板重编",
+      "category": "工程基建",
+      "status": "done",
+      "status_label": "门禁与无头校验通过",
+      "summary": "补生成 11-29 开发日志（11 张目标卡、8 项待办）并将每日看板重编为 8 天汇总，结构门禁与无头浏览器校验通过。",
+      "highlights": [
+        "11-29 日志新建并重编看板为 8 天，泳道 3 / 2 / 6",
+        "结构门禁与无头 Edge 校验通过，页面零报错"
+      ],
+      "metrics": [
+        { "label": "看板汇总天数", "before": "7 天", "after": "8 天" }
+      ],
+      "sessions": [
+        { "tool": "Antigravity", "id": "5dc15d62", "start": "10:02", "end": "10:09", "label": "11-29 开发日志补录与看板重编" }
+      ],
+      "files": [
+        "reports/开发日志/数据/2026-11/2026-11-29-开发日志.json",
+        "reports/开发日志/每日开发看板.html"
+      ],
+      "verification": "2026-11-30 10:02–10:09 完成写入与重编；保护任务已关闭，未写入 tmp，无缓存需登记。"
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-scav50-m3-accept",
+      "type": "accept",
+      "title": "万人尸海 M3 SCAV-50（广告牌 / Worker / 持久血海）",
+      "detail": "在 /horde-lab 切 15,000 与 20,000 预设，核对近远无缝过渡、尸潮帧率与血海烙印；通过后可收口父单 SCAV-47。",
+      "ref": "http://127.0.0.1:8800/horde-lab"
+    },
+    {
+      "id": "act-scav57-tech-vault-accept",
+      "type": "accept",
+      "title": "技术资料库预览台实机体验 SCAV-57（/dev/tech-vault）",
+      "detail": "重启 8800 后从 4A 大厅研发工作台进入，体验 4 个活体 Demo、HD 与像素风对照及 GLSL 热编译，顺手复核 REF-002 排版。",
+      "ref": "http://127.0.0.1:8800/dev/tech-vault"
+    },
+    {
+      "id": "act-zombie-polish-direction",
+      "type": "decision",
+      "title": "丧尸下一步打磨方向（四个方向待选）",
+      "detail": "已给出四个方向：540p 近景偏暗糊团、血海画布偏红漆圆饼、群体沿路涌流构图、万人级性能；确认后另立任务实施。",
+      "ref": "http://127.0.0.1:8800/horde-lab"
+    },
+    {
+      "id": "act-legacy-qa-backlog",
+      "type": "accept",
+      "title": "消化历史提测积压：SCAV-14 / 15、PS5 手柄六单、SCAV-40 与 SCAV-42",
+      "detail": "调试面板与 /horde-lab 路由仍待实机验收；插上 PS5 手柄一并体验专属 HUD，并复验迷雾主线程与后台升级卡顿优化。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-cleanup-assets-backlog",
+      "type": "accept",
+      "title": "清理工具积压资产：18 个丧尸音效与 15 款 Blender 总场景",
+      "detail": "待验收清单仍为 8 份（7 个资产版本），确认后通知对应会话执行 accept 收口。",
+      "ref": "local-data/维护清理/验收待确认/d4d53176a06c49b090abda21bc299f7d.json"
+    },
+    {
+      "id": "act-commit-split-1130",
+      "type": "decision",
+      "title": "11-30 未提交改动的提交拆分（64 项均在工作区）",
+      "detail": "当日无提交，内存瘦身、540p 基线、M3 广告牌、技术资料库等改动均在工作区，多 Agent 规程 V2 文档亦未入库，建议按主题拆分提交。",
+      "ref": "http://127.0.0.1:18800/"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 183,
+    "active_count": 124,
+    "waiting_acceptance": [
+      {
+        "asset": "model:BA_ZOM_Runner1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:BA_ZOM_Walker1",
+        "version": "V001-r03",
+        "task": "断箭丧尸双模型提取-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-runner-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:ba-walker-lod2",
+        "version": "V001-GPU96-r03",
+        "task": "原作群尸交付与验收-V001-01a1aa48"
+      },
+      {
+        "asset": "model:horde-simulation-share",
+        "version": "V1.0",
+        "task": "丧尸群体正式版发布V1.0-01a1a529"
+      },
+      {
+        "asset": "prototype:scavenger-defense",
+        "version": "V003",
+        "task": "原型旧版退役方案-V003-01a1aa5e"
+      },
+      {
+        "asset": "scene:broken-arrow-zombie-15-blender",
+        "version": "V001-r02",
+        "task": "断箭原作丧尸Blender场景-V001-01a2023f"
+      }
+    ]
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": 64
+  }
+}

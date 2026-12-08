@@ -106,7 +106,13 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
   const archetype = String(unit.archetype || fwSpec?.archetype || '');
   const rawRole = String(fwSpec?.role || unit.role || 'ground');
   const isUav = rawRole === 'uav' || archetype === 'fixed_wing_uav';
-  const role = isUav ? 'uav' : (rawRole === 'fixed_wing' || fwSpec ? 'fixed_wing' : rawRole === 'helicopter' || rawRole === 'heli' ? 'helicopter' : 'ground');
+  const role = isUav
+    ? 'uav'
+    : (rawRole === 'fixed_wing' || archetype === 'transport_airdrop' || fwSpec
+      ? 'fixed_wing'
+      : rawRole === 'helicopter' || rawRole === 'heli'
+        ? 'helicopter'
+        : 'ground');
 
   // 坠毁或已撤离单位停止发射视野
   const flightState = String(fwState?.flightState || unit.flightAttitude?.flightState || '');
@@ -161,10 +167,13 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
   let shape = recon.shape;
   let liveRadiusM = altitudeMode === 'low' ? recon.lowRadiusM : recon.highRadiusM;
   let corridorHalfWidthM = recon.corridorHalfWidthM;
+  let corridorConeWidthM = recon.corridorConeWidthM || recon.corridorHalfWidthM;
   let corridorForwardM = recon.corridorForwardM;
+  let corridorTrailFadeSec = recon.corridorTrailFadeSec || 0;
   let ewPulseRadiusM = recon.ewPulseRadiusM;
   let orbitCenterX = null;
   let orbitCenterZ = null;
+  let orbitEstablished = false;
 
   // UAV 处于 RTB 返航途中时收窄光电吊舱半径（体现即将断视收拢节奏）
   if (isUav && isRtb) {
@@ -177,15 +186,21 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
     if (distOc <= Math.max(420, liveRadiusM * 0.65)) {
       orbitCenterX = x + dxOc * 0.55;
       orbitCenterZ = z + dzOc * 0.55;
+      orbitEstablished = true;
     }
   }
 
-  // AC-130 炮艇：仅盘旋态开启中等光电聚焦，赶路/突击退回窄走廊
+  // AC-130 炮艇：仅在非转场/冲刺且已抵达盘旋圈邻域内时开启中等光电聚焦，赶路/突击/返航退回窄走廊
   if (recon.profileKey === 'cas_gunship_orbit_pod') {
-    if (isOrbiting && !isRtb) {
+    const isTransitOrSprint = flightState === 'sprint' || flightState === 'approach' || isRtb;
+    const distOc = hasOrbitCenter ? Math.hypot(oc.x - x, oc.z - z) : Infinity;
+    const orbitR = Number(fwState?.orbitRadius || unit.orbitRadius) || 260;
+    const nearOrbitZone = hasOrbitCenter && distOc <= Math.max(orbitR + 220, liveRadiusM * 1.45);
+    if (isOrbiting && !isTransitOrSprint && nearOrbitZone) {
       shape = 'orbit_pod';
       orbitCenterX = oc.x;
       orbitCenterZ = oc.z;
+      orbitEstablished = true;
     } else {
       shape = 'corridor';
     }
@@ -209,10 +224,13 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
     altitudeMode,
     liveRadiusM,
     corridorHalfWidthM,
+    corridorConeWidthM,
     corridorForwardM,
+    corridorTrailFadeSec,
     ewPulseRadiusM,
     orbitCenterX,
     orbitCenterZ,
+    orbitEstablished,
     writesExploredG: recon.writesExploredG,
     ignoresGroundOcclusion: recon.ignoresGroundOcclusion,
     penetrationTier,
@@ -266,6 +284,10 @@ export class FogOfWarEngine {
     this.currRGBA = new Uint8Array(pixelCount * 4);
     this._exploredGrid = new Uint8Array(pixelCount);
     this._ewGrid = new Float32Array(pixelCount);
+    // 有人固定翼掠扫飞离平滑回退尾迹缓冲（仅在存在 corridor 尾迹时惰性衰减，稳态零扫描）
+    this._corridorWakeGrid = new Float32Array(pixelCount);
+    this._hasActiveWake = false;
+    this._wakeTauSec = 0.55;
     // 地面粗遮挡射线复用缓冲（36 方位，每方位 10°）+ 预计算三角表
     this._rayBins = 36;
     this._rayMaxDist = new Float32Array(this._rayBins);
@@ -422,6 +444,9 @@ export class FogOfWarEngine {
     this.currRGBA.fill(0);
     this._exploredGrid.fill(0);
     this._ewGrid.fill(0);
+    this._corridorWakeGrid.fill(0);
+    this._hasActiveWake = false;
+    this._wakeTauSec = 0.55;
     this._prevUnitPos.clear();
     this._unitRayCache.clear();
     this._seenIds.clear();
@@ -470,8 +495,9 @@ export class FogOfWarEngine {
 
   /**
    * 外部声源/电战脉冲写入 A 通道宏观态势热区（不破除 3D 精细迷雾）。
+   * ringBoost=true 时为电战机叠加柔和外缘侦听环，增强雷达宏观辨识度。
    */
-  addEwPulse(cx, cz, radiusM = 400, strength = 0.75) {
+  addEwPulse(cx, cz, radiusM = 400, strength = 0.75, { ringBoost = false } = {}) {
     const r = Math.max(60, Number(radiusM) || 400);
     const s = clamp(Number(strength) || 0.75, 0, 1);
     const minIx = clamp(Math.floor(((cx - r - this.bounds.minX) / this.spanX) * (this.width - 1)), 0, this.width - 1);
@@ -487,7 +513,12 @@ export class FogOfWarEngine {
         const wx = this.bounds.minX + (ix / (this.width - 1)) * this.spanX;
         const dist = Math.hypot(wx - cx, dz);
         if (dist > r) continue;
-        const v = (1 - smoothstep(r * 0.25, r, dist)) * s;
+        let v = (1 - smoothstep(r * 0.25, r, dist)) * s;
+        if (ringBoost) {
+          const norm = dist / r;
+          const ring = Math.exp(-((norm - 0.76) * (norm - 0.76)) / 0.018) * 0.36 * s;
+          v = Math.min(1, Math.max(v, ring + v * 0.35));
+        }
         const pi = row + ix;
         if (v > this._ewGrid[pi]) {
           this._ewGrid[pi] = v;
@@ -766,20 +797,145 @@ export class FogOfWarEngine {
   }
 
   /**
-   * 将有人固定翼的「航迹胶囊 + 机头前向窄锥走廊」写入 currRGBA。
+   * 将有人固定翼的「翼下狭长航迹带 + 机头前向锥形扫掠 + 飞离平滑尾迹衰减」写入 currRGBA（零堆分配）。
    */
   _rasterizeFixedWingCorridor(em) {
-    const halfW = Math.max(40, em.corridorHalfWidthM || 140);
+    const halfW = Math.max(40, em.corridorHalfWidthM || 110);
+    const coneW = Math.max(halfW, em.corridorConeWidthM || Math.round(halfW * 1.38));
     const fwdLen = Math.max(80, em.corridorForwardM || 420);
     const fx = Math.sin(em.yaw || 0);
     const fz = Math.cos(em.yaw || 0);
     const noseX = em.x + fx * fwdLen;
     const noseZ = em.z + fz * fwdLen;
+    const wakeFadeSec = Math.max(0, Number(em.corridorTrailFadeSec) || 0);
+    const seedWake = wakeFadeSec > 0.05;
+    if (seedWake) {
+      this._wakeTauSec = clamp(wakeFadeSec * 0.42, 0.25, 0.95);
+    }
 
-    // 1) 上帧→当前航迹窄带胶囊（避免高速飞行串珠断节）
-    this._rasterizeCapsule(em.prevX, em.prevZ, em.x, em.z, halfW, em.writesExploredG, em.penetrationTier, false);
-    // 2) 当前机身→机头前向探测窄带
-    this._rasterizeCapsule(em.x, em.z, noseX, noseZ, halfW * 0.92, em.writesExploredG, em.penetrationTier, false);
+    const invW = 1 / Math.max(1, this.width - 1);
+    const invH = 1 / Math.max(1, this.height - 1);
+    const bMinX = this.bounds.minX;
+    const bMinZ = this.bounds.minZ;
+    const spanX = this.spanX;
+    const spanZ = this.spanZ;
+    const currRGBA = this.currRGBA;
+    const exploredGrid = this._exploredGrid;
+    const wakeGrid = this._corridorWakeGrid;
+    const writesG = Boolean(em.writesExploredG);
+    const penTier = em.penetrationTier;
+
+    // 1) 上帧→当前翼下狭长航迹胶囊（更收紧的径向柔边，防高速串珠断节且盘旋不洗大圆盘）
+    {
+      const minX = Math.min(em.prevX, em.x) - halfW;
+      const maxX = Math.max(em.prevX, em.x) + halfW;
+      const minZ = Math.min(em.prevZ, em.z) - halfW;
+      const maxZ = Math.max(em.prevZ, em.z) + halfW;
+      const minIx = clamp(Math.floor(((minX - bMinX) / spanX) * (this.width - 1)), 0, this.width - 1);
+      const maxIx = clamp(Math.ceil(((maxX - bMinX) / spanX) * (this.width - 1)), 0, this.width - 1);
+      const minIz = clamp(Math.floor(((minZ - bMinZ) / spanZ) * (this.height - 1)), 0, this.height - 1);
+      const maxIz = clamp(Math.ceil(((maxZ - bMinZ) / spanZ) * (this.height - 1)), 0, this.height - 1);
+      const rSq = halfW * halfW;
+      const softInner = halfW * 0.60;
+      const softInnerSq = softInner * softInner;
+
+      for (let iz = minIz; iz <= maxIz; iz += 1) {
+        const wz = bMinZ + (iz * invH) * spanZ;
+        const row = iz * this.width;
+        for (let ix = minIx; ix <= maxIx; ix += 1) {
+          const wx = bMinX + (ix * invW) * spanX;
+          const dSq = distSqPointToSegment(wx, wz, em.prevX, em.prevZ, em.x, em.z);
+          if (dSq > rSq) continue;
+          const alpha = dSq <= softInnerSq
+            ? 1
+            : (1 - smoothstep(softInner, halfW, Math.sqrt(dSq)));
+          const byteVal = Math.round(alpha * 255);
+          if (byteVal <= 0) continue;
+          const pi = row + ix;
+          const off = pi * 4;
+          if (byteVal > currRGBA[off]) currRGBA[off] = byteVal;
+          if (writesG && byteVal > exploredGrid[pi]) {
+            exploredGrid[pi] = byteVal;
+            currRGBA[off + 1] = byteVal;
+          }
+          if (byteVal >= 40 && penTier > currRGBA[off + 2]) {
+            currRGBA[off + 2] = penTier;
+          }
+          if (seedWake) {
+            const wVal = alpha * 0.88;
+            if (wVal > wakeGrid[pi]) {
+              wakeGrid[pi] = wVal;
+              this._hasActiveWake = true;
+            }
+          }
+        }
+      }
+    }
+
+    // 2) 机头前向窄锥形扫掠扇区（机身处收窄 → 前向柔和展开至 coneW → 前端圆润收口）
+    {
+      const baseHalfW = halfW * 0.68;
+      const pad = coneW;
+      const minX = Math.min(em.x, noseX) - pad;
+      const maxX = Math.max(em.x, noseX) + pad;
+      const minZ = Math.min(em.z, noseZ) - pad;
+      const maxZ = Math.max(em.z, noseZ) + pad;
+      const minIx = clamp(Math.floor(((minX - bMinX) / spanX) * (this.width - 1)), 0, this.width - 1);
+      const maxIx = clamp(Math.ceil(((maxX - bMinX) / spanX) * (this.width - 1)), 0, this.width - 1);
+      const minIz = clamp(Math.floor(((minZ - bMinZ) / spanZ) * (this.height - 1)), 0, this.height - 1);
+      const maxIz = clamp(Math.ceil(((maxZ - bMinZ) / spanZ) * (this.height - 1)), 0, this.height - 1);
+      const rearPad = halfW * 0.32;
+
+      for (let iz = minIz; iz <= maxIz; iz += 1) {
+        const wz = bMinZ + (iz * invH) * spanZ;
+        const dz = wz - em.z;
+        const row = iz * this.width;
+        for (let ix = minIx; ix <= maxIx; ix += 1) {
+          const wx = bMinX + (ix * invW) * spanX;
+          const dx = wx - em.x;
+          const proj = dx * fx + dz * fz;
+          if (proj < -rearPad || proj > fwdLen) continue;
+
+          const u = clamp(proj / fwdLen, 0, 1);
+          let localHalfW;
+          if (u <= 0.72) {
+            localHalfW = baseHalfW + (coneW - baseHalfW) * (u / 0.72);
+          } else {
+            const tipT = (u - 0.72) / 0.28;
+            localHalfW = coneW * Math.sqrt(Math.max(0, 1 - tipT * tipT));
+          }
+          if (localHalfW <= 2) continue;
+
+          const lat = Math.abs(dx * (-fz) + dz * fx);
+          if (lat > localHalfW) continue;
+
+          const radAlpha = 1 - smoothstep(localHalfW * 0.56, localHalfW, lat);
+          const axialAlpha = 1 - smoothstep(fwdLen * 0.78, fwdLen, proj);
+          const rearAlpha = proj < 0 ? (1 - smoothstep(0, rearPad, -proj)) : 1;
+          const alpha = radAlpha * axialAlpha * rearAlpha;
+          const byteVal = Math.round(alpha * 255);
+          if (byteVal <= 0) continue;
+
+          const pi = row + ix;
+          const off = pi * 4;
+          if (byteVal > currRGBA[off]) currRGBA[off] = byteVal;
+          if (writesG && byteVal > exploredGrid[pi]) {
+            exploredGrid[pi] = byteVal;
+            currRGBA[off + 1] = byteVal;
+          }
+          if (byteVal >= 40 && penTier > currRGBA[off + 2]) {
+            currRGBA[off + 2] = penTier;
+          }
+          if (seedWake) {
+            const wVal = alpha * 0.72;
+            if (wVal > wakeGrid[pi]) {
+              wakeGrid[pi] = wVal;
+              this._hasActiveWake = true;
+            }
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -799,14 +955,36 @@ export class FogOfWarEngine {
     const pixelCount = this.width * this.height;
     const currRGBA = this.currRGBA;
 
-    // 2) 清空本帧实时 R / 穿透 B，仅在存在活跃电战热区时衰减并同步 A 通道
+    // 2) 清空本帧实时 R / 穿透 B，惰性衰减固定翼掠扫尾迹与活跃电战热区（无尾迹/无电战时零额外读取）
+    const wakeGrid = this._corridorWakeGrid;
+    const hasWake = this._hasActiveWake;
+    const wakeDecay = hasWake ? Math.exp(-Math.max(0.02, dtTick) / Math.max(0.2, this._wakeTauSec || 0.55)) : 0;
+    let anyWake = false;
+
     if (this._hasActiveEw) {
       const ewDecay = Math.exp(-this.ewDecayPerSec * Math.max(0.05, Math.min(1.0, dtTick)));
       const ewGrid = this._ewGrid;
       let anyEw = false;
       for (let i = 0; i < pixelCount; i += 1) {
         const off = i * 4;
-        currRGBA[off] = 0;
+        if (hasWake) {
+          const wRaw = wakeGrid[i];
+          if (wRaw > 0) {
+            const wNext = wRaw * wakeDecay;
+            if (wNext < 0.015) {
+              wakeGrid[i] = 0;
+              currRGBA[off] = 0;
+            } else {
+              wakeGrid[i] = wNext;
+              currRGBA[off] = Math.round((wNext > 1 ? 1 : wNext) * 255);
+              anyWake = true;
+            }
+          } else {
+            currRGBA[off] = 0;
+          }
+        } else {
+          currRGBA[off] = 0;
+        }
         currRGBA[off + 2] = 0;
         const raw = ewGrid[i];
         if (raw > 0) {
@@ -828,11 +1006,47 @@ export class FogOfWarEngine {
     } else if (this._ewDirtyAlpha) {
       for (let i = 0; i < pixelCount; i += 1) {
         const off = i * 4;
-        currRGBA[off] = 0;
+        if (hasWake) {
+          const wRaw = wakeGrid[i];
+          if (wRaw > 0) {
+            const wNext = wRaw * wakeDecay;
+            if (wNext < 0.015) {
+              wakeGrid[i] = 0;
+              currRGBA[off] = 0;
+            } else {
+              wakeGrid[i] = wNext;
+              currRGBA[off] = Math.round((wNext > 1 ? 1 : wNext) * 255);
+              anyWake = true;
+            }
+          } else {
+            currRGBA[off] = 0;
+          }
+        } else {
+          currRGBA[off] = 0;
+        }
         currRGBA[off + 2] = 0;
         currRGBA[off + 3] = 0;
       }
       this._ewDirtyAlpha = false;
+    } else if (hasWake) {
+      for (let i = 0; i < pixelCount; i += 1) {
+        const off = i * 4;
+        const wRaw = wakeGrid[i];
+        if (wRaw > 0) {
+          const wNext = wRaw * wakeDecay;
+          if (wNext < 0.015) {
+            wakeGrid[i] = 0;
+            currRGBA[off] = 0;
+          } else {
+            wakeGrid[i] = wNext;
+            currRGBA[off] = Math.round((wNext > 1 ? 1 : wNext) * 255);
+            anyWake = true;
+          }
+        } else {
+          currRGBA[off] = 0;
+        }
+        currRGBA[off + 2] = 0;
+      }
     } else {
       for (let i = 0; i < pixelCount; i += 1) {
         const off = i * 4;
@@ -840,6 +1054,7 @@ export class FogOfWarEngine {
         currRGBA[off + 2] = 0;
       }
     }
+    this._hasActiveWake = anyWake;
 
     // 3) 提取全部有效己方发射源并光栅化
     const nextEmitters = [];
@@ -855,13 +1070,13 @@ export class FogOfWarEngine {
       if (em.shape === 'corridor') {
         this._rasterizeFixedWingCorridor(em);
       } else if (em.shape === 'orbit_pod' && em.orbitCenterX !== null && em.orbitCenterZ !== null) {
-        // AC-130 盘旋光电聚焦圈 + 机下窄扫掠
+        // AC-130 抵圈盘旋光电聚焦圈 + 机下紧致掠扫衔接
         this._rasterizeCapsule(em.orbitCenterX, em.orbitCenterZ, em.orbitCenterX, em.orbitCenterZ, em.liveRadiusM, em.writesExploredG, em.penetrationTier, false);
-        this._rasterizeCapsule(em.prevX, em.prevZ, em.x, em.z, Math.max(70, em.corridorHalfWidthM || 120), em.writesExploredG, em.penetrationTier, false);
+        this._rasterizeCapsule(em.prevX, em.prevZ, em.x, em.z, Math.max(60, Math.round((em.corridorHalfWidthM || 110) * 0.85)), em.writesExploredG, em.penetrationTier, false);
       } else if (em.shape === 'ew_pulse') {
         this._rasterizeFixedWingCorridor(em);
         if (em.ewPulseRadiusM > 0) {
-          this.addEwPulse(em.x, em.z, em.ewPulseRadiusM, 0.85);
+          this.addEwPulse(em.x, em.z, em.ewPulseRadiusM, 0.90, { ringBoost: true });
           ewAddedInTick = true;
         }
       } else {
@@ -992,6 +1207,21 @@ export class FogOfWarEngine {
    */
   syncContacts(enemies = [], nowSec = this.updatedAtSec) {
     const t = Number.isFinite(nowSec) ? nowSec : this.updatedAtSec;
+    if (!this.enabled || this.revealAllDebug) {
+      // 全亮调试/关闭迷雾态：仅放行当前渲染显隐，不污染真实侦察记忆 (_fogVisible / _fogLastSeen / _ghostMap)，
+      // 防止重新开启迷雾时将从未探测过的远端敌情误判为“刚失联”而刷出满图伪幽灵标。
+      for (let i = 0; i < enemies.length; i += 1) {
+        const e = enemies[i];
+        if (!e || e.dead || e.destroyed || (Number.isFinite(e.hp) && e.hp <= 0)) continue;
+        e.fogVisible = true;
+        if (e.node) {
+          e.node.visible = true;
+        }
+      }
+      this._ghostList = [];
+      return this._ghostList;
+    }
+
     const aliveIds = this._aliveEnemyIds;
     aliveIds.clear();
 

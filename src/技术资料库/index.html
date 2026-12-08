@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger 技术资料库与 Shader 可视化预览台</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg" />
+  <link rel="stylesheet" href="/ui/令牌.css?v=v23-scav85" />
+  <link rel="stylesheet" href="/ui/组件.css?v=v23-scav85" />
+  <link rel="stylesheet" href="/src/技术资料库/样式.css?v=v23-scav85" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/build/three.module.js",
+        "three/addons/": "/vendor/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="tv-body">
+  <header class="tv-topbar">
+    <div class="tv-brand">
+      <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
+        <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span>
+      </a>
+      <div class="tv-brand-text">
+        <span class="ui-eyebrow">SCAVENGER TECH VAULT · SSOT V1</span>
+        <h1>技术资料库与 Shader 可视化预览台</h1>
+      </div>
+    </div>
+    <div class="tv-topbar-meta">
+      <span class="tv-pill" id="tv-count-badge">加载中…</span>
+      <span class="tv-pill tv-pill--mono" id="tv-ctx-badge">WebGL Context: 0</span>
+      <a class="ui-btn ui-btn--sm" href="/ui-spec">UI 规范台</a>
+      <a class="ui-btn ui-btn--sm ui-btn--primary" href="/play">9km 实战</a>
+    </div>
+  </header>
+
+  <main class="tv-shell">
+    <!-- 左栏：结构化索引检索 -->
+    <aside class="tv-sidebar ui-pod" aria-label="技术资料库索引">
+      <div class="tv-sidebar-head">
+        <input
+          id="tv-search"
+          class="tv-search"
+          type="search"
+          placeholder="搜索 ID、标题、标签或用途…"
+          autocomplete="off"
+        />
+        <div class="tv-filter-group" id="tv-category-filters" role="group" aria-label="按分类筛选"></div>
+        <div class="tv-filter-group tv-filter-group--sub" id="tv-status-filters" role="group" aria-label="按状态筛选"></div>
+      </div>
+      <div class="tv-list" id="tv-entry-list" role="listbox" aria-label="技术条目列表"></div>
+    </aside>
+
+    <!-- 中栏：活体判断画布 -->
+    <section class="tv-stage-col ui-pod" aria-label="活体可视化判断画布">
+      <div class="tv-stage-toolbar">
+        <div class="tv-toolbar-left">
+          <div class="tv-seg" id="tv-res-seg" role="group" aria-label="分辨率基线对照">
+            <button type="button" class="tv-seg-btn is-active" data-res="hd">原生 HD</button>
+            <button type="button" class="tv-seg-btn" data-res="680p">680p 沙盘</button>
+          </div>
+          <div class="tv-seg" id="tv-palette-seg" role="group" aria-label="配色方案对照">
+            <button type="button" class="tv-seg-btn is-active" data-palette="scavenger">烟炭双金</button>
+            <button type="button" class="tv-seg-btn" data-palette="reference">参考冰蓝</button>
+          </div>
+          <div class="tv-seg" id="tv-bg-seg" role="group" aria-label="底景切换">
+            <button type="button" class="tv-seg-btn is-active" data-bg="dark">暗黑底</button>
+            <button type="button" class="tv-seg-btn" data-bg="diorama">沙盘灰</button>
+            <button type="button" class="tv-seg-btn" data-bg="grid">标尺网</button>
+          </div>
+          <button type="button" class="ui-btn ui-btn--sm tv-bloom-btn" id="tv-bloom-toggle" aria-pressed="true">Bloom 模拟: 开</button>
+        </div>
+        <div class="tv-telemetry" id="tv-telemetry">
+          <span class="tv-metric"><small>FPS</small><strong id="tv-fps">--</strong></span>
+          <span class="tv-metric"><small>DC</small><strong id="tv-dc">--</strong></span>
+          <span class="tv-metric"><small>画布</small><strong id="tv-size">--</strong></span>
+          <span class="tv-metric"><small>开销</small><strong id="tv-cost">--</strong></span>
+        </div>
+      </div>
+
+      <div class="tv-viewport" id="tv-viewport" data-bg="dark">
+        <canvas id="tv-webgl-canvas" class="tv-webgl-canvas" hidden></canvas>
+        <div id="tv-dom-stage" class="tv-dom-stage" hidden></div>
+        <div id="tv-doc-hero" class="tv-doc-hero" hidden></div>
+        <div class="tv-stage-caption" id="tv-stage-caption"></div>
+      </div>
+
+      <div class="tv-stage-footer">
+        <div class="tv-entry-meta" id="tv-entry-meta"></div>
+        <div class="tv-related-links" id="tv-related-links"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：实时调参 / GLSL 热编译 / 归档说明 -->
+    <aside class="tv-inspector ui-pod" aria-label="参数实验与归档文档">
+      <div class="tv-tabs" id="tv-tabs" role="tablist">
+        <button type="button" class="tv-tab is-active" role="tab" aria-selected="true" data-tab="lab">调参与学习</button>
+        <button type="button" class="tv-tab" role="tab" aria-selected="false" data-tab="doc">归档说明</button>
+      </div>
+
+      <div class="tv-tab-panel" id="tv-panel-lab" role="tabpanel">
+        <div class="tv-section" id="tv-actions-section" hidden>
+          <div class="tv-section-head">
+            <span class="ui-eyebrow">交互触发</span>
+          </div>
+          <div class="tv-actions" id="tv-actions"></div>
+        </div>
+
+        <div class="tv-section" id="tv-controls-section" hidden>
+          <div class="tv-section-head">
+            <span class="ui-eyebrow">实时参数</span>
+            <button type="button" class="tv-link-btn" id="tv-copy-params">复制参数 JSON</button>
+          </div>
+          <div class="tv-controls" id="tv-controls"></div>
+        </div>
+
+        <div class="tv-section tv-shader-section" id="tv-shader-section" hidden>
+          <div class="tv-section-head">
+            <span class="ui-eyebrow">GLSL 片元实时编辑（Ctrl+Enter 热编译）</span>
+            <div class="tv-shader-btns">
+              <button type="button" class="tv-link-btn" id="tv-shader-copy">复制</button>
+              <button type="button" class="tv-link-btn" id="tv-shader-reset">重置</button>
+              <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="tv-shader-apply">热编译</button>
+            </div>
+          </div>
+          <textarea id="tv-shader-editor" class="tv-shader-editor" spellcheck="false" aria-label="GLSL 片元代码编辑器"></textarea>
+          <div class="tv-shader-status" id="tv-shader-status" role="status">就绪</div>
+        </div>
+
+        <div class="tv-empty-hint" id="tv-lab-empty" hidden>
+          当前条目为纯文档或生产基线档案，请切换至「归档说明」查看原理与项目源码入口，或点击下方关联的活体 Demo。
+        </div>
+      </div>
+
+      <div class="tv-tab-panel" id="tv-panel-doc" role="tabpanel" hidden>
+        <article class="tv-markdown" id="tv-markdown"></article>
+      </div>
+    </aside>
+  </main>
+
+  <div class="tv-toast" id="tv-toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/src/技术资料库/应用.mjs"></script>
+</body>
+</html>
