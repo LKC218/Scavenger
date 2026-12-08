@@ -1,7 +1,7 @@
 /**
  * B4阶段：PMTiles 思路 .scvmap 空间归档 HTTP Range 按需加载器 + 距离驱动平滑过渡与 ±15% 滞回控制器。
  */
-import {LOD_TRANSITION_CONFIG} from './过渡动画管线.mjs?v=680p-v9';
+import {LOD_TRANSITION_CONFIG} from './过渡动画管线.mjs';
 
 const ARCHIVE_FILES = [
   'startup-base.scvmap',

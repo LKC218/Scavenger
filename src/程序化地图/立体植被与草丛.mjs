@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {LOD_TRANSITION_CONFIG, createSharedTransitionUniforms} from './过渡动画管线.mjs?v=680p-v9';
+import {LOD_TRANSITION_CONFIG, createSharedTransitionUniforms} from './过渡动画管线.mjs';
 
 /**
  * 解码 SCVT 全图 343,234 棵树 72x72 (125m 格) 空间分块索引。

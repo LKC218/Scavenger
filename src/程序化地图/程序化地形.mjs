@@ -4,7 +4,7 @@ import {
   decodeSCVPPatch,
   HybridTerrainSupport,
   safeTerrainHeightAt,
-} from './高度支撑.mjs?v=v50-nan-guard';
+} from './高度支撑.mjs';
 export {
   decodeSCVHHeightfield,
   decodeSCVPPatch,

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import {syncPackedHeightTexture, buildCustomRoadRibbonMesh} from './程序化地形.mjs?v=680p-v9';
-import {deriveWorldOBB} from './自动物理派生.mjs?v=680p-v9';
-import {LOD_TRANSITION_CONFIG} from './过渡动画管线.mjs?v=680p-v9';
+import {syncPackedHeightTexture, buildCustomRoadRibbonMesh} from './程序化地形.mjs';
+import {deriveWorldOBB} from './自动物理派生.mjs';
+import {LOD_TRANSITION_CONFIG} from './过渡动画管线.mjs';
 
 /**
  * 方案 1 建筑实体平滑交接 + 原型就绪锁（100% 同锚点、0 半边重影、0 异步空窗）：

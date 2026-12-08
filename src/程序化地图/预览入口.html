@@ -1345,7 +1345,7 @@
       applyStylized680pCanvas,
       computeHorPlusCameraFrustum,
       layoutAspectFrameBox,
-    } from '/src/程序化地图/渲染基线.mjs?v=v24b-combatmix';
+    } from '/src/程序化地图/渲染基线.mjs';
     import {
       decodeSCVHHeightfield,
       HybridTerrainSupport,
@@ -1358,26 +1358,26 @@
       createProceduralTerrainMaterial,
       ProceduralTerrainPool,
       createMapOutskirtsSkirtMesh,
-    } from '/src/程序化地图/程序化地形.mjs?v=v50-nan-guard';
+    } from '/src/程序化地图/程序化地形.mjs';
     import {
       decodeSCVTTreeIndex,
       createPrebakedGrassFieldTexture,
       ThreeTierFoliageSystem,
-    } from '/src/程序化地图/立体植被与草丛.mjs?v=v26-rtb-grass-crater';
+    } from '/src/程序化地图/立体植被与草丛.mjs';
     import {
       decodeSCVBBuildingInstances,
       decodeSCVCCollisions,
       AutoPhysicsAndNavEngine,
-    } from '/src/程序化地图/自动物理派生.mjs?v=680p-v9';
+    } from '/src/程序化地图/自动物理派生.mjs';
     import {
       enhanceBuildingMaterial,
       ModularBuildingSystem,
       LightweightMapEditor,
-    } from '/src/程序化地图/地图编辑器.mjs?v=680p-v9';
+    } from '/src/程序化地图/地图编辑器.mjs';
     import {
       SCVMapRangeClient,
       SmoothDistanceTransitionController,
-    } from '/src/程序化地图/平滑过渡与加载.mjs?v=680p-v9';
+    } from '/src/程序化地图/平滑过渡与加载.mjs';
     import {
       buildCoarseHeightfieldFallback,
       TacticalVehicleAndCombatSystem,
@@ -1387,11 +1387,11 @@
       normalizeDeployCategoryKey,
       resolveDeployCategory,
       readStoredRosterSlugs,
-    } from '/src/程序化地图/场景运行.mjs?v=v50-nan-guard';
+    } from '/src/程序化地图/场景运行.mjs';
     import {
       createSharedTransitionUniforms,
       LODTransitionPipeline,
-    } from '/src/程序化地图/过渡动画管线.mjs?v=680p-v9';
+    } from '/src/程序化地图/过渡动画管线.mjs';
     import {
       createBrandLogoSvg,
       createHazardIconSvg,
@@ -1400,7 +1400,7 @@
       createWeaponIconSvg,
       resolveWeaponIconKind,
       buildGamepadGlyphMarkup,
-    } from '/ui/图标与标绘.mjs?v=v38-deploy-b';
+    } from '/ui/图标与标绘.mjs';
     import {
       animateNumberDelta,
       attachPointerSpotlight,
@@ -1431,18 +1431,18 @@
       toggleOverlayMotion,
       UI_PREF_STORAGE_KEY,
       UI_SIZE_LABELS,
-    } from '/ui/交互控件.mjs?v=v54-poster-atlas';
-    import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs?v=v48-scav75-tune';
-    import { createTacticalInteraction } from '/src/交互系统/入口接入.mjs?v=v57-scav106-deploy';
+    } from '/ui/交互控件.mjs';
+    import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs';
+    import { createTacticalInteraction } from '/src/交互系统/入口接入.mjs';
     import { resolveVehicleArchetype } from '/src/交互系统/契约与仲裁.mjs';
-    import { VehicleSpatialAudioController, AirEventAudioEngine } from '/src/程序化地图/载具空间音效.mjs?v=v56-scav105-airdrop2';
+    import { VehicleSpatialAudioController, AirEventAudioEngine } from '/src/程序化地图/载具空间音效.mjs';
     import {
       FixedWingBaseController,
       BROKEN_ARROW_STATS_URL,
       getFixedWingSpec,
       computeNearestEdgeInbound,
       resolveFixedWingInboundSpeedMps,
-    } from '/src/程序化地图/固定翼底座.mjs?v=v56-scav105-airdrop2';
+    } from '/src/程序化地图/固定翼底座.mjs';
     import {
       TransportAirdropController,
       MAX_CONCURRENT_AIRDROP_FLIGHTS,
@@ -1463,26 +1463,26 @@
       computeCorridorDropOffsets,
       AIRDROP_DROGUE_SEC,
       AIRDROP_DESCENT_SPEED_MPS,
-    } from '/src/程序化地图/运输机空投.mjs?v=v58-scav113-economy';
+    } from '/src/程序化地图/运输机空投.mjs';
     import {
       resolveUnitDeployCost,
       computeDeploymentQuote,
       computeFixedWingRearmCost,
-    } from '/src/程序化地图/经济与增援规则.mjs?v=v58-scav113-economy';
-    import { RealisticVfxEngine } from '/src/程序化地图/写实爆炸特效.mjs?v=v50-nan-guard';
-    import { TacticalLines3DEngine } from '/src/程序化地图/三维战术标绘.mjs?v=v24b-combatmix';
-    import { FixedWingAirLabController, FIXED_WING_FLIGHT_STATE_LABELS } from '/src/程序化地图/固定翼调试模式.mjs?v=v50-nan-guard';
+    } from '/src/程序化地图/经济与增援规则.mjs';
+    import { RealisticVfxEngine } from '/src/程序化地图/写实爆炸特效.mjs';
+    import { TacticalLines3DEngine } from '/src/程序化地图/三维战术标绘.mjs';
+    import { FixedWingAirLabController, FIXED_WING_FLIGHT_STATE_LABELS } from '/src/程序化地图/固定翼调试模式.mjs';
     import {
       TacticalMinimapEngine,
       normalizeMinimapThemeMode,
       filterDeckUnits,
       aggregateDeckUnitsBySlug,
-    } from '/src/程序化地图/战术小地图.mjs?v=v56-scav105-airdrop2';
-    import { createLivePipCameraController } from '/src/程序化地图/实时实况镜头.mjs?v=v32-fw-polish-m1m3';
+    } from '/src/程序化地图/战术小地图.mjs';
+    import { createLivePipCameraController } from '/src/程序化地图/实时实况镜头.mjs';
     import { createStylizedVehicleEnvMaps } from '/src/程序化载具/载具风格化材质.mjs';
-    import { TacticalDioramaGradePass } from '/src/程序化地图/微缩沙盘调色.mjs?v=v1-a1-diorama';
+    import { TacticalDioramaGradePass } from '/src/程序化地图/微缩沙盘调色.mjs';
     import { mountSystemSettingsPanel } from '/src/界面规范/系统设置面板.mjs';
-    import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs?v=v56-scav105-airdrop2';
+    import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
 
     const tStartBoot = performance.now();
     const params = new URLSearchParams(window.location.search);
@@ -12669,7 +12669,7 @@
       }
       let worker = null;
       try {
-        worker = new Worker('/src/程序化地图/空间索引解码Worker.mjs?v=scav15-v1', { type: 'module' });
+        worker = new Worker('/src/程序化地图/空间索引解码Worker.mjs', { type: 'module' });
         const readyOk = await new Promise((resolve) => {
           let settled = false;
           const finish = (ok) => {

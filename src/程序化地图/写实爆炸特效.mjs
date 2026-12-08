@@ -14,7 +14,7 @@
  *      受光梯度、池 4 FBM 撕裂焦坑定向翻土与初期余烬热点，以及 `spawnDamageSmokePuff` 坠毁残骸长时斜风黑烟柱与底层跳跃明火。
  */
 
-import { StereoCraterSystem } from './立体弹坑系统.mjs?v=v50-nan-guard';
+import { StereoCraterSystem } from './立体弹坑系统.mjs';
 import { safeTerrainHeightAt } from './高度支撑.mjs';
 
 const MAX_ORDNANCE = 256;

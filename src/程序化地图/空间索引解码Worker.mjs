@@ -6,7 +6,7 @@
  * - 加载就绪后主动发送 { type: 'ready' } 握手信号，结果经 Set 去重零拷贝 Transfer 返回主线程；
  * - 若解码异常且原始缓冲未损坏，自动将原缓冲移回主线程兜底。
  */
-import { decodeSCVHHeightfield } from './高度支撑.mjs?v=680p-v9';
+import { decodeSCVHHeightfield } from './高度支撑.mjs';
 
 function buildPackedAndHalfRole(hf, packSize) {
   const sw = hf.width;

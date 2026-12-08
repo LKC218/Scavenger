@@ -636,13 +636,13 @@ export async function createRealAirbaseMapStage({ THREE, renderer, scene, camera
     transitionMod,
     compressedLoaderMod,
   ] = await Promise.all([
-    import('./程序化地形.mjs?v=680p-v9'),
-    import('./高度支撑.mjs?v=v50-nan-guard'),
-    import('./立体植被与草丛.mjs?v=v26-rtb-grass-crater'),
-    import('./自动物理派生.mjs?v=680p-v9'),
-    import('./地图编辑器.mjs?v=680p-v9'),
-    import('./平滑过渡与加载.mjs?v=680p-v9'),
-    import('./过渡动画管线.mjs?v=680p-v9'),
+    import('./程序化地形.mjs'),
+    import('./高度支撑.mjs'),
+    import('./立体植被与草丛.mjs'),
+    import('./自动物理派生.mjs'),
+    import('./地图编辑器.mjs'),
+    import('./平滑过渡与加载.mjs'),
+    import('./过渡动画管线.mjs'),
     import('../资源加载/压缩模型加载.mjs'),
   ]);
 
@@ -704,7 +704,7 @@ export async function createRealAirbaseMapStage({ THREE, renderer, scene, camera
     }
     let worker = null;
     try {
-      worker = new Worker('/src/程序化地图/空间索引解码Worker.mjs?v=scav15-v1', { type: 'module' });
+      worker = new Worker('/src/程序化地图/空间索引解码Worker.mjs', { type: 'module' });
       activeWorker = worker;
       const readyOk = await new Promise((resolve) => {
         let settled = false;

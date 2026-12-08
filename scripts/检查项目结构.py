@@ -1,5 +1,6 @@
 """只读检查项目目录边界、文档链接及本地资料排除约定。"""
 
+import importlib.util
 import json
 import re
 import sys
@@ -14,7 +15,7 @@ SKIP = {
     "__pycache__", ".idea", "credentials.local.json", "secrets.local.json",
 }
 RAW_SUFFIXES = {".bundle", ".unity3d", ".gts", ".gtp", ".exe", ".dll"}
-TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".css", ".html"}
+TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".mjs", ".css", ".html"}
 PRIVATE_PATH = re.compile(r"\b[A-Za-z]:[\\/](?:SteamLibrary|Users)[\\/]", re.IGNORECASE)
 REMOTE_HTML_DEP = re.compile(r"<(?:script|link)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
@@ -578,6 +579,8 @@ def main():
         "docs/地图与载具/数值基底与全局倍率规范.md",
         "docs/开发者测试面板规范.md",
         "docs/技术资料库/README.md", "docs/技术资料库/索引.json", "docs/技术资料库/规范与模板.md",
+        "docs/前端代码与模块架构规范.md", "docs/代码规范水位基线.json",
+        "scripts/检查代码规范.py",
         "src/技术资料库/index.html", "src/技术资料库/样式.css", "src/技术资料库/应用.mjs", "src/技术资料库/README.md",
         "src/调试面板/引导入口.mjs", "src/调试面板/注册表与契约.mjs",
         "src/调试面板/标准积木.mjs", "src/调试面板/面板外壳.mjs",
@@ -612,6 +615,13 @@ def main():
     check_tech_vault_sync(errors, nav_text)
     check_daily_worklog_naming(errors)
     check_runtime_nan_safety(errors)
+    lint_mod_path = ROOT / "scripts/检查代码规范.py"
+    if lint_mod_path.is_file():
+        spec = importlib.util.spec_from_file_location("scv_code_standards", lint_mod_path)
+        if spec and spec.loader:
+            lint_mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(lint_mod)
+            lint_mod.check_frontend_code_standards(errors, [], nav_text=nav_text)
     paths = list(formal_files(ROOT))
     links = 0
     scripts = 0
