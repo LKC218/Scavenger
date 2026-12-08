@@ -533,7 +533,11 @@ def run_static_checks() -> dict:
 
     r_text = renderer_file.read_text(encoding="utf-8")
     s_text = scene_file.read_text(encoding="utf-8")
-    h_text = html_file.read_text(encoding="utf-8")
+    play_dir = ROOT / "src/程序化地图/实战"
+    h_parts = [html_file.read_text(encoding="utf-8")]
+    if play_dir.is_dir():
+        h_parts.extend(p.read_text(encoding="utf-8") for p in sorted(play_dir.glob("*.mjs")))
+    h_text = "\n".join(h_parts)
 
     required_renderer_tokens = [
         "export class HordeTieredRenderer",

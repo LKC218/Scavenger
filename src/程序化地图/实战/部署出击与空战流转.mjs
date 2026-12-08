@@ -1,0 +1,838 @@
+// 载具部署落地、固定翼油弹返航与编队重整（SCAV-119 拆解自 预览入口.html）
+import {
+  MAX_HERO_UNITS,
+  DEPLOY_CATEGORY_LABELS,
+  normalizeDeployCategoryKey,
+  resolveDeployCategory,
+} from '/src/程序化地图/场景运行.mjs';
+import { resolveCardWeightProfile } from '/ui/交互控件.mjs';
+import { resolveVehicleArchetype } from '/src/交互系统/契约与仲裁.mjs';
+import { computeNearestEdgeInbound } from '/src/程序化地图/固定翼底座.mjs';
+import {
+  MAX_CONCURRENT_AIRDROP_FLIGHTS,
+  AIRDROP_DELIVERY_MODES,
+  normalizeDeliveryTier,
+  resolveAirdropPayloadQuota,
+  computeCorridorDropOffsets,
+  AIRDROP_DROGUE_SEC,
+  AIRDROP_DESCENT_SPEED_MPS,
+} from '/src/程序化地图/运输机空投.mjs';
+import { resolveUnitDeployCost } from '/src/程序化地图/经济与增援规则.mjs';
+export function registerDeploySortieModule(rt) {
+  const {
+    TIER_SHORT_LABELS,
+    airAudio,
+    b1Manifest,
+    combatSystem,
+    deployDrawerEl,
+    deployFilterState,
+    deployPickBannerEl,
+    fastColdStartOnly,
+    fixedWingBase,
+    heavyCardAnim,
+    isAirLabMode,
+    minimapEngine,
+    physicsEngine,
+    spatialAudio,
+    state,
+    support,
+    transportAirdrop,
+    vfxEngine,
+  } = rt;
+  const deployCargoManifestFlow = (...args) => rt.fn.deployCargoManifestFlow(...args);
+  const patchDeployCardsQuotaInPlace = (...args) => rt.fn.patchDeployCardsQuotaInPlace(...args);
+  const pulseTopbarEconomyShortage = (...args) => rt.fn.pulseTopbarEconomyShortage(...args);
+  const pushHudToast = (...args) => rt.fn.pushHudToast(...args);
+  const resolveDeliveryActionVerb = (...args) => rt.fn.resolveDeliveryActionVerb(...args);
+  const resolveDeployBatchLimits = (...args) => rt.fn.resolveDeployBatchLimits(...args);
+  const resolveDeployCardDisplayName = (...args) => rt.fn.resolveDeployCardDisplayName(...args);
+  const resolveDeployVehicleInfo = (...args) => rt.fn.resolveDeployVehicleInfo(...args);
+  const resolveTierPillCaption = (...args) => rt.fn.resolveTierPillCaption(...args);
+  const setDeployDrawerOpen = (...args) => rt.fn.setDeployDrawerOpen(...args);
+  const setDeployInspectSlug = (...args) => rt.fn.setDeployInspectSlug(...args);
+  const shouldEnforceEconomy = (...args) => rt.fn.shouldEnforceEconomy(...args);
+  const syncCombatHud = (...args) => rt.fn.syncCombatHud(...args);
+  const syncDeployLayoutMode = (...args) => rt.fn.syncDeployLayoutMode(...args);
+  const syncDeployQuotaBadge = (...args) => rt.fn.syncDeployQuotaBadge(...args);
+
+  async function deployVehicleFlow(
+    slug,
+    worldPos = null,
+    {
+      keepMode = false,
+      count = 1,
+      preferredTier = null,
+      tier = null,
+      beaconPreset = null,
+      allowMerge = true,
+      yaw = null,
+      hasCustomYaw = false,
+      customYaw = null,
+      fromHeavyDeal = false,
+      deferGlbMs = 0,
+      inboundMode = null,
+    } = {},
+  ) {
+    if (worldPos && rt.v.activePickCargoItems && rt.v.activePickCargoItems.length > 0) {
+      const cargoSnapshot = rt.v.activePickCargoItems.map(it => ({ ...it }));
+      const cargoTierSnapshot = normalizeDeliveryTier(preferredTier || tier || rt.v.deployCargoPreferredTier || null);
+      rt.v.activePickCargoItems = null;
+      return deployCargoManifestFlow(cargoSnapshot, worldPos, {
+        preferredTier: cargoTierSnapshot,
+        beaconPreset,
+        yaw,
+        hasCustomYaw,
+        customYaw,
+        fromHeavyDeal,
+        deferGlbMs,
+      });
+    }
+    const rearmCd = fixedWingBase.getRearmCooldown(slug, rt.v.globalSimNowSec);
+    if (rearmCd) {
+      pushHudToast(
+        `${rearmCd.shortName || slug} 正在机场整备`,
+        `补油补弹冷却中，剩余 ${Math.ceil(rearmCd.remainSec)}s 后可再次部署`,
+        'var(--ui-state-warn)',
+      );
+      if (state.deployOpen) patchDeployCardsQuotaInPlace();
+      return { ok: false, rearming: true, remainSec: rearmCd.remainSec };
+    }
+
+    const rec = rt.v.deployCatalogCache.find(it => it.slug === slug) || null;
+    const arch = rec
+      ? {
+          iconKind: rec.iconKind || 'ifv',
+          channel: rec.channel || 'ground',
+          role: rec.channel === 'heli' ? 'helicopter' : (rec.channel === 'plane' ? 'fixed_wing' : 'ground'),
+        }
+      : resolveVehicleArchetype({ slug });
+    const effectiveInboundMode = inboundMode || (arch.role === 'ground' ? 'airdrop' : 'edge');
+    const resolvedFacingYaw = Number.isFinite(customYaw)
+      ? customYaw
+      : (hasCustomYaw && Number.isFinite(yaw) ? yaw : null);
+    const mapBounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds;
+
+    // 地面空运投送路径：统一执行 5 架次总并发与 5 档分机型门禁、单机多车沿航线一字排布/双钩外挂、快投顺延合单与 2.5s 小地图脉冲圈
+    if (arch.role === 'ground' && effectiveInboundMode === 'airdrop') {
+      if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
+        spatialAudio.unlockByGesture?.();
+      }
+      const explicitTier = normalizeDeliveryTier(preferredTier || tier || null);
+      const requestedTier = explicitTier || (worldPos ? normalizeDeliveryTier(rt.v.deployPreferredTier) : null);
+      const limits = resolveDeployBatchLimits(slug, requestedTier);
+      const spec = limits.spec || resolveAirdropPayloadQuota({ slug, iconKind: arch.iconKind, deployCategory: limits.deployCategory }, requestedTier);
+      const activeTier = spec.tier;
+      const isFixedWingDrop = (spec.deliveryMode || AIRDROP_DELIVERY_MODES.PARACHUTE) === AIRDROP_DELIVERY_MODES.PARACHUTE;
+      const actionVerb = resolveDeliveryActionVerb(spec);
+      const reqCount = Math.max(1, Math.min(limits.maxCount || 1, Math.floor(Number(count) || 1)));
+
+      // 1) 单机多车批投（reqCount > 1）：独享 1 架运输机按沿航线一字排布连续拉伞或 CH-47 双钩外挂
+      if (reqCount > 1) {
+        const batchGate = transportAirdrop.canAcceptAirdrop({
+          slug,
+          iconKind: arch.iconKind,
+          deployCategory: limits.deployCategory,
+          preferredTier: activeTier,
+          count: reqCount,
+          allowMerge: false,
+        });
+        if (!batchGate.ok) {
+          transportAirdrop.recordBusyRejection?.();
+          pushHudToast(
+            batchGate.reason || `空运走廊繁忙（${MAX_CONCURRENT_AIRDROP_FLIGHTS}/${MAX_CONCURRENT_AIRDROP_FLIGHTS} 架投送中）`,
+            '待在途运输机完成投送进入离场折返后即刻释放名额',
+            'var(--ui-state-warn)',
+          );
+          return { ok: false, blocked: true, reason: batchGate.reason, reasonCode: batchGate.reasonCode };
+        }
+
+        const hasExplicit = Boolean(worldPos && Number.isFinite(worldPos.x) && Number.isFinite(worldPos.z));
+        const primaryUnit = combatSystem.heroUnits.find(u => u.id === combatSystem.selectedUnitId) || combatSystem.heroUnits[0];
+        const baseX = hasExplicit ? worldPos.x : (Number.isFinite(state.center?.x) ? state.center.x : (primaryUnit?.node?.position?.x ?? -20));
+        const baseZ = hasExplicit ? worldPos.z : (Number.isFinite(state.center?.z) ? state.center.z : (primaryUnit?.node?.position?.z ?? 85));
+
+        const corridorInbound = computeNearestEdgeInbound(baseX, baseZ, mapBounds, {
+          kind: isFixedWingDrop ? 'airdrop' : (spec.aircraftClass === 'tiltrotor' ? 'fixed_wing' : 'helicopter'),
+          customYaw: resolvedFacingYaw,
+          cruiseSpeedMps: spec.cruiseSpeedMps,
+          dropSpeedMps: spec.dropSpeedMps,
+          decelDistM: spec.decelDistM,
+          leadDistM: spec.leadDistM,
+          dropAltM: spec.dropAltM,
+          drogueSec: AIRDROP_DROGUE_SEC,
+          descentSpeedMps: spec.descentSpeedMps || AIRDROP_DESCENT_SPEED_MPS,
+          fireAltM: spec.fireAltM,
+        });
+        const offsets = computeCorridorDropOffsets(reqCount, spec.spacingM);
+        const plannedPts = [];
+        const minBatchSep = Math.min(14, Math.max(10, spec.spacingM * 0.65));
+        for (let i = 0; i < offsets.length; i += 1) {
+          const off = offsets[i];
+          const candX = baseX + corridorInbound.dirX * off;
+          const candZ = baseZ + corridorInbound.dirZ * off;
+          const safe = combatSystem.resolveSafeDeployPoint('ground', candX, candZ, {
+            isExplicitPoint: hasExplicit,
+            excludePoints: plannedPts,
+            minBatchSep,
+          });
+          if (safe?.ok) {
+            plannedPts.push({ x: safe.x, z: safe.z });
+          }
+        }
+        if (!plannedPts.length) {
+          pushHudToast('载具部署未执行', '空投走廊及周边均存在障碍或超出边界', 'var(--ui-state-danger)');
+          return { ok: false, reason: '空投走廊及周边均存在障碍或超出边界' };
+        }
+
+        const quotaCheck = combatSystem.getDeployQuotaSummary();
+        const catCheck = quotaCheck?.categories?.[limits.deployCategory];
+        if (quotaCheck?.isTotalFull || (quotaCheck && (quotaCheck.total + plannedPts.length) > quotaCheck.maxTotal) || (catCheck && (catCheck.count + plannedPts.length) > catCheck.max)) {
+          pushHudToast('当前编制或分类配额不足', `${catCheck?.label || ''} 剩余名额不足 ${plannedPts.length} 辆`, 'var(--ui-state-warn)');
+          return { ok: false, reason: '当前编制配额不足' };
+        }
+
+        const unitDeployCost = resolveUnitDeployCost(rec || { slug, iconKind: arch.iconKind });
+        if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
+          const batchSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+            items: plannedPts.map(() => ({ slug, iconKind: arch.iconKind, deployCategory: limits.deployCategory, cost: unitDeployCost })),
+            tier: activeTier,
+            deliveryMode: spec.deliveryMode,
+          });
+          if (!batchSpend.ok) {
+            pulseTopbarEconomyShortage();
+            pushHudToast('增援点数不足', batchSpend.reason || '无法支付多车空投总价', 'var(--ui-state-danger)');
+            return { ok: false, blocked: true, reasonCode: batchSpend.reasonCode, reason: batchSpend.reason };
+          }
+        }
+
+        const spawnedResults = [];
+        const batchItems = [];
+        for (let i = 0; i < plannedPts.length; i += 1) {
+          const pt = plannedPts[i];
+          const r = await combatSystem.deployVehicle(slug, pt, {
+            autoSelect: i === 0,
+            loadRealGlb: !fastColdStartOnly,
+            deferRealGlbMs: deferGlbMs + i * 85,
+            centerHint: state.center,
+            inboundMode: 'airdrop',
+            facingYaw: resolvedFacingYaw ?? corridorInbound.entryYaw,
+            inboundInfo: corridorInbound,
+            skipSafeSpotSearch: true,
+          });
+          if (!r?.ok) {
+            if (spawnedResults.length === 0) {
+              pushHudToast('载具部署未执行', r?.reason || '当前编制已满', 'var(--ui-state-danger)');
+              if (state.deployOpen) patchDeployCardsQuotaInPlace();
+              else syncDeployQuotaBadge();
+              return r;
+            }
+            break;
+          }
+          const uRefBatch = combatSystem.heroUnits.find(u => u.id === r.unitId);
+          if (uRefBatch) uRefBatch.deployCost = unitDeployCost;
+          spawnedResults.push(r);
+          batchItems.push({
+            unitId: r.unitId,
+            slug: r.slug,
+            iconKind: r.iconKind,
+            deployCategory: r.deployCategory,
+            targetPos: {
+              x: r.inbound?.targetX ?? pt.x,
+              y: r.inbound?.targetY ?? (support.heightAt(pt.x, pt.z) || 0),
+              z: r.inbound?.targetZ ?? pt.z,
+            },
+            facingYaw: r.inbound?.facingYaw ?? resolvedFacingYaw ?? corridorInbound.entryYaw,
+          });
+        }
+
+        const batchJob = transportAirdrop.scheduleAirdropBatch({
+          items: batchItems,
+          preferredTier: activeTier,
+          beaconPreset,
+          customYaw: resolvedFacingYaw,
+          inboundInfo: corridorInbound,
+          nowSec: rt.v.globalSimNowSec,
+        });
+        if (batchJob?.ok) {
+          const dropRemainByUnit = new Map((batchJob.drops || []).map(d => [d.unitId, d.remainSec]));
+          for (const r of spawnedResults) {
+            const uRef = combatSystem.heroUnits.find(u => u.id === r.unitId);
+            if (uRef?.deployInbound) {
+              uRef.deployInbound.aircraftLabel = batchJob.aircraftLabel;
+              const rem = dropRemainByUnit.get(r.unitId);
+              if (Number.isFinite(rem)) {
+                uRef.deployInbound.etaSec = rem;
+                uRef.deployInbound.remainSec = rem;
+              }
+            }
+          }
+        }
+        minimapEngine.triggerDropZonePing(plannedPts, isFixedWingDrop ? '#38e5c0' : '#68c8ff', 2500);
+        const firstRes = spawnedResults[0];
+        const posTxt = `(${Math.round(baseX)}, ${Math.round(baseZ)})`;
+        pushHudToast(
+          `已呼叫 ${batchJob?.aircraftLabel || spec.label} ×${spawnedResults.length} ${actionVerb}：${firstRes.shortName || firstRes.name}`,
+          `${batchJob?.edgeLabel || corridorInbound.edgeLabel}航线 · 预计 ${Math.max(1, Math.round(batchJob?.etaSec ?? corridorInbound.etaSec ?? 20))}s 抵达 ${posTxt}`,
+          'var(--ui-ch-ground)',
+        );
+
+        rt.v.deployBatchCount = 1;
+        rt.v.deployPreferredTier = null;
+        if (worldPos) {
+          state.deployPickReturnTable = false;
+          if (state.deployOpen) {
+            syncDeployQuotaBadge();
+            setDeployDrawerOpen(false);
+          } else {
+            syncDeployQuotaBadge();
+            syncDeployLayoutMode();
+          }
+        } else if (state.deployOpen) {
+          patchDeployCardsQuotaInPlace();
+        } else {
+          syncDeployQuotaBadge();
+        }
+        if (worldPos && !fromHeavyDeal) {
+          const prof = resolveCardWeightProfile(rec || { channel: 'ground', iconKind: firstRes.iconKind });
+          heavyCardAnim.playCardSfx('slam', prof);
+          heavyCardAnim.triggerDockRecoil(prof);
+        }
+        return {
+          ...firstRes,
+          ok: true,
+          count: spawnedResults.length,
+          unitIds: spawnedResults.map(r => r.unitId),
+          airdropJob: batchJob,
+          batchResults: spawnedResults,
+        };
+      }
+
+      // 2) 单辆地面空运投送（地图点选 ×1 或发牌桌快投：检查同机沿航线顺延合单与 5/5 + 分机型并发拦截）
+      const isQuickDrop = !worldPos || !Number.isFinite(worldPos.x) || !Number.isFinite(worldPos.z);
+      const anchorHint = isQuickDrop
+        ? {
+            x: Number.isFinite(state.center?.x) ? state.center.x : -20,
+            z: Number.isFinite(state.center?.z) ? state.center.z : 85,
+          }
+        : worldPos;
+      const singleGate = transportAirdrop.canAcceptAirdrop({
+        slug,
+        iconKind: arch.iconKind,
+        deployCategory: limits.deployCategory,
+        preferredTier: activeTier,
+        targetPos: anchorHint,
+        count: 1,
+        allowMerge: Boolean(allowMerge && isFixedWingDrop),
+      });
+      if (!singleGate.ok) {
+        transportAirdrop.recordBusyRejection?.();
+        pushHudToast(
+          singleGate.reason || `空运走廊繁忙（${MAX_CONCURRENT_AIRDROP_FLIGHTS}/${MAX_CONCURRENT_AIRDROP_FLIGHTS} 架投送中）`,
+          '待在途运输机完成投送进入离场折返后即刻释放名额',
+          'var(--ui-state-warn)',
+        );
+        return { ok: false, blocked: true, reason: singleGate.reason, reasonCode: singleGate.reasonCode };
+      }
+
+      let targetSpotPos = worldPos;
+      let skipSpotSearch = false;
+      let singleFacingYaw = resolvedFacingYaw;
+      if (isQuickDrop) {
+        const existingFlightDrops = singleGate.canMerge && singleGate.hostFlight
+          ? singleGate.hostFlight.drops.map(d => ({ x: d.targetPos.x, z: d.targetPos.z }))
+          : [];
+        const desiredX = singleGate.canMerge && singleGate.lastDropPos
+          ? singleGate.lastDropPos.x + singleGate.dirX * spec.spacingM
+          : anchorHint.x;
+        const desiredZ = singleGate.canMerge && singleGate.lastDropPos
+          ? singleGate.lastDropPos.z + singleGate.dirZ * spec.spacingM
+          : anchorHint.z;
+        const safeQuick = combatSystem.resolveSafeDeployPoint('ground', desiredX, desiredZ, {
+          isExplicitPoint: false,
+          excludePoints: existingFlightDrops,
+          minBatchSep: Math.min(14, Math.max(10, spec.spacingM * 0.65)),
+        });
+        targetSpotPos = { x: safeQuick.x, z: safeQuick.z };
+        skipSpotSearch = true;
+        if (singleGate.canMerge && Number.isFinite(singleGate.yaw)) {
+          singleFacingYaw = singleGate.yaw;
+        }
+      }
+
+      const singleQuota = combatSystem.getDeployQuotaSummary();
+      const singleCatQuota = singleQuota?.categories?.[limits.deployCategory];
+      if (singleQuota?.isTotalFull || singleCatQuota?.isFull) {
+        pushHudToast('当前编制或分类配额已满', `${singleCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
+        return { ok: false, reason: '当前编制配额已满' };
+      }
+
+      const singleUnitCost = resolveUnitDeployCost(rec || { slug, iconKind: arch.iconKind });
+      if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
+        const singleSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+          vehicle: rec || { slug, iconKind: arch.iconKind, cost: singleUnitCost },
+          tier: activeTier,
+          deliveryMode: spec.deliveryMode,
+          dispatchGroups: 1,
+        });
+        if (!singleSpend.ok) {
+          pulseTopbarEconomyShortage();
+          pushHudToast('增援点数不足', singleSpend.reason || '无法支付当前单车与运费', 'var(--ui-state-danger)');
+          return { ok: false, blocked: true, reasonCode: singleSpend.reasonCode, reason: singleSpend.reason };
+        }
+      }
+
+      const res = await combatSystem.deployVehicle(slug, targetSpotPos, {
+        autoSelect: true,
+        loadRealGlb: !fastColdStartOnly,
+        deferRealGlbMs: deferGlbMs,
+        centerHint: state.center,
+        inboundMode: 'airdrop',
+        facingYaw: singleFacingYaw,
+        skipSafeSpotSearch: skipSpotSearch,
+      });
+      if (!res?.ok) {
+        pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
+        if (state.deployOpen) patchDeployCardsQuotaInPlace();
+        else syncDeployQuotaBadge();
+        return res;
+      }
+
+      const unitRef = combatSystem.heroUnits.find(u => u.id === res.unitId) || res.unit || null;
+      if (unitRef) unitRef.deployCost = singleUnitCost;
+      const dropX = res.inbound?.targetX ?? res.position?.[0] ?? 0;
+      const dropZ = res.inbound?.targetZ ?? res.position?.[2] ?? 0;
+      const job = transportAirdrop.scheduleAirdrop({
+        unitId: res.unitId,
+        slug: res.slug,
+        iconKind: res.iconKind,
+        deployCategory: res.deployCategory,
+        preferredTier: activeTier,
+        beaconPreset,
+        targetPos: {
+          x: dropX,
+          y: res.inbound?.targetY ?? 0,
+          z: dropZ,
+        },
+        facingYaw: res.inbound?.facingYaw ?? singleFacingYaw ?? 0,
+        customYaw: resolvedFacingYaw,
+        inboundInfo: null,
+        batchFlightId: singleGate.canMerge ? singleGate.flightId : null,
+        allowMerge: Boolean(allowMerge && isFixedWingDrop),
+        nowSec: rt.v.globalSimNowSec,
+      });
+      if (job?.ok) {
+        res.airdropJob = job;
+        if (unitRef?.deployInbound) {
+          unitRef.deployInbound.aircraftLabel = job.aircraftLabel;
+          if (Number.isFinite(job.etaSec)) {
+            unitRef.deployInbound.etaSec = job.etaSec;
+            unitRef.deployInbound.remainSec = job.etaSec;
+          }
+        }
+      }
+      minimapEngine.triggerDropZonePing([{ x: dropX, z: dropZ }], isFixedWingDrop ? '#38e5c0' : '#68c8ff', 2500);
+      const posTxt = `(${Math.round(dropX)}, ${Math.round(dropZ)})`;
+      const slideNote = res.slid && worldPos ? ' · 自动避障滑移至安全点' : '';
+      const mergeNote = job?.merged ? ' · 已并入同机一字连投' : '';
+      pushHudToast(
+        `已呼叫 ${job?.aircraftLabel || spec.label} ${actionVerb}：${res.shortName || res.name}`,
+        `${job?.edgeLabel || res.inbound?.edgeLabel || ''}航线 · 预计 ${Math.max(1, Math.round(job?.etaSec ?? res.inbound?.etaSec ?? 20))}s 着陆 ${posTxt}${mergeNote}${slideNote}`,
+        `var(--ui-ch-${res.channel || 'ground'})`,
+      );
+
+      rt.v.deployBatchCount = 1;
+      rt.v.deployPreferredTier = null;
+      if (worldPos) {
+        state.deployPickReturnTable = false;
+        if (state.deployOpen) {
+          syncDeployQuotaBadge();
+          setDeployDrawerOpen(false);
+        } else {
+          syncDeployQuotaBadge();
+          syncDeployLayoutMode();
+        }
+      } else if (state.deployOpen) {
+        patchDeployCardsQuotaInPlace();
+      } else {
+        syncDeployQuotaBadge();
+      }
+      if (worldPos && !fromHeavyDeal) {
+        const prof = resolveCardWeightProfile(rec || { channel: res.channel, iconKind: res.iconKind });
+        heavyCardAnim.playCardSfx('slam', prof);
+        heavyCardAnim.triggerDockRecoil(prof);
+      }
+      return res;
+    }
+
+    // 旋翼 / 固定翼 / 即时回退部署路径
+    const airDeployCat = rec?.deployCategory || resolveDeployCategory({ slug, ...arch });
+    const airQuota = combatSystem.getDeployQuotaSummary();
+    const airCatQuota = airQuota?.categories?.[airDeployCat];
+    if (airQuota?.isTotalFull || airCatQuota?.isFull) {
+      pushHudToast('当前编制或分类配额已满', `${airCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
+      return { ok: false, reason: '当前编制配额已满' };
+    }
+
+    const airUnitCost = resolveUnitDeployCost(rec || { slug, channel: arch.channel, iconKind: arch.iconKind });
+    let airSpend = null;
+    if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
+      airSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+        vehicle: rec || { slug, channel: arch.channel, iconKind: arch.iconKind, cost: airUnitCost },
+        slug,
+        isFixedWing: arch.role === 'fixed_wing',
+        isCombatRotor: arch.role === 'helicopter',
+      });
+      if (!airSpend.ok) {
+        pulseTopbarEconomyShortage();
+        pushHudToast('增援点数不足', airSpend.reason || '余额不足，无法部署空中编队', 'var(--ui-state-danger)');
+        return { ok: false, blocked: true, reasonCode: airSpend.reasonCode, reason: airSpend.reason };
+      }
+    }
+
+    const res = await combatSystem.deployVehicle(slug, worldPos, {
+      autoSelect: true,
+      loadRealGlb: !fastColdStartOnly,
+      deferRealGlbMs: deferGlbMs,
+      centerHint: state.center,
+      inboundMode: effectiveInboundMode,
+      facingYaw: resolvedFacingYaw,
+    });
+    if (!res?.ok) {
+      pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
+      if (state.deployOpen) patchDeployCardsQuotaInPlace();
+      else syncDeployQuotaBadge();
+      return res;
+    }
+    const airUnitRef = combatSystem.heroUnits.find(u => u.id === res.unitId);
+    if (airUnitRef) airUnitRef.deployCost = airUnitCost;
+
+    if (res.inbound?.kind === 'heli_edge' || res.inbound?.kind === 'fixed_wing_edge') {
+      const pingX = res.inbound.targetX ?? res.position?.[0] ?? 0;
+      const pingZ = res.inbound.targetZ ?? res.position?.[2] ?? 0;
+      minimapEngine.triggerDropZonePing([{ x: pingX, z: pingZ }], res.channel === 'plane' ? '#b197fc' : '#68c8ff', 2500);
+      pushHudToast(
+        `已呼叫${res.inbound.edgeLabel || ''}进场：${res.shortName || res.name}`,
+        `预计 ${Math.max(1, Math.round(res.inbound.etaSec || 25))}s 抵达战区 · 编制 ${res.heroCount}/${MAX_HERO_UNITS}`,
+        `var(--ui-ch-${res.channel || 'heli'})`,
+      );
+    } else {
+      const posTxt = `(${res.position[0].toFixed(0)}, ${res.position[2].toFixed(0)})`;
+      const slideNote = res.slid && worldPos ? ' · 自动避障滑移至安全点' : '';
+      const qCat = res.quota?.categories?.[res.deployCategory];
+      const quotaNote = qCat
+        ? `${qCat.label} ${qCat.count}/${qCat.quota} · 总 ${res.heroCount}/${MAX_HERO_UNITS}`
+        : `编制 ${res.heroCount} / ${MAX_HERO_UNITS}`;
+      pushHudToast(
+        `已部署：${res.shortName || res.name}`,
+        `位置 ${posTxt}${slideNote} · ${quotaNote}`,
+        `var(--ui-ch-${res.channel || 'ground'})`,
+      );
+    }
+
+    rt.v.deployBatchCount = 1;
+    if (worldPos) {
+      state.deployPickReturnTable = false;
+      if (state.deployOpen) {
+        syncDeployQuotaBadge();
+        setDeployDrawerOpen(false);
+      } else {
+        syncDeployQuotaBadge();
+        syncDeployLayoutMode();
+      }
+    } else if (state.deployOpen) {
+      patchDeployCardsQuotaInPlace();
+    } else {
+      syncDeployQuotaBadge();
+    }
+    if (worldPos && !fromHeavyDeal) {
+      const matched = rt.v.deployCatalogCache.find(it => it.slug === slug);
+      const prof = resolveCardWeightProfile(matched || { channel: res.channel, iconKind: res.iconKind });
+      heavyCardAnim.playCardSfx('slam', prof);
+      heavyCardAnim.triggerDockRecoil(prof);
+    }
+    return res;
+  }
+
+  function enterDeployPickFlow(slug) {
+    if (!rt.v.interaction) return null;
+    const st = rt.v.interaction.getState();
+    if (st.mode === 'deploy' && st.deploySlug === slug) {
+      rt.v.interaction.exitToPlay();
+      syncDeployLayoutMode();
+      patchDeployCardsQuotaInPlace();
+      return 'play';
+    }
+    rt.v.deployHoverSlug = null;
+    const fromTable = Boolean(state.deployOpen) && document.body.dataset.inputMode !== 'gamepad';
+    state.deployPickReturnTable = fromTable;
+    rt.v.activePickCargoItems = null;
+    rt.v.deployBatchCount = 1;
+
+    const info = resolveDeployVehicleInfo(slug);
+    let initialPreferred = null;
+    let fallbackNotice = null;
+    if (info.channel === 'ground') {
+      const limits = resolveDeployBatchLimits(slug, rt.v.deployDockLockedTier);
+      if (rt.v.deployDockLockedTier && !limits.options.some(o => o.tier === rt.v.deployDockLockedTier)) {
+        initialPreferred = limits.recommendedTier;
+        const cardDisplayName = resolveDeployCardDisplayName(info.rec) || slug;
+        const lockedLbl = TIER_SHORT_LABELS[rt.v.deployDockLockedTier] || rt.v.deployDockLockedTier.toUpperCase();
+        const recLbl = resolveTierPillCaption(limits.recommendedTier, limits.spec?.modelSlug);
+        fallbackNotice = {
+          title: `${cardDisplayName} 不兼容 ${lockedLbl}`,
+          sub: `已自动匹配推荐机型 ${recLbl}`,
+        };
+      } else {
+        initialPreferred = limits.preferredTier;
+      }
+    }
+    rt.v.deployPreferredTier = initialPreferred;
+    rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(rt.v.deployPreferredTier);
+
+    setDeployInspectSlug(null, { toggle: false, instant: true });
+    rt.v.interaction.enterDeployMode(slug);
+    if (fromTable) {
+      if (rt.v.deployDrawerHideTimer) {
+        window.clearTimeout(rt.v.deployDrawerHideTimer);
+        rt.v.deployDrawerHideTimer = 0;
+      }
+      deployDrawerEl.classList.add('is-collapsed');
+      rt.v.deployDrawerHideTimer = window.setTimeout(() => {
+        rt.v.deployDrawerHideTimer = 0;
+        if (rt.v.interaction?.getState?.()?.mode === 'deploy') deployDrawerEl.hidden = true;
+      }, 165);
+    }
+    syncDeployLayoutMode();
+    if (fallbackNotice) {
+      pushHudToast(fallbackNotice.title, fallbackNotice.sub, 'var(--ui-state-select)');
+    } else if (!deployPickBannerEl || deployPickBannerEl.hidden) {
+      const matched = rt.v.deployCatalogCache.find(it => it.slug === slug);
+      pushHudToast(`地图落点：${matched?.name || slug}`, '左键呼叫 · 按住拖定方向 · 右键返回发牌桌', 'var(--ui-state-select)');
+    }
+    return 'deploy';
+  }
+
+  function getActiveHeroUnits() {
+    return (combatSystem.heroUnits || []).filter(u => !u?.evacuated);
+  }
+
+  function getPrimaryActiveUnit() {
+    const unlocked = getActiveHeroUnits().filter(u => !u.deployInbound?.locked);
+    if (!unlocked.length) return null;
+    return unlocked.find(it => it.id === combatSystem.selectedUnitId) || unlocked[0] || null;
+  }
+
+  function removeSelectedVehicleFlow(unitId = null) {
+    const targetId = unitId || combatSystem.selectedUnitId;
+    if (targetId && rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === targetId) {
+      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
+    }
+    if (targetId) {
+      transportAirdrop?.cancelUnitAirdrop?.(targetId);
+    }
+    const res = shouldEnforceEconomy() && combatSystem?.retreatUnitWithRefund
+      ? combatSystem.retreatUnitWithRefund(targetId)
+      : combatSystem.removeVehicle(targetId);
+    if (!res?.ok) {
+      pushHudToast('无法撤离载具', res?.reason || '请先选择在场存活载具', 'var(--ui-state-warn)');
+      return res;
+    }
+    const refundNote = Number.isFinite(res.refund) && res.refund > 0
+      ? `折旧退还 +${res.refund} 点（运费不退）· 编制 ${res.heroCount}/${MAX_HERO_UNITS}`
+      : `当前编制 ${res.heroCount} / ${MAX_HERO_UNITS}`;
+    pushHudToast(`已安全撤离：${res.removedName}`, refundNote, Number(res.refund) > 0 ? 'var(--ui-state-safe)' : 'var(--ui-state-warn)');
+    return res;
+  }
+
+  function triggerFixedWingEvacuate(unit) {
+    if (!unit || unit.role !== 'fixed_wing' || unit.fixedWingController !== fixedWingBase) return null;
+    const fwTel = fixedWingBase.getUnitTelemetry(unit);
+    const simSec = rt.v.airLabController ? rt.v.airLabController.simNowSec : rt.v.globalSimNowSec;
+    if (fwTel?.flightState === 'rtb') {
+      const res = fixedWingBase.cancelEvacuate(unit, { audioBridge: airAudio });
+      if (res?.ok) {
+        pushHudToast(`${unit.shortName} 已取消撤离`, '已召回并恢复当前空域盘旋', 'var(--ui-ch-plane)');
+        syncCombatHud();
+      } else if (res?.bingoLocked) {
+        pushHudToast(`${unit.shortName} 燃油触底（BINGO FUEL）`, res.reason || '强制返航整备中，无法召回', 'var(--ui-state-danger)');
+      }
+      return res;
+    }
+    if (fwTel?.flightState === 'evacuated') {
+      if (isAirLabMode && rt.v.airLabController) {
+        const res = rt.v.airLabController.executeAction('approach');
+        pushHudToast(`${unit.shortName} 重新进场`, '已呼回战区切入盘旋空域', 'var(--ui-ch-plane)');
+        syncCombatHud();
+        return res;
+      }
+      return null;
+    }
+    if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
+      rt.v.interaction.exitToPlay?.();
+    }
+    if (rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === unit.id) {
+      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
+      pushHudToast('已解除持续跟随', '战机正在加速脱离战区', 'var(--ui-ch-plane)');
+    }
+    if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
+    airAudio?.preloadA10CoreAudio?.();
+    const res = fixedWingBase.issueEvacuate(unit, { simNowSec: simSec, audioBridge: airAudio });
+    if (res?.ok) {
+      pushHudToast(
+        `${unit.shortName} 奉命撤离战区`,
+        `正全速爬升直飞边界（预计 ${res.etaSec}s 离场 · 按 T/X 或右键可召回）`,
+        'var(--ui-ch-plane)',
+      );
+      syncCombatHud();
+    } else if (res?.reason) {
+      pushHudToast('无法执行撤离', res.reason, 'var(--ui-state-warn)');
+    }
+    return res;
+  }
+
+  function handleFixedWingBingoFuel(unit, st) {
+    if (!unit) return;
+    if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
+      rt.v.interaction.exitToPlay?.();
+    }
+    const pct = Math.round(st?.fuelPct ?? unit.fuelTelemetry?.fuelPct ?? 18);
+    rt.v.interaction?.emitHapticEvent?.({ type: 'bingo_alert', unitId: unit.id, fuelPct: pct });
+    pushHudToast(
+      `${unit.shortName || unit.name} 低油红线告警（BINGO ${pct}%）`,
+      '已强制中止任务并自动返航离场整备补油',
+      'var(--ui-state-danger)',
+    );
+    syncCombatHud();
+  }
+
+  function handleFixedWingWinchester(unit, st) {
+    if (!unit) return;
+    const autoRtb = Boolean(fixedWingBase?.isAutoRtbOnWinchester?.() && !st?.winchesterRecalled);
+    pushHudToast(
+      `${unit.shortName || unit.name} 弹药耗尽（WINCHESTER）`,
+      autoRtb
+        ? '对地武器已打空 · 自动返航整备（按 T/右键可召回留场侦察）'
+        : '对地武器已全部打空 · 可按 T 返航整备或继续盘旋侦察',
+      'var(--ui-state-warn)',
+    );
+    syncCombatHud();
+  }
+
+  function handleFixedWingLockLost(unit, evt) {
+    if (!unit) return;
+    const wName = evt?.weaponName || '精确制导武器';
+    pushHudToast(
+      `${unit.shortName || unit.name}：目标失锁已中止`,
+      `${wName} 目标退入战争迷雾，已中止发射（未耗弹，请派无人机或侦察单位重新点亮）`,
+      'var(--ui-state-warn)',
+    );
+    syncCombatHud();
+  }
+
+  function handleFixedWingEvacuated(unit) {
+    if (!unit) return;
+    if (rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === unit.id) {
+      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
+    }
+    if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
+      rt.v.interaction.exitToPlay?.();
+    }
+    if (isAirLabMode) {
+      unit.evacuated = true;
+      if (unit.labelEl) unit.labelEl.style.display = 'none';
+      unit.labelAnchorOffset = null;
+      combatSystem.selectedIds.delete(unit.id);
+      if (combatSystem.hoveredUnitId === unit.id) combatSystem.hoveredUnitId = null;
+      if (combatSystem.selectedUnitId === unit.id) {
+        const remain = getActiveHeroUnits();
+        combatSystem.selectedUnitId = combatSystem.selectedIds.values().next().value || remain[0]?.id || null;
+      }
+      if (combatSystem.selectedUnitId && combatSystem.selectedIds.size === 0) {
+        combatSystem.selectedIds.add(combatSystem.selectedUnitId);
+      }
+      if (rt.v.interaction) {
+        rt.v.interaction.setSelection([...combatSystem.selectedIds], { silent: true });
+      }
+      spatialAudio?._releaseEngine?.(unit.id);
+      pushHudToast(
+        `${unit.shortName || unit.name} 已飞离战区`,
+        '已从底部编队移出 · 点击【重新进场】或调试台【进场/重置】可满油满弹呼回',
+        'var(--ui-ch-plane)',
+      );
+      syncCombatHud();
+      return;
+    }
+    const rearmEntry = fixedWingBase.registerRearmCooldown(unit.slug, rt.v.globalSimNowSec, null, {
+      name: unit.name,
+      shortName: unit.shortName || unit.name,
+    });
+    combatSystem.getEconomyRunner?.()?.registerFixedWingRtbReady?.(unit.slug, unit.id);
+    fixedWingBase.detachUnit(unit.id, { audioBridge: airAudio, vfxEngine });
+    const res = combatSystem.removeVehicle(unit.id);
+    if (res?.ok) {
+      const cdTxt = rearmEntry ? ` · 机场整备 ${rearmEntry.totalSec}s · 下次复飞仅收 22% 挂弹费` : '';
+      pushHudToast(
+        `${unit.shortName || unit.name} 已安全返航离场`,
+        `配额已返还 (${res.heroCount}/${MAX_HERO_UNITS})${cdTxt}`,
+        'var(--ui-state-safe)',
+      );
+    }
+    if (state.deployOpen) patchDeployCardsQuotaInPlace();
+    syncCombatHud();
+  }
+
+  function clearDeployCategoryFlow(categoryKey = null) {
+    const rawCat = categoryKey || deployFilterState.cat || 'all';
+    const targetCat = rawCat === 'deck' ? 'all' : rawCat;
+    if (rt.v.interaction?.getState?.()?.mode === 'deploy') {
+      rt.v.interaction.exitToPlay();
+    }
+    const beforeIds = combatSystem.heroUnits.map(u => u.id);
+    const res = combatSystem.clearDeployCategory(targetCat);
+    if (!res?.ok) {
+      pushHudToast('未清理任何载具', res?.reason || '目标分类当前无在场载具', 'var(--ui-state-warn)');
+      return res;
+    }
+    if (targetCat === 'all') {
+      transportAirdrop?.dispose?.();
+    } else {
+      const afterSet = new Set(combatSystem.heroUnits.map(u => u.id));
+      for (const id of beforeIds) {
+        if (!afterSet.has(id)) transportAirdrop?.cancelUnitAirdrop?.(id);
+      }
+    }
+    const catLabel = targetCat === 'all' ? '全部在场载具' : (DEPLOY_CATEGORY_LABELS[normalizeDeployCategoryKey(targetCat)] || targetCat);
+    pushHudToast(`已清空：${catLabel}`, `移除 ${res.removedCount} 辆 · 剩余编制 ${res.heroCount} / ${MAX_HERO_UNITS}`, 'var(--ui-state-warn)');
+    if (state.deployOpen) patchDeployCardsQuotaInPlace();
+    else syncDeployQuotaBadge();
+    return res;
+  }
+
+  async function resetDefaultRosterFlow() {
+    if (rt.v.interaction?.getState?.()?.mode === 'deploy') {
+      rt.v.interaction.exitToPlay();
+    }
+    transportAirdrop?.dispose?.();
+    const res = await combatSystem.resetDefaultRoster(!fastColdStartOnly);
+    pushHudToast('已重置默认 3 车编队', 'M1A2 · AH-64D · A-10C', 'var(--ui-ch-ground)');
+    return res;
+  }
+
+  rt.fn.clearDeployCategoryFlow = clearDeployCategoryFlow;
+  rt.fn.deployVehicleFlow = deployVehicleFlow;
+  rt.fn.enterDeployPickFlow = enterDeployPickFlow;
+  rt.fn.getActiveHeroUnits = getActiveHeroUnits;
+  rt.fn.getPrimaryActiveUnit = getPrimaryActiveUnit;
+  rt.fn.handleFixedWingBingoFuel = handleFixedWingBingoFuel;
+  rt.fn.handleFixedWingEvacuated = handleFixedWingEvacuated;
+  rt.fn.handleFixedWingLockLost = handleFixedWingLockLost;
+  rt.fn.handleFixedWingWinchester = handleFixedWingWinchester;
+  rt.fn.removeSelectedVehicleFlow = removeSelectedVehicleFlow;
+  rt.fn.resetDefaultRosterFlow = resetDefaultRosterFlow;
+  rt.fn.triggerFixedWingEvacuate = triggerFixedWingEvacuate;
+
+  return {
+    mount() {
+    },
+  };
+}

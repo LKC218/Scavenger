@@ -91,7 +91,11 @@ def run_static_checks() -> dict:
     ren_src = (ROOT / "src/程序化地图/尸群/尸群分级渲染.mjs").read_text("utf-8")
     aud_src = (ROOT / "src/程序化地图/尸群/尸群空间声学.mjs").read_text("utf-8")
     srv_src = (ROOT / "scripts/启动主服务.py").read_text("utf-8")
-    html_src = (ROOT / "src/程序化地图/预览入口.html").read_text("utf-8")
+    play_dir = ROOT / "src/程序化地图/实战"
+    html_parts = [(ROOT / "src/程序化地图/预览入口.html").read_text("utf-8")]
+    if play_dir.is_dir():
+        html_parts.extend(p.read_text("utf-8") for p in sorted(play_dir.glob("*.mjs")))
+    html_src = "\n".join(html_parts)
 
     rec(
         "双剪辑着色器/错相状态机/白名单路由/薄挂载静态契约完整",

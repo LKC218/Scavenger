@@ -19,7 +19,7 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".mjs", ".css", ".html"}
 PRIVATE_PATH = re.compile(r"\b[A-Za-z]:[\\/](?:SteamLibrary|Users)[\\/]", re.IGNORECASE)
 REMOTE_HTML_DEP = re.compile(r"<(?:script|link)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库"]  # 正式全仓防漂移门禁
+UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库", "src/武器资料库"]  # 正式全仓防漂移门禁
 UI_SEMANTIC_VAR_DEF = re.compile(r"(--ui-(?:ch|state)-[a-z0-9-]+)\s*:")
 NATIVE_SELECT_TAG = re.compile(r"<select\b", re.IGNORECASE)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -45,6 +45,20 @@ def formal_files(directory):
             yield from formal_files(path)
         elif path.is_file():
             yield path
+
+
+def read_play_entry_bundle_text():
+    """读取 9km 主试玩入口 HTML 及其拆解后的 src/程序化地图/实战/*.mjs 模块源码合并视图。"""
+    parts = []
+    play_html = ROOT / "src/程序化地图/预览入口.html"
+    if play_html.is_file():
+        parts.append(play_html.read_text(encoding="utf-8"))
+    play_dir = ROOT / "src/程序化地图/实战"
+    if play_dir.is_dir():
+        for mjs in sorted(play_dir.glob("*.mjs")):
+            if mjs.is_file():
+                parts.append(mjs.read_text(encoding="utf-8"))
+    return "\n".join(parts)
 
 
 def check_preview_categories(preview_root, errors):
@@ -259,7 +273,7 @@ def check_ui_spec_sync(errors, nav_text):
             errors.append(f"已接入模块 index.html 必须同源引入 /ui/令牌.css：{mod_rel}/index.html")
         for req_mod, req_files in (
             ("src/主入口", [ROOT / "src/主入口/index.html", ROOT / "src/主入口/主入口.mjs"]),
-            ("src/程序化地图", [ROOT / "src/程序化地图/预览入口.html"]),
+            ("src/程序化地图", [ROOT / "src/程序化地图/预览入口.html", *sorted((ROOT / "src/程序化地图/实战").glob("*.mjs"))]),
         ):
             if mod_rel == req_mod and all(p.is_file() for p in req_files):
                 req_txt = "\n".join(p.read_text(encoding="utf-8") for p in req_files)
@@ -304,7 +318,7 @@ def check_render_baseline_sync(errors, nav_text):
 
     doc_text = spec_doc.read_text(encoding="utf-8")
     cfg_text = src_cfg.read_text(encoding="utf-8")
-    html_text = play_html.read_text(encoding="utf-8")
+    html_text = read_play_entry_bundle_text()
     agents_text = agents_doc.read_text(encoding="utf-8") if agents_doc.is_file() else ""
 
     for token in ("stylized-540p-v1", "a1-tactical-diorama-v2", "540", "960", "1280", "pixelated", "exposure: 1.05", "antialias: true", "msaaSamples: 2", "shadowMapSize: 1024", "bloomThreshold", "tiltShiftDof", "dioramaGrade"):
@@ -387,7 +401,7 @@ def check_dev_panel_sync(errors, nav_text):
         errors.append("src/调试面板/引导入口.mjs 缺少 mountDevPanelEntry 或 __SCV_DEV_PANEL__ 公开接口")
     if "面板外壳.mjs" in entry_text and "import('./面板外壳.mjs')" not in entry_text:
         errors.append("src/调试面板/引导入口.mjs 必须通过动态 import('./面板外壳.mjs') 懒加载外壳以保证关闭态零开销")
-    if play_html.is_file() and "mountDevPanelEntry" not in play_html.read_text(encoding="utf-8"):
+    if play_html.is_file() and "mountDevPanelEntry" not in read_play_entry_bundle_text():
         errors.append("主实战入口未挂载开发者测试面板引导入口：src/程序化地图/预览入口.html")
     if main_js.is_file() and "mountDevPanelEntry" not in main_js.read_text(encoding="utf-8"):
         errors.append("主入口未挂载开发者测试面板引导入口：src/主入口/主入口.mjs")
@@ -517,6 +531,102 @@ def check_tech_vault_sync(errors, nav_text):
         errors.append("缺少技术资料库规范与模板：docs/技术资料库/规范与模板.md")
 
 
+def check_weapon_vault_sync(errors, nav_text):
+    """校验武器资料库索引、九维档案、规格、图库轻量化预算与文档导航的同源一致性。"""
+    vault_root = ROOT / "docs/武器资料库"
+    readme_path = vault_root / "README.md"
+    index_path = vault_root / "索引.json"
+    spec_tpl_path = vault_root / "规范与模板.md"
+    docs_readme = ROOT / "docs/README.md"
+
+    if not index_path.is_file():
+        errors.append("缺少武器资料库单一索引：docs/武器资料库/索引.json")
+        return
+
+    if "武器资料库/README.md" not in nav_text:
+        errors.append("docs/apps-code-map.md 缺少武器资料库入口登记：武器资料库/README.md")
+    if docs_readme.is_file() and "武器资料库/README.md" not in docs_readme.read_text(encoding="utf-8"):
+        errors.append("docs/README.md 缺少武器资料库入口登记：武器资料库/README.md")
+
+    try:
+        payload = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"docs/武器资料库/索引.json 无法解析：{exc}")
+        return
+
+    if payload.get("schemaVersion") != "weapon-vault-v1":
+        errors.append(f"docs/武器资料库/索引.json schemaVersion 必须为 weapon-vault-v1：{payload.get('schemaVersion')}")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", str(payload.get("vaultVersion") or "")):
+        errors.append(f"docs/武器资料库/索引.json vaultVersion 非法 SemVer：{payload.get('vaultVersion')}")
+
+    valid_cats = set(payload.get("categories") or [])
+    valid_statuses = set(payload.get("statuses") or [])
+    readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
+    id_re = re.compile(r"^WPN-(?:AIR|GND|NAV|UAV|ORD|EQP)-[A-Z0-9]+-[^\s/\\]+$")
+    ver_re = re.compile(r"^\d+\.\d+\.\d+$")
+    abs_leak_re = re.compile(r"[A-Za-z]:[\\/](?:Users|Program Files|项目)[\\/]", re.IGNORECASE)
+    seen_ids = set()
+
+    for entry in payload.get("entries") or []:
+        eid = str(entry.get("id") or "")
+        if not id_re.fullmatch(eid):
+            errors.append(f"武器资料库条目 ID 不符合规范（WPN-<DOMAIN>-<CODE>-<名称>）：{eid}")
+            continue
+        if eid in seen_ids:
+            errors.append(f"武器资料库条目 ID 重复：{eid}")
+        seen_ids.add(eid)
+
+        if entry.get("category") not in valid_cats:
+            errors.append(f"武器资料库条目分类非法（{eid}）：{entry.get('category')}")
+        if entry.get("status") not in valid_statuses:
+            errors.append(f"武器资料库条目状态非法（{eid}）：{entry.get('status')}")
+        entry_ver = str(entry.get("entryVersion") or "")
+        if not ver_re.fullmatch(entry_ver):
+            errors.append(f"武器资料库条目 entryVersion 非法（{eid}）：{entry_ver}")
+
+        for field_key in ("coverImage", "docPath", "specPath", "referencesPath", "galleryManifestPath"):
+            rel = str(entry.get(field_key) or "")
+            if not rel.startswith("docs/武器资料库/") or " " in rel:
+                errors.append(f"武器资料库路径不合规（{eid}.{field_key}）：{rel}")
+            elif not (ROOT / rel).is_file():
+                errors.append(f"武器资料库文件缺失（{eid}.{field_key}）：{rel}")
+
+        spec_fp = ROOT / str(entry.get("specPath") or "")
+        if spec_fp.is_file():
+            try:
+                spec_raw = spec_fp.read_text(encoding="utf-8")
+                if abs_leak_re.search(spec_raw):
+                    errors.append(f"武器资料库规格文件包含疑似本机绝对路径（{eid}）：{entry.get('specPath')}")
+                spec_obj = json.loads(spec_raw)
+                if str(spec_obj.get("entryVersion") or "") != entry_ver:
+                    errors.append(f"武器资料库条目版本不一致（{eid}）：索引 {entry_ver} != 规格 {spec_obj.get('entryVersion')}")
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"武器资料库规格无法解析（{eid}）：{exc}")
+
+        gal_fp = ROOT / str(entry.get("galleryManifestPath") or "")
+        if gal_fp.is_file():
+            try:
+                gal_obj = json.loads(gal_fp.read_text(encoding="utf-8"))
+                gal_dir = gal_fp.parent
+                for img in gal_obj.get("items") or []:
+                    fname = str(img.get("file") or "")
+                    img_fp = gal_dir / fname
+                    if not fname.endswith(".webp"):
+                        errors.append(f"武器资料库展示图须为 .webp 格式（{eid}/{fname}）")
+                    if not img_fp.is_file():
+                        errors.append(f"武器资料库图库文件缺失（{eid}/{fname}）")
+                    elif img_fp.stat().st_size > 250 * 1024:
+                        errors.append(f"武器资料库展示图超过 250 KB 轻量化硬上限（{eid}/{fname}）：{img_fp.stat().st_size} B")
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"武器资料库图库清单无法解析（{eid}）：{exc}")
+
+        if readme_text and f"`{eid}`" not in readme_text:
+            errors.append(f"docs/武器资料库/README.md 缺少条目登记：{eid}")
+
+    if not spec_tpl_path.is_file():
+        errors.append("缺少武器资料库规范与模板：docs/武器资料库/规范与模板.md")
+
+
 def check_runtime_nan_safety(errors):
     """校验运行代码禁止对 heightAt() 使用 ?? 兜底（防止越界 NaN 漏过）及关键防卡死防线完整。"""
     for base_dir in (ROOT / "src/程序化地图", ROOT / "src/交互系统"):
@@ -557,7 +667,7 @@ def check_runtime_nan_safety(errors):
 
     entry_path = ROOT / "src/程序化地图/预览入口.html"
     if entry_path.is_file():
-        entry_text = entry_path.read_text(encoding="utf-8")
+        entry_text = read_play_entry_bundle_text()
         has_telemetry = "runtimeFrameErrors" in entry_text and "getRuntimeFrameErrors" in entry_text
         has_finally_raf = bool(
             re.search(
@@ -579,9 +689,12 @@ def main():
         "docs/地图与载具/数值基底与全局倍率规范.md",
         "docs/开发者测试面板规范.md",
         "docs/技术资料库/README.md", "docs/技术资料库/索引.json", "docs/技术资料库/规范与模板.md",
+        "docs/武器资料库/README.md", "docs/武器资料库/索引.json", "docs/武器资料库/规范与模板.md",
         "docs/前端代码与模块架构规范.md", "docs/代码规范水位基线.json",
         "scripts/检查代码规范.py",
+        "scripts/武器资料库/导出离线图鉴.py", "scripts/武器资料库/README.md",
         "src/技术资料库/index.html", "src/技术资料库/样式.css", "src/技术资料库/应用.mjs", "src/技术资料库/README.md",
+        "src/武器资料库/index.html", "src/武器资料库/样式.css", "src/武器资料库/应用.mjs", "src/武器资料库/README.md",
         "src/调试面板/引导入口.mjs", "src/调试面板/注册表与契约.mjs",
         "src/调试面板/标准积木.mjs", "src/调试面板/面板外壳.mjs",
         "src/调试面板/面板样式.css", "src/调试面板/默认分页装配.mjs",
@@ -613,6 +726,7 @@ def main():
     check_balance_scales_sync(errors, nav_text)
     check_dev_panel_sync(errors, nav_text)
     check_tech_vault_sync(errors, nav_text)
+    check_weapon_vault_sync(errors, nav_text)
     check_daily_worklog_naming(errors)
     check_runtime_nan_safety(errors)
     lint_mod_path = ROOT / "scripts/检查代码规范.py"

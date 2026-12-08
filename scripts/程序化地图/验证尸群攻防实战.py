@@ -223,7 +223,11 @@ def run_static_checks() -> dict:
 
     # 2) 场景运行.mjs 契约与 SSOT / 残骸 / 武器池 / 零分配解耦挂载审计
     s_text = scene_file.read_text(encoding="utf-8")
-    h_text = html_file.read_text(encoding="utf-8")
+    play_dir = ROOT / "src/程序化地图/实战"
+    h_parts = [html_file.read_text(encoding="utf-8")]
+    if play_dir.is_dir():
+        h_parts.extend(p.read_text(encoding="utf-8") for p in sorted(play_dir.glob("*.mjs")))
+    h_text = "\n".join(h_parts)
     sup_text = support_file.read_text(encoding="utf-8")
     combat_text = combat_file.read_text(encoding="utf-8")
 
