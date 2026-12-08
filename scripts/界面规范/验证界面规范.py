@@ -29,7 +29,24 @@ EXPECTED_TOKENS = {
 
 
 def compute_expected_source_sha() -> str:
-    names = sorted(["index.html", "令牌.css", "组件.css", "场内视觉.css", "图标与标绘.mjs", "交互控件.mjs", "规范页.css", "规范页.mjs"])
+    names = sorted([
+        "index.html",
+        "令牌.css",
+        "组件.css",
+        "场内视觉.css",
+        "图标与标绘.mjs",
+        "交互控件.mjs",
+        "控件/常量与基础工具.mjs",
+        "控件/立绘与海报图集.mjs",
+        "控件/弹力流体动效原语.mjs",
+        "控件/基础控件与偏好.mjs",
+        "控件/命令页签与轮盘.mjs",
+        "控件/载具详情与悬停卡.mjs",
+        "控件/输入模式与焦点导航.mjs",
+        "控件/重型卡片与部署动效.mjs",
+        "规范页.css",
+        "规范页.mjs",
+    ])
     files = {}
     for name in names:
         with (SPEC_DIR / name).open("rb") as stream:
