@@ -907,3 +907,87 @@ test('地表血海重构回归：R/G/B 通道隔离、新血重燃、整型老�
   assert.equal(intactSmoke, smokeCount, '血雾回收严禁抢占任何爆炸烟尘槽位');
   vfx.dispose();
 });
+
+test('SCAV-124：物理冲击震退脉冲（V-22 下洗径向震退/2.2s减速恢复 + LAPES 定向走廊清扫 + OBB防穿墙）', () => {
+  // 1) 圆形径向震退（V-22 下洗）+ 建筑 OBB 阻挡守卫
+  const wallX = 7.5;
+  const { state, combat } = fixture(
+    [
+      { x: 4, z: 0, hp: 50 },   // 靠近墙，向右震退不得穿过 wallX
+      { x: -5, z: 0, hp: 50 },  // 开阔地向左震退并减速 2.2s
+      { x: 40, z: 0, hp: 50 },  // 圈外不受影响
+    ],
+    {
+      options: {
+        queries: {
+          isPointBlockedByBuildingOBB: (px, pz) => px >= wallX && px <= wallX + 10 && Math.abs(pz) <= 10,
+        },
+      },
+    },
+  );
+  const res = combat.applyImpulseZone({
+    x: 0,
+    z: 0,
+    radiusM: 28,
+    pushM: 5.5,
+    slowSec: 2.2,
+    slowFactor: 0.35,
+    damage: 0,
+  }, 0);
+  assert.equal(res.affectedCount, 2);
+  assert.equal(res.pushedCount, 2);
+  assert.equal(res.slowedCount, 2);
+
+  // 推进 20 帧（约 0.67s）完成震退滑行，验证槽位 0 被墙挡住不穿入 OBB，槽位 1 向左显著推开且槽位 2 原地不动
+  for (let t = 1; t <= 20; t += 1) {
+    state.tick = t;
+    combat.beforeStep({ tick: t });
+    // 模拟每帧步进 +0.1m（检验减速生效）
+    state.x[1] += 0.1;
+    state.x[2] += 0.1;
+    combat.afterStep({ tick: t, meleeCount: 0, meleeSlots: [], meleeUnitIds: [] });
+  }
+  assert.ok(state.x[0] < wallX, `震退不得把丧尸推入建筑 OBB（x=${state.x[0]} >= ${wallX}）`);
+  assert.ok(state.x[1] < -6.5, `开阔地丧尸应被显著向左震退（x=${state.x[1]}）`);
+  assert.ok(Math.abs(state.x[2] - 42.0) < 1e-3, '冲击圈外丧尸移速与位置应完全不受影响');
+
+  // 推进至超过 2.2s（tick > 75）后减速完全恢复 1.0×
+  for (let t = 21; t <= 80; t += 1) {
+    state.tick = t;
+    combat.beforeStep({ tick: t });
+    state.x[1] += 0.2;
+    combat.afterStep({ tick: t, meleeCount: 0, meleeSlots: [], meleeUnitIds: [] });
+  }
+  const beforeFull = state.x[1];
+  state.tick = 81;
+  combat.beforeStep({ tick: 81 });
+  state.x[1] += 0.2;
+  combat.afterStep({ tick: 81, meleeCount: 0, meleeSlots: [], meleeUnitIds: [] });
+  assert.ok(Math.abs((state.x[1] - beforeFull) - 0.2) < 1e-4, '超过 2.2s 后移速应完全恢复至 1.0×');
+
+  // 2) 定向走廊模式（C-130 LAPES 滑行走廊碾压 + 侧推）
+  const lapesFix = fixture([
+    { x: 10, z: 2, hp: 30 },   // 走廊中心内，受 85 伤害应直接击杀
+    { x: 15, z: -8, hp: 200 }, // 走廊边缘，存活并被侧推减速
+    { x: 15, z: 30, hp: 30 },  // 走廊外不受伤
+  ]);
+  const corRes = lapesFix.combat.applyImpulseZone({
+    x: 0,
+    z: 0,
+    dirX: 1,
+    dirZ: 0,
+    corridorLenM: 60,
+    corridorHalfWidthM: 12,
+    pushM: 6.0,
+    slowSec: 1.8,
+    slowFactor: 0.4,
+    damage: 85,
+    sourceKind: SOURCE.CRUSH,
+  }, 0);
+  assert.equal(corRes.affectedCount, 2);
+  assert.equal(corRes.killedCount, 1);
+  assert.equal(corRes.pushedCount, 1);
+  assert.equal(lapesFix.state.aliveCount, 2);
+  assert.equal(lapesFix.combat.getCombatStats().killsBySource[SOURCE.CRUSH], 1);
+  assertConserved(lapesFix.state);
+});

@@ -359,16 +359,29 @@ export function registerUiEventsAndDebugModule(rt) {
       document.getElementById('btn-close-editor').onclick = () => setEditorDrawerOpen(false);
       document.getElementById('btn-close-deploy').onclick = () => setDeployDrawerOpen(false);
       document.getElementById('btn-deploy-pick-back')?.addEventListener('click', () => {
+        if (rt.v.shiftRapidReenterTimer) {
+          window.clearTimeout(rt.v.shiftRapidReenterTimer);
+          rt.v.shiftRapidReenterTimer = 0;
+        }
+        rt.v.shiftRapidDropCount = 0;
+        rt.v.deployPickTempOverride = false;
         state.deployPickReturnTable = false;
         rt.v.deployPreferredTier = null;
+        if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
         rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(null);
         rt.v.interaction?.exitToPlay?.();
         setDeployDrawerOpen(true);
       });
       const clearCatEl = document.getElementById('btn-deploy-clear-cat');
       if (clearCatEl) clearCatEl.onclick = () => clearDeployCategoryFlow();
-      document.getElementById('deploy-search').oninput = e => {
-        deployFilterState.query = e.target.value || '';
+      const deploySearchInputEl = document.getElementById('deploy-search');
+      const deploySearchRowEl = document.getElementById('deploy-search-row');
+      const deploySearchToggleBtn = document.getElementById('btn-deploy-search-toggle');
+      const deploySearchClearBtn = document.getElementById('btn-deploy-search-clear');
+      const applyDeploySearchQuery = (nextQ) => {
+        deployFilterState.query = nextQ || '';
+        rt.fn.closeAirliftFlyout?.(true);
+        rt.fn.hideDeployHoverPop?.(true);
         if (state.deployOpen && hudGridEl?.classList.contains('is-deploy-table')) {
           syncDeployTransportDockUi();
           syncDeployTableGridMetrics();
@@ -379,6 +392,27 @@ export function registerUiEventsAndDebugModule(rt) {
           renderDeployList();
         }
       };
+      if (deploySearchInputEl) deploySearchInputEl.oninput = e => applyDeploySearchQuery(e.target.value || '');
+      deploySearchToggleBtn?.addEventListener('click', () => {
+        const nextOpen = !rt.v.deploySearchOpen;
+        rt.v.deploySearchOpen = nextOpen;
+        if (deploySearchRowEl) deploySearchRowEl.hidden = !nextOpen;
+        deploySearchToggleBtn.classList.toggle('active', nextOpen);
+        deploySearchToggleBtn.setAttribute('aria-expanded', String(nextOpen));
+        if (nextOpen) {
+          syncDeployTableGridMetrics();
+          deploySearchInputEl?.focus?.();
+        } else {
+          if (deploySearchInputEl) deploySearchInputEl.value = '';
+          if (deployFilterState.query) applyDeploySearchQuery('');
+          else syncDeployTableGridMetrics();
+        }
+      });
+      deploySearchClearBtn?.addEventListener('click', () => {
+        if (deploySearchInputEl) deploySearchInputEl.value = '';
+        applyDeploySearchQuery('');
+        deploySearchInputEl?.focus?.();
+      });
       document.getElementById('deploy-cat-pills').addEventListener('click', e => {
         const btn = e.target.closest('button[data-cat]');
         if (!btn) return;
@@ -386,6 +420,8 @@ export function registerUiEventsAndDebugModule(rt) {
         deployFilterState.cat = nextCat;
         state.deployRailCat = nextCat;
         rt.v.deployHoverSlug = null;
+        rt.fn.closeAirliftFlyout?.(true);
+        rt.fn.hideDeployHoverPop?.(true);
         for (const b of document.querySelectorAll('#deploy-cat-pills button[data-cat]')) {
           b.classList.toggle('active', b === btn);
         }
@@ -846,9 +882,18 @@ export function registerUiEventsAndDebugModule(rt) {
         setLoadMode: (mode) => combatSystem.setLoadMode(mode, state.center),
         setGrassTier: (tier) => foliageSystem.setGrassTier(tier),
         issueVehicleMove: (unitId, tx, tz) => combatSystem.issueMoveCommand(unitId, tx, tz),
-        setDeployDrawerOpen: (flag) => setDeployDrawerOpen(flag),
+        setDeployDrawerOpen: (flag, targetCat = null) => setDeployDrawerOpen(flag, targetCat),
         deployVehicle: (slug, worldPos = null, opts = {}) => deployVehicleFlow(slug, worldPos, opts),
-        enterDeployPickMode: (slug) => enterDeployPickFlow(slug),
+        enterDeployPickMode: (slug, opts = {}) => enterDeployPickFlow(slug, opts),
+        getRouteADeployState: () => rt.fn.getRouteADeployState?.() || null,
+        openAirliftFlyout: (slug) => rt.fn.openAirliftFlyout?.(slug) || false,
+        closeAirliftFlyout: () => rt.fn.closeAirliftFlyout?.(true) || false,
+        lockTransportFlight: (fid, opts) => rt.fn.lockTransportFlight?.(fid, opts) || null,
+        lockTransportByUnitId: (uid, opts) => rt.fn.lockTransportByUnitId?.(uid, opts) || null,
+        unlockTransportFollow: (opts) => rt.fn.unlockTransportFollow?.(opts),
+        getTransportLockState: () => rt.fn.getTransportLockState?.() || null,
+        setAutoFollowTransport: (on, opts) => rt.fn.setAutoFollowTransport?.(on, opts) ?? false,
+        rememberRotorTier: (tier) => rt.fn.rememberRotorTier?.(tier, { pulseCards: true }) || null,
         removeSelectedVehicle: (unitId = null) => removeSelectedVehicleFlow(unitId),
         clearDeployCategory: (catKey = null) => clearDeployCategoryFlow(catKey),
         getDeployQuotaSummary: () => combatSystem.getDeployQuotaSummary(),
@@ -906,6 +951,8 @@ export function registerUiEventsAndDebugModule(rt) {
             cargoPreferredTier: rt.v.deployCargoPreferredTier,
             batchCount: rt.v.deployBatchCount,
             batchMax: limits?.maxCount || 1,
+            shiftKeyHeld: Boolean(rt.v.shiftKeyHeld),
+            shiftRapidDropCount: Number(rt.v.shiftRapidDropCount || 0),
             options: limits?.options || [],
             fleet: transportAirdrop.getFleetAvailability(),
             preview: rt.v.interaction?.getState?.()?.deployPreview || null,
@@ -925,7 +972,7 @@ export function registerUiEventsAndDebugModule(rt) {
         },
         removeDeployCargo: (slug) => removeOneFromDeployCargo(slug),
         clearDeployCargo: () => clearDeployCargo(),
-        commitDeployCargo: (worldPos = null, opts = {}) => deployCargoManifestFlow([...deployCargoItems], worldPos, opts),
+        commitDeployCargo: (worldPos = null, opts = {}) => deployCargoManifestFlow([...rt.v.deployCargoItems], worldPos, opts),
         setUiSize: (sz) => sizeCtrl.setSize(sz),
         getDeckLayoutMetrics: () => {
           const deckEl = document.getElementById('hud-card-deck');
@@ -967,7 +1014,7 @@ export function registerUiEventsAndDebugModule(rt) {
               && blRect.height > 0
               && !(blRect.right <= deckRect.left + 1 || blRect.left >= deckRect.right - 1 || blRect.bottom <= deckRect.top + 1 || blRect.top >= deckRect.bottom - 1)
             ),
-            overlapsRightWing: Boolean(brRect && brRect.width > 0 && !hudGridEl?.classList.contains('is-deploy-pick') && !hudGridEl?.classList.contains('is-deploy-table') && deckRect.right > brRect.left + 1),
+            overlapsRightWing: Boolean(brRect && brRect.width > 0 && !hudGridEl?.classList.contains('is-deploy-pick') && deckRect.right > brRect.left + 1),
             radarRect: radRect ? {
               left: Math.round(radRect.left),
               top: Math.round(radRect.top),
@@ -1213,6 +1260,9 @@ export function registerUiEventsAndDebugModule(rt) {
         setBloomEnabled: (flag, persist = false) => setBloomEnabled(flag, { persist, notify: false }),
         setHeatShimmerEnabled: (flag) => setHeatShimmerEnabled(flag),
         setDofMode: (mode = 'soft', persist = false) => setDofMode(mode, { persist, notify: false }),
+        getOutskirtsState: () => rt.outskirtsSkirt?.userData?.outskirtsController?.getState?.() || null,
+        setOutskirtsConfig: (patch = {}) => rt.outskirtsSkirt?.userData?.outskirtsController?.setConfig?.(patch) || null,
+        triggerOutskirtsWakeDemo: () => Boolean(rt.outskirtsSkirt?.userData?.outskirtsController?.triggerWakeDemo?.()),
         setFogEnabled: (flag) => {
           state.fogEnabled = Boolean(flag);
           combatSystem?.setFogEnabled?.(state.fogEnabled);
@@ -1364,17 +1414,43 @@ export function registerUiEventsAndDebugModule(rt) {
         applySandbox: (action, payload) => {
           const snap = combatSystem.applyEconomySandbox(action, payload);
           syncTopbarEconomyUi(snap);
+          rt.fn.syncFixedWingSupportUi?.();
           if (snap && !snap.defeated) setDefeatOverlayOpen(false);
           return snap;
         },
         quoteDeployment: (params) => combatSystem.getEconomyRunner()?.quoteDeployment(params) || null,
         trySpendForDeployment: (params) => combatSystem.getEconomyRunner()?.trySpendForDeployment(params) || null,
-        recordZoneCapture: (zoneId) => combatSystem.recordZoneCapture(zoneId),
+        recordZoneCapture: (zoneId) => {
+          const res = combatSystem.recordZoneCapture(zoneId);
+          rt.fn.syncFixedWingSupportUi?.();
+          return res;
+        },
         retreatSelected: (unitId = null) => removeSelectedVehicleFlow(unitId),
         registerFixedWingRtbReady: (slug, unitId = null) => combatSystem.getEconomyRunner()?.registerFixedWingRtbReady(slug, unitId) || 0,
         openDefeatOverlay: (snap = null) => setDefeatOverlayOpen(true, { snap }),
         closeDefeatOverlay: () => setDefeatOverlayOpen(false),
         isDefeatOverlayOpen: () => Boolean(rt.v.defeatOverlayOpen),
+        getRotorAirspace: () => rt.transportAirdrop?.getFleetAvailability?.()?.rotorAirspace || { used: 0, cap: 8, remaining: 8, slots: [] },
+        getFixedWingSupportState: () => rt.fwSupport?.getState?.() || null,
+        getSpecialPayloads: () => rt.specialPayloads?.getSnapshot?.() || null,
+        fwSupport: rt.fwSupport,
+        damageAndDepleteGround: () => {
+          let affected = 0;
+          for (const u of combatSystem.heroUnits || []) {
+            if (!u || u.destroyed || u.alive === false || u.role === 'fixed_wing' || u.deployInbound?.locked) continue;
+            if (u.maxHp > 0) u.hp = Math.max(1, Math.round(u.maxHp * 0.45));
+            if (Array.isArray(u.combatWeapons)) {
+              for (const w of u.combatWeapons) {
+                if (w && w.maxAmmo > 0) w.ammo = Math.max(0, Math.floor(w.maxAmmo * 0.25));
+              }
+            }
+            affected += 1;
+          }
+          syncCombatHud();
+          return { ok: affected > 0, affected };
+        },
+        demoFourOspreyTwoM1A2: () => rt.fn.deployVehicleFlow?.('US_M1A2SEP2', { x: state.center?.x || 0, z: state.center?.z || 85 }, { count: 2, preferredTier: 'v22' }),
+        cancelInboundAt: (pt) => rt.fn.tryCancelInboundBeaconAt?.(pt, 60) || { handled: false },
       };
       // [SCAV-40/42 dev-panel mount] 默认零开销多页响应式开发者测试面板引导入口（F8 / Ctrl+` / ?dev=1；/horde-lab 自动聚焦尸群页）
       const devPanelEntry = mountDevPanelEntry({

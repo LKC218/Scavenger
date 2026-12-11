@@ -10,6 +10,20 @@ import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {VEHICLE_STYLE_DEFAULT, applyVehicleStyleToObject} from './载具风格化材质.mjs';
 
+export function computeBufferSigHex(ab) {
+  const bytes = ab instanceof Uint8Array ? ab : new Uint8Array(ab || 0);
+  let h1 = 0x811c9dc5;
+  const len = bytes.byteLength;
+  const step = len > 4096 ? Math.max(1, Math.floor(len / 2048)) : 1;
+  for (let i = 0; i < len; i += step) {
+    h1 ^= bytes[i];
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+  }
+  h1 ^= len >>> 0;
+  h1 = Math.imul(h1, 0x85ebca6b) >>> 0;
+  return h1.toString(16).padStart(8, '0');
+}
+
 export class ProceduralVehicleLoader {
   constructor(renderer, options = {}) {
     this.renderer = renderer;
@@ -42,18 +56,11 @@ export class ProceduralVehicleLoader {
 
     this.index = null;
     this.farArchiveBuffer = null;
+    this._archiveSig = '';
+    this._cacheBucketName = '';
+    this._cachePromise = null;
     this._indexPromise = null;
     this._farPromise = null;
-    this._cachePromise =
-      typeof caches !== 'undefined'
-        ? Promise.all([
-            caches.delete('scv-veh-archive-v001').catch(() => {}),
-            caches.delete('scv-veh-archive-v001-r2').catch(() => {}),
-            caches.delete('scv-veh-archive-v001-r3').catch(() => {}),
-          ])
-            .then(() => caches.open('scv-veh-archive-v001-r4'))
-            .catch(() => null)
-        : Promise.resolve(null);
     this._pendingBatches = new Map();
     this._batchTimer = null;
     this.inflight = 0;
@@ -65,11 +72,54 @@ export class ProceduralVehicleLoader {
       cacheHits: 0,
     };
 
-    // 归档模式下提前并行预拉索引与全库 129 车远景底座，消除首屏串行 RTT 瀑布
+    // 归档模式下先以 no-cache 拉取轻量索引并派生指纹缓存桶，杜绝重编后浏览器继续读旧 .scvveh 缓存
     if (this.mode === 'archive') {
-      this._indexPromise = this._fetchBootFile('vehicles-index.scvi', `${this.archiveBaseUrl}/vehicles-index.scvi`);
-      this._farPromise = this._fetchBootFile('vehicles-far.scvveh', `${this.archiveBaseUrl}/vehicles-far.scvveh`);
+      this._indexPromise = this._fetchIndexAndInitCache().catch(err => {
+        this._indexPromise = null;
+        throw err;
+      });
     }
+  }
+
+  _versionedArchiveUrl(fileName) {
+    const base = `${this.archiveBaseUrl}/${fileName}`;
+    return this._archiveSig ? `${base}?v=${this._archiveSig}` : base;
+  }
+
+  _initArchiveCacheBucket(sig) {
+    if (this._cachePromise) return this._cachePromise;
+    const targetBucket = `scv-veh-archive-v2-${sig}`;
+    this._cacheBucketName = targetBucket;
+    if (typeof caches === 'undefined') {
+      this._cachePromise = Promise.resolve(null);
+      return this._cachePromise;
+    }
+    this._cachePromise = (async () => {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter(k => k.startsWith('scv-veh-archive-') && k !== targetBucket)
+            .map(k => caches.delete(k).catch(() => {})),
+        );
+        return await caches.open(targetBucket);
+      } catch {
+        return null;
+      }
+    })();
+    return this._cachePromise;
+  }
+
+  async _fetchIndexAndInitCache() {
+    const url = `${this.archiveBaseUrl}/vehicles-index.scvi`;
+    const resp = await fetch(url, {cache: 'no-cache'});
+    if (!resp.ok) throw new Error(`加载归档引导文件失败 ${url}: HTTP ${resp.status}`);
+    const ab = await resp.arrayBuffer();
+    this.stats.bytesFetched += ab.byteLength;
+    const sig = computeBufferSigHex(ab);
+    this._archiveSig = sig;
+    this._initArchiveCacheBucket(sig);
+    return ab;
   }
 
   async _cacheGet(key) {
@@ -123,7 +173,8 @@ export class ProceduralVehicleLoader {
   async loadIndex() {
     if (this.index) return this.index;
     if (this.mode === 'archive') {
-      const buf = await (this._indexPromise || this._fetchBootFile('vehicles-index.scvi', `${this.archiveBaseUrl}/vehicles-index.scvi`));
+      const p = this._indexPromise || (this._indexPromise = this._fetchIndexAndInitCache());
+      const buf = await p;
       this.index = await this._parseScvi(buf);
       return this.index;
     }
@@ -206,11 +257,10 @@ export class ProceduralVehicleLoader {
   async ensureFarBase() {
     if (this.mode !== 'archive') return true;
     if (this.farArchiveBuffer) return true;
-    const [idx, farBuf] = await Promise.all([
-      this.loadIndex(),
-      this._farPromise || this._fetchBootFile('vehicles-far.scvveh', `${this.archiveBaseUrl}/vehicles-far.scvveh`),
-    ]);
+    const idx = await this.loadIndex();
     if (!idx) return false;
+    const farUrl = this._versionedArchiveUrl('vehicles-far.scvveh');
+    const farBuf = await (this._farPromise || (this._farPromise = this._fetchBootFile('vehicles-far.scvveh', farUrl)));
     this.farArchiveBuffer = farBuf;
     return true;
   }
@@ -268,7 +318,7 @@ export class ProceduralVehicleLoader {
         this._enqueue(async () => {
           const endByte = g.end - 1;
           this.stats.rangeRequests += 1;
-          const resp = await fetch(`${this.archiveBaseUrl}/${g.arc.file}`, {
+          const resp = await fetch(this._versionedArchiveUrl(g.arc.file), {
             headers: {Range: `bytes=${g.start}-${endByte}`},
             cache: 'no-store',
           });

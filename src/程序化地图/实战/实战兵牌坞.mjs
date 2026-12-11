@@ -39,19 +39,22 @@ export function registerBattleDeckModule(rt) {
     const target = getActiveHeroUnits().find(u => u.id === unitId);
     if (!target) return;
     if (target.deployInbound?.locked) {
-      if (focusCam && rt.v.interaction?.setView && Number.isFinite(target.deployInbound.targetX) && Number.isFinite(target.deployInbound.targetZ)) {
-        rt.v.interaction.setView({
-          focus: { x: target.deployInbound.targetX, z: target.deployInbound.targetZ },
-          span: state.span,
-          yaw: state.angle,
-          immediate: false,
-        });
-        return;
+      if (focusCam) {
+        if (rt.fn.lockTransportByUnitId?.(target.id)) return;
+        if (rt.v.interaction?.setView && Number.isFinite(target.deployInbound.targetX) && Number.isFinite(target.deployInbound.targetZ)) {
+          rt.v.interaction.setView({
+            focus: { x: target.deployInbound.targetX, z: target.deployInbound.targetZ },
+            span: state.span,
+            yaw: state.angle,
+            immediate: false,
+          });
+          return;
+        }
       }
       const remS = Math.max(1, Math.ceil(Number(target.deployInbound.remainSec) || 0));
       pushHudToast(
         `${target.shortName || target.name} ${target.deployInbound.aircraftLabel || '运输机'}空投中`,
-        `预计 ${remS}s 后着陆解锁参战`,
+        `预计 ${remS}s 后着陆 · 双击卡片或点右上 👁 锁定追踪运输机`,
         `var(--ui-ch-${target.channel || 'ground'})`,
       );
       return;
@@ -215,9 +218,8 @@ export function registerBattleDeckModule(rt) {
 
     const maxMidW = Math.max(244, Math.floor(slotEl.clientWidth || 680));
     const isGamepad = document.body.dataset.inputMode === 'gamepad';
-    const isDeployTable = Boolean(hudGridEl?.classList.contains('is-deploy-table'));
     let targetW;
-    if (state.deckExpanded || isDeployTable) {
+    if (state.deckExpanded) {
       delete deckEl.dataset.needsScrollWings;
       deckEl.style.removeProperty('--scv-card-w');
       targetW = maxMidW;
@@ -502,10 +504,12 @@ export function registerBattleDeckModule(rt) {
         const ac = ib.aircraftLabel || 'C-17';
         const isRetroPhase = ib.phase === 'retro';
         const isDropPhase = ib.phase === 'descending' || ib.phase === 'drogue' || ib.phase === 'inflate' || ib.phase === 'descent' || ib.phase === 'canopy' || ib.phase === 'chute' || isRetroPhase;
+        const rawText = isRetroPhase ? '反推着陆' : (isDropPhase ? (sec > 0 ? `伞降 ${sec}s` : '即将着陆') : `${ac} ${Math.max(1, sec)}s`);
+        const lockPrefix = rt.fn.isUnitTransportLocked?.(u.id) ? '锁机·' : '';
         return {
           inbound: true,
           locked: Boolean(ib.locked),
-          text: isRetroPhase ? '反推着陆' : (isDropPhase ? (sec > 0 ? `伞降 ${sec}s` : '即将着陆') : `${ac} ${Math.max(1, sec)}s`),
+          text: `${lockPrefix}${rawText}`,
         };
       }
       if (ib.kind === 'heli_edge') {
@@ -543,8 +547,11 @@ export function registerBattleDeckModule(rt) {
       const fwSt = u.role === 'fixed_wing' ? (FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
       const ibInfo = resolveUnitInboundBadge(u);
       const justArrived = !ibInfo && (recentlyArrivedUntilMs.get(u.id) || 0) > nowInboundCheckMs;
-      const stateTxt = ibInfo ? (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场') : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
-      const stateCls = ibInfo ? 'moving' : (isFollow ? 'follow' : (remWp > 0 ? 'moving' : ''));
+      const trLocked = Boolean(rt.fn.isUnitTransportLocked?.(u.id));
+      const stateTxt = ibInfo
+        ? (trLocked ? '锁机' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
+        : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
+      const stateCls = trLocked ? 'follow' : (ibInfo ? 'moving' : (isFollow ? 'follow' : (remWp > 0 ? 'moving' : '')));
       const barM = computeUnitBarMetric(u);
       const ammoPct = computeUnitAmmoPct(u);
       const rtbOn = isUnitRtb(u);
@@ -552,7 +559,7 @@ export function registerBattleDeckModule(rt) {
       const dispName = resolveDeckCardDisplayName(u.slug, u.shortName || u.name);
 
       const card = document.createElement('div');
-      card.className = `ui-banner-card scv-unit-card${isSel ? ' active' : ''}${rtbOn ? ' is-rtb' : ''}${winOn ? ' is-winchester' : ''}${barM.isLow ? ' is-fuel-low' : ''}${barM.isBingo ? ' is-fuel-bingo' : ''}${ibInfo ? ' is-inbound' : ''}${ibInfo?.locked ? ' is-inbound-locked' : ''}${justArrived ? ' is-just-arrived' : ''}`;
+      card.className = `ui-banner-card scv-unit-card${isSel ? ' active' : ''}${rtbOn ? ' is-rtb' : ''}${winOn ? ' is-winchester' : ''}${barM.isLow ? ' is-fuel-low' : ''}${barM.isBingo ? ' is-fuel-bingo' : ''}${ibInfo ? ' is-inbound' : ''}${ibInfo?.locked ? ' is-inbound-locked' : ''}${trLocked ? ' is-transport-locked' : ''}${justArrived ? ' is-just-arrived' : ''}`;
       card.dataset.cardKey = u.id;
       card.dataset.unitId = u.id;
       card.dataset.slug = u.slug || '';
@@ -668,7 +675,8 @@ export function registerBattleDeckModule(rt) {
         }
         if (e.target.closest('.scv-card-eye-btn, .ui-card-recall-btn')) return;
         if (hudGridEl?.classList.contains('is-deploy-table')) {
-          setDeployDrawerOpen(false);
+          rt.fn.closeAirliftFlyout?.(true);
+          rt.fn.hideDeployHoverPop?.(true);
         }
         if (u.deployInbound?.locked) {
           rt.v.lastCardClickId = u.id;
@@ -704,6 +712,13 @@ export function registerBattleDeckModule(rt) {
         rt.v.lastCardClickId = u.id;
         selectHeroUnit(u.id, { focusCam: false });
       });
+      card.addEventListener('dblclick', e => {
+        if (e.target.closest('.scv-card-eye-btn, .ui-card-recall-btn')) return;
+        if (u.deployInbound?.locked) {
+          e.stopPropagation();
+          selectHeroUnit(u.id, { focusCam: true });
+        }
+      });
 
       card.append(top, artWrap, footer, createGamepadFocalPanelEl());
       return card;
@@ -714,10 +729,11 @@ export function registerBattleDeckModule(rt) {
       const winOn = isGroupWinchester(g);
       const gBar = computeGroupBarMetric(g);
       const gib = resolveGroupInboundBadge(g);
+      const gTrLocked = g.units.some(it => rt.fn.isUnitTransportLocked?.(it.id));
       const gSlug = g.slug || g.units[0]?.slug || '';
       const gDispName = resolveDeckCardDisplayName(gSlug, g.name);
       const card = document.createElement('div');
-      card.className = `ui-banner-card scv-unit-card${g.anySelected ? ' active' : ''}${rtbOn ? ' is-rtb' : ''}${winOn ? ' is-winchester' : ''}${gBar.isLow ? ' is-fuel-low' : ''}${gBar.isBingo ? ' is-fuel-bingo' : ''}${gib.inbound ? ' is-inbound' : ''}${gib.locked ? ' is-inbound-locked' : ''}${gib.justArrived ? ' is-just-arrived' : ''}`;
+      card.className = `ui-banner-card scv-unit-card${g.anySelected ? ' active' : ''}${rtbOn ? ' is-rtb' : ''}${winOn ? ' is-winchester' : ''}${gBar.isLow ? ' is-fuel-low' : ''}${gBar.isBingo ? ' is-fuel-bingo' : ''}${gib.inbound ? ' is-inbound' : ''}${gib.locked ? ' is-inbound-locked' : ''}${gTrLocked ? ' is-transport-locked' : ''}${gib.justArrived ? ' is-just-arrived' : ''}`;
       card.dataset.cardKey = g.key;
       card.dataset.slugKey = g.key;
       card.dataset.slug = gSlug || g.key;
@@ -858,7 +874,8 @@ export function registerBattleDeckModule(rt) {
         }
         if (e.target.closest('.scv-card-count, .scv-card-eye-btn, .ui-card-recall-btn')) return;
         if (hudGridEl?.classList.contains('is-deploy-table')) {
-          setDeployDrawerOpen(false);
+          rt.fn.closeAirliftFlyout?.(true);
+          rt.fn.hideDeployHoverPop?.(true);
         }
         const liveGroup = rt.v.lastDeckGroups.find(it => it.key === g.key);
         const first = liveGroup?.units?.find(u => !u.deployInbound?.locked) || liveGroup?.units?.[0];
@@ -870,13 +887,14 @@ export function registerBattleDeckModule(rt) {
       card.addEventListener('dblclick', e => {
         if (e.target.closest('.scv-card-count, .scv-card-eye-btn, .ui-card-recall-btn')) return;
         if (hudGridEl?.classList.contains('is-deploy-table')) {
-          setDeployDrawerOpen(false);
+          rt.fn.closeAirliftFlyout?.(true);
+          rt.fn.hideDeployHoverPop?.(true);
         }
         const liveGroup = rt.v.lastDeckGroups.find(it => it.key === g.key);
         if (!liveGroup?.units?.length) return;
         const ids = liveGroup.units.filter(u => !u.deployInbound?.locked).map(u => u.id);
         if (!ids.length) {
-          selectHeroUnit(liveGroup.units[0].id, { focusCam: false });
+          selectHeroUnit(liveGroup.units[0].id, { focusCam: true });
           return;
         }
         state.openPopoverKey = null;
@@ -956,6 +974,7 @@ export function registerBattleDeckModule(rt) {
       const winOn = isUnitWinchester(u);
       const barM = computeUnitBarMetric(u);
       const ibInfo = resolveUnitInboundBadge(u);
+      const trLocked = Boolean(rt.fn.isUnitTransportLocked?.(u.id));
       const justArrived = !ibInfo && (recentlyArrivedUntilMs.get(u.id) || 0) > performance.now();
       card.classList.toggle('is-rtb', rtbOn);
       card.classList.toggle('is-winchester', winOn);
@@ -963,6 +982,7 @@ export function registerBattleDeckModule(rt) {
       card.classList.toggle('is-fuel-bingo', barM.isBingo);
       card.classList.toggle('is-inbound', Boolean(ibInfo));
       card.classList.toggle('is-inbound-locked', Boolean(ibInfo?.locked));
+      card.classList.toggle('is-transport-locked', trLocked);
       card.classList.toggle('is-just-arrived', justArrived);
       const inboundBadge = card.querySelector('.ui-card-inbound-badge');
       if (inboundBadge) {
@@ -998,9 +1018,11 @@ export function registerBattleDeckModule(rt) {
         const isFollow = followActive && combatSystem.selectedUnitId === u.id;
         const remWp = Math.max(0, (u.waypoints?.length || 0) - (u.wpIndex || 0));
         const fwSt = u.role === 'fixed_wing' ? (FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
-        const txt = ibInfo ? (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场') : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
+        const txt = ibInfo
+          ? (trLocked ? '锁机' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
+          : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
         stTag.textContent = txt.slice(0, 2);
-        stTag.className = `scv-card-state-tag${ibInfo ? ' moving' : (isFollow ? ' follow' : (remWp > 0 ? ' moving' : ''))}`;
+        stTag.className = `scv-card-state-tag${trLocked ? ' follow' : (ibInfo ? ' moving' : (isFollow ? ' follow' : (remWp > 0 ? ' moving' : '')))}`;
       }
     };
 
@@ -1035,6 +1057,7 @@ export function registerBattleDeckModule(rt) {
       card.classList.toggle('is-fuel-bingo', gBar.isBingo);
       card.classList.toggle('is-inbound', gib.inbound);
       card.classList.toggle('is-inbound-locked', gib.locked);
+      card.classList.toggle('is-transport-locked', g.units.some(it => rt.fn.isUnitTransportLocked?.(it.id)));
       card.classList.toggle('is-just-arrived', gib.justArrived);
       const inboundBadge = card.querySelector('.ui-card-inbound-badge');
       if (inboundBadge) {

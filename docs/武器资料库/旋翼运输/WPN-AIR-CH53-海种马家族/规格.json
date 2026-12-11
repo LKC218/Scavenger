@@ -1,0 +1,409 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-CH53-海种马家族",
+  "entryVersion": "1.2.0",
+  "updatedAt": "2026-12-08",
+  "title": "CH-53 海种马重型直升机家族",
+  "englishTitle": "Sikorsky CH-53 Sea Stallion / Super Stallion / King Stallion Family",
+  "category": "旋翼运输",
+  "role": "舰载/陆基重型突击运输、超重装备外挂吊运、航空反水雷与特种远程渗透",
+  "manufacturer": "Sikorsky Aircraft（现属 Lockheed Martin）",
+  "primaryOperators": [
+    "美国海军陆战队（USMC：CH-53A/D/E/K）",
+    "美国海军（USN：RH-53D / MH-53E）",
+    "美国空军（USAF：HH-53B/C / MH-53J/M，已退役）",
+    "德国空军/陆军（CH-53G/GS/GA，VFW-Fokker 许可生产）",
+    "以色列空军（CH-53-2000 Yas'ur，已订购 CH-53K）",
+    "日本海上自卫队（MH-53E，已退役）"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "最强现役型号",
+      "value": "CH-53K King Stallion",
+      "note": "2022-04 形成初始作战能力（IOC）"
+    },
+    {
+      "label": "最大外挂起吊",
+      "value": "36,000 lb (16.33 t)",
+      "note": "中心主挂钩额定值；27,000 lb @ 110 nmi 高温高原任务"
+    },
+    {
+      "label": "动力总功率",
+      "value": "3 × 7,500 shp",
+      "note": "GE T408-GE-400（较 CH-53E 增功 ~57%）"
+    },
+    {
+      "label": "主桨盘 / 转速",
+      "value": "24.08 m · 7 叶",
+      "note": "第 4 代复合后掠下反翼尖，~185 RPM"
+    },
+    {
+      "label": "标志性尾桨",
+      "value": "20° 左倾 · 4 叶",
+      "note": "6.10 m 直径，悬停时额外提供尾段升力扩展重心包线"
+    },
+    {
+      "label": "Scavenger 关联模型",
+      "value": "US_CH53K / US_CH53",
+      "note": "96%–99% 实机尺度还原，共享 RU_CH53_Rotor V2 音效"
+    }
+  ],
+  "variants": [
+    {
+      "code": "CH-53D",
+      "name": "Sea Stallion（海种马）",
+      "familyGen": "第一代 S-65 双发",
+      "firstFlight": "1964-10-14 (YCH-53A) / 1969-01 (D)",
+      "servicePeriod": "1966–2012 (USMC)",
+      "engines": "2 × GE T64-GE-413 (3,925 shp/台)",
+      "mainRotor": "6 叶金属/复合 · Ø 22.02 m (72 ft 3 in)",
+      "tailRotor": "4 叶垂直 · Ø 3.96 m (13 ft)",
+      "lengthOverallM": 26.87,
+      "fuselageLengthM": 20.47,
+      "heightM": 7.6,
+      "cabinDimsM": "9.14 × 2.29 × 1.98",
+      "emptyWeightKg": 10740,
+      "mtowKg": 19050,
+      "maxExternalLiftKg": 6800,
+      "cruiseSpeedKmh": 278,
+      "rangeKm": 1000,
+      "ceilingM": 5106,
+      "troopCapacity": "38–55 名（高密）",
+      "highlights": "奠定 S-65 机体架构与可折叠桨叶/尾梁；无 20° 倾斜尾桨；越战及海湾战争主力重型运输机。"
+    },
+    {
+      "code": "HH-53C / MH-53J/M",
+      "name": "Super Jolly Green Giant / Pave Low III·IV",
+      "familyGen": "S-65 空军搜救与特战",
+      "firstFlight": "1967-03 (HH-53B) / 1986 (MH-53J)",
+      "servicePeriod": "1967–2008 (USAF)",
+      "engines": "2 × GE T64-GE-100 (4,330 shp/台)",
+      "mainRotor": "6 叶钛合金/复合 · Ø 22.02 m",
+      "tailRotor": "4 叶垂直 · Ø 3.96 m",
+      "lengthOverallM": 26.87,
+      "fuselageLengthM": 20.47,
+      "heightM": 7.6,
+      "cabinDimsM": "9.14 × 2.29 × 1.98",
+      "emptyWeightKg": 14515,
+      "mtowKg": 20865,
+      "maxExternalLiftKg": 9070,
+      "cruiseSpeedKmh": 278,
+      "rangeKm": 1100,
+      "ceilingM": 4875,
+      "troopCapacity": "38 名特战队员",
+      "highlights": "率先引入空中受油探管；MH-53J/M 配备地形跟踪雷达、前视红外（FLIR）、钛装甲、红外抑制排气与多门 M134/GAU-21 机枪。"
+    },
+    {
+      "code": "CH-53G / GS / GA",
+      "name": "德军中重型运输型（及以军 Yas'ur）",
+      "familyGen": "S-65 国际盟军衍生",
+      "firstFlight": "1969 (德国许可生产 112 架)",
+      "servicePeriod": "1972–现役（逐步由 CH-47F 接替）",
+      "engines": "2 × GE T64-GE-7 (3,925 shp/台)",
+      "mainRotor": "6 叶复合 · Ø 22.02 m",
+      "tailRotor": "4 叶垂直 · Ø 3.96 m",
+      "lengthOverallM": 26.87,
+      "fuselageLengthM": 20.47,
+      "heightM": 7.6,
+      "cabinDimsM": "9.14 × 2.29 × 1.98",
+      "emptyWeightKg": 10750,
+      "mtowKg": 19050,
+      "maxExternalLiftKg": 5500,
+      "cruiseSpeedKmh": 270,
+      "rangeKm": 1000,
+      "ceilingM": 4800,
+      "troopCapacity": "36 名士兵",
+      "highlights": "德国 VFW-Fokker 组装，标志性 RAL 6031 欧陆深橄榄绿涂装；GS/GA 升级夜视、电子对抗与副油箱；以色列 Yas'ur 2000 具备丰富实战经验。"
+    },
+    {
+      "code": "CH-53E",
+      "name": "Super Stallion（超级种马 · S-80E）",
+      "familyGen": "第二代 S-80 三发",
+      "firstFlight": "1974-03-01",
+      "servicePeriod": "1981–现役（逐步由 CH-53K 接替）",
+      "engines": "3 × GE T64-GE-416/419 (4,380–4,750 shp/台)",
+      "mainRotor": "7 叶钛/玻璃钢 · Ø 24.08 m (79 ft)",
+      "tailRotor": "4 叶 20° 左倾 · Ø 6.10 m (20 ft)",
+      "lengthOverallM": 30.2,
+      "fuselageLengthM": 22.35,
+      "heightM": 8.46,
+      "cabinDimsM": "9.14 × 2.29 × 1.98",
+      "emptyWeightKg": 15071,
+      "mtowKg": 33339,
+      "maxExternalLiftKg": 14515,
+      "cruiseSpeedKmh": 278,
+      "rangeKm": 1000,
+      "ceilingM": 5640,
+      "troopCapacity": "37 名（常规）/ 55 名（中排座椅）",
+      "highlights": "增加第 3 台发动机与第 7 片主桨叶，首创 20° 左倾尾桨与右侧海鸥翼单边平尾；短翼外挂巨型 650 gal 可抛副油箱；双点外挂可达 32,000–36,000 lb。"
+    },
+    {
+      "code": "MH-53E",
+      "name": "Sea Dragon（海龙反水雷型 · S-80M）",
+      "familyGen": "第二代 S-80 海军扫雷",
+      "firstFlight": "1981-12-23",
+      "servicePeriod": "1986–现役（海军 HM 中队）",
+      "engines": "3 × GE T64-GE-419 (4,750 shp/台)",
+      "mainRotor": "7 叶复合 · Ø 24.08 m",
+      "tailRotor": "4 叶 20° 左倾 · Ø 6.10 m",
+      "lengthOverallM": 30.2,
+      "fuselageLengthM": 22.35,
+      "heightM": 8.66,
+      "cabinDimsM": "9.14 × 2.29 × 1.98",
+      "emptyWeightKg": 16667,
+      "mtowKg": 33339,
+      "maxExternalLiftKg": 14515,
+      "cruiseSpeedKmh": 278,
+      "rangeKm": 1850,
+      "ceilingM": 5640,
+      "troopCapacity": "任务机组 + 扫雷绞车（或 37–55 名）",
+      "highlights": "外观最易辨识特征为两侧极大加宽加厚的保形燃油浮筒（内油超 3,200 gal），无需外挂油箱即可长时间海上拖曳 Mk 105 磁/声扫雷雪橇。"
+    },
+    {
+      "code": "CH-53K",
+      "name": "King Stallion（种马王）",
+      "familyGen": "第三代全数字电传三发",
+      "firstFlight": "2015-10-27",
+      "servicePeriod": "2022-04 IOC–现役（计划采购 200 架）",
+      "engines": "3 × GE T408-GE-400 (7,500 shp/台)",
+      "mainRotor": "7 叶第 4 代全复合后掠下反翼尖 · Ø 24.08 m",
+      "tailRotor": "4 叶 20° 左倾复合 · Ø 6.10 m",
+      "lengthOverallM": 30.18,
+      "fuselageLengthM": 22.29,
+      "heightM": 8.66,
+      "cabinDimsM": "9.14 × 2.59 × 1.98（加宽 30 cm）",
+      "emptyWeightKg": 19903,
+      "mtowKg": 39916,
+      "maxExternalLiftKg": 16329,
+      "cruiseSpeedKmh": 315,
+      "rangeKm": 852,
+      "ceilingM": 4877,
+      "troopCapacity": "30 名全副武装（或 2 辆 463L 航空托盘/单辆内部 HMMWV）",
+      "highlights": "全新全复合宽体机身（内舱加宽 12 in 可直接驶入 HMMWV 与 463L 托盘）；取消外挂油箱并整合进加宽一体浮筒；全权三余度电传飞控（FBW）+ CAAS 玻璃座舱 + DVE 降质视景合成；三独立外挂钩（中 36,000 lb / 前后各 25,200 lb）；高温高原 110 nmi 航程外挂 27,000 lb。"
+    }
+  ],
+  "slingAndCargoSpec": {
+    "hookSystemName": "CH-53K 三点独立外挂系统（Triple-Hook Independent External Cargo System）",
+    "hooks": [
+      {
+        "position": "前挂钩（Forward Hook）",
+        "ratedLb": 25200,
+        "ratedKg": 11430,
+        "usage": "双点/三点联合吊运前支点，与后挂钩间距约 10 ft（3.05 m），有效抑制高速前飞时超长载荷的航向摆动与旋转。"
+      },
+      {
+        "position": "中心主挂钩（Center Hook）",
+        "ratedLb": 36000,
+        "ratedKg": 16329,
+        "usage": "单点超重挂载核心支点（如轻型装甲车、LAV-25、JLTV、重型工程装备或 27,000 lb 远距重吊任务）。"
+      },
+      {
+        "position": "后挂钩（Aft Hook）",
+        "ratedLb": 25200,
+        "ratedKg": 11430,
+        "usage": "与前挂钩协同双点吊运 M777 榴弹炮、HMMWV、空投油囊或长条形物资，亦可三钩独立分级投放不同着陆区载荷。"
+      }
+    ],
+    "riggingReference": {
+      "standardManuals": [
+        "TM 4-48.09 / MCRP 4-11.3E Vol I（多军种直升机吊运基础操作与装备）",
+        "TM 4-48.10 / MCRP 4-11.3E Vol II（单点外挂吊运标准装具）",
+        "TM 4-48.11 / MCRP 4-11.3E Vol III（双点外挂吊运标准装具）"
+      ],
+      "standardSlings": "典型采用 10K / 25K / 40K 磅级多股尼龙编织吊带（Sling Set，含单腿 12 ft / 16 ft / 20 ft 柔性织带 + 合金钢汇流环 Apex Fitting + 卸扣），绳径视觉极细（约 3.5–5.5 cm 宽织带），受拉笔直但在卸载瞬间明显弯曲松弛下垂。",
+      "groundClearanceRule": "起吊离地前由 2 名接地/挂钩兵先用静电放电棒释放机体积累静电荷，再挂入汇流环；单点吊运车体时 4 条吊腿直接锁入车体底盘/保险杠专用吊耳（Tie-down / Lifting Shackles），严禁套挂炮管、车顶机枪架或天线。",
+      "dualLiftRealWorldNote": "真实美军条令（TM 4-48.09）严禁两架直升机并行联合抬吊同一辆主战坦克（如 M1A2 约 63–66 吨远超双机安全冗余且双机气流耦合极易坠毁）；Scavenger 实战玩法中为实现重装快速空投保留「双机协同特化吊运」艺术演绎，须在视觉上保持合理承力平衡梁与精确底盘锚点。"
+    }
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "左/右前舱窗口：2 挺 GAU-21 / FN M3M 12.7×99mm (.50 BMG) 软架重机枪（射速 950–1,100 发/分）",
+      "尾舱跳板：1 挺 GAU-21 (.50 BMG) 或 M240D (7.62mm) 尾射机枪（CH-53E/K 标配三向火力覆盖）",
+      "历史特战型（MH-53J/M）：曾搭载 7.62mm GAU-2B/A 六管加特林机枪与 .50 BMG 混装"
+    ],
+    "avionicsAndFbw": [
+      "CH-53K 通用航电架构系统（CAAS）：5 块大尺寸夜视兼容多功能显示器（MFD）",
+      "三余度全权数字电传飞控（FBW）：自动悬停保持、自动载荷摆动阻尼（Active Load Stabilization）、侧风补偿",
+      "降质视景环境系统（DVE）：融合红外/毫米波感知与 3D 地形合成视景，解决降落尘暴盲降（Brownout）致命风险"
+    ],
+    "countermeasures": [
+      "AN/ALE-47 箔条/红外干扰弹投放器",
+      "AN/AAQ-24(V) LAIRCM / CIRCM 激光定向红外对抗转塔（CH-53K 集成防便携式防空导弹）",
+      "AN/AAR-47 导弹逼近与激光告警传感器 + AN/APR-39 雷达告警接收机",
+      "关键传动、油箱与座舱复合防弹装甲板 + 耐坠毁自密封防爆油箱"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "USMC 现役双色低可视战术灰（TPS）",
+        "variants": "CH-53K / CH-53E",
+        "swatches": [
+          { "code": "FS 35237", "label": "机身顶部中蓝灰", "hex": "#626d78" },
+          { "code": "FS 36320", "label": "机腹/侧身浅幽灵灰", "hex": "#8a949e" },
+          { "code": "FS 36375", "label": "低可视标徽/底面灰", "hex": "#a5aeb5" }
+        ],
+        "notes": "机尾侧身喷涂低可视暗灰 `MARINES` 与中队代号，机鼻涂 2 位机身号；排气管后方机身蒙皮常有明显高温油烟熏黑渐变。"
+      },
+      {
+        "name": "USN 海军海龙深引擎灰",
+        "variants": "MH-53E Sea Dragon",
+        "swatches": [
+          { "code": "FS 36081", "label": "深海战术灰", "hex": "#4b5156" },
+          { "code": "FS 36320", "label": "淡灰机号与 NAVY 字标", "hex": "#8e969d" }
+        ],
+        "notes": "耐盐雾防腐蚀深灰漆面，大面积保形燃油浮筒常现海面盐渍与液压油污。"
+      },
+      {
+        "name": "德军欧陆深橄榄绿（Bronzegrün）",
+        "variants": "CH-53G / GS / GA",
+        "swatches": [
+          { "code": "RAL 6031", "label": "欧陆青铜绿", "hex": "#4b5342" },
+          { "code": "RAL 9005", "label": "消光黑铁十字与旋翼", "hex": "#25282a" }
+        ],
+        "notes": "北约中欧森林低空隐蔽涂装，机身侧面涂高辨识白色镂空铁十字与四位机号（如 84+35）。"
+      },
+      {
+        "name": "越战空军东南亚三色迷彩（SEA）",
+        "variants": "HH-53B/C Super Jolly Green Giant",
+        "swatches": [
+          { "code": "FS 34079", "label": "深丛林绿", "hex": "#3d4c3b" },
+          { "code": "FS 34102", "label": "中草绿", "hex": "#5b6a4e" },
+          { "code": "FS 30219", "label": "东南亚棕褐", "hex": "#7b634b" }
+        ],
+        "notes": "1967–1975 越战搜救经典迷彩，常伴随大型外挂副油箱与黑灰色机腹。"
+      }
+    ],
+    "acousticAndDownwash": {
+      "mainRotorRpm": "约 177–185 RPM（CH-53E 约 177 RPM，CH-53K 约 185 RPM）",
+      "bladePassFreqHz": "7 叶主桨基频约 20.6–21.6 Hz（次声与低频胸腔共振极强），区别于双桨 UH-1 的尖锐拍击声，呈沉闷浑厚、高频节奏密的持续轰鸣。",
+      "downwashCharacteristics": "在 36–40 吨起飞重量下，24 米大桨盘盘载荷极高，悬停地面阵风峰值可超 100 节（> 50 m/s），在沙土或荒漠地形 15–25 m 半径内瞬间卷起遮天蔽日的环形尘暴（Brownout Ring）。"
+    }
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_CH53K",
+        "displayName": "CH-53K King Stallion",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_CH53K.json",
+        "armoryRoute": "/armory?unit=US_CH53K",
+        "measuredBoundsM": { "width": 23.9536, "height": 8.1298, "length": 29.2103 },
+        "realWorldRefM": { "width": 24.08, "height": 8.66, "length": 30.18 },
+        "scaleAccuracyNote": "宽 99.5%、高 93.9%、全长 96.8%，高度契合实机尺度",
+        "originalTris": 109077,
+        "lod0Tris": 33320,
+        "lod1Tris": 25210,
+        "lod2Tris": 5513,
+        "drawCallsLod0": 6,
+        "parts": "hull (含已归还右侧单边平尾与完整受油管) + main_rotor (3,000, asym=0.18m) + tail_rotor",
+        "exhaustHardpoints": 3
+      },
+      {
+        "unitId": "US_CH53",
+        "displayName": "CH-53E Super Stallion",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_CH53.json",
+        "armoryRoute": "/armory?unit=US_CH53",
+        "measuredBoundsM": { "width": 23.8427, "height": 8.1616, "length": 29.0836 },
+        "realWorldRefM": { "width": 24.08, "height": 8.46, "length": 30.2 },
+        "scaleAccuracyNote": "宽 99.0%、高 96.5%、全长 96.3%，保留 CH-53E 标志外挂油箱",
+        "originalTris": 89700,
+        "lod0Tris": 27894,
+        "lod1Tris": 20397,
+        "lod2Tris": 6002,
+        "drawCallsLod0": 6,
+        "parts": "hull (含已归还右侧单边平尾与完整受油管) + main_rotor (4,302, asym=0.19m) + tail_rotor",
+        "exhaustHardpoints": 3
+      }
+    ],
+    "audioAssets": [
+      {
+        "assetId": "audio:loop:v2:RU_CH53_Rotor_b5e01e32",
+        "runtimePath": "public/assets/audio/loops/RU_CH53_Rotor.ogg",
+        "format": "48 kHz 单声道 OGG · 6.38 s 无缝循环（接缝差 0.0402 dB）",
+        "bindingNote": "同时绑定至 US_CH53K 与 US_CH53 巡航/悬停旋翼声层，在 /dev/airdrop-lab 与 /play 自动随距离衰减。"
+      }
+    ],
+    "gameplayConfig": {
+      "configPath": "src/程序化地图/空投编组规则.mjs",
+      "rendererPath": "src/程序化地图/旋翼吊运渲染.mjs",
+      "exteriorFxPath": "src/程序化地图/旋翼外观特效.mjs",
+      "labRoute": "/dev/airdrop-lab",
+      "currentValues": {
+        "cruiseSpeedKmh": 270,
+        "dropSpeedKmh": 43.2,
+        "egressSpeedKmh": 295.2,
+        "approachAltM": 66,
+        "hoverAltM": 28,
+        "slingLengthM": 18,
+        "longSlingCableM": 13.5,
+        "bridleLenM": 3.8,
+        "downwashRadiusM": 16.0,
+        "opticsM": 1200,
+        "capacitySlots": 1.5,
+        "maxConcurrent": 3
+      }
+    },
+    "phase2Backlog": [
+      {
+        "id": "P2-SLING-01",
+        "priority": "P0",
+        "status": "已修复待验收（SCAV-121）",
+        "title": "吊索过粗且呈 3 段刚性铁棍质感（缺乏真实悬链线与解挂甩动）",
+        "location": "src/程序化地图/吊具几何与柔性绳索.mjs / src/程序化地图/旋翼吊运渲染.mjs / src/程序化地图/旋翼空运机动控制.mjs / src/程序化地图/运输机空投.mjs",
+        "evidence": "旧版主索采用 3 段折线、halfWidth = 0.098~0.10 m 且缺乏过渡停顿（吐完车秒切 9 m/s 离场弹射）；SCAV-121 已升级为 8–10 段柔性主缆 + 6 段柔性尼龙分索，在 CABLE_VERT_SHADER 内建 GPU 屏幕空间垂直法向与 540p 最小像素半宽（1.10 / 0.90 px）及远距 vTexDetail 防摩尔纹淡出，cbMat 设 depthWrite: false 消除沙盘黑边斑点；并新增 旋翼空运机动控制.mjs 实装远快近重速度包络、settle->lower->slack->clear（0.58s 触地松索、解挂先垂直拔升 +5.5 m 净空收索、0.4 m/s 起步 S 曲线大半径 C2 平滑离场与定轴双机横偏防折角），配合 unhookLiftImpulseY 集体距弹性抬升（<= 4 DC、Bloom <= 1.22、热路径零堆分配）。",
+        "plannedFix": "已完成方案 1（LOD0 + 五段式机动重构）全量实装，并通过旋翼机动单测 5/5、吊具单测 5/5、旋翼外观单测 6/6 与 Chrome 逐帧遥测（maxDv=0.43 m/s）验真，等待工程师最终验收。"
+      },
+      {
+        "id": "P2-SLING-02",
+        "priority": "P0",
+        "status": "已修复待验收（SCAV-121）",
+        "title": "轮式与履带载具吊耳锚点基于整车 Box3×0.92，导致吊绳插空悬停",
+        "location": "src/程序化地图/吊具几何与柔性绳索.mjs / src/程序化地图/旋翼吊运渲染.mjs",
+        "evidence": "旧版按整车 Box3.size.y × 0.92 取顶面四角，M1A2/LAV-25 因天线与炮塔机枪虚高导致吊索悬空；SCAV-121 引入三层车体实锚求解器（覆盖表 + 一次性 hull 网格分位数剥离天线炮管 + unitMeta 兜底），重型履带装配正交焊合外展 H 型承重架 + 翼子板护垫 + 履带裙板与车底宽幅兜底托带，轮式/轻中载具锚定真实底盘四角钢制卸扣（零悬空、零穿炮塔/帆布蓬）。",
+        "plannedFix": "已完成实装并通过 M1A2SEP2 / LAV-25 / LMTV 真机特写验真，等待工程师最终验收。"
+      },
+      {
+        "id": "P2-MODEL-01",
+        "priority": "P1",
+        "status": "已修复待验收（SCAV-121）",
+        "title": "US_CH53K 等单旋翼直升机主桨误吞尾翼水平安定面，旋转时在机鼻前浮现孤立三角",
+        "location": "scripts/程序化载具/编译载具.mjs / scripts/程序化载具/验证静态结构.mjs / scripts/启动主服务.py / src/程序化载具/载具流式加载器.mjs / src/程序化地图/旋翼外观特效.mjs / src/程序化地图/载具动效控制.mjs / src/程序化地图/空运投送试验台.mjs",
+        "evidence": "根因排查确认两处模型缺陷：（1）splitRotorcraftComponents 仅按 Y 高度归入 main_rotor 误吞右侧平尾；（2）LOD0/LOD1 微面暴力删面（cullMicroAreaSq）削空细长机鼻空中受油管中段只留悬空探头（且旧运行时加载 LOD1）。现已取消 LOD0/LOD1 cullMicroAreaSq 并放宽巨型航空器精度/面数上限，在 验证静态结构.mjs 固化单旋翼偏心（<=0.85m）与外露孤立浮块（detectExposedFloatingFragments）双静检门禁（129/129）；同步重编 US_CH53K/US_CH53（受油管全段连续）、空运 8 机型全路由升格加载 LOD0（1024px+法线，0 新增 DC）、打通 .scvi no-cache 与索引指纹动态缓存 bucket 自动清理，并实装 旋翼外观特效.mjs（20.5°/20.0° 双枢轴左倾尾桨、红白警戒模糊盘、37.5 rad/s 反频闪、7 叶主桨盘、航灯/双闪与 3 发排气热浪）。",
+        "plannedFix": "已完成全库重编打包同步、129/129 双静态门禁、Chrome LOD0 1024px 与受油管特写验真，等待工程师最终验收。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-08",
+      "summary": "新增读者层百科正文与 Agent 阅读指引，接入 /codex 百科全书",
+      "changes": [
+        "新增 百科.md：面向玩家的白话图文讲解（导语、要点卡、型号时间轴、术语释义、在游戏中、参考来源），不含工程参数",
+        "新增 Agent阅读指引.md：文件地图、按任务推荐阅读顺序、规格字段速查、本地 PDF 摘要与核实状态",
+        "同步 SCAV-121 方案 A+B 收口：新增 旋翼外观特效.mjs 与 GPU 屏幕法向 540p 连续钢缆、20.5°/20.0° 双枢轴倾角尾桨+共面模糊盘+37.5 rad/s 反频闪、7 叶主桨条纹盘、3 发涡轴排气热浪、航灯/双闪、脱钩集体距弹性抬升及 .scvi 索引指纹动态缓存自动失效",
+        "同步 SCAV-121 方案 1 最终精修：取消 LOD0/LOD1 细管删面并新增外露孤立浮块静检门禁，重编 CH-53K（33,320/25,210/5,513）与 CH-53E（27,894/20,397/6,002）保受油管完整，空运 8 机型升格 LOD0，上线 旋翼空运机动控制.mjs 五段式垂直拔升净空与 C2 零跳变离场"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-08",
+      "summary": "闭环同步 SCAV-121：修复 CH-53K/E 主桨误吞平尾并上线分级防悬空吊具与三态柔性多段绳索",
+      "changes": [
+        "确认并修复 P2-MODEL-01 真实根因：splitRotorcraftComponents 将尾翼水平安定面误归 main_rotor，完成 US_CH53K / US_CH53（及全库 OH-58D / RAH-66）重编与 129/129 静态不对称门禁加固",
+        "同步 P2-SLING-01 与 P2-SLING-02 实装落点：新增 src/程序化地图/吊具几何与柔性绳索.mjs，实现重型外展 H 型承重架兜底托带、轮式底盘四角卸扣、8–10 段柔性绳索与绞股/编织程序化着色器及 0.38s 触地松弛/脱钩甩尾",
+        "更新 US_CH53K（19,862 / 10,174 / 4,478）与 US_CH53（22,408 / 10,617 / 5,996）重编后实测面数与主桨对称度指标"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-08",
+      "summary": "CH-53 海种马家族九维示范档案初版核验入库",
+      "changes": [
+        "完整建立 S-65 双发（CH-53D / HH-53 / MH-53J·M / CH-53G）与 S-80 三发（CH-53E / MH-53E / CH-53K）6 大子型号横向对比矩阵",
+        "归档 23 张已逐张目视核验的实拍/三视图/细节/本仓模型 WebP 图库（1.51 MB）及 local-data 高清原图 + 2 份 NPS 公有领域技术报告 PDF",
+        "完成 Scavenger 内源模型（US_CH53K / US_CH53）、RU_CH53_Rotor V2 音效与空运参数对照，沉淀 3 项 Phase 2 吊索/模型精修待办"
+      ]
+    }
+  ]
+}

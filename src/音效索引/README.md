@@ -10,7 +10,10 @@
 | --- | --- |
 | [索引验证.html](索引验证.html) | 页面结构、首次开启声音、双向查询和样例控件 |
 | [空战音效对比试听.html](空战音效对比试听.html) | A-10C 机炮与 Hydra 70 火箭齐射 WebAudio 实时 A/B 对比试听台（挂载于主服务 `/dev/audio/空战音效对比试听.html`） |
-| [旋翼运输音效对比试听.html](旋翼运输音效对比试听.html) | 6 款旋翼/倾转旋翼运输音效与 5 架次声部配额 WebAudio 实时 A/B 对比试听台（现役 V1 vs A/B/C 三套优化方案、4 机型全流程演练、实时滑块调音与 10 架混战声部对照，挂载于 `/dev/audio/旋翼运输音效对比试听.html`） |
+| [旋翼运输音效对比试听.html](旋翼运输音效对比试听.html) | 8 款空运载体（6 旋翼/倾转旋翼 + C-17A/C-130J）与 10 架次混战声部 WebAudio 实时 A/B 对比试听台（现役 V1 vs A/B/C 三套优化方案、6 类事件盲听与底层实录单听、6 流程演练与实时调音，挂载于 `/dev/audio/旋翼运输音效对比试听.html`） |
+| [空运音效试听数据.mjs](空运音效试听数据.mjs) | 空运试听台静态目录、6 类实录底料（含前置静音切除标记与公共包边界）、8 款机型声学档位、6 条全流程脚本及运动插值函数 |
+| [空运音效试听合成.mjs](空运音效试听合成.mjs) | 零正弦纯机械 V3 缓冲生成器（货物落地阻尼 `touchdown`、金属锁舌/尾舱/倾转执行器/低频下洗）与对照用 V1 基线缓冲构建 |
+| [空运音效试听台.mjs](空运音效试听台.mjs) | 空运试听台 WebAudio 编排、真实 `.ogg` `trimAudioBuffer` 前置静音切除与切片回放、实时示波频谱、全流程任务引擎及 `window.__ROTOR_AUDIO_LAB__` 调试句柄 |
 | [机炮物理声学引擎.mjs](机炮物理声学引擎.mjs) | 参数化共享机炮物理混合声学引擎 V2（导出 `DEFAULT_GAU8_ACOUSTIC_PRESET`、参数化 `buildShockPulseLoopBuffer({ rpm, caliberMm, barrelCount })`、共享 `buildAirspaceThunderIR`、`createContinuousGunAcousticVoice` 无内建 Convolver 持续动态声源，同时向后兼容试听台 `computeGau8DistanceProfile` / `createGau8AcousticResources` / `triggerGau8AcousticBurst`） |
 | [界面.css](界面.css) | 深绿档案界面、窄屏布局、键盘焦点和减少动效支持 |
 | [页面.mjs](页面.mjs) | 读取三份JSON，将选择和动作交给查询及播放接口 |

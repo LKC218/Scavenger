@@ -290,7 +290,34 @@ export function registerStageViewportModule(rt) {
     }
     if (wrap) {
       const zonesTxt = Array.isArray(data.capturedZones) && data.capturedZones.length ? data.capturedZones.join('/') : '无';
-      wrap.title = `增援点数 ${balStr} · 净流速 ${rateStr}\n维持税率 -${Number(data.taxPenaltyPct || 0).toFixed(1)}%（在场估值 ${Math.round(data.activeFieldValue || 0)} / ${data.upkeepTaxCap || 2400}）\n阶段流水池余量 ${Math.round(data.stagePoolRemaining || 0)} / ${data.stagePoolUnlockedTotal || 600} · 赏金池余量 ${Math.round(data.killBountyPoolRemaining || 0)} / ${data.killBountyPoolCap || 1000}\n已占区 ${zonesTxt} · 机库待命固定翼 ${data.readyFixedWingCount || 0} 架`;
+      wrap.title = `增援点数 ${balStr} · 净流速 ${rateStr}\n维持税率 -${Number(data.taxPenaltyPct || 0).toFixed(1)}%（在场估值 ${Math.round(data.activeFieldValue || 0)} / ${data.upkeepTaxCap || 2400}）\n阶段流水池余量 ${Math.round(data.stagePoolRemaining || 0)} / ${data.stagePoolUnlockedTotal || 600} · 赏金池余量 ${Math.round(data.killBountyPoolRemaining || 0)} / ${data.killBountyPoolCap || 1000}\n已占区 ${zonesTxt} · C-17 战略券 ${data.c17Tickets ?? 0} 张 · 机库固定翼 ${data.readyFixedWingCount || 0} 架`;
+    }
+
+    // V004 全局 8 槽分色旋翼空域实时同步
+    const airWrap = document.getElementById('hud-top-airspace-wrap');
+    const airSep = document.getElementById('hud-top-airspace-sep');
+    const airVal = document.getElementById('hud-top-airspace-val');
+    const airPips = document.getElementById('hud-top-airspace-pips');
+    if (airWrap && airSep) {
+      airWrap.hidden = !show;
+      airSep.hidden = !show;
+      const fleet = rt.transportAirdrop?.getFleetAvailability?.() || null;
+      const ra = fleet?.rotorAirspace || { used: 0, cap: 8, slots: [] };
+      const txt = `${ra.used}/${ra.cap}`;
+      if (airVal && airVal.textContent !== txt) airVal.textContent = txt;
+      airWrap.classList.toggle('is-full', ra.used >= ra.cap);
+      if (airPips) {
+        const nodes = airPips.children;
+        for (let i = 0; i < nodes.length; i += 1) {
+          const slot = ra.slots?.[i] || null;
+          const el = nodes[i];
+          const t = slot?.tier || '';
+          if (el.dataset.tier !== t) {
+            el.dataset.tier = t;
+            el.style.background = slot ? slot.colorHex : '';
+          }
+        }
+      }
     }
   }
 

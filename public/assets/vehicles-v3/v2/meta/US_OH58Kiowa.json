@@ -40,14 +40,14 @@
   },
   "labelBounds": {
     "min": [
-      -7.2199,
+      -6.5474,
       0.0036,
-      -7.5984
+      -6.9259
     ],
     "max": [
-      7.2453,
+      6.5728,
       2.7563,
-      6.8668
+      6.4019
     ]
   },
   "groundSamplePoints": [],
@@ -65,9 +65,9 @@
     ]
   },
   "avgLinearColor": [
-    0.1089,
+    0.1088,
     0.0828,
-    0.0684
+    0.0683
   ],
   "opaqueMaterialsCount": 3,
   "hasGlassMaterial": true,
@@ -81,21 +81,9 @@
         0
       ],
       "axis": "none",
-      "tris_lod0": 13121,
-      "tris_lod1": 2581,
+      "tris_lod0": 13997,
+      "tris_lod1": 9223,
       "drawCalls": 4
-    },
-    {
-      "slot": "main_rotor",
-      "pivot": [
-        0.0127,
-        2.5498,
-        -0.3658
-      ],
-      "axis": "y",
-      "tris_lod0": 1759,
-      "tris_lod1": 1170,
-      "drawCalls": 1
     },
     {
       "slot": "tail_rotor",
@@ -105,17 +93,29 @@
         5.2062
       ],
       "axis": "x",
-      "tris_lod0": 514,
-      "tris_lod1": 460,
+      "tris_lod0": 114,
+      "tris_lod1": 114,
+      "drawCalls": 1
+    },
+    {
+      "slot": "main_rotor",
+      "pivot": [
+        0.0127,
+        2.5498,
+        -0.3658
+      ],
+      "axis": "y",
+      "tris_lod0": 980,
+      "tris_lod1": 619,
       "drawCalls": 1
     }
   ],
   "lods": {
     "lod0": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_OH58Kiowa/lod0.glb",
-      "bytes": 245296,
-      "sha256": "874de51b20ec5970f6735a196c324d59f8796dfa7617546e62c4c7d37f39d7cf",
-      "triangles": 15394,
+      "bytes": 241852,
+      "sha256": "5640c3c48b80ee28e40818fa34e1569665c444b5f8073e837471cce641f986a5",
+      "triangles": 15091,
       "drawCalls": 6,
       "nodes": 3,
       "textures": [
@@ -172,9 +172,9 @@
     },
     "lod1": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_OH58Kiowa/lod1.glb",
-      "bytes": 76572,
-      "sha256": "3fa9925af4053eae9cfe6db26bce82cccbe8660492798b9fd4672b133727cad9",
-      "triangles": 4211,
+      "bytes": 149444,
+      "sha256": "93d1bd07c1fda3ec77ce92e6d163e3fe702586f6f4649bc65a64735e1d5a92b7",
+      "triangles": 9956,
       "drawCalls": 6,
       "nodes": 3,
       "textures": [
@@ -231,9 +231,9 @@
     },
     "lod2": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_OH58Kiowa/lod2.glb",
-      "bytes": 21828,
-      "sha256": "575f2bc9c9f48ab2828fa50050063a204c714d78499f4c7508cc7f4987b8aede",
-      "triangles": 1905,
+      "bytes": 15924,
+      "sha256": "f06bcf02d0c1df4ca1b508bc7ab0c14c2647b202ee718685cb85d08ff8edc3f7",
+      "triangles": 1589,
       "drawCalls": 1,
       "nodes": 1,
       "textures": []
@@ -291,9 +291,9 @@
     }
   ],
   "totals": {
-    "lod0_plus_own_tex_bytes": 550215,
-    "lod0_lod1_plus_own_tex_bytes": 626787,
-    "lod0_plus_all_tex_bytes": 837781,
+    "lod0_plus_own_tex_bytes": 546771,
+    "lod0_lod1_plus_own_tex_bytes": 696215,
+    "lod0_plus_all_tex_bytes": 834337,
     "shared_tex_bytes": 287566,
     "own_tex_bytes": 304919,
     "opaque_draw_calls": 5

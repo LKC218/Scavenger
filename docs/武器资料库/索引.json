@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "weapon-vault-v1",
+  "vaultVersion": "0.3.0",
+  "updatedAt": "2026-12-09",
+  "categories": [
+    "旋翼运输",
+    "固定翼运输",
+    "装甲与地面载具",
+    "空中火力与无人机",
+    "弹药与特种装具"
+  ],
+  "statuses": [
+    "筹备中",
+    "初版就绪",
+    "已核验",
+    "已归档"
+  ],
+  "changelog": [
+    {
+      "version": "0.3.0",
+      "date": "2026-12-09",
+      "summary": "CH-47 支奴干与 V-22 鱼鹰倾转旋翼两大家族全量双层建档并上线 /codex/ch-47 与 /codex/v-22",
+      "changes": [
+        "入库 WPN-AIR-CH47-支奴干家族 v1.0.0（US_Ch47 / US_MH47，14 张 6 分桶审校 WebP + 2 份 PD PDF + 实测 60° 纵列错相、±2.0m 双钩串联与 Pinnacle 尾舱机降规格）",
+        "入库 WPN-AIR-V22-鱼鹰倾转旋翼家族 v1.0.0（US_MV-22_b / US_CV-22_b，12 张审校 WebP + 2 份 CRS/NPS PD PDF + 选型 V1 半倾转外挂、96° 反推急刹走廊与短舱随动热排气规格）",
+        "升级 scripts/武器资料库/导出离线图鉴.py 支持不改动源图的内存自适应重编码，离线单文件图鉴 reports/武器资料库/武器资料库-v0.3.0.html 严格控制 < 5 MB"
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-12-08",
+      "summary": "新增玩家百科全书读者层（/codex），考据资料收口为 Agent 研究档案，并入库 A-10 雷电 II 档案",
+      "changes": [
+        "确立 百科.md（读者层）与 Agent阅读指引.md / 档案 / 规格 / PDF（资料层）分工，索引新增 shortTitle、teaser、codexSlug、codexPath、agentGuidePath",
+        "上线 127.0.0.1:8800/codex 百科阅读页并接入主菜单入口；/dev/weapon-vault 改为研究档案",
+        "CH-53 条目升级 1.2.0（新增百科正文与 Agent 阅读指引）；新增 A-10 雷电 II 攻击机 1.0.0 全维度档案"
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-08",
+      "summary": "CH-53 海种马家族档案升级至 v1.1.0，闭环同步 SCAV-121 主桨平尾归属修复、分级防悬空吊具与三态柔性多段绳索实装结果",
+      "changes": [
+        "WPN-AIR-CH53-海种马家族 升级至 v1.1.0：记录 P2-MODEL-01（主桨误吞右侧海鸥翼平尾根因及全库 4 款直升机编译与静态门禁修复）、P2-SLING-01（8–10 段柔性悬链/触地松弛/脱钩行波甩尾 + 绞股/编织程序化着色器）与 P2-SLING-02（重型外展 H 型承重架兜底托带 + 轮式真实底盘四角卸扣）三项已实装待验收进展",
+        "更新 US_CH53K / US_CH53 重编后 LOD0/LOD1/LOD2 三角面与动件归属实测数据，并同步导出离线单文件图鉴 reports/武器资料库/武器资料库-v0.1.1.html"
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-08",
+      "summary": "立项并建成武器资料库双层仓储、8800 活体 HTML 图鉴、离线单文件导出流水线与 1 号全维度示范档案（CH-53 海种马家族）",
+      "changes": [
+        "确立 docs/武器资料库/（轻量化 SSOT）与 local-data/武器资料库/（高清原件与手册 PDF）双层边界与 weapon-vault-v1 契约",
+        "上线 127.0.0.1:8800/dev/weapon-vault 活体图鉴及离线单文件导出脚本 scripts/武器资料库/导出离线图鉴.py",
+        "入库 1 号九维全量示范档案 WPN-AIR-CH53-海种马家族 v1.0.0（含 23 张实拍/线图/本仓对照 WebP 图库与 2 份公开技术报告 PDF）"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "WPN-AIR-CH53-海种马家族",
+      "title": "CH-53 海种马重型直升机家族",
+      "englishTitle": "Sikorsky CH-53 Sea Stallion / Super Stallion / King Stallion Family",
+      "category": "旋翼运输",
+      "entryVersion": "1.2.0",
+      "status": "已核验",
+      "era": "1966–现役",
+      "origin": "美国 · Sikorsky (Lockheed Martin)",
+      "summary": "美国海军陆战队与盟军现役最强单旋翼重型运输直升机谱系（S-65 双发至 S-80/CH-53E/CH-53K 三发 7 叶 20° 左倾尾桨），最大外挂能力达 36,000 lb（16.3 t），直接服务 Scavenger 重型空投吊运与模型/音效/数值考据。",
+      "tags": [
+        "重型运输直升机",
+        "CH-53K",
+        "CH-53E",
+        "CH-53D",
+        "MH-53E",
+        "MH-53M",
+        "外挂吊运",
+        "三点挂钩",
+        "USMC"
+      ],
+      "coverImage": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/图库/01-ch53k-飞行全貌.webp",
+      "docPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/档案.md",
+      "specPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/规格.json",
+      "referencesPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/文献与媒体索引.json",
+      "galleryManifestPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/图库/来源清单.json",
+      "scavengerUnitIds": [
+        "US_CH53K",
+        "US_CH53"
+      ],
+      "updatedAt": "2026-12-08",
+      "shortTitle": "CH-53 海种马",
+      "teaser": "美军力气最大的直升机家族，能把十几吨重的装甲车吊在机腹下飞越战场。",
+      "codexSlug": "ch-53",
+      "codexPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/百科.md",
+      "agentGuidePath": "docs/武器资料库/旋翼运输/WPN-AIR-CH53-海种马家族/Agent阅读指引.md"
+    },
+    {
+      "id": "WPN-AIR-A10-雷电II攻击机",
+      "title": "A-10 雷电 II 攻击机",
+      "englishTitle": "Fairchild Republic A-10 Thunderbolt II",
+      "category": "空中火力与无人机",
+      "entryVersion": "1.0.0",
+      "status": "已核验",
+      "era": "1976–现役",
+      "origin": "美国 · Fairchild Republic",
+      "summary": "围绕 GAU-8/A 30mm 七管转管机炮与钛合金浴缸装甲设计的专用近距空中支援攻击机，现役 A-10C 具备精确制导弹药与低空长滞空火力支援能力，直接服务 Scavenger US_A10 固定翼底座与空战声学/模型考据。",
+      "tags": [
+        "攻击机",
+        "近距空中支援",
+        "A-10A",
+        "A-10C",
+        "OA-10A",
+        "GAU-8",
+        "疣猪",
+        "USAF"
+      ],
+      "coverImage": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/图库/01-a10a-满挂弹药前侧视.webp",
+      "docPath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/档案.md",
+      "specPath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/规格.json",
+      "referencesPath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/文献与媒体索引.json",
+      "galleryManifestPath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/图库/来源清单.json",
+      "scavengerUnitIds": [
+        "US_A10"
+      ],
+      "updatedAt": "2026-12-08",
+      "shortTitle": "A-10 雷电 II",
+      "teaser": "围绕一门七管 30 毫米巨炮造出来的装甲攻击机，地面部队最信赖的低空火力支援。",
+      "codexSlug": "a-10",
+      "codexPath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/百科.md",
+      "agentGuidePath": "docs/武器资料库/空中火力与无人机/WPN-AIR-A10-雷电II攻击机/Agent阅读指引.md"
+    },
+    {
+      "id": "WPN-AIR-CH47-支奴干家族",
+      "title": "CH-47 支奴干纵列双旋翼重型运输直升机家族",
+      "englishTitle": "Boeing CH-47F Chinook & MH-47G SOAR Family",
+      "category": "旋翼运输",
+      "entryVersion": "1.0.0",
+      "status": "已核验",
+      "era": "1962–现役",
+      "origin": "美国 · Boeing Defense (Vertol)",
+      "summary": "标志性前后纵列双 3 叶大旋翼重型运输直升机家族（CH-47F 常规重吊 + MH-47G 第 160 特战团全天候夜间渗透），具备 60° 错相双旋翼、±2.0m 前后双钩串联稳态外挂与 Pinnacle 尾舱机降能力，直接服务 Scavenger 空运与专机涂装升级。",
+      "tags": [
+        "纵列双旋翼",
+        "CH-47F",
+        "MH-47G",
+        "双钩外挂",
+        "尾舱机降",
+        "Pinnacle",
+        "US Army"
+      ],
+      "coverImage": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/图库/01-CH47F-标准迷彩侧仰全姿.webp",
+      "docPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/档案.md",
+      "specPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/规格.json",
+      "referencesPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/文献与媒体索引.json",
+      "galleryManifestPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/图库/来源清单.json",
+      "scavengerUnitIds": [
+        "US_Ch47",
+        "US_MH47"
+      ],
+      "updatedAt": "2026-12-09",
+      "shortTitle": "CH-47 支奴干",
+      "teaser": "前后双大桨纵列串联的空中卡车，擅长双钩稳态重吊与特战绝壁尾门快卸。",
+      "codexSlug": "ch-47",
+      "codexPath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/百科.md",
+      "agentGuidePath": "docs/武器资料库/旋翼运输/WPN-AIR-CH47-支奴干家族/Agent阅读指引.md"
+    },
+    {
+      "id": "WPN-AIR-V22-鱼鹰倾转旋翼家族",
+      "title": "V-22 鱼鹰倾转旋翼快速战略投送家族",
+      "englishTitle": "Bell Boeing MV-22B & CV-22B Osprey Family",
+      "category": "旋翼运输",
+      "entryVersion": "1.0.0",
+      "status": "已核验",
+      "era": "2007–现役",
+      "origin": "美国 · Bell Textron & Boeing Defense",
+      "summary": "全球首款量产服役倾转旋翼垂直/高速两栖运输机家族（MV-22B 陆战队突击 + CV-22B 空军特战远程渗透），通过 0°↔96° 倾转走廊衔接 509 km/h 固定翼突防、半倾转可见外挂、随动热排气与暴烈双核下洗。",
+      "tags": [
+        "倾转旋翼",
+        "MV-22B",
+        "CV-22B",
+        "反推急刹",
+        "随动排气",
+        "桨尖光环",
+        "USMC",
+        "AFSOC"
+      ],
+      "coverImage": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/图库/01-MV22B-鱼鹰半倾转飞行全姿.webp",
+      "docPath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/档案.md",
+      "specPath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/规格.json",
+      "referencesPath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/文献与媒体索引.json",
+      "galleryManifestPath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/图库/来源清单.json",
+      "scavengerUnitIds": [
+        "US_MV-22_b",
+        "US_CV-22_b"
+      ],
+      "updatedAt": "2026-12-09",
+      "shortTitle": "V-22 鱼鹰",
+      "teaser": "兼具直升机垂直起降与涡桨飞机 500 km/h 疾驰的双栖战区突击翼尖旋翼机。",
+      "codexSlug": "v-22",
+      "codexPath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/百科.md",
+      "agentGuidePath": "docs/武器资料库/旋翼运输/WPN-AIR-V22-鱼鹰倾转旋翼家族/Agent阅读指引.md"
+    }
+  ]
+}

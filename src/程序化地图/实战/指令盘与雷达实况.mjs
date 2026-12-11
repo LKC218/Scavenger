@@ -288,6 +288,7 @@ export function registerCmdRadarModule(rt) {
     let utils = [];
 
     if (!u) {
+      const trLock = rt.fn.isTransportLocked?.() ? rt.fn.getTransportLockState?.() : null;
       if (isAirLabMode) {
         cards = [
           {
@@ -374,14 +375,16 @@ export function registerCmdRadarModule(rt) {
             act: () => resetDefaultRosterFlow(),
           },
           {
-            key: '',
+            key: trLock ? 'G' : '',
             iconType: 'hud',
-            iconName: 'shield',
-            txt: '无选中载具',
-            subTxt: '点击卡片或框选单位',
-            modeTag: '空置',
-            tone: 'neutral',
-            standbySlot: true,
+            iconName: trLock ? 'focus' : 'shield',
+            txt: trLock ? `${trLock.label || '运输机'}` : '无选中载具',
+            subTxt: trLock ? (trLock.mode === 'delivery' ? '投送锁机 · 着陆自动移交' : '空中锁机 · 出界自动解除') : '点击卡片或框选单位',
+            modeTag: trLock ? '锁机' : '空置',
+            tone: trLock ? (trLock.aircraftClass === 'fixed_wing' ? 'plane' : 'heli') : 'neutral',
+            activeMode: Boolean(trLock),
+            standbySlot: !trLock,
+            act: trLock ? () => rt.fn.unlockTransportFollow?.({ toastTitle: '已解除运输机镜头锁定' }) : undefined,
           },
           {
             key: '',
@@ -396,6 +399,25 @@ export function registerCmdRadarModule(rt) {
         ];
       }
       utils = [
+        ...(trLock
+          ? [
+              {
+                key: 'G',
+                icon: 'focus',
+                txt: '解除锁机',
+                activeMode: true,
+                tip: 'G：退出当前运输机镜头锁定',
+                act: () => rt.fn.unlockTransportFollow?.({ toastTitle: '已解除运输机镜头锁定' }),
+              },
+              {
+                key: 'F',
+                icon: 'focus',
+                txt: '居中追踪',
+                tip: 'F：重置跟随偏移，运输机回到屏中',
+                act: () => rt.v.interaction?.cameraCtrl?.resetFollowOffset?.(),
+              },
+            ]
+          : []),
         {
           key: 'R',
           icon: 'focus',
@@ -907,7 +929,9 @@ export function registerCmdRadarModule(rt) {
         ensureAllFixedWingsAttached();
         if (rt.v.interaction) {
           const followId = rt.v.interaction.cameraCtrl?.getFollowUnitId?.(); // [SCAV-4 combat mount]
-          if (followId && !aliveIds.has(followId)) rt.v.interaction.cameraCtrl.stopFollowing({ notify: true }); // [SCAV-4 combat mount]
+          if (followId && !aliveIds.has(followId) && !rt.fn.isExternalFollowTarget?.(followId)) {
+            rt.v.interaction.cameraCtrl.stopFollowing({ notify: true }); // [SCAV-4 combat mount]
+          }
           const iSt = rt.v.interaction.getState?.(); // [SCAV-4 combat mount]
           if (action === 'destroyed' && (iSt?.mode === 'targeting' || iSt?.wheelOpen) && (wasSoleSelected || !ids?.length)) rt.v.interaction.exitToPlay?.(); // [SCAV-4 combat mount]
           if (action === 'deploy' && unit) {
@@ -921,11 +945,14 @@ export function registerCmdRadarModule(rt) {
         }
         if (action === 'deploy_arrived' && unit) {
           recentlyArrivedUntilMs.set(unit.id, performance.now() + 480);
-          pushHudToast(
-            `${unit.shortName || unit.name} 已空投着陆`,
-            '载具解锁参战 · 可框选或点选下达机动/攻击指令',
-            `var(--ui-ch-${unit.channel || 'ground'})`,
-          );
+          const handedOff = Boolean(rt.fn.onUnitArrived?.(unit));
+          if (!handedOff) {
+            pushHudToast(
+              `${unit.shortName || unit.name} 已空投着陆`,
+              '载具解锁参战 · 可框选或点选下达机动/攻击指令',
+              `var(--ui-ch-${unit.channel || 'ground'})`,
+            );
+          }
         }
         if (action === 'destroyed') pushHudToast(`${removedName || '单位'} 已损毁`, '载具被尸群摧毁，残骸限时后自动清理', 'var(--ui-state-danger)'); // [SCAV-4 combat mount]
         if (spatialAudio) {

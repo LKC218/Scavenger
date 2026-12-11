@@ -8,6 +8,17 @@
  */
 
 import { wrapAngleRad } from '../交互系统/契约与仲裁.mjs';
+import {
+  createProceduralRotorBlurDisc,
+  createRotorcraftExhaustHeatRig,
+  createTiltrotorNacelleExhaustRigs,
+  createRotorTipLightRig,
+  estimateMainRotorDiscMetrics,
+  estimateTailRotorDiscMetrics,
+  resolveRotorcraftVisualProfile,
+  updateRotorBlurDiscUniforms,
+} from './旋翼外观特效.mjs';
+import { createVehicleLightsRig } from './载具指示灯系统.mjs';
 
 const DEG2RAD = Math.PI / 180;
 export const TILTROTOR_MIN_DEG = 0;
@@ -254,6 +265,50 @@ function buildPivotWrapper(THREE, slotNode, slotName, pivotArr) {
   return piv;
 }
 
+/**
+ * 构建主桨/纵列双桨前倾双层枢轴：外层 tiltGroup 绕局部 -X 前倾对齐实机转轴，
+ * 内层 pivot 绕局部 Y 自转，restAlign 反向 +X 抵消使得静止零位移、动态零摆动。
+ */
+function buildTiltedYawRotorRig(THREE, slotNode, slotName, pivotArr, tiltXDeg = 0) {
+  const tiltDeg = Number(tiltXDeg) || 0;
+  const tiltRad = tiltDeg * DEG2RAD;
+  const px = Number(pivotArr?.[0]) || 0;
+  const py = Number(pivotArr?.[1]) || 0;
+  const pz = Number(pivotArr?.[2]) || 0;
+
+  if (Math.abs(tiltRad) <= 1e-4) {
+    return {
+      tiltGroup: null,
+      rotorPivot: buildPivotWrapper(THREE, slotNode, slotName, pivotArr),
+      tiltDeg: 0,
+    };
+  }
+
+  const tiltGroup = new THREE.Group();
+  tiltGroup.name = `tilt_${slotName}`;
+  tiltGroup.position.set(px, py, pz);
+  tiltGroup.rotation.x = -tiltRad;
+
+  const rotorPivot = new THREE.Group();
+  rotorPivot.name = `pivot_${slotName}`;
+
+  const restAlign = new THREE.Group();
+  restAlign.name = `rest_${slotName}`;
+  restAlign.rotation.x = tiltRad;
+
+  if (slotNode) {
+    slotNode.position.set(
+      slotNode.position.x - px,
+      slotNode.position.y - py,
+      slotNode.position.z - pz,
+    );
+    restAlign.add(slotNode);
+  }
+  rotorPivot.add(restAlign);
+  tiltGroup.add(rotorPivot);
+  return { tiltGroup, rotorPivot, tiltDeg };
+}
+
 const KNOWN_VEHICLE_SLOTS = new Set([
   'hull',
   'turret',
@@ -275,7 +330,11 @@ const KNOWN_VEHICLE_SLOTS = new Set([
  * - 可动部件：`turretPivot` -> `barrelPivot`（炮盾零脱节联动）、`mainRotorPivot`（+ 防频闪模糊圆盘）、`tailRotorPivot`、
  *   `tiltNacelleLeftPivot` -> `rotorLeftPivot`（+ 模糊圆盘）、`tiltNacelleRightPivot` -> `rotorRightPivot`（+ 模糊圆盘）、`gunPivot`、`radarPivot`。
  */
-export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE = null, isScvveh = true } = {}) {
+export function buildVehicleRigHierarchy(
+  parsedOrScene,
+  unitMeta = null,
+  { THREE = null, isScvveh = true, linearOutput = true, enableExteriorFx = true } = {},
+) {
   const T = THREE || (typeof globalThis !== 'undefined' ? globalThis.THREE : null);
   if (!T) {
     throw new Error('buildVehicleRigHierarchy 需要传入 Three.js 实例 { THREE }');
@@ -297,8 +356,15 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     turretPivot: null,
     barrelPivot: null,
     mainRotorPivot: null,
+    mainTiltGroup: null,
+    mainTiltXDeg: 0,
     tailRotorPivot: null,
+    tailCantGroup: null,
+    tailTiltGroup: null,
+    tailCantDeg: 0,
+    tailTiltXDeg: 0,
     tailAxis: 'x',
+    tailPhaseOffsetRad: 0,
     tiltNacelleLeftPivot: null,
     tiltNacelleRightPivot: null,
     tiltNacelleAxis: 'x',
@@ -312,6 +378,9 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     tailBlurDisc: null,
     rotorLeftBlurDisc: null,
     rotorRightBlurDisc: null,
+    navStrobeFx: null,
+    exhaustHeatFx: null,
+    rotorTipLightFx: null,
     hasTiltrotor: false,
     isTandemRotor: false,
     slotsPresent: slots,
@@ -340,6 +409,7 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
   }
 
   sourceRoot.updateMatrixWorld?.(true);
+  const visualProf = resolveRotorcraftVisualProfile(unitMeta);
   const slotMetaMap = extractSlotMetaMap(unitMeta);
   const directChildren = [...(sourceRoot.children || [])];
   const slotNodes = new Map();
@@ -402,36 +472,105 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
   }
 
   let mainRotorPivot = null;
+  let mainTiltGroup = null;
+  let mainTiltXDeg = 0;
   let rotorBlurDisc = null;
   const mainRotorNode = slotNodes.get('main_rotor');
   if (mainRotorNode) {
     const info = slotMetaMap.get('main_rotor');
     const mPiv = info?.pivot || [mainRotorNode.position.x, mainRotorNode.position.y, mainRotorNode.position.z];
-    const mMetrics = estimateRotorRadiusAndOffset(T, mainRotorNode, 'y', mPiv);
-    mainRotorPivot = buildPivotWrapper(T, mainRotorNode, 'main_rotor', mPiv);
-    rotorBlurDisc = createRotorBlurDisc(T, mMetrics.radius, { axis: 'y', offset: mMetrics.offset });
-    mainRotorPivot.add(rotorBlurDisc);
-    modelAlignGroup.add(mainRotorPivot);
+    mainTiltXDeg = visualProf.mainTiltXDeg || 0;
+    const mMetrics = estimateMainRotorDiscMetrics(T, mainRotorNode, mPiv, mainTiltXDeg);
+    const builtMain = buildTiltedYawRotorRig(T, mainRotorNode, 'main_rotor', mPiv, mainTiltXDeg);
+    mainTiltGroup = builtMain.tiltGroup;
+    mainRotorPivot = builtMain.rotorPivot;
+    rotorBlurDisc = createProceduralRotorBlurDisc(T, mMetrics.radius, {
+      axis: 'y',
+      offset: mMetrics.offset,
+      opacity: 0.22,
+      bladeCount: visualProf.mainBladeCount,
+      isTail: false,
+      linearOutput,
+    });
+    (mainTiltGroup || mainRotorPivot).add(rotorBlurDisc);
+    modelAlignGroup.add(mainTiltGroup || mainRotorPivot);
     slotsPresent.push('main_rotor');
   }
 
   let tailRotorPivot = null;
+  let tailCantGroup = null;
+  let tailTiltGroup = null;
   let tailBlurDisc = null;
   let tailAxis = 'x';
+  let tailCantDeg = 0;
+  let tailYawDeg = 0;
+  let tailTiltXDeg = 0;
   const tailRotorNode = slotNodes.get('tail_rotor');
   if (tailRotorNode) {
     const info = slotMetaMap.get('tail_rotor');
     tailAxis = info?.axis || 'x';
     const tPiv = info?.pivot || [tailRotorNode.position.x, tailRotorNode.position.y, tailRotorNode.position.z];
-    const tMetrics = tailAxis === 'y'
-      ? estimateRotorRadiusAndOffset(T, tailRotorNode, 'y', tPiv)
-      : { radius: 0, offset: 0.04 };
-    tailRotorPivot = buildPivotWrapper(T, tailRotorNode, 'tail_rotor', tPiv);
     if (tailAxis === 'y') {
-      tailBlurDisc = createRotorBlurDisc(T, tMetrics.radius, { axis: 'y', offset: tMetrics.offset });
-      tailRotorPivot.add(tailBlurDisc);
+      tailTiltXDeg = visualProf.tailTiltXDeg || 0;
+      const tMetrics = estimateMainRotorDiscMetrics(T, tailRotorNode, tPiv, tailTiltXDeg);
+      const builtTail = buildTiltedYawRotorRig(T, tailRotorNode, 'tail_rotor', tPiv, tailTiltXDeg);
+      tailTiltGroup = builtTail.tiltGroup;
+      tailRotorPivot = builtTail.rotorPivot;
+      tailBlurDisc = createProceduralRotorBlurDisc(T, tMetrics.radius, {
+        axis: 'y',
+        offset: tMetrics.offset,
+        opacity: 0.22,
+        bladeCount: visualProf.tailBladeCount,
+        isTail: false,
+        linearOutput,
+      });
+      (tailTiltGroup || tailRotorPivot).add(tailBlurDisc);
+      modelAlignGroup.add(tailTiltGroup || tailRotorPivot);
+    } else {
+      tailCantDeg = visualProf.tailCantDeg || 0;
+      tailYawDeg = visualProf.tailYawDeg || 0;
+      const cantRad = tailCantDeg * DEG2RAD;
+      const yawRad = tailYawDeg * DEG2RAD;
+      const td = estimateTailRotorDiscMetrics(T, tailRotorNode, tPiv, tailCantDeg, tailYawDeg);
+      // 统一挂载静止外层 tailCantGroup：既对齐双轴倾斜尾柱，又让 tailBlurDisc 仅由 uPhase 驱动、圆心零公转
+      tailCantGroup = new T.Group();
+      tailCantGroup.name = 'cant_tail_rotor';
+      tailCantGroup.position.set(tPiv[0], tPiv[1], tPiv[2]);
+      tailCantGroup.rotation.order = 'YXZ';
+      tailCantGroup.rotation.y = yawRad;
+      tailCantGroup.rotation.z = cantRad;
+      tailRotorPivot = new T.Group();
+      tailRotorPivot.name = 'pivot_tail_rotor';
+      tailRotorNode.position.set(
+        tailRotorNode.position.x - tPiv[0],
+        tailRotorNode.position.y - tPiv[1],
+        tailRotorNode.position.z - tPiv[2],
+      );
+      if (Math.abs(cantRad) > 1e-4 || Math.abs(yawRad) > 1e-4) {
+        const restAlign = new T.Group();
+        restAlign.name = 'rest_tail_rotor';
+        restAlign.rotation.order = 'ZXY';
+        restAlign.rotation.z = -cantRad;
+        restAlign.rotation.y = -yawRad;
+        restAlign.add(tailRotorNode);
+        tailRotorPivot.add(restAlign);
+      } else {
+        tailRotorPivot.add(tailRotorNode);
+      }
+      tailCantGroup.add(tailRotorPivot);
+      modelAlignGroup.add(tailCantGroup);
+      tailBlurDisc = createProceduralRotorBlurDisc(T, td.radius, {
+        axis: 'x',
+        offset: td.offset,
+        centerU: td.centerU,
+        centerV: td.centerV,
+        opacity: 0.34,
+        bladeCount: visualProf.tailBladeCount,
+        isTail: true,
+        linearOutput,
+      });
+      tailCantGroup.add(tailBlurDisc);
     }
-    modelAlignGroup.add(tailRotorPivot);
     slotsPresent.push('tail_rotor');
   }
 
@@ -453,13 +592,21 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     let rotorPivot = null;
     let rotorBlur = null;
     let rotorAxis = 'z';
+    let rotorMetrics = null;
     const rotorNode = slotNodes.get(rotorSlotName);
     if (rotorNode) {
       const info = slotMetaMap.get(rotorSlotName);
       rotorAxis = info?.axis || 'z';
       const rPiv = info?.pivot || [rotorNode.position.x, rotorNode.position.y, rotorNode.position.z];
-      const rMetrics = estimateRotorRadiusAndOffset(T, rotorNode, rotorAxis, rPiv);
-      rotorBlur = createRotorBlurDisc(T, rMetrics.radius, { axis: rotorAxis, offset: rMetrics.offset });
+      rotorMetrics = estimateRotorRadiusAndOffset(T, rotorNode, rotorAxis, rPiv);
+      rotorBlur = createProceduralRotorBlurDisc(T, rotorMetrics.radius, {
+        axis: rotorAxis,
+        offset: rotorMetrics.offset,
+        opacity: 0.22,
+        bladeCount: visualProf.mainBladeCount,
+        isTail: false,
+        linearOutput,
+      });
       if (nacellePivot) {
         rotorPivot = new T.Group();
         rotorPivot.name = `pivot_${rotorSlotName}`;
@@ -483,7 +630,7 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
       }
       slotsPresent.push(rotorSlotName);
     }
-    return { nacellePivot, nacelleAxis, rotorPivot, rotorBlur, rotorAxis };
+    return { nacellePivot, nacelleMetaPivot, nacelleAxis, rotorPivot, rotorBlur, rotorAxis, rotorMetrics };
   };
 
   const tiltLeft = mountTiltSide('tilt_nacelle_left', 'rotor_left');
@@ -522,6 +669,50 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     tiltNacelleLeftPivot || tiltNacelleRightPivot || rotorLeftPivot || rotorRightPivot,
   );
   const isTandemRotor = Boolean(mainRotorPivot && tailRotorPivot && tailAxis === 'y');
+  const tailPhaseOffsetRad = (Number(visualProf.tailPhaseOffsetDeg) || 0) * DEG2RAD;
+  const hasAnyRotor = Boolean(mainRotorPivot || tailRotorPivot || hasTiltrotor);
+
+  let navStrobeFx = null;
+  let exhaustHeatFx = null;
+  let rotorTipLightFx = null;
+  if (enableExteriorFx) {
+    navStrobeFx = createVehicleLightsRig(T, unitMeta, {
+      slugHint: visualProf.slug,
+      role: unitMeta?.role,
+      hullNode,
+      linearOutput,
+    });
+    if (navStrobeFx?.mesh) modelAlignGroup.add(navStrobeFx.mesh);
+  }
+  if (enableExteriorFx && hasAnyRotor) {
+    if (hasTiltrotor) {
+      exhaustHeatFx = createTiltrotorNacelleExhaustRigs(T, unitMeta, {
+        slugHint: visualProf.slug,
+        leftPivot: tiltNacelleLeftPivot || modelAlignGroup,
+        rightPivot: tiltNacelleRightPivot || modelAlignGroup,
+        linearOutput,
+      });
+      if (rotorLeftPivot || rotorRightPivot) {
+        rotorTipLightFx = createRotorTipLightRig(T, {
+          leftRadius: tiltLeft.rotorMetrics?.radius || 5.65,
+          leftOffset: tiltLeft.rotorMetrics?.offset || 0,
+          rightRadius: tiltRight.rotorMetrics?.radius || 5.65,
+          rightOffset: tiltRight.rotorMetrics?.offset || 0,
+          bladeCount: visualProf.mainBladeCount,
+          linearOutput,
+        });
+        if (rotorTipLightFx?.leftMesh && rotorLeftPivot) rotorLeftPivot.add(rotorTipLightFx.leftMesh);
+        if (rotorTipLightFx?.rightMesh && rotorRightPivot) rotorRightPivot.add(rotorTipLightFx.rightMesh);
+      }
+    } else {
+      exhaustHeatFx = createRotorcraftExhaustHeatRig(T, unitMeta, {
+        slugHint: visualProf.slug,
+        isTiltrotor: false,
+        linearOutput,
+      });
+      if (exhaustHeatFx?.mesh) modelAlignGroup.add(exhaustHeatFx.mesh);
+    }
+  }
 
   return {
     rigBodyGroup,
@@ -530,8 +721,16 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     turretPivot,
     barrelPivot,
     mainRotorPivot,
+    mainTiltGroup,
+    mainTiltXDeg,
     tailRotorPivot,
+    tailCantGroup,
+    tailTiltGroup,
+    tailCantDeg,
+    tailYawDeg,
+    tailTiltXDeg,
     tailAxis,
+    tailPhaseOffsetRad,
     tiltNacelleLeftPivot,
     tiltNacelleRightPivot,
     tiltNacelleAxis,
@@ -545,6 +744,9 @@ export function buildVehicleRigHierarchy(parsedOrScene, unitMeta = null, { THREE
     tailBlurDisc,
     rotorLeftBlurDisc,
     rotorRightBlurDisc,
+    navStrobeFx,
+    exhaustHeatFx,
+    rotorTipLightFx,
     hasTiltrotor,
     isTandemRotor,
     slotsPresent,
@@ -575,16 +777,21 @@ export function stepVehicleRotorRig(rig, state = null, dt = 0.016, options = {})
   const st = state || {};
   const safeDt = Math.max(0, Number(dt) || 0);
   const mainSpeed = Number.isFinite(options.mainSpeed) ? options.mainSpeed : 26.0;
-  const tailSpeed = Number.isFinite(options.tailSpeed) ? options.tailSpeed : 48.0;
+  // 37.5 rad/s 避开 60Hz 四叶尾桨车轮频闪停转区
+  const tailSpeed = Number.isFinite(options.tailSpeed) ? options.tailSpeed : 37.5;
   const proprotorSpeed = Number.isFinite(options.proprotorSpeed) ? options.proprotorSpeed : 28.0;
   const spinEnabled = options.spinEnabled !== false;
   const blurVisible = options.blurDiscVisible !== undefined ? Boolean(options.blurDiscVisible) : spinEnabled;
+  const thrustLoad = clamp(Number.isFinite(options.throttle01) ? options.throttle01 : (spinEnabled ? 0.85 : 0.2), 0.15, 1.2);
+  const downwash01 = clamp(Number.isFinite(options.downwash01) ? options.downwash01 : 0.45, 0, 1.2);
 
   if (!Number.isFinite(st.mainRotorAngle)) st.mainRotorAngle = 0;
   if (!Number.isFinite(st.tailRotorAngle)) st.tailRotorAngle = 0;
   if (!Number.isFinite(st.proprotorAngle)) st.proprotorAngle = 0;
   if (!Number.isFinite(st.tiltAngleRad)) st.tiltAngleRad = 0;
+  if (!Number.isFinite(st.fxClockSec)) st.fxClockSec = 0;
 
+  st.fxClockSec += safeDt;
   if (spinEnabled && safeDt > 0) {
     st.mainRotorAngle = (st.mainRotorAngle + mainSpeed * safeDt) % (Math.PI * 2);
     st.tailRotorAngle = (st.tailRotorAngle + tailSpeed * safeDt) % (Math.PI * 2);
@@ -594,15 +801,23 @@ export function stepVehicleRotorRig(rig, state = null, dt = 0.016, options = {})
   if (rig.mainRotorPivot?.rotation) {
     rig.mainRotorPivot.rotation.y = st.mainRotorAngle;
   }
+  const tandemTailPhase = -st.mainRotorAngle + (rig.tailPhaseOffsetRad || 0);
   if (rig.tailRotorPivot?.rotation) {
     if (rig.tailAxis === 'y') {
-      rig.tailRotorPivot.rotation.y = -st.mainRotorAngle;
+      rig.tailRotorPivot.rotation.y = tandemTailPhase;
     } else {
       rig.tailRotorPivot.rotation.x = st.tailRotorAngle;
     }
   }
-  if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = blurVisible && Boolean(rig.mainRotorPivot);
-  if (rig.tailBlurDisc) rig.tailBlurDisc.visible = blurVisible && Boolean(rig.tailRotorPivot) && rig.tailAxis === 'y';
+  if (rig.rotorBlurDisc) {
+    rig.rotorBlurDisc.visible = blurVisible && Boolean(rig.mainRotorPivot);
+    updateRotorBlurDiscUniforms(rig.rotorBlurDisc, st.mainRotorAngle, thrustLoad);
+  }
+  if (rig.tailBlurDisc) {
+    rig.tailBlurDisc.visible = blurVisible && Boolean(rig.tailRotorPivot);
+    const tailPhase = rig.tailAxis === 'y' ? tandemTailPhase : st.tailRotorAngle;
+    updateRotorBlurDiscUniforms(rig.tailBlurDisc, tailPhase, thrustLoad);
+  }
 
   if (rig.hasTiltrotor || rig.rotorLeftPivot || rig.rotorRightPivot || rig.tiltNacelleLeftPivot || rig.tiltNacelleRightPivot) {
     const hasTiltControl =
@@ -628,9 +843,20 @@ export function stepVehicleRotorRig(rig, state = null, dt = 0.016, options = {})
     if (rig.tiltNacelleRightPivot?.rotation) rig.tiltNacelleRightPivot.rotation.x = st.tiltAngleRad;
     if (rig.rotorLeftPivot?.rotation) rig.rotorLeftPivot.rotation.z = st.proprotorAngle;
     if (rig.rotorRightPivot?.rotation) rig.rotorRightPivot.rotation.z = -st.proprotorAngle;
-    if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = blurVisible && Boolean(rig.rotorLeftPivot);
-    if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = blurVisible && Boolean(rig.rotorRightPivot);
+    if (rig.rotorLeftBlurDisc) {
+      rig.rotorLeftBlurDisc.visible = blurVisible && Boolean(rig.rotorLeftPivot);
+      updateRotorBlurDiscUniforms(rig.rotorLeftBlurDisc, st.proprotorAngle, thrustLoad);
+    }
+    if (rig.rotorRightBlurDisc) {
+      rig.rotorRightBlurDisc.visible = blurVisible && Boolean(rig.rotorRightPivot);
+      updateRotorBlurDiscUniforms(rig.rotorRightBlurDisc, -st.proprotorAngle, thrustLoad);
+    }
   }
+
+  const lightsActive = options.lightsActive !== undefined ? Boolean(options.lightsActive) : spinEnabled;
+  rig.navStrobeFx?.update?.(st.fxClockSec, { active: lightsActive, envMode: options.envMode || 'day', moving: spinEnabled, landingLight: options.landingLight !== false });
+  rig.exhaustHeatFx?.update?.(st.fxClockSec, { throttle01: thrustLoad, downwash01, active: spinEnabled });
+  rig.rotorTipLightFx?.update?.(st.fxClockSec, { active: spinEnabled, throttle01: thrustLoad, envMode: options.envMode || 'day' });
 
   return st;
 }
@@ -647,11 +873,12 @@ export function mountTransportRotorRig(
     THREE = null,
     isScvveh = true,
     initialTiltDeg = 0,
-    blurDiscVisible = true,
-    blurDiscOpacity = 0.16,
-  } = {},
-) {
-  const rig = buildVehicleRigHierarchy(parsedOrScene, unitMeta, { THREE, isScvveh });
+  linearOutput = true,
+  enableExteriorFx = true,
+  blurDiscVisible = true,
+  blurDiscOpacity = 0.22,
+} = {}) {
+  const rig = buildVehicleRigHierarchy(parsedOrScene, unitMeta, { THREE, isScvveh, linearOutput, enableExteriorFx });
   const blurDiscs = [rig.rotorBlurDisc, rig.tailBlurDisc, rig.rotorLeftBlurDisc, rig.rotorRightBlurDisc].filter(Boolean);
   let defaultBlurVisible = Boolean(blurDiscVisible);
   for (const disc of blurDiscs) {
@@ -699,7 +926,9 @@ export function mountTransportRotorRig(
       if (!Number.isFinite(Number(opacity))) return;
       const clamped = clamp(Number(opacity), 0, 1);
       for (const disc of blurDiscs) {
-        if (disc?.material) disc.material.opacity = clamped;
+        if (!disc?.material) continue;
+        const scale = disc.userData?.isTailBlur ? 2.35 : 1.0;
+        disc.material.opacity = clamp(clamped * scale, 0, 0.85);
       }
     },
     step(dt = 0.016, opts = {}) {
@@ -758,7 +987,10 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
   for (let idx = 0; idx < (units || []).length; idx += 1) {
     const u = units[idx];
-    if (!u || u.alive === false || u.deployInbound?.locked) continue;
+    if (!u || u.alive === false || u.deployInbound?.locked) {
+      u?.rig?.navStrobeFx?.update?.(nowSec, { active: false });
+      continue;
+    }
     const pose = readUnitPose(u);
     const phase = Number.isFinite(u.orbitPhase) ? u.orbitPhase : idx * 1.15;
 
@@ -863,6 +1095,7 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         rig.gunPivot.rotation.y = st.gunYaw;
       }
       if (rig?.radarPivot) rig.radarPivot.rotation.y = st.radarAngle;
+      rig?.navStrobeFx?.update?.(nowSec + phase, { active: true, envMode: 'day', moving: st.speedMps > 0.6, braking: accel < -1.8 });
     } else if (u.role === 'helicopter' || rig?.hasTiltrotor) {
       const hoverHeave = Math.sin(nowSec * Math.PI * 2 * 0.9 + phase) * 0.28;
       const hoverPitch = Math.cos(nowSec * 0.65 + phase) * (1.2 * DEG2RAD);
@@ -883,7 +1116,25 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
       st.roll = lerp(st.roll, hoverRoll + moveRoll, attAlpha);
 
       st.mainRotorAngle = (st.mainRotorAngle + 26.0 * safeDt) % (Math.PI * 2);
-      st.tailRotorAngle = (st.tailRotorAngle + 48.0 * safeDt) % (Math.PI * 2);
+      st.tailRotorAngle = (st.tailRotorAngle + 37.5 * safeDt) % (Math.PI * 2);
+      const showHeliBlur = u.blurDiscVisible !== false;
+      const heliThrust = clamp(0.70 + speedRatio * 0.35, 0.65, 1.08);
+      if (rig?.rotorBlurDisc) {
+        rig.rotorBlurDisc.visible = showHeliBlur && Boolean(rig.mainRotorPivot);
+        updateRotorBlurDiscUniforms(rig.rotorBlurDisc, st.mainRotorAngle, heliThrust);
+      }
+      const tandemTailPhase = -st.mainRotorAngle + (rig?.tailPhaseOffsetRad || 0);
+      if (rig?.tailBlurDisc) {
+        rig.tailBlurDisc.visible = showHeliBlur && Boolean(rig.tailRotorPivot);
+        updateRotorBlurDiscUniforms(rig.tailBlurDisc, rig.tailAxis === 'y' ? tandemTailPhase : st.tailRotorAngle, heliThrust);
+      }
+      rig?.navStrobeFx?.update?.(nowSec + phase, { active: true, envMode: 'day', moving: st.speedMps > 1.2, landingLight: inboundPhase === 'flare' || st.speedMps < 10.0 });
+      rig?.exhaustHeatFx?.update?.(nowSec + phase, {
+        throttle01: heliThrust,
+        downwash01: clamp(1.0 - speedRatio * 0.45, 0.25, 1.0),
+        active: true,
+      });
+      rig?.rotorTipLightFx?.update?.(nowSec + phase, { active: true, throttle01: heliThrust, envMode: 'day' });
       const agPt = u.lastAttackGroundIntent?.point || null;
       const hasAgPt = Boolean(agPt && Number.isFinite(agPt.x) && Number.isFinite(agPt.z) && (agPt.y === undefined || Number.isFinite(agPt.y)));
       const cp = u.combatAimPoint;
@@ -898,7 +1149,7 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
 
       if (rig?.mainRotorPivot) rig.mainRotorPivot.rotation.y = st.mainRotorAngle;
       if (rig?.tailRotorPivot) {
-        if (rig.tailAxis === 'y') rig.tailRotorPivot.rotation.y = -st.mainRotorAngle;
+        if (rig.tailAxis === 'y') rig.tailRotorPivot.rotation.y = tandemTailPhase;
         else rig.tailRotorPivot.rotation.x = st.tailRotorAngle;
       }
       if (rig?.hasTiltrotor || rig?.rotorLeftPivot || rig?.rotorRightPivot || rig?.tiltNacelleLeftPivot || rig?.tiltNacelleRightPivot) {
@@ -925,8 +1176,14 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         if (rig.rotorLeftPivot?.rotation) rig.rotorLeftPivot.rotation.z = st.proprotorAngle;
         if (rig.rotorRightPivot?.rotation) rig.rotorRightPivot.rotation.z = -st.proprotorAngle;
         const showBlur = u.blurDiscVisible !== false;
-        if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = showBlur && Boolean(rig.rotorLeftPivot);
-        if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = showBlur && Boolean(rig.rotorRightPivot);
+        if (rig.rotorLeftBlurDisc) {
+          rig.rotorLeftBlurDisc.visible = showBlur && Boolean(rig.rotorLeftPivot);
+          updateRotorBlurDiscUniforms(rig.rotorLeftBlurDisc, st.proprotorAngle, 0.85);
+        }
+        if (rig.rotorRightBlurDisc) {
+          rig.rotorRightBlurDisc.visible = showBlur && Boolean(rig.rotorRightPivot);
+          updateRotorBlurDiscUniforms(rig.rotorRightBlurDisc, -st.proprotorAngle, 0.85);
+        }
       }
       if (rig?.gunPivot) rig.gunPivot.rotation.y = st.gunYaw;
     } else {
@@ -946,6 +1203,7 @@ export function stepVehicleAnimations(units, { dt = 0.016, nowSec = 0, support =
         st.roll = lerp(st.roll, targetBankRoll, expDampFactor(6.5, safeDt));
         st.pitch = lerp(st.pitch, targetPitch, expDampFactor(6.5, safeDt));
       }
+      rig?.navStrobeFx?.update?.(nowSec + phase, { active: true, envMode: 'day', moving: true, landingLight: false });
     }
 
     if (rig?.rigBodyGroup) {

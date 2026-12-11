@@ -96,7 +96,7 @@ export function initUiContextAndWidgets(rt) {
       pushHudToast(`界面物理尺码：${label}`, `原生 CSS [${size}] 生效，零缩放模糊`);
     },
   });
-  const deployFilterState = { cat: 'all', query: '' };
+  const deployFilterState = { cat: 'deck', query: '' };
   const DEPLOY_ROLE_TAG_MAP = Object.freeze({
     mbt: 'MBT',
     tank: 'MBT',

@@ -11,16 +11,24 @@
 
 import {
   GLOBAL_BALANCE_SCALES,
+  FIXED_WING_SUPPORT_BASE_PROFILES,
   VEHICLE_ARCHETYPE_PROFILES,
   VEHICLE_DETAIL_OVERRIDES,
   resolveVehicleKindFromRecord,
 } from './数值基底与倍率规范.mjs';
 import {
-  deriveSortieFreightCost,
   evaluateAirdropCargoManifest,
   planSortieDispatchOrder,
   resolveSortieLoadSpec,
 } from './空投编组规则.mjs';
+import {
+  C130_PAYLOAD_TYPES,
+  V004_ROTOR_AIRSPACE_CAP,
+  computeRotorPercentageFreight,
+  evaluateC17Manifest,
+  evaluateC130SupportOrder,
+  evaluateInFlightCancelEligibility,
+} from './空运三档与特种支援规则.mjs';
 
 export const ECONOMY_CAPTURE_ZONES = Object.freeze(['A', 'B', 'C']);
 
@@ -121,15 +129,10 @@ export function resolveUnitDeployCost(vehicleOrSlug, scales = GLOBAL_BALANCE_SCA
 }
 
 /**
- * 纯规则：计算全局最低可出动战斗/部署单元总造价（侦察车 95 + 最便宜 CH-47 运费 30 = 125 × costScale）。
+ * 纯规则：计算全局最低可出动战斗/部署单元总造价（V004：侦察车 95 + CH-47 经济档 0% 免运费 = 95 × costScale）。
  */
 export function computeMinimumDeployableCost(scales = GLOBAL_BALANCE_SCALES) {
-  const minGroundCost = resolveUnitDeployCost({ iconKind: 'recon' }, scales);
-  const minFreightCost = deriveSortieFreightCost('ch47', {
-    vehicleInfo: { slug: 'US_IFAV', iconKind: 'recon' },
-    scales,
-  });
-  return minGroundCost + minFreightCost;
+  return resolveUnitDeployCost({ iconKind: 'recon' }, scales);
 }
 
 /**
@@ -208,82 +211,114 @@ export function computeDeploymentQuote({
     });
   }
 
-  // 地面空投双段计价：同型按架次打包 OR 待发舱混编评估
-  if (Number.isFinite(Number(dispatchGroups)) && Number(dispatchGroups) >= 1 && rawList.length === 1) {
-    const plan = planSortieDispatchOrder(rawList[0], tier || 'c130', {
-      dispatchGroups: Number(dispatchGroups),
-      scales,
-    });
-    const singleCost = resolveUnitDeployCost(rawList[0], scales);
-    const unitCostTotal = singleCost * plan.totalVehicles;
-    const freightCost = plan.totalFreightCost;
+  const rawTier = String(tier || 'ch53').trim().toLowerCase();
+  const isRotorTier = rawTier === 'ch47' || rawTier === 'ch53' || rawTier === 'v22';
+  const costScale = resolveCostScale(scales);
+
+  // V004 地面三档旋翼比例计价（0% / +15% / +35%，视觉编队架次与经济解耦）
+  if (isRotorTier) {
+    let unitCostTotal = 0;
+    let totalUnits = rawList.length;
+    let lSpec = null;
+    if (Number.isFinite(Number(dispatchGroups)) && Number(dispatchGroups) >= 1 && rawList.length === 1) {
+      const qty = Math.max(1, Math.min(4, Math.floor(Number(dispatchGroups))));
+      totalUnits = qty;
+      unitCostTotal = resolveUnitDeployCost(rawList[0], scales) * qty;
+      lSpec = resolveSortieLoadSpec(rawTier, rawList[0], { scales, quantity: qty });
+    } else {
+      for (const it of rawList) {
+        unitCostTotal += resolveUnitDeployCost(it, scales);
+      }
+      lSpec = resolveSortieLoadSpec(rawTier, rawList[0], { scales, quantity: totalUnits });
+    }
+    const freightCost = computeRotorPercentageFreight(unitCostTotal, rawTier);
+    const reqAircraft = lSpec.aircraftPerVehicle > 1
+      ? totalUnits * lSpec.aircraftPerVehicle
+      : Math.max(1, Math.ceil(totalUnits / Math.max(1, lSpec.vehiclesPerSortie)));
     return Object.freeze({
       valid: true,
-      unitCount: plan.totalVehicles,
+      unitCount: totalUnits,
       unitCostTotal,
       freightCost,
       totalCost: unitCostTotal + freightCost,
-      tier: plan.tier,
-      deliveryMode: plan.deliveryMode,
-      aircraftCount: plan.requiredAircraftCount,
-      sortieCount: plan.dispatchGroups,
+      tier: rawTier,
+      deliveryMode: deliveryMode || lSpec.deliveryMode,
+      aircraftCount: Number.isFinite(Number(aircraftCount)) && Number(aircraftCount) > 0 ? Number(aircraftCount) : reqAircraft,
+      sortieCount: Math.max(1, Math.ceil(totalUnits / Math.max(1, lSpec.vehiclesPerSortie))),
       isAirCombat: false,
       fixedWingRearm: false,
-      ratioLabel: plan.ratioLabel,
+      ratioLabel: lSpec.ratioLabel,
       reason: '',
     });
   }
 
+  // C-17 / C-130 固定翼特种支援计价（C-17 券免运/常规 60 起飞费；C-130 LAPES +45% 防倒挂）
+  if (rawTier === 'c17') {
+    const c17Eval = evaluateC17Manifest(rawList, {
+      tickets: Number.isFinite(Number(dispatchGroups)) && dispatchGroups === 0 ? 1 : 0,
+      cooldownRemainingSec: 0,
+      scales,
+    });
+    const unitCostTotal = rawList.reduce((acc, it) => acc + resolveUnitDeployCost(it, scales), 0);
+    const freightCost = Math.max(1, Math.round(FIXED_WING_SUPPORT_BASE_PROFILES.c17.regularLaunchFeeBase * costScale));
+    return Object.freeze({
+      valid: c17Eval.valid,
+      unitCount: rawList.length,
+      unitCostTotal,
+      freightCost,
+      totalCost: unitCostTotal + freightCost,
+      tier: 'c17',
+      deliveryMode: 'parachute',
+      aircraftCount: 1,
+      sortieCount: 1,
+      isAirCombat: false,
+      fixedWingRearm: false,
+      ratioLabel: `${rawList.length}辆整排`,
+      reason: c17Eval.reason,
+    });
+  }
+
+  if (rawTier === 'c130') {
+    const lapesOrder = evaluateC130SupportOrder({
+      payloadType: C130_PAYLOAD_TYPES.LAPES,
+      vehicle: rawList[0],
+      cooldownRemainingSec: 0,
+      scales,
+    });
+    return Object.freeze({
+      valid: lapesOrder.valid,
+      unitCount: 1,
+      unitCostTotal: lapesOrder.unitCostTotal,
+      freightCost: lapesOrder.freightCost,
+      totalCost: lapesOrder.totalCost,
+      tier: 'c130',
+      deliveryMode: 'lapes_extract',
+      aircraftCount: 1,
+      sortieCount: 1,
+      isAirCombat: false,
+      fixedWingRearm: false,
+      ratioLabel: 'LAPES +45%',
+      reason: lapesOrder.reason,
+    });
+  }
+
+  // 兜底兼容历史按架次清单评估
   let unitCostTotal = 0;
   for (const it of rawList) {
     unitCostTotal += resolveUnitDeployCost(it, scales);
   }
-
   const manifest = evaluateAirdropCargoManifest(rawList, tier, { scales });
-  let resolvedTier = manifest.tier || 'c130';
-  let resolvedMode = deliveryMode || manifest.deliveryMode;
-  let reqAircraft = manifest.requiredAircraftCount;
-  let reqSorties = manifest.requiredSorties;
-  let freightCost = manifest.totalFreightCost;
-
-  if (!manifest.fits && !manifest.hasLapesMixConflict) {
-    // 多批超容清单时仍给出准确架次累加运费
-    if (resolvedTier === 'c17' || resolvedTier === 'c130') {
-      freightCost = deriveSortieFreightCost(resolvedTier, {
-        vehicleInfo: rawList[0],
-        deliveryMode: resolvedMode,
-        aircraftCount: aircraftCount || 1,
-        sortieCount: Math.max(1, manifest.requiredSorties),
-        scales,
-      });
-    } else {
-      const lSpec = resolveSortieLoadSpec(resolvedTier, rawList[0], { scales, quantity: rawList.length });
-      reqSorties = Math.max(1, Math.ceil(rawList.length / Math.max(1, lSpec.vehiclesPerSortie)));
-      reqAircraft = reqSorties * lSpec.aircraftPerVehicle;
-      freightCost = reqSorties * lSpec.sortieFreight;
-      resolvedMode = lSpec.deliveryMode;
-    }
-  } else if (Number.isFinite(Number(aircraftCount)) && Number(aircraftCount) > 0) {
-    freightCost = deriveSortieFreightCost(resolvedTier, {
-      vehicleInfo: rawList[0],
-      deliveryMode: resolvedMode,
-      aircraftCount: Number(aircraftCount),
-      sortieCount: 1,
-      scales,
-    });
-    reqAircraft = Number(aircraftCount);
-  }
-
+  const freightCost = computeRotorPercentageFreight(unitCostTotal, 'ch53');
   return Object.freeze({
     valid: manifest.fits,
     unitCount: rawList.length,
     unitCostTotal,
     freightCost,
     totalCost: unitCostTotal + freightCost,
-    tier: resolvedTier,
-    deliveryMode: resolvedMode,
-    aircraftCount: reqAircraft,
-    sortieCount: reqSorties,
+    tier: manifest.tier || 'ch53',
+    deliveryMode: deliveryMode || manifest.deliveryMode,
+    aircraftCount: manifest.requiredAircraftCount,
+    sortieCount: manifest.requiredSorties,
     isAirCombat: false,
     fixedWingRearm: false,
     ratioLabel: manifest.ratioLabel,
@@ -446,6 +481,11 @@ export function createEconomyState({
     totalRearmSpent: 0,
     totalZoneBonusEarned: 0,
     totalRetreatRefunded: 0,
+    totalInFlightCancelRefunded: 0,
+    totalSpecialSupportSpent: 0,
+    c17Tickets: FIXED_WING_SUPPORT_BASE_PROFILES.c17.initialTickets,
+    c17CooldownSec: 0,
+    c130CooldownSec: 0,
     sandboxInfinitePoints: Boolean(sandboxInfinitePoints),
     defeated: false,
     defeatReason: '',
@@ -462,6 +502,10 @@ export function stepEconomyTick(
 ) {
   if (!state) return null;
   const dt = Math.max(0, Number(dtSec) || 0);
+  if (dt > 0) {
+    if (state.c17CooldownSec > 0) state.c17CooldownSec = Math.max(0, roundTo(state.c17CooldownSec - dt, 3));
+    if (state.c130CooldownSec > 0) state.c130CooldownSec = Math.max(0, roundTo(state.c130CooldownSec - dt, 3));
+  }
   state.activeFieldValue = Math.max(0, Number(activeFieldValue) || 0);
   const metrics = computeUpkeepTaxMetrics(state.activeFieldValue, state.stagePoolRemaining, scales);
 
@@ -587,6 +631,9 @@ export function recordZoneCapture(state, zoneId, { scales = GLOBAL_BALANCE_SCALE
   state.totalZoneBonusEarned += cfg.zoneCaptureInstantBonus;
   state.stagePoolUnlockedTotal += cfg.zoneCaptureStagePoolBonus;
   state.stagePoolRemaining = roundTo(state.stagePoolUnlockedTotal - state.stagePoolEarnedTotal, 6);
+  // V004 战略正反馈：首次占领 A/B/C 区即赠 1 张 C-17 战略空降券并重置 C-17 冷却
+  state.c17Tickets = Math.max(0, Math.floor(Number(state.c17Tickets) || 0)) + 1;
+  state.c17CooldownSec = 0;
 
   return Object.freeze({
     ok: true,
@@ -594,6 +641,8 @@ export function recordZoneCapture(state, zoneId, { scales = GLOBAL_BALANCE_SCALE
     zone,
     instantBonus: cfg.zoneCaptureInstantBonus,
     stagePoolBonus: cfg.zoneCaptureStagePoolBonus,
+    c17TicketGranted: 1,
+    c17Tickets: state.c17Tickets,
     balance: state.balance,
     stagePoolRemaining: state.stagePoolRemaining,
     reason: '',
@@ -638,6 +687,63 @@ export function recordZombieKills(state, killCount = 1, { scales = GLOBAL_BALANC
     killBountyEarnedTotal: state.killBountyEarnedTotal,
     killBountyPoolRemaining: state.killBountyPoolRemaining,
     balance: state.balance,
+  });
+}
+
+/**
+ * 纯规则：执行固定翼特种支援（C-17 整排 / C-130 三载荷）扣费、战略券消耗与冷却启动原子事务。
+ */
+export function spendForFixedWingSupport(state, order, scales = GLOBAL_BALANCE_SCALES) {
+  if (!state || !order) {
+    return Object.freeze({ ok: false, reasonCode: 'INVALID_ORDER', charged: 0, balance: state?.balance || 0, reason: '无效特种支援订单' });
+  }
+  if (!order.valid) {
+    return Object.freeze({ ok: false, reasonCode: 'ORDER_INVALID', charged: 0, balance: state.balance, reason: order.reason || '当前不满足呼叫条件' });
+  }
+  const spendRes = spendForDeployment(state, order);
+  if (!spendRes.ok) return spendRes;
+
+  const tier = String(order.tier || '').trim().toLowerCase();
+  if (tier === 'c17') {
+    if (order.useTicket && state.c17Tickets > 0) {
+      state.c17Tickets = Math.max(0, state.c17Tickets - 1);
+    } else if (!state.sandboxInfinitePoints) {
+      state.c17CooldownSec = FIXED_WING_SUPPORT_BASE_PROFILES.c17.cooldownSec;
+    }
+  } else if (tier === 'c130') {
+    state.c130CooldownSec = FIXED_WING_SUPPORT_BASE_PROFILES.c130.cooldownSec;
+    if (!spendRes.sandboxFree) state.totalSpecialSupportSpent += spendRes.charged;
+  }
+
+  return Object.freeze({
+    ...spendRes,
+    tier,
+    usedTicket: Boolean(tier === 'c17' && order.useTicket),
+    c17Tickets: state.c17Tickets,
+    c17CooldownSec: state.c17CooldownSec,
+    c130CooldownSec: state.c130CooldownSec,
+    scalesApplied: resolveCostScale(scales),
+  });
+}
+
+/**
+ * 纯规则：执行在途空运紧急撤单入账（100% 退还车价，运费与战略券沉没不退）。
+ */
+export function creditInFlightCancel(state, params = {}) {
+  const evalRes = evaluateInFlightCancelEligibility(params);
+  if (!evalRes.allowed) {
+    return Object.freeze({
+      ...evalRes,
+      balance: state ? state.balance : 0,
+    });
+  }
+  if (state) {
+    state.balance = Math.max(0, state.balance + evalRes.refund);
+    state.totalInFlightCancelRefunded = (Number(state.totalInFlightCancelRefunded) || 0) + evalRes.refund;
+  }
+  return Object.freeze({
+    ...evalRes,
+    balance: state ? state.balance : evalRes.refund,
   });
 }
 
@@ -745,6 +851,13 @@ export function applySandboxAction(state, action, payload = {}, scales = GLOBAL_
     }
     state.defeated = false;
     state.defeatReason = '';
+  } else if (act === 'grant_c17_ticket') {
+    const add = Math.max(1, Math.floor(Number(payload?.count ?? 1) || 1));
+    state.c17Tickets = Math.max(0, Math.floor(Number(state.c17Tickets) || 0)) + add;
+    state.c17CooldownSec = 0;
+  } else if (act === 'reset_support_cooldowns') {
+    state.c17CooldownSec = 0;
+    state.c130CooldownSec = 0;
   } else if (act === 'reset') {
     const fresh = createEconomyState({
       initialTotalZombies: payload?.initialTotalZombies ?? state.initialTotalZombies,
@@ -794,6 +907,12 @@ export function getEconomySnapshot(
     totalRearmSpent: s.totalRearmSpent,
     totalZoneBonusEarned: s.totalZoneBonusEarned,
     totalRetreatRefunded: s.totalRetreatRefunded,
+    totalInFlightCancelRefunded: Number(s.totalInFlightCancelRefunded) || 0,
+    totalSpecialSupportSpent: Number(s.totalSpecialSupportSpent) || 0,
+    c17Tickets: Math.max(0, Math.floor(Number(s.c17Tickets) || 0)),
+    c17CooldownSec: roundTo(Math.max(0, Number(s.c17CooldownSec) || 0), 1),
+    c130CooldownSec: roundTo(Math.max(0, Number(s.c130CooldownSec) || 0), 1),
+    rotorAirspaceCap: V004_ROTOR_AIRSPACE_CAP,
     sandboxInfinitePoints: Boolean(s.sandboxInfinitePoints),
     defeated: Boolean(s.defeated),
     defeatReason: s.defeatReason || '',

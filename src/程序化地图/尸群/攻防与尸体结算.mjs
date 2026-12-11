@@ -3,6 +3,7 @@ import {
   VEHICLE_DETAIL_OVERRIDES, deriveHordeCombatRules, deriveVehicleCombatStats, resolveVehicleKindFromRecord,
 } from '../数值基底与倍率规范.mjs';
 import {FIXED_DT, HORDE_ROLE_TABLE, HORDE_ENTITY_FLAGS, HORDE_STATES, HORDE_CLIPS} from './尸群契约.mjs';
+import {createHordeImpulseController} from './尸群冲击震退.mjs';
 
 export const COMBAT_EVENT_TYPES = Object.freeze({
   HIT: 1, KILL: 2, BLOOD_BURST: 3, VEHICLE_STATE_CHANGE: 4, VEHICLE_DESTROYED: 5, WRECK_EXPIRED: 6, CRUSH_KILL: 7,
@@ -232,6 +233,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   let reservedVehicleEvents = 0;
   const impacts = makeRing(IMPACT_FIELDS, impactQueueCapacity);
   const killsBySource = {[GROUND]: 0, [HELI]: 0, [FIXED_WING]: 0, [CRUSH]: 0, [OTHER]: 0};
+  const impulseController = createHordeImpulseController({state, queries, fixedDt: rules.fixedDt});
   const statsView = {killsBySource: {}};
   const directView = {};
   let totalKills = 0, gibKills = 0, impactQueueRejected = 0, presentationEventsDropped = 0;
@@ -888,9 +890,20 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     return cleared;
   }
 
+  function applyImpulseZone(spec = {}, tick = state.tick) {
+    if (disposed) return impulseController.getStats();
+    const src = normalizeSource(spec?.sourceKind ?? CRUSH);
+    return impulseController.applyImpulseZone(spec, tick, (slot, dmg, ux, uz, impulseStrength) => {
+      const prevAlive = (flags[slot] & ALIVE) !== 0;
+      damageZombie(slot, dmg, tick, src, null, 0, ux, 0.25, uz, impulseStrength, dmg >= maxHp[slot]);
+      return prevAlive && (flags[slot] & ALIVE) === 0;
+    });
+  }
+
   function beforeStep(stepCtx) {
     if (disposed) return;
     const tick = stepCtx.tick;
+    impulseController.beforeStep(tick);
     while (impacts.count) {
       const slot = pop(impacts);
       applyWeaponImpact(readRow(impacts.columns, impacts.keys, slot, impacts.view), tick);
@@ -905,6 +918,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   function afterStep(stepCtx) {
     if (disposed) return;
     const tick = stepCtx.tick;
+    impulseController.afterStep(tick);
     for (let j = 0; j < stepCtx.meleeCount; j++) recordMeleeContact(stepCtx.meleeSlots[j], stepCtx.meleeUnitIds[j], tick);
     commitMeleeDamage(tick);
     advanceRemains(tick);
@@ -958,6 +972,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     meleeDamage.fill(0);
     meleeDamageTick.fill(-1);
     for (let j = 0; j < vehicleCapacity; j++) crushUntilBySlot[j].clear();
+    impulseController.reset();
     totalKills = gibKills = impactQueueRejected = presentationEventsDropped = 0;
     corpsesEvictedByCap = corpsesRecycledByTtl = wrecksEvictedByCap = wrecksRecycledByTtl = 0;
     killsBySource[GROUND] = killsBySource[HELI] = killsBySource[FIXED_WING] = killsBySource[CRUSH] = killsBySource[OTHER] = 0;
@@ -991,7 +1006,9 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   return {
     registerVehicle, syncVehiclePose, unregisterVehicle, getVehicleState, getWrecks, clearWrecks,
     queryDirectSegmentHit, enqueueWeaponImpact, applyWeaponImpact, recordMeleeContact, commitMeleeDamage,
-    applyVehicleDamage, evaluateTrackedCrush, beforeStep, afterStep, advanceRemains, setCorpsePolicy, setWreckTtlSec,
+    applyVehicleDamage, evaluateTrackedCrush, applyImpulseZone,
+    getImpulseStats: out => impulseController.getStats(out),
+    beforeStep, afterStep, advanceRemains, setCorpsePolicy, setWreckTtlSec,
     drainPresentationEvents: consume => disposed ? 0 : drain(presentation, consume),
     drainVehicleEvents: consume => disposed ? 0 : drain(vehicleEvents, consume),
     getCombatStats, reset, dispose,

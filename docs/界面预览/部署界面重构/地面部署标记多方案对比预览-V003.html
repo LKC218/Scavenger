@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>地面部署标记多方案对比预览 V003 · 精简标签与单位剪影 · Scavenger 540p 冷硬微缩沙盘</title>
+  <style>
+    :root {
+      --bg-canvas: #090a0f;
+      --bg-panel: rgba(16, 19, 27, 0.88);
+      --bg-card: rgba(22, 26, 37, 0.92);
+      --line-subtle: rgba(226, 232, 244, 0.12);
+      --line-strong: rgba(226, 232, 244, 0.24);
+      --gold: #f0d372;
+      --gold-soft: rgba(240, 211, 114, 0.16);
+      --ground: #38e5c0;
+      --heli: #68c8ff;
+      --plane: #b197fc;
+      --warn: #ff8c3a;
+      --danger: #ff5b6e;
+      --text-1: #edf2fa;
+      --text-2: #9ba8bd;
+      --text-3: #6a768a;
+      --font-sans: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-1);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      user-select: none;
+    }
+    .app-shell {
+      display: grid;
+      grid-template-rows: 46px 38px 1fr;
+      width: 100%;
+      height: 100%;
+    }
+    .scheme-strip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 14px;
+      background: rgba(8, 10, 15, 0.96);
+      border-bottom: 1px solid var(--line-subtle);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .scheme-strip .tab-btn { height: 26px; padding: 0 10px; }
+    .grp-lbl {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-3);
+      margin-right: 2px;
+    }
+    .grp-lbl.is-new { color: var(--ground); }
+    .grp-sep {
+      width: 1px;
+      height: 18px;
+      background: var(--line-strong);
+      margin: 0 6px;
+      flex-shrink: 0;
+    }
+    .tab-btn.is-new::after {
+      content: 'NEW';
+      font-size: 8px;
+      margin-left: 5px;
+      padding: 0 3px;
+      border-radius: 2px;
+      background: rgba(56, 229, 192, 0.18);
+      color: var(--ground);
+      vertical-align: 1px;
+    }
+    .tab-btn.is-active.is-new::after { background: rgba(0, 0, 0, 0.18); color: #0b0d13; }
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .seg button {
+      height: 26px;
+      padding: 0 8px;
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg button.is-active { background: var(--gold-soft); color: var(--gold); }
+    .kpi.is-wide { grid-column: 1 / -1; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      background: rgba(11, 13, 19, 0.94);
+      border-bottom: 1px solid var(--line-subtle);
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      border: 1px solid rgba(240, 211, 114, 0.45);
+      background: rgba(240, 211, 114, 0.12);
+      display: grid;
+      place-items: center;
+      color: var(--gold);
+      font-weight: 900;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+    .scheme-tabs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(6, 8, 12, 0.72);
+      border: 1px solid var(--line-subtle);
+      border-radius: 6px;
+      padding: 3px;
+    }
+    .tab-btn {
+      height: 28px;
+      padding: 0 11px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 140ms ease;
+      white-space: nowrap;
+    }
+    .tab-btn:hover {
+      color: var(--text-1);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .tab-btn.is-active {
+      color: #0b0d13;
+      background: var(--gold);
+      border-color: rgba(255, 245, 200, 0.65);
+      box-shadow: 0 0 12px rgba(240, 211, 114, 0.28);
+    }
+    .tab-btn.is-baseline.is-active {
+      color: #fff;
+      background: #c93b4f;
+      border-color: rgba(255, 130, 146, 0.6);
+      box-shadow: 0 0 12px rgba(255, 91, 110, 0.3);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toggle-pill {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-1);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .toggle-pill.is-on {
+      border-color: rgba(56, 229, 192, 0.55);
+      background: rgba(56, 229, 192, 0.14);
+      color: var(--ground);
+    }
+    .toggle-pill.is-gold.is-on {
+      border-color: rgba(240, 211, 114, 0.6);
+      background: rgba(240, 211, 114, 0.14);
+      color: var(--gold);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 278px 1fr 296px;
+      min-height: 0;
+      height: 100%;
+    }
+    .side-col {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--line-subtle);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .side-col.is-right {
+      border-right: none;
+      border-left: 1px solid var(--line-subtle);
+    }
+    .sec-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-2);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .scn-btn {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--line-subtle);
+      background: var(--bg-card);
+      color: var(--text-1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .scn-btn:hover {
+      border-color: var(--line-strong);
+      background: rgba(30, 36, 51, 0.96);
+    }
+    .scn-btn.is-active {
+      border-color: rgba(240, 211, 114, 0.68);
+      background: rgba(240, 211, 114, 0.11);
+    }
+    .scn-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .scn-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      border: 1px solid var(--line-strong);
+      color: var(--text-2);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .scn-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      line-height: 1.35;
+    }
+
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: radial-gradient(circle at 50% 42%, #171c28 0%, #090b10 85%);
+    }
+    .viewports {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1px;
+      background: var(--line-subtle);
+      position: relative;
+    }
+    .viewports.is-compare {
+      grid-template-columns: 1fr 1fr;
+    }
+    .vp-box {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #141821;
+    }
+    .vp-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .vp-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: rgba(9, 11, 16, 0.84);
+      border: 1px solid var(--line-strong);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .vp-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+    .vp-badge.is-base .dot { background: var(--danger); }
+    .vp-badge.is-rec .dot { background: var(--ground); }
+
+    .stage-foot {
+      min-height: 36px;
+      padding: 4px 12px;
+      border-top: 1px solid var(--line-subtle);
+      background: rgba(11, 13, 19, 0.92);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .mini-btn {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 3px;
+      border: 1px solid var(--line-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-2);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .mini-btn.is-active {
+      color: var(--gold);
+      border-color: rgba(240, 211, 114, 0.55);
+      background: var(--gold-soft);
+    }
+    input[type="range"] {
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    .info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--line-subtle);
+      border-radius: 6px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+    }
+    .pill-rec { background: rgba(56, 229, 192, 0.16); color: var(--ground); border: 1px solid rgba(56, 229, 192, 0.45); }
+    .pill-bad { background: rgba(255, 91, 110, 0.16); color: var(--danger); border: 1px solid rgba(255, 91, 110, 0.45); }
+    .pill-alt { background: rgba(104, 200, 255, 0.14); color: var(--heli); border: 1px solid rgba(104, 200, 255, 0.42); }
+    .info-p {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--text-2);
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .kpi {
+      padding: 6px 8px;
+      border-radius: 4px;
+      background: rgba(9, 11, 16, 0.55);
+      border: 1px solid var(--line-subtle);
+    }
+    .kpi-lbl { font-size: 10px; color: var(--text-3); }
+    .kpi-val { font-size: 13px; font-weight: 800; font-family: var(--font-mono); margin-top: 2px; }
+    .bullet-list {
+      margin: 0;
+      padding-left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-2);
+    }
+    .bullet-list b { color: var(--text-1); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">LZ</div>
+        <div>
+          <div class="brand-title">地面部署标记重构 · 多方案实景预览台 V003</div>
+        </div>
+        <span class="brand-sub">离线自包含 · D~H 精简标签：单位剪影 + 倒计时，悬停展开</span>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="toggle-pill is-gold is-on" id="btn-compare" aria-pressed="true">并排对比</button>
+        <button type="button" class="toggle-pill is-on" id="btn-label-lean" aria-pressed="true" title="D~H 方案：精简=剪影+秒数，关闭=V002 两行完整标签">精简标签</button>
+        <div class="seg" id="left-ref" role="group" aria-label="左栏对照方案">
+          <button type="button" data-left="baseline">左栏 0 现状</button>
+          <button type="button" data-left="A">左栏 A 平面</button>
+        </div>
+        <button type="button" class="toggle-pill is-on" id="btn-sim-3d" aria-pressed="true">叠加 3D 地面环</button>
+        <button type="button" class="toggle-pill is-on" id="btn-trees" aria-pressed="true">植被遮挡</button>
+        <button type="button" class="toggle-pill" id="btn-sim-drag" aria-pressed="false">显示朝向矢量</button>
+      </div>
+    </header>
+
+    <nav class="scheme-strip" id="scheme-tabs" role="tablist" aria-label="地面标记方案切换">
+      <span class="grp-lbl">V001 去噪组</span>
+      <button type="button" class="tab-btn is-baseline" data-scheme="baseline">0 · 现状</button>
+      <button type="button" class="tab-btn" data-scheme="A">A · 极简 L 框</button>
+      <button type="button" class="tab-btn" data-scheme="B">B · 停机坪靶环</button>
+      <button type="button" class="tab-btn" data-scheme="C">C · 信标极简</button>
+      <span class="grp-sep"></span>
+      <span class="grp-lbl is-new">V002 立体可读组</span>
+      <button type="button" class="tab-btn is-new" data-scheme="D">D · 光柱信标</button>
+      <button type="button" class="tab-btn is-new" data-scheme="E">E · 竖线锚针</button>
+      <button type="button" class="tab-btn is-new" data-scheme="F">F · 载具全息虚影</button>
+      <button type="button" class="tab-btn is-new" data-scheme="G">G · 渐变技能区</button>
+      <button type="button" class="tab-btn is-new is-active" data-scheme="H">H · 融合推荐</button>
+    </nav>
+
+    <main class="workspace">
+      <aside class="side-col">
+        <div class="sec-title">
+          <span>实战部署场景 (10类)</span>
+          <span style="font-family:var(--font-mono);font-size:10px;" id="scn-count">10/10</span>
+        </div>
+        <div class="scenario-list" id="scenario-list"></div>
+      </aside>
+
+      <section class="stage-wrap">
+        <div class="viewports is-compare" id="viewports">
+          <div class="vp-box" id="vp-left">
+            <canvas id="canvas-left"></canvas>
+            <div class="vp-badge is-base" id="badge-left"><span class="dot"></span><span>方案 A · 极简贴地军工 L 框</span></div>
+          </div>
+          <div class="vp-box" id="vp-right">
+            <canvas id="canvas-right"></canvas>
+            <div class="vp-badge is-rec" id="badge-right"><span class="dot"></span><span>方案 H · 融合推荐</span></div>
+          </div>
+        </div>
+        <footer class="stage-foot">
+          <div class="ctrl-group">
+            <span>视距缩放:</span>
+            <button type="button" class="mini-btn is-active" data-span="135">135m 近景</button>
+            <button type="button" class="mini-btn" data-span="280">280m 战术</button>
+            <button type="button" class="mini-btn" data-span="520">520m 营级</button>
+          </div>
+          <div class="ctrl-group">
+            <span>地表:</span>
+            <button type="button" class="mini-btn is-active" data-ground="grass">草地(实战)</button>
+            <button type="button" class="mini-btn" data-ground="dark">暗色</button>
+            <button type="button" class="mini-btn" data-ground="sand">沙地</button>
+          </div>
+          <div class="ctrl-group">
+            <span>进场方向:</span>
+            <input type="range" id="yaw-slider" min="-180" max="180" value="-35" style="width:105px;" />
+            <span id="yaw-val" style="font-family:var(--font-mono);width:36px;">-35°</span>
+          </div>
+          <div>点击落点 · 拖动定朝向</div>
+        </footer>
+      </section>
+
+      <aside class="side-col is-right" id="inspector-col"></aside>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      const SCENARIOS = [
+        {
+          id: 'ch47_single',
+          unitClass: 'ifv',
+          title: 'CH-47 单车重吊',
+          tag: 'CH-47',
+          desc: '单点精准吊放 · 如 M2A3 步战车',
+          tier: 'ch47',
+          aircraftLabel: 'CH-47',
+          deliveryMode: 'single_heavy_sling',
+          unitName: 'M2A3 布雷德利',
+          count: 1,
+          valid: true,
+          reason: '',
+          etaSec: 17,
+        },
+        {
+          id: 'ch53k_tandem',
+          unitClass: 'mbt',
+          title: 'CH-53K 双机重吊',
+          tag: '×2 联吊',
+          desc: '重坦 M1A2 · 演示标签由“空投”修正为“双机联吊”',
+          tier: 'ch53',
+          aircraftLabel: 'CH-53K',
+          deliveryMode: 'tandem_heavy_sling',
+          unitName: 'M1A2 艾布拉姆斯',
+          count: 1,
+          valid: true,
+          reason: '',
+          etaSec: 12,
+        },
+        {
+          id: 'v22_tandem',
+          unitClass: 'mbt',
+          title: 'V-22 双机 + 28m 下洗环',
+          tag: '28m 下洗',
+          desc: '对照现状：3D 橙环与 2D 橙色虚线叠出双环重影，新方案收敛为单圈',
+          tier: 'v22',
+          aircraftLabel: 'V-22',
+          deliveryMode: 'tandem_heavy_sling',
+          unitName: 'M1A2 艾布拉姆斯',
+          count: 1,
+          valid: true,
+          reason: '',
+          etaSec: 9,
+          downwashRadiusM: 28,
+        },
+        {
+          id: 'batch_3',
+          unitClass: 'ifv',
+          title: '多车编队连投 ×3',
+          tag: '批量 ×3',
+          desc: '同排 3 辆步战车 · 修正原 maxPerFlight 截断为全展开 3 落点',
+          tier: 'ch47',
+          aircraftLabel: 'CH-47',
+          deliveryMode: 'ch47_sling',
+          unitName: 'M2A3 ×3',
+          count: 3,
+          valid: true,
+          reason: '',
+          etaSec: 19,
+        },
+        {
+          id: 'blocked_red',
+          unitClass: 'mbt',
+          title: '障碍 / 禁区红框阻挡态',
+          tag: '禁投红框',
+          desc: '建筑/深水/禁区净空不足时的清晰警告与禁止原因条',
+          tier: 'ch53',
+          aircraftLabel: 'CH-53K',
+          deliveryMode: 'tandem_heavy_sling',
+          unitName: 'M1A2 艾布拉姆斯',
+          count: 1,
+          valid: false,
+          reason: '落点距建筑过近，双机联吊净空不足',
+          etaSec: 12,
+          hasObstacle: true,
+        },
+        {
+          id: 'vector_drag',
+          unitClass: 'ifv',
+          title: '拖拽车头朝向矢量态',
+          tag: '拖拽朝向',
+          desc: '左键按住甩出车头部署朝向（保留清晰指向，减少同心圆噪点）',
+          tier: 'ch53',
+          aircraftLabel: 'CH-53K',
+          deliveryMode: 'sling',
+          unitName: 'LAV-25',
+          count: 1,
+          valid: true,
+          vectorDrag: true,
+          reason: '',
+          etaSec: 11,
+        },
+        {
+          id: 'f1_c17',
+          unitClass: 'ifv',
+          title: 'F1 · C-17A 战略扫雾走廊',
+          tag: 'F1 走廊',
+          desc: '全向走廊投放 3×M2A3，高空扫雾投送走廊与落点序号',
+          tier: 'c17',
+          aircraftLabel: 'C-17A',
+          deliveryMode: 'fixed_wing_corridor',
+          unitName: 'C-17 伞兵纵队 ×3',
+          count: 3,
+          corridorHalfM: 58,
+          valid: true,
+          reason: '',
+          etaSec: 14,
+        },
+        {
+          id: 'f2_lapes',
+          unitClass: 'mbt',
+          title: 'F2 · C-130J 超低空 LAPES',
+          tag: 'F2 120m跑道',
+          desc: '5m 贴地空投 · 120m 净空检查走廊与绿/红直觉反馈',
+          tier: 'c130',
+          aircraftLabel: 'C-130J',
+          deliveryMode: 'lapes',
+          unitName: 'M1A2 超低空直投',
+          count: 1,
+          lapesLenM: 120,
+          valid: true,
+          reason: '',
+          etaSec: 10,
+        },
+        {
+          id: 'f2_supply',
+          unitClass: 'supply',
+          title: 'F2 · C-130J 补给箱 60m',
+          tag: 'R60m 补给',
+          desc: '700 补给池生效圈：去除厚重半透色块，改用清晰细边界环',
+          tier: 'c130',
+          aircraftLabel: 'C-130J',
+          deliveryMode: 'supply_crate',
+          unitName: '战术补给箱 (700点)',
+          count: 1,
+          zoneRadiusM: 60,
+          zoneLabel: 'R60m 补给覆盖 · +10%回流',
+          valid: true,
+          reason: '',
+          etaSec: 11,
+        },
+        {
+          id: 'f2_decoy',
+          unitClass: 'horde',
+          title: 'F2 · C-130J 声光诱饵 450m',
+          tag: 'R450m 诱饵',
+          desc: '大范围 450m 声光诱饵圈（在 520m 营级视距下尤为清爽不糊屏）',
+          tier: 'c130',
+          aircraftLabel: 'C-130J',
+          deliveryMode: 'decoy_pod',
+          unitName: '声光诱饵舱',
+          count: 1,
+          zoneRadiusM: 450,
+          zoneLabel: 'R450m 尸群声光诱引',
+          defaultSpan: 520,
+          valid: true,
+          reason: '',
+          etaSec: 11,
+        },
+      ];
+
+      const SCHEME_DOCS = {
+        baseline: {
+          name: '0 · 现状对照（改造前问题）',
+          badge: '待重构',
+          badgeClass: 'pill-bad',
+          summary: '2D 画了完整矢量卡通直升机 + 摆动吊篮 + 虚线圆 + 实线阴影圈 + 彩色半透明扇面，导致与 3D 实景与 V-22 3D 橙环重影打架。',
+          elements: '9~14 项/点',
+          occlude: '高 (偏花哨)',
+          bullets: [
+            '<b>双重 28m 圈重影</b>：3D 橙色下洗圈外再套一条 2D 橙色虚线圆 + 10% 橙底，边缘显得脏乱。',
+            '<b>2D 卡通飞机与吊篮抢戏</b>：悬停期旋翼和吊篮在微缩地面上像贴纸玩具。',
+            '<b>文案失真</b>：CH-53K / V-22 双机重吊未映射 tandem_heavy_sling，误显示为“空投”。',
+            '<b>多车连投截断</b>：批量 ×3 预览只画 1 个落点，实际落地却排成 3 个点。',
+          ],
+        },
+        A: {
+          name: '方案 A · 极简贴地军工 L 框',
+          badge: 'V001 推荐',
+          badgeClass: 'pill-alt',
+          summary: '向《断箭 / World in Conflict》看齐：撤掉所有 2D 卡通飞机、假吊篮与大面积色块填涂，把视觉重心让给 3D 运输机与精准的角框边界。',
+          elements: '3~4 项/点',
+          occlude: '极低 (-70%)',
+          bullets: [
+            '<b>四向 L 型停机角框</b>：1.6px 高亮主线 + 3.4px 暗底描边，无论草地、沥青还是弹坑都锐利耐看。',
+            '<b>唯一单线外功能圈</b>：28m 下洗 / 60m 补给 / 450m 诱饵仅绘 1px~1.4px 清晰细虚线环（零底色糊屏，与 3D 信标完美嵌合）。',
+            '<b>实装双缺陷顺手修复</b>：正确标注「双机联吊 / 直投 / 伞降」，批量 ×3 完整展开全部落点与小序标 ①②③。',
+            '<b>轻量微标签</b>：只在主落点上方放一枚无废话半透黑金胶囊（机型 · 秒数 · 联吊）。',
+          ],
+        },
+        B: {
+          name: '方案 B · 停机坪靶环 + 朝向翼',
+          badge: '高朝向辨识',
+          badgeClass: 'pill-alt',
+          summary: '借鉴北约野战机场停机坪涂装，采用分段战术圆弧 + 醒目的单边实心三角车头标，重坦和火炮排阵时车头面向一目了然。',
+          elements: '4~5 项/点',
+          occlude: '低 (-58%)',
+          bullets: [
+            '<b>分段雷达环</b>：4 段 55° 断点弧围出机械着陆圈，几何秩序感比 L 框更柔和。',
+            '<b>大尺寸车头三角翼</b>：在朝向边缘凸出实心小箭翼，拖拽朝向时比细虚线清晰一倍。',
+            '<b>序号方框阵列</b>：多车连投采用连线节点编号，适合高频部署多个机械化排。',
+          ],
+        },
+        C: {
+          name: '方案 C · 纯 3D 信标 + 悬停微标签',
+          badge: '极限减法',
+          badgeClass: 'pill-alt',
+          summary: '极致克制方案：若开启 3D 场景自带接地光圈，2D 仅保留最细 1px 锚点十字 + 鼠标旁微标签；只在禁投红框或特殊半径圈时补线。',
+          elements: '2~3 项/点',
+          occlude: '最低 (-85%)',
+          bullets: [
+            '<b>最高 3D 沙盘纯净度</b>：地面几乎看不到 2D HUD，全由真实 3D 光圈发声。',
+            '<b>风险提示</b>：若关闭 3D 光圈或相机拉远到 500m 以上，单靠 2D 小十字不如方案 A 的 L 框好找。',
+            '<b>适用人群</b>：适合沉浸写实党，或搭配方案 A 的 L 框做成设置项「极简/标准」。',
+          ],
+        },
+        D: {
+          name: '方案 D · 光柱信标 + 接触脉冲',
+          badge: '远距最醒目',
+          badgeClass: 'pill-alt',
+          summary: '参考《绝地潜兵 2》战略配备信标：落点打出一根向上渐隐的竖直光柱，地面改为边缘渐变停机垫与 1.2s 接触脉冲环。520m 营级视距下也能一眼定位，下单后光柱保持至落地。',
+          elements: '4~5 项/点',
+          occlude: '中（光柱占上空）',
+          depth: '竖直光柱 + 脉冲扩散 + 边缘渐变',
+          bullets: [
+            '<b>竖直光柱</b>：additive 叠加渐隐梯形光束 + 2px 亮芯，草地、沙地、暗色地表都能从远处找到。',
+            '<b>边缘渐变停机垫</b>：外缘 42% → 中心 4%，范围清楚但不糊住中间的地面。',
+            '<b>3D 环不重影</b>：开启 3D 下洗圈时，2D 只补圈内渐变，不再画第二条线。',
+            '<b>禁投态</b>：光柱变红并频闪，停机垫加斜线警示纹。',
+          ],
+        },
+        E: {
+          name: '方案 E · 竖线锚针 + 悬浮信息芯片',
+          badge: '信息最清楚',
+          badgeClass: 'pill-alt',
+          summary: '参考 Apex / Valorant 标记：地面只留小接触环和软影，信息挂在一根带高度刻度的竖线顶端，用六角芯片显示单位类型剪影，旁边只用大字号显示秒数。标签离开地面，被树或建筑挡住时也能看到。',
+          elements: '3~4 项/点',
+          occlude: '低（信息在上空）',
+          depth: '竖线高度 + 地面软影 + 芯片',
+          bullets: [
+            '<b>竖线锚针</b>：白色主干 + 深色描边 + 每 10px 高度刻度，表示运输机悬停高度。',
+            '<b>六角芯片</b>：显示单位类型剪影（主战坦克 / 步战车 / 侦察车 / 补给 / 尸群，与 /ui-spec 同源）；批量投送的子落点显示序号。',
+            '<b>精简标签</b>：常态只显示倒计时；禁投或下洗才加短词；悬停展开机型、方式和单位。',
+            '<b>地面最干净</b>：只有接触环、圆点和朝向短箭头。',
+          ],
+        },
+        F: {
+          name: '方案 F · 载具占地全息虚影',
+          badge: '落点最直观',
+          badgeClass: 'pill-alt',
+          summary: '参考《星际争霸 2》建筑摆放与《英雄连 3》部署虚影：按真实车体尺寸画一块带高度的半透明全息盒（含炮塔、炮管和车头楔形），外面套一圈吊运净空虚线框。车停在哪、朝向哪，一眼就能看懂。',
+          elements: '4~6 项/点',
+          occlude: '中（车体投影）',
+          depth: '体块挤出 + 扫描线 + 接地软影',
+          bullets: [
+            '<b>真实尺寸</b>：M1A2 8.0×3.7m、M2A3 6.5×3.6m、LAV-25 6.4×2.5m；远视距下自动放大到最小 26px，保证能看清。',
+            '<b>立体体块</b>：顶面 + 侧面 + 竖棱 + 接地软影，顶面带缓慢流动的全息扫描线。',
+            '<b>净空框</b>：车体外扩 3m 的虚线框，表示吊运需要的空地。',
+            '<b>禁投态</b>：虚影整块变红并加斜线纹。',
+          ],
+        },
+        G: {
+          name: '方案 G · MOBA 渐变技能区 + 进场箭道',
+          badge: '动线最强',
+          badgeClass: 'pill-alt',
+          summary: '参考《英雄联盟》/《Dota 2》技能指示器：落点用强边缘渐变填充、粗描边和旋转扫描弧，进场方向画成一条由淡到浓的箭道，箭头沿飞行方向持续流动。',
+          elements: '4~5 项/点',
+          occlude: '中高（箭道铺地）',
+          depth: '渐变填充 + 流动箭头 + 扫描弧',
+          bullets: [
+            '<b>进场箭道</b>：宽度按单机 / 双机联吊区分，渐变从入口淡入，到落点最浓。',
+            '<b>流动箭头</b>：5 枚 V 形箭头沿航向循环移动，一眼看出飞机从哪边来。',
+            '<b>旋转扫描弧</b>：在落点圈上转动的亮弧，表示"正在选点"。',
+            '<b>风险</b>：铺地面积最大，在密集尸群上方可能遮挡敌人。',
+          ],
+        },
+        H: {
+          name: '方案 H · 融合推荐（虚影 + 锚针 + 脉冲 + 透视）',
+          badge: 'V002 推荐',
+          badgeClass: 'pill-rec',
+          summary: '把各方案最有效的部分合在一起：地面用 F 的载具全息虚影和 D 的接触脉冲，上空用 E 的竖线锚针和信息芯片；植被或建筑挡住虚影时，再在顶层画一圈透视虚线轮廓。',
+          elements: '4~5 项/点',
+          occlude: '低~中',
+          depth: '体块 + 竖线 + 脉冲 + 透视描边',
+          bullets: [
+            '<b>地面</b>：载具全息虚影（真实尺寸与朝向）加一圈 1.2s 接触脉冲，不铺大色块。',
+            '<b>上空</b>：竖线锚针 + 单位剪影芯片 + 倒计时（悬停展开完整信息），信息不被地形和植被挡住。',
+            '<b>透视描边</b>：打开「植被遮挡」后，被树冠盖住的虚影仍以虚线轮廓显示在最上层。',
+            '<b>功能圈</b>：28m 下洗 / 60m 补给 / 450m 诱饵只用 2px 虚线圈 + 四向刻度 + 中心十字。',
+          ],
+        },
+      };
+
+      const appState = {
+        scheme: 'H',
+        compareLeft: 'A',
+        ground: 'grass',
+        trees: true,
+        scenarioId: 'v22_tandem',
+        compare: true,
+        show3D: true,
+        forceVectorDrag: false,
+        span: 135,
+        yawDeg: -35,
+        anchorWorld: { x: 0, z: 0 },
+        facingYawDeg: -35,
+        draggingHeading: false,
+        hovered: false,
+        labelLean: true,
+      };
+
+      const dom = {
+        tabs: document.getElementById('scheme-tabs'),
+        scnList: document.getElementById('scenario-list'),
+        viewports: document.getElementById('viewports'),
+        vpRight: document.getElementById('vp-right'),
+        vpLeft: document.getElementById('vp-left'),
+        badgeLeft: document.getElementById('badge-left'),
+        badgeRight: document.getElementById('badge-right'),
+        canvasLeft: document.getElementById('canvas-left'),
+        canvasRight: document.getElementById('canvas-right'),
+        inspector: document.getElementById('inspector-col'),
+        btnCompare: document.getElementById('btn-compare'),
+        btnSim3D: document.getElementById('btn-sim-3d'),
+        btnSimDrag: document.getElementById('btn-sim-drag'),
+        btnTrees: document.getElementById('btn-trees'),
+        btnLabelLean: document.getElementById('btn-label-lean'),
+        leftRef: document.getElementById('left-ref'),
+        yawSlider: document.getElementById('yaw-slider'),
+        yawVal: document.getElementById('yaw-val'),
+      };
+
+      function getCurrentScenario() {
+        return SCENARIOS.find(s => s.id === appState.scenarioId) || SCENARIOS[0];
+      }
+
+      function renderSidebarList() {
+        dom.scnList.innerHTML = '';
+        for (const s of SCENARIOS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `scn-btn${s.id === appState.scenarioId ? ' is-active' : ''}`;
+          btn.innerHTML = `
+            <div class="scn-top">
+              <span>${s.title}</span>
+              <span class="scn-tag">${s.tag}</span>
+            </div>
+            <div class="scn-sub">${s.desc}</div>
+          `;
+          btn.addEventListener('click', () => {
+            appState.scenarioId = s.id;
+            appState.anchorWorld = { x: 0, z: 0 };
+            if (s.defaultSpan) setSpan(s.defaultSpan);
+            else if (appState.span > 400 && !s.defaultSpan) setSpan(135);
+            renderSidebarList();
+            renderInspector();
+          });
+          dom.scnList.appendChild(btn);
+        }
+      }
+
+      function renderInspector() {
+        const doc = SCHEME_DOCS[appState.scheme] || SCHEME_DOCS.A;
+        const scn = getCurrentScenario();
+        const modeLabel = scn.deliveryMode === 'tandem_heavy_sling' ? '双机联吊'
+          : (scn.deliveryMode === 'lapes' ? '超低空直投'
+          : (scn.deliveryMode === 'fixed_wing_corridor' ? '高空伞降'
+          : (scn.deliveryMode === 'supply_crate' ? '补给投送'
+          : (scn.deliveryMode === 'decoy_pod' ? '诱饵投送' : '吊运空降'))));
+        dom.inspector.innerHTML = `
+          <div class="sec-title"><span>当前方案评审</span></div>
+          <div class="info-card">
+            <div class="info-head">
+              <span>${doc.name}</span>
+              <span class="pill ${doc.badgeClass}">${doc.badge}</span>
+            </div>
+            <p class="info-p">${doc.summary}</p>
+            <div class="kpi-grid">
+              <div class="kpi"><div class="kpi-lbl">单落点绘制元素</div><div class="kpi-val">${doc.elements}</div></div>
+              <div class="kpi"><div class="kpi-lbl">地形遮挡 / 杂乱度</div><div class="kpi-val">${doc.occlude}</div></div>
+              ${doc.depth ? `<div class="kpi is-wide"><div class="kpi-lbl">立体 / 可读线索</div><div class="kpi-val" style="font-size:12px;">${doc.depth}</div></div>` : ''}
+            </div>
+            <ul class="bullet-list">${doc.bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+          </div>
+
+          <div class="sec-title"><span>当前场景关键核查</span></div>
+          <div class="info-card">
+            <div class="info-head">
+              <span>${scn.title}</span>
+              <span class="scn-tag">${scn.aircraftLabel}</span>
+            </div>
+            <p class="info-p">
+              <b>单位：</b>${scn.unitName} · <b>投送方式：</b>${modeLabel}<br/>
+              <b>预计着陆：</b>${scn.etaSec}s · <b>多点数量：</b>×${scn.count}
+            </p>
+            ${appState.labelLean ? `<p class="info-p"><b>精简标签（D~H）：</b>芯片显示单位剪影，旁边只显示倒计时；批量显示 ×N 角标；只在禁投或下洗时加一个短词；520m 视距只留芯片；鼠标悬停落点展开完整信息。</p>` : ''}
+            ${scn.downwashRadiusM ? `<p class="info-p" style="color:var(--warn);">重点对比：勾选顶部「叠加 3D 地面环」后看左栏现状 28m 双重影 vs 右栏纯单线清爽境界。</p>` : ''}
+            ${scn.zoneRadiusM ? `<p class="info-p" style="color:var(--ground);">重点对比：现状实心色块糊屏 vs 新方案精细虚线边界 + 边缘标尺。</p>` : ''}
+          </div>
+        `;
+      }
+
+      function setSpan(nextSpan) {
+        appState.span = nextSpan;
+        document.querySelectorAll('.mini-btn[data-span]').forEach(b => {
+          b.classList.toggle('is-active', Number(b.dataset.span) === nextSpan);
+        });
+      }
+
+      function syncLayoutChrome() {
+        const cmp = appState.compare;
+        dom.viewports.classList.toggle('is-compare', cmp);
+        dom.vpLeft.hidden = !cmp;
+        const badgeRightSpan = dom.badgeRight.querySelector('span:last-child');
+        const doc = SCHEME_DOCS[appState.scheme];
+        if (badgeRightSpan && doc) badgeRightSpan.textContent = doc.name;
+        const badgeLeftSpan = dom.badgeLeft.querySelector('span:last-child');
+        const leftDoc = SCHEME_DOCS[appState.compareLeft];
+        if (badgeLeftSpan && leftDoc) badgeLeftSpan.textContent = leftDoc.name;
+        dom.badgeLeft.classList.toggle('is-base', appState.compareLeft === 'baseline');
+        dom.leftRef.querySelectorAll('button').forEach(b => b.classList.toggle('is-active', b.dataset.left === appState.compareLeft));
+        dom.btnTrees.classList.toggle('is-on', appState.trees);
+        dom.btnTrees.setAttribute('aria-pressed', appState.trees ? 'true' : 'false');
+        document.querySelectorAll('.mini-btn[data-ground]').forEach(b => b.classList.toggle('is-active', b.dataset.ground === appState.ground));
+        dom.btnCompare.classList.toggle('is-on', cmp);
+        dom.btnCompare.setAttribute('aria-pressed', cmp ? 'true' : 'false');
+        dom.btnSim3D.classList.toggle('is-on', appState.show3D);
+        dom.btnLabelLean.classList.toggle('is-on', appState.labelLean);
+        dom.btnLabelLean.setAttribute('aria-pressed', appState.labelLean ? 'true' : 'false');
+        dom.btnSimDrag.classList.toggle('is-on', appState.forceVectorDrag);
+        document.querySelectorAll('#scheme-tabs .tab-btn').forEach(btn => {
+          btn.classList.toggle('is-active', btn.dataset.scheme === appState.scheme);
+        });
+      }
+
+      dom.tabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('.tab-btn[data-scheme]');
+        if (!btn) return;
+        appState.scheme = btn.dataset.scheme;
+        if (appState.scheme === appState.compareLeft && appState.compare) {
+          appState.compare = false;
+        }
+        syncLayoutChrome();
+        renderInspector();
+      });
+
+      dom.btnCompare.addEventListener('click', () => {
+        appState.compare = !appState.compare;
+        if (appState.compare && appState.scheme === appState.compareLeft) appState.scheme = 'H';
+        syncLayoutChrome();
+        renderInspector();
+      });
+      dom.leftRef.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-left]');
+        if (!b) return;
+        appState.compareLeft = b.dataset.left;
+        appState.compare = true;
+        if (appState.scheme === appState.compareLeft) appState.scheme = 'H';
+        syncLayoutChrome();
+        renderInspector();
+      });
+      dom.btnTrees.addEventListener('click', () => {
+        appState.trees = !appState.trees;
+        syncLayoutChrome();
+      });
+      document.querySelectorAll('.mini-btn[data-ground]').forEach(btn => {
+        btn.addEventListener('click', () => { appState.ground = btn.dataset.ground; syncLayoutChrome(); });
+      });
+      dom.btnSim3D.addEventListener('click', () => {
+        appState.show3D = !appState.show3D;
+        syncLayoutChrome();
+      });
+      dom.btnLabelLean.addEventListener('click', () => {
+        appState.labelLean = !appState.labelLean;
+        syncLayoutChrome();
+        renderInspector();
+      });
+      dom.btnSimDrag.addEventListener('click', () => {
+        appState.forceVectorDrag = !appState.forceVectorDrag;
+        syncLayoutChrome();
+      });
+      document.querySelectorAll('.mini-btn[data-span]').forEach(btn => {
+        btn.addEventListener('click', () => setSpan(Number(btn.dataset.span)));
+      });
+      dom.yawSlider.addEventListener('input', () => {
+        appState.yawDeg = Number(dom.yawSlider.value);
+        appState.facingYawDeg = appState.yawDeg;
+        dom.yawVal.textContent = `${appState.yawDeg}°`;
+      });
+
+      function bindCanvasInteraction(canvas) {
+        const toWorld = (ev) => {
+          const r = canvas.getBoundingClientRect();
+          const pxPerM = Math.min(r.width, r.height) / appState.span;
+          const dx = (ev.clientX - r.left - r.width * 0.5) / pxPerM;
+          const dz = (ev.clientY - r.top - r.height * 0.5) / (pxPerM * 0.78);
+          return { x: dx, z: dz };
+        };
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          const pt = toWorld(e);
+          appState.anchorWorld = pt;
+          appState.draggingHeading = true;
+          canvas.setPointerCapture?.(e.pointerId);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!appState.draggingHeading) return;
+          const pt = toWorld(e);
+          const dx = pt.x - appState.anchorWorld.x;
+          const dz = pt.z - appState.anchorWorld.z;
+          if (Math.hypot(dx, dz) > 4) {
+            const ang = (Math.atan2(dx, -dz) * 180) / Math.PI;
+            appState.facingYawDeg = Math.round(ang);
+            appState.yawDeg = appState.facingYawDeg;
+            dom.yawSlider.value = String(Math.max(-180, Math.min(180, appState.facingYawDeg)));
+            dom.yawVal.textContent = `${appState.facingYawDeg}°`;
+          }
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          const r = canvas.getBoundingClientRect();
+          canvas._hover = { x: e.clientX - r.left, y: e.clientY - r.top };
+        });
+        canvas.addEventListener('pointerleave', () => { canvas._hover = null; });
+        const endDrag = () => { appState.draggingHeading = false; };
+        canvas.addEventListener('pointerup', endDrag);
+        canvas.addEventListener('pointercancel', endDrag);
+      }
+      bindCanvasInteraction(dom.canvasLeft);
+      bindCanvasInteraction(dom.canvasRight);
+
+      // 投影辅助：模拟正交 48° 俯视微缩沙盘投影（y 压缩比 ~0.78）
+      function makeProjector(w, h) {
+        const ppm = Math.min(w, h) / appState.span;
+        return (wx, wz, altM = 0) => ({
+          x: w * 0.5 + wx * ppm,
+          y: h * 0.5 + wz * ppm * 0.76 - altM * ppm * 0.65,
+          ppm,
+        });
+      }
+
+      // 模拟真实机场微缩地形底座 + 3D 建筑物 + 模拟 3D 橙色下洗环
+      const GROUND_PALETTES = {
+        grass: { base: '#5b6630', dots: ['#6f7c3b', '#4a5426', '#7d8a45'], grid: 'rgba(0,0,0,0.05)' },
+        dark: { base: '#242c28', dots: [], grid: 'rgba(255,255,255,0.03)' },
+        sand: { base: '#a69a74', dots: ['#b8ad86', '#948863', '#c2b892'], grid: 'rgba(0,0,0,0.05)' },
+      };
+      function drawDioramaTerrain(ctx, w, h, proj, scn, nowSec) {
+        const pal = GROUND_PALETTES[appState.ground] || GROUND_PALETTES.grass;
+        ctx.fillStyle = pal.base;
+        ctx.fillRect(0, 0, w, h);
+        if (pal.dots.length) {
+          let seed = 1337;
+          const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+          for (let i = 0; i < 900; i++) {
+            ctx.fillStyle = pal.dots[i % pal.dots.length];
+            const s = 1 + Math.floor(rnd() * 3);
+            ctx.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), s, s);
+          }
+        }
+
+        // 机场斜向混凝土主跑道 + 滑行道
+        const roadA = proj(-180, -90);
+        const roadB = proj(190, 85);
+        ctx.save();
+        ctx.strokeStyle = '#3c424b';
+        ctx.lineWidth = Math.max(20, 32 * roadA.ppm);
+        ctx.lineCap = 'butt';
+        ctx.beginPath();
+        ctx.moveTo(roadA.x, roadA.y);
+        ctx.lineTo(roadB.x, roadB.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(228, 224, 200, 0.28)';
+        ctx.lineWidth = Math.max(1.2, 1.4 * roadA.ppm);
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.moveTo(roadA.x, roadA.y);
+        ctx.lineTo(roadB.x, roadB.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 等高微弱草地色块与地面微网格
+        ctx.strokeStyle = pal.grid;
+        ctx.lineWidth = 1;
+        const stepM = appState.span >= 400 ? 100 : 25;
+        for (let gx = -500; gx <= 500; gx += stepM) {
+          const p0 = proj(gx, -500);
+          const p1 = proj(gx, 500);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        }
+        for (let gz = -500; gz <= 500; gz += stepM) {
+          const p0 = proj(-500, gz);
+          const p1 = proj(500, gz);
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        }
+
+        // 若有障碍阻塞场景，画几座 3D 立体灰色航站楼/机库体块
+        if (scn.hasObstacle) {
+          const bx = appState.anchorWorld.x + 14;
+          const bz = appState.anchorWorld.z - 10;
+          const p0 = proj(bx - 16, bz - 11, 0);
+          const p1 = proj(bx + 16, bz + 11, 0);
+          const top0 = proj(bx - 16, bz - 11, 14);
+          const top1 = proj(bx + 16, bz + 11, 14);
+          ctx.fillStyle = '#333b48';
+          ctx.fillRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y);
+          ctx.fillStyle = '#505b6d';
+          ctx.fillRect(top0.x, top0.y, top1.x - top0.x, top1.y - top0.y);
+          ctx.strokeStyle = 'rgba(255, 91, 110, 0.55)';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(top0.x, top0.y, top1.x - top0.x, top1.y - top0.y);
+        }
+
+        // 模拟 3D 场景中 V-22 自带的实心橙色下洗接地环（与 2D 标绘层真正叠加的 3D 图层；已按工程师要求移除 M18 烟雾）
+        if (appState.show3D && scn.downwashRadiusM) {
+          const c = appState.anchorWorld;
+          const centerPx = proj(c.x, c.z, 0);
+          const ppm = centerPx.ppm;
+          ctx.beginPath();
+          ctx.ellipse(centerPx.x, centerPx.y, scn.downwashRadiusM * ppm, scn.downwashRadiusM * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 138, 42, 0.85)';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function computePoints(scn) {
+        const yawRad = (appState.yawDeg * Math.PI) / 180;
+        const dirX = Math.sin(yawRad);
+        const dirZ = -Math.cos(yawRad);
+        const count = scn.count || 1;
+        const spacing = scn.corridorHalfM ? 36 : 24;
+        const pts = [];
+        for (let i = 0; i < count; i++) {
+          const off = (i - (count - 1) * 0.5) * spacing;
+          pts.push({
+            x: appState.anchorWorld.x + dirX * off,
+            z: appState.anchorWorld.z + dirZ * off,
+            idx: i,
+          });
+        }
+        return { pts, dirX, dirZ, yawRad };
+      }
+
+      function drawTag(ctx, x, y, text, color) {
+        ctx.save();
+        ctx.font = '800 11px "Cascadia Mono","Microsoft YaHei UI",sans-serif';
+        const tw = ctx.measureText(text).width + 14;
+        const bx = x - tw * 0.5;
+        const by = y - 10;
+        ctx.fillStyle = 'rgba(10, 12, 18, 0.88)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#edf2fa';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y);
+        ctx.restore();
+      }
+
+      // 方案 0：现状花哨版绘制（还原用户截图里真实 2D 标绘层杂乱感）
+      function drawBaselineMarkers(ctx, w, h, proj, scn, nowSec) {
+        const { pts, dirX, dirZ, yawRad } = computePoints(scn);
+        const rawLabel = scn.deliveryMode === 'lapes' ? '超低空直投'
+          : (scn.deliveryMode === 'fixed_wing_corridor' ? '高空伞降' : '空投');
+        const col = scn.valid ? (scn.tier === 'v22' ? '#ff8c3a' : (scn.aircraftLabel.startsWith('C-') ? '#b197fc' : '#68c8ff')) : '#ff5b6e';
+        const centerPt = pts[Math.floor(pts.length / 2)];
+        const cPx = proj(centerPt.x, centerPt.z);
+        const ppm = cPx.ppm;
+
+        // 1) 现状多车 BUG：批量只取 maxPerFlight=1，这里按现状仅画 1 点（除非 F1 走廊）
+        const renderPts = (scn.deliveryMode === 'fixed_wing_corridor') ? pts : [centerPt];
+
+        // 2) 厚重实底功能圈 & 重复 28m 橙虚线圆
+        if (scn.downwashRadiusM) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 140, 58, 0.12)';
+          ctx.strokeStyle = '#ff8c3a';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([7, 4]);
+          ctx.beginPath();
+          ctx.ellipse(cPx.x, cPx.y, scn.downwashRadiusM * ppm, scn.downwashRadiusM * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        if (scn.zoneRadiusM) {
+          ctx.save();
+          ctx.fillStyle = scn.deliveryMode === 'supply_crate' ? 'rgba(56, 229, 192, 0.13)' : 'rgba(255, 140, 58, 0.12)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.ellipse(cPx.x, cPx.y, scn.zoneRadiusM * ppm, scn.zoneRadiusM * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (scn.lapesLenM) {
+          const pA = proj(centerPt.x - dirX * 60, centerPt.z - dirZ * 60);
+          const pB = proj(centerPt.x + dirX * 60, centerPt.z + dirZ * 60);
+          ctx.save();
+          ctx.strokeStyle = scn.valid ? 'rgba(56, 229, 192, 0.34)' : 'rgba(255, 91, 110, 0.36)';
+          ctx.lineWidth = Math.max(18, 22 * ppm);
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(pA.x, pA.y); ctx.lineTo(pB.x, pB.y); ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3) 多点虚线框 + 着陆圈 + 卡通旋翼机 + 摆动吊篮
+        for (const p of renderPts) {
+          const sp = proj(p.x, p.z);
+          const rPx = Math.max(14, Math.min(28, 7.2 * ppm));
+          ctx.save();
+          ctx.fillStyle = scn.valid ? 'rgba(56, 229, 192, 0.15)' : 'rgba(255, 91, 110, 0.22)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, rPx, rPx * 0.76, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 现状花哨卡通旋转旋翼 + 摇晃吊篮（正是工程师截图里反馈的视觉噪音）
+          if (!scn.aircraftLabel.startsWith('C-')) {
+            const sway = Math.sin(nowSec * 3.8) * 3.5;
+            const boxY = sp.y - 4;
+            const heliY = sp.y - 34;
+            ctx.strokeStyle = 'rgba(240, 211, 114, 0.85)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(sp.x - 4, heliY + 4); ctx.lineTo(sp.x + sway - 4, boxY - 4);
+            ctx.moveTo(sp.x + 4, heliY + 4); ctx.lineTo(sp.x + sway + 4, boxY - 4);
+            ctx.stroke();
+            ctx.fillStyle = col;
+            ctx.fillRect(sp.x + sway - 7, boxY - 5, 14, 10);
+
+            // 卡通飞机轮廓 + 转动的双旋翼十字
+            ctx.fillStyle = 'rgba(12, 16, 24, 0.9)';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(sp.x, heliY, 15, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            const rot = nowSec * 14;
+            for (const offX of (scn.tier === 'v22' ? [-14, 14] : [0])) {
+              ctx.beginPath();
+              const rx = sp.x + offX;
+              ctx.moveTo(rx + Math.cos(rot) * 16, heliY + Math.sin(rot) * 9);
+              ctx.lineTo(rx - Math.cos(rot) * 16, heliY - Math.sin(rot) * 9);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // 拖出朝向重箭环
+        if (scn.vectorDrag || appState.forceVectorDrag || appState.draggingHeading) {
+          const nose = proj(centerPt.x + dirX * 26, centerPt.z + dirZ * 26);
+          ctx.save();
+          ctx.strokeStyle = '#f0d372';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(cPx.x, cPx.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
+          ctx.fillStyle = '#f0d372';
+          ctx.beginPath(); ctx.arc(nose.x, nose.y, 5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        const labelTxt = scn.valid
+          ? `${scn.aircraftLabel}${scn.deliveryMode === 'tandem_heavy_sling' ? '×2' : ''} · ${rawLabel} · ${scn.etaSec}s`
+          : `✕ ${scn.reason}`;
+        drawTag(ctx, cPx.x, cPx.y - 54, labelTxt, col);
+      }
+
+      // 方案 A：极简贴地军工 L 框（推荐）
+      function drawSchemeA(ctx, w, h, proj, scn) {
+        const { pts, dirX, dirZ, yawRad } = computePoints(scn);
+        const modeLabel = scn.deliveryMode === 'tandem_heavy_sling' ? '双机联吊'
+          : (scn.deliveryMode === 'lapes' ? '超低空直投'
+          : (scn.deliveryMode === 'fixed_wing_corridor' ? '高空伞降'
+          : (scn.deliveryMode === 'supply_crate' ? '补给直投'
+          : (scn.deliveryMode === 'decoy_pod' ? '诱饵投放' : '重型吊运'))));
+        const col = scn.valid ? (scn.tier === 'v22' ? '#ff9b4a' : (scn.aircraftLabel.startsWith('C-') ? '#b197fc' : '#38e5c0')) : '#ff5b6e';
+        const cPt = pts[Math.floor(pts.length / 2)];
+        const cPx = proj(cPt.x, cPt.z);
+        const ppm = cPx.ppm;
+
+        // 1) 极轻入场虚线航向（只画一条细线导引飞机方向）
+        const entryStart = proj(cPt.x - dirX * 52, cPt.z - dirZ * 52);
+        const exitTip = proj(cPt.x + dirX * (pts.length > 1 ? 42 : 24), cPt.z + dirZ * (pts.length > 1 ? 42 : 24));
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = scn.valid ? 'rgba(237, 242, 250, 0.36)' : 'rgba(255, 91, 110, 0.45)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(entryStart.x, entryStart.y); ctx.lineTo(exitTip.x, exitTip.y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        // 2) 若与 3D 自带 28m 下洗圈并存，只补极其轻微的外界虚线基准（或跳过内填色，零双环脏感）；若无 3D 环或为 60m/450m 半径圈，则画单条 1.3px 细圈
+        const ringR = scn.zoneRadiusM || (!appState.show3D && scn.downwashRadiusM ? scn.downwashRadiusM : 0);
+        if (ringR > 0) {
+          ctx.save();
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = 'rgba(10, 12, 18, 0.72)';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.ellipse(cPx.x, cPx.y, ringR * ppm, ringR * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.35;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+          drawTag(ctx, cPx.x + ringR * ppm * 0.72, cPx.y - ringR * ppm * 0.45, scn.zoneLabel || `R${ringR}m`, col);
+        } else if (scn.downwashRadiusM && appState.show3D) {
+          // 贴着 3D 橙圈右下沿仅放一枚微标，不重复再画一个 2D 圆！
+          drawTag(ctx, cPx.x + scn.downwashRadiusM * ppm * 0.68, cPx.y + scn.downwashRadiusM * ppm * 0.44, '28m 下洗震退', '#ff9b4a');
+        }
+
+        // LAPES 走廊：只画两边极细边轨线（无厚重半透明底色）
+        if (scn.lapesLenM) {
+          const perpX = -dirZ;
+          const perpZ = dirX;
+          ctx.save();
+          for (const side of [-1, 1]) {
+            const p0 = proj(cPt.x - dirX * 60 + perpX * side * 9, cPt.z - dirZ * 60 + perpZ * side * 9);
+            const p1 = proj(cPt.x + dirX * 60 + perpX * side * 9, cPt.z + dirZ * 60 + perpZ * side * 9);
+            ctx.strokeStyle = 'rgba(10,12,18,0.72)'; ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 3) 每个真实落点绘制干净 L 型军工角框 + 中心微小十字 + 序号（批量多车时显示 1/2/3）
+        pts.forEach((p, idx) => {
+          const sp = proj(p.x, p.z);
+          const halfW = Math.max(12, Math.min(22, 6.2 * ppm));
+          const halfH = halfW * 0.76;
+          const arm = Math.max(5, halfW * 0.42);
+          const x0 = sp.x - halfW, x1 = sp.x + halfW, y0 = sp.y - halfH, y1 = sp.y + halfH;
+
+          const drawCorners = () => {
+            ctx.beginPath();
+            ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0);
+            ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm);
+            ctx.moveTo(x0, y1 - arm); ctx.lineTo(x0, y1); ctx.lineTo(x0 + arm, y1);
+            ctx.moveTo(x1 - arm, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - arm);
+            ctx.moveTo(sp.x - 4, sp.y); ctx.lineTo(sp.x + 4, sp.y);
+            ctx.moveTo(sp.x, sp.y - 3); ctx.lineTo(sp.x, sp.y + 3);
+            ctx.stroke();
+          };
+          ctx.save();
+          ctx.lineCap = 'square';
+          ctx.strokeStyle = 'rgba(9, 10, 15, 0.85)';
+          ctx.lineWidth = 3.4;
+          drawCorners();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.65;
+          drawCorners();
+          if (pts.length > 1) {
+            ctx.fillStyle = '#edf2fa';
+            ctx.font = '800 10px "Cascadia Mono",sans-serif';
+            ctx.fillText(String(idx + 1), x1 + 4, y0 + 8);
+          }
+          ctx.restore();
+        });
+
+        // 4) 拖出车头朝向：一根精细前突方向短矢
+        if (scn.vectorDrag || appState.forceVectorDrag || appState.draggingHeading) {
+          const nose = proj(cPt.x + dirX * 18, cPt.z + dirZ * 18);
+          const ux = (nose.x - cPx.x), uy = (nose.y - cPx.y);
+          const len = Math.max(1, Math.hypot(ux, uy));
+          const vx = ux / len, vy = uy / len;
+          ctx.save();
+          ctx.strokeStyle = '#f0d372';
+          ctx.fillStyle = '#f0d372';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(cPx.x, cPx.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(nose.x + vx * 6, nose.y + vy * 6);
+          ctx.lineTo(nose.x - vy * 4.5, nose.y + vx * 4.5);
+          ctx.lineTo(nose.x + vy * 4.5, nose.y - vx * 4.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const labelTxt = scn.valid
+          ? `${scn.aircraftLabel}${pts.length > 1 ? ` ×${pts.length}` : ''} · ${modeLabel} ${scn.etaSec}s`
+          : `✕ ${scn.reason}`;
+        drawTag(ctx, cPx.x, cPx.y - 26, labelTxt, col);
+      }
+
+      // 方案 B：停机坪分段靶环 + 朝向三角翼
+      function drawSchemeB(ctx, w, h, proj, scn) {
+        const { pts, dirX, dirZ } = computePoints(scn);
+        const modeLabel = scn.deliveryMode === 'tandem_heavy_sling' ? '双机联吊'
+          : (scn.deliveryMode === 'lapes' ? 'LAPES 直投' : (scn.deliveryMode === 'fixed_wing_corridor' ? '高空伞降' : '重吊部署'));
+        const col = scn.valid ? (scn.tier === 'v22' ? '#ff9b4a' : '#f0d372') : '#ff5b6e';
+        const cPt = pts[Math.floor(pts.length / 2)];
+        const cPx = proj(cPt.x, cPt.z);
+        const ppm = cPx.ppm;
+
+        const ringR = scn.zoneRadiusM || (!appState.show3D && scn.downwashRadiusM ? scn.downwashRadiusM : 0);
+        if (ringR > 0) {
+          ctx.save();
+          ctx.setLineDash([12, 8]);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(cPx.x, cPx.y, ringR * ppm, ringR * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        pts.forEach((p, idx) => {
+          const sp = proj(p.x, p.z);
+          const rx = Math.max(13, Math.min(23, 6.4 * ppm));
+          const ry = rx * 0.76;
+          ctx.save();
+          for (let q = 0; q < 4; q++) {
+            const a0 = q * Math.PI * 0.5 + 0.18;
+            const a1 = (q + 1) * Math.PI * 0.5 - 0.18;
+            ctx.beginPath();
+            ctx.ellipse(sp.x, sp.y, rx, ry, 0, a0, a1);
+            ctx.strokeStyle = 'rgba(9,10,15,0.85)'; ctx.lineWidth = 3.2; ctx.stroke();
+            ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.stroke();
+          }
+          // 实心车头朝向三角翼
+          const tip = proj(p.x + dirX * 9.5, p.z + dirZ * 9.5);
+          const vx = tip.x - sp.x, vy = tip.y - sp.y;
+          const vlen = Math.max(1, Math.hypot(vx, vy));
+          const nx = vx / vlen, ny = vy / vlen;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.moveTo(tip.x + nx * 7, tip.y + ny * 7);
+          ctx.lineTo(tip.x - ny * 5, tip.y + nx * 5);
+          ctx.lineTo(tip.x + ny * 5, tip.y - nx * 5);
+          ctx.closePath();
+          ctx.fill();
+          if (pts.length > 1) {
+            ctx.fillStyle = '#edf2fa';
+            ctx.font = '800 10px "Cascadia Mono",sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(String(idx + 1), sp.x, sp.y);
+          }
+          ctx.restore();
+        });
+
+        const labelTxt = scn.valid ? `${scn.aircraftLabel} · ${modeLabel} ${scn.etaSec}s` : `✕ ${scn.reason}`;
+        drawTag(ctx, cPx.x, cPx.y - 28, labelTxt, col);
+      }
+
+      // 方案 C：信标极简版（几乎纯 3D，只留 1px 十字与必要界线）
+      function drawSchemeC(ctx, w, h, proj, scn) {
+        const { pts, dirX, dirZ } = computePoints(scn);
+        const col = scn.valid ? '#edf2fa' : '#ff5b6e';
+        const cPt = pts[Math.floor(pts.length / 2)];
+        const cPx = proj(cPt.x, cPt.z);
+        const ppm = cPx.ppm;
+
+        if (scn.zoneRadiusM) {
+          ctx.save();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = scn.deliveryMode === 'supply_crate' ? 'rgba(56, 229, 192, 0.78)' : 'rgba(255, 140, 58, 0.78)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.ellipse(cPx.x, cPx.y, scn.zoneRadiusM * ppm, scn.zoneRadiusM * ppm * 0.76, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+        for (const p of pts) {
+          const sp = proj(p.x, p.z);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(sp.x - 8, sp.y); ctx.lineTo(sp.x + 8, sp.y);
+          ctx.moveTo(sp.x, sp.y - 6); ctx.lineTo(sp.x, sp.y + 6);
+          ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = 1.25; ctx.stroke();
+          ctx.restore();
+        }
+        if (scn.vectorDrag || appState.forceVectorDrag || appState.draggingHeading) {
+          const nose = proj(cPt.x + dirX * 16, cPt.z + dirZ * 16);
+          ctx.save();
+          ctx.strokeStyle = '#f0d372'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(cPx.x, cPx.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
+          ctx.restore();
+        }
+        drawTag(ctx, cPx.x + 34, cPx.y - 20, scn.valid ? `${scn.aircraftLabel} · ${scn.etaSec}s` : `✕ ${scn.reason}`, scn.valid ? '#f0d372' : '#ff5b6e');
+      }
+
+      // ================= V002 立体可读组：通用绘制工具 =================
+      const TAU = Math.PI * 2;
+      const OUTLINE = 'rgba(6, 8, 12, 0.8)';
+      const VIEW = { w: 9999, h: 9999 };
+      function hexA(hex, a) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`;
+      }
+      function colOf(scn) {
+        if (!scn.valid) return '#ff5b6e';
+        if (scn.tier === 'v22') return '#ffa04d';
+        if (scn.aircraftLabel.startsWith('C-')) return '#ffc94d';
+        return '#6fe0ff';
+      }
+      function modeOf(scn) {
+        return ({
+          tandem_heavy_sling: '双机联吊', single_heavy_sling: '单机重吊', ch47_sling: '吊运连投', sling: '吊运空降',
+          lapes: 'LAPES 超低空直投', fixed_wing_corridor: '高空伞降', supply_crate: '补给箱直投', decoy_pod: '诱饵舱投放',
+        })[scn.deliveryMode] || '吊运空降';
+      }
+      function shortCode(scn) {
+        return ({ ch47: '47', ch53: '53K', v22: '22', c17: '17', c130: '130' })[scn.tier] || '?';
+      }
+      function labelTexts(scn, pts) {
+        if (!scn.valid) return ['✕ 禁止投送', scn.reason];
+        const n = pts.length > 1 ? ` ×${pts.length}` : '';
+        const pair = scn.deliveryMode === 'tandem_heavy_sling' ? ' ×2机' : '';
+        return [`${scn.aircraftLabel}${pair}${n} · ${scn.etaSec}s`, `${modeOf(scn)} · ${scn.unitName}`];
+      }
+      function padPx(ppm) { return Math.max(14, Math.min(30, 7 * ppm)); }
+      function polyPath(ctx, poly) {
+        poly.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+        ctx.closePath();
+      }
+      // 深色描边 + 亮色主线：任何地表都保持对比
+      function dualStroke(ctx, build, col, w = 2, ow = 4.4, dash = null) {
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        if (dash) ctx.setLineDash(dash);
+        ctx.beginPath();
+        build();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = ow;
+        ctx.stroke();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // 边缘亮、中心淡的径向渐变（MOBA 技能区式）
+      function edgeFill(ctx, cx, cy, rPx, col, edgeA, innerStop = 0.5) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(1, 0.76);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rPx);
+        g.addColorStop(0, hexA(col, 0.03));
+        g.addColorStop(innerStop, hexA(col, 0.04));
+        g.addColorStop(0.9, hexA(col, edgeA));
+        g.addColorStop(1, hexA(col, edgeA * 0.7));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, rPx, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      function hatchClip(ctx, buildClip, col, bounds) {
+        ctx.save();
+        ctx.beginPath();
+        buildClip();
+        ctx.clip();
+        ctx.strokeStyle = hexA(col, 0.55);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let x = bounds.x0 - bounds.h; x < bounds.x1; x += 6) {
+          ctx.moveTo(x, bounds.y1);
+          ctx.lineTo(x + bounds.h, bounds.y0);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      function hatchEllipse(ctx, cx, cy, rPx, col) {
+        hatchClip(ctx, () => ctx.ellipse(cx, cy, rPx, rPx * 0.76, 0, 0, TAU), col,
+          { x0: cx - rPx, x1: cx + rPx, y0: cy - rPx, y1: cy + rPx, h: rPx * 2 });
+      }
+      function pulseRing(ctx, cx, cy, rPx, col, nowSec, period = 1.2) {
+        for (let k = 0; k < 2; k++) {
+          const t = ((nowSec / period) + k * 0.5) % 1;
+          const r = rPx * (0.55 + 0.75 * t);
+          ctx.save();
+          ctx.globalAlpha = (1 - t) * 0.85;
+          dualStroke(ctx, () => ctx.ellipse(cx, cy, r, r * 0.76, 0, 0, TAU), col, 1.8, 3.6);
+          ctx.restore();
+        }
+      }
+      function headingWedge(ctx, proj, p, dirX, dirZ, rM, col) {
+        const rx = -dirZ, rz = dirX;
+        const tip = proj(p.x + dirX * (rM + 4), p.z + dirZ * (rM + 4));
+        const l = proj(p.x + dirX * (rM - 0.5) + rx * 2.6, p.z + dirZ * (rM - 0.5) + rz * 2.6);
+        const r = proj(p.x + dirX * (rM - 0.5) - rx * 2.6, p.z + dirZ * (rM - 0.5) - rz * 2.6);
+        ctx.save();
+        ctx.beginPath();
+        polyPath(ctx, [tip, l, r]);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.restore();
+      }
+      function drawChevrons(ctx, proj, cPt, dirX, dirZ, fromM, toM, halfWm, col, nowSec, n = 5) {
+        const rx = -dirZ, rz = dirX;
+        const len = toM - fromM;
+        for (let i = 0; i < n; i++) {
+          const t = (nowSec * 0.5 + i / n) % 1;
+          const a = fromM + len * t;
+          const tip = proj(cPt.x + dirX * (a + halfWm * 0.8), cPt.z + dirZ * (a + halfWm * 0.8));
+          const l = proj(cPt.x + dirX * a + rx * halfWm, cPt.z + dirZ * a + rz * halfWm);
+          const r = proj(cPt.x + dirX * a - rx * halfWm, cPt.z + dirZ * a - rz * halfWm);
+          ctx.save();
+          ctx.globalAlpha = Math.sin(t * Math.PI);
+          dualStroke(ctx, () => { ctx.moveTo(l.x, l.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(r.x, r.y); }, col, 2.2, 4.6);
+          ctx.restore();
+        }
+      }
+      // 两级信息标签：主行（机型·秒数）大字 + 副行（方式·单位）小字，带投影与色条
+      function drawTag2(ctx, x, yBottom, main, sub, col, align = 'center') {
+        ctx.save();
+        const mainFont = '800 12px "Microsoft YaHei UI","Cascadia Mono",sans-serif';
+        const subFont = '600 10px "Microsoft YaHei UI",sans-serif';
+        ctx.font = mainFont;
+        const mw = ctx.measureText(main).width;
+        ctx.font = subFont;
+        const sw = sub ? ctx.measureText(sub).width : 0;
+        const w = Math.max(mw, sw) + 20;
+        const h = sub ? 34 : 22;
+        // 夹紧在视口内：大半径功能圈（如 450m 诱饵）的标签不再被裁出画面
+        const bx = Math.max(6, Math.min(VIEW.w - w - 6, align === 'left' ? x : x - w / 2));
+        const by = Math.max(34, Math.min(VIEW.h - h - 6, yBottom - h));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath(); ctx.roundRect(bx + 1.5, by + 2, w, h, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(9, 11, 16, 0.93)';
+        ctx.strokeStyle = hexA(col, 0.75);
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(bx, by, w, h, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.fillRect(bx, by + 3, 3, h - 6);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.font = mainFont;
+        ctx.fillStyle = '#f4f7fc';
+        ctx.fillText(main, bx + 10, by + (sub ? 12 : h / 2));
+        if (sub) {
+          ctx.font = subFont;
+          ctx.fillStyle = '#aab5c7';
+          ctx.fillText(sub, bx + 10, by + 25);
+        }
+        ctx.restore();
+      }
+      function drawChip(ctx, x, y, text, col, r, alarm) {
+        const hex = [];
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI / 6 + k * Math.PI / 3;
+          hex.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r });
+        }
+        ctx.save();
+        ctx.beginPath(); polyPath(ctx, hex);
+        ctx.fillStyle = alarm ? 'rgba(70, 12, 20, 0.95)' : 'rgba(9, 11, 16, 0.95)';
+        ctx.fill();
+        ctx.restore();
+        dualStroke(ctx, () => polyPath(ctx, hex), col, 2, 4.2);
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.font = `900 ${r >= 12 ? 10 : 9}px "Cascadia Mono",sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, x, y + 0.5);
+        ctx.restore();
+      }
+      function drawBeam(ctx, x, yG, H, col, nowSec, wPx, alarm) {
+        const flick = alarm ? (Math.sin(nowSec * 12) > 0 ? 1 : 0.45) : (0.86 + 0.14 * Math.sin(nowSec * 5.2));
+        ctx.save();
+        const gd = ctx.createLinearGradient(0, yG, 0, yG - H);
+        gd.addColorStop(0, 'rgba(0,0,0,0.4)');
+        gd.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.strokeStyle = gd;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x, yG); ctx.lineTo(x, yG - H); ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createLinearGradient(0, yG, 0, yG - H);
+        g.addColorStop(0, hexA(col, 0.5 * flick));
+        g.addColorStop(0.35, hexA(col, 0.22 * flick));
+        g.addColorStop(1, hexA(col, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        polyPath(ctx, [{ x: x - wPx / 2, y: yG }, { x: x - wPx * 0.28, y: yG - H }, { x: x + wPx * 0.28, y: yG - H }, { x: x + wPx / 2, y: yG }]);
+        ctx.fill();
+        const g2 = ctx.createLinearGradient(0, yG, 0, yG - H);
+        g2.addColorStop(0, hexA(col, 0.95 * flick));
+        g2.addColorStop(1, hexA(col, 0.08));
+        ctx.strokeStyle = g2;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, yG); ctx.lineTo(x, yG - H); ctx.stroke();
+        const rg = ctx.createRadialGradient(x, yG, 0, x, yG, wPx * 1.6);
+        rg.addColorStop(0, hexA(col, 0.6 * flick));
+        rg.addColorStop(1, hexA(col, 0));
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.ellipse(x, yG, wPx * 1.6, wPx * 0.9, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      // 功能圈 / LAPES 走廊 / F1 走廊 / 下洗圈：V002 共用
+      function drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, style) {
+        const c = proj(cPt.x, cPt.z);
+        const ppm = c.ppm;
+        const rx = -dirZ, rz = dirX;
+        if (scn.zoneRadiusM) {
+          const zc = !scn.valid ? col : (scn.deliveryMode === 'supply_crate' ? '#5ef0b8' : '#ffa04d');
+          const rp = scn.zoneRadiusM * ppm;
+          if (style === 'edge') edgeFill(ctx, c.x, c.y, rp, zc, 0.26, 0.6);
+          dualStroke(ctx, () => ctx.ellipse(c.x, c.y, rp, rp * 0.76, 0, 0, TAU), zc, 2, 4.4, style === 'edge' ? null : [10, 7]);
+          for (let k = 0; k < 4; k++) {
+            const a = k * Math.PI / 2;
+            const ex = Math.cos(a), ey = Math.sin(a) * 0.76;
+            dualStroke(ctx, () => { ctx.moveTo(c.x + ex * rp, c.y + ey * rp); ctx.lineTo(c.x + ex * (rp - 10), c.y + ey * (rp - 10)); }, zc, 2, 4.4);
+          }
+          dualStroke(ctx, () => { ctx.moveTo(c.x - 7, c.y); ctx.lineTo(c.x + 7, c.y); ctx.moveTo(c.x, c.y - 5); ctx.lineTo(c.x, c.y + 5); }, zc, 1.8, 4);
+        }
+        if (scn.downwashRadiusM) {
+          const rp = scn.downwashRadiusM * ppm;
+          edgeFill(ctx, c.x, c.y, rp, '#ffa04d', 0.22, 0.62);
+          // 3D 橙环已负责描边时，2D 只补内缘渐变，避免双环重影
+          if (!appState.show3D) dualStroke(ctx, () => ctx.ellipse(c.x, c.y, rp, rp * 0.76, 0, 0, TAU), '#ffa04d', 2, 4.4, [9, 6]);
+        }
+        const band = scn.lapesLenM ? { half: scn.lapesLenM / 2, hw: 14 } : (scn.corridorHalfM ? { half: 110, hw: scn.corridorHalfM * 0.42 } : null);
+        if (band) {
+          const q = [[-band.half, -band.hw], [band.half, -band.hw], [band.half, band.hw], [-band.half, band.hw]]
+            .map(([a, b]) => proj(cPt.x + dirX * a + rx * b, cPt.z + dirZ * a + rz * b));
+          const s = proj(cPt.x - dirX * band.half, cPt.z - dirZ * band.half);
+          const e = proj(cPt.x + dirX * band.half, cPt.z + dirZ * band.half);
+          if (style === 'edge') {
+            const g = ctx.createLinearGradient(s.x, s.y, e.x, e.y);
+            g.addColorStop(0, hexA(col, 0.02));
+            g.addColorStop(1, hexA(col, 0.24));
+            ctx.save(); ctx.fillStyle = g; ctx.beginPath(); polyPath(ctx, q); ctx.fill(); ctx.restore();
+          }
+          dualStroke(ctx, () => { ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.moveTo(q[3].x, q[3].y); ctx.lineTo(q[2].x, q[2].y); },
+            col, 2, 4.4, scn.corridorHalfM ? [10, 7] : null);
+          drawChevrons(ctx, proj, cPt, dirX, dirZ, -band.half, band.half, Math.min(band.hw * 0.6, 10), col, nowSec, 5);
+        }
+      }
+      function zoneTag(ctx, proj, scn, cPt, col) {
+        if (!scn.zoneRadiusM) return;
+        const c = proj(cPt.x, cPt.z);
+        const rp = scn.zoneRadiusM * c.ppm;
+        const zt = appState.labelLean ? `R${scn.zoneRadiusM}m` : (scn.zoneLabel || `R${scn.zoneRadiusM}m`);
+        drawTag2(ctx, c.x + rp * 0.7, c.y - rp * 0.5, zt, '', col);
+      }
+
+
+      // ================= V003 精简标签：单位剪影芯片 + 倒计时 =================
+      // 剪影路径复制自 src/界面规范/图标与标绘.mjs（VEHICLE_SILHOUETTES 与 HAZARD_ICONS.horde，24×24，evenodd）。
+      // 离线预览须自包含才内嵌副本；正式实装时改为从 /ui/图标与标绘.mjs 导入 getSilhouettePath2D，不得在业务模块复制。
+      const UNIT_SILHOUETTES = {
+        mbt: 'M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z M5.6 14.4h2.1v1.7H5.6Z M9.2 14.4h2.1v1.7H9.2Z M12.8 14.4h2.1v1.7H12.8Z M16.4 14.4h2.1v1.7H16.4Z',
+        ifv: 'M2.4 15.6 L3.2 10.2 L7.6 10.2 L8.8 7.5 L14.2 7.5 L15.0 8.8 L21.2 8.2 L21.4 9.3 L15.4 10.0 L18.8 10.5 L21.6 13.4 L21.0 16.0 L19.2 17.6 L4.2 17.6 Z M10.2 8.4h2.4v1.1h-2.4Z M5.6 14.8a1.4 1.4 0 1 0 0.01 0Z M10.0 14.8a1.4 1.4 0 1 0 0.01 0Z M14.4 14.8a1.4 1.4 0 1 0 0.01 0Z M18.4 14.8a1.4 1.4 0 1 0 0.01 0Z',
+        recon: 'M2.6 15.2 L3.4 10.6 L6.8 10.6 L8.4 7.6 L14.2 7.6 L16.2 10.6 L21.4 11.4 L21.6 15.2 L19.8 15.6 A2.3 2.3 0 0 1 15.2 15.6 L9.0 15.6 A2.3 2.3 0 0 1 4.4 15.6 Z M11.2 5.4 L17.6 5.4 L17.6 6.5 L12.4 6.5 L12.4 7.6 L11.2 7.6 Z M9.2 8.7 L13.4 8.7 L14.8 10.6 L8.2 10.6 Z M6.7 13.8a1.7 1.7 0 1 0 0.01 3.4a1.7 1.7 0 1 0-0.01-3.4Z M17.5 13.8a1.7 1.7 0 1 0 0.01 3.4a1.7 1.7 0 1 0-0.01-3.4Z',
+        supply: 'M2.4 6.6 L15.2 6.6 L15.2 11.4 L16.2 11.4 L16.2 8.2 L19.4 8.2 L21.6 11.6 L21.6 15.8 L19.6 17.8 L3.6 17.8 L2.4 15.6 Z M17.2 9.4 h1.8 l1.2 2.2 h-3.0 Z M7.8 8.3 H9.8 V10.1 H11.6 V12.1 H9.8 V13.9 H7.8 V12.1 H6.0 V10.1 H7.8 Z M5.4 15.2 a1.4 1.4 0 1 0 0.01 0 Z M11.4 15.2 a1.4 1.4 0 1 0 0.01 0 Z M17.4 15.2 a1.4 1.4 0 1 0 0.01 0 Z',
+        horde: 'M12 2.4 C6.9 2.4 3.6 6.0 3.6 10.6 C3.6 13.4 5.1 15.6 7.0 16.8 V20.4 C7.0 21.0 7.5 21.4 8.1 21.4 H15.9 C16.5 21.4 17.0 21.0 17.0 20.4 V16.8 C18.9 15.6 20.4 13.4 20.4 10.6 C20.4 6.0 17.1 2.4 12 2.4 Z M8.6 9.4 A2.0 2.0 0 1 0 8.61 13.4 A2.0 2.0 0 1 0 8.6 9.4 Z M15.4 9.4 A2.0 2.0 0 1 0 15.41 13.4 A2.0 2.0 0 1 0 15.4 9.4 Z M12 13.2 L13.4 16.0 H10.6 Z M9.6 18.0 H10.8 V20.4 H9.6 Z M13.2 18.0 H14.4 V20.4 H13.2 Z',
+      };
+      const _silCache = new Map();
+      function silPath(cls) {
+        const key = UNIT_SILHOUETTES[cls] ? cls : 'mbt';
+        if (!_silCache.has(key)) _silCache.set(key, new Path2D(UNIT_SILHOUETTES[key]));
+        return _silCache.get(key);
+      }
+      function hexPoly(x, y, r) {
+        const hex = [];
+        for (let k = 0; k < 6; k++) {
+          const a = Math.PI / 6 + k * Math.PI / 3;
+          hex.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r });
+        }
+        return hex;
+      }
+      function drawSilChip(ctx, x, y, scn, col, r, alarm) {
+        const hex = hexPoly(x, y, r);
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath(); polyPath(ctx, hex.map(q => ({ x: q.x + 1.5, y: q.y + 2 }))); ctx.fill();
+        ctx.beginPath(); polyPath(ctx, hex);
+        ctx.fillStyle = alarm ? 'rgba(70, 12, 20, 0.95)' : 'rgba(9, 11, 16, 0.95)';
+        ctx.fill();
+        ctx.restore();
+        dualStroke(ctx, () => polyPath(ctx, hex), col, 2, 4.2);
+        const size = r * 1.72;
+        ctx.save();
+        ctx.translate(x - size / 2, y - size / 2);
+        ctx.scale(size / 24, size / 24);
+        ctx.fillStyle = col;
+        ctx.fill(silPath(scn.unitClass), 'evenodd');
+        ctx.restore();
+      }
+      // 演示用循环倒计时：最后 3 秒闪烁，归零显示“着陆”后淡出
+      function leanCountdown(scn, nowSec) {
+        const cycle = scn.etaSec + 3;
+        const remain = scn.etaSec - (nowSec % cycle);
+        if (remain > 0) {
+          const flash = remain <= 3 ? (Math.sin(nowSec * 16) > 0 ? 1 : 0.35) : 1;
+          return { text: `${Math.ceil(remain)}s`, alpha: flash, landed: false };
+        }
+        return { text: '着陆', alpha: Math.max(0, 1 + remain / 3), landed: true };
+      }
+      function riskWord(scn) {
+        if (!scn.valid) return { text: '禁投', col: '#ff5b6e' };
+        if (scn.downwashRadiusM) return { text: '下洗', col: '#ffa04d' };
+        return null;
+      }
+      function outlinedText(ctx, text, x, y, font, fill, alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = font;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(6, 8, 12, 0.92)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(text, x, y);
+        ctx.fillStyle = fill;
+        ctx.fillText(text, x, y);
+        const w = ctx.measureText(text).width;
+        ctx.restore();
+        return w;
+      }
+      function drawBatchBadge(ctx, x, y, n, col) {
+        const t = `×${n}`;
+        ctx.save();
+        ctx.font = '900 9px "Cascadia Mono",sans-serif';
+        const w = ctx.measureText(t).width + 7;
+        ctx.fillStyle = col;
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(x - w / 2, y - 6, w, 12, 6); ctx.stroke(); ctx.fill();
+        ctx.fillStyle = '#0a0d12';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t, x, y + 0.5);
+        ctx.restore();
+      }
+      function isHovering(points, radius) {
+        const h = VIEW.hover;
+        if (!h) return false;
+        return points.some(p => Math.hypot(h.x - p.x, h.y - p.y) < radius);
+      }
+      // 芯片右侧的精简信息：倒计时 + 风险短词；悬停时换成 V002 两行完整卡片
+      function drawLeanSide(ctx, chipX, chipY, r, scn, pts, col, nowSec, groundPt) {
+        if (pts.length > 1) drawBatchBadge(ctx, chipX + r * 0.9, chipY - r * 0.8, pts.length, col);
+        const x0 = chipX + r + 5;
+        if (isHovering([{ x: chipX, y: chipY }, groundPt], r + 16)) {
+          const [m, sub] = labelTexts(scn, pts);
+          drawTag2(ctx, x0, chipY + 17, m, sub, col, 'left');
+          return;
+        }
+        const risk = riskWord(scn);
+        if (appState.span >= 520 && !risk) return;
+        let x = x0;
+        if (scn.valid && appState.span < 520) {
+          const cd = leanCountdown(scn, nowSec);
+          x += outlinedText(ctx, cd.text, x, chipY + 0.5, '900 15px "Cascadia Mono","Microsoft YaHei UI",sans-serif', cd.landed ? '#5ef0b8' : '#f4f7fc', cd.alpha) + 5;
+        }
+        if (risk) {
+          ctx.save();
+          ctx.font = '800 10px "Microsoft YaHei UI",sans-serif';
+          const w = ctx.measureText(risk.text).width + 10;
+          ctx.fillStyle = hexA(risk.col, 0.22);
+          ctx.strokeStyle = risk.col;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(x, chipY - 8, w, 16, 3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = risk.col;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(risk.text, x + w / 2, chipY + 0.5);
+          ctx.restore();
+        }
+      }
+      // D / F / G 的主标签入口：精简=剪影芯片居中于锚点上方；完整=V002 两行卡片
+      function mainLabel(ctx, x, yBottom, scn, pts, col, nowSec, groundPt) {
+        if (!appState.labelLean) {
+          const [m, sub] = labelTexts(scn, pts);
+          drawTag2(ctx, x, yBottom, m, sub, col);
+          return;
+        }
+        const r = 15;
+        const cy = Math.max(34 + r, yBottom - r - 2);
+        drawSilChip(ctx, x, cy, scn, col, r, !scn.valid);
+        drawLeanSide(ctx, x, cy, r, scn, pts, col, nowSec, groundPt);
+      }
+
+      // 载具真实占地（米），远视距自动放大保证最小可读尺寸
+      function footprintOf(scn) {
+        const u = scn.unitName;
+        if (scn.deliveryMode === 'supply_crate' || scn.deliveryMode === 'decoy_pod') return { L: 3.2, W: 2.4, H: 1.6, turret: false };
+        if (scn.deliveryMode === 'fixed_wing_corridor') return { L: 5, W: 5, H: 0.6, turret: false, squad: true };
+        if (u.includes('M1A2')) return { L: 8.0, W: 3.7, H: 2.4, turret: true, barrel: 5.5 };
+        if (u.includes('LAV')) return { L: 6.4, W: 2.5, H: 2.6, turret: true, barrel: 2.4 };
+        return { L: 6.5, W: 3.6, H: 2.9, turret: true, barrel: 2.6 };
+      }
+      function ghostGeom(proj, p, dirX, dirZ, fp) {
+        const sp0 = proj(p.x, p.z);
+        const s = Math.max(1, 26 / (fp.L * sp0.ppm));
+        const L = fp.L * s / 2, W = fp.W * s / 2, Hm = fp.H * s;
+        const rx = -dirZ, rz = dirX;
+        const at = (a, b, alt) => proj(p.x + dirX * a + rx * b, p.z + dirZ * a + rz * b, alt);
+        return {
+          s, L, W, Hm, at,
+          base: [at(L, -W, 0), at(L, W, 0), at(-L, W, 0), at(-L, -W, 0)],
+          top: [at(L, -W, Hm), at(L, W, Hm), at(-L, W, Hm), at(-L, -W, Hm)],
+        };
+      }
+      function drawGhost(ctx, proj, p, dirX, dirZ, fp, col, nowSec, opts = {}) {
+        const g = ghostGeom(proj, p, dirX, dirZ, fp);
+        if (opts.xrayOnly) {
+          ctx.save();
+          ctx.globalAlpha = 0.6;
+          dualStroke(ctx, () => polyPath(ctx, g.top), col, 1.4, 3.2, [4, 3]);
+          ctx.restore();
+          return g;
+        }
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.beginPath();
+        polyPath(ctx, g.base.map(q => ({ x: q.x + 2, y: q.y + 3 })));
+        ctx.fill();
+        ctx.restore();
+        if (opts.clearance) {
+          const m = 3 * g.s;
+          const cl = [g.at(g.L + m, -g.W - m, 0), g.at(g.L + m, g.W + m, 0), g.at(-g.L - m, g.W + m, 0), g.at(-g.L - m, -g.W - m, 0)];
+          ctx.save(); ctx.globalAlpha = 0.75;
+          dualStroke(ctx, () => polyPath(ctx, cl), col, 1.4, 3.4, [6, 5]);
+          ctx.restore();
+        }
+        ctx.save();
+        for (let k = 0; k < 4; k++) {
+          const k2 = (k + 1) % 4;
+          ctx.beginPath();
+          polyPath(ctx, [g.base[k], g.base[k2], g.top[k2], g.top[k]]);
+          ctx.fillStyle = hexA(col, 0.16);
+          ctx.fill();
+        }
+        ctx.fillStyle = hexA(col, 0.26 + 0.06 * Math.sin(nowSec * 3));
+        ctx.beginPath(); polyPath(ctx, g.top); ctx.fill();
+        ctx.clip();
+        const ys = g.top.map(q => q.y), xs = g.top.map(q => q.x);
+        const off = (nowSec * 8) % 3;
+        ctx.strokeStyle = hexA('#ffffff', 0.18);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let y = Math.min(...ys) + off; y < Math.max(...ys); y += 3) {
+          ctx.moveTo(Math.min(...xs), y); ctx.lineTo(Math.max(...xs), y);
+        }
+        ctx.stroke();
+        ctx.restore();
+        if (!scn_valid(opts)) {
+          hatchClip(ctx, () => polyPath(ctx, g.top), col, {
+            x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), h: Math.max(...ys) - Math.min(...ys),
+          });
+        }
+        ctx.save();
+        ctx.strokeStyle = hexA(col, 0.7);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) { ctx.moveTo(g.base[k].x, g.base[k].y); ctx.lineTo(g.top[k].x, g.top[k].y); }
+        ctx.stroke();
+        ctx.restore();
+        dualStroke(ctx, () => polyPath(ctx, g.top), col, 1.8, 4);
+        const ppm = proj(p.x, p.z).ppm;
+        if (fp.turret) {
+          const tc = g.at(-g.L * 0.1, 0, g.Hm);
+          const tr = g.W * 0.55 * ppm;
+          const muzzle = g.at(g.L + fp.barrel * g.s * 0.5, 0, g.Hm);
+          dualStroke(ctx, () => { ctx.moveTo(tc.x, tc.y); ctx.lineTo(muzzle.x, muzzle.y); }, col, 2, 4);
+          dualStroke(ctx, () => ctx.ellipse(tc.x, tc.y, tr, tr * 0.76, 0, 0, TAU), col, 1.6, 3.6);
+        } else if (fp.squad) {
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+            const q = g.at(i * g.L * 0.55, j * g.W * 0.55, g.Hm);
+            ctx.save(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y, 2, 0, TAU); ctx.fill(); ctx.restore();
+          }
+        }
+        if (fp.turret || fp.squad) {
+          const tip = g.at(g.L + 1.8 * g.s, 0, g.Hm);
+          const l = g.at(g.L - 0.3 * g.s, -g.W * 0.6, g.Hm);
+          const r = g.at(g.L - 0.3 * g.s, g.W * 0.6, g.Hm);
+          ctx.save();
+          ctx.beginPath(); polyPath(ctx, [tip, l, r]);
+          ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+          ctx.fillStyle = col; ctx.fill();
+          ctx.restore();
+        }
+        return g;
+      }
+      function scn_valid(opts) { return opts.valid !== false; }
+
+      function drawTrees(ctx, proj) {
+        const a = appState.anchorWorld;
+        // 仅 1 棵树冠压住落点右上角（用于检验透视描边），其余植被分布在外围，不把标记整体埋掉
+        const TREES = [[6, 2, 5.5], [-27, 9, 7], [25, 17, 6.5], [-35, -21, 8], [37, -13, 6.5], [-9, 31, 6]];
+        for (const [dx, dz, r] of TREES) {
+          const g = proj(a.x + dx, a.z + dz, 0);
+          const c = proj(a.x + dx, a.z + dz, 6);
+          const rp = Math.max(7, r * g.ppm);
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+          ctx.beginPath(); ctx.ellipse(g.x + rp * 0.35, g.y + rp * 0.1, rp, rp * 0.6, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#34501f';
+          ctx.beginPath(); ctx.arc(c.x, c.y, rp, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#486b2a';
+          ctx.beginPath(); ctx.arc(c.x - rp * 0.25, c.y - rp * 0.3, rp * 0.62, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#5c8436';
+          ctx.beginPath(); ctx.arc(c.x - rp * 0.35, c.y - rp * 0.42, rp * 0.3, 0, TAU); ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ---------- 方案 D：光柱信标 + 接触脉冲 ----------
+      const SchemeD = {
+        ground(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const cPt = pts[Math.floor(pts.length / 2)];
+          drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, 'edge');
+          for (const p of pts) {
+            const sp = proj(p.x, p.z);
+            const rPx = padPx(sp.ppm);
+            edgeFill(ctx, sp.x, sp.y, rPx, col, 0.42, 0.45);
+            if (!scn.valid) hatchEllipse(ctx, sp.x, sp.y, rPx, col);
+            dualStroke(ctx, () => ctx.ellipse(sp.x, sp.y, rPx, rPx * 0.76, 0, 0, TAU), col, 2.2, 4.6);
+            pulseRing(ctx, sp.x, sp.y, rPx, col, nowSec);
+            if (scn.valid) headingWedge(ctx, proj, p, dirX, dirZ, rPx / sp.ppm, col);
+          }
+        },
+        overlay(ctx, w, h, proj, scn, nowSec) {
+          const { pts } = computePoints(scn);
+          const col = colOf(scn);
+          const ci = Math.floor(pts.length / 2);
+          let top = null;
+          pts.forEach((p, i) => {
+            const sp = proj(p.x, p.z);
+            const H = (i === ci ? 1 : 0.62) * Math.max(58, Math.min(120, 26 * sp.ppm));
+            drawBeam(ctx, sp.x, sp.y, H, col, nowSec, i === ci ? 12 : 8, !scn.valid);
+            if (i === ci) top = { x: sp.x, y: sp.y - H };
+            else drawChip(ctx, sp.x, sp.y - H - 9, String(i + 1), col, 9, !scn.valid);
+          });
+          const gD = proj(pts[ci].x, pts[ci].z);
+          mainLabel(ctx, top.x, top.y - 4, scn, pts, col, nowSec, gD);
+          zoneTag(ctx, proj, scn, pts[ci], col);
+        },
+      };
+
+      // ---------- 方案 E：竖线锚针 + 悬浮信息芯片 ----------
+      const SchemeE = {
+        ground(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const cPt = pts[Math.floor(pts.length / 2)];
+          drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, 'dash');
+          if (pts.length > 1) {
+            const a = proj(pts[0].x, pts[0].z), b = proj(pts[pts.length - 1].x, pts[pts.length - 1].z);
+            dualStroke(ctx, () => { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }, hexA(col, 0.8), 1.6, 3.6, [4, 4]);
+          }
+          for (const p of pts) {
+            const sp = proj(p.x, p.z);
+            const r = Math.max(9, Math.min(16, 3.6 * sp.ppm));
+            ctx.save();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x + 22, sp.y + 7); ctx.stroke();
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath(); ctx.ellipse(sp.x + 1, sp.y + 1.5, r * 1.1, r * 0.6, 0, 0, TAU); ctx.fill();
+            ctx.restore();
+            dualStroke(ctx, () => ctx.ellipse(sp.x, sp.y, r, r * 0.76, 0, 0, TAU), col, 2.2, 4.6);
+            ctx.save();
+            ctx.fillStyle = col; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(sp.x, sp.y, 2.8, 0, TAU); ctx.stroke(); ctx.fill();
+            ctx.restore();
+            if (!scn.valid) {
+              dualStroke(ctx, () => { ctx.moveTo(sp.x - r * 0.6, sp.y - r * 0.45); ctx.lineTo(sp.x + r * 0.6, sp.y + r * 0.45); ctx.moveTo(sp.x + r * 0.6, sp.y - r * 0.45); ctx.lineTo(sp.x - r * 0.6, sp.y + r * 0.45); }, col, 2, 4.4);
+            } else {
+              headingWedge(ctx, proj, p, dirX, dirZ, r / sp.ppm + 1, col);
+            }
+          }
+        },
+        overlay(ctx, w, h, proj, scn, nowSec) {
+          const { pts } = computePoints(scn);
+          const col = colOf(scn);
+          const ci = Math.floor(pts.length / 2);
+          pts.forEach((p, i) => drawPin(ctx, proj, scn, pts, p, i === ci, i, col, 0, nowSec));
+          zoneTag(ctx, proj, scn, pts[ci], col);
+        },
+      };
+      function drawPin(ctx, proj, scn, pts, p, isC, idx, col, baseAlt = 0, nowSec = 0) {
+        const sp = proj(p.x, p.z);
+        const yStart = proj(p.x, p.z, baseAlt).y - 2;
+        const H = isC ? Math.max(48, Math.min(78, 17 * sp.ppm)) : 26;
+        const yTop = Math.min(yStart - 14, sp.y - H);
+        dualStroke(ctx, () => { ctx.moveTo(sp.x, yStart); ctx.lineTo(sp.x, yTop); }, '#f4f7fc', 1.6, 3.8);
+        if (isC) {
+          for (let y = yStart - 10; y > yTop + 6; y -= 10) {
+            dualStroke(ctx, () => { ctx.moveTo(sp.x - 3, y); ctx.lineTo(sp.x + 3, y); }, 'rgba(244,247,252,0.7)', 1.2, 3);
+          }
+        }
+        const lean = appState.labelLean;
+        const r = isC ? (lean ? 15 : 12) : 9;
+        const cy = yTop - r + 1;
+        if (isC && lean) {
+          drawSilChip(ctx, sp.x, cy, scn, col, r, !scn.valid);
+          drawLeanSide(ctx, sp.x, cy, r, scn, pts, col, nowSec, sp);
+          return;
+        }
+        drawChip(ctx, sp.x, cy, isC ? (scn.valid ? shortCode(scn) : '!') : String(idx + 1), col, r, !scn.valid);
+        if (isC) {
+          const [m, s] = labelTexts(scn, pts);
+          drawTag2(ctx, sp.x + r + 6, cy + 17, m, s, col, 'left');
+        }
+      }
+
+      // ---------- 方案 F：载具占地全息虚影 ----------
+      const SchemeF = {
+        ground(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const cPt = pts[Math.floor(pts.length / 2)];
+          drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, 'dash');
+          const fp = footprintOf(scn);
+          pts.forEach((p, i) => {
+            const g = drawGhost(ctx, proj, p, dirX, dirZ, fp, col, nowSec, { clearance: true, valid: scn.valid });
+            if (pts.length > 1) drawChip(ctx, g.top[1].x + 8, g.top[1].y - 6, String(i + 1), col, 8, !scn.valid);
+          });
+        },
+        overlay(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const ci = Math.floor(pts.length / 2);
+          const g = ghostGeom(proj, pts[ci], dirX, dirZ, footprintOf(scn));
+          const topY = Math.min(...g.top.map(q => q.y));
+          const c = proj(pts[ci].x, pts[ci].z);
+          mainLabel(ctx, c.x, topY - 12, scn, pts, col, nowSec, c);
+          zoneTag(ctx, proj, scn, pts[ci], col);
+        },
+      };
+
+      // ---------- 方案 G：MOBA 渐变技能区 + 进场箭道 ----------
+      const SchemeG = {
+        ground(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const cPt = pts[Math.floor(pts.length / 2)];
+          const rx = -dirZ, rz = dirX;
+          if (!scn.zoneRadiusM && !scn.lapesLenM && !scn.corridorHalfM) {
+            const hw = scn.deliveryMode === 'tandem_heavy_sling' ? 11 : 7;
+            const front = (pts.length - 1) * 12 + padPx(proj(cPt.x, cPt.z).ppm) / proj(cPt.x, cPt.z).ppm;
+            const from = -front - 75, to = -front;
+            const q = [[from, -hw], [to, -hw], [to, hw], [from, hw]].map(([a, b]) => proj(cPt.x + dirX * a + rx * b, cPt.z + dirZ * a + rz * b));
+            const s = proj(cPt.x + dirX * from, cPt.z + dirZ * from), e = proj(cPt.x + dirX * to, cPt.z + dirZ * to);
+            const gr = ctx.createLinearGradient(s.x, s.y, e.x, e.y);
+            gr.addColorStop(0, hexA(col, 0));
+            gr.addColorStop(1, hexA(col, 0.3));
+            ctx.save(); ctx.fillStyle = gr; ctx.beginPath(); polyPath(ctx, q); ctx.fill(); ctx.restore();
+            ctx.save(); ctx.globalAlpha = 0.75;
+            dualStroke(ctx, () => { ctx.moveTo(q[0].x, q[0].y); ctx.lineTo(q[1].x, q[1].y); ctx.moveTo(q[3].x, q[3].y); ctx.lineTo(q[2].x, q[2].y); }, col, 1.6, 3.6);
+            ctx.restore();
+            drawChevrons(ctx, proj, cPt, dirX, dirZ, from, to - 4, hw * 0.6, col, nowSec, 5);
+          }
+          drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, 'edge');
+          for (const p of pts) {
+            const sp = proj(p.x, p.z);
+            const rPx = padPx(sp.ppm);
+            edgeFill(ctx, sp.x, sp.y, rPx, col, 0.5, 0.35);
+            if (!scn.valid) hatchEllipse(ctx, sp.x, sp.y, rPx, col);
+            ctx.save();
+            const a = nowSec * 2.4;
+            ctx.beginPath();
+            ctx.moveTo(sp.x, sp.y);
+            ctx.ellipse(sp.x, sp.y, rPx, rPx * 0.76, 0, a - 0.9, a);
+            ctx.closePath();
+            ctx.fillStyle = hexA(col, 0.2);
+            ctx.fill();
+            ctx.restore();
+            dualStroke(ctx, () => ctx.ellipse(sp.x, sp.y, rPx, rPx * 0.76, 0, 0, TAU), col, 2.6, 5);
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = hexA(col, 0.9);
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(sp.x, sp.y, rPx, rPx * 0.76, 0, a - 0.5, a); ctx.stroke();
+            ctx.restore();
+            if (scn.valid) headingWedge(ctx, proj, p, dirX, dirZ, rPx / sp.ppm, col);
+          }
+        },
+        overlay(ctx, w, h, proj, scn, nowSec) {
+          const { pts } = computePoints(scn);
+          const col = colOf(scn);
+          const ci = Math.floor(pts.length / 2);
+          const c = proj(pts[ci].x, pts[ci].z);
+          mainLabel(ctx, c.x, c.y - padPx(c.ppm) * 0.76 - 10, scn, pts, col, nowSec, c);
+          if (pts.length > 1) pts.forEach((p, i) => { if (i !== ci) { const q = proj(p.x, p.z); drawChip(ctx, q.x, q.y - padPx(q.ppm) * 0.76 - 10, String(i + 1), col, 8, !scn.valid); } });
+          zoneTag(ctx, proj, scn, pts[ci], col);
+        },
+      };
+
+      // ---------- 方案 H：融合推荐 ----------
+      const SchemeH = {
+        ground(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const cPt = pts[Math.floor(pts.length / 2)];
+          drawAuxV2(ctx, proj, scn, cPt, dirX, dirZ, col, nowSec, 'dash');
+          const fp = footprintOf(scn);
+          for (const p of pts) {
+            const sp = proj(p.x, p.z);
+            const rPx = padPx(sp.ppm) * 1.1;
+            edgeFill(ctx, sp.x, sp.y, rPx, col, 0.3, 0.5);
+            pulseRing(ctx, sp.x, sp.y, rPx, col, nowSec);
+            drawGhost(ctx, proj, p, dirX, dirZ, fp, col, nowSec, { clearance: false, valid: scn.valid });
+          }
+        },
+        overlay(ctx, w, h, proj, scn, nowSec) {
+          const { pts, dirX, dirZ } = computePoints(scn);
+          const col = colOf(scn);
+          const ci = Math.floor(pts.length / 2);
+          const fp = footprintOf(scn);
+          if (appState.trees) pts.forEach(p => drawGhost(ctx, proj, p, dirX, dirZ, fp, col, nowSec, { xrayOnly: true }));
+          pts.forEach((p, i) => {
+            const g = ghostGeom(proj, p, dirX, dirZ, fp);
+            drawPin(ctx, proj, scn, pts, p, i === ci, i, col, g.Hm, nowSec);
+          });
+          zoneTag(ctx, proj, scn, pts[ci], col);
+        },
+      };
+
+      const SCHEME_DRAW = {
+        baseline: { ground: drawBaselineMarkers },
+        A: { ground: drawSchemeA },
+        B: { ground: drawSchemeB },
+        C: { ground: drawSchemeC },
+        D: SchemeD, E: SchemeE, F: SchemeF, G: SchemeG, H: SchemeH,
+      };
+
+      function renderCanvas(canvas, schemeKey, nowSec) {
+        if (!canvas || canvas.closest('[hidden]')) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.round(rect.width);
+        const h = Math.round(rect.height);
+        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const scn = getCurrentScenario();
+        const proj = makeProjector(w, h);
+        VIEW.w = w;
+        VIEW.h = h;
+        VIEW.hover = canvas._hover || null;
+        drawDioramaTerrain(ctx, w, h, proj, scn, nowSec);
+        const fn = SCHEME_DRAW[schemeKey] || SCHEME_DRAW.H;
+        // 分层：贴地层 → 植被遮挡 → 竖直/屏幕信息层（V001 方案全部在贴地层，会被植被盖住）
+        fn.ground(ctx, w, h, proj, scn, nowSec);
+        if (appState.trees) drawTrees(ctx, proj);
+        if (fn.overlay) fn.overlay(ctx, w, h, proj, scn, nowSec);
+        ctx.restore();
+      }
+
+      function loop(nowMs) {
+        const nowSec = nowMs * 0.001;
+        if (appState.compare) renderCanvas(dom.canvasLeft, appState.compareLeft, nowSec);
+        renderCanvas(dom.canvasRight, appState.scheme, nowSec);
+        requestAnimationFrame(loop);
+      }
+
+      // URL 参数（便于截图核验）：?scheme=H&left=A&scn=v22_tandem&ground=grass&trees=1&compare=1&span=135&show3d=1&label=lean|full&hx=&hy=
+      (function applyQuery() {
+        const qp = new URLSearchParams(location.search);
+        if (SCHEME_DRAW[qp.get('scheme')]) appState.scheme = qp.get('scheme');
+        if (qp.get('left') === 'baseline' || qp.get('left') === 'A') appState.compareLeft = qp.get('left');
+        if (SCENARIOS.some(s => s.id === qp.get('scn'))) appState.scenarioId = qp.get('scn');
+        if (GROUND_PALETTES[qp.get('ground')]) appState.ground = qp.get('ground');
+        if (qp.has('trees')) appState.trees = qp.get('trees') === '1';
+        if (qp.has('compare')) appState.compare = qp.get('compare') === '1';
+        if (qp.has('show3d')) appState.show3D = qp.get('show3d') === '1';
+        if (qp.has('label')) appState.labelLean = qp.get('label') !== 'full';
+        if (qp.has('hx') && qp.has('hy')) dom.canvasRight._hover = { x: Number(qp.get('hx')), y: Number(qp.get('hy')) };
+        if (qp.has('drag')) appState.forceVectorDrag = qp.get('drag') === '1';
+        const scn = getCurrentScenario();
+        if (['135', '280', '520'].includes(qp.get('span'))) setSpan(Number(qp.get('span')));
+        else if (scn.defaultSpan) setSpan(scn.defaultSpan);
+        if (appState.compare && appState.scheme === appState.compareLeft) appState.compare = false;
+      })();
+
+      renderSidebarList();
+      syncLayoutChrome();
+      renderInspector();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

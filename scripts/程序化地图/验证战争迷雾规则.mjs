@@ -10,7 +10,8 @@
  * 7. 地面山脊/建筑粗遮挡 vs 直升机穿透；
  * 8. 敌情显隐、失联幽灵冻结不追踪与再查证清除；
  * 9. 固定翼 AGM-65 制导锁定强制实时视野（UAV 照射协同）vs JDAM/机炮允许盲射；
- * 10. 性能预算（20 单位 10Hz 刷新耗时检查）。
+ * 10. 性能预算（20 单位 10Hz 刷新耗时检查）；
+ * 17. 落点引导组临时视野 lz_beacon（80m、精细穿透、不写 G、落地/撤单移除、对象池复用）。
  */
 
 import assert from 'node:assert/strict';
@@ -20,11 +21,13 @@ import {
   GLOBAL_BALANCE_SCALES,
   FOG_RECON_PROFILES,
   deriveUnitReconProfile,
+  deriveLzBeaconVisionRadiusM,
 } from '../../src/程序化地图/数值基底与倍率规范.mjs';
 import {
   FOG_CONTRACT_VERSION,
   FogOfWarEngine,
   extractUnitVisionEmitter,
+  appendLzBeaconFogUnits,
 } from '../../src/程序化地图/战争迷雾引擎.mjs';
 import { AutoPhysicsAndNavEngine } from '../../src/程序化地图/自动物理派生.mjs';
 import {
@@ -600,8 +603,39 @@ function runTests() {
     assert.equal(tFog.queryPoint(-1050, 0).explored, true, '离场后已探索 G 层应永久保留');
   }
 
+  // 17) 落点引导组临时视野（lz_beacon）：仅已下单锁定在途时开 80m 精细视野，不写 G，落地/撤单移除，对象池复用
+  {
+    const lzR = deriveLzBeaconVisionRadiusM();
+    assert.equal(lzR, 80, '落点临时视野默认半径应派生为 80m');
+    assert.equal(deriveLzBeaconVisionRadiusM({ ...GLOBAL_BALANCE_SCALES, opticsScale: 1.5 }), 120, 'opticsScale 应同步缩放落点视野');
+    assert.equal(FOG_RECON_PROFILES.lz_beacon.writesExploredG, false, '落点临时视野不得写入 G 历史探索');
+    const lzFog = new FogOfWarEngine({ width: 256, height: 256, tickIntervalSec: 0.1 });
+    const pool = new Map();
+    const inbound = { id: 'INB_1', deployInbound: { kind: 'airdrop', locked: true, targetX: 1500, targetZ: 1500 } };
+    const heli = { id: 'HELI_EDGE', deployInbound: { kind: 'heli_edge', locked: false, targetX: -1500, targetZ: -1500 } };
+    const out = appendLzBeaconFogUnits([inbound, heli, null], [], pool);
+    assert.equal(out.length, 1, '只有锁定在途的地面投送生成落点视野源');
+    assert.equal(out[0].archetype, 'lz_beacon');
+    const em = extractUnitVisionEmitter(out[0]);
+    assert.equal(em.liveRadiusM, 80, '落点视野源半径应为 80m');
+    assert.equal(em.penetrationTier, 255, '落点视野应为精细穿透');
+    lzFog.update({ units: out, nowSec: 1.0, force: true });
+    assert.equal(lzFog.queryPoint(1500, 1500).visible, true, '下单后落点中心必须可见');
+    assert.equal(lzFog.queryPoint(1500 + 60, 1500).visible, true, '落点 60m 内应可见');
+    assert.equal(lzFog.queryPoint(1500 + 180, 1500).visible, false, '落点 180m 外不得被揭示');
+    assert.equal(lzFog.queryPoint(1500, 1500).explored, false, '落点临时视野不得留下已探索记录');
+    const again = appendLzBeaconFogUnits([inbound], [], pool);
+    assert.equal(again[0], out[0], '同一在途单位应复用虚拟视野对象');
+    inbound.deployInbound = null; // 落地解锁
+    const landed = appendLzBeaconFogUnits([inbound], [], pool);
+    assert.equal(landed.length, 0, '落地后落点视野源必须移除');
+    assert.equal(pool.size, 0, '落地后对象池条目必须回收');
+    lzFog.update({ units: landed, nowSec: 1.2, force: true });
+    assert.equal(lzFog.queryPoint(1500, 1500).visible, false, '视野源移除后落点回到迷雾');
+  }
+
   console.log(
-    `[PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (16/16 组, 20 单位 ${avgMs.toFixed(2)}ms, 50 满编地面 ${avg50Ms.toFixed(3)}ms, 100 混编己方 ${avgMixMs.toFixed(3)}ms)`,
+    `[PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (17/17 组, 20 单位 ${avgMs.toFixed(2)}ms, 50 满编地面 ${avg50Ms.toFixed(3)}ms, 100 混编己方 ${avgMixMs.toFixed(3)}ms)`,
   );
 }
 

@@ -22,6 +22,7 @@ import {
 } from '../界面规范/图标与标绘.mjs';
 import { INTERACTION_MODES } from './契约与仲裁.mjs';
 import { CAMERA_TILT_RAD } from './镜头控制.mjs';
+import { drawGroundDeployHoloPreview, drawLzVisionRing } from './空运吊运标绘.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
 import {
   DEFAULT_BATTLEFIELD_BOUNDS,
@@ -175,6 +176,7 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
   let deliveryMode = null;
   let deliveryModeLabel = '';
   let aircraftClass = channel === 'heli' ? 'rotorcraft' : 'fixed_wing';
+  let etaSec = 0;
 
   if (channel === 'ground') {
     const batchItems = Array.isArray(dp?.batchItems) && dp.batchItems.length > 0 ? dp.batchItems : null;
@@ -220,6 +222,7 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
       ? 0
       : (deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP ? 3.8 : 3.2);
     const displayEtaSec = Math.max(1, Math.round((Number(inbound.etaSec) || 12) + extraDeliverSec));
+    etaSec = displayEtaSec;
     const qtyLabel = isMixedBatch
       ? ` 混编 ×${count}`
       : (count > 1 ? ` ×${count}` : '');
@@ -282,6 +285,7 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
     hasCustomYaw,
     facingYaw: hasCustomYaw && Number.isFinite(dp?.yaw) ? dp.yaw : inbound.entryYaw,
     tagText,
+    etaSec: etaSec || Math.max(0, Math.round(Number(inbound?.etaSec) || 0)),
     showGroundCircle: channel !== 'plane',
     showAltitudeLine: channel === 'heli' || isPrecisionLz,
   };
@@ -1657,6 +1661,9 @@ export function createCommandAndOverlayLayer({
     ctx.restore();
   }
 
+  let transportOverlayProvider = null;
+  const inboundDropScratch = [];
+
   function render({ hudHidden = false, isEmbedMode = false, currentSpan = 135 } = {}) {
     if (wheelState.open) {
       const nowMs = performance.now();
@@ -1673,10 +1680,13 @@ export function createCommandAndOverlayLayer({
     const hoveredId = selectionCtrl?.getHoveredUnitId?.() || null;
     const mode = arbiter?.getMode?.();
     const combatMode = adapter?.getCombatMode?.() || 'g01_vehicles';
+    const trOverlays = transportOverlayProvider?.() || null;
+    const hasTransportOverlay = Boolean(trOverlays && (trOverlays.locked || trOverlays.hovered));
+    const inboundDrops = adapter?.getInboundDropPoints?.(inboundDropScratch) || inboundDropScratch;
     const hasHighHordeMarkers = currentSpan >= 420 &&
       typeof adapter?.getVisibleHordeClusters === 'function' &&
       (adapter.getVisibleHordeClusters(hordeClustersScratch)?.length || 0) > 0;
-    const hasLiveContent = !isEmbedMode && !hudHidden && combatMode === 'g01_vehicles' && (units.length > 0 || hasHighHordeMarkers);
+    const hasLiveContent = !isEmbedMode && !hudHidden && combatMode === 'g01_vehicles' && (units.length > 0 || hasHighHordeMarkers || hasTransportOverlay || inboundDrops.length > 0);
 
     if (!hasLiveContent) {
       if (!lastWasClean) {
@@ -1716,6 +1726,14 @@ export function createCommandAndOverlayLayer({
     let queuedStrikeMarkerCount = 0;
     let approachCurveCount = 0;
     const tierItems = [];
+
+    // 0.5 已下单在途地面投送：落点引导组临时视野圈（与迷雾 lz_beacon 源同口径，落地 / 撤单自动消失）
+    if (tier !== 'overview') {
+      for (let i = 0; i < inboundDrops.length; i += 1) {
+        const d = inboundDrops[i];
+        drawLzVisionRing(ctx, { x: d.x, z: d.z, gy: 0, projectFn, groundHeightFn, committed: true });
+      }
+    }
 
     // 1. 主体贴地环、空中垂直投影虚线、固定翼贴地主范围圈与空中极简导引
     for (const u of units) {
@@ -2471,7 +2489,7 @@ export function createCommandAndOverlayLayer({
       if (firstDist !== null) {
         drawStrikeBadge(ctx, targetScreen, `${Math.round(firstDist)}m`, firstOut ? '#f6b83d' : pal.danger, '#eef4fa', 'rgba(13, 14, 19, 0.92)', 16);
       }
-    } else if (mode === INTERACTION_MODES.DEPLOY && deployPreview?.point) {
+    } else if ((mode === INTERACTION_MODES.DEPLOY || deployPreview?.externalDrag) && deployPreview?.point) {
       const dp = deployPreview;
       const gx = Number(dp.point.x) || 0;
       const gz = Number(dp.point.z) || 0;
@@ -2485,224 +2503,8 @@ export function createCommandAndOverlayLayer({
       const inb = model.inbound;
 
       if (model.channel === 'ground') {
-        const projGround = (wx, wz) => {
-          const hVal = groundHeightFn(wx, wz);
-          return projectFn(wx, (Number.isFinite(hVal) ? hVal : gy) + 0.18, wz);
-        };
-        const dropPts = Array.isArray(model.dropPoints) && model.dropPoints.length > 0
-          ? model.dropPoints
-          : [{ index: 0, offsetM: 0, x: gx, z: gz }];
-        const dropScreens = dropPts.map(pt => projGround(pt.x, pt.z));
-
-        if (model.isPrecisionLz) {
-          // 旋翼 / 倾转旋翼精准圆形 LZ 落点标（CH-53 长索 / CH-47 双钩 / MH-47G 尾舱机降 / V-22 倾转悬停）
-          const lzAccent = !model.isValid
-            ? pal.danger
-            : (model.aircraftClass === 'tiltrotor' ? pal.select : pal.heli);
-          const outerRadiusM = model.deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP ? 6.6 : 7.4;
-          const innerRadiusM = 3.2;
-          const hoverAltPreviewM = model.deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP
-            ? 5.0
-            : (model.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING ? 22.0 : 14.5);
-
-          for (let idx = 0; idx < dropPts.length; idx += 1) {
-            const pt = dropPts[idx];
-            const scr = dropScreens[idx];
-            const ptY = groundHeightFn(pt.x, pt.z);
-            const baseY = (Number.isFinite(ptY) ? ptY : gy) + 0.18;
-            const lzPt = { x: pt.x, y: baseY, z: pt.z };
-
-            // 外圈精准 LZ 边界环 + 内圈落点靶环
-            drawWorldCircle(ctx, lzPt, outerRadiusM, projectFn, mainColor, 1.45, [5, 4], null);
-            drawWorldCircle(ctx, lzPt, innerRadiusM, projectFn, lzAccent, 1.15, [], null);
-
-            // 4 方位精准刻度与中心十字
-            ctx.save();
-            ctx.lineCap = 'round';
-            for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-              const tIn = projectFn(pt.x + dx * (outerRadiusM - 1.3), baseY, pt.z + dz * (outerRadiusM - 1.3));
-              const tOut = projectFn(pt.x + dx * (outerRadiusM + 1.5), baseY, pt.z + dz * (outerRadiusM + 1.5));
-              if (tIn.visible && tOut.visible) {
-                drawTacticalPolyline(ctx, [tIn, tOut], mainColor, 1.35, []);
-              }
-            }
-            const cL = projectFn(pt.x - 1.9, baseY, pt.z);
-            const cR = projectFn(pt.x + 1.9, baseY, pt.z);
-            const cU = projectFn(pt.x, baseY, pt.z - 1.9);
-            const cD = projectFn(pt.x, baseY, pt.z + 1.9);
-            ctx.globalAlpha = 0.85;
-            if (cL.visible && cR.visible) drawTacticalPolyline(ctx, [cL, cR], lzAccent, 1.1, []);
-            if (cU.visible && cD.visible) drawTacticalPolyline(ctx, [cU, cD], lzAccent, 1.1, []);
-
-            // 垂直索降/悬停基准垂线与悬停机型指示符
-            const hoverScr = projectFn(pt.x, baseY + hoverAltPreviewM, pt.z);
-            if (scr.visible && hoverScr.visible) {
-              ctx.globalAlpha = 0.72;
-              drawTacticalPolyline(ctx, [scr, hoverScr], lzAccent, 1.1, [3, 4]);
-              ctx.globalAlpha = 0.94;
-              ctx.strokeStyle = 'rgba(6, 9, 14, 0.82)';
-              ctx.lineWidth = 3.0;
-              if (model.aircraftClass === 'tiltrotor') {
-                // V-22 双翼尖短舱旋翼环标记
-                ctx.beginPath();
-                ctx.moveTo(hoverScr.x - 9, hoverScr.y);
-                ctx.lineTo(hoverScr.x + 9, hoverScr.y);
-                ctx.stroke();
-                ctx.strokeStyle = lzAccent;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.moveTo(hoverScr.x - 9, hoverScr.y);
-                ctx.lineTo(hoverScr.x + 9, hoverScr.y);
-                ctx.stroke();
-                for (const ox of [-8.5, 8.5]) {
-                  ctx.beginPath();
-                  ctx.arc(hoverScr.x + ox, hoverScr.y, 2.7, 0, Math.PI * 2);
-                  ctx.stroke();
-                }
-              } else if (model.tier === 'ch47') {
-                // CH-47 / MH-47G 纵列双旋翼菱形标
-                for (const oy of [-3.4, 3.4]) {
-                  ctx.beginPath();
-                  ctx.arc(hoverScr.x, hoverScr.y + oy, 2.6, 0, Math.PI * 2);
-                  ctx.strokeStyle = 'rgba(6, 9, 14, 0.82)';
-                  ctx.lineWidth = 2.6;
-                  ctx.stroke();
-                  ctx.strokeStyle = lzAccent;
-                  ctx.lineWidth = 1.4;
-                  ctx.stroke();
-                }
-              } else {
-                // CH-53 单大旋翼十字悬停标
-                const r = 6.4;
-                ctx.beginPath();
-                ctx.moveTo(hoverScr.x - r, hoverScr.y - r);
-                ctx.lineTo(hoverScr.x + r, hoverScr.y + r);
-                ctx.moveTo(hoverScr.x + r, hoverScr.y - r);
-                ctx.lineTo(hoverScr.x - r, hoverScr.y + r);
-                ctx.stroke();
-                ctx.strokeStyle = lzAccent;
-                ctx.lineWidth = 1.45;
-                ctx.stroke();
-              }
-            }
-            if (scr.visible) {
-              ctx.globalAlpha = 1;
-              ctx.beginPath();
-              ctx.arc(scr.x, scr.y, 2.4, 0, Math.PI * 2);
-              ctx.fillStyle = mainColor;
-              ctx.fill();
-            }
-            ctx.restore();
-          }
-
-          // CH-47 双钩双点串联线
-          if (dropScreens.length > 1) {
-            const chainPts = dropScreens.filter(p => p.visible);
-            if (chainPts.length >= 2) {
-              drawTacticalPolyline(ctx, chainPts, lzAccent, 1.3, [4, 3]);
-            }
-          }
-
-          // 进场方向短虚线箭头（拖拽定方向时转为实线指示车头/进场朝向）
-          const firstPt = dropPts[0];
-          const lastPt = dropPts[dropPts.length - 1];
-          const firstScr = dropScreens[0];
-          const lastScr = dropScreens[dropScreens.length - 1];
-          const pUp = projGround(firstPt.x - inb.dirX * 56, firstPt.z - inb.dirZ * 56);
-          const pMid = projGround(firstPt.x - inb.dirX * 28, firstPt.z - inb.dirZ * 28);
-          if (pUp.visible && firstScr.visible) {
-            drawTacticalPolyline(ctx, pMid.visible ? [pUp, pMid, firstScr] : [pUp, firstScr], lzAccent, 1.2, [5, 4]);
-            if (pMid.visible) {
-              drawMinimalArrowHead(ctx, pMid, firstScr.x - pMid.x, firstScr.y - pMid.y, lzAccent, 6.0, 1.3);
-            }
-          }
-          if (dp.draggingVector || model.deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP) {
-            const outDist = dp.draggingVector ? 30 : 18;
-            const pDown = projGround(lastPt.x + inb.dirX * outDist, lastPt.z + inb.dirZ * outDist);
-            if (lastScr.visible && pDown.visible) {
-              drawTacticalPolyline(ctx, [lastScr, pDown], mainColor, dp.draggingVector ? 1.5 : 1.2, dp.draggingVector ? [] : [4, 3]);
-              drawMinimalArrowHead(ctx, pDown, pDown.x - lastScr.x, pDown.y - lastScr.y, mainColor, 6.0, 1.35);
-            }
-          }
-          if (groundScreen.visible) {
-            drawMinimalDeployTag(ctx, groundScreen, model.tagText, mainColor, model.isValid, 20);
-          }
-        } else {
-          const halfBoxM = 6.2;
-          const armLenM = 2.2;
-          const perpX = -inb.dirZ;
-          const perpZ = inb.dirX;
-
-          // 沿航线一字排布的 N 个贴地 L 型四角着陆框（拖拽定矢量时整条多框走廊同步旋转）
-          ctx.save();
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          for (let idx = 0; idx < dropPts.length; idx += 1) {
-            const pt = dropPts[idx];
-            const scr = dropScreens[idx];
-            for (const sx of [-1, 1]) {
-              for (const sz of [-1, 1]) {
-                const cx = pt.x + perpX * (sx * halfBoxM) + inb.dirX * (sz * halfBoxM);
-                const cz = pt.z + perpZ * (sx * halfBoxM) + inb.dirZ * (sz * halfBoxM);
-                const p1 = projGround(cx - perpX * (sx * armLenM), cz - perpZ * (sx * armLenM));
-                const pc = projGround(cx, cz);
-                const p2 = projGround(cx - inb.dirX * (sz * armLenM), cz - inb.dirZ * (sz * armLenM));
-                if (p1.visible && pc.visible && p2.visible) {
-                  ctx.beginPath();
-                  ctx.moveTo(p1.x, p1.y);
-                  ctx.lineTo(pc.x, pc.y);
-                  ctx.lineTo(p2.x, p2.y);
-                  ctx.strokeStyle = 'rgba(6, 9, 14, 0.72)';
-                  ctx.lineWidth = 2.8;
-                  ctx.stroke();
-                  ctx.strokeStyle = mainColor;
-                  ctx.lineWidth = 1.4;
-                  ctx.stroke();
-                }
-              }
-            }
-            if (scr.visible) {
-              ctx.beginPath();
-              ctx.arc(scr.x, scr.y, dropPts.length > 1 ? 2.4 : 2.2, 0, Math.PI * 2);
-              ctx.fillStyle = mainColor;
-              ctx.fill();
-            }
-          }
-          ctx.restore();
-
-          // 串联虚线航迹：上游入航段 → 各待投点串联 → 下游矢量指示段
-          const firstPt = dropPts[0];
-          const lastPt = dropPts[dropPts.length - 1];
-          const firstScr = dropScreens[0];
-          const lastScr = dropScreens[dropScreens.length - 1];
-          const pUp = projGround(firstPt.x - inb.dirX * 95, firstPt.z - inb.dirZ * 95);
-          const pMid = projGround(firstPt.x - inb.dirX * 48, firstPt.z - inb.dirZ * 48);
-          const pDown = projGround(lastPt.x + inb.dirX * 42, lastPt.z + inb.dirZ * 42);
-          const upPts = [pUp, pMid, firstScr].filter(p => p.visible);
-          if (upPts.length >= 2 && firstScr.visible) {
-            drawTacticalPolyline(ctx, upPts, mainColor, 1.2, [6, 5]);
-            if (pMid.visible) {
-              drawMinimalArrowHead(ctx, pMid, firstScr.x - pMid.x, firstScr.y - pMid.y, mainColor, 6.2, 1.3);
-            }
-          }
-          if (dropScreens.length > 1) {
-            const chainPts = dropScreens.filter(p => p.visible);
-            if (chainPts.length >= 2) {
-              drawTacticalPolyline(ctx, chainPts, mainColor, dp.draggingVector ? 1.5 : 1.3, [5, 4]);
-            }
-          }
-          if (lastScr.visible && pDown.visible) {
-            if (dp.draggingVector) {
-              drawTacticalPolyline(ctx, [lastScr, pDown], mainColor, 1.5, []);
-            } else {
-              drawTacticalPolyline(ctx, [lastScr, pDown], mainColor, 1.2, [6, 5]);
-            }
-            drawMinimalArrowHead(ctx, pDown, pDown.x - lastScr.x, pDown.y - lastScr.y, mainColor, 6.2, dp.draggingVector ? 1.5 : 1.3);
-          }
-          if (groundScreen.visible) {
-            drawMinimalDeployTag(ctx, groundScreen, model.tagText, mainColor, model.isValid, 18);
-          }
-        }
+        // 方案 H · 融合立体可读：贴地停机垫 + 全息虚影 + 竖线锚针剪影芯片（定稿见 V003 预览）
+        drawGroundDeployHoloPreview(ctx, { dp, model, gy, pal, projectFn, groundHeightFn, currentSpan });
       } else if (model.channel === 'heli') {
         drawWorldCircle(ctx, groundPt, 4.8, projectFn, mainColor, 1.1, [4, 4], null);
         const xL = projectFn(gx - 2.6, groundPt.y, gz);
@@ -2757,7 +2559,7 @@ export function createCommandAndOverlayLayer({
           }
         }
         const heliTagPt = hoverScreen.visible ? hoverScreen : groundScreen;
-        if (heliTagPt.visible) {
+        if (!dp.hideCanvasTag && heliTagPt.visible) {
           drawMinimalDeployTag(ctx, heliTagPt, model.tagText, mainColor, model.isValid, 16);
         }
       } else {
@@ -2817,7 +2619,7 @@ export function createCommandAndOverlayLayer({
             ctx.restore();
           }
         }
-        if (airScreen.visible) {
+        if (!dp.hideCanvasTag && airScreen.visible) {
           drawMinimalDeployTag(ctx, airScreen, model.tagText, mainColor, model.isValid, 18);
         }
       }
@@ -3092,6 +2894,52 @@ export function createCommandAndOverlayLayer({
       }
     }
 
+    // 5.5 运输机追踪角括号与极简状态铭牌（悬停预选 / 持续锁定）
+    if (hasTransportOverlay) {
+      const items = [trOverlays.hovered, trOverlays.locked].filter(Boolean);
+      const seenIds = new Set();
+      for (const item of items) {
+        if (!item?.flightId || seenIds.has(item.flightId)) continue;
+        seenIds.add(item.flightId);
+        const pt = item.screenPt;
+        if (!pt?.visible) continue;
+        const isLocked = Boolean(item.locked);
+        const rPx = Math.max(18, Math.min(44, Number(item.radiusPx) || 26));
+        const boundPts = [
+          { x: pt.x - rPx, y: pt.y - rPx * 0.68 },
+          { x: pt.x + rPx, y: pt.y + rPx * 0.68 },
+        ];
+        const colMain = isLocked ? (pal.select || '#f0d372') : '#68c8ff';
+        const bracketStyle = { outline: pal.strokeHalo || 'rgba(9,10,15,0.88)', main: colMain };
+        drawAirLockBrackets(ctx, boundPts, bracketStyle, isLocked);
+        let tagPt = { x: pt.x, y: pt.y - rPx * 0.68 - 20 };
+        if (item.partnerPt?.visible) {
+          const pPts = [
+            { x: item.partnerPt.x - rPx, y: item.partnerPt.y - rPx * 0.68 },
+            { x: item.partnerPt.x + rPx, y: item.partnerPt.y + rPx * 0.68 },
+          ];
+          drawAirLockBrackets(ctx, pPts, bracketStyle, isLocked);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = isLocked ? 'rgba(240, 211, 114, 0.72)' : 'rgba(104, 200, 255, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(item.partnerPt.x, item.partnerPt.y);
+          ctx.stroke();
+          ctx.restore();
+          tagPt = {
+            x: (pt.x + item.partnerPt.x) * 0.5,
+            y: Math.min(pt.y, item.partnerPt.y) - rPx * 0.68 - 20,
+          };
+        }
+        const tagTxt = String(item.label || '').trim();
+        if (tagTxt) {
+          drawMinimalDeployTag(ctx, tagPt, tagTxt, colMain, true, 0);
+        }
+      }
+    }
+
     // 6. 手柄模式专属原生高清 2D 屏幕中心准星、软磁吸目标框、扩张声呐圈与 R2 半压射程高亮（零 CSS 滤镜）
     let gamepadReticleVisible = false;
     if (gamepadOverlay.visible && !wheelState.open) {
@@ -3309,6 +3157,7 @@ export function createCommandAndOverlayLayer({
     getDeployPreferredTier: () => deployPreferredTier,
     setDeployPreview,
     getDeployPreview: () => deployPreview,
+    setTransportOverlayProvider: fn => { transportOverlayProvider = typeof fn === 'function' ? fn : null; },
     setAirStrikePreview,
     getAirStrikePreview: () => airStrikePreview,
     setPointerLocal,

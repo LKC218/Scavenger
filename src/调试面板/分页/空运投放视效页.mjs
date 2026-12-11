@@ -12,6 +12,7 @@ import {
   createTelemetryGrid,
   createInfoNote,
 } from '../标准积木.mjs';
+import { AIRLIFT_LIVERY_OVERRIDE_OPTIONS } from '../../程序化载具/载具涂装覆写.mjs';
 
 function getLab() {
   return typeof window !== 'undefined' ? window.__SCV_AIRDROP_LAB__ || null : null;
@@ -109,7 +110,7 @@ export const AIRDROP_DELIVERY_VFX_DEV_TAB = Object.freeze({
     addProfileRange(secSling, 'hookSpacingHalfM', 'CH-47 双钩前后半距 (m)', 0.5, 5.0, 0.1, v => `${Number(v).toFixed(1)} m`);
     addProfileRange(secSling, 'hoverDeliverSec', '悬停垂降时长 (s)', 0.5, 4.5, 0.05, v => `${Number(v).toFixed(2)} s`);
     addProfileRange(secSling, 'retractSec', '脱钩后收索时长 (s)', 0.2, 2.0, 0.05, v => `${Number(v).toFixed(2)} s`);
-    addProfileRange(secSling, 'pendulumDamping', '钟摆阻尼系数', 0.6, 6.0, 0.1, v => Number(v).toFixed(1));
+    addProfileRange(secSling, 'pendulumDamping', '钟摆阻尼系数', 0.2, 6.0, 0.05, v => Number(v).toFixed(2));
     addProfileRange(secSling, 'pendulumDragGain', '前飞尾拖气动增益', 0, 0.015, 0.0005, v => Number(v).toFixed(4));
     addProfileRange(secSling, 'pendulumMaxPitchDeg', '最大前后摆角 (°)', 0, 40, 1, v => `${v}°`);
     frag.appendChild(secSling);
@@ -184,6 +185,16 @@ export const AIRDROP_DELIVERY_VFX_DEV_TAB = Object.freeze({
     }, ctx);
     secEnv.appendChild(beaconSel.el);
     globalBindings.push({ key: 'beaconPresetOverride', setValue: v => beaconSel.setValue(v || 'auto') });
+
+    const liverySel = createSelectRow({
+      id: 'dv-airlift-livery',
+      label: '空运专机涂装方案 (5 机型)',
+      value: gl0.airliftLiveryOverride || 'auto',
+      options: AIRLIFT_LIVERY_OVERRIDE_OPTIONS,
+      onChange: val => patchGlobal('airliftLiveryOverride', val),
+    }, ctx);
+    secEnv.appendChild(liverySel.el);
+    globalBindings.push({ key: 'airliftLiveryOverride', setValue: v => liverySel.setValue(v || 'auto') });
     frag.appendChild(secEnv);
 
     // 5. 4Hz 投放/音效遥测与 Diff 导出

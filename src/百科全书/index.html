@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger 百科全书</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg" />
+  <link rel="stylesheet" href="/ui/令牌.css" />
+  <link rel="stylesheet" href="/ui/组件.css" />
+  <link rel="stylesheet" href="/src/百科全书/百科.css" />
+</head>
+<body class="cx-body">
+  <a class="cx-skip" href="#cx-main">跳到正文</a>
+
+  <header class="cx-topbar">
+    <div class="cx-topbar-left">
+      <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)" data-cx-live>
+        <span class="ui-back-home-arrow" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.5 3.5L5 8l4.5 4.5" />
+          </svg>
+        </span>
+        <span>返回大厅</span>
+      </a>
+      <a class="cx-brand" href="/codex" data-cx-link="">
+        <span class="cx-brand-eyebrow">SCAVENGER CODEX</span>
+        <strong class="cx-brand-name">百科全书</strong>
+      </a>
+    </div>
+
+    <div class="cx-search" id="cx-search">
+      <svg class="cx-search-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+        <circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6L14 14" />
+      </svg>
+      <label class="cx-sr-only" for="cx-search-input">搜索百科条目</label>
+      <input id="cx-search-input" type="search" placeholder="搜索装备、型号或用途" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="cx-search-results" />
+      <button type="button" class="cx-kbd-btn" id="cx-cmd-trigger" title="打开快速索引面板 (Ctrl+K)" aria-label="打开快速索引面板">
+        <kbd>Ctrl K</kbd>
+      </button>
+      <ul class="cx-search-results" id="cx-search-results" role="listbox" hidden></ul>
+    </div>
+
+    <nav class="cx-topbar-right" aria-label="视图与入口">
+      <button type="button" class="ui-btn ui-btn--sm cx-mobile-cmd" id="cx-mobile-cmd" aria-label="快速搜索">搜索</button>
+      <button type="button" class="ui-btn ui-btn--sm cx-theme-toggle" id="cx-theme-toggle" aria-pressed="false" title="切换暗夜军刊 / 暖纸印本">暖纸印本</button>
+      <a class="ui-btn ui-btn--sm" href="/armory" data-cx-live>3D 武器库</a>
+    </nav>
+    <div class="cx-progress" id="cx-progress" aria-hidden="true"><span id="cx-progress-bar"></span></div>
+  </header>
+
+  <main class="cx-main" id="cx-main" tabindex="-1">
+    <div class="cx-loading" id="cx-loading">正在打开百科全书…</div>
+  </main>
+
+  <div class="cx-cmd-modal" id="cx-cmd-modal" hidden role="dialog" aria-modal="true" aria-label="快速检索装备与术语">
+    <div class="cx-cmd-backdrop" id="cx-cmd-backdrop"></div>
+    <div class="cx-cmd-panel">
+      <div class="cx-cmd-bar">
+        <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <circle cx="7" cy="7" r="4.6" /><path d="M10.6 10.6L14 14" />
+        </svg>
+        <label class="cx-sr-only" for="cx-cmd-input">输入关键词搜索全库</label>
+        <input id="cx-cmd-input" type="search" placeholder="搜索装备名称、分类、标签或术语释义…" autocomplete="off" />
+        <button type="button" class="ui-btn ui-btn--sm" id="cx-cmd-close">ESC</button>
+      </div>
+      <ul class="cx-cmd-list" id="cx-cmd-list" role="listbox" aria-label="检索结果"></ul>
+      <div class="cx-cmd-foot">
+        <span>↑ / ↓ 选择 · ↵ 跳转 · ESC 关闭</span>
+        <span>SCAVENGER CODEX INDEX</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cx-lightbox" id="cx-lightbox" hidden role="dialog" aria-modal="true" aria-label="图片放大查看">
+    <div class="cx-lightbox-backdrop" id="cx-lb-backdrop"></div>
+    <figure class="cx-lightbox-dialog">
+      <div class="cx-lb-stage" id="cx-lb-stage">
+        <img id="cx-lb-img" alt="" />
+      </div>
+      <figcaption>
+        <p id="cx-lb-caption"></p>
+        <span class="cx-lb-credit" id="cx-lb-credit"></span>
+      </figcaption>
+      <div class="cx-lb-actions">
+        <span class="cx-lb-count" id="cx-lb-count"></span>
+        <button type="button" class="ui-btn ui-btn--sm" id="cx-lb-prev" aria-label="上一张">← 上一张</button>
+        <button type="button" class="ui-btn ui-btn--sm" id="cx-lb-next" aria-label="下一张">下一张 →</button>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="cx-lb-close" aria-label="关闭">关闭 (ESC)</button>
+      </div>
+    </figure>
+  </div>
+
+  <script type="module" src="/src/百科全书/应用.mjs"></script>
+</body>
+</html>

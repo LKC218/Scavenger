@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-CH47-支奴干家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "groups": [
+    {
+      "groupId": "gov-manuals",
+      "title": "军方与科研公开报告（已本地归档 PDF）",
+      "description": "全部来源于 Wikimedia Commons / Internet Archive / NPS / CRS 的美国政府及军方公开出版物（Public Domain），已离线归档至本机原件层，支持 8800 服务直接点击阅览。",
+      "items": [
+        {
+          "id": "PDF-01",
+          "title": "Integrated logistics support in Special Operations Aviation- a case study of the MH-60K and MH-47E (IA integratedlogist1094532090).pdf",
+          "org": "Naval Postgraduate School / U.S. Army / CRS",
+          "year": "1994–2010",
+          "type": "公有领域技术报告 / 军用维护手册 (PDF)",
+          "access": "local (7419 KB · Public Domain)",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/文献/MH47E-MH60K特种航空综合后勤研究报告-NPS.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:Integrated_logistics_support_in_Special_Operations_Aviation-_a_case_study_of_the_MH-60K_and_MH-47E_(IA_integratedlogist1094532090).pdf",
+          "takeaway": "涵盖该型旋翼运输机家族后勤保障、机械结构、起降过渡与战术运用核心一手论证资料。"
+        },
+        {
+          "id": "PDF-02",
+          "title": "TM-1-1500-250-23.pdf",
+          "org": "Naval Postgraduate School / U.S. Army / CRS",
+          "year": "1994–2010",
+          "type": "公有领域技术报告 / 军用维护手册 (PDF)",
+          "access": "local (1603 KB · Public Domain)",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/文献/美军航空器通用维修手册-TM-1-1500-250-23.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:TM-1-1500-250-23.pdf",
+          "takeaway": "涵盖该型旋翼运输机家族后勤保障、机械结构、起降过渡与战术运用核心一手论证资料。"
+        }
+      ]
+    },
+    {
+      "groupId": "official-authoritative",
+      "title": "权威公开数据与战区基准参考",
+      "description": "用于交叉核验几何尺寸、最大外挂载荷、倾转过渡走廊与 Broken Arrow 实战游戏数值基准的公开权威入口。",
+      "items": [
+        {
+          "id": "WEB-01",
+          "title": "Boeing CH-47 Chinook Official Product Page",
+          "org": "The Boeing Company",
+          "year": "2024",
+          "type": "制造商公开参数与载荷规范",
+          "access": "online",
+          "localRelPath": "",
+          "url": "https://www.boeing.com/defense/ch-47-chinook",
+          "takeaway": "核对 CH-47F / MH-47G 最大起飞重量 22.68–24.49 t、双 18.29 m 旋翼与 12.7 t 最大外挂能力。"
+        },
+        {
+          "id": "WEB-02",
+          "title": "Broken Arrow Stats — US_Ch47 / US_MH47",
+          "org": "brokenarrowstats.com",
+          "year": "2025",
+          "type": "游戏战区数值唯一真相源",
+          "access": "online",
+          "localRelPath": "",
+          "url": "https://brokenarrowstats.com",
+          "takeaway": "核对 160 pt 征召点、16 HP 耐久、245 km/h 与 M134 自卫武装基线。"
+        }
+      ]
+    },
+    {
+      "groupId": "media-sources",
+      "title": "图库高清实拍原始出处（已本地存档）",
+      "description": "对应本条目 WebP 图库的高清原件与授权记录，可在开发研究台或本地归档中核查摄影师与出处。",
+      "items": [
+        {
+          "id": "REF-IMG-01",
+          "title": "CH-47F Chinook PEO AVN DVIDS591776.jpg",
+          "org": "Mark Marcus",
+          "year": "Take",
+          "type": "Public domain · 1280×848 (6548 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/01-CH47F-标准迷彩侧仰全姿.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:CH-47F_Chinook_PEO_AVN_DVIDS591776.jpg",
+          "takeaway": "CH-47F 支奴干纵列双旋翼标准涂装空运飞行全貌"
+        },
+        {
+          "id": "REF-IMG-02",
+          "title": "Boeing CH-47Fs landing FDK MD1.jpg",
+          "org": "Acroterion",
+          "year": "2022",
+          "type": "CC BY-SA 4.0 · 1280×681 (6654 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/02-CH47F-双机编队降落全貌.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47Fs_landing_FDK_MD1.jpg",
+          "takeaway": "CH-47F 双机协同降落与前后双高耸旋翼塔座轮廓"
+        },
+        {
+          "id": "REF-IMG-03",
+          "title": "A U.S. Army crew chief performs preflight operations on an MH-47G Chinook helicopter during Emerald Warrior 2013 at Hurlburt Field, Fla., April 29, 2013 130429-F-MN146-175.jpg",
+          "org": "SSgt Elizabeth Rissmiller",
+          "year": "Take",
+          "type": "Public domain · 1280×852 (4366 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/03-MH47G-特战型起降整备.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:A_U.S._Army_crew_chief_performs_preflight_operations_on_an_MH-47G_Chinook_helicopter_during_Emerald_Warrior_2013_at_Hurlburt_Field,_Fla.,_April_29,_2013_130429-F-MN146-175.jpg",
+          "takeaway": "MH-47G 第160特种作战航空团实机受油探管与机鼻雷达"
+        },
+        {
+          "id": "REF-IMG-04",
+          "title": "A U.S. Army CH-47 Chinook helicopter, assigned to the 159th Combat Aviation Brigade, 101st Airborne Division, carries a Humvee and a M119A2 105 mm howitzer to a firing point during air assault demonstration 120807-A-SG577-005.jpg",
+          "org": "Sam Shore",
+          "year": "Take",
+          "type": "Public domain · 1280×823 (5293 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/04-CH47F-双钩复合吊挂实拍.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:A_U.S._Army_CH-47_Chinook_helicopter,_assigned_to_the_159th_Combat_Aviation_Brigade,_101st_Airborne_Division,_carries_a_Humvee_and_a_M119A2_105_mm_howitzer_to_a_firing_point_during_air_assault_demonstration_120807-A-SG577-005.jpg",
+          "takeaway": "第101空降师 CH-47F 前后双吊钩同时外挂悍马与 M119 榴弹炮"
+        },
+        {
+          "id": "REF-IMG-05",
+          "title": "CH-47 Chinook lifts an M777 howitzer at Mihail Kogalniceanu Air Base.jpg",
+          "org": "Pfc. Aiden O'Marra",
+          "year": "2023",
+          "type": "Public domain · 1280×853 (20694 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/05-CH47-重型火炮M777吊运.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_lifts_an_M777_howitzer_at_Mihail_Kogalniceanu_Air_Base.jpg",
+          "takeaway": "CH-47 单重钩稳定吊运 M777 155mm 牵引榴弹炮空中机动"
+        },
+        {
+          "id": "REF-IMG-06",
+          "title": "CH-47 Chinook Sling Loads M30 Bridge Erecting Boat (9566605).jpg",
+          "org": "U.S. Army photo by Cpl. Yoon Hyeok Choi",
+          "year": "Take",
+          "type": "Public domain · 1280×853 (7592 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/06-CH47-重型架桥艇外挂演示.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_Sling_Loads_M30_Bridge_Erecting_Boat_(9566605).jpg",
+          "takeaway": "CH-47 双点纵列吊具稳态外挂 M30 重型架桥艇离地作业"
+        },
+        {
+          "id": "REF-IMG-07",
+          "title": "RAF Chinook Creates Dust Cloud Landing in Afghanistan MOD 45153179.jpg",
+          "org": "POA(Phot) HAMISH BURKE",
+          "year": "2011",
+          "type": "OGL v1.0 · 1280×802 (495 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/07-CH47-沙暴下洗降落实战.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:RAF_Chinook_Creates_Dust_Cloud_Landing_in_Afghanistan_MOD_45153179.jpg",
+          "takeaway": "支奴干贴地悬停前后双核强下洗气流卷起沙漠沙幕实景"
+        },
+        {
+          "id": "REF-IMG-08",
+          "title": "Boeing CH-47 Chinook 3-view line drawing.svg",
+          "org": "Jetijones",
+          "year": "2011",
+          "type": "CC BY 3.0 · 1280×859 (90 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/08-CH47-三视图线稿参考.png",
+          "url": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47_Chinook_3-view_line_drawing.svg",
+          "takeaway": "Boeing CH-47 支奴干正视/侧视/俯视三视图结构尺寸参考"
+        },
+        {
+          "id": "REF-IMG-09",
+          "title": "Boeing CH-47 Chinook Laadruim.jpg",
+          "org": "HendrikHeuvelrug",
+          "year": "2025",
+          "type": "CC BY-SA 4.0 · 1280×960 (2101 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/09-CH47-后部货舱与尾跳板.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47_Chinook_Laadruim.jpg",
+          "takeaway": "CH-47 尾部液压跳板开启与贯通式重型货舱内部甲板结构"
+        },
+        {
+          "id": "REF-IMG-10",
+          "title": "CH-47 Chinook cockpit over Virginia.jpg",
+          "org": "Senior Airman Anthony Nin Leclerec",
+          "year": "Take",
+          "type": "Public domain · 1200×800 (283 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/10-CH47-双桨航电驾驶舱与炮艇溯源.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_cockpit_over_Virginia.jpg",
+          "takeaway": "CH-47 驾驶舱双飞行员航电视野与越战装甲武装原型历史对比"
+        }
+      ]
+    }
+  ]
+}

@@ -318,13 +318,13 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     approachAltM: 96,
     dropAltM: 14,
     hoverAltM: 14,
-    decelDistM: 440,
+    decelDistM: 480,
     leadDistM: 16,
     descentSpeedMps: 6.5,
     fireAltM: 0,
     egressClimbDeg: 14,
-    egressTurnRadiusM: 135,
-    minTurnRadiusM: 90,
+    egressTurnRadiusM: 172,
+    minTurnRadiusM: 108,
     maxBankDeg: 34,
     nacelleHoverDeg: 90,
     nacelleCruiseDeg: 0,
@@ -355,13 +355,13 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     approachAltM: 96,
     dropAltM: 12,
     hoverAltM: 12,
-    decelDistM: 440,
+    decelDistM: 480,
     leadDistM: 16,
     descentSpeedMps: 7.0,
     fireAltM: 0,
     egressClimbDeg: 15,
-    egressTurnRadiusM: 130,
-    minTurnRadiusM: 88,
+    egressTurnRadiusM: 168,
+    minTurnRadiusM: 105,
     maxBankDeg: 35,
     nacelleHoverDeg: 90,
     nacelleCruiseDeg: 0,
@@ -388,17 +388,17 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     visionArchetype: 'helicopter',
     altitudeMode: 'low',
     chuteCount: 0,
-    slingLengthM: 18,
+    slingLengthM: 13,
     approachAltM: 66,
-    dropAltM: 28,
-    hoverAltM: 28,
-    decelDistM: 280,
+    dropAltM: 20,
+    hoverAltM: 20,
+    decelDistM: 400,
     leadDistM: 0,
     descentSpeedMps: 5.5,
     fireAltM: 0,
     egressClimbDeg: 16,
-    egressTurnRadiusM: 88,
-    minTurnRadiusM: 58,
+    egressTurnRadiusM: 138,
+    minTurnRadiusM: 86,
     maxBankDeg: 28,
     scaleHint: 1.0,
   }),
@@ -423,17 +423,17 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     visionArchetype: 'helicopter',
     altitudeMode: 'low',
     chuteCount: 0,
-    slingLengthM: 18,
+    slingLengthM: 13,
     approachAltM: 66,
-    dropAltM: 28,
-    hoverAltM: 28,
-    decelDistM: 280,
+    dropAltM: 20,
+    hoverAltM: 20,
+    decelDistM: 400,
     leadDistM: 0,
     descentSpeedMps: 5.5,
     fireAltM: 0,
     egressClimbDeg: 16,
-    egressTurnRadiusM: 88,
-    minTurnRadiusM: 58,
+    egressTurnRadiusM: 138,
+    minTurnRadiusM: 86,
     maxBankDeg: 28,
     scaleHint: 1.0,
   }),
@@ -458,17 +458,17 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     visionArchetype: 'helicopter',
     altitudeMode: 'low',
     chuteCount: 0,
-    slingLengthM: 12,
+    slingLengthM: 10.5,
     approachAltM: 46,
-    dropAltM: 22,
-    hoverAltM: 22,
-    decelDistM: 250,
+    dropAltM: 18,
+    hoverAltM: 18,
+    decelDistM: 340,
     leadDistM: 0,
     descentSpeedMps: 5.8,
     fireAltM: 0,
     egressClimbDeg: 18,
-    egressTurnRadiusM: 68,
-    minTurnRadiusM: 46,
+    egressTurnRadiusM: 108,
+    minTurnRadiusM: 68,
     maxBankDeg: 32,
     scaleHint: 1.0,
   }),
@@ -497,13 +497,13 @@ export const AIRDROP_AIRCRAFT_VARIANTS = Object.freeze({
     approachAltM: 46,
     dropAltM: 4.5,
     hoverAltM: 4.5,
-    decelDistM: 230,
+    decelDistM: 320,
     leadDistM: 0,
     descentSpeedMps: 6.2,
     fireAltM: 0,
     egressClimbDeg: 20,
-    egressTurnRadiusM: 64,
-    minTurnRadiusM: 44,
+    egressTurnRadiusM: 96,
+    minTurnRadiusM: 60,
     maxBankDeg: 34,
     scaleHint: 1.0,
   }),
@@ -1493,7 +1493,7 @@ export function deriveDeliveryTierSpec(
     spacingM,
     approachAltM,
     dropAltM,
-    hoverAltM: Number.isFinite(variant.hoverAltM) ? variant.hoverAltM : dropAltM,
+    hoverAltM: loadSpec.tandemSpec ? Math.max(Number.isFinite(variant.hoverAltM) ? variant.hoverAltM : dropAltM, Math.round(loadSpec.tandemSpec.cableLengthM) + 2) : (Number.isFinite(variant.hoverAltM) ? variant.hoverAltM : dropAltM),
     cruiseSpeedMps,
     dropSpeedMps,
     egressSpeedMps,
@@ -2572,20 +2572,20 @@ export function planRotorEgressTurn(
   const dirX0 = Math.sin(startYawRad);
   const dirZ0 = Math.cos(startYawRad);
 
-  const startSpeedMps = Math.max(4, Number.isFinite(Number(state?.speedMps))
+  const startSpeedMps = Math.max(0.4, Number.isFinite(Number(state?.speedMps))
     ? Number(state.speedMps)
-    : (isTiltrotor ? 16 : (effectiveTier === 'ch53' ? 9 : 8)));
+    : (isTiltrotor ? 6 : 2));
   const egressSpeedMps = Math.max(startSpeedMps + 10, Number.isFinite(Number(state?.egressSpeedMps))
     ? Number(state.egressSpeedMps)
     : spec.egressSpeedMps);
   const turnSpeedMps = roundTo(
-    isTiltrotor ? lerp(startSpeedMps, egressSpeedMps, 0.36) : lerp(startSpeedMps, egressSpeedMps, 0.34),
+    isTiltrotor ? lerp(startSpeedMps, egressSpeedMps, 0.30) : lerp(startSpeedMps, egressSpeedMps, 0.28),
     2,
   );
   const maxBankDeg = clamp(Number.isFinite(Number(state?.maxBankDeg)) ? Number(state.maxBankDeg) : spec.maxBankDeg, 18, 42);
   const nominalClimbDistM = Number.isFinite(Number(state?.climbDistM))
     ? Math.max(14, Number(state.climbDistM))
-    : (isTiltrotor ? 56 : (effectiveTier === 'ch53' ? 30 : 24));
+    : (isTiltrotor ? 76 : (effectiveTier === 'ch53' ? 48 : 40));
   const nominalRadiusM = Number.isFinite(Number(state?.turnRadiusM))
     ? Math.max(36, Number(state.turnRadiusM))
     : spec.egressTurnRadiusM;
@@ -2824,14 +2824,14 @@ export function sampleRotorEgressTurn(plan, egressTimeSec = 0) {
 
   if (t < t1) {
     const u = clamp(t / t1, 0, 1);
-    const accel = (plan.turnSpeedMps - plan.startSpeedMps) / t1;
-    const dist = plan.startSpeedMps * t + 0.5 * accel * t * t;
-    const speedMps = plan.startSpeedMps + accel * t;
+    const sCurve = smoothstep(0, 1, u);
+    const dist = (plan.startSpeedMps * u + (plan.turnSpeedMps - plan.startSpeedMps) * (u * u * u * (1.0 - 0.5 * u))) * t1;
+    const speedMps = lerp(plan.startSpeedMps, plan.turnSpeedMps, sCurve);
     const x = plan.startX + Math.sin(plan.startYawRad) * dist;
     const z = plan.startZ + Math.cos(plan.startYawRad) * dist;
-    const y = lerp(plan.startAltM, plan.climbEndAltM, smoothstep(0, 1, u));
-    // 旋翼离地先小幅抬头拉升，随后低头准备甩尾加速
-    const pitchDeg = lerp(5, -6, smoothstep(0.2, 1.0, u));
+    const y = lerp(plan.startAltM, plan.climbEndAltM, sCurve);
+    // 旋翼离地柔和前倾压鼻提速，消除离开悬停瞬间抬头抽搐
+    const pitchDeg = lerp(1.8, -9.5, smoothstep(0.12, 1.0, u));
     const preRoll = smoothstep(0.65, 1.0, u) * 0.22;
     const bankRad = -plan.turnSign * plan.maxBankRad * preRoll;
     const nacelleTiltDeg = plan.isTiltrotor ? lerp(90, 48, smoothstep(0, 1, clamp(u * tiltRate, 0, 1))) : 0;

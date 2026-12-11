@@ -1,0 +1,157 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-CH53-海种马家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-08",
+  "groups": [
+    {
+      "groupId": "local-pdfs",
+      "title": "已落地本地技术报告（local-data PDF）",
+      "description": "本机 local-data/武器资料库/WPN-AIR-CH53-海种马家族/手册与附件/ 已归档的美国政府公有领域 PDF 原件，通过 8800 主服务可直接在线打开阅读。",
+      "items": [
+        {
+          "id": "DOC-LOCAL-01",
+          "title": "CH-53E Main Rotor Head Logistics Sustainment Strategy",
+          "org": "美国海军研究生院（Naval Postgraduate School, NPS）",
+          "year": "2010",
+          "type": "公有领域技术报告（PDF）",
+          "access": "本地已归档（Public Domain）",
+          "localRelPath": "手册与附件/NPS-CH53E-主桨毂后勤保障策略报告.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:CH-53E_MAIN_ROTOR_HEAD_LOGISTICS_SUSTAINMENT_STRATEGY_(IA_chemainrotorhead1094559652).pdf",
+          "takeaway": "系统剖析 CH-53E 7 叶钛合金弹性轴承主桨毂结构、关键受力部件故障模式与舰载盐雾环境下的后勤维护边界。"
+        },
+        {
+          "id": "DOC-LOCAL-02",
+          "title": "Acquisition Strategies for Aging Aircraft: Modernizing the Marine Corps' CH-53E Super Stallion Helicopter",
+          "org": "美国海军研究生院（Naval Postgraduate School, NPS）",
+          "year": "2006",
+          "type": "公有领域研究报告（PDF）",
+          "access": "本地已归档（Public Domain）",
+          "localRelPath": "手册与附件/NPS-CH53E-老化机体现代化与向CH53K过渡采办报告.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:Acquisition_strategies_for_aging_aircraft_modernizing_the_Marine_Corps%27_CH-53E_Super_Stallion_Helicopter_(IA_acquisitionstrat109456042).pdf",
+          "takeaway": "详尽对比 CH-53E 机队寿命痛点、高温高原有效载荷衰减数据以及美国海军陆战队放弃延寿改装、直接立项研制 CH-53K 重型运输直升机的工程量化依据。"
+        }
+      ]
+    },
+    {
+      "groupId": "military-manuals",
+      "title": "美军公开条令与吊运作业手册索引",
+      "description": "权威公开军标手册编号与核心条款摘要，直接作为 Scavenger 外挂吊运逻辑与动画绑扎考据依据。",
+      "items": [
+        {
+          "id": "REF-TM-01",
+          "title": "TM 4-48.09 / MCRP 4-11.3E Vol I — Multiservice Helicopter Sling Load: Basic Operations and Equipment",
+          "org": "U.S. Army / USMC / USN / USAF 联合发布",
+          "year": "2012–现行修订",
+          "type": "公开军方技术手册（Distribution A）",
+          "access": "公开条令索引",
+          "localRelPath": null,
+          "url": "https://armypubs.army.mil/",
+          "takeaway": "定义直升机外挂吊运全部基础安全规范：10K/25K/40K 吊带编组、静电接地棒操作、悬停引导手势、载荷重心偏心极限与 CH-53E/K 机腹挂钩容量上限。"
+        },
+        {
+          "id": "REF-TM-02",
+          "title": "TM 4-48.10 / MCRP 4-11.3E Vol II — Single-Point Load Rigging Procedures",
+          "org": "U.S. Army / USMC",
+          "year": "2013–现行修订",
+          "type": "公开军方技术手册（Distribution A）",
+          "access": "公开条令索引",
+          "localRelPath": null,
+          "url": "https://armypubs.army.mil/",
+          "takeaway": "逐车型规定单点吊运绑扎图纸（含 HMMWV、JLTV、M777 等）：明确四角底盘吊耳（Lifting Shackles）位置、吊带长度组合、防摆尾翼/配平重物与易碎部件防护。"
+        },
+        {
+          "id": "REF-TM-03",
+          "title": "TM 4-48.11 / MCRP 4-11.3E Vol III — Dual-Point Load Rigging Procedures",
+          "org": "U.S. Army / USMC",
+          "year": "2013–现行修订",
+          "type": "公开军方技术手册（Distribution A）",
+          "access": "公开条令索引",
+          "localRelPath": null,
+          "url": "https://armypubs.army.mil/",
+          "takeaway": "详述 CH-53E/K 前后双挂钩联合吊运超长/超重载荷（如 LAV-25、M777、空运车组）的先后挂钩顺序、索具张力均衡及高速前飞抑制自旋的机理。"
+        },
+        {
+          "id": "REF-NATOPS-01",
+          "title": "NAVAIR A1-H53ME-NFM-000 — NATOPS Flight Manual, Navy Model CH-53E Helicopter",
+          "org": "Naval Air Systems Command (NAVAIR)",
+          "year": "公开历史版索引",
+          "type": "海军飞行操作手册参考",
+          "access": "外部权威目录",
+          "localRelPath": null,
+          "url": "https://www.navair.navy.mil/product/CH-53K-King-Stallion",
+          "takeaway": "包含三发 T64 功率限制曲线、20° 左倾尾桨气动配平特性、7 叶自动折叠程序、空中受油探管伸出限速与两栖甲板抗风包线。"
+        }
+      ]
+    },
+    {
+      "groupId": "official-specs",
+      "title": "海军航空系统司令部（NAVAIR）与西科斯基官方技术页面",
+      "description": "验证 CH-53K 与 CH-53E 现役性能、三挂钩额定值、尺寸与项目进展的一手官方信源。",
+      "items": [
+        {
+          "id": "REF-OFF-01",
+          "title": "NAVAIR Official Product Page: CH-53K King Stallion",
+          "org": "U.S. Naval Air Systems Command (NAVAIR)",
+          "year": "2024–2026",
+          "type": "官方装备规格页",
+          "access": "公开网页",
+          "localRelPath": null,
+          "url": "https://www.navair.navy.mil/product/CH-53K-King-Stallion",
+          "takeaway": "确认 CH-53K 高温高原 110 海里外挂 27,000 lb 核心指标、三挂钩独立载重、IOC 里程碑及两栖舰海试状态。"
+        },
+        {
+          "id": "REF-OFF-02",
+          "title": "Lockheed Martin / Sikorsky CH-53K King Stallion Product & Fact Sheet",
+          "org": "Lockheed Martin · Sikorsky",
+          "year": "2024–2026",
+          "type": "制造商官方规格书",
+          "access": "公开网页",
+          "localRelPath": null,
+          "url": "https://www.lockheedmartin.com/en-us/products/sikorsky-ch-53k-helicopter.html",
+          "takeaway": "提供 CH-53K 全维度外形尺寸、GE T408 功率（7,500 shp）、88,000 lb MTOW、463L 托盘兼容宽体机舱与 FBW/DVE 航电参数。"
+        },
+        {
+          "id": "REF-OFF-03",
+          "title": "NAVAIR Official Product Page: CH-53E Super Stallion",
+          "org": "U.S. Naval Air Systems Command (NAVAIR)",
+          "year": "现役维护页",
+          "type": "官方装备规格页",
+          "access": "公开网页",
+          "localRelPath": null,
+          "url": "https://www.navair.navy.mil/product/CH-53E-Super-Stallion",
+          "takeaway": "核验 CH-53E 3×T64-GE-416/419 发动机、73,500 lb MTOW、双点外挂及陆战队 HMH 重型直升机中队现役参数。"
+        }
+      ]
+    },
+    {
+      "groupId": "media-archives",
+      "title": "公开高清影像、历史图档与视频检索入口",
+      "description": "用于后续 Phase 2 吊索物理动画、下洗尘暴特效与旋翼姿态微调的高价值公有领域影像库。",
+      "items": [
+        {
+          "id": "REF-MED-01",
+          "title": "DVIDS (Defense Visual Information Distribution Service) — CH-53K / CH-53E External Lift 实拍与视频库",
+          "org": "美国国防部视觉信息分发服务（Public Domain）",
+          "year": "持续更新",
+          "type": "公有领域高清视频与实拍库",
+          "access": "公开检索",
+          "localRelPath": null,
+          "url": "https://www.dvidshub.net/search/?q=CH-53K+sling+load",
+          "takeaway": "提供大量 4K 实拍吊运视频（含 JLTV、LAV-25、F-35C 机身、M777 起吊与解挂瞬间），可逐帧观察主索弯曲、悬停尘暴与俯仰姿态。"
+        },
+        {
+          "id": "REF-MED-02",
+          "title": "Wikimedia Commons — Category: Sikorsky CH-53K King Stallion & CH-53E Super Stallion",
+          "org": "Wikimedia Commons（PD / CC 许可）",
+          "year": "持续更新",
+          "type": "开放许可图片与 SVG 线图库",
+          "access": "公开检索（已精选 21 张入库）",
+          "localRelPath": null,
+          "url": "https://commons.wikimedia.org/wiki/Category:Sikorsky_CH-53K_King_Stallion",
+          "takeaway": "本档案全部 21 张外部实拍与正交三视图线图均经人工逐张目视核验并留存完整原图与 SHA-256 校验。"
+        }
+      ]
+    }
+  ]
+}

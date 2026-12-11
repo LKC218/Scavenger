@@ -175,6 +175,18 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
       },
     }, ctx);
     secCtrl.appendChild(fuelRange.el);
+
+    const lightSel = createSelectRow({
+      id: 'veh-light-mode',
+      label: '全库载具指示灯策略',
+      value: (typeof window !== 'undefined' && window.__SCV_VEHICLE_LIGHTS__?.getMode?.()) || 'on',
+      options: [
+        { value: 'on', label: '常亮高显 (on)' },
+        { value: 'blackout', label: '战术灯火管制 (blackout)' },
+      ],
+      onChange: val => window.__SCV_VEHICLE_LIGHTS__?.setMode?.(val),
+    }, ctx);
+    secCtrl.appendChild(lightSel.el);
     frag.appendChild(secCtrl);
 
     // 3. 战区空运投送二期验测（SCAV-99 / SCAV-105：5 档多机型、5/10 并发、彩色信标、旋翼/鱼鹰吊运与声部遥测）

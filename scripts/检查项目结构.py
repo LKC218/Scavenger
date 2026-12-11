@@ -19,7 +19,7 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".mjs", ".css", ".html"}
 PRIVATE_PATH = re.compile(r"\b[A-Za-z]:[\\/](?:SteamLibrary|Users)[\\/]", re.IGNORECASE)
 REMOTE_HTML_DEP = re.compile(r"<(?:script|link)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库", "src/武器资料库"]  # 正式全仓防漂移门禁
+UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库", "src/武器资料库", "src/百科全书"]  # 正式全仓防漂移门禁
 UI_SEMANTIC_VAR_DEF = re.compile(r"(--ui-(?:ch|state)-[a-z0-9-]+)\s*:")
 NATIVE_SELECT_TAG = re.compile(r"<select\b", re.IGNORECASE)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -545,6 +545,8 @@ def check_weapon_vault_sync(errors, nav_text):
 
     if "武器资料库/README.md" not in nav_text:
         errors.append("docs/apps-code-map.md 缺少武器资料库入口登记：武器资料库/README.md")
+    if "百科全书/README.md" not in nav_text:
+        errors.append("docs/apps-code-map.md 缺少百科全书入口登记：百科全书/README.md")
     if docs_readme.is_file() and "武器资料库/README.md" not in docs_readme.read_text(encoding="utf-8"):
         errors.append("docs/README.md 缺少武器资料库入口登记：武器资料库/README.md")
 
@@ -564,8 +566,11 @@ def check_weapon_vault_sync(errors, nav_text):
     readme_text = readme_path.read_text(encoding="utf-8") if readme_path.is_file() else ""
     id_re = re.compile(r"^WPN-(?:AIR|GND|NAV|UAV|ORD|EQP)-[A-Z0-9]+-[^\s/\\]+$")
     ver_re = re.compile(r"^\d+\.\d+\.\d+$")
+    slug_re = re.compile(r"^[a-z0-9-]+$")
     abs_leak_re = re.compile(r"[A-Za-z]:[\\/](?:Users|Program Files|项目)[\\/]", re.IGNORECASE)
+    sha_leak_re = re.compile(r"[0-9a-f]{40,}", re.IGNORECASE)
     seen_ids = set()
+    seen_slugs = set()
 
     for entry in payload.get("entries") or []:
         eid = str(entry.get("id") or "")
@@ -584,7 +589,19 @@ def check_weapon_vault_sync(errors, nav_text):
         if not ver_re.fullmatch(entry_ver):
             errors.append(f"武器资料库条目 entryVersion 非法（{eid}）：{entry_ver}")
 
-        for field_key in ("coverImage", "docPath", "specPath", "referencesPath", "galleryManifestPath"):
+        if not str(entry.get("shortTitle") or "").strip():
+            errors.append(f"武器资料库条目缺少百科短标题 shortTitle（{eid}）")
+        if not str(entry.get("teaser") or "").strip():
+            errors.append(f"武器资料库条目缺少百科导语 teaser（{eid}）")
+        cslug = str(entry.get("codexSlug") or "")
+        if not slug_re.fullmatch(cslug):
+            errors.append(f"武器资料库条目 codexSlug 非法（{eid}）：{cslug}")
+        elif cslug in seen_slugs:
+            errors.append(f"武器资料库条目 codexSlug 重复：{cslug}")
+        else:
+            seen_slugs.add(cslug)
+
+        for field_key in ("coverImage", "docPath", "specPath", "referencesPath", "galleryManifestPath", "codexPath", "agentGuidePath"):
             rel = str(entry.get(field_key) or "")
             if not rel.startswith("docs/武器资料库/") or " " in rel:
                 errors.append(f"武器资料库路径不合规（{eid}.{field_key}）：{rel}")
@@ -603,6 +620,7 @@ def check_weapon_vault_sync(errors, nav_text):
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"武器资料库规格无法解析（{eid}）：{exc}")
 
+        registered_files = set()
         gal_fp = ROOT / str(entry.get("galleryManifestPath") or "")
         if gal_fp.is_file():
             try:
@@ -610,6 +628,7 @@ def check_weapon_vault_sync(errors, nav_text):
                 gal_dir = gal_fp.parent
                 for img in gal_obj.get("items") or []:
                     fname = str(img.get("file") or "")
+                    registered_files.add(fname)
                     img_fp = gal_dir / fname
                     if not fname.endswith(".webp"):
                         errors.append(f"武器资料库展示图须为 .webp 格式（{eid}/{fname}）")
@@ -619,6 +638,34 @@ def check_weapon_vault_sync(errors, nav_text):
                         errors.append(f"武器资料库展示图超过 250 KB 轻量化硬上限（{eid}/{fname}）：{img_fp.stat().st_size} B")
             except (OSError, json.JSONDecodeError) as exc:
                 errors.append(f"武器资料库图库清单无法解析（{eid}）：{exc}")
+
+        codex_fp = ROOT / str(entry.get("codexPath") or "")
+        if codex_fp.is_file():
+            try:
+                codex_text = codex_fp.read_text(encoding="utf-8")
+                if abs_leak_re.search(codex_text):
+                    errors.append(f"百科正文包含本机绝对路径（{eid}）")
+                if sha_leak_re.search(codex_text):
+                    errors.append(f"百科正文禁止出现 SHA 哈希摘要（{eid}）")
+                if "local-data/" in codex_text:
+                    errors.append(f"百科正文禁止出现 local-data/ 路径（{eid}）")
+                if re.search(r"WPN-[A-Z]", codex_text):
+                    errors.append(f"百科正文禁止出现内部 WPN- 编号（{eid}）")
+                codex_imgs = list(re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", codex_text))
+                for tl_body in re.findall(r"```timeline\s*\n(.*?)```", codex_text, flags=re.DOTALL):
+                    for line in tl_body.splitlines():
+                        parts = [c.strip() for c in line.split("|")]
+                        if len(parts) >= 4 and parts[3]:
+                            codex_imgs.append(parts[3])
+                for img_rel in codex_imgs:
+                    clean_rel = img_rel.removeprefix("./")
+                    img_path = codex_fp.parent / clean_rel
+                    if not clean_rel.startswith("图库/") or not img_path.is_file():
+                        errors.append(f"百科正文引用图片不存在或不合规（{eid}）：{img_rel}")
+                    elif registered_files and img_path.name not in registered_files:
+                        errors.append(f"百科正文引用图片未登记于图库来源清单（{eid}）：{img_rel}")
+            except (UnicodeError, OSError) as exc:
+                errors.append(f"百科正文读取失败（{eid}）：{exc}")
 
         if readme_text and f"`{eid}`" not in readme_text:
             errors.append(f"docs/武器资料库/README.md 缺少条目登记：{eid}")
@@ -695,6 +742,7 @@ def main():
         "scripts/武器资料库/导出离线图鉴.py", "scripts/武器资料库/README.md",
         "src/技术资料库/index.html", "src/技术资料库/样式.css", "src/技术资料库/应用.mjs", "src/技术资料库/README.md",
         "src/武器资料库/index.html", "src/武器资料库/样式.css", "src/武器资料库/应用.mjs", "src/武器资料库/README.md",
+        "src/百科全书/index.html", "src/百科全书/百科.css", "src/百科全书/应用.mjs", "src/百科全书/正文渲染.mjs", "src/百科全书/检索与横评.mjs", "src/百科全书/README.md",
         "src/调试面板/引导入口.mjs", "src/调试面板/注册表与契约.mjs",
         "src/调试面板/标准积木.mjs", "src/调试面板/面板外壳.mjs",
         "src/调试面板/面板样式.css", "src/调试面板/默认分页装配.mjs",

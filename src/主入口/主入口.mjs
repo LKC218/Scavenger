@@ -8,6 +8,7 @@ import { applyStylized680pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化�
 import { deriveVehicleDetailSpec, resolveVehicleDisplayName, resolveVehicleKindFromRecord } from '/src/程序化地图/数值基底与倍率规范.mjs';
 import { buildVehicleRigHierarchy, setVehicleTiltAngle, stepVehicleRotorRig } from '/src/程序化地图/载具动效控制.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
+import { createArmoryLiveryController } from '/src/程序化载具/载具涂装覆写.mjs';
 import { createArmorySandboxStage } from './武器库沙盘环境.mjs';
 import { createLobbyOpticalStage } from './主菜单光学背景.mjs';
 import {
@@ -42,6 +43,7 @@ import {
 import { getSharedDualSenseDriver } from '/src/交互系统/DualSense驱动.mjs';
 import { mountSystemSettingsPanel } from '/src/界面规范/系统设置面板.mjs';
 import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
+import { syncArmoryCodexButton } from './百科入口联动.mjs';
 
 const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
 const DEV_WORKBENCH_STORAGE_KEY = 'scavenger.lobby.devOpen.v1';
@@ -290,6 +292,7 @@ const armoryStage = (() => {
   const resetBtn = document.getElementById('armory-cam-reset');
   const demoBtn = document.getElementById('armory-demo-toggle');
   const autoRotateBtn = document.getElementById('armory-autorotate-toggle');
+  const liveryCtrl = createArmoryLiveryController({ button: document.getElementById('armory-livery-toggle'), THREE, onToggle: () => playUiSfx('toggle', { resume: true }) });
   const camViewButtons = [...document.querySelectorAll('[data-cam-view]')];
 
   let renderer = null;
@@ -380,6 +383,7 @@ const armoryStage = (() => {
       }
     });
     previewRoot.clear();
+    liveryCtrl.clear();
     activeRig = null;
   }
 
@@ -428,7 +432,9 @@ const armoryStage = (() => {
     lightingMode = mode === 'armory' ? 'armory' : 'sandbox';
     if (sandboxStage) {
       sandboxStage.setMode(lightingMode);
-      loader?.setEnvMap?.(sandboxStage.getEnvMap());
+      const nextEnv = sandboxStage.getEnvMap();
+      loader?.setEnvMap?.(nextEnv);
+      liveryCtrl.syncEnvMap(nextEnv);
     }
     syncToolbarState();
   }
@@ -513,11 +519,9 @@ const armoryStage = (() => {
 
   function updateDemoAnimation(dt) {
     if (!activeRig) return;
+    activeRig.navStrobeFx?.update?.(performance.now() * 0.001, { active: true, envMode: lightingMode === 'armory' ? 'night' : 'day', moving: demoEnabled, landingLight: true });
     if (!demoEnabled) {
-      if (activeRig.rotorBlurDisc) activeRig.rotorBlurDisc.visible = false;
-      if (activeRig.tailBlurDisc) activeRig.tailBlurDisc.visible = false;
-      if (activeRig.rotorLeftBlurDisc) activeRig.rotorLeftBlurDisc.visible = false;
-      if (activeRig.rotorRightBlurDisc) activeRig.rotorRightBlurDisc.visible = false;
+      for (const d of [activeRig.rotorBlurDisc, activeRig.tailBlurDisc, activeRig.rotorLeftBlurDisc, activeRig.rotorRightBlurDisc]) { if (d) d.visible = false; }
       if (activeRig.hasTiltrotor && manualTiltDeg !== null) {
         currentTiltDeg = setVehicleTiltAngle(activeRig, manualTiltDeg).angleDeg;
       }
@@ -715,6 +719,7 @@ const armoryStage = (() => {
       rig.rigBodyGroup.position.set(-center.x, -box.min.y, -center.z);
 
       previewRoot.add(rig.rigBodyGroup);
+      liveryCtrl.bindVehicle(slug, rig.rigBodyGroup, 'original');
       activeRig = rig;
       currentMeshCount = meshCount;
       currentOutlineCount = outlineCount;
@@ -823,17 +828,11 @@ const armoryStage = (() => {
     applyGyroSample,
     getCameraSpherical,
     resetCamera,
+    setLiveryMode: mode => liveryCtrl.setMode(mode),
     getState: () => ({
-      meshCount: currentMeshCount,
-      outlineCount: currentOutlineCount,
-      lightingMode,
-      envReady: Boolean(sandboxStage?.hasBothEnvs?.()),
-      demoEnabled,
-      tiltDeg: currentTiltDeg,
-      autoRotate: autoRotateEnabled,
-      camView,
-      canvasSize: [...canvasSize],
-      wrapSize: [...wrapSize],
+      meshCount: currentMeshCount, outlineCount: currentOutlineCount, lightingMode, liveryMode: liveryCtrl.getMode(),
+      envReady: Boolean(sandboxStage?.hasBothEnvs?.()), demoEnabled, tiltDeg: currentTiltDeg, autoRotate: autoRotateEnabled, camView,
+      canvasSize: [...canvasSize], wrapSize: [...wrapSize],
       dimensions: currentDimensions ? { ...currentDimensions } : null,
       slotsPresent: [...currentSlotsPresent],
       rangeRequests: loader?.stats?.rangeRequests ?? 0,
@@ -1319,11 +1318,9 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   if (airLabBtn) {
     const isPlane = ch === 'plane';
     airLabBtn.hidden = !isPlane;
-    if (isPlane) {
-      airLabBtn.href = `/air-lab?unit=${encodeURIComponent(rec.slug)}`;
-    }
+    if (isPlane) airLabBtn.href = `/air-lab?unit=${encodeURIComponent(rec.slug)}`;
   }
-
+  syncArmoryCodexButton(document.getElementById('armory-codex-btn'), rec.slug);
   if (toggleBtn) {
     toggleBtn.classList.toggle('is-in-roster', inRoster);
     toggleBtn.classList.toggle('is-add-ready', !inRoster);
@@ -1335,16 +1332,8 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
       toggleBtn.textContent = '+ 加入作战编队';
     }
   }
-
-  renderVehicleDetailCard(box, spec, {
-    narrow: true,
-    dossier: true,
-    showClose: false,
-    foldOpen: false,
-  });
-  if (shouldAnimate) {
-    animateArmoryDossierReadouts(box);
-  }
+  renderVehicleDetailCard(box, spec, { narrow: true, dossier: true, showClose: false, foldOpen: false });
+  if (shouldAnimate) animateArmoryDossierReadouts(box);
 }
 
 async function selectVehicle(slug, { syncUrl = false, scroll = false } = {}) {
@@ -1737,6 +1726,7 @@ settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'
     <nav class="armory-float-nav" aria-label="主界面功能切换">
       <span class="app-nav-gp-hint" id="settings-gp-l1" aria-hidden="true"></span>
       <button type="button" class="armory-float-tab" data-goto="/armory">武器库 129 车</button>
+      <a class="armory-float-tab" href="/codex">百科全书</a>
       <button type="button" class="armory-float-tab is-active" aria-current="page">系统设置</button>
       <span class="app-nav-gp-hint" id="settings-gp-r1" aria-hidden="true"></span>
     </nav>
@@ -2037,6 +2027,7 @@ window.__SCV_APP__ = Object.freeze({
   setArmoryCameraView: (view, opts) => armoryStage.setCameraView(view, opts),
   setArmoryDemoEnabled: on => armoryStage.setDemoEnabled(on),
   setArmoryTiltDeg: deg => armoryStage.setTiltDeg(deg),
+  setArmoryLiveryMode: mode => armoryStage.setLiveryMode(mode),
   setArmoryCatalogCollapsed: collapsed => setCatalogCollapsed(collapsed),
   resetArmoryCamera: () => armoryStage.resetCamera(),
   getPrefs: () => ({ ...prefs }),

@@ -11,6 +11,8 @@
 | [编译载具.mjs](编译载具.mjs) | V1/V2 | Node 22、`@gltf-transform`、`meshoptimizer`、`sharp`、`ktx2-encoder` | 离线语义拆分（含旋翼连通分量剥离、MV-22B/CV-22B 倾转短舱 `tilt_nacelle_left/right` + 双旋翼 `rotor_left/right` 精确锚点拆分与黄金装配复用）、支持 `--orig-dir`/`--tex-cache` 原件直编、防花屏 1024/384 KTX2 图集与跨车共享去重、14/12-bit 量化同源 LOD0/1/2 及 OBB/轮距/名牌包络自动派生 |
 | [验证静态结构.mjs](验证静态结构.mjs) | V1/V2 | Node 22、`@gltf-transform`、`meshoptimizer` | 逐车逐档校验 GLB 魔数、量化/Meshopt/KTX2 扩展、零空节点、外置贴图头与 Meshopt 解码零 NaN |
 | [验证鱼鹰倾转动效规则.mjs](验证鱼鹰倾转动效规则.mjs) | SCAV-102 | Node 22 | `US_MV-22_b`/`US_CV-22_b` 5 槽位枢轴与包围盒、倾转短舱 `0°↔90°`、双旋翼异向防频闪圆盘及 6 款运输旋翼机挂载规则纯脚本单测 |
+| [验证载具指示灯系统.mjs](验证载具指示灯系统.mjs) | SCAV-129 | Node 22 | 全库 129 车实测三维灯位（20 旋翼/倾转含 9 运输/通用直升机机鼻着陆灯 + 32 固定翼/无人机全系翼尖白闪 + 77 地面载具）车体逆矩阵边带求解、屏幕自适应 Billboard、`on/blackout` 全局灯控策略与外晕 `1.22` / 灯芯 `1.72` Bloom 分级纯脚本单测 |
+| [验证载具涂装覆写.mjs](验证载具涂装覆写.mjs) | 涂装覆写 | Node 22 | `US_CH53K` / `US_Ch47` / `US_MH47` / `US_MV-22_b` / `US_CV-22_b` 五大空运专机统一默认方案 A（隔离护卫·斜切双色）、方案 B / 全甲勤务已移除收口二态与旧键兼容回落、纵列/倾转 3D 分区求值、防裁剪左右双舷与 H 双垂尾外侧非镜像丝印 UV 及普通部署机 vs 空运专机同屏材质池隔离与无损还原纯脚本单测 |
 | [验证全库视觉.py](验证全库视觉.py) | V1/V2 | Playwright、可见 Chrome、`numpy`、`Pillow` | 全自动六视角双盲白色剪影 IoU、感知前景 SSIM、跨级色差、法线翻转黑面检测、可动部件旋转差图验真与最多 2 轮自动收敛自修 |
 | [打包载具归档.py](打包载具归档.py) | V3 | Python 标准库 | 封装 3 个 8 字节对齐 `.scvveh` 分层归档包与 `≤ 64 KiB` 定长二进制索引 `vehicles-index.scvi` |
 | [验证归档回读.py](验证归档回读.py) | V3 | Python 标准库 | 发起真实 HTTP `206 Partial Content` Range 请求逐条核验全部归档条目字节长度与 SHA256 |

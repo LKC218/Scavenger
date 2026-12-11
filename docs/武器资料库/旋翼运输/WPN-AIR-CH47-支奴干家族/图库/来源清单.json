@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "weapon-vault-gallery-v1",
+  "weaponId": "WPN-AIR-CH47-支奴干家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "buckets": [
+    "外观全景",
+    "关键细节与舰载构型",
+    "任务与吊运实拍",
+    "三视图与线图",
+    "本仓模型实拍对照"
+  ],
+  "totalImages": 14,
+  "totalBytes": 929466,
+  "items": [
+    {
+      "id": "IMG-01",
+      "file": "01-CH47F-标准迷彩侧仰全姿.webp",
+      "bucket": "外观全景",
+      "variant": "CH-47F Chinook",
+      "caption": "CH-47F 支奴干全机侧影：前/后纵列高耸旋翼塔座、两侧涡轴发动机舱与尾跳板线清晰可读。",
+      "callouts": [
+        "前后 3 叶纵列旋翼交错啮合间距 60° 避让重叠带",
+        "后机身高耸塔座两侧并联双 T55 涡轴发动舱",
+        "平直盒形油箱浮筒（Sponson）提供浮力与大容量内油"
+      ],
+      "width": 1280,
+      "height": 848,
+      "bytes": 81438,
+      "sha256": "6f6f9f10750e6ba6f29c0f468ec95deb057069f8399ee9c7476f060596d3099c",
+      "license": "Public domain",
+      "author": "Mark Marcus",
+      "date": "Taken on 15 April 2012",
+      "sourceTitle": "File:CH-47F Chinook PEO AVN DVIDS591776.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:CH-47F_Chinook_PEO_AVN_DVIDS591776.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/01-CH47F-标准迷彩侧仰全姿.jpg"
+    },
+    {
+      "id": "IMG-02",
+      "file": "02-CH47F-双机编队降落全貌.webp",
+      "bucket": "外观全景",
+      "variant": "CH-47F 双机编队",
+      "caption": "双架 CH-47F 编队接地与近地悬停，清晰展现 60° 纵列交错桨盘迎面投影与地面下洗。",
+      "callouts": [
+        "前旋翼桨毂微前倾、后旋翼高出机身约 1.45 m 防止自撞",
+        "四点式后三点固定起落架（前双轮+后单轮）配合尾部跳板接地"
+      ],
+      "width": 1280,
+      "height": 681,
+      "bytes": 67272,
+      "sha256": "6c9cf507573187e031efd47e7446968bbf415317476f9edee9950aab329dfba5",
+      "license": "CC BY-SA 4.0",
+      "author": "Acroterion",
+      "date": "2022-02-24",
+      "sourceTitle": "File:Boeing CH-47Fs landing FDK MD1.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47Fs_landing_FDK_MD1.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/02-CH47F-双机编队降落全貌.jpg"
+    },
+    {
+      "id": "IMG-03",
+      "file": "03-MH47G-特战型起降整备.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "MH-47G SOAR",
+      "caption": "第160特种作战航空团 MH-47G 机组人员检查舱门机枪与起降前设备细节。",
+      "callouts": [
+        "左/右前舱窗标配 M134 六管速射机枪或 M240H",
+        "低照度夜间夜视镜（NVG）兼容座舱与防沙滤网系统"
+      ],
+      "width": 1280,
+      "height": 852,
+      "bytes": 42284,
+      "sha256": "e4a5b82ab300f64f3955e3254ccc63740b2981c415b5b898051539ca642871cf",
+      "license": "Public domain",
+      "author": "SSgt Elizabeth Rissmiller",
+      "date": "Taken on 29 April 2013",
+      "sourceTitle": "File:A U.S. Army crew chief performs preflight operations on an MH-47G Chinook helicopter during Emerald Warrior 2013 at Hurlburt Field, Fla., April 29, 2013 130429-F-MN146-175.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:A_U.S._Army_crew_chief_performs_preflight_operations_on_an_MH-47G_Chinook_helicopter_during_Emerald_Warrior_2013_at_Hurlburt_Field,_Fla.,_April_29,_2013_130429-F-MN146-175.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/03-MH47G-特战型起降整备.jpg"
+    },
+    {
+      "id": "IMG-04",
+      "file": "04-CH47F-双钩复合吊挂实拍.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "CH-47F 双钩复合外挂",
+      "caption": "第101空降师 CH-47F 前后双吊钩同时吊运一辆 M1151 悍马与一门 M119 105mm 榴弹炮（Twin-Hook Tandem Sling）。",
+      "callouts": [
+        "前副钩（Z=-2.0 m）与后副钩（Z=+2.0 m）竖直同步承力消除外八摆动",
+        "单次出动实现牵引车与火炮一体化纵列空中投送"
+      ],
+      "width": 1280,
+      "height": 823,
+      "bytes": 38634,
+      "sha256": "14ec5693a00c3de4016b1a4c047b2439894330defb6081a1e6868c3145dba7a3",
+      "license": "Public domain",
+      "author": "Sam Shore",
+      "date": "Taken on 7 August 2012",
+      "sourceTitle": "File:A U.S. Army CH-47 Chinook helicopter, assigned to the 159th Combat Aviation Brigade, 101st Airborne Division, carries a Humvee and a M119A2 105 mm howitzer to a firing point during air assault demonstration 120807-A-SG577-005.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:A_U.S._Army_CH-47_Chinook_helicopter,_assigned_to_the_159th_Combat_Aviation_Brigade,_101st_Airborne_Division,_carries_a_Humvee_and_a_M119A2_105_mm_howitzer_to_a_firing_point_during_air_assault_demonstration_120807-A-SG577-005.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/04-CH47F-双钩复合吊挂实拍.jpg"
+    },
+    {
+      "id": "IMG-05",
+      "file": "05-CH47-重型火炮M777吊运.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "CH-47F 吊运 M777",
+      "caption": "CH-47F 利用前后双副钩协同吊运美军主力 M777A2 155mm 超轻型榴弹炮。",
+      "callouts": [
+        "双点前后分载结构比单点悬吊抑制高速前飞时的俯仰与偏航摆动",
+        "典型空速 180–220 km/h 下的稳态双索后倾迎角"
+      ],
+      "width": 1280,
+      "height": 853,
+      "bytes": 54552,
+      "sha256": "c58cf41210ecb2618b156994cf9ab35a233b2e67446548618e67efdfe7403dc4",
+      "license": "Public domain",
+      "author": "Pfc. Aiden O'Marra",
+      "date": "2023-12-13 19:20:39",
+      "sourceTitle": "File:CH-47 Chinook lifts an M777 howitzer at Mihail Kogalniceanu Air Base.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_lifts_an_M777_howitzer_at_Mihail_Kogalniceanu_Air_Base.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/05-CH47-重型火炮M777吊运.jpg"
+    },
+    {
+      "id": "IMG-06",
+      "file": "06-CH47-重型架桥艇外挂演示.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "CH-47F 水上工程外挂",
+      "caption": "CH-47F 前后双钩低空吊运 M30 重型浮桥艇掠水悬停，直观体现双钩垂直间距比例。",
+      "callouts": [
+        "前后主吊索近似平行垂直受力，绝不呈大幅外八字",
+        "近水悬停引发全周径向双核水雾下洗"
+      ],
+      "width": 1280,
+      "height": 853,
+      "bytes": 135216,
+      "sha256": "3440f653bac225923bef9d8f6ac2029e77072282f2687178c353d70fd279052c",
+      "license": "Public domain",
+      "author": "U.S. Army photo by Cpl. Yoon Hyeok Choi",
+      "date": "Taken on 13 March 2026",
+      "sourceTitle": "File:CH-47 Chinook Sling Loads M30 Bridge Erecting Boat (9566605).jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_Sling_Loads_M30_Bridge_Erecting_Boat_(9566605).jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/06-CH47-重型架桥艇外挂演示.jpg"
+    },
+    {
+      "id": "IMG-07",
+      "file": "07-CH47-沙暴下洗降落实战.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "Chinook 沙暴着陆",
+      "caption": "支奴干双旋翼全功率接地前卷起剧烈棕色沙盲尘浪（Brownout Dust Wave）。",
+      "callouts": [
+        "纵列双旋翼在机头前后与尾舱形成双中心强气流扩散",
+        "MH-47G 采用 Pinnacle 贴地微仰尾舱机降规避长时悬停盲区"
+      ],
+      "width": 1280,
+      "height": 802,
+      "bytes": 49170,
+      "sha256": "1fde8bfa721b5099c603368bcd3afd0b8fc45c75c5b8973d70b67bd7d84676ee",
+      "license": "OGL v1.0",
+      "author": "POA(Phot) HAMISH BURKE",
+      "date": "2011-09-14 12:19:39",
+      "sourceTitle": "File:RAF Chinook Creates Dust Cloud Landing in Afghanistan MOD 45153179.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:RAF_Chinook_Creates_Dust_Cloud_Landing_in_Afghanistan_MOD_45153179.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/07-CH47-沙暴下洗降落实战.jpg"
+    },
+    {
+      "id": "IMG-08",
+      "file": "08-CH47-三视图线稿参考.webp",
+      "bucket": "三视图与线图",
+      "variant": "CH-47 结构三视图",
+      "caption": "CH-47 俯视、正视与侧视三视图线稿，清晰标注前后 3 叶旋翼重叠区的 60° 几何交错相角。",
+      "callouts": [
+        "俯视图可见前/后旋翼重叠区叶片交错穿插零干涉",
+        "侧视图清晰展现前低后高纵列双塔座安装倾角"
+      ],
+      "width": 1280,
+      "height": 859,
+      "bytes": 35034,
+      "sha256": "10eb1735c5ce223a6dfa572a4b9bc1876d2faa00a1984b7a52f1c0f3fdc24817",
+      "license": "CC BY 3.0",
+      "author": "Jetijones",
+      "date": "2011-08-05",
+      "sourceTitle": "File:Boeing CH-47 Chinook 3-view line drawing.svg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47_Chinook_3-view_line_drawing.svg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/08-CH47-三视图线稿参考.png"
+    },
+    {
+      "id": "IMG-09",
+      "file": "09-CH47-后部货舱与尾跳板.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "CH-47 尾跳板与货舱",
+      "caption": "CH-47 全宽后部液压跳板（Rear Loading Ramp）开启全景：双发高置两侧留出完整直通货舱通道。",
+      "callouts": [
+        "MH-47G Pinnacle 崖顶/山地贴地微仰机降使尾跳板口紧贴地面",
+        "突击车辆直接由货舱沿斜坡快速冲出投入战场"
+      ],
+      "width": 1280,
+      "height": 960,
+      "bytes": 160814,
+      "sha256": "8c41d2230b2a72195b9c17afc7c07a1504d68b98033cc8e8b8ad148f37c65520",
+      "license": "CC BY-SA 4.0",
+      "author": "HendrikHeuvelrug",
+      "date": "2025-01-10 14:36:25",
+      "sourceTitle": "File:Boeing CH-47 Chinook Laadruim.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Boeing_CH-47_Chinook_Laadruim.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/09-CH47-后部货舱与尾跳板.jpg"
+    },
+    {
+      "id": "IMG-10",
+      "file": "10-CH47-双桨航电驾驶舱与炮艇溯源.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "CH-47F 数字化玻璃座舱",
+      "caption": "CH-47F CAAS 通用航电架构数字驾驶舱，标配双正副驾驶全玻璃 MFD 与夜视兼容仪表。",
+      "callouts": [
+        "数字自动飞行控制系统（DAFCS）支持自动悬停与降质视景进场",
+        "双操纵杆与中央集成式油门控制台布局"
+      ],
+      "width": 1200,
+      "height": 800,
+      "bytes": 167392,
+      "sha256": "6a1dd164dc1354d6633b662fe391357fdfb102d4ae2048a37b5ffc965784409e",
+      "license": "Public domain",
+      "author": "Senior Airman Anthony Nin Leclerec",
+      "date": "Taken on 6 March 2020",
+      "sourceTitle": "File:CH-47 Chinook cockpit over Virginia.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:CH-47_Chinook_cockpit_over_Virginia.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/10-CH47-双桨航电驾驶舱与炮艇溯源.jpg"
+    },
+    {
+      "id": "IMG-11",
+      "file": "11-本仓CH47F实机三维参考基线.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "本仓 US_Ch47",
+      "caption": "Scavenger 正式资产库 US_Ch47 三维参考基线渲染图（纵列双 3 叶桨 129 车库统一姿态定标）。",
+      "callouts": [
+        "纵列前后塔座比例与重叠旋翼带高度贴合实机",
+        "双排气口硬点置于后塔座左右 T55 尾喷口"
+      ],
+      "width": 768,
+      "height": 768,
+      "bytes": 7112,
+      "sha256": "36774c9d8b717beff3ee1b119a0ce34774a741e8d689f70eac6e16bc842585d6",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (US_Ch47-CH-47-Chinook.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/11-本仓CH47F实机三维参考基线.png"
+    },
+    {
+      "id": "IMG-12",
+      "file": "12-本仓MH47G与隔离护卫涂装对照.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "本仓 US_MH47",
+      "caption": "Scavenger 正式资产库 US_MH47 特战型三维基线（含超长前伸 IFR 受油探管与增容防弹浮筒）。",
+      "callouts": [
+        "机鼻右前方延长型空中受油探管与雷达鼻锥",
+        "SCAV-132 对其默认启用方案 B 暗绿重装战术斜带涂装"
+      ],
+      "width": 768,
+      "height": 768,
+      "bytes": 7506,
+      "sha256": "94fbb3e5c226f736d2c9d8bad2f1bc132b16f7602912f33d8d6a1a720d117f48",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (US_MH47-MH-47G-SOAR.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/12-本仓MH47G与隔离护卫涂装对照.png"
+    },
+    {
+      "id": "IMG-13",
+      "file": "13-本仓CH47F隔离护卫专机实拍.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "US_Ch47 隔离护卫涂装",
+      "caption": "SCAV-132 实装 540p 实机截图：CH-47F 启用「隔离护卫」斜切双色涂装与双侧非镜像丝印。",
+      "callouts": [
+        "机身后部与后塔座高亮赭黄斜切块，双侧正向可读 CH-47F ESCORT 02",
+        "塔座顶部高亮黄帽搭配黑色 ☣ 02 战术识标"
+      ],
+      "width": 1280,
+      "height": 719,
+      "bytes": 41306,
+      "sha256": "661036c792e77099d20b44aa79c49228294ae078fd5dfcbf0c962cf1708379e2",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (armory-ch47-escort-side-r.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/13-本仓CH47F隔离护卫专机实拍.png"
+    },
+    {
+      "id": "IMG-14",
+      "file": "14-本仓MH47G暗绿战术斜带实拍.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "US_MH47 暗绿战术斜带",
+      "caption": "SCAV-132 实装 540p 实机截图：MH-47G SOAR 启用「暗绿重装战术斜带」与特战探管警示环。",
+      "callouts": [
+        "突破 m_main cutout alphaTest=0.383 限制实现无损材质池覆写",
+        "保留全部舱窗/格栅通透度并精确施加斜带与 MH-47G BIO-SEC 03 丝印"
+      ],
+      "width": 1280,
+      "height": 719,
+      "bytes": 41736,
+      "sha256": "6bf17a87a7acab02214b8c33ff21608ca8a6b50dd7c75243481987ebdafe6745",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (armory-mh47-tactical-side.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-CH47-支奴干家族/原图/14-本仓MH47G暗绿战术斜带实拍.png"
+    }
+  ]
+}

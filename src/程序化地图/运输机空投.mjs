@@ -34,6 +34,7 @@ import {
   AirdropBeaconVfxSystem,
   BEACON_COLOR_PRESETS,
 } from './空投信标渲染.mjs';
+import { computeRotorAirspaceUsage, evaluateRotorAirspaceGate } from './空运三档与特种支援规则.mjs';
 import {
   MAX_CONCURRENT_AIRDROP_FLIGHTS,
   MAX_TOTAL_AIRDROP_FLIGHTS,
@@ -76,6 +77,21 @@ import {
   stepSlingPendulum,
   computeDownwashGroundIntensity,
 } from './旋翼吊运渲染.mjs';
+import { SLING_LANDING_SLACK_SEC } from './吊具几何与柔性绳索.mjs';
+import {
+  resolveRotorKinematicsProfile,
+  computeRotorInitialSpeed,
+  computeRotorApproachKinematics,
+  computeHoverMicroBob,
+  resolveSlingHoverChoreography,
+  resolveRampHoverChoreography,
+  stepSlewLimitedValue,
+  computeUnhookCollectiveBounce,
+  computeMh47RampEjectionKinematics,
+  computeTiltrotorConversionCorridor,
+  computeTiltrotorEgressTilt,
+} from './旋翼空运机动控制.mjs';
+import { applyVehicleLiveryOverride, resolveVehicleLiveryForAirdrop, normalizeAirdropLiveryOverride } from '../程序化载具/载具涂装覆写.mjs';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -130,13 +146,22 @@ const SLING_HOVER_DELIVER_SEC = 1.65;
 const RAMP_ANCHOR_LEAD_M = 9.0;
 const RAMP_DEPLOY_SEC = 0.45;
 const RAMP_UNLOAD_END_SEC = 1.65;
-const RAMP_CLOSE_SEC = 1.90;
+const RAMP_CLOSE_SEC = 2.05;
 
 const FROZEN_FLIGHT_STATES = Object.freeze({
   fixed_wing: new Set(['airdrop_approach', 'airdrop_egress']),
   rotorcraft: new Set(['rotor_approach', 'rotor_flare', 'rotor_hover_deliver', 'rotor_egress']),
   tiltrotor: new Set(['tiltrotor_cruise', 'tiltrotor_transition', 'tiltrotor_hover_deliver', 'tiltrotor_egress']),
 });
+
+const SLING_AIRDROP_MODES = new Set([
+  AIRDROP_DELIVERY_MODES.LONG_SLING,
+  AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING,
+  AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING,
+  AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN,
+  AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING,
+  AIRDROP_DELIVERY_MODES.TILTROTOR_HOVER,
+]);
 
 export const AIRDROP_ANIMATION_PROFILE_KEYS = Object.freeze(['c17', 'c130', 'v22', 'ch53', 'ch47', 'mh47']);
 
@@ -150,14 +175,14 @@ const BASE_SHARED_TUNING_FIELDS = {
   forceTurnSide: 'auto',
   retractSec: 0.7,
   hoverDeliverSec: 1.65,
-  pendulumDamping: 2.4,
-  pendulumDragGain: 0.0042,
+  pendulumDamping: 1.20,
+  pendulumDragGain: 0.0026,
   pendulumMaxPitchDeg: 0,
   pendulumMaxRollDeg: 0,
   rampAnchorLeadM: 0,
   rampDeploySec: 0.45,
   rampUnloadSec: 1.65,
-  rampCloseSec: 1.9,
+  rampCloseSec: 2.05,
   rampPropwashGain: 1.15,
   downwashMaxAltM: 0,
   downwashGain: 0,
@@ -211,42 +236,48 @@ export const DEFAULT_AIRDROP_ANIMATION_TUNING = Object.freeze({
       cruiseSpeedMps: 120,
       dropSpeedMps: 18,
       egressSpeedMps: 128,
-      decelDistM: 400,
+      decelDistM: 480,
       approachAltM: 96,
       dropAltM: 14,
       leadDistM: 16,
-      approachPitchDeg: 1.5,
-      flarePitchDeg: 6.0,
+      hoverDeliverSec: 1.95,
+      approachPitchDeg: -3.5,
+      flarePitchDeg: 6.2,
       hoverPitchDeg: 1.5,
-      egressClimbDistM: 56,
-      egressTurnRadiusM: 135,
+      egressClimbDistM: 76,
+      egressTurnRadiusM: 172,
       maxBankDeg: 34,
-      slingLengthM: 7.6,
+      slingLengthM: 7.2,
       retractSec: 0.55,
-      pendulumMaxPitchDeg: 15,
-      pendulumMaxRollDeg: 15,
-      downwashMaxAltM: 40,
-      downwashGain: 1.25,
-      downwashRadiusM: 12.5,
+      pendulumDamping: 1.85,
+      pendulumDragGain: 0.0014,
+      pendulumMaxPitchDeg: 11,
+      pendulumMaxRollDeg: 8,
+      downwashMaxAltM: 46,
+      downwashGain: 1.48,
+      downwashRadiusM: 16.0,
     }),
     ch53: Object.freeze({
       ...BASE_SHARED_TUNING_FIELDS,
       cruiseSpeedMps: 75,
       dropSpeedMps: 12,
       egressSpeedMps: 82,
-      decelDistM: 280,
+      decelDistM: 400,
       approachAltM: 66,
-      dropAltM: 28,
+      dropAltM: 20,
+      hoverDeliverSec: 2.40,
       approachPitchDeg: -10.0,
       flarePitchDeg: 13.5,
       hoverPitchDeg: 1.5,
-      egressClimbDistM: 30,
-      egressTurnRadiusM: 88,
+      egressClimbDistM: 48,
+      egressTurnRadiusM: 138,
       maxBankDeg: 28,
-      slingLengthM: 18,
-      retractSec: 0.75,
-      pendulumMaxPitchDeg: 26,
-      pendulumMaxRollDeg: 20,
+      slingLengthM: 13,
+      retractSec: 0.78,
+      pendulumDamping: 1.15,
+      pendulumDragGain: 0.0026,
+      pendulumMaxPitchDeg: 16,
+      pendulumMaxRollDeg: 10,
       downwashMaxAltM: 46,
       downwashGain: 1.35,
       downwashRadiusM: 16.0,
@@ -256,20 +287,22 @@ export const DEFAULT_AIRDROP_ANIMATION_TUNING = Object.freeze({
       cruiseSpeedMps: 70,
       dropSpeedMps: 11,
       egressSpeedMps: 78,
-      decelDistM: 250,
+      decelDistM: 340,
       approachAltM: 46,
-      dropAltM: 22,
+      dropAltM: 18,
+      hoverDeliverSec: 2.15,
       approachPitchDeg: -10.0,
       flarePitchDeg: 13.5,
       hoverPitchDeg: 1.5,
-      egressClimbDistM: 24,
-      egressTurnRadiusM: 68,
+      egressClimbDistM: 40,
+      egressTurnRadiusM: 108,
       maxBankDeg: 32,
-      slingLengthM: 12,
-      hookSpacingHalfM: 2.6,
-      retractSec: 0.65,
-      pendulumMaxPitchDeg: 18,
-      pendulumMaxRollDeg: 16,
+      slingLengthM: 10.5,
+      hookSpacingHalfM: 2.0,
+      retractSec: 0.68,
+      pendulumDamping: 1.35,
+      pendulumMaxPitchDeg: 14,
+      pendulumMaxRollDeg: 9,
       downwashMaxAltM: 42,
       downwashGain: 1.20,
       downwashRadiusM: 14.5,
@@ -279,16 +312,16 @@ export const DEFAULT_AIRDROP_ANIMATION_TUNING = Object.freeze({
       cruiseSpeedMps: 70,
       dropSpeedMps: 10,
       egressSpeedMps: 78,
-      decelDistM: 230,
+      decelDistM: 320,
       approachAltM: 46,
       dropAltM: 1.75,
       approachPitchDeg: -10.0,
       flarePitchDeg: 13.5,
-      hoverPitchDeg: 2.8,
-      egressClimbDistM: 24,
-      egressTurnRadiusM: 64,
+      hoverPitchDeg: 4.5,
+      egressClimbDistM: 40,
+      egressTurnRadiusM: 96,
       maxBankDeg: 34,
-      hookSpacingHalfM: 2.6,
+      hookSpacingHalfM: 2.0,
       retractSec: 0.65,
       pendulumMaxPitchDeg: 18,
       pendulumMaxRollDeg: 16,
@@ -306,6 +339,7 @@ export const DEFAULT_AIRDROP_ANIMATION_TUNING = Object.freeze({
     windGustStrength: AIRDROP_WIND_DEFAULTS.gustStrength,
     windFlutterGain: AIRDROP_WIND_DEFAULTS.flutterGain,
     beaconPresetOverride: 'auto',
+    airliftLiveryOverride: 'auto',
   }),
 });
 
@@ -333,7 +367,7 @@ const TUNING_PROFILE_BOUNDS = Object.freeze({
   hookSpacingHalfM: [0, 6.0],
   retractSec: [0.15, 3.0],
   hoverDeliverSec: [0.35, 6.0],
-  pendulumDamping: [0.6, 8.0],
+  pendulumDamping: [0.2, 8.0],
   pendulumDragGain: [0, 0.02],
   pendulumMaxPitchDeg: [0, 45],
   pendulumMaxRollDeg: [0, 45],
@@ -613,6 +647,9 @@ export class TransportAirdropController {
     this._hookWorldAftTmp = new Float32Array(3);
     this._hookWorldLeftTmp = new Float32Array(3);
     this._hookWorldRightTmp = new Float32Array(3);
+    this._hookRefTmp = new Float32Array(3);
+    this._slingPatchTmp = {};
+    this._slingCargoTmp = {};
     this._stats = {
       totalScheduled: 0,
       totalMerged: 0,
@@ -770,6 +807,7 @@ export class TransportAirdropController {
         const bKey = g.beaconPresetOverride.trim();
         this._animationTuning.global.beaconPresetOverride = VALID_BEACON_OVERRIDES.has(bKey) ? bKey : 'auto';
       }
+      if (typeof g.airliftLiveryOverride === 'string') this._animationTuning.global.airliftLiveryOverride = normalizeAirdropLiveryOverride(g.airliftLiveryOverride);
     }
 
     // 即时同步已派出在途航班的可实时调节参数
@@ -798,6 +836,7 @@ export class TransportAirdropController {
       if (fl.rotorRig) {
         fl.rotorRig.setBlurDiscVisible?.(pt.blurDiscVisible);
         fl.rotorRig.setBlurDiscOpacity?.(pt.blurDiscOpacity);
+        if (fl.rotorRig.root && this.THREE) applyVehicleLiveryOverride(fl.rotorRig.root, { slug: fl.modelSlug, liveryId: resolveVehicleLiveryForAirdrop(fl.modelSlug, this._animationTuning.global.airliftLiveryOverride), THREE: this.THREE });
       }
       for (const d of (fl.drops || [])) {
         if (!d?.slingId) continue;
@@ -825,13 +864,8 @@ export class TransportAirdropController {
     this._animationTuning = cloneAirdropTuning(DEFAULT_AIRDROP_ANIMATION_TUNING);
     this.setCanopyPalette(DEFAULT_AIRDROP_ANIMATION_TUNING.global.canopyPalette);
     this.setRetroRocketsEnabled(DEFAULT_AIRDROP_ANIMATION_TUNING.global.retroEnabled);
-    this.setWindConfig({
-      speedMps: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windSpeedMps,
-      dirDeg: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windDirDeg,
-      gustStrength: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windGustStrength,
-      flutterGain: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windFlutterGain,
-    });
-    return this.getAnimationTuning();
+    this.setWindConfig({ speedMps: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windSpeedMps, dirDeg: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windDirDeg, gustStrength: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windGustStrength, flutterGain: DEFAULT_AIRDROP_ANIMATION_TUNING.global.windFlutterGain });
+    return this.setAnimationTuning({});
   }
 
   getAnimationTuningDiff() {
@@ -913,9 +947,12 @@ export class TransportAirdropController {
         deliveryMode: fl.deliveryMode,
         tandemRole: fl.tandemRole || null,
         tandemLeaderId: fl.tandemLeaderId || null,
+        tandemPartnerId: (fl.tandemPartnerRef && !fl.tandemPartnerRef.disposed) ? fl.tandemPartnerRef.flightId : null,
         phase: fl.phase,
         flightPhase: fl.flightPhase,
+        hoverSubPhase: fl.hoverSubPhase || null,
         isEgressing: Boolean(fl.isEgressing),
+        remainSec: activeDrop ? Number(this._computeDropRemainSec(activeDrop).toFixed(1)) : 0,
         speedMps: Number(safeFinite(fl.speedMps, 0).toFixed(2)),
         altitudeM: Number(safeFinite(fl.pos.y, 0).toFixed(2)),
         aglM: Number(aglM.toFixed(2)),
@@ -981,15 +1018,17 @@ export class TransportAirdropController {
       activeFlights: this._activeFlights,
       requestedTier,
     });
+    const rotorAirspace = computeRotorAirspaceUsage(this._activeFlights);
     return {
-      globalDeliveringCount: gate.globalDeliveringCount,
-      globalLimit: gate.globalLimit,
-      globalRemaining: gate.globalRemaining,
+      globalDeliveringCount: rotorAirspace.used,
+      globalLimit: rotorAirspace.cap,
+      globalRemaining: rotorAirspace.remaining,
       egressingCount: gate.egressingCount,
       totalInAirCount: gate.totalInAirCount,
-      totalLimit: gate.totalLimit,
-      totalRemaining: gate.totalRemaining,
+      totalLimit: Math.max(gate.totalLimit, 16),
+      totalRemaining: Math.max(0, Math.max(gate.totalLimit, 16) - gate.totalInAirCount),
       tierSummary: gate.tierSummary,
+      rotorAirspace,
     };
   }
 
@@ -1084,6 +1123,7 @@ export class TransportAirdropController {
     count = 1,
     allowMerge = true,
     batchFlightId = null,
+    bypassCargoManifest = false,
   } = {}) {
     const reqTier = preferredTier || tier || null;
     const reqCount = Math.max(1, Math.floor(Number(count) || 1));
@@ -1096,7 +1136,7 @@ export class TransportAirdropController {
       preferredTier: reqTier,
     });
 
-    if (manifest && !manifest.fits) {
+    if (!bypassCargoManifest && manifest && !manifest.fits) {
       const fleet = this.getFleetAvailability(spec?.tier || 'c130');
       return {
         ok: false,
@@ -1120,13 +1160,13 @@ export class TransportAirdropController {
       mergeHost = this.findMergeableFlight({ spec, targetPos, batchFlightId });
     }
 
-    const gate = checkFleetConcurrencyGate({
-      activeFlights: this._activeFlights,
-      requestedTier: spec?.tier || 'c130',
-      requiredSlots,
-      allowMerge: Boolean(mergeHost),
-      mergeHost,
-    });
+    const reqTierStr = String(spec?.tier || 'ch53').toLowerCase();
+    const isRotorTier = reqTierStr === 'ch47' || reqTierStr === 'ch53' || reqTierStr === 'v22';
+    const rGate = isRotorTier ? evaluateRotorAirspaceGate(this._activeFlights, requiredSlots, reqTierStr) : null;
+    const fAvail = this.getFleetAvailability(reqTierStr);
+    const gate = isRotorTier
+      ? { ok: rGate.allowed, globalDeliveringCount: rGate.used, globalLimit: rGate.cap, globalRemaining: rGate.remaining, totalInAirCount: this._activeFlights.length, totalLimit: 16, tierDeliveringCount: rGate.used, tierLimit: rGate.cap, tierRemaining: rGate.remaining, tierSummary: fAvail.tierSummary, reasonCode: rGate.allowed ? 'OK' : 'ROTOR_AIRSPACE_FULL', reason: rGate.reason }
+      : { ok: true, globalDeliveringCount: fAvail.globalDeliveringCount, globalLimit: fAvail.globalLimit, globalRemaining: fAvail.globalRemaining, totalInAirCount: this._activeFlights.length, totalLimit: 16, tierDeliveringCount: 0, tierLimit: 8, tierRemaining: 8, tierSummary: fAvail.tierSummary, reasonCode: 'FIXED_WING_BYPASS', reason: '' };
 
     if (mergeHost) {
       return {
@@ -1200,9 +1240,10 @@ export class TransportAirdropController {
   _computeInboundForSpec(targetX, targetZ, spec, customYaw = null, bounds = null, stagger = null) {
     const b = bounds || this.getBounds?.() || DEFAULT_BATTLEFIELD_BOUNDS;
     const isFixedWing = spec.aircraftClass === 'fixed_wing';
+    const effectiveCustomYaw = (spec.deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP && Number.isFinite(customYaw)) ? wrapAngleRad(customYaw + Math.PI) : customYaw;
     const baseInbound = computeNearestEdgeInbound(targetX, targetZ, b, {
       kind: isFixedWing ? 'airdrop' : (spec.aircraftClass === 'tiltrotor' ? 'fixed_wing' : 'helicopter'),
-      customYaw,
+      customYaw: effectiveCustomYaw,
       cruiseSpeedMps: spec.cruiseSpeedMps,
       dropSpeedMps: spec.dropSpeedMps,
       decelDistM: spec.decelDistM,
@@ -1215,7 +1256,7 @@ export class TransportAirdropController {
       fireAltM: this._retroEnabled ? (spec.fireAltM || 4.0) : 0,
     });
 
-    if (stagger && !Number.isFinite(customYaw) && Math.abs(stagger.bearingOffsetRad || 0) > 1e-4) {
+    if (stagger && !Number.isFinite(effectiveCustomYaw) && Math.abs(stagger.bearingOffsetRad || 0) > 1e-4) {
       const staggeredYaw = wrapAngleRad(baseInbound.entryYaw + stagger.bearingOffsetRad);
       const rotInbound = computeNearestEdgeInbound(targetX, targetZ, b, {
         kind: isFixedWing ? 'airdrop' : 'helicopter',
@@ -1279,6 +1320,55 @@ export class TransportAirdropController {
     return out;
   }
 
+  _getDropPendulumAnchor(fl, d) {
+    const ref = this._hookRefTmp;
+    if (d.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef) {
+      const lh = this._getFlightHookWorldPos(fl, false, this._hookWorldLeftTmp);
+      const rh = this._getFlightHookWorldPos(fl.tandemPartnerRef, false, this._hookWorldRightTmp);
+      ref[0] = (lh[0] + rh[0]) * 0.5; ref[1] = (lh[1] + rh[1]) * 0.5; ref[2] = (lh[2] + rh[2]) * 0.5;
+      return ref;
+    }
+    const hk = this._getFlightHookWorldPos(fl, d.totalCount > 1 && d.dropIndex > 0, this._hookWorldTmp);
+    if (d.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING && d.totalCount === 1) {
+      const aft = this._getFlightHookWorldPos(fl, true, this._hookWorldAftTmp);
+      ref[0] = (hk[0] + aft[0]) * 0.5; ref[1] = (hk[1] + aft[1]) * 0.5; ref[2] = (hk[2] + aft[2]) * 0.5;
+      return ref;
+    }
+    ref[0] = hk[0]; ref[1] = hk[1]; ref[2] = hk[2];
+    return ref;
+  }
+
+  _syncDropSlingSlot(fl, d, velX, velZ, cargoPatch = null, minCableLenM = 0.5) {
+    if (!d?.slingId || !this.rotorSlingVfx?.updateSlingSlot) return;
+    const ref = this._getDropPendulumAnchor(fl, d);
+    const p = this._slingPatchTmp;
+    p.hookX = ref[0]; p.hookY = ref[1]; p.hookZ = ref[2];
+    p.aircraftYaw = fl.yaw; p.velX = velX; p.velZ = velZ;
+    if (d.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef) {
+      const lh = this._hookWorldLeftTmp, rh = this._hookWorldRightTmp;
+      p.leftHookX = lh[0]; p.leftHookY = lh[1]; p.leftHookZ = lh[2];
+      p.rightHookX = rh[0]; p.rightHookY = rh[1]; p.rightHookZ = rh[2];
+      p.leftAircraftYaw = fl.yaw; p.rightAircraftYaw = fl.tandemPartnerRef.yaw;
+      p.spreaderWidthM = fl.tandemSpreaderWidthM;
+    } else {
+      const hk = this._hookWorldTmp;
+      const aft = (d.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING && d.totalCount === 1)
+        ? this._hookWorldAftTmp : this._getFlightHookWorldPos(fl, true, this._hookWorldAftTmp);
+      p.foreHookX = hk[0]; p.foreHookY = hk[1]; p.foreHookZ = hk[2];
+      p.aftHookX = aft[0]; p.aftHookY = aft[1]; p.aftHookZ = aft[2];
+    }
+    if (cargoPatch) {
+      p.cargoX = cargoPatch.cargoX; p.cargoY = cargoPatch.cargoY; p.cargoZ = cargoPatch.cargoZ;
+      p.cargoYaw = cargoPatch.cargoYaw; p.cargoPitchRad = cargoPatch.cargoPitchRad; p.cargoRollRad = cargoPatch.cargoRollRad;
+      p.tension01 = cargoPatch.tension01; p.windX = cargoPatch.windX; p.windZ = cargoPatch.windZ;
+      p.currentCableLenM = Math.max(minCableLenM, ref[1] - cargoPatch.cargoY);
+    } else {
+      p.cargoX = NaN; p.cargoY = NaN; p.cargoZ = NaN; p.cargoYaw = NaN;
+      p.cargoPitchRad = NaN; p.cargoRollRad = NaN; p.tension01 = NaN; p.windX = NaN; p.windZ = NaN; p.currentCableLenM = NaN;
+    }
+    this.rotorSlingVfx.updateSlingSlot(d.slingId, p);
+  }
+
   _createFlightInstance(spec, inbound, anchorX, anchorZ, anchorY, simNow, stagger) {
     const T = this.THREE;
     this._seq += 1;
@@ -1322,6 +1412,10 @@ export class TransportAirdropController {
 
     const pos = { x: inbound.spawnX, y: startY, z: inbound.spawnZ };
     const initPitchDeg = pt.approachPitchDeg;
+    const spawnDistXZ = Math.hypot(anchorX - inbound.spawnX, anchorZ - inbound.spawnZ);
+    const initSpeedMps = isFixedWing
+      ? effectiveSpec.cruiseSpeedMps
+      : computeRotorInitialSpeed({ spawnDistM: spawnDistXZ, cruiseSpeedMps: effectiveSpec.cruiseSpeedMps, decelDistM: effectiveSpec.decelDistM, profileKey });
 
     const fl = {
       flightId,
@@ -1346,11 +1440,11 @@ export class TransportAirdropController {
       dirZ: inbound.dirZ,
       yaw: inbound.entryYaw,
       pos,
-      prevVelX: inbound.dirX * effectiveSpec.cruiseSpeedMps,
-      prevVelZ: inbound.dirZ * effectiveSpec.cruiseSpeedMps,
+      prevVelX: inbound.dirX * initSpeedMps,
+      prevVelZ: inbound.dirZ * initSpeedMps,
       accelX: 0,
       accelZ: 0,
-      speedMps: effectiveSpec.cruiseSpeedMps,
+      speedMps: initSpeedMps,
       approachAltM,
       staggerSlot: stagger?.slotIndex ?? 0,
       laneSlot: stagger?.laneSlot ?? 0,
@@ -1363,13 +1457,16 @@ export class TransportAirdropController {
       targetRollDeg: 0,
       pitchRad: -initPitchDeg * DEG2RAD, // 向后兼容旧读取
       targetPitchRad: -initPitchDeg * DEG2RAD,
-      tiltDeg: isTiltrotor ? 0 : 0,
+      tiltDeg: (isTiltrotor && SLING_AIRDROP_MODES.has(effectiveSpec.deliveryMode)) ? 52 : 0,
       tiltConvertedToHover: false,
       downwashIntensity: 0,
       traveledM: 0,
       lastReleaseAlongM: 0,
       phase: 'approach', // 对外兼容：approach -> egress
       flightPhase: isTiltrotor ? 'cruise' : 'approach', // 细分阶段：approach | cruise | transition | flare | hover_deliver | egress_climb | egress_turn | egress_exit
+      hoverSubPhase: null,
+      hoverBaseAltM: 0,
+      egressStartY: startY,
       stage: 'approach',
       isEgressing: false,
       releasedSlot: false,
@@ -1385,6 +1482,8 @@ export class TransportAirdropController {
       visualChild,
       rotorRig: null,
       realModelLoaded: false,
+      unhookLiftImpulseY: 0,
+      unhookLiftAgeSec: 9.0,
       disposed: false,
       tandemRole: null,
       tandemLeaderId: null,
@@ -1482,6 +1581,8 @@ export class TransportAirdropController {
     wing.pos.z = wz;
     wing.pos.y = Math.max(wingGy + 5.5, leadFlight.pos.y);
     wing.yaw = leadFlight.yaw;
+    wing.node?.position.set(wing.pos.x, wing.pos.y, wing.pos.z);
+    if (wing.node) wing.node.rotation.y = wing.yaw;
     wing.dirX = leadFlight.dirX;
     wing.dirZ = leadFlight.dirZ;
     wing.speedMps = leadFlight.speedMps;
@@ -1506,6 +1607,8 @@ export class TransportAirdropController {
     fl.egressStarted = true;
     fl.egressTimeSec = 0;
     fl.egressDistM = 0;
+    fl.egressStartY = fl.pos.y;
+    fl.hoverSubPhase = null;
 
     // 全部吊运挂载若仍有未脱钩残余槽（异常/取消），强制解除绑定避免泄露
     for (const d of fl.drops) {
@@ -1515,7 +1618,11 @@ export class TransportAirdropController {
       }
     }
 
-    if (fl.aircraftClass === 'tiltrotor' && fl.tiltDeg > 5) {
+    if (fl.aircraftClass === 'fixed_wing') {
+      this.onAirdropEvent?.('airdrop_egress_climb', fl.spec, { ...fl.pos }, {
+        flightId: fl.flightId, tier: fl.tier, modelSlug: fl.modelSlug,
+      });
+    } else if (fl.aircraftClass === 'tiltrotor' && fl.tiltDeg > 5) {
       this.onAirdropEvent?.('tiltrotor_convert', fl.spec, { ...fl.pos }, {
         flightId: fl.flightId,
         fromDeg: Number(fl.tiltDeg.toFixed(1)),
@@ -1541,7 +1648,7 @@ export class TransportAirdropController {
         y: fl.pos.y,
         z: fl.pos.z,
         yaw: fl.yaw,
-        speedMps: Math.max(8, fl.speedMps),
+        speedMps: fl.aircraftClass === 'fixed_wing' ? Math.max(25, fl.speedMps) : Math.max(0.4, fl.speedMps),
         egressSpeedMps: Math.abs(pt.egressSpeedMps - defPt.egressSpeedMps) > 1e-4 ? pt.egressSpeedMps : fl.spec.egressSpeedMps,
         climbDistM: Math.abs(pt.egressClimbDistM - defPt.egressClimbDistM) > 1e-4 ? pt.egressClimbDistM : undefined,
         turnRadiusM: Math.abs(pt.egressTurnRadiusM - defPt.egressTurnRadiusM) > 1e-4 ? pt.egressTurnRadiusM : undefined,
@@ -1639,7 +1746,7 @@ export class TransportAirdropController {
       ? Math.max(0.4, pt.rampUnloadSec || RAMP_UNLOAD_END_SEC)
       : Math.max(0.25, pt.hoverDeliverSec || SLING_HOVER_DELIVER_SEC);
     if (d.phase === 'hover_deliver') {
-      return Math.max(0, deliverDur - d.phaseAgeSec);
+      return Math.max(0, deliverDur - (d.deliverProgressSec || d.phaseAgeSec));
     }
     const anchorLead = mode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP ? (pt.rampAnchorLeadM ?? RAMP_ANCHOR_LEAD_M) : 0;
     const aimX = d.targetPos.x + fl.dirX * anchorLead;
@@ -1665,10 +1772,12 @@ export class TransportAirdropController {
     const rig = mountTransportRotorRig(asset.parsed, unitMeta, {
       THREE: this.THREE,
       isScvveh: true,
+      linearOutput: this.linearOutput,
       initialTiltDeg: flight.tiltDeg || 0,
       blurDiscVisible: pt.blurDiscVisible !== false,
       blurDiscOpacity: pt.blurDiscOpacity ?? 0.16,
     });
+    applyVehicleLiveryOverride(rig.root, { slug: flight.modelSlug, liveryId: resolveVehicleLiveryForAirdrop(flight.modelSlug, this._animationTuning.global.airliftLiveryOverride), THREE: this.THREE });
 
     if (flight.visualChild) {
       flight.node.remove(flight.visualChild);
@@ -1691,7 +1800,7 @@ export class TransportAirdropController {
     let cached = this._templateCache.get(slug);
     if (!cached) {
       try {
-        const ret = this.loadVehicleTemplate(slug, 1);
+        const ret = this.loadVehicleTemplate(slug, 0);
         if (ret && typeof ret.then === 'function') {
           cached = ret.catch(() => null);
         } else {
@@ -1732,13 +1841,7 @@ export class TransportAirdropController {
     let slingId = null;
     const pt = this._getProfileTuning(hostFlight.profileKey || resolveProfileKeyForFlight(spec));
     const slingLen = pt.slingLengthM > 0 ? pt.slingLengthM : (spec.slingLengthM || slingProf?.cableLengthM);
-    if (
-      mode === AIRDROP_DELIVERY_MODES.LONG_SLING
-      || mode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING
-      || mode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING
-      || mode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN
-      || mode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING
-    ) {
+    if (SLING_AIRDROP_MODES.has(mode)) {
       slingId = this.rotorSlingVfx.createSlingSlot({
         id: `sling_${dropId}`,
         deliveryMode: mode,
@@ -1837,6 +1940,7 @@ export class TransportAirdropController {
         payload.node,
         drop.spec?.payloadClass || 'medium',
         payload.unit?.meta || null,
+        drop.slug || payload.unit?.meta?.slug || '',
       );
     }
     drop.payloadAttached = true;
@@ -1893,6 +1997,7 @@ export class TransportAirdropController {
     customYaw = null,
     inboundInfo = null,
     nowSec = 0,
+    bypassCargoManifest = false,
   } = {}) {
     if (!Array.isArray(items) || items.length === 0) {
       return { ok: false, blocked: false, flightId: null, reason: '空投批次为空' };
@@ -1911,7 +2016,7 @@ export class TransportAirdropController {
     const spec = this._applyForcedVariantToSpec(resolvedSpec, forceModelSlug);
     const seqIdx = this._peekTierVariantSeq(spec?.tier || reqTier || 'c130');
 
-    if (!manifest.fits) {
+    if (!bypassCargoManifest && !manifest.fits) {
       return {
         ok: false,
         blocked: false,
@@ -1925,6 +2030,7 @@ export class TransportAirdropController {
       preferredTier: spec.tier,
       count: validItems.length,
       allowMerge: false,
+      bypassCargoManifest,
     });
     if (!gate.ok) {
       if (gate.blocked) this._stats.totalRejectedBusy += 1;
@@ -2039,14 +2145,8 @@ export class TransportAirdropController {
       d.etaBaselineSec = Math.max(1.0, this._computeDropRemainSec(d));
     });
 
-    // CH-53 / CH-47 / 双车轻载 / 双机协同外挂起飞即刻显形载具
-    if (
-      spec.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING
-    ) {
+    // CH-53 / CH-47 / V-22 / 双车轻载 / 双机协同外挂起飞即刻显形载具（选型 V1 零凭空刷车）
+    if (SLING_AIRDROP_MODES.has(spec.deliveryMode)) {
       for (const d of hostFlight.drops) {
         this._tryAttachSlingPayload(d);
       }
@@ -2216,13 +2316,7 @@ export class TransportAirdropController {
     this._stats.totalScheduled += 1;
     drop.etaBaselineSec = Math.max(1.0, this._computeDropRemainSec(drop));
 
-    if (
-      spec.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN
-      || spec.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING
-    ) {
+    if (SLING_AIRDROP_MODES.has(spec.deliveryMode)) {
       this._tryAttachSlingPayload(drop);
     }
 
@@ -2566,11 +2660,12 @@ export class TransportAirdropController {
     const pKey = fl.profileKey || resolveProfileKeyForFlight(spec);
     const pt = this._getProfileTuning(pKey);
     const defPt = DEFAULT_AIRDROP_ANIMATION_TUNING.profiles[pKey];
+    const kinProf = resolveRotorKinematicsProfile(pKey);
     const anchorLead = isRamp ? (pt.rampAnchorLeadM ?? RAMP_ANCHOR_LEAD_M) : 0;
 
-    // MH-47G 尾舱在机尾 (-fwd)，悬停锚点需位于目标前方 +fwd * anchorLead；双机协同以左机为主导 (+left * halfSpacingM)
-    const tandemLatX = fl.tandemRole === 'left' ? (Math.cos(fl.yaw) * (fl.tandemHalfSpacingM || 0)) : 0;
-    const tandemLatZ = fl.tandemRole === 'left' ? (-Math.sin(fl.yaw) * (fl.tandemHalfSpacingM || 0)) : 0;
+    // MH-47G 尾舱在机尾 (-fwd)；双机协同横偏锁死进场走廊法向，防止 fl.yaw 追踪编置导致轨迹反馈折角
+    const tandemLatX = fl.tandemRole === 'left' ? (fl.dirZ * (fl.tandemHalfSpacingM || 0)) : 0;
+    const tandemLatZ = fl.tandemRole === 'left' ? (-fl.dirX * (fl.tandemHalfSpacingM || 0)) : 0;
     const aimX = activeDrop.targetPos.x + fl.dirX * anchorLead + tandemLatX;
     const aimZ = activeDrop.targetPos.z + fl.dirZ * anchorLead + tandemLatZ;
     const dx = aimX - fl.pos.x;
@@ -2581,7 +2676,7 @@ export class TransportAirdropController {
     if (fl.flightPhase !== 'hover_deliver') {
       const convertTriggerDist = Math.abs(pt.decelDistM - defPt.decelDistM) > 1e-4
         ? pt.decelDistM
-        : (isTiltrotor ? V22_CONVERT_DIST_M : (spec.decelDistM || 250));
+        : (isTiltrotor ? V22_CONVERT_DIST_M : (spec.decelDistM || kinProf.nearBlendStartM));
       if (distXZ <= convertTriggerDist) {
         if (isTiltrotor && !fl.tiltConvertedToHover) {
           fl.tiltConvertedToHover = true;
@@ -2589,8 +2684,8 @@ export class TransportAirdropController {
           fl.stage = 'transition';
           this.onAirdropEvent?.('tiltrotor_convert', fl.spec, { ...fl.pos }, {
             flightId: fl.flightId,
-            fromDeg: 0,
-            toDeg: 90,
+            fromDeg: Number((fl.tiltDeg || 0).toFixed(1)),
+            toDeg: 96,
             direction: 'to_hover',
           });
         } else if (!isTiltrotor && fl.flightPhase === 'approach') {
@@ -2599,10 +2694,19 @@ export class TransportAirdropController {
         }
       }
 
-      const decelU = clamp(1.0 - distXZ / Math.max(80, convertTriggerDist), 0, 1);
-      const minSpd = distXZ < 36 ? clamp(distXZ * 0.48, 3.0, 14.0) : spec.dropSpeedMps * 0.55;
-      const desiredSpeed = lerp(spec.cruiseSpeedMps, minSpd, smoothstep(0.0, 0.92, decelU));
-      fl.speedMps = lerp(fl.speedMps, desiredSpeed, Math.min(1, dt * (isTiltrotor ? 2.6 : 3.0)));
+      const kin = computeRotorApproachKinematics({
+        distXZ,
+        currentSpeedMps: fl.speedMps,
+        cruiseSpeedMps: spec.cruiseSpeedMps,
+        decelDistM: convertTriggerDist,
+        profileKey: pKey,
+        isTiltrotor,
+        approachPitchDeg: pt.approachPitchDeg,
+        flarePitchDeg: pt.flarePitchDeg,
+        hoverPitchDeg: pt.hoverPitchDeg,
+        dt,
+      });
+      fl.speedMps = kin.speedMps;
 
       if (distXZ > 0.25) {
         const moveStep = Math.min(distXZ, fl.speedMps * dt);
@@ -2611,45 +2715,38 @@ export class TransportAirdropController {
         fl.pos.x += dirX * moveStep;
         fl.pos.z += dirZ * moveStep;
         fl.traveledM += moveStep;
-        const desiredYaw = Math.atan2(dirX, dirZ);
-        fl.yaw = lerpAngleRad(fl.yaw, desiredYaw, Math.min(1, dt * 4.5));
+        fl.yaw = lerpAngleRad(fl.yaw, Math.atan2(dirX, dirZ), Math.min(1, dt * 4.5));
       }
 
       const hoverOffsetM = isRamp ? 0 : (fl.tierRank * 3.5);
-      const baseHoverAlt = Math.abs(pt.dropAltM - defPt.dropAltM) > 1e-4
-        ? pt.dropAltM
-        : (isRamp ? prof.hoverAglM : spec.hoverAltM);
+      const baseHoverAlt = Math.abs(pt.dropAltM - defPt.dropAltM) > 1e-4 ? pt.dropAltM : (isRamp ? prof.hoverAglM : spec.hoverAltM);
       const targetHoverY = activeDrop.targetPos.y + baseHoverAlt + hoverOffsetM;
-      const desiredY = lerp(activeDrop.targetPos.y + fl.approachAltM, targetHoverY, smoothstep(0.12, 0.95, decelU));
-      const safeFloor = groundHere + (isRamp ? 1.55 : (isTiltrotor ? Math.min(10.5, baseHoverAlt) : Math.min(18.0, baseHoverAlt)));
-      const nextY = lerp(fl.pos.y, Math.max(safeFloor, desiredY), Math.min(1, dt * 2.4));
-      fl.pos.y = Math.max(safeFloor, nextY);
+      const desiredY = lerp(activeDrop.targetPos.y + fl.approachAltM, targetHoverY, smoothstep(0.10, 0.96, kin.decelU));
+      const safeFloor = groundHere + (isRamp ? 1.55 : (isTiltrotor ? Math.min(11.5, baseHoverAlt) : Math.min(18.0, baseHoverAlt)));
+      fl.pos.y = Math.max(safeFloor, lerp(fl.pos.y, Math.max(safeFloor, desiredY), Math.min(1, dt * 2.4)));
 
       if (isTiltrotor) {
-        if (fl.flightPhase === 'transition') {
-          const tiltU = smoothstep(0.0, 0.72, decelU);
-          fl.tiltDeg = lerp(fl.tiltDeg, 90 * tiltU, Math.min(1, dt * (pt.v22InboundTiltRate || 4.5)));
-          fl.targetPitchDeg = lerp(pt.approachPitchDeg, pt.flarePitchDeg, Math.sin(decelU * Math.PI));
-        } else {
-          fl.tiltDeg = 0;
-          fl.targetPitchDeg = pt.approachPitchDeg;
-        }
+        const corr = computeTiltrotorConversionCorridor({
+          distXZ, decelDistM: convertTriggerDist, speedMps: fl.speedMps,
+          hasExternalSling: Boolean(activeDrop?.slingId), currentTiltDeg: fl.tiltDeg, dt,
+        });
+        fl.tiltDeg = corr.tiltDeg;
+        fl.targetPitchDeg = corr.targetPitchDeg;
       } else {
-        fl.targetPitchDeg = fl.flightPhase === 'flare'
-          ? lerp(pt.approachPitchDeg + 1.0, pt.flarePitchDeg, Math.sin(clamp(decelU * 1.15, 0, 1) * Math.PI * 0.85))
-          : pt.approachPitchDeg;
+        fl.targetPitchDeg = kin.targetPitchDeg;
       }
-      fl.pitchDeg = lerp(fl.pitchDeg, fl.targetPitchDeg, Math.min(1, dt * (pt.pitchDampRate || 4.2)));
-      fl.rollDeg = lerp(fl.rollDeg, 0, Math.min(1, dt * 5.0));
+      fl.pitchDeg = stepSlewLimitedValue(fl.pitchDeg, fl.targetPitchDeg, kinProf.maxPitchRateDeg, pt.pitchDampRate || 4.2, dt);
+      fl.rollDeg = stepSlewLimitedValue(fl.rollDeg, 0, kinProf.maxRollRateDeg, 4.5, dt);
 
       const agl = Math.max(0, fl.pos.y - groundHere);
       const rotorAct = isTiltrotor ? Math.sin(clamp(fl.tiltDeg, 0, 90) * DEG2RAD) : 1.0;
       fl.downwashIntensity = computeDownwashGroundIntensity(agl, pt.downwashMaxAltM, pt.downwashGain, rotorAct);
 
-      // 抵近目标正上方切入悬停交付
-      if (distXZ <= 4.5 && (fl.speedMps <= 14.0 || distXZ <= 1.8)) {
+      if (kin.shouldEnterHover) {
         fl.flightPhase = 'hover_deliver';
         fl.stage = 'hover';
+        fl.hoverSubPhase = 'settle';
+        fl.hoverBaseAltM = Math.max(safeFloor, targetHoverY);
         fl.deliverPhaseAgeSec = 0;
         fl.rampDeployedEventSent = false;
         activeDrop.phase = 'hover_deliver';
@@ -2660,258 +2757,211 @@ export class TransportAirdropController {
         activeDrop.deliverStartZ = activeDrop.pos.z;
         activeDrop.deliverStartYaw = activeDrop.facingYaw;
         activeDrop.deliverStartCableSet = false;
-        if (isTiltrotor) {
-          fl.tiltDeg = 90;
-        }
+        if (isTiltrotor) fl.tiltDeg = stepSlewLimitedValue(fl.tiltDeg, 90, 28, 5.5, dt);
       }
     } else {
-      // hover_deliver 悬停精准投送阶段
+      // hover_deliver 五段式悬停精准投送阶段（settle -> lower -> slack -> clear）
       fl.deliverPhaseAgeSec += dt;
-      activeDrop.phaseAgeSec += dt;
 
-      // CH-47 双车串联时前移定位第 2 辆目标点，先到位再推进垂降
       const positioned = distXZ <= 4.5;
-      if (distXZ > 1.0) {
-        const creepSpd = clamp(distXZ * 3.0, 2.0, 18.0);
-        const step = Math.min(distXZ, creepSpd * dt);
+      const creepTarget = distXZ > 0.35 ? clamp(distXZ * 1.4, 0.5, 10.0) : 0;
+      fl.speedMps = lerp(fl.speedMps, creepTarget, Math.min(1, dt * 4.5));
+      if (!positioned) {
+        const step = Math.min(distXZ, Math.max(2.0, fl.speedMps) * dt);
         fl.pos.x += (dx / distXZ) * step;
         fl.pos.z += (dz / distXZ) * step;
-        fl.speedMps = creepSpd;
       } else {
-        fl.pos.x = lerp(fl.pos.x, aimX, Math.min(1, dt * 6.0));
-        fl.pos.z = lerp(fl.pos.z, aimZ, Math.min(1, dt * 6.0));
-        fl.speedMps = lerp(fl.speedMps, 0, Math.min(1, dt * 6.0));
+        fl.pos.x = lerp(fl.pos.x, aimX, Math.min(1, dt * 3.8));
+        fl.pos.z = lerp(fl.pos.z, aimZ, Math.min(1, dt * 3.8));
       }
-
-      const desiredYaw = Math.atan2(fl.dirX, fl.dirZ);
-      fl.yaw = lerpAngleRad(fl.yaw, desiredYaw, Math.min(1, dt * 4.0));
+      fl.yaw = lerpAngleRad(fl.yaw, Math.atan2(fl.dirX, fl.dirZ), Math.min(1, dt * 4.0));
 
       const hoverOffsetM = isRamp ? 0 : (fl.tierRank * 3.5);
-      const baseHoverAlt = Math.abs(pt.dropAltM - defPt.dropAltM) > 1e-4
-        ? pt.dropAltM
-        : (isRamp ? prof.hoverAglM : spec.hoverAltM);
-      const hoverAlt = isRamp
-        ? (activeDrop.targetPos.y + baseHoverAlt)
-        : (activeDrop.targetPos.y + baseHoverAlt + hoverOffsetM);
-      fl.pos.y = lerp(fl.pos.y, hoverAlt, Math.min(1, dt * 4.0));
-      fl.targetPitchDeg = pt.hoverPitchDeg;
-      fl.pitchDeg = lerp(fl.pitchDeg, fl.targetPitchDeg, Math.min(1, dt * (pt.pitchDampRate || 4.5)));
-      fl.rollDeg = lerp(fl.rollDeg, 0, Math.min(1, dt * 4.5));
-      if (isTiltrotor) fl.tiltDeg = 90;
+      const baseHoverAlt = Math.abs(pt.dropAltM - defPt.dropAltM) > 1e-4 ? pt.dropAltM : (isRamp ? prof.hoverAglM : spec.hoverAltM);
+      const hoverAlt = isRamp ? (activeDrop.targetPos.y + baseHoverAlt) : (activeDrop.targetPos.y + baseHoverAlt + hoverOffsetM);
+      fl.hoverBaseAltM = fl.hoverBaseAltM > 0 ? lerp(fl.hoverBaseAltM, hoverAlt, Math.min(1, dt * 3.5)) : hoverAlt;
+      if (isTiltrotor) fl.tiltDeg = stepSlewLimitedValue(fl.tiltDeg, 90, 28, 5.5, dt);
 
       const agl = Math.max(0, fl.pos.y - groundHere);
       fl.downwashIntensity = computeDownwashGroundIntensity(agl, pt.downwashMaxAltM, pt.downwashGain, 1.0);
 
       if (isRamp) {
-        // MH-47G：下放尾跳板 -> 特战车沿尾跳板贴地驶出 -> 参战并立即拉起离场
-        const t = activeDrop.phaseAgeSec;
-        const rDeploy = Math.max(0.1, pt.rampDeploySec || RAMP_DEPLOY_SEC);
-        const rUnload = Math.max(rDeploy + 0.15, pt.rampUnloadSec || RAMP_UNLOAD_END_SEC);
-        const rClose = Math.max(rUnload + 0.05, pt.rampCloseSec || RAMP_CLOSE_SEC);
-        if (!fl.rampDeployedEventSent) {
+        if (positioned) activeDrop.deliverProgressSec = (activeDrop.deliverProgressSec || 0) + dt;
+        const choreo = resolveRampHoverChoreography({
+          progSec: activeDrop.deliverProgressSec || 0,
+          settleSec: kinProf.settleSec,
+          deploySec: pt.rampDeploySec || RAMP_DEPLOY_SEC,
+          unloadEndSec: pt.rampUnloadSec || RAMP_UNLOAD_END_SEC,
+          closeSec: pt.rampCloseSec || RAMP_CLOSE_SEC,
+          clearSec: kinProf.clearSec,
+          clearClimbM: kinProf.clearClimbM,
+        });
+        const ej = computeMh47RampEjectionKinematics(choreo, { baseHoverPitchDeg: pt.hoverPitchDeg });
+        fl.hoverSubPhase = choreo.subPhase;
+        const bob = computeHoverMicroBob(fl.deliverPhaseAgeSec, choreo.inUnload || choreo.subPhase === 'clear' ? 0.35 : 0.75, pKey);
+        fl.pos.y = lerp(fl.pos.y, fl.hoverBaseAltM + choreo.clearClimbOffsetM + ej.aircraftHeaveOffsetM + bob.dy, Math.min(1, dt * 4.5));
+        fl.targetPitchDeg = ej.aircraftPitchDeg + bob.dPitchDeg;
+        fl.pitchDeg = stepSlewLimitedValue(fl.pitchDeg, fl.targetPitchDeg, kinProf.maxPitchRateDeg, pt.pitchDampRate || 4.5, dt);
+        fl.rollDeg = stepSlewLimitedValue(fl.rollDeg, bob.dRollDeg, kinProf.maxRollRateDeg, 4.5, dt);
+
+        if (choreo.subPhase === 'ramp_deploy' && !fl.rampDeployedEventSent) {
           fl.rampDeployedEventSent = true;
-          this.onAirdropEvent?.('heli_ramp_deploy', activeDrop.spec, activeDrop.targetPos, {
-            flightId: fl.flightId,
-            dropId: activeDrop.dropId,
-            hoverAltM: baseHoverAlt,
-          });
+          this.onAirdropEvent?.('heli_ramp_deploy', activeDrop.spec, activeDrop.targetPos, { flightId: fl.flightId, dropId: activeDrop.dropId, hoverAltM: baseHoverAlt });
         }
-        if (t < rDeploy) {
-          fl.rampOpen01 = smoothstep(0, rDeploy, t);
-        } else if (t < rUnload) {
-          fl.rampOpen01 = 1.0;
+        fl.rampOpen01 = choreo.rampOpen01;
+        if (choreo.inUnload && !activeDrop.released) {
           if (!activeDrop.payloadAttached) {
             const payload = this.onPayloadRelease?.(activeDrop.unitId) || null;
             activeDrop.payloadNode = payload?.node || null;
             activeDrop.payloadAttached = true;
           }
-          const rollU = smoothstep(rDeploy, rUnload, t);
-          const fwdX = Math.sin(fl.yaw);
-          const fwdZ = Math.cos(fl.yaw);
-          const cabinX = fl.pos.x - fwdX * 5.6;
-          const cabinZ = fl.pos.z - fwdZ * 5.6;
-          const ux = lerp(cabinX, activeDrop.targetPos.x, rollU);
-          const uz = lerp(cabinZ, activeDrop.targetPos.z, rollU);
-          const gy = this._groundYAt(ux, uz);
-          const cabinLift = (1.0 - smoothstep(0.0, 0.58, rollU)) * 0.85;
-          const uy = gy + cabinLift;
-          activeDrop.pos.x = ux;
-          activeDrop.pos.y = uy;
-          activeDrop.pos.z = uz;
+          const fwdX = Math.sin(fl.yaw), fwdZ = Math.cos(fl.yaw);
+          const ux = lerp(fl.pos.x - fwdX * 5.0, activeDrop.targetPos.x, ej.progress01);
+          const uz = lerp(fl.pos.z - fwdZ * 5.0, activeDrop.targetPos.z, ej.progress01);
+          const uy = this._groundYAt(ux, uz) + ej.cabinLiftM;
+          activeDrop.pos.x = ux; activeDrop.pos.y = uy; activeDrop.pos.z = uz;
           if (activeDrop.payloadNode) {
             activeDrop.payloadNode.visible = true;
             activeDrop.payloadNode.position?.set?.(ux, uy, uz);
             if (activeDrop.payloadNode.rotation) {
               activeDrop.payloadNode.rotation.order = 'YXZ';
-              // 车头朝向尾门外侧 (+Math.PI) 沿斜坡驶出
-              activeDrop.payloadNode.rotation.set(-cabinLift * 0.14, wrapAngleRad(fl.yaw + Math.PI), 0);
+              activeDrop.payloadNode.rotation.set(ej.vehiclePitchRad, wrapAngleRad(fl.yaw + Math.PI), 0);
             }
           }
-        } else {
-          fl.rampOpen01 = 1.0 - smoothstep(rUnload, rClose, t);
-          if (!activeDrop.released) {
-            this.rotorSlingVfx?.spawnTouchdownDustBurst?.(activeDrop.targetPos.x, activeDrop.targetPos.z, activeDrop.targetPos.y, 1.05);
-            this._finishDropTouchdown(activeDrop, simClock);
+          if (ej.wheelOffRamp && !activeDrop.rampExitDustDone) {
+            activeDrop.rampExitDustDone = true;
+            this.rotorSlingVfx?.spawnTouchdownDustBurst?.(ux, uz, this._groundYAt(ux, uz), 1.15);
           }
-          if (t >= rClose - 0.15) {
-            fl.rampOpen01 = 0;
-            this.rotorSlingVfx?.clearRampState?.(fl.flightId);
-            this._beginFlightEgress(fl);
-            return;
-          }
+        }
+        if (choreo.shouldReleasePayload && !activeDrop.released) {
+          activeDrop.facingYaw = wrapAngleRad(fl.yaw + Math.PI);
+          this.rotorSlingVfx?.spawnTouchdownDustBurst?.(activeDrop.targetPos.x, activeDrop.targetPos.z, activeDrop.targetPos.y, 1.05);
+          this._finishDropTouchdown(activeDrop, simClock);
+        }
+        if (choreo.readyForEgress) {
+          fl.rampOpen01 = 0;
+          this.rotorSlingVfx?.clearRampState?.(fl.flightId);
+          this._beginFlightEgress(fl);
+          return;
         }
         this.rotorSlingVfx?.updateRampState?.(fl.flightId, {
-          active: true,
-          x: fl.pos.x,
-          y: fl.pos.y,
-          z: fl.pos.z,
-          yaw: fl.yaw,
-          pitchDeg: fl.pitchDeg,
-          rollDeg: fl.rollDeg,
-          rampOpen01: fl.rampOpen01,
-          groundY: groundHere,
-          propwashStrength: fl.rampOpen01 * (pt.rampPropwashGain ?? 1.15),
+          active: true, x: fl.pos.x, y: fl.pos.y, z: fl.pos.z, yaw: fl.yaw,
+          pitchDeg: fl.pitchDeg, rollDeg: fl.rollDeg, rampOpen01: fl.rampOpen01,
+          groundY: groundHere, propwashStrength: ej.propwashGain * ((pt.rampPropwashGain ?? 1.15) / 1.15),
         });
       } else {
-        // 鱼鹰 / CH-53 / CH-47 悬停吊索下放
-        if (isTiltrotor && !activeDrop.slingId) {
-          activeDrop.slingId = this.rotorSlingVfx.createSlingSlot({
-            id: `sling_${activeDrop.dropId}`,
-            deliveryMode: mode,
-            tier: spec.tier,
-            hookIndex: 0,
-            dualCargo: false,
-            payloadClass: activeDrop.spec?.payloadClass || 'light',
-            slingLengthM: pt.slingLengthM > 0 ? pt.slingLengthM : prof.cableLengthM,
-            retractSec: pt.retractSec,
-          });
-          this._tryAttachSlingPayload(activeDrop);
-          const hk = this._getFlightHookWorldPos(fl, false, this._hookWorldTmp);
-          activeDrop.pos.x = hk[0];
-          activeDrop.pos.y = hk[1] - 1.8;
-          activeDrop.pos.z = hk[2];
-          activeDrop.deliverStartX = hk[0];
-          activeDrop.deliverStartY = hk[1] - 1.8;
-          activeDrop.deliverStartZ = hk[2];
-          activeDrop.deliverStartYaw = fl.yaw;
-          activeDrop.deliverProgressSec = 0;
-          activeDrop.deliverStartCableSet = true;
-        }
-
         if (!activeDrop.deliverStartCableSet) {
           activeDrop.deliverStartCableSet = true;
-          activeDrop.deliverStartX = activeDrop.pos.x;
-          activeDrop.deliverStartY = activeDrop.pos.y;
-          activeDrop.deliverStartZ = activeDrop.pos.z;
-          activeDrop.deliverStartYaw = fl.yaw;
+          activeDrop.deliverStartX = activeDrop.pos.x; activeDrop.deliverStartY = activeDrop.pos.y; activeDrop.deliverStartZ = activeDrop.pos.z;
+          activeDrop.deliverStartYaw = Number.isFinite(activeDrop.currentCargoYaw) ? activeDrop.currentCargoYaw : fl.yaw;
           activeDrop.deliverProgressSec = 0;
         }
+        if (positioned) activeDrop.deliverProgressSec = (activeDrop.deliverProgressSec || 0) + dt;
 
-        if (positioned) {
-          activeDrop.deliverProgressSec = (activeDrop.deliverProgressSec || 0) + dt;
-        }
-
-        const delivU = clamp((activeDrop.deliverProgressSec || 0) / Math.max(0.25, pt.hoverDeliverSec || SLING_HOVER_DELIVER_SEC), 0, 1);
-        const easeU = smoothstep(0.0, 1.0, delivU);
-        const hk = this._getFlightHookWorldPos(fl, activeDrop.totalCount > 1 && activeDrop.dropIndex > 0, this._hookWorldTmp);
+        const isTandemDrop = activeDrop.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef;
+        const slot = activeDrop.slingId ? this.rotorSlingVfx?._slingById?.get?.(activeDrop.slingId) : null;
         const targetFloorY = activeDrop.targetPos.y + 0.02;
-        const curX = lerp(activeDrop.deliverStartX, activeDrop.targetPos.x, easeU);
-        const curZ = lerp(activeDrop.deliverStartZ, activeDrop.targetPos.z, easeU);
-        const curY = lerp(Math.max(targetFloorY + 1.0, activeDrop.deliverStartY), targetFloorY, easeU);
-        const curYaw = lerpAngleRad(activeDrop.deliverStartYaw, activeDrop.facingYaw, easeU);
+        const fixedSlingLen = isTandemDrop ? (activeDrop.spec?.slingLengthM || 24.0) : Math.max(4.5, pt.slingLengthM > 0 ? pt.slingLengthM : (activeDrop.spec?.slingLengthM || prof.cableLengthM || 12.0));
+        const touchHoverAgl = isTandemDrop ? Math.max(21.5, fixedSlingLen - 4.2) : (isTiltrotor ? Math.max(7.6, fixedSlingLen + 0.35) : Math.max(9.8, fixedSlingLen + 0.35));
+        const lowerDescentM = Math.max(0, (fl.hoverBaseAltM - targetFloorY) - touchHoverAgl);
+        const choreo = resolveSlingHoverChoreography({
+          progSec: activeDrop.deliverProgressSec || 0, settleSec: kinProf.settleSec,
+          lowerSec: Math.max(0.25, pt.hoverDeliverSec || kinProf.defaultLowerSec), slackSec: kinProf.slackSec,
+          clearSec: kinProf.clearSec, clearClimbM: kinProf.clearClimbM, lowerDescentM, slackDipM: isTandemDrop ? 0.45 : kinProf.slackDipM,
+        });
+        fl.hoverSubPhase = choreo.subPhase;
+        if (fl.unhookLiftImpulseY > 0.01 && fl.unhookLiftAgeSec < 0.90) fl.unhookLiftAgeSec += dt;
+        const bounce = computeUnhookCollectiveBounce(fl.unhookLiftAgeSec, fl.unhookLiftImpulseY);
+        const bob = computeHoverMicroBob(fl.deliverPhaseAgeSec, choreo.bobWeight01, pKey);
+        fl.pos.y = lerp(fl.pos.y, fl.hoverBaseAltM + choreo.hoverAltOffsetM + bob.dy + bounce.offsetY, Math.min(1, dt * 4.5));
+        fl.targetPitchDeg = pt.hoverPitchDeg + bob.dPitchDeg + bounce.pitchDeltaDeg;
+        fl.pitchDeg = stepSlewLimitedValue(fl.pitchDeg, fl.targetPitchDeg, kinProf.maxPitchRateDeg, pt.pitchDampRate || 4.5, dt);
+        fl.rollDeg = stepSlewLimitedValue(fl.rollDeg, bob.dRollDeg, kinProf.maxRollRateDeg, 4.5, dt);
 
-        activeDrop.pos.x = curX;
-        activeDrop.pos.y = curY;
-        activeDrop.pos.z = curZ;
-
+        const hw = sampleAirdropWind(activeDrop.pos.x, Math.max(0, fl.pos.y - groundHere), activeDrop.pos.z, simClock, this._windConfig);
+        const hvx = Math.sin(fl.yaw) * fl.speedMps; const hvz = Math.cos(fl.yaw) * fl.speedMps;
+        const easeU = choreo.lowerEase01;
+        let curX; let curY; let curZ; let curYaw;
+        if (choreo.subPhase === 'settle' && slot && !activeDrop.released) {
+          const hkRef = this._getDropPendulumAnchor(fl, activeDrop);
+          stepSlingPendulum(slot.pendulum, {
+            accelX: fl.accelX, accelZ: fl.accelZ, velX: hvx, velZ: hvz, windX: hw.x, windZ: hw.z,
+            slingLenM: fixedSlingLen, pendantRatio: (isTandemDrop || slot.rig?.harnessType === 'cradle_h_frame') ? 0.78 : 0.24,
+            yaw: fl.yaw, dt, maxPitchRad: pt.pendulumMaxPitchDeg * DEG2RAD, maxRollRad: pt.pendulumMaxRollDeg * DEG2RAD,
+            damping: pt.pendulumDamping, dragGain: pt.pendulumDragGain,
+            allowYawSway: !isTandemDrop && mode !== AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING, hoverSettle: true,
+          });
+          curX = hkRef[0] + slot.pendulum.offsetX; curZ = hkRef[2] + slot.pendulum.offsetZ;
+          curY = Math.max(targetFloorY + 0.85, hkRef[1] + slot.pendulum.offsetY);
+          curYaw = wrapAngleRad(fl.yaw + slot.pendulum.yawOffset);
+          activeDrop.deliverStartX = curX; activeDrop.deliverStartY = curY; activeDrop.deliverStartZ = curZ;
+          activeDrop.deliverStartYaw = curYaw; activeDrop.currentCargoYaw = curYaw;
+          activeDrop.vehTiltX = slot.pendulum.pitchRad; activeDrop.vehTiltZ = slot.pendulum.rollRad;
+        } else {
+          if (slot?.pendulum) slot.pendulum.apexValid = false;
+          curX = lerp(activeDrop.deliverStartX, activeDrop.targetPos.x, easeU);
+          curZ = lerp(activeDrop.deliverStartZ, activeDrop.targetPos.z, easeU);
+          curY = lerp(Math.max(targetFloorY + 1.0, activeDrop.deliverStartY), targetFloorY, easeU);
+          curYaw = lerpAngleRad(activeDrop.deliverStartYaw, activeDrop.facingYaw, easeU);
+          activeDrop.currentCargoYaw = curYaw;
+        }
+        if (!activeDrop.released) { activeDrop.pos.x = curX; activeDrop.pos.y = curY; activeDrop.pos.z = curZ; }
+        if ((choreo.subPhase === 'slack' || choreo.shouldTriggerUnhook) && !activeDrop.dustBurstDone) {
+          activeDrop.dustBurstDone = true;
+          this.rotorSlingVfx?.spawnTouchdownDustBurst?.(activeDrop.targetPos.x, activeDrop.targetPos.z, activeDrop.targetPos.y, isTiltrotor ? 1.35 : 0.95);
+          this.onAirdropEvent?.('cargo_touchdown', activeDrop.spec, activeDrop.targetPos, {
+            flightId: fl.flightId, dropId: activeDrop.dropId, deliveryMode: activeDrop.deliveryMode,
+            tier: fl.tier, cargoClass: activeDrop.spec?.payloadClass,
+          });
+        }
         if (activeDrop.slingId) {
-          const isTandemDrop = activeDrop.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef;
-          if (isTandemDrop) {
-            const lh = this._getFlightHookWorldPos(fl, false, this._hookWorldLeftTmp);
-            const rh = this._getFlightHookWorldPos(fl.tandemPartnerRef, false, this._hookWorldRightTmp);
-            const midY = (lh[1] + rh[1]) * 0.5;
-            this.rotorSlingVfx?.updateSlingSlot?.(activeDrop.slingId, {
-              hookX: (lh[0] + rh[0]) * 0.5,
-              hookY: midY,
-              hookZ: (lh[2] + rh[2]) * 0.5,
-              leftHookX: lh[0],
-              leftHookY: lh[1],
-              leftHookZ: lh[2],
-              rightHookX: rh[0],
-              rightHookY: rh[1],
-              rightHookZ: rh[2],
-              aircraftYaw: fl.yaw,
-              leftAircraftYaw: fl.yaw,
-              rightAircraftYaw: fl.tandemPartnerRef.yaw,
-              spreaderWidthM: fl.tandemSpreaderWidthM,
-              cargoX: curX,
-              cargoY: curY,
-              cargoZ: curZ,
-              cargoYaw: curYaw,
-              cargoPitchRad: activeDrop.vehTiltX * (1 - easeU),
-              cargoRollRad: activeDrop.vehTiltZ * (1 - easeU),
-              currentCableLenM: Math.max(0.5, midY - curY),
-            });
-          } else {
-            const spanLen = Math.max(0.5, hk[1] - curY);
-            this.rotorSlingVfx?.updateSlingSlot?.(activeDrop.slingId, {
-              hookX: hk[0],
-              hookY: hk[1],
-              hookZ: hk[2],
-              foreHookX: hk[0],
-              foreHookY: hk[1],
-              foreHookZ: hk[2],
-              aftHookX: this._getFlightHookWorldPos(fl, true, this._hookWorldAftTmp)[0],
-              aftHookY: this._hookWorldAftTmp[1],
-              aftHookZ: this._hookWorldAftTmp[2],
-              aircraftYaw: fl.yaw,
-              cargoX: curX,
-              cargoY: curY,
-              cargoZ: curZ,
-              cargoYaw: curYaw,
-              cargoPitchRad: activeDrop.vehTiltX * (1 - easeU),
-              cargoRollRad: activeDrop.vehTiltZ * (1 - easeU),
-              currentCableLenM: spanLen,
-            });
+          let cargoPatch = null;
+          if (!activeDrop.released) {
+            cargoPatch = this._slingCargoTmp;
+            cargoPatch.cargoX = curX; cargoPatch.cargoY = curY; cargoPatch.cargoZ = curZ; cargoPatch.cargoYaw = curYaw;
+            cargoPatch.cargoPitchRad = activeDrop.vehTiltX * (1 - easeU); cargoPatch.cargoRollRad = activeDrop.vehTiltZ * (1 - easeU);
+            cargoPatch.tension01 = choreo.tension01; cargoPatch.windX = hw.x; cargoPatch.windZ = hw.z;
           }
+          this._syncDropSlingSlot(fl, activeDrop, hvx, hvz, cargoPatch, 0.5);
         }
 
-        if (delivU >= 1.0 && positioned && !activeDrop.released) {
-          if (activeDrop.slingId) {
-            this.rotorSlingVfx?.releasePayloadNode?.(activeDrop.slingId, activeDrop.targetPos, activeDrop.facingYaw);
-          }
-          this.rotorSlingVfx?.spawnTouchdownDustBurst?.(activeDrop.targetPos.x, activeDrop.targetPos.z, activeDrop.targetPos.y, 0.95);
+        if (choreo.shouldTriggerUnhook && !activeDrop.released) {
+          if (activeDrop.slingId) this.rotorSlingVfx?.releasePayloadNode?.(activeDrop.slingId, activeDrop.targetPos, activeDrop.facingYaw);
           this.onAirdropEvent?.('sling_unhook', activeDrop.spec, activeDrop.targetPos, {
-            flightId: fl.flightId,
-            dropId: activeDrop.dropId,
-            slingLengthM: prof.cableLengthM,
+            flightId: fl.flightId, dropId: activeDrop.dropId, slingLengthM: prof.cableLengthM,
+            tier: fl.tier, hookIndex: activeDrop.dropIndex, hookCount: fl.drops.length,
+            dualHook: activeDrop.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING,
           });
+          fl.unhookLiftImpulseY = fl.tier === 'ch53' ? 0.75 : 0.50;
+          fl.unhookLiftAgeSec = 0;
+          if (fl.tandemPartnerRef) {
+            fl.tandemPartnerRef.unhookLiftImpulseY = fl.unhookLiftImpulseY;
+            fl.tandemPartnerRef.unhookLiftAgeSec = 0;
+          }
           this._finishDropTouchdown(activeDrop, simClock);
 
-          // 若还有第 2 辆（CH-47 双钩），继续平移投放第 2 辆；否则立即起飞折返
           const nextIdx = fl.drops.findIndex(d => d && !d.released);
           if (nextIdx >= 0) {
             fl.deliverDropIndex = nextIdx;
             const nextDrop = fl.drops[nextIdx];
-            nextDrop.phase = 'hover_deliver';
-            nextDrop.phaseAgeSec = 0;
-            nextDrop.deliverProgressSec = 0;
-            nextDrop.deliverStartCableSet = false;
-          } else {
-            this._beginFlightEgress(fl);
+            nextDrop.phase = 'hover_deliver'; nextDrop.phaseAgeSec = 0; nextDrop.deliverProgressSec = 0;
+            nextDrop.deliverStartCableSet = false; nextDrop.dustBurstDone = false;
             return;
           }
+        }
+        if (choreo.readyForEgress && !fl.drops.some(d => d && !d.released)) {
+          this._beginFlightEgress(fl);
+          return;
         }
       }
     }
 
-    // 同步未进入悬停下放的外挂（CH-53 / CH-47）钟摆动力学与钢索
-    const curVelX = Math.sin(fl.yaw) * fl.speedMps;
-    const curVelZ = Math.cos(fl.yaw) * fl.speedMps;
-    fl.accelX = (curVelX - fl.prevVelX) / Math.max(0.005, dt);
-    fl.accelZ = (curVelZ - fl.prevVelZ) / Math.max(0.005, dt);
-    fl.prevVelX = curVelX;
-    fl.prevVelZ = curVelZ;
+    // 同步未进入悬停下放的外挂（CH-53 / CH-47）欠阻尼双摆动力学与单点偏航微摇（加速度低通防掉帧脉冲）
+    const curVelX = Math.sin(fl.yaw) * fl.speedMps; const curVelZ = Math.cos(fl.yaw) * fl.speedMps;
+    const accAlpha = clamp(dt * 8.5, 0.08, 1.0);
+    fl.accelX = lerp(fl.accelX || 0, (curVelX - fl.prevVelX) / Math.max(0.008, dt), accAlpha);
+    fl.accelZ = lerp(fl.accelZ || 0, (curVelZ - fl.prevVelZ) / Math.max(0.008, dt), accAlpha);
+    fl.prevVelX = curVelX; fl.prevVelZ = curVelZ;
     const w = sampleAirdropWind(fl.pos.x, Math.max(0, fl.pos.y - groundHere), fl.pos.z, simClock, this._windConfig);
 
     for (let di = 0; di < fl.drops.length; di += 1) {
@@ -2920,85 +2970,29 @@ export class TransportAirdropController {
       if (!d.payloadAttached) this._tryAttachSlingPayload(d);
       const isAftHook = d.totalCount > 1 && d.dropIndex > 0;
       const isTandemDrop = d.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef;
-      const lh = isTandemDrop ? this._getFlightHookWorldPos(fl, false, this._hookWorldLeftTmp) : null;
-      const rh = isTandemDrop ? this._getFlightHookWorldPos(fl.tandemPartnerRef, false, this._hookWorldRightTmp) : null;
-      const hk = isTandemDrop
-        ? [(lh[0] + rh[0]) * 0.5, (lh[1] + rh[1]) * 0.5, (lh[2] + rh[2]) * 0.5]
-        : this._getFlightHookWorldPos(fl, isAftHook, this._hookWorldTmp);
-      const aftHk = this._getFlightHookWorldPos(fl, true, this._hookWorldAftTmp);
+      const ref = this._getDropPendulumAnchor(fl, d);
       const slot = this.rotorSlingVfx?._slingById?.get?.(d.slingId);
       const staggerTrim = isAftHook ? (d.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN ? 2.0 : 1.5) : 0;
-      const baseLen = (pt.slingLengthM > 0 ? pt.slingLengthM : (d.spec.slingLengthM || prof.cableLengthM || 9.0)) - staggerTrim;
-
+      const baseLen = (isTandemDrop ? (d.spec.slingLengthM || 24.0) : (pt.slingLengthM > 0 ? pt.slingLengthM : (d.spec.slingLengthM || prof.cableLengthM || 10.5))) - staggerTrim;
       if (slot) {
+        const allowYaw = !isTandemDrop && d.deliveryMode !== AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING;
+        const pRatio = (isTandemDrop || slot.rig?.harnessType === 'cradle_h_frame') ? 0.78 : 0.24;
         stepSlingPendulum(slot.pendulum, {
-          accelX: fl.accelX,
-          accelZ: fl.accelZ,
-          velX: curVelX,
-          velZ: curVelZ,
-          windX: w.x,
-          windZ: w.z,
-          slingLenM: baseLen,
-          yaw: fl.yaw,
-          dt,
-          maxPitchRad: pt.pendulumMaxPitchDeg * DEG2RAD,
-          maxRollRad: pt.pendulumMaxRollDeg * DEG2RAD,
-          damping: pt.pendulumDamping,
-          dragGain: pt.pendulumDragGain,
+          accelX: fl.accelX, accelZ: fl.accelZ, velX: curVelX, velZ: curVelZ, windX: w.x, windZ: w.z,
+          slingLenM: baseLen, pendantRatio: pRatio, yaw: fl.yaw, dt,
+          maxPitchRad: pt.pendulumMaxPitchDeg * DEG2RAD, maxRollRad: pt.pendulumMaxRollDeg * DEG2RAD,
+          damping: pt.pendulumDamping, dragGain: pt.pendulumDragGain, allowYawSway: allowYaw,
         });
-        const cargoX = hk[0] + slot.pendulum.offsetX;
-        const cargoZ = hk[2] + slot.pendulum.offsetZ;
-        const cGy = this._groundYAt(cargoX, cargoZ) + 0.45;
-        const cargoY = Math.max(cGy, hk[1] + slot.pendulum.offsetY);
-        d.pos.x = cargoX;
-        d.pos.y = cargoY;
-        d.pos.z = cargoZ;
-        d.vehTiltX = slot.pendulum.pitchRad;
-        d.vehTiltZ = slot.pendulum.rollRad;
-        if (isTandemDrop) {
-          this.rotorSlingVfx.updateSlingSlot(d.slingId, {
-            hookX: hk[0],
-            hookY: hk[1],
-            hookZ: hk[2],
-            leftHookX: lh[0],
-            leftHookY: lh[1],
-            leftHookZ: lh[2],
-            rightHookX: rh[0],
-            rightHookY: rh[1],
-            rightHookZ: rh[2],
-            aircraftYaw: fl.yaw,
-            leftAircraftYaw: fl.yaw,
-            rightAircraftYaw: fl.tandemPartnerRef.yaw,
-            spreaderWidthM: fl.tandemSpreaderWidthM,
-            cargoX,
-            cargoY,
-            cargoZ,
-            cargoYaw: fl.yaw,
-            cargoPitchRad: slot.pendulum.pitchRad,
-            cargoRollRad: slot.pendulum.rollRad,
-            currentCableLenM: Math.max(1.5, hk[1] - cargoY),
-          });
-        } else {
-          this.rotorSlingVfx.updateSlingSlot(d.slingId, {
-            hookX: hk[0],
-            hookY: hk[1],
-            hookZ: hk[2],
-            foreHookX: hk[0],
-            foreHookY: hk[1],
-            foreHookZ: hk[2],
-            aftHookX: aftHk[0],
-            aftHookY: aftHk[1],
-            aftHookZ: aftHk[2],
-            aircraftYaw: fl.yaw,
-            cargoX,
-            cargoY,
-            cargoZ,
-            cargoYaw: fl.yaw,
-            cargoPitchRad: slot.pendulum.pitchRad,
-            cargoRollRad: slot.pendulum.rollRad,
-            currentCableLenM: Math.max(1.5, hk[1] - cargoY),
-          });
-        }
+        const cargoX = ref[0] + slot.pendulum.offsetX; const cargoZ = ref[2] + slot.pendulum.offsetZ;
+        const cargoY = Math.max(this._groundYAt(cargoX, cargoZ) + 0.45, ref[1] + slot.pendulum.offsetY);
+        const cargoYaw = allowYaw ? wrapAngleRad(fl.yaw + slot.pendulum.yawOffset) : fl.yaw;
+        d.pos.x = cargoX; d.pos.y = cargoY; d.pos.z = cargoZ; d.currentCargoYaw = cargoYaw;
+        d.vehTiltX = slot.pendulum.pitchRad; d.vehTiltZ = slot.pendulum.rollRad;
+        const cp = this._slingCargoTmp;
+        cp.cargoX = cargoX; cp.cargoY = cargoY; cp.cargoZ = cargoZ; cp.cargoYaw = cargoYaw;
+        cp.cargoPitchRad = slot.pendulum.pitchRad; cp.cargoRollRad = slot.pendulum.rollRad;
+        cp.tension01 = 1.0; cp.windX = w.x; cp.windZ = w.z;
+        this._syncDropSlingSlot(fl, d, curVelX, curVelZ, cp, 1.5);
       }
     }
   }
@@ -3019,17 +3013,33 @@ export class TransportAirdropController {
       ? (gy + lerp(4.5, 22.0, smoothstep(0.0, 2.0, fl.egressTimeSec)))
       : (gy + (fl.aircraftClass === 'fixed_wing' ? 18.0 : 6.0));
 
+    if (fl.unhookLiftImpulseY > 0.01 && fl.unhookLiftAgeSec < 0.90) {
+      fl.unhookLiftAgeSec += dt;
+    }
+    const bounce = computeUnhookCollectiveBounce(fl.unhookLiftAgeSec, fl.unhookLiftImpulseY);
+    const isRotorEgress = fl.aircraftClass !== 'fixed_wing';
+    const blendY = (isRotorEgress && fl.egressTimeSec < 0.6 && Number.isFinite(fl.egressStartY))
+      ? lerp(fl.egressStartY, sample.y, smoothstep(0, 0.6, fl.egressTimeSec))
+      : sample.y;
+
     fl.pos.x = sample.x;
-    fl.pos.y = Math.max(minAltFloor, sample.y);
+    fl.pos.y = Math.max(minAltFloor, blendY + bounce.offsetY);
     fl.pos.z = sample.z;
     fl.yaw = sample.yaw;
     fl.dirX = Math.sin(fl.yaw);
     fl.dirZ = Math.cos(fl.yaw);
     fl.speedMps = sample.speedMps;
-    fl.pitchDeg = isLapes && fl.egressTimeSec < 1.8
+    const rawPitchDeg = (isLapes && fl.egressTimeSec < 1.8
       ? Math.max(LAPES_SLIDE_DEFAULTS.egressClimbDeg * (1.0 - fl.egressTimeSec * 0.25), sample.pitchDeg)
-      : sample.pitchDeg;
-    fl.rollDeg = sample.bankDeg;
+      : sample.pitchDeg) + bounce.pitchDeltaDeg;
+    if (isRotorEgress) {
+      const kp = resolveRotorKinematicsProfile(fl.profileKey || resolveProfileKeyForFlight(fl.spec));
+      fl.pitchDeg = stepSlewLimitedValue(fl.pitchDeg, rawPitchDeg, kp.maxPitchRateDeg, 4.5, dt);
+      fl.rollDeg = stepSlewLimitedValue(fl.rollDeg, sample.bankDeg, kp.maxRollRateDeg, 4.8, dt);
+    } else {
+      fl.pitchDeg = rawPitchDeg;
+      fl.rollDeg = sample.bankDeg;
+    }
     fl.pitchRad = -fl.pitchDeg * DEG2RAD;
     fl.flightPhase = sample.phase;
     fl.stage = sample.phase;
@@ -3039,7 +3049,8 @@ export class TransportAirdropController {
     fl.egressDistM += stepDist;
 
     if (fl.aircraftClass === 'tiltrotor') {
-      fl.tiltDeg = sample.nacelleTiltDeg;
+      const ptE = this._getProfileTuning(fl.profileKey || resolveProfileKeyForFlight(fl.spec));
+      fl.tiltDeg = computeTiltrotorEgressTilt({ egressTimeSec: fl.egressTimeSec, speedMps: fl.speedMps, currentTiltDeg: fl.tiltDeg, rateScale: ptE.v22EgressTiltRate || 1.0, dt }).tiltDeg;
     }
 
     if (fl.aircraftClass !== 'fixed_wing') {
@@ -3050,42 +3061,11 @@ export class TransportAirdropController {
         : 1.0;
       fl.downwashIntensity = computeDownwashGroundIntensity(agl, pt.downwashMaxAltM, pt.downwashGain, rotorAct);
 
-      // 起飞爬升期间空索实时跟踪机腹挂钩完成收索
+      // 起飞爬升期间空索实时跟踪机腹挂钩完成收索与甩尾气流反馈
+      const egVelX = fl.dirX * fl.speedMps;
+      const egVelZ = fl.dirZ * fl.speedMps;
       for (const d of (fl.drops || [])) {
-        if (!d || !d.slingId) continue;
-        if (d.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING && fl.tandemPartnerRef) {
-          const lh = this._getFlightHookWorldPos(fl, false, this._hookWorldLeftTmp);
-          const rh = this._getFlightHookWorldPos(fl.tandemPartnerRef, false, this._hookWorldRightTmp);
-          this.rotorSlingVfx?.updateSlingSlot?.(d.slingId, {
-            hookX: (lh[0] + rh[0]) * 0.5,
-            hookY: (lh[1] + rh[1]) * 0.5,
-            hookZ: (lh[2] + rh[2]) * 0.5,
-            leftHookX: lh[0],
-            leftHookY: lh[1],
-            leftHookZ: lh[2],
-            rightHookX: rh[0],
-            rightHookY: rh[1],
-            rightHookZ: rh[2],
-            aircraftYaw: fl.yaw,
-            leftAircraftYaw: fl.yaw,
-            rightAircraftYaw: fl.tandemPartnerRef.yaw,
-          });
-        } else {
-          const hk = this._getFlightHookWorldPos(fl, d.totalCount > 1 && d.dropIndex > 0, this._hookWorldTmp);
-          const aftHk = this._getFlightHookWorldPos(fl, true, this._hookWorldAftTmp);
-          this.rotorSlingVfx?.updateSlingSlot?.(d.slingId, {
-            hookX: hk[0],
-            hookY: hk[1],
-            hookZ: hk[2],
-            foreHookX: hk[0],
-            foreHookY: hk[1],
-            foreHookZ: hk[2],
-            aftHookX: aftHk[0],
-            aftHookY: aftHk[1],
-            aftHookZ: aftHk[2],
-            aircraftYaw: fl.yaw,
-          });
-        }
+        this._syncDropSlingSlot(fl, d, egVelX, egVelZ, null);
       }
     } else {
       fl.downwashIntensity = 0;
@@ -3135,20 +3115,24 @@ export class TransportAirdropController {
 
       const pt = this._getProfileTuning(fl.profileKey || resolveProfileKeyForFlight(fl.spec));
 
-      // 推进 6 款旋翼/鱼鹰可动部件（主尾桨/纵列双桨 + 短舱倾转 + 防频闪模糊圆盘）
+      // 推进 6 款旋翼/鱼鹰可动部件（主尾桨/纵列双桨 + 短舱倾转 + 防频闪模糊圆盘）与固定翼航灯时钟
       if (fl.rotorRig) {
-        if (fl.aircraftClass === 'tiltrotor') {
-          fl.rotorRig.setTiltDeg(fl.tiltDeg);
-        }
+        if (fl.aircraftClass === 'tiltrotor') fl.rotorRig.setTiltDeg(fl.tiltDeg);
         if (fl.rotorRig.hasRotors) {
           const rScale = pt.rotorSpeedScale ?? 1.0;
+          const throttle01 = fl.isEgressing ? 0.96 : (fl.flightPhase === 'hover_deliver' ? 0.92 : 0.72);
           fl.rotorRig.setBlurDiscOpacity?.(pt.blurDiscOpacity ?? 0.16);
           fl.rotorRig.step(dt, {
             mainSpeed: 26.0 * rScale,
-            tailSpeed: 48.0 * rScale,
+            tailSpeed: 37.5 * rScale,
             proprotorSpeed: 28.0 * rScale,
+            throttle01,
+            downwash01: clamp(fl.downwashIntensity, 0, 1.2),
             blurDiscVisible: pt.blurDiscVisible !== false,
+            landingLight: !fl.isEgressing,
           });
+        } else {
+          fl.rotorRig.step(dt, { spinEnabled: false, lightsActive: true, landingLight: !fl.isEgressing });
         }
       }
 
@@ -3222,13 +3206,7 @@ export class TransportAirdropController {
           const rem = this._computeDropRemainSec(d);
           const prog = clamp(1.0 - rem / Math.max(1.0, d.etaBaselineSec), 0.02, 0.99);
           const bPhase = d.phase === 'hover_deliver'
-            ? (d.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING
-              || d.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING
-              || d.deliveryMode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING
-              || d.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN
-              || d.deliveryMode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING
-              ? 'sling'
-              : 'hover')
+            ? (SLING_AIRDROP_MODES.has(d.deliveryMode) && d.deliveryMode !== AIRDROP_DELIVERY_MODES.TILTROTOR_HOVER ? 'sling' : 'hover')
             : (d.released ? 'descent' : 'approach');
           this.beaconVfx.setBeaconProgress(d.beaconId, prog, bPhase);
         }
@@ -3624,11 +3602,15 @@ export class TransportAirdropController {
     return this._activeDrops.map(d => ({
       dropId: d.dropId,
       flightId: d.flightId,
+      slingId: d.slingId || null,
       unitId: d.unitId,
+      slug: d.slug,
       tier: d.spec?.tier || 'c130',
+      released: Boolean(d.released),
       deliveryMode: d.deliveryMode,
       aircraftLabel: d.flightRef?.spec?.label || d.spec.label,
       phase: d.phase,
+      targetPos: { x: Number(d.targetPos.x.toFixed(1)), y: Number(d.targetPos.y.toFixed(1)), z: Number(d.targetPos.z.toFixed(1)) },
       worldPos: {
         x: Number(d.pos.x.toFixed(1)),
         y: Number(d.pos.y.toFixed(1)),

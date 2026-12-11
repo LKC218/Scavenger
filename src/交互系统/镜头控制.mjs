@@ -289,7 +289,7 @@ export function createCameraController({
     return true;
   }
 
-  function setFollowUnit(unitId, { anchorFn = null, notify = true } = {}) {
+  function setFollowUnit(unitId, { anchorFn = null, notify = true, targetSpan = null } = {}) {
     if (anchorFn) getUnitAnchorFn = anchorFn;
     if (!unitId) {
       stopFollowing({ notify });
@@ -298,6 +298,12 @@ export function createCameraController({
     followUnitId = unitId;
     followOffset = { x: 0, z: 0 };
     flyMode = true;
+    if (Number.isFinite(targetSpan)) {
+      const nextSpan = Math.max(65, Math.min(9000, Number(targetSpan)));
+      camTarget.span = nextSpan;
+      camTarget.logSpan = Math.log(nextSpan);
+      camStreamState.dirty = true;
+    }
     const anchor = getUnitAnchorFn?.(unitId);
     if (anchor) {
       const proj = projectAnchorToGround(anchor, camTarget.angle);
@@ -881,6 +887,7 @@ export function createCameraController({
     let activePointerId = null;
     const screenToWorldFn = typeof opts?.screenToWorld === 'function' ? opts.screenToWorld : null;
     const onRightClickWorld = typeof opts?.onRightClickWorld === 'function' ? opts.onRightClickWorld : null;
+    const onBeforeMinimapJump = typeof opts?.onBeforeMinimapJump === 'function' ? opts.onBeforeMinimapJump : null;
 
     const eventToWorld = (e) => {
       if (screenToWorldFn) {
@@ -957,6 +964,11 @@ export function createCameraController({
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      const prePt = eventToWorld(e);
+      if (onBeforeMinimapJump?.(e, prePt, minimapBox)) {
+        activePointerId = null;
+        return;
+      }
       activePointerId = e.pointerId;
       minimapBox.setPointerCapture?.(e.pointerId);
       const pt = jumpFromEvent(e, true);

@@ -16,6 +16,12 @@ import {
   stepVehicleAnimations,
   stepVehicleRotorRig,
 } from '../../src/程序化地图/载具动效控制.mjs';
+import {
+  ROTOR_TIP_LIGHT_BLOOM_CAP,
+  createRotorcraftExhaustHeatRig,
+  createRotorcraftNavStrobeRig,
+  resolveRotorcraftVisualProfile,
+} from '../../src/程序化地图/旋翼外观特效.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const DEG2RAD = Math.PI / 180;
@@ -150,6 +156,38 @@ function createMockThree() {
   return { Group, Mesh, RingGeometry, MeshBasicMaterial };
 }
 
+function createShaderMockThree() {
+  const base = createMockThree();
+  class BufferAttribute {
+    constructor(array, itemSize) {
+      this.array = array;
+      this.itemSize = itemSize;
+    }
+  }
+  class BufferGeometry {
+    constructor() {
+      this.attributes = {};
+      this.index = null;
+      this.disposed = false;
+    }
+    setAttribute(name, attr) { this.attributes[name] = attr; }
+    setIndex(idx) { this.index = idx; }
+    dispose() { this.disposed = true; }
+  }
+  class ShaderMaterial {
+    constructor(opts = {}) {
+      this.uniforms = opts.uniforms || {};
+      this.transparent = Boolean(opts.transparent);
+      this.depthWrite = Boolean(opts.depthWrite);
+      this.toneMapped = Boolean(opts.toneMapped);
+      this.side = opts.side;
+      this.disposed = false;
+    }
+    dispose() { this.disposed = true; }
+  }
+  return { ...base, BufferAttribute, BufferGeometry, ShaderMaterial, DoubleSide: 2, AdditiveBlending: 2 };
+}
+
 function buildMockParsedFromMeta(THREE, meta) {
   const scene = new THREE.Group();
   scene.name = 'vehicle';
@@ -254,10 +292,17 @@ test('03. mountTransportRotorRig 统一支持全部 6 款旋翼运输机型并�
     mount.step(0.05);
 
     if (tc.kind === 'tandem') {
+      const expectedOffsetRad = (tc.slug === 'US_MH47' ? -1.95 : -1.35) * DEG2RAD;
       assert.ok(mount.rig.mainRotorPivot.rotation.y > 0.5);
-      assert.ok(Math.abs(mount.rig.tailRotorPivot.rotation.y + mount.rig.mainRotorPivot.rotation.y) < 1e-6, `${tc.slug} 纵列双桨应严格反向`);
+      assert.ok(Math.abs(mount.rig.tailPhaseOffsetRad - expectedOffsetRad) < 1e-6, `${tc.slug} 纵列 60° 错相偏置未对齐`);
+      assert.ok(Math.abs((mount.rig.tailRotorPivot.rotation.y + mount.rig.mainRotorPivot.rotation.y) - mount.rig.tailPhaseOffsetRad) < 1e-6, `${tc.slug} 纵列双桨应保持严格反向与标定错相`);
       assert.equal(mount.rig.rotorBlurDisc.visible, true);
       assert.equal(mount.rig.tailBlurDisc.visible, true);
+      const shaderThree = createShaderMockThree();
+      const shaderMount = mountTransportRotorRig(buildMockParsedFromMeta(shaderThree, meta).parsed, meta, { THREE: shaderThree });
+      shaderMount.step(0.05);
+      assert.ok(Math.abs(shaderMount.rig.tailBlurDisc.material.uniforms.uPhase.value - shaderMount.rig.tailRotorPivot.rotation.y) < 1e-6, `${tc.slug} 尾桨模糊圆盘着色器相位应同步错相`);
+      shaderMount.dispose();
     } else if (tc.kind === 'conventional') {
       assert.ok(mount.rig.mainRotorPivot.rotation.y > 0.5);
       assert.ok(mount.rig.tailRotorPivot.rotation.x > 0.5);
@@ -322,8 +367,206 @@ test('04. stepVehicleAnimations 驱动鱼鹰速度自动倾转与显式目标角
   assert.equal(rig.rotorLeftBlurDisc.visible, false);
 });
 
+test('05. CH-53K/E 双轴斜置尾桨枢轴、单旋翼尾桨模糊盘与抗频闪默认转速正确', () => {
+  const THREE = createMockThree();
+  for (const [slug, expectedCant, expectedYaw] of [['US_CH53K', 21.28, -2.91], ['US_CH53', 21.81, -0.45], ['US_AH64D', 0, 0]]) {
+    const meta = loadMeta(slug);
+    const { parsed, templateGeos, templateMats } = buildMockParsedFromMeta(THREE, meta);
+    const mount = mountTransportRotorRig(parsed, meta, { THREE, blurDiscVisible: true, blurDiscOpacity: 0.16 });
+    const rig = mount.rig;
+
+    assert.equal(rig.tailCantDeg, expectedCant, `${slug} 尾桨倾角应匹配实机`);
+    assert.equal(rig.tailYawDeg, expectedYaw, `${slug} 尾桨偏航角应匹配实机`);
+    assert.ok(rig.tailBlurDisc, `${slug} 常规尾桨必须创建 tailBlurDisc`);
+    assert.ok(rig.tailCantGroup, `${slug} 必须构建静止外层 tailCantGroup 以固定模糊盘圆心`);
+    assert.equal(rig.tailBlurDisc.parent, rig.tailCantGroup, `${slug} tailBlurDisc 必须挂于静止 tailCantGroup 以消除偏心公转`);
+    assert.ok(rig.tailBlurDisc.geometry.rotatedY > 1.5, 'X 轴尾桨模糊盘须绕 Y 旋转至 YZ 盘面');
+
+    const saveDiscPos = [rig.tailBlurDisc.position.x, rig.tailBlurDisc.position.y, rig.tailBlurDisc.position.z];
+    if (Math.abs(expectedCant) > 0 || Math.abs(expectedYaw) > 0) {
+      assert.equal(rig.tailCantGroup.rotation.order, 'YXZ');
+      assert.ok(Math.abs(rig.tailCantGroup.rotation.y - expectedYaw * DEG2RAD) < 1e-6);
+      assert.ok(Math.abs(rig.tailCantGroup.rotation.z - expectedCant * DEG2RAD) < 1e-6);
+      assert.equal(rig.tailRotorPivot.parent, rig.tailCantGroup);
+      const restAlign = rig.tailRotorPivot.children.find(c => c.name === 'rest_tail_rotor');
+      assert.ok(restAlign, `${slug} 须包含反向静止补偿节点 rest_tail_rotor`);
+      assert.equal(restAlign.rotation.order, 'ZXY');
+      assert.ok(Math.abs(restAlign.rotation.y + expectedYaw * DEG2RAD) < 1e-6);
+      assert.ok(Math.abs(restAlign.rotation.z + expectedCant * DEG2RAD) < 1e-6);
+    } else {
+      assert.ok(Math.abs(rig.tailCantGroup.rotation.y) < 1e-6);
+      assert.ok(Math.abs(rig.tailCantGroup.rotation.z) < 1e-6);
+      assert.equal(rig.tailRotorPivot.parent, rig.tailCantGroup);
+    }
+
+    const st = mount.step(0.02);
+    assert.deepEqual(
+      [rig.tailBlurDisc.position.x, rig.tailBlurDisc.position.y, rig.tailBlurDisc.position.z],
+      saveDiscPos,
+      `${slug} 旋转尾桨时 tailBlurDisc 圆心局部坐标不得位移`,
+    );
+    // 抗频闪默认尾桨转速 37.5 rad/s * 0.02s = 0.75 rad (而非 48 * 0.02 = 0.96)
+    assert.ok(Math.abs(st.tailRotorAngle - 0.75) < 1e-6, `期望抗频闪尾桨角 0.75 rad，实际 ${st.tailRotorAngle}`);
+    assert.equal(rig.tailBlurDisc.visible, true);
+
+    mount.setBlurDiscOpacity(0.16);
+    assert.ok(rig.tailBlurDisc.material.opacity > 0.25, '尾桨盘透明度须按比例放大以保证 540p 下清晰');
+
+    mount.setBlurDiscVisible(false);
+    assert.equal(rig.tailBlurDisc.visible, false);
+
+    mount.dispose();
+    for (const g of templateGeos) assert.equal(g.disposed, false);
+    for (const m of templateMats) assert.equal(m.disposed, false);
+  }
+});
+
+test('06. 旋翼外观特效子模块（程序化桨盘 Shader + 航灯/双闪 1 DC + 3 发排气热浪 1 DC + 安全释放）', () => {
+  const THREE = createShaderMockThree();
+  const meta = loadMeta('US_CH53K');
+  const prof = resolveRotorcraftVisualProfile(meta);
+  assert.equal(prof.mainBladeCount, 7);
+  assert.equal(prof.tailBladeCount, 4);
+  assert.equal(prof.navStrobes.length, 6);
+  assert.equal(prof.exhausts.length, 3);
+  const compactProf = resolveRotorcraftVisualProfile({ slug: 'US_CH53K' });
+  assert.equal(compactProf.exhausts.length, 3, '精简 .scvi 元数据下亦须回退解析出 3 处涡轴排气管');
+
+  const nav = createRotorcraftNavStrobeRig(THREE, meta, { linearOutput: true });
+  const exhaust = createRotorcraftExhaustHeatRig(THREE, meta, { linearOutput: true });
+  assert.ok(nav?.mesh && exhaust?.mesh);
+  assert.equal(nav.mesh.userData.ownsGeoMat, true);
+  assert.equal(exhaust.mesh.userData.ownsGeoMat, true);
+  assert.equal(exhaust.portCount, 3);
+  assert.equal(nav.mesh.geometry.attributes.position.array.length, 6 * 4 * 3);
+
+  const { parsed, templateGeos, templateMats } = buildMockParsedFromMeta(THREE, meta);
+  const mount = mountTransportRotorRig(parsed, meta, { THREE, linearOutput: true });
+  assert.ok(mount.rig.rotorBlurDisc.material.uniforms?.uPhase);
+  assert.ok(mount.rig.tailBlurDisc.material.uniforms?.uIsTail?.value === 1.0);
+  assert.ok(mount.rig.navStrobeFx && mount.rig.exhaustHeatFx);
+
+  mount.step(0.05, { throttle01: 0.95, downwash01: 0.8 });
+  assert.ok(mount.rig.rotorBlurDisc.material.uniforms.uPhase.value > 1.0);
+  assert.ok(mount.rig.exhaustHeatFx.mesh.material.uniforms.uThrottle.value > 0.9);
+
+  const ownedGeos = [];
+  const ownedMats = [];
+  mount.root.traverse(o => {
+    if (o.isMesh && o.userData?.ownsGeoMat) {
+      ownedGeos.push(o.geometry);
+      ownedMats.push(o.material);
+    }
+  });
+  assert.ok(ownedGeos.length >= 4, '应挂载主盘、尾盘、航灯、排气热浪 4 套独立几何材质');
+  mount.dispose();
+  for (const g of ownedGeos) assert.equal(g.disposed, true);
+  for (const m of ownedMats) assert.equal(m.disposed, true);
+  for (const g of templateGeos) assert.equal(g.disposed, false);
+  for (const m of templateMats) assert.equal(m.disposed, false);
+});
+
+test('07. 纵列前倾主桨双层倾轴(CH-47F/MH-47G/UH-1Y)与全库斜置尾桨配置解析正确', () => {
+  const THREE = createMockThree();
+
+  const ch47Meta = loadMeta('US_Ch47');
+  const ch47Parsed = buildMockParsedFromMeta(THREE, ch47Meta).parsed;
+  const ch47Rig = buildVehicleRigHierarchy(ch47Parsed, ch47Meta, { THREE, isScvveh: true });
+  assert.ok(Math.abs(ch47Rig.mainTiltXDeg - 4.84) < 1e-4);
+  assert.ok(Math.abs(ch47Rig.tailTiltXDeg - 5.53) < 1e-4);
+  assert.ok(ch47Rig.mainTiltGroup && ch47Rig.tailTiltGroup, 'CH-47F 前后纵列双桨均须建立前倾外层组');
+  assert.ok(Math.abs(ch47Rig.mainTiltGroup.rotation.x + 4.84 * DEG2RAD) < 1e-6);
+  assert.ok(Math.abs(ch47Rig.tailTiltGroup.rotation.x + 5.53 * DEG2RAD) < 1e-6);
+  assert.equal(ch47Rig.rotorBlurDisc.parent, ch47Rig.mainTiltGroup);
+  assert.equal(ch47Rig.tailBlurDisc.parent, ch47Rig.tailTiltGroup);
+  const ch47RestMain = ch47Rig.mainRotorPivot.children.find(c => c.name === 'rest_main_rotor');
+  const ch47RestTail = ch47Rig.tailRotorPivot.children.find(c => c.name === 'rest_tail_rotor');
+  assert.ok(ch47RestMain && Math.abs(ch47RestMain.rotation.x - 4.84 * DEG2RAD) < 1e-6);
+  assert.ok(ch47RestTail && Math.abs(ch47RestTail.rotation.x - 5.53 * DEG2RAD) < 1e-6);
+
+  const mh47Meta = loadMeta('US_MH47');
+  const mh47Rig = buildVehicleRigHierarchy(buildMockParsedFromMeta(THREE, mh47Meta).parsed, mh47Meta, { THREE, isScvveh: true });
+  assert.ok(Math.abs(mh47Rig.mainTiltXDeg - 7.66) < 1e-4);
+  assert.equal(mh47Rig.tailTiltXDeg, 0);
+  assert.ok(mh47Rig.mainTiltGroup && !mh47Rig.tailTiltGroup);
+
+  const uh1yMeta = loadMeta('US_UH-1Y');
+  const uh1yRig = buildVehicleRigHierarchy(buildMockParsedFromMeta(THREE, uh1yMeta).parsed, uh1yMeta, { THREE, isScvveh: true });
+  assert.ok(Math.abs(uh1yRig.mainTiltXDeg - 3.7) < 1e-4);
+  assert.ok(uh1yRig.mainTiltGroup);
+  const uh1yRest = uh1yRig.mainRotorPivot.children.find(c => c.name === 'rest_main_rotor');
+  assert.ok(uh1yRest && Math.abs(uh1yRest.rotation.x + uh1yRig.mainTiltGroup.rotation.x) < 1e-6);
+
+  const pRah = resolveRotorcraftVisualProfile({ slug: 'US_RAH66' });
+  assert.equal(pRah.tailCantDeg, 9.17);
+  assert.equal(pRah.tailBladeCount, 6);
+
+  const pMh60m = resolveRotorcraftVisualProfile({ slug: 'US_MH60M_SOAR' });
+  assert.equal(pMh60m.tailCantDeg, 20.0);
+  assert.equal(pMh60m.tailBladeCount, 4);
+
+  const pMh60x = resolveRotorcraftVisualProfile({ slug: 'US_MH60X' });
+  assert.equal(pMh60x.tailCantDeg, 5.0);
+  assert.equal(pMh60x.tailBladeCount, 5);
+
+  const pAh6 = resolveRotorcraftVisualProfile({ slug: 'US_AH6' });
+  assert.equal(pAh6.tailCantDeg, 17.55);
+  assert.equal(pAh6.tailYawDeg, 1.33);
+  assert.equal(pAh6.tailBladeCount, 4);
+
+  const pAh1z = resolveRotorcraftVisualProfile({ slug: 'US_AH-1Z_Viper' });
+  assert.equal(pAh1z.mainTiltXDeg, 0);
+  assert.equal(pAh1z.tailCantDeg, 0);
+});
+
+test('08. V-22 短舱随动 AE 1107C 热排气与 <=1.16 零白雾 38ft 桨尖微光弧联动校验', () => {
+  const THREE = createShaderMockThree();
+  assert.ok(ROTOR_TIP_LIGHT_BLOOM_CAP <= 1.16, `桨尖微光弧上限不得超过 1.16，实际=${ROTOR_TIP_LIGHT_BLOOM_CAP}`);
+
+  for (const slug of ['US_MV-22_b', 'US_CV-22_b']) {
+    const meta = loadMeta(slug);
+    const { parsed, templateGeos, templateMats } = buildMockParsedFromMeta(THREE, meta);
+    const mount = mountTransportRotorRig(parsed, meta, { THREE, initialTiltDeg: 52, linearOutput: true });
+    const rig = mount.rig;
+
+    assert.ok(rig.exhaustHeatFx && rig.exhaustHeatFx.isNacelleMounted, `${slug} 必须挂接短舱随动热排气`);
+    assert.equal(rig.exhaustHeatFx.leftMesh.parent, rig.tiltNacelleLeftPivot, `${slug} 左排气必须随左短舱联动`);
+    assert.equal(rig.exhaustHeatFx.rightMesh.parent, rig.tiltNacelleRightPivot, `${slug} 右排气必须随右短舱联动`);
+
+    assert.ok(rig.rotorTipLightFx, `${slug} 必须挂接 38ft 桨尖微光弧`);
+    assert.equal(rig.rotorTipLightFx.leftMesh.parent, rig.rotorLeftPivot, `${slug} 左桨尖微光弧须挂于左旋翼枢轴`);
+    assert.equal(rig.rotorTipLightFx.rightMesh.parent, rig.rotorRightPivot, `${slug} 右桨尖微光弧须挂于右旋翼枢轴`);
+    assert.ok(rig.rotorTipLightFx.bloomCap <= 1.16);
+    assert.ok(rig.rotorTipLightFx.leftMesh.material.uniforms.uBloomCap.value <= 1.16);
+    assert.ok(rig.rotorTipLightFx.rightMesh.material.uniforms.uBloomCap.value <= 1.16);
+
+    mount.setTiltDeg(96);
+    assert.ok(Math.abs(rig.tiltNacelleLeftPivot.rotation.x - 96 * DEG2RAD) < 1e-6);
+    assert.ok(Math.abs(rig.tiltNacelleRightPivot.rotation.x - 96 * DEG2RAD) < 1e-6);
+
+    mount.step(0.05, { throttle01: 0.95, downwash01: 0.95, envMode: 'night' });
+    assert.equal(rig.exhaustHeatFx.leftMesh.visible, true);
+    assert.equal(rig.rotorTipLightFx.leftMesh.visible, true);
+
+    const ownedGeos = [];
+    const ownedMats = [];
+    mount.root.traverse(o => {
+      if (o.isMesh && o.userData?.ownsGeoMat) {
+        ownedGeos.push(o.geometry);
+        ownedMats.push(o.material);
+      }
+    });
+    assert.ok(ownedGeos.length >= 6, `${slug} 应包含双桨盘、航灯、双短舱排气、双桨尖光弧全部自建网格`);
+    mount.dispose();
+    for (const g of ownedGeos) assert.equal(g.disposed, true);
+    for (const m of ownedMats) assert.equal(m.disposed, true);
+    for (const g of templateGeos) assert.equal(g.disposed, false);
+    for (const m of templateMats) assert.equal(m.disposed, false);
+  }
+});
+
 if (process.exitCode && process.exitCode !== 0) {
-  console.error(`\n鱼鹰倾转动效单测失败 (通过 ${passed}/4)`);
+  console.error(`\n鱼鹰与旋翼外观动效单测失败 (通过 ${passed})`);
 } else {
-  console.log(`\n鱼鹰倾转动效单测全部通过：${passed}/4`);
+  console.log(`\n鱼鹰与旋翼外观动效单测全部通过：${passed}/${passed}`);
 }

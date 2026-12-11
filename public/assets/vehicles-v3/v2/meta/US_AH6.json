@@ -11,7 +11,7 @@
   "source_sha256": "f667e894760376589af9db9de66c0083a00f697151d3c58b1d84ba44e5123a7a",
   "used_golden_assembly": false,
   "retry_level": 0,
-  "elapsed_sec": 0.81,
+  "elapsed_sec": 0.9,
   "baseline_256_bytes": 1477736,
   "baseline_256_tris": 60621,
   "original_tris": 62617,
@@ -65,8 +65,8 @@
     ]
   },
   "avgLinearColor": [
-    0.0937,
-    0.0693,
+    0.0936,
+    0.0692,
     0.0577
   ],
   "opaqueMaterialsCount": 3,
@@ -81,8 +81,8 @@
         0
       ],
       "axis": "none",
-      "tris_lod0": 17248,
-      "tris_lod1": 2867,
+      "tris_lod0": 17377,
+      "tris_lod1": 13035,
       "drawCalls": 4
     },
     {
@@ -93,7 +93,7 @@
         4.3734
       ],
       "axis": "x",
-      "tris_lod0": 519,
+      "tris_lod0": 520,
       "tris_lod1": 460,
       "drawCalls": 1
     },
@@ -105,18 +105,18 @@
         0.0355
       ],
       "axis": "y",
-      "tris_lod0": 1359,
-      "tris_lod1": 1188,
-      "drawCalls": 2
+      "tris_lod0": 1118,
+      "tris_lod1": 974,
+      "drawCalls": 1
     }
   ],
   "lods": {
     "lod0": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_AH6/lod0.glb",
-      "bytes": 340236,
-      "sha256": "225598fed427772a93c25ffcdd1b01804086db1864a54e3238c9d3e5054d067d",
-      "triangles": 19126,
-      "drawCalls": 7,
+      "bytes": 337808,
+      "sha256": "ebf41d184a05af12a02a7b97b3d74f9745f9b5041f9ef392e96836c1cbbdbe23",
+      "triangles": 19015,
+      "drawCalls": 6,
       "nodes": 3,
       "textures": [
         {
@@ -165,10 +165,10 @@
     },
     "lod1": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_AH6/lod1.glb",
-      "bytes": 88816,
-      "sha256": "60f56df95671f0dc97c916d9561bcf53578c65d7119833b35e60be822358d55a",
-      "triangles": 4515,
-      "drawCalls": 7,
+      "bytes": 228956,
+      "sha256": "9fa0d6e35c013bb4a97453616b504c8421fe1b8df217e43ac3f1fdbd14bc95bd",
+      "triangles": 14469,
+      "drawCalls": 6,
       "nodes": 3,
       "textures": [
         {
@@ -217,9 +217,9 @@
     },
     "lod2": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_AH6/lod2.glb",
-      "bytes": 25612,
-      "sha256": "19e8a00392e417a412f92a42a75bb4849fa2339927dd21ec89bd547850a5536c",
-      "triangles": 2055,
+      "bytes": 22636,
+      "sha256": "4358bb1dfc757ad4c72fb561b7250d11c97e00e2e2ce4f5b6ac0c00d438d4b11",
+      "triangles": 1980,
       "drawCalls": 1,
       "nodes": 1,
       "textures": []
@@ -270,11 +270,11 @@
     }
   ],
   "totals": {
-    "lod0_plus_own_tex_bytes": 486608,
-    "lod0_lod1_plus_own_tex_bytes": 575424,
-    "lod0_plus_all_tex_bytes": 795331,
+    "lod0_plus_own_tex_bytes": 484180,
+    "lod0_lod1_plus_own_tex_bytes": 713136,
+    "lod0_plus_all_tex_bytes": 792903,
     "shared_tex_bytes": 308723,
     "own_tex_bytes": 146372,
-    "opaque_draw_calls": 6
+    "opaque_draw_calls": 5
   }
 }

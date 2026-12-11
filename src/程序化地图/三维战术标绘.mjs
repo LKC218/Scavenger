@@ -21,6 +21,11 @@ const COLOR_CORRIDOR_AMBER = [0.98, 0.68, 0.25];
 const COLOR_AMBER_OUT = [0.98, 0.72, 0.20];
 const COLOR_TOO_CLOSE = [1.0, 0.36, 0.16];
 const COLOR_BOMB_LINK = [0.96, 0.29, 0.26];
+const COLOR_C17_SWEEP = [0.69, 0.59, 0.99];
+const COLOR_LAPES_OK = [0.22, 0.90, 0.75];
+const COLOR_LAPES_BAD = [1.0, 0.32, 0.40];
+const COLOR_DECOY_AMBER = [1.0, 0.79, 0.29];
+const COLOR_V22_ORANGE = [1.0, 0.55, 0.23];
 
 /**
  * 评估目标地面距离与当前飞机投影点之间的三态射程状态
@@ -448,6 +453,140 @@ export class TacticalLines3DEngine {
   /**
    * 每帧更新全部 3D 战术标绘线条
    */
+  _emitGroundCircle3D(cx, cz, radiusM, { queryGroundHeight, segments = 32, widthPx = 2.4, color = COLOR_LAPES_OK } = {}) {
+    const r = Math.max(2, Number(radiusM) || 20);
+    const n = Math.max(12, Math.min(48, segments | 0));
+    let prev = null;
+    for (let i = 0; i <= n; i += 1) {
+      const ang = (i / n) * Math.PI * 2;
+      const px = cx + Math.cos(ang) * r;
+      const pz = cz + Math.sin(ang) * r;
+      const py = (queryGroundHeight ? queryGroundHeight(px, pz) : 0) + 0.9;
+      if (prev) {
+        this._pushQuad(prev.x, prev.y, prev.z, px, py, pz, widthPx, color);
+      }
+      prev = { x: px, y: py, z: pz };
+    }
+  }
+
+  _emitSupportPreview({ preview, queryGroundHeight, flowPhase }) {
+    if (!preview || !Number.isFinite(preview.x) || !Number.isFinite(preview.z)) return;
+    const cx = preview.x;
+    const cz = preview.z;
+    const heading = Number.isFinite(preview.headingRad) ? preview.headingRad : 0;
+    const cos = Math.cos(heading);
+    const sin = Math.sin(heading);
+    const rx = -sin;
+    const rz = cos;
+    const gy = (x, z) => (queryGroundHeight ? queryGroundHeight(x, z) : 0) + 1.05;
+
+    if (preview.mode === 'c17_corridor') {
+      const halfSpan = 520;
+      const halfW = Math.max(120, (Number(preview.corridorWidthM) || 2000) * 0.5);
+      // 中轴航线 + 两侧 2000m 战略扫雾走廊边界虚线
+      const pStart = { x: cx - cos * halfSpan, y: gy(cx - cos * halfSpan, cz - sin * halfSpan), z: cz - sin * halfSpan };
+      const pEnd = { x: cx + cos * halfSpan, y: gy(cx + cos * halfSpan, cz + sin * halfSpan), z: cz + sin * halfSpan };
+      this._emitDashed3D(pStart, pEnd, {
+        dashLenM: 16,
+        gapLenM: 7,
+        phaseM: flowPhase,
+        widthPx: 3.2,
+        colorA: COLOR_C17_SWEEP,
+        colorB: COLOR_STRIKE_WHITE,
+      });
+      for (const side of [-1, 1]) {
+        const ax = cx - cos * halfSpan + rx * halfW * side;
+        const az = cz - sin * halfSpan + rz * halfW * side;
+        const bx = cx + cos * halfSpan + rx * halfW * side;
+        const bz = cz + sin * halfSpan + rz * halfW * side;
+        this._emitDashed3D(
+          { x: ax, y: gy(ax, az), z: az },
+          { x: bx, y: gy(bx, bz), z: bz },
+          { dashLenM: 22, gapLenM: 12, phaseM: flowPhase * 0.6, widthPx: 2.1, colorA: COLOR_C17_SWEEP, colorB: COLOR_ALT_SOFT },
+        );
+      }
+      // 纵队伞降落点串标记圈
+      const dropCount = Math.max(1, Math.min(6, Number(preview.unitCount) || 2));
+      for (let i = 0; i < dropCount; i += 1) {
+        const off = (i - (dropCount - 1) * 0.5) * 28;
+        this._emitGroundCircle3D(cx + cos * off, cz + sin * off, 9.5, {
+          queryGroundHeight,
+          segments: 16,
+          widthPx: 2.2,
+          color: COLOR_C17_SWEEP,
+        });
+      }
+      return;
+    }
+
+    if (preview.mode === 'c130_lapes') {
+      const halfL = Math.max(30, (Number(preview.corridorLengthM) || 120) * 0.5);
+      const halfW = Math.max(8, Number(preview.corridorHalfWidthM) || 14);
+      const col = preview.valid === false ? COLOR_LAPES_BAD : COLOR_LAPES_OK;
+      const corners = [
+        [cx - cos * halfL - rx * halfW, cz - sin * halfL - rz * halfW],
+        [cx + cos * halfL - rx * halfW, cz + sin * halfL - rz * halfW],
+        [cx + cos * halfL + rx * halfW, cz + sin * halfL + rz * halfW],
+        [cx - cos * halfL + rx * halfW, cz - sin * halfL + rz * halfW],
+      ];
+      for (let i = 0; i < 4; i += 1) {
+        const a = corners[i];
+        const b = corners[(i + 1) % 4];
+        this._pushQuad(a[0], gy(a[0], a[1]), a[1], b[0], gy(b[0], b[1]), b[1], 3.0, col);
+      }
+      // 中轴滑行方向虚线与箭头
+      const p0 = { x: cx - cos * halfL, y: gy(cx - cos * halfL, cz - sin * halfL), z: cz - sin * halfL };
+      const p1 = { x: cx + cos * halfL, y: gy(cx + cos * halfL, cz + sin * halfL), z: cz + sin * halfL };
+      this._emitDashed3D(p0, p1, {
+        dashLenM: 9,
+        gapLenM: 4,
+        phaseM: flowPhase,
+        widthPx: 3.4,
+        colorA: col,
+        colorB: COLOR_STRIKE_WHITE,
+      });
+      return;
+    }
+
+    if (preview.mode === 'c130_supply') {
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 60, {
+        queryGroundHeight,
+        segments: 32,
+        widthPx: 2.8,
+        color: COLOR_LAPES_OK,
+      });
+      return;
+    }
+
+    if (preview.mode === 'c130_decoy') {
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 450, {
+        queryGroundHeight,
+        segments: 40,
+        widthPx: 2.2,
+        color: COLOR_DECOY_AMBER,
+      });
+      this._emitGroundCircle3D(cx, cz, 14, {
+        queryGroundHeight,
+        segments: 18,
+        widthPx: 3.0,
+        color: COLOR_DECOY_AMBER,
+      });
+      return;
+    }
+
+    if (preview.mode === 'v22_downwash') {
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 28, {
+        queryGroundHeight,
+        segments: 24,
+        widthPx: 2.6,
+        color: COLOR_V22_ORANGE,
+      });
+    }
+  }
+
+  /**
+   * 帧更新：生成所有激活 3D 空间线（零 GC，≤2 DrawCall）。
+   */
   updateFrame({
     dt = 0.016,
     camera,
@@ -457,10 +596,12 @@ export class TacticalLines3DEngine {
     hoveredId = null,
     interactionMode = 'play',
     airStrikePreview = null,
+    supportPreview = null,
     queryGroundHeight = null,
   } = {}) {
     this._quadCount = 0;
-    if (!this.enabled) {
+    const hasSupportPreview = Boolean(supportPreview && Number.isFinite(supportPreview.x));
+    if (!this.enabled && !hasSupportPreview) {
       this.root.visible = false;
       this.geometry.setDrawRange(0, 0);
       return;
@@ -468,10 +609,26 @@ export class TacticalLines3DEngine {
     this._phaseSec += Math.min(0.08, Math.max(0, Number(dt) || 0));
     this._updateCameraBasis(camera, viewportHeight);
 
+    const flowPhase = this._phaseSec * 18.0;
+    if (hasSupportPreview) {
+      this._emitSupportPreview({ preview: supportPreview, queryGroundHeight, flowPhase });
+    }
+    if (!this.enabled) {
+      if (this._quadCount > 0) {
+        this.root.visible = true;
+        this.geometry.setDrawRange(0, this._quadCount * 6);
+        this._posAttr.needsUpdate = true;
+        this._colAttr.needsUpdate = true;
+      } else {
+        this.root.visible = false;
+        this.geometry.setDrawRange(0, 0);
+      }
+      return;
+    }
+
     const selSet = selectedIds instanceof Set
       ? selectedIds
       : new Set(Array.isArray(selectedIds) ? selectedIds : []);
-    const flowPhase = this._phaseSec * 18.0;
     const altPhase = this._phaseSec * 4.0;
     let primarySelectedPlanePos = null;
 

@@ -654,23 +654,16 @@ const transportAirdrop = new TransportAirdropController({
   onAirdropEvent: (evtType, spec, pos, meta = {}) => {
     if (!labState.audioEnabled) return;
     try {
-      if (evtType === 'scheduled') {
-        airAudio?.preloadAirdropAudio?.()?.catch?.(() => {});
-      } else if (evtType === 'drogue_release' || evtType === 'lapes_extract_release') {
-        airAudio?.triggerAirdropRelease?.(pos, spec);
-      } else if (evtType === 'disreef') {
-        airAudio?.triggerAirdropDisreef?.(pos, spec, meta);
-      } else if (evtType === 'retro_ignite') {
-        airAudio?.triggerAirdropRetroIgnite?.(pos, spec, meta);
-      } else if (evtType === 'touchdown' || evtType === 'cutaway_touchdown') {
-        airAudio?.triggerAirdropTouchdown?.(pos, spec, { retroEnabled: meta?.retroEnabled !== false });
-      } else if (evtType === 'sling_unhook') {
-        airAudio?.triggerSlingUnhook?.(pos, spec, meta);
-      } else if (evtType === 'heli_ramp_deploy') {
-        airAudio?.triggerHeliRampDeploy?.(pos, spec, meta);
-      } else if (evtType === 'tiltrotor_convert') {
-        airAudio?.triggerTiltrotorConvert?.(pos, spec, meta);
-      }
+      if (evtType === 'scheduled') airAudio?.preloadAirdropAudio?.()?.catch?.(() => {});
+      else if (evtType === 'drogue_release' || evtType === 'lapes_extract_release') airAudio?.triggerAirdropRelease?.(pos, spec);
+      else if (evtType === 'disreef') airAudio?.triggerAirdropDisreef?.(pos, spec, meta);
+      else if (evtType === 'retro_ignite') airAudio?.triggerAirdropRetroIgnite?.(pos, spec, meta);
+      else if (evtType === 'touchdown' || evtType === 'cutaway_touchdown') airAudio?.triggerAirdropTouchdown?.(pos, spec, { retroEnabled: meta?.retroEnabled !== false });
+      else if (evtType === 'cargo_touchdown') airAudio?.triggerCargoTouchdown?.(pos, spec, meta);
+      else if (evtType === 'sling_unhook') airAudio?.triggerSlingUnhook?.(pos, spec, meta);
+      else if (evtType === 'heli_ramp_deploy') airAudio?.triggerHeliRampDeploy?.(pos, spec, meta);
+      else if (evtType === 'tiltrotor_convert') airAudio?.triggerTiltrotorConvert?.(pos, spec, meta);
+      else if (evtType === 'airdrop_egress_climb') airAudio?.triggerAirdropClimb?.(pos, spec, meta);
     } catch {
       // 音效不阻断动画审核主循环
     }
@@ -718,7 +711,7 @@ const assetsReadyPromise = (async () => {
       await vehLoader.ensureFarBase();
       await Promise.all(TEMPLATE_SLUGS.map(async (slug) => {
         const [parsed, meta] = await Promise.all([
-          vehLoader.loadVehicleLod(slug, 1).catch(() => vehLoader.loadVehicleLod(slug, 0)),
+          vehLoader.loadVehicleLod(slug, 0).catch(() => vehLoader.loadVehicleLod(slug, 1)),
           vehLoader.loadVehicleMeta(slug).catch(() => null),
         ]);
         if (parsed?.scene) {

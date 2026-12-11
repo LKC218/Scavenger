@@ -39,6 +39,313 @@ function parseGlbJson(buf) {
   return JSON.parse(buf.subarray(20, 20 + jlen).toString('utf8'));
 }
 
+function detectExposedFloatingFragments(doc) {
+  const hullVerts = [];
+  const hullTris = [];
+  const otherVerts = [];
+  const tmp = [0, 0, 0];
+  for (const node of doc.getRoot().listNodes()) {
+    const mesh = node.getMesh();
+    if (!mesh) continue;
+    const isHull = node.getName() === 'hull';
+    const wm = node.getWorldMatrix();
+    for (const pr of mesh.listPrimitives()) {
+      const pa = pr.getAttribute('POSITION');
+      const ia = pr.getIndices();
+      if (!pa || !ia) continue;
+      const hullBase = hullVerts.length / 3;
+      for (let i = 0; i < pa.getCount(); i++) {
+        pa.getElement(i, tmp);
+        const wx = wm[0] * tmp[0] + wm[4] * tmp[1] + wm[8] * tmp[2] + wm[12];
+        const wy = wm[1] * tmp[0] + wm[5] * tmp[1] + wm[9] * tmp[2] + wm[13];
+        const wz = wm[2] * tmp[0] + wm[6] * tmp[1] + wm[10] * tmp[2] + wm[14];
+        if (isHull) hullVerts.push(wx, wy, wz);
+        else otherVerts.push(wx, wy, wz);
+      }
+      if (isHull) {
+        const idx = ia.getArray();
+        for (let i = 0; i < idx.length; i += 3) {
+          hullTris.push(hullBase + idx[i], hullBase + idx[i + 1], hullBase + idx[i + 2]);
+        }
+      }
+    }
+  }
+  const nH = hullVerts.length / 3;
+  const nOther = otherVerts.length / 3;
+  if (nH === 0) return [];
+
+  const parent = new Int32Array(nH);
+  for (let i = 0; i < nH; i++) parent[i] = i;
+  const find = x => {
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
+    return x;
+  };
+  const unite = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[ra] = rb;
+  };
+
+  // 以 12cm 空间网格与三角面邻接合并相互接触的机体部件，隔离断杆后外露悬空碎块
+  const cellScale = 1 / 0.12;
+  const cells = new Map();
+  for (let i = 0; i < nH; i++) {
+    const gx = Math.floor(hullVerts[i * 3] * cellScale);
+    const gy = Math.floor(hullVerts[i * 3 + 1] * cellScale);
+    const gz = Math.floor(hullVerts[i * 3 + 2] * cellScale);
+    const key = `${gx},${gy},${gz}`;
+    const first = cells.get(key);
+    if (first === undefined) cells.set(key, i);
+    else unite(i, first);
+  }
+  for (const [key, rep] of cells.entries()) {
+    const [gx, gy, gz] = key.split(',').map(Number);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          if (dx === 0 && dy === 0 && dz === 0) continue;
+          const nb = cells.get(`${gx + dx},${gy + dy},${gz + dz}`);
+          if (nb !== undefined) unite(rep, nb);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < hullTris.length; i += 3) {
+    unite(hullTris[i], hullTris[i + 1]);
+    unite(hullTris[i + 1], hullTris[i + 2]);
+  }
+
+  const comps = new Map();
+  for (let i = 0; i < nH; i++) {
+    const r = find(i);
+    let c = comps.get(r);
+    if (!c) {
+      c = {root: r, verts: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9], vIdx: []};
+      comps.set(r, c);
+    }
+    c.verts += 1;
+    c.vIdx.push(i);
+    const x = hullVerts[i * 3], y = hullVerts[i * 3 + 1], z = hullVerts[i * 3 + 2];
+    if (x < c.min[0]) c.min[0] = x;
+    if (y < c.min[1]) c.min[1] = y;
+    if (z < c.min[2]) c.min[2] = z;
+    if (x > c.max[0]) c.max[0] = x;
+    if (y > c.max[1]) c.max[1] = y;
+    if (z > c.max[2]) c.max[2] = z;
+  }
+  const allComps = [...comps.values()].sort((a, b) => b.verts - a.verts);
+  const corePool = allComps.filter(c => c.verts >= 150);
+  const usePool = corePool.length > 0 ? corePool : [allComps[0]];
+  const coreMin = [1e9, 1e9, 1e9];
+  const coreMax = [-1e9, -1e9, -1e9];
+  for (const c of usePool) {
+    for (let k = 0; k < 3; k++) {
+      if (c.min[k] < coreMin[k]) coreMin[k] = c.min[k];
+      if (c.max[k] > coreMax[k]) coreMax[k] = c.max[k];
+    }
+  }
+
+  const hits = [];
+  for (const c of allComps) {
+    if (c.verts > 120) continue;
+    const diag = Math.hypot(c.max[0] - c.min[0], c.max[1] - c.min[1], c.max[2] - c.min[2]);
+    if (diag > 1.2) continue;
+    const cx = (c.min[0] + c.max[0]) * 0.5;
+    const cy = (c.min[1] + c.max[1]) * 0.5;
+    const cz = (c.min[2] + c.max[2]) * 0.5;
+    const outX = Math.max(0, coreMin[0] - cx, cx - coreMax[0]);
+    const outZ = Math.max(0, coreMin[2] - cz, cz - coreMax[2]);
+    if (outX <= 0.6 && outZ <= 0.6) continue;
+    let minD2 = 1e9;
+    for (const a of c.vIdx) {
+      const ax = hullVerts[a * 3], ay = hullVerts[a * 3 + 1], az = hullVerts[a * 3 + 2];
+      for (let b = 0; b < nH; b++) {
+        if (find(b) === c.root) continue;
+        const d2 = (ax - hullVerts[b * 3]) ** 2 + (ay - hullVerts[b * 3 + 1]) ** 2 + (az - hullVerts[b * 3 + 2]) ** 2;
+        if (d2 < minD2) minD2 = d2;
+      }
+      for (let b = 0; b < nOther; b++) {
+        const d2 = (ax - otherVerts[b * 3]) ** 2 + (ay - otherVerts[b * 3 + 1]) ** 2 + (az - otherVerts[b * 3 + 2]) ** 2;
+        if (d2 < minD2) minD2 = d2;
+      }
+    }
+    const minDist = Math.sqrt(minD2);
+    if (minDist >= 1.2) {
+      hits.push({verts: c.verts, diag, gapM: minDist, center: [cx, cy, cz]});
+    }
+  }
+  return hits;
+}
+
+function checkRotorIntegrityGate(doc, meta, errors) {
+  const mainSlot = (meta.slots || []).find(s => s.slot === 'main_rotor');
+  const tailSlot = (meta.slots || []).find(s => s.slot === 'tail_rotor');
+  const isSingleRotor = Boolean(mainSlot && tailSlot && tailSlot.axis === 'x');
+  const slug = String(meta.slug || meta.id || '');
+  const tmp = [0, 0, 0];
+
+  let rMain = 0;
+  let bladeMinY = Infinity;
+  let bladeMaxY = -Infinity;
+
+  if (mainSlot) {
+    const mrNode = doc.getRoot().listNodes().find(n => n.getName() === 'main_rotor');
+    if (mrNode && mrNode.getMesh()) {
+      const wm = mrNode.getWorldMatrix();
+      const [px, , pz] = mainSlot.pivot;
+      let maxRx = 0, maxRzNeg = 0, maxRzPos = 0;
+      const pts = [];
+      for (const pr of mrNode.getMesh().listPrimitives()) {
+        const pa = pr.getAttribute('POSITION');
+        if (!pa) continue;
+        const cnt = pa.getCount();
+        for (let i = 0; i < cnt; i++) {
+          pa.getElement(i, tmp);
+          const wx = wm[0] * tmp[0] + wm[4] * tmp[1] + wm[8] * tmp[2] + wm[12];
+          const wy = wm[1] * tmp[0] + wm[5] * tmp[1] + wm[9] * tmp[2] + wm[13];
+          const wz = wm[2] * tmp[0] + wm[6] * tmp[1] + wm[10] * tmp[2] + wm[14];
+          const dx = Math.abs(wx - px);
+          if (dx > maxRx) maxRx = dx;
+          const dz = wz - pz;
+          if (dz < 0 && -dz > maxRzNeg) maxRzNeg = -dz;
+          if (dz > 0 && dz > maxRzPos) maxRzPos = dz;
+          const r = Math.hypot(wx - px, dz);
+          if (r > rMain) rMain = r;
+          pts.push([r, wy]);
+        }
+      }
+      if (isSingleRotor) {
+        const symRef = Math.max(maxRx, maxRzNeg);
+        if (symRef > 1.0 && maxRzPos - symRef > 0.85) {
+          errors.push(`lod0 主旋翼 main_rotor 尾部偏心超限(疑似误切平尾/尾梁): rz+=${maxRzPos.toFixed(2)}m vs ref=${symRef.toFixed(2)}m`);
+        }
+      }
+      for (const [r, wy] of pts) {
+        if (r >= rMain * 0.45) {
+          if (wy < bladeMinY) bladeMinY = wy;
+          if (wy > bladeMaxY) bladeMaxY = wy;
+        }
+      }
+    }
+  }
+
+  // 1. 单旋翼尾桨完整性与防异侧误吸门禁
+  if (isSingleRotor && !/^US_RAH66/i.test(slug)) {
+    const trNode = doc.getRoot().listNodes().find(n => n.getName() === 'tail_rotor');
+    if (trNode && trNode.getMesh()) {
+      const wm = trNode.getWorldMatrix();
+      const [, tpy, tpz] = tailSlot.pivot;
+      let rTail = 0;
+      let trMinX = Infinity, trMaxX = -Infinity;
+      for (const pr of trNode.getMesh().listPrimitives()) {
+        const pa = pr.getAttribute('POSITION');
+        if (!pa) continue;
+        for (let i = 0; i < pa.getCount(); i++) {
+          pa.getElement(i, tmp);
+          const wx = wm[0] * tmp[0] + wm[4] * tmp[1] + wm[8] * tmp[2] + wm[12];
+          const wy = wm[1] * tmp[0] + wm[5] * tmp[1] + wm[9] * tmp[2] + wm[13];
+          const wz = wm[2] * tmp[0] + wm[6] * tmp[1] + wm[10] * tmp[2] + wm[14];
+          const rt = Math.hypot(wy - tpy, wz - tpz);
+          if (rt > rTail) rTail = rt;
+          if (wx < trMinX) trMinX = wx;
+          if (wx > trMaxX) trMaxX = wx;
+        }
+      }
+      if (rMain >= 10.0 && rTail < 2.20) {
+        errors.push(`lod0 尾桨 tail_rotor 半径过小(疑似遗漏外段尾桨叶): rTail=${rTail.toFixed(2)}m < 2.20m`);
+      }
+      if (trMinX < -0.25 && trMaxX > 0.25) {
+        errors.push(`lod0 尾桨 tail_rotor 横跨机身两侧(疑似错吸垂尾/天线/双端板): x=[${trMinX.toFixed(2)}, ${trMaxX.toFixed(2)}]`);
+      }
+    }
+  }
+
+  // 2. 重型主旋翼桨根折叠卡箍/连接件遗漏在 hull 的防回退门禁
+  if (mainSlot && mainSlot.axis === 'y' && rMain >= 6.5 && bladeMinY < bladeMaxY) {
+    const hullNode = doc.getRoot().listNodes().find(n => n.getName() === 'hull');
+    if (hullNode && hullNode.getMesh()) {
+      const wm = hullNode.getWorldMatrix();
+      const [mpx, , mpz] = mainSlot.pivot;
+      let residualCuffCount = 0;
+      for (const pr of hullNode.getMesh().listPrimitives()) {
+        const pa = pr.getAttribute('POSITION');
+        const ia = pr.getIndices();
+        if (!pa || !ia) continue;
+        const vCount = pa.getCount();
+        const wxArr = new Float32Array(vCount * 3);
+        const grid = new Map();
+        const rep = new Int32Array(vCount);
+        for (let i = 0; i < vCount; i++) {
+          pa.getElement(i, tmp);
+          const wx = wm[0] * tmp[0] + wm[4] * tmp[1] + wm[8] * tmp[2] + wm[12];
+          const wy = wm[1] * tmp[0] + wm[5] * tmp[1] + wm[9] * tmp[2] + wm[13];
+          const wz = wm[2] * tmp[0] + wm[6] * tmp[1] + wm[10] * tmp[2] + wm[14];
+          wxArr[i * 3] = wx; wxArr[i * 3 + 1] = wy; wxArr[i * 3 + 2] = wz;
+          const k = `${Math.round(wx * 500)},${Math.round(wy * 500)},${Math.round(wz * 500)}`;
+          const prev = grid.get(k);
+          if (prev === undefined) { grid.set(k, i); rep[i] = i; } else rep[i] = prev;
+        }
+        const par = new Int32Array(vCount);
+        for (let i = 0; i < vCount; i++) par[i] = rep[i];
+        const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+        const idx = ia.getArray();
+        const triCount = idx.length / 3;
+        for (let t = 0; t < triCount; t++) {
+          const a = rep[idx[t * 3]], b = rep[idx[t * 3 + 1]], c = rep[idx[t * 3 + 2]];
+          const ra = find(a), rb = find(b), rc = find(c);
+          if (ra !== rb) par[rb] = ra;
+          if (find(ra) !== rc) par[rc] = find(ra);
+        }
+        const comps = new Map();
+        for (let t = 0; t < triCount; t++) {
+          const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2];
+          const r = find(rep[a]);
+          let comp = comps.get(r);
+          if (!comp) {
+            comp = { tris: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
+            comps.set(r, comp);
+          }
+          comp.tris += 1;
+          for (const vi of [a, b, c]) {
+            for (let k = 0; k < 3; k++) {
+              const v = wxArr[vi * 3 + k];
+              if (v < comp.min[k]) comp.min[k] = v;
+              if (v > comp.max[k]) comp.max[k] = v;
+            }
+          }
+        }
+        const hubMinY = Math.max(bladeMinY - 0.14, mainSlot.pivot[1] - 0.45);
+        const hubMaxY = Math.min(bladeMaxY + 0.14, mainSlot.pivot[1] + 0.45);
+        for (const comp of comps.values()) {
+          if (comp.tris >= 120) continue;
+          const sx = comp.max[0] - comp.min[0];
+          const sy = comp.max[1] - comp.min[1];
+          const sz = comp.max[2] - comp.min[2];
+          const cx = (comp.min[0] + comp.max[0]) * 0.5;
+          const cz = (comp.min[2] + comp.max[2]) * 0.5;
+          const r = Math.hypot(cx - mpx, cz - mpz);
+          if (
+            r >= 1.25 &&
+            r <= 1.90 &&
+            comp.min[1] >= hubMinY &&
+            comp.max[1] <= hubMaxY &&
+            sy <= 0.50 &&
+            Math.max(sx, sz) <= 1.60
+          ) {
+            residualCuffCount += 1;
+          }
+        }
+      }
+      if (residualCuffCount >= 6) {
+        errors.push(`lod0 hull 在主桨叶片高度带内残留 ${residualCuffCount} 个外圈桨根卡箍(疑似未并入 main_rotor)`);
+      }
+    }
+  }
+}
+
 const metaDir = path.join(targetDir, 'meta');
 const metaFiles = fs.readdirSync(metaDir).filter(f => f.endsWith('.json')).sort();
 const reports = [];
@@ -157,6 +464,19 @@ for (const mf of metaFiles) {
             }
           }
         }
+      }
+      // 旋翼机外露孤立浮块门禁：防止细长受油管/支撑杆被减面截断形成悬浮端头
+      if ((lodKey === 'lod0' || lodKey === 'lod1') && meta.role === 'rotorcraft') {
+        const floatingHits = detectExposedFloatingFragments(doc);
+        for (const fh of floatingHits) {
+          errors.push(
+            `${lodKey} hull 存在外露孤立浮块(verts=${fh.verts}, diag=${fh.diag.toFixed(2)}m, gap=${fh.gapM.toFixed(2)}m @ [${fh.center.map(v => v.toFixed(2)).join(',')}])`,
+          );
+        }
+      }
+      // 旋翼完整性、尾桨防错吸与主桨毂卡箍残留门禁
+      if (lodKey === 'lod0' && meta.role === 'rotorcraft') {
+        checkRotorIntegrityGate(doc, meta, errors);
       }
     } catch (e) {
       errors.push(`${lodKey} 解码回读异常: ${String(e.message || e)}`);

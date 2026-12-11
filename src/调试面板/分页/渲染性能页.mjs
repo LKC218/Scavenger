@@ -17,6 +17,24 @@ function getMap() {
   return typeof window !== 'undefined' ? window.__SCV_MAP__ || null : null;
 }
 
+function getVehicleLights() {
+  return typeof window !== 'undefined' ? window.__SCV_VEHICLE_LIGHTS__ || null : null;
+}
+
+function createLightModeRow(ctx) {
+  const api = getVehicleLights();
+  return createSelectRow({
+    id: 'perf-veh-light-mode',
+    label: '全库载具指示灯策略',
+    value: api?.getMode?.() || 'on',
+    options: [
+      { value: 'on', label: '常亮高显 (on)' },
+      { value: 'blackout', label: '战术灯火管制 (blackout)' },
+    ],
+    onChange: val => getVehicleLights()?.setMode?.(val),
+  }, ctx);
+}
+
 export const RENDER_PERF_DEV_TAB = Object.freeze({
   id: 'render-perf',
   title: '渲染与性能',
@@ -32,12 +50,13 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
 
     if (!map) {
       const secShell = createSection('运行环境与视口快照', '全站轻壳', 'select');
-      secShell.appendChild(createInfoNote('当前非 9km 3D 实战页，显示窗口、DPR 与内存实时快照。', 'muted'));
+      secShell.appendChild(createInfoNote('当前非 9km 3D 实战页，显示窗口、DPR 与载具指示灯实时策略。', 'muted'));
+      secShell.appendChild(createLightModeRow(ctx).el);
       const shellTele = createTelemetryGrid([
         { key: 'vp', label: '窗口尺寸 / DPR' },
         { key: 'heap', label: 'JS Heap 占用' },
         { key: 'route', label: '当前路由' },
-        { key: 'layout', label: '面板响应式态' },
+        { key: 'lights', label: '指示灯生效态' },
       ]);
       secShell.appendChild(shellTele.el);
       frag.appendChild(secShell);
@@ -47,11 +66,12 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
           const heap = performance.memory
             ? `${(performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1)} MiB`
             : '浏览器未暴露';
+          const ls = getVehicleLights()?.getStats?.();
           shellTele.update({
             vp: `${window.innerWidth}×${window.innerHeight} @${(window.devicePixelRatio || 1).toFixed(2)}x`,
             heap,
             route: ctx.route,
-            layout: window.__SCV_DEV_PANEL__?.getLayoutMode?.() || '-',
+            lights: ls ? `${ls.activeMode}→${ls.lastEffectiveMode} (${ls.lastLightCount})` : '-',
           });
         },
       };
@@ -150,7 +170,72 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
       onChange: v => map.setGrassTier?.(v),
     }, ctx);
     secCtrl.appendChild(grassRange.el);
+    secCtrl.appendChild(createLightModeRow(ctx).el);
     frag.appendChild(secCtrl);
+
+    // 2.5 外围黑曜石算力沙盘（方案 A）
+    const ok0 = getMap()?.getOutskirtsState?.() || {};
+    const secOutskirts = createSection('外围黑曜石算力沙盘（方案 A）', ok0.palette || 'cobalt');
+    const outPaletteRow = createSelectRow({
+      id: 'outskirts-palette',
+      label: '外围算力配色预设',
+      value: ok0.palette || 'cobalt',
+      options: [
+        { value: 'cobalt', label: '冷钴电算（默认 · COBALT）' },
+        { value: 'gold', label: '烟炭双金（AMBER GOLD）' },
+        { value: 'hybrid', label: '冷蓝金锋（HYBRID）' },
+      ],
+      onChange: (value) => getMap()?.setOutskirtsConfig?.({ palette: value }),
+    }, ctx);
+    secOutskirts.appendChild(outPaletteRow.el);
+    const outFloatingToggle = createToggleRow({
+      id: 'outskirts-floating-beads',
+      label: '悬浮 3D 珠粒脉冲（关闭可降级为方案 C）',
+      checked: ok0.floatingBeads !== false,
+      onChange: (checked) => getMap()?.setOutskirtsConfig?.({ floatingBeads: checked }),
+    }, ctx);
+    secOutskirts.appendChild(outFloatingToggle.el);
+    const outSleepToggle = createToggleRow({
+      id: 'outskirts-auto-sleep',
+      label: '地图中央视图自动零算力休眠',
+      checked: ok0.autoSleepInsideMap !== false,
+      onChange: (checked) => getMap()?.setOutskirtsConfig?.({ autoSleepInsideMap: checked }),
+    }, ctx);
+    secOutskirts.appendChild(outSleepToggle.el);
+    secOutskirts.appendChild(createRangeRow({
+      id: 'outskirts-active-ratio',
+      label: '粒子激活脉冲比例',
+      min: 0.04,
+      max: 0.34,
+      step: 0.01,
+      value: Number(ok0.activeRatio ?? 0.11),
+      format: (v) => `${Math.round(Number(v) * 100)}%`,
+      onChange: (v) => getMap()?.setOutskirtsConfig?.({ activeRatio: Number(v) }),
+    }, ctx).el);
+    secOutskirts.appendChild(createRangeRow({
+      id: 'outskirts-wave-speed',
+      label: '谐波脉冲扫掠流速',
+      min: 0.1,
+      max: 2.0,
+      step: 0.05,
+      value: Number(ok0.waveSpeed ?? 0.8),
+      format: (v) => `${Number(v).toFixed(2)}×`,
+      onChange: (v) => getMap()?.setOutskirtsConfig?.({ waveSpeed: Number(v) }),
+    }, ctx).el);
+    secOutskirts.appendChild(createScenarioGrid([
+      {
+        id: 'outskirts-wake-demo',
+        label: '触发外围激活脉冲演示',
+        hint: '边界方向释放 6.5s 单向扫描波纹（不驻留定时器）',
+        run: () => getMap()?.triggerOutskirtsWakeDemo?.(),
+      },
+    ], ctx));
+    const teleOutskirts = createTelemetryGrid([
+      { key: 'scheme', label: '方案 / 休眠态' },
+      { key: 'drawCalls', label: '外围 DrawCall / 演示波' },
+    ]);
+    secOutskirts.appendChild(teleOutskirts.el);
+    frag.appendChild(secOutskirts);
 
     // 3. 4Hz 性能遥测
     const secTele = createSection('4Hz 渲染与 GPU 遥测', 'LIVE', 'safe');
@@ -173,8 +258,16 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
         const met = m.getTransitionAndMemoryMetrics?.() || {};
         const pp = m.getPostprocessState?.() || {};
         const gr = m.getGrassState?.() || {};
+        const ok = m.getOutskirtsState?.() || {};
         bloomToggle.setChecked(Boolean(pp.bloomEnabled));
         shimmerToggle.setChecked(Boolean(pp.heatShimmerEnabled));
+        outPaletteRow.setValue?.(ok.palette || 'cobalt');
+        outFloatingToggle.setChecked(ok.floatingBeads !== false);
+        outSleepToggle.setChecked(ok.autoSleepInsideMap !== false);
+        teleOutskirts.update({
+          scheme: `${ok.scheme || 'A'} · ${ok.autoSleeping ? '休眠(0)' : (ok.visible ? '激活' : '裁剪')}`,
+          drawCalls: `${ok.activeDrawCalls ?? 0} DC · ${ok.wakeDemoActive ? '脉冲中' : '常驻'}`,
+        });
         tele.update({
           fps: `${met.average_fps ?? 0} FPS · ${met.p95_ms ?? 0}ms`,
           res: `${pp.internalWidth ?? 0}×${pp.internalHeight ?? 0} · ${pp.msaaSamples ?? 0}x`,
@@ -199,6 +292,8 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
       baseline: m.getRenderBaseline?.() || null,
       metrics: m.getTransitionAndMemoryMetrics?.() || null,
       postprocess: m.getPostprocessState?.() || null,
+      outskirts: m.getOutskirtsState?.() || null,
+      vehicleLights: getVehicleLights()?.getStats?.() || null,
     };
   },
 });

@@ -97,17 +97,20 @@ export function createBattlefieldAdapter({
     return (combatSystem?.heroUnits || []).filter(u => !u?.evacuated && !u?.deployInbound?.locked);
   }
 
+  let extraFocusProvider = null;
+
   function getUnitFocus(id) {
     const heroList = combatSystem?.heroUnits;
-    if (!heroList) return null;
-    for (let i = 0; i < heroList.length; i += 1) {
-      const u = heroList[i];
-      if (!u || u.evacuated || u.deployInbound?.locked || u.id !== id) continue;
-      const p = u.node?.position;
-      if (!p) return null;
-      return { x: p.x, y: p.y, z: p.z, role: u.role };
+    if (heroList) {
+      for (let i = 0; i < heroList.length; i += 1) {
+        const u = heroList[i];
+        if (!u || u.evacuated || u.deployInbound?.locked || u.id !== id) continue;
+        const p = u.node?.position;
+        if (!p) return null;
+        return { x: p.x, y: p.y, z: p.z, role: u.role };
+      }
     }
-    return null;
+    return extraFocusProvider?.(id) || null;
   }
 
   function getPickables() {
@@ -317,8 +320,23 @@ export function createBattlefieldAdapter({
     return { status: 'unsupported', point: null };
   }
 
+  /** 已下单、锁定在途的地面投送落点（供 2D 层绘制落点引导组临时视野圈；与迷雾 lz_beacon 源同口径）。 */
+  function getInboundDropPoints(out = []) {
+    out.length = 0;
+    const list = combatSystem?.heroUnits || [];
+    for (let i = 0; i < list.length; i += 1) {
+      const inb = list[i]?.deployInbound;
+      if (!inb?.locked || inb.kind !== 'airdrop' || list[i].evacuated) continue;
+      const x = Number(inb.targetX);
+      const z = Number(inb.targetZ);
+      if (Number.isFinite(x) && Number.isFinite(z)) out.push({ id: list[i].id, x, z });
+    }
+    return out;
+  }
+
   return Object.freeze({
     getUnits,
+    getInboundDropPoints,
     getCombatMode: () => combatSystem?.combatMode || 'g01_vehicles',
     getLastCommandResult: () => combatSystem?.lastCommandResult || null,
     getFogSnapshot: (nowSec) => combatSystem?.getFogSnapshot?.(nowSec) || null,
@@ -337,6 +355,7 @@ export function createBattlefieldAdapter({
     setSelection: (ids, primaryId) => combatSystem?.setSelection?.(ids, primaryId),
     setHoveredUnit: (id) => combatSystem?.setHoveredUnit?.(id),
     setChannelFilter: (filter) => combatSystem?.setChannelFilter?.(filter),
+    setExtraFocusProvider: (fn) => { extraFocusProvider = typeof fn === 'function' ? fn : null; },
     planCommand: (ids, command, append = false) => combatSystem?.planCommand?.(ids, command, append) || [],
     dispatchCommand: (ids, command, append = false, plannedRows = null) => (
       combatSystem?.dispatchCommand?.(ids, command, append, plannedRows) || null

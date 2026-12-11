@@ -1071,6 +1071,7 @@ export function initPostPipeline(rt) {
     lastLinearPipelineState = useLinear;
     rt.v.activeVfxEngineRef?.setBloomLinearMode?.(useLinear);
     rt.v.activeTransportAirdropRef?.setLinearOutput?.(useLinear);
+    rt.outskirtsSkirt?.userData?.outskirtsController?.setLinearOutput?.(useLinear);
     if (typeof rt.foliageSystem !== 'undefined') {
       rt.foliageSystem?.setLinearOutput?.(useLinear);
     }

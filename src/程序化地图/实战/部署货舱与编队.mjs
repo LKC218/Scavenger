@@ -7,6 +7,7 @@ import {
   createVehiclePortraitEl,
   applyVehicleSpriteSlot,
   playUiSfx,
+  animateNumberDelta,
 } from '/ui/交互控件.mjs';
 import { resolveVehicleArchetype } from '/src/交互系统/契约与仲裁.mjs';
 import { computeNearestEdgeInbound } from '/src/程序化地图/固定翼底座.mjs';
@@ -31,6 +32,19 @@ import {
   computeDeploymentQuote,
   computeFixedWingRearmCost,
 } from '/src/程序化地图/经济与增援规则.mjs';
+import {
+  V004_ROTOR_TIER_ORDER,
+  V004_ROTOR_AIRSPACE_CAP,
+  normalizeRotorTier,
+  getRotorTierProfile,
+  computeRotorEtaSec,
+  computeRotorPercentageFreight,
+  evaluateInFlightCancelEligibility,
+} from '/src/程序化地图/空运三档与特种支援规则.mjs';
+import {
+  getCostBadgeIconSvg,
+  getTierBadgeCssClass,
+} from './部署选机浮盘与拖放.mjs';
 export function registerDeployCargoModule(rt) {
   const {
     TIER_SHORT_LABELS,
@@ -70,20 +84,16 @@ export function registerDeployCargoModule(rt) {
   const deployPickCarrierNameEl = document.getElementById('deploy-pick-carrier-name');
   const deployPickCarrierQuotaEl = document.getElementById('deploy-pick-carrier-quota');
   const deployPickCarrierEtaEl = document.getElementById('deploy-pick-carrier-eta');
+  const deployPickTierPillsEl = document.getElementById('deploy-pick-tier-pills');
   const deployTrayFootEl = document.getElementById('deploy-tray-foot');
   const deployTransportDockEl = document.getElementById('deploy-transport-dock');
   const deployTransportCardsEl = document.getElementById('deploy-transport-cards');
-  const btnTransportAutoEl = document.getElementById('btn-transport-auto');
+  const deployAirExemptBarEl = document.getElementById('deploy-air-exempt-bar');
+  const deployDockAirspacePipsEl = document.getElementById('deploy-dock-airspace-pips');
   const deployDockFleetChipEl = document.getElementById('deploy-dock-fleet-chip');
   const deployFootDefaultHintEl = document.getElementById('deploy-foot-default-hint');
-  const deployCargoBarEl = document.getElementById('deploy-cargo-bar');
-  const deployCargoMeterEl = document.getElementById('deploy-cargo-meter');
-  const deployCargoCarrierEl = document.getElementById('deploy-cargo-carrier');
-  const deployCargoFillBarEl = document.getElementById('deploy-cargo-fill-bar');
-  const deployCargoSlotsEl = document.getElementById('deploy-cargo-slots');
-  const deployCargoChipsEl = document.getElementById('deploy-cargo-chips');
-  const btnCargoPickMapEl = document.getElementById('btn-cargo-pick-map');
   const deployDockCardRefs = new Map();
+  const deployPickTierBtnRefs = new Map();
   let deployPickCarrierStageEl = null;
 
   const TIER_SHORT_MODES = Object.freeze({
@@ -112,36 +122,23 @@ export function registerDeployCargoModule(rt) {
     const channel = rec?.channel || 'ground';
 
     if (channel === 'ground') {
-      const vehicleInfo = {
-        slug: rec?.slug || '',
-        iconKind: rec?.iconKind || 'ifv',
-        deployCategory: rec?.deployCategory || resolveDeployCategory(rec || {}),
-      };
-      const locked = rt.v.deployDockLockedTier ? normalizeDeliveryTier(rt.v.deployDockLockedTier) : null;
-      const opts = resolveDeliveryOptionsForVehicle(vehicleInfo);
-      let minFreight = Infinity;
-      let checkFreight = null;
-      for (const opt of opts) {
-        const ls = resolveSortieLoadSpec(opt.tier, vehicleInfo);
-        const fCost = ls?.freightCost ?? deriveSortieFreightCost(opt.tier, {
-          vehicleInfo,
-          deliveryMode: opt.deliveryMode,
-          aircraftCount: ls?.aircraftPerVehicle || 1,
-        });
-        if (fCost < minFreight) minFreight = fCost;
-        if (locked && opt.tier === locked) checkFreight = fCost;
-      }
-      const effectiveFreight = checkFreight !== null ? checkFreight : (Number.isFinite(minFreight) ? minFreight : 30);
+      const activeRotor = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
+      const effectiveFreight = computeRotorPercentageFreight(unitCost, activeRotor);
       const minTotalCheck = unitCost + effectiveFreight;
       const shortage = (enforce && !isSandbox) ? Math.max(0, minTotalCheck - balance) : 0;
+      const prof = getRotorTierProfile(activeRotor);
+      const ratePct = Math.round(prof.freightRate * 100);
+      const isGamepad = document.body.dataset.inputMode === 'gamepad';
       return {
+        channel: 'ground',
+        activeTier: activeRotor,
         unitCost,
         effectiveCost: minTotalCheck,
         freightCost: effectiveFreight,
         shortage,
         isRearmDiscount: false,
-        badgeText: shortage > 0 ? `缺 ${shortage}` : String(unitCost),
-        tooltipCost: `单价 ${unitCost}（含运费起 ${minTotalCheck} 点）`,
+        badgeText: shortage > 0 ? `缺 ${shortage}` : String(isGamepad ? unitCost : minTotalCheck),
+        tooltipCost: `底价 ${unitCost} · ${prof.label}${ratePct > 0 ? ` +${ratePct}%` : ' 免运'} = 总计 ${minTotalCheck} 点`,
       };
     }
 
@@ -150,13 +147,15 @@ export function registerDeployCargoModule(rt) {
     const effectiveCost = isRearmReady ? computeFixedWingRearmCost(unitCost) : unitCost;
     const shortage = (enforce && !isSandbox) ? Math.max(0, effectiveCost - balance) : 0;
     return {
+      channel,
+      activeTier: null,
       unitCost,
       effectiveCost,
       freightCost: 0,
       shortage,
       isRearmDiscount: isRearmReady,
       badgeText: shortage > 0 ? `缺 ${shortage}` : (isRearmReady ? `整备 ${effectiveCost}` : String(effectiveCost)),
-      tooltipCost: isRearmReady ? `机库复飞整备 22% = ${effectiveCost} 点（原价 ${unitCost}）` : `出动造价 ${effectiveCost} 点`,
+      tooltipCost: isRearmReady ? `机库复飞整备 22% = ${effectiveCost} 点（原价 ${unitCost}）` : `自飞出动造价 ${effectiveCost} 点（免运费）`,
     };
   }
 
@@ -167,9 +166,40 @@ export function registerDeployCargoModule(rt) {
     card.dataset.ecoShortage = String(eco.shortage);
     const badge = card.querySelector('.scv-card-cost-badge');
     if (badge) {
-      if (badge.textContent !== eco.badgeText) badge.textContent = eco.badgeText;
+      const isGamepad = document.body.dataset.inputMode === 'gamepad';
+      const tierCls = getTierBadgeCssClass(eco.channel, eco.activeTier);
+      badge.classList.remove('is-tier-ch47', 'is-tier-ch53', 'is-tier-v22', 'is-air-self');
+      badge.classList.add(tierCls);
       badge.classList.toggle('is-rearm-discount', eco.isRearmDiscount && eco.shortage <= 0);
       badge.classList.toggle('is-shortage', eco.shortage > 0);
+      if (badge.title !== eco.tooltipCost) badge.title = eco.tooltipCost;
+      const renderKey = `${isGamepad ? 'gp' : 'ra'}|${eco.channel}|${eco.activeTier || ''}|${eco.badgeText}`;
+      if (badge.dataset.ecoRenderKey !== renderKey) {
+        badge.dataset.ecoRenderKey = renderKey;
+        if (isGamepad) {
+          delete badge.dataset.ecoStructureKey;
+          delete badge.dataset.ecoPrevCost;
+          badge.textContent = eco.badgeText;
+        } else {
+          const structureKey = `${eco.channel}|${rec.iconKind || ''}`;
+          const prevCost = Number(badge.dataset.ecoPrevCost || 0);
+          let valEl = badge.querySelector('.scv-cost-val');
+          if (!valEl || badge.dataset.ecoStructureKey !== structureKey) {
+            badge.dataset.ecoStructureKey = structureKey;
+            badge.innerHTML = `${getCostBadgeIconSvg(eco.channel, rec.iconKind)}<span class="scv-cost-val">${eco.badgeText}</span>`;
+          } else if (
+            eco.shortage <= 0
+            && !eco.isRearmDiscount
+            && prevCost > 0
+            && prevCost !== eco.effectiveCost
+          ) {
+            animateNumberDelta(valEl, prevCost, eco.effectiveCost, { durationMs: 240 });
+          } else {
+            valEl.textContent = eco.badgeText;
+          }
+          badge.dataset.ecoPrevCost = String(eco.effectiveCost);
+        }
+      }
     }
     return eco;
   }
@@ -284,138 +314,17 @@ export function registerDeployCargoModule(rt) {
     });
   }
 
-  function applyCardCargoVisualState(card, rec, hasCargo) {
-    if (!card || !rec) return;
-    const isGround = (rec.channel || 'ground') === 'ground';
-    const stagedQty = isGround ? getCargoCountBySlug(rec.slug) : 0;
-    const addCheck = isGround ? canAddRecToCargo(rec) : { ok: false, reason: '' };
-    const cardDisplayName = resolveDeployCardDisplayName(rec);
-    card.classList.toggle('is-cargo-selected', stagedQty > 0);
-    card.classList.toggle('is-cargo-unfit', Boolean(hasCargo && isGround && stagedQty === 0 && !addCheck.ok));
-
-    const addBtn = card.querySelector('.ui-portrait-add-btn');
-    if (addBtn) {
-      addBtn.hidden = !isGround || stagedQty > 0;
-      addBtn.disabled = !addCheck.ok;
-      addBtn.title = addCheck.ok
-        ? `将 ${cardDisplayName} 加入同机空运待发舱`
-        : (addCheck.reason || '本架次货舱已满');
-    }
-    const stepper = card.querySelector('.ui-portrait-cargo-stepper');
-    if (stepper) {
-      stepper.hidden = !isGround || stagedQty <= 0;
-      const valEl = stepper.querySelector('.ui-portrait-cargo-step-val');
-      if (valEl) valEl.textContent = `×${stagedQty}`;
-      const plusBtn = stepper.querySelector('[data-cargo-step="+1"]');
-      if (plusBtn) {
-        plusBtn.disabled = !addCheck.ok;
-        plusBtn.title = addCheck.ok ? `再加 1 辆 ${cardDisplayName}` : (addCheck.reason || '本架次货舱已满');
-      }
-    }
+  function applyCardCargoVisualState(card) {
+    if (!card) return;
+    card.classList.remove('is-cargo-selected', 'is-cargo-unfit');
   }
 
   function syncDeployCargoUi() {
-    const prevHasCargo = Boolean(deployTrayFootEl?.classList.contains('has-cargo'));
-    const hasCargo = rt.v.deployCargoItems.length > 0;
-    const compatTiers = hasCargo ? resolveCompatibleCargoTiers(rt.v.deployCargoItems) : [];
-    if (!hasCargo) {
-      rt.v.deployCargoPreferredTier = null;
-    } else if (rt.v.deployCargoPreferredTier && !compatTiers.some(t => t.tier === rt.v.deployCargoPreferredTier)) {
-      rt.v.deployCargoPreferredTier = null;
-    }
-    const manifest = evaluateAirdropCargoManifest(rt.v.deployCargoItems, rt.v.deployCargoPreferredTier);
-    if (hasCargo && manifest?.spec?.tier) {
-      rt.v.deployCargoPreferredTier = manifest.spec.tier;
-    }
-    deployDrawerEl?.classList.toggle('has-cargo', hasCargo);
-    deployTrayFootEl?.classList.toggle('has-cargo', hasCargo);
-    if (deployCargoBarEl) deployCargoBarEl.hidden = !hasCargo;
-
-    if (hasCargo && manifest.spec) {
-      const isHeavy = manifest.spec.tier === 'c17';
-      const isFull = manifest.remainingSlots < 1 - 1e-6;
-      const canSwitch = compatTiers.length > 1;
-      const fleet = transportAirdrop.getFleetAvailability();
-      const ts = fleet?.tierSummary?.[manifest.spec.tier];
-      const quote = computeDeploymentQuote({
-        items: rt.v.deployCargoItems.map(it => ({ ...it, cost: resolveUnitDeployCost(it) })),
-        tier: manifest.spec.tier,
-        deliveryMode: manifest.spec.deliveryMode,
-      });
-      const sorties = quote.sortieCount || manifest.requiredSorties || 1;
-      const slotHint = ts ? ` · 并发余量 ${ts.remaining}/${ts.limit}` : '';
-      if (deployCargoMeterEl) {
-        deployCargoMeterEl.classList.toggle('is-heavy', isHeavy);
-        deployCargoMeterEl.classList.toggle('is-full', isFull);
-        deployCargoMeterEl.title = `${manifest.label} · ${sorties} 架次 (${rt.v.deployCargoItems.length} 辆) · 车价 ${quote.unitCostTotal} + 运费 ${quote.freightCost} = ${quote.totalCost}${slotHint}`;
-      }
-      if (deployCargoCarrierEl) {
-        const cap = resolveTierPillCaption(manifest.spec.tier, manifest.spec.modelSlug);
-        deployCargoCarrierEl.textContent = canSwitch ? `${cap} ⇄` : cap;
-        deployCargoCarrierEl.classList.toggle('is-switchable', canSwitch);
-        deployCargoCarrierEl.dataset.cargoTier = manifest.spec.tier;
-        deployCargoCarrierEl.title = canSwitch
-          ? `当前承运：${manifest.label}${slotHint} · 点击循环切换兼容机型（${compatTiers.map(t => resolveTierPillCaption(t.tier, t.spec?.modelSlug)).join(' / ')}）`
-          : `当前清单锁定兼容承运机：${manifest.label}${slotHint}`;
-      }
-      if (deployCargoFillBarEl) {
-        const pct = Math.min(100, Math.round((manifest.usedSlots / Math.max(1, manifest.capacitySlots)) * 100));
-        deployCargoFillBarEl.style.width = `${pct}%`;
-      }
-      if (deployCargoSlotsEl) {
-        deployCargoSlotsEl.textContent = `${sorties} 架次 · ${rt.v.deployCargoItems.length} 辆 · 合计 ${quote.totalCost} (${quote.unitCostTotal}+${quote.freightCost})`;
-      }
-      if (deployCargoChipsEl) {
-        const grouped = new Map();
-        for (const it of rt.v.deployCargoItems) {
-          const cur = grouped.get(it.slug);
-          if (cur) cur.qty += 1;
-          else grouped.set(it.slug, { slug: it.slug, name: it.name || it.slug, qty: 1 });
-        }
-        const frag = document.createDocumentFragment();
-        for (const entry of grouped.values()) {
-          const chip = document.createElement('button');
-          chip.type = 'button';
-          chip.className = 'ui-deploy-cargo-chip';
-          chip.dataset.cargoRemove = entry.slug;
-          chip.title = `点击移出 1 辆 ${entry.name}`;
-          const nm = document.createElement('span');
-          nm.textContent = entry.name;
-          const qt = document.createElement('span');
-          qt.className = 'ui-deploy-cargo-chip-qty';
-          qt.textContent = `×${entry.qty}`;
-          const xEl = document.createElement('span');
-          xEl.className = 'ui-deploy-cargo-chip-x';
-          xEl.textContent = '×';
-          chip.append(nm, qt, xEl);
-          chip.addEventListener('click', (ev) => {
-            ev.stopPropagation();
-            removeOneFromDeployCargo(entry.slug);
-          });
-          frag.append(chip);
-        }
-        deployCargoChipsEl.replaceChildren(frag);
-      }
-      if (btnCargoPickMapEl) {
-        btnCargoPickMapEl.textContent = `地图选点 (${manifest.count})`;
-      }
-    }
-
-    // 原地刷新可见兵牌卡片的加选高亮、步进器与满舱禁用态（0 DOM 重建）
-    const listEl = document.getElementById('deploy-vehicle-list');
-    if (listEl) {
-      const recBySlug = new Map(rt.v.deployCatalogCache.map(it => [it.slug, it]));
-      listEl.querySelectorAll('.ui-portrait-card[data-slug]').forEach(card => {
-        const rec = recBySlug.get(card.dataset.slug);
-        if (rec) applyCardCargoVisualState(card, rec, hasCargo);
-      });
-    }
+    deployDrawerEl?.classList.remove('has-cargo');
+    deployTrayFootEl?.classList.remove('has-cargo');
     syncDeployTransportDockUi();
     syncDeployCardsTierCompatibility();
-    if (prevHasCargo !== hasCargo && hudGridEl?.classList.contains('is-deploy-table')) {
-      syncDeployTableGridMetrics();
-    }
-    return manifest;
+    return evaluateAirdropCargoManifest(rt.v.deployCargoItems, rt.v.deployCargoPreferredTier);
   }
 
   function addRecToDeployCargo(rec) {
@@ -476,24 +385,21 @@ export function registerDeployCargoModule(rt) {
       iconKind: info.iconKind,
       deployCategory: info.deployCategory,
     };
-    const rawOptions = resolveDeliveryOptionsForVehicle(vehicleInfo);
-    const orderRank = new Map(AIRDROP_DELIVERY_TIER_ORDER.map((t, idx) => [t, idx]));
+    const rawOptions = resolveDeliveryOptionsForVehicle(vehicleInfo).filter(o => V004_ROTOR_TIER_ORDER.includes(o.tier));
+    const orderRank = new Map(V004_ROTOR_TIER_ORDER.map((t, idx) => [t, idx]));
     const options = [...rawOptions].sort((a, b) => (orderRank.get(a.tier) ?? 99) - (orderRank.get(b.tier) ?? 99));
-    const requested = preferredTierOverride !== undefined
-      ? normalizeDeliveryTier(preferredTierOverride)
-      : normalizeDeliveryTier(rt.v.deployPreferredTier);
-    const validRequested = requested && options.some(o => o.tier === requested) ? requested : null;
-    const defaultTier = options.find(o => o.recommended)?.tier
-      || resolveDefaultDeliveryTier(vehicleInfo)
-      || options[0]?.tier
-      || 'c130';
-    const activeTier = validRequested || defaultTier;
+    const defaultTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
+    const requested = preferredTierOverride !== undefined && preferredTierOverride !== null
+      ? normalizeRotorTier(preferredTierOverride)
+      : normalizeRotorTier(rt.v.deployPreferredTier || defaultTier);
+    const activeTier = options.some(o => o.tier === requested) ? requested : defaultTier;
     const spec = resolveAirdropPayloadQuota(vehicleInfo, activeTier);
     const quota = combatSystem.getDeployQuotaSummary();
     const catRemain = quota?.categories?.[info.deployCategory]?.remaining ?? MAX_HERO_UNITS;
     const totalRemain = Math.max(0, (quota?.maxTotal || MAX_HERO_UNITS) - (quota?.total || 0));
     const availQuota = Math.max(0, Math.min(catRemain, totalRemain));
-    const maxCount = Math.max(1, Math.min(spec.maxPerFlight, Math.max(1, availQuota)));
+    // V004 同一落点允许 1~4 辆成组呼叫（重甲双机联吊 ×2 即 4 架鱼鹰）
+    const maxCount = Math.max(1, Math.min(4, Math.max(1, availQuota)));
     return {
       isGround: true,
       channel: info.channel,
@@ -513,24 +419,43 @@ export function registerDeployCargoModule(rt) {
     return deployFilterState.cat === 'heli' || deployFilterState.cat === 'plane';
   }
 
+  function estimateRotorDistanceM(anchorPos = null) {
+    const mapBounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds || { minX: -4425, maxX: 4575, minZ: -4150, maxZ: 4850 };
+    const previewPt = rt.v.interaction?.getState?.()?.deployPreview?.point || null;
+    const ax = Number.isFinite(anchorPos?.x)
+      ? anchorPos.x
+      : (Number.isFinite(previewPt?.x) ? previewPt.x : (Number.isFinite(state.center?.x) ? state.center.x : 0));
+    const az = Number.isFinite(anchorPos?.z)
+      ? anchorPos.z
+      : (Number.isFinite(previewPt?.z) ? previewPt.z : (Number.isFinite(state.center?.z) ? state.center.z : 85));
+    const dEdge = Math.min(
+      Math.abs(ax - mapBounds.minX),
+      Math.abs(mapBounds.maxX - ax),
+      Math.abs(az - mapBounds.minZ),
+      Math.abs(mapBounds.maxZ - az),
+    );
+    return Math.max(900, Math.min(4800, dEdge));
+  }
+
   function ensureDeployTransportDockBuilt() {
-    if (!deployTransportCardsEl || deployDockCardRefs.size >= AIRDROP_DELIVERY_TIER_ORDER.length) return;
+    if (!deployTransportCardsEl || deployDockCardRefs.size >= V004_ROTOR_TIER_ORDER.length) return;
     const frag = document.createDocumentFragment();
-    for (const tier of AIRDROP_DELIVERY_TIER_ORDER) {
+    for (const tier of V004_ROTOR_TIER_ORDER) {
       const tierDef = AIRDROP_DELIVERY_TIERS[tier];
-      if (!tierDef) continue;
+      const prof = getRotorTierProfile(tier);
+      if (!tierDef || !prof) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'scv-transport-card';
+      btn.className = `scv-transport-card scv-rotor-pill is-tier-${tier}`;
       btn.dataset.transportTier = tier;
       btn.setAttribute('aria-pressed', 'false');
 
       const artWrap = document.createElement('span');
       artWrap.className = 'scv-transport-card-art';
       const artStage = createVehiclePortraitEl(tierDef.defaultSlug, {
-        kind: tierDef.aircraftClass === 'fixed_wing' ? 'plane' : 'heli',
-        iconSize: 22,
-        alt: tierDef.label,
+        kind: 'heli',
+        iconSize: 20,
+        alt: prof.label,
       });
       artStage.dataset.activeSlug = tierDef.defaultSlug;
       artWrap.append(artStage);
@@ -540,278 +465,178 @@ export function registerDeployCargoModule(rt) {
 
       const topRow = document.createElement('span');
       topRow.className = 'scv-transport-card-top';
-      const recEl = document.createElement('span');
-      recEl.className = 'scv-transport-rec';
-      recEl.textContent = '荐';
-      recEl.hidden = true;
+      const dotEl = document.createElement('i');
+      dotEl.className = 'scv-rotor-dot';
+      dotEl.style.background = prof.colorHex;
       const nameEl = document.createElement('span');
       nameEl.className = 'scv-transport-name';
-      nameEl.textContent = TIER_SHORT_LABELS[tier] || tierDef.label;
-      const ratioEl = document.createElement('span');
-      ratioEl.className = 'scv-transport-ratio';
-      ratioEl.textContent = '×1';
-      const quotaEl = document.createElement('span');
-      quotaEl.className = 'scv-transport-quota';
-      quotaEl.textContent = `${tierDef.maxConcurrent}/${tierDef.maxConcurrent}`;
-      topRow.append(recEl, nameEl, ratioEl, quotaEl);
+      nameEl.textContent = prof.label;
+      const freightEl = document.createElement('span');
+      freightEl.className = 'scv-transport-freight';
+      freightEl.textContent = prof.freightRate > 0 ? `+${Math.round(prof.freightRate * 100)}%` : '免运';
+      topRow.append(dotEl, nameEl, freightEl);
 
       const subRow = document.createElement('span');
       subRow.className = 'scv-transport-card-sub';
       const modeEl = document.createElement('span');
       modeEl.className = 'scv-transport-mode';
-      modeEl.textContent = TIER_SHORT_MODES[tierDef.deliveryMode] || '空投';
-      const freightEl = document.createElement('span');
-      freightEl.className = 'scv-transport-freight';
-      freightEl.textContent = `+${AIRDROP_FREIGHT_BASE_COSTS[tier] || 30}`;
+      modeEl.textContent = `${prof.speedLabel} ${prof.dispatchSpeedMps}m/s · ${prof.perkLabel}`;
       const etaEl = document.createElement('span');
       etaEl.className = 'scv-transport-eta';
-      etaEl.textContent = '~25s';
-      subRow.append(modeEl, freightEl, etaEl);
+      etaEl.textContent = '~35s';
+      subRow.append(modeEl, etaEl);
 
       infoWrap.append(topRow, subRow);
       btn.append(artWrap, infoWrap);
       frag.append(btn);
-      deployDockCardRefs.set(tier, { btn, artStage, recEl, nameEl, ratioEl, quotaEl, modeEl, freightEl, etaEl });
+      deployDockCardRefs.set(tier, { btn, artStage, nameEl, modeEl, freightEl, etaEl });
     }
     deployTransportCardsEl.replaceChildren(frag);
+  }
+
+  function ensurePickTierPillsBuilt() {
+    if (!deployPickTierPillsEl || deployPickTierBtnRefs.size >= V004_ROTOR_TIER_ORDER.length) return;
+    const frag = document.createDocumentFragment();
+    for (const tier of V004_ROTOR_TIER_ORDER) {
+      const prof = getRotorTierProfile(tier);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `scv-pick-tier-btn is-tier-${tier}`;
+      btn.dataset.pickTier = tier;
+      btn.setAttribute('aria-pressed', 'false');
+      const dot = document.createElement('i');
+      dot.className = 'scv-rotor-dot';
+      dot.style.background = prof.colorHex;
+      const nm = document.createElement('span');
+      nm.className = 'scv-pick-tier-nm';
+      nm.textContent = prof.label;
+      const eta = document.createElement('span');
+      eta.className = 'scv-pick-tier-eta ui-mono';
+      eta.textContent = '30s';
+      const badge1x = document.createElement('span');
+      badge1x.className = 'scv-pick-tier-once';
+      badge1x.textContent = '1×';
+      badge1x.hidden = true;
+      btn.append(dot, nm, eta, badge1x);
+      frag.append(btn);
+      deployPickTierBtnRefs.set(tier, { btn, eta, badge1x });
+    }
+    deployPickTierPillsEl.replaceChildren(frag);
   }
 
   function syncDeployTransportDockUi() {
     ensureDeployTransportDockBuilt();
     if (!deployTransportDockEl || !deployTransportCardsEl) return null;
-    const showDock = !isDeployAirOnlyTab();
-    deployTransportDockEl.hidden = !showDock;
-    if (deployFootDefaultHintEl) {
-      deployFootDefaultHintEl.hidden = showDock;
-    }
+    const isAirTab = isDeployAirOnlyTab();
+    const hoverInfo = rt.v.deployHoverSlug ? resolveDeployVehicleInfo(rt.v.deployHoverSlug) : null;
+    const hoverIsAir = Boolean(hoverInfo && hoverInfo.channel !== 'ground');
+    const showExempt = isAirTab || hoverIsAir;
+    deployTransportDockEl.hidden = showExempt;
+    if (deployAirExemptBarEl) deployAirExemptBarEl.hidden = !showExempt;
+    if (deployFootDefaultHintEl) deployFootDefaultHintEl.hidden = true;
 
     const fleet = transportAirdrop.getFleetAvailability();
+    const ra = fleet?.rotorAirspace || { used: fleet.globalDeliveringCount || 0, cap: V004_ROTOR_AIRSPACE_CAP, remaining: fleet.globalRemaining ?? 8, slots: [] };
     if (deployDockFleetChipEl) {
-      deployDockFleetChipEl.textContent = `空运 ${fleet.globalDeliveringCount}/${fleet.globalLimit}`;
-      deployDockFleetChipEl.classList.toggle('is-full', fleet.globalRemaining <= 0);
-      deployDockFleetChipEl.title = `战区空运走廊实时并发 ${fleet.globalDeliveringCount}/${fleet.globalLimit} 架 · 离场折返 ${fleet.egressingCount} 架 · 总在空 ${fleet.totalInAirCount}/${fleet.totalLimit}`;
+      deployDockFleetChipEl.textContent = `空域 ${ra.used}/${ra.cap}`;
+      deployDockFleetChipEl.classList.toggle('is-full', ra.remaining <= 0);
+      deployDockFleetChipEl.title = `全局 8 槽旋翼空域实时并发 ${ra.used}/${ra.cap}（固定翼 C-17 / C-130 不占旋翼槽）`;
     }
-
-    const hasCargo = rt.v.deployCargoItems.length > 0;
-    const compatCargo = hasCargo ? resolveCompatibleCargoTiers(rt.v.deployCargoItems) : [];
-    const compatCargoMap = new Map(compatCargo.map(c => [c.tier, c]));
-    const cargoAutoSpec = hasCargo ? evaluateAirdropCargoManifest(rt.v.deployCargoItems, null) : null;
-    const activeCargoTier = hasCargo ? (rt.v.deployCargoPreferredTier || cargoAutoSpec?.tier || null) : null;
-    const recCargoTier = hasCargo ? (cargoAutoSpec?.tier || null) : null;
-
-    let hoverGroundInfo = null;
-    let hoverOptionsMap = null;
-    let hoverRecommendedTier = null;
-    if (!hasCargo && rt.v.deployHoverSlug) {
-      const info = resolveDeployVehicleInfo(rt.v.deployHoverSlug);
-      if (info.channel === 'ground') {
-        hoverGroundInfo = info;
-        const limits = resolveDeployBatchLimits(rt.v.deployHoverSlug, rt.v.deployDockLockedTier);
-        hoverOptionsMap = new Map((limits.options || []).map(o => [o.tier, o]));
-        hoverRecommendedTier = limits.recommendedTier || null;
+    if (deployDockAirspacePipsEl) {
+      const nodes = deployDockAirspacePipsEl.children;
+      for (let i = 0; i < nodes.length; i += 1) {
+        const slot = ra.slots?.[i] || null;
+        nodes[i].dataset.tier = slot?.tier || '';
+        nodes[i].style.background = slot ? slot.colorHex : '';
       }
     }
 
-    if (btnTransportAutoEl) {
-      const isAutoMode = hasCargo ? (!rt.v.deployCargoPreferredTier || rt.v.deployCargoPreferredTier === recCargoTier) : !rt.v.deployDockLockedTier;
-      btnTransportAutoEl.textContent = hasCargo ? '自动配机' : '自动推荐';
-      btnTransportAutoEl.classList.toggle('is-active', isAutoMode);
-      btnTransportAutoEl.setAttribute('aria-pressed', String(isAutoMode));
-    }
+    const activeDefault = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
+    const distM = estimateRotorDistanceM();
+    const hoverCost = (hoverInfo && hoverInfo.channel === 'ground')
+      ? resolveUnitDeployCost(hoverInfo.rec || { slug: hoverInfo.slug, iconKind: hoverInfo.iconKind })
+      : 0;
 
-    for (const tier of AIRDROP_DELIVERY_TIER_ORDER) {
+    for (const tier of V004_ROTOR_TIER_ORDER) {
       const refs = deployDockCardRefs.get(tier);
       if (!refs) continue;
-      const tierDef = AIRDROP_DELIVERY_TIERS[tier];
-      const ts = fleet.tierSummary?.[tier] || {
-        remaining: tierDef?.maxConcurrent || 1,
-        limit: tierDef?.maxConcurrent || 1,
-        used: 0,
-      };
+      const prof = getRotorTierProfile(tier);
+      const isSelected = tier === activeDefault;
+      const etaSec = Math.round(computeRotorEtaSec(tier, distM));
+      const ratePct = Math.round(prof.freightRate * 100);
+      const hoverFreight = hoverCost > 0 ? computeRotorPercentageFreight(hoverCost, tier) : 0;
 
-      let isCompat = true;
-      let isRecommended = false;
-      let isLocked = false;
-      let spec = null;
-      let modelSlug = tierDef?.defaultSlug || '';
-      let maxPerFlight = tierDef?.maxVehicles || 1;
-      let ratioLabel = `×${maxPerFlight}`;
-      let freightVal = AIRDROP_FREIGHT_BASE_COSTS[tier] || tierDef?.freightBase || 30;
-      let requiredSlots = 1;
-
-      if (hasCargo) {
-        const hit = compatCargoMap.get(tier);
-        isCompat = Boolean(hit);
-        isRecommended = tier === recCargoTier;
-        isLocked = tier === activeCargoTier;
-        spec = hit?.spec || resolveAirdropPayloadQuota({ slug: '' }, tier);
-        modelSlug = spec?.modelSlug || modelSlug;
-        maxPerFlight = hit?.manifest?.count || spec?.maxPerFlight || maxPerFlight;
-        requiredSlots = Math.max(1, Number(spec?.aircraftPerVehicle) || 1);
-        const mQuote = computeDeploymentQuote({
-          items: rt.v.deployCargoItems.map(it => ({ ...it, cost: resolveUnitDeployCost(it) })),
-          tier,
-          deliveryMode: spec?.deliveryMode,
-        });
-        freightVal = mQuote.freightCost || freightVal;
-        ratioLabel = requiredSlots === 2 ? '需2架' : `${mQuote.sortieCount || 1}架`;
-      } else if (hoverOptionsMap) {
-        const opt = hoverOptionsMap.get(tier);
-        isCompat = Boolean(opt);
-        isRecommended = tier === hoverRecommendedTier;
-        isLocked = Boolean(rt.v.deployDockLockedTier && rt.v.deployDockLockedTier === tier);
-        spec = opt?.spec || resolveAirdropPayloadQuota({ slug: '' }, tier);
-        modelSlug = opt?.modelSlug || spec?.modelSlug || modelSlug;
-        maxPerFlight = opt?.maxPerFlight || spec?.maxPerFlight || maxPerFlight;
-        const loadSpec = resolveSortieLoadSpec(tier, hoverGroundInfo?.rec);
-        requiredSlots = Math.max(1, Number(loadSpec?.aircraftPerVehicle || spec?.aircraftPerVehicle) || 1);
-        freightVal = loadSpec?.freightCost ?? deriveSortieFreightCost(tier, {
-          vehicleInfo: hoverGroundInfo?.rec,
-          deliveryMode: spec?.deliveryMode,
-          aircraftCount: requiredSlots,
-        });
-        ratioLabel = requiredSlots === 2 ? '需2架' : `×${maxPerFlight}`;
-      } else {
-        isCompat = true;
-        isRecommended = false;
-        isLocked = Boolean(rt.v.deployDockLockedTier && rt.v.deployDockLockedTier === tier);
-        spec = resolveAirdropPayloadQuota({ slug: '' }, tier);
-        modelSlug = spec?.modelSlug || modelSlug;
-        requiredSlots = Math.max(1, Number(spec?.aircraftPerVehicle) || 1);
-        freightVal = deriveSortieFreightCost(tier, { aircraftCount: requiredSlots });
-        ratioLabel = maxPerFlight > 1 ? `×${maxPerFlight}` : '×1';
-      }
-      const isBusy = ts.remaining < requiredSlots || fleet.globalRemaining < requiredSlots;
-
-      if (modelSlug && refs.artStage.dataset.activeSlug !== modelSlug) {
-        refs.artStage.dataset.activeSlug = modelSlug;
-        applyVehicleSpriteSlot(refs.artStage, modelSlug);
-      }
-
-      const caption = resolveTierPillCaption(tier, modelSlug);
-      const modeText = TIER_SHORT_MODES[spec?.deliveryMode || tierDef?.deliveryMode] || '空投';
-      const etaSec = estimateDeployTierEtaSec(spec);
-      const isPressed = isLocked || (!hasCargo && !rt.v.deployDockLockedTier && isRecommended);
-
-      refs.nameEl.textContent = caption;
-      if (refs.ratioEl) refs.ratioEl.textContent = ratioLabel;
-      refs.quotaEl.textContent = `${ts.remaining}/${ts.limit}`;
-      refs.modeEl.textContent = modeText;
-      if (refs.freightEl) refs.freightEl.textContent = `+${freightVal}`;
+      refs.freightEl.textContent = hoverCost > 0
+        ? (hoverFreight > 0 ? `+${hoverFreight}` : '免运')
+        : (ratePct > 0 ? `+${ratePct}%` : '免运');
       refs.etaEl.textContent = `~${etaSec}s`;
-      refs.recEl.hidden = !isRecommended;
-
-      refs.btn.classList.toggle('is-locked', isLocked);
-      refs.btn.classList.toggle('is-recommended', isRecommended);
-      refs.btn.classList.toggle('is-compat', (hasCargo || Boolean(hoverOptionsMap)) && isCompat);
-      refs.btn.classList.toggle('is-incompat', (hasCargo || Boolean(hoverOptionsMap)) && !isCompat);
-      refs.btn.classList.toggle('is-busy', isBusy);
-      refs.btn.setAttribute('aria-pressed', String(isPressed));
-      const hoverPrefix = hoverGroundInfo
-        ? `${resolveDeployCardDisplayName(hoverGroundInfo.rec) || hoverGroundInfo.slug} ${isCompat ? '可配' : '不可配'} · `
-        : '';
-      const slotReqNote = requiredSlots > 1 ? `需 ${requiredSlots} 并发名额 · ` : '';
-      refs.btn.title = `${hoverPrefix}${spec?.label || caption}（${resolveDeliveryActionVerb(spec)} · ${ratioLabel} · 运费 +${freightVal} · ${slotReqNote}余量 ${ts.remaining}/${ts.limit} · 预计 ~${etaSec}s）${hasCargo ? (isCompat ? ' · 点击切为混编承运机' : ' · 当前混编清单不兼容') : ' · 点击锁定/解锁偏好机型'}`;
+      refs.btn.classList.toggle('is-locked', isSelected);
+      refs.btn.classList.toggle('is-compat', true);
+      refs.btn.classList.toggle('is-incompat', false);
+      refs.btn.classList.toggle('is-busy', ra.remaining <= 0);
+      refs.btn.setAttribute('aria-pressed', String(isSelected));
+      refs.btn.title = `${prof.label}（${prof.shortLabel} · ${prof.dispatchSpeedMps}m/s · ${ratePct > 0 ? `运费 +${ratePct}%` : '0% 免运费'} · 预计 ~${etaSec}s${tier === 'v22' ? ' · 落地 2.2s 强下洗震退' : ''}）· 点击设为默认投送档`;
     }
-    return { showDock, fleet };
+    return { showDock: !showExempt, fleet };
   }
 
   function syncDeployCardsTierCompatibility() {
     const listEl = document.getElementById('deploy-vehicle-list');
     if (!listEl) return;
-    const activeLock = rt.v.deployCargoItems.length > 0 ? null : normalizeDeliveryTier(rt.v.deployDockLockedTier);
-    const cards = listEl.querySelectorAll('.ui-portrait-card[data-slug]');
-    if (!activeLock) {
-      for (const card of cards) {
-        card.classList.remove('is-tier-compat', 'is-tier-incompat');
-      }
-      return;
-    }
     const recBySlug = new Map(rt.v.deployCatalogCache.map(it => [it.slug, it]));
+    const cards = listEl.querySelectorAll('.ui-portrait-card[data-slug]');
     for (const card of cards) {
-      const slug = card.dataset.slug;
-      const rec = recBySlug.get(slug);
-      const ch = rec?.channel || card.dataset.channel || 'ground';
-      if (ch !== 'ground') {
-        card.classList.remove('is-tier-compat', 'is-tier-incompat');
-        continue;
-      }
-      const opts = resolveDeliveryOptionsForVehicle({
-        slug,
-        iconKind: rec?.iconKind || 'ifv',
-        deployCategory: rec?.deployCategory || card.dataset.deployCat || 'armor',
-      });
-      const ok = opts.some(o => o.tier === activeLock);
-      card.classList.toggle('is-tier-compat', ok);
-      card.classList.toggle('is-tier-incompat', !ok);
+      card.classList.remove('is-tier-compat', 'is-tier-incompat');
+      const rec = recBySlug.get(card.dataset.slug);
+      if (rec) applyCardEconomyState(card, rec);
     }
   }
 
-  function setDeployDockLockedTier(nextTier = null) {
-    const normalized = nextTier ? normalizeDeliveryTier(nextTier) : null;
-    rt.v.deployDockLockedTier = normalized && AIRDROP_DELIVERY_TIERS[normalized] ? normalized : null;
+  function setDeployDockLockedTier(nextTier = 'ch53') {
+    const normalized = normalizeRotorTier(nextTier || 'ch53');
+    rt.v.deployDefaultRotorTier = normalized;
+    rt.v.deployDockLockedTier = normalized;
+    if (!rt.v.deployPickTempOverride) {
+      rt.v.deployPreferredTier = normalized;
+    }
     syncDeployTransportDockUi();
     syncDeployCardsTierCompatibility();
-    return rt.v.deployDockLockedTier;
+    rt.fn.refreshAirliftFlyoutIfOpen?.();
+    return normalized;
   }
 
   function syncDeployPickCarrierChip(slug = null, cargoManifest = null, limits = null) {
-    if (!deployPickCarrierChipEl) return { compatCount: 0, tier: null, spec: null };
+    ensurePickTierPillsBuilt();
     const activeSlug = slug || rt.v.interaction?.getState?.()?.deploySlug || '';
-    const isCargo = Boolean(cargoManifest && cargoManifest.spec);
-    let tier = null;
-    let spec = null;
-    let compatCount = 0;
-    if (isCargo) {
-      spec = cargoManifest.spec;
-      tier = cargoManifest.tier || spec.tier;
-      compatCount = resolveCompatibleCargoTiers(rt.v.activePickCargoItems || []).length;
-    } else {
-      const lim = limits || resolveDeployBatchLimits(activeSlug);
-      if (!lim?.isGround || !lim.spec) {
-        deployPickCarrierChipEl.hidden = true;
-        return { compatCount: 0, tier: null, spec: null };
-      }
-      spec = lim.spec;
-      tier = lim.preferredTier || spec.tier;
-      compatCount = (lim.options || []).length;
+    const lim = limits || resolveDeployBatchLimits(activeSlug);
+    if (deployPickCarrierChipEl) deployPickCarrierChipEl.hidden = true;
+    if (!lim?.isGround) {
+      if (deployPickTierPillsEl) deployPickTierPillsEl.hidden = true;
+      if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+      return { compatCount: 0, tier: null, spec: null };
     }
 
-    const tierDef = AIRDROP_DELIVERY_TIERS[tier];
-    const modelSlug = spec?.modelSlug || tierDef?.defaultSlug || '';
-    const fleet = transportAirdrop.getFleetAvailability();
-    const ts = fleet.tierSummary?.[tier] || { remaining: 1, limit: 1, used: 0 };
-    const isBusy = ts.remaining <= 0 || fleet.globalRemaining <= 0;
-    const etaSec = estimateDeployTierEtaSec(spec);
-    const caption = resolveTierPillCaption(tier, modelSlug);
-
-    if (deployPickCarrierArtEl) {
-      if (!deployPickCarrierStageEl) {
-        deployPickCarrierStageEl = createVehiclePortraitEl(modelSlug, {
-          kind: spec?.aircraftClass === 'fixed_wing' ? 'plane' : 'heli',
-          iconSize: 16,
-          alt: caption,
-        });
-        deployPickCarrierStageEl.dataset.activeSlug = modelSlug;
-        deployPickCarrierArtEl.replaceChildren(deployPickCarrierStageEl);
-      } else if (deployPickCarrierStageEl.dataset.activeSlug !== modelSlug) {
-        deployPickCarrierStageEl.dataset.activeSlug = modelSlug;
-        applyVehicleSpriteSlot(deployPickCarrierStageEl, modelSlug);
+    const activeTier = normalizeRotorTier(lim.preferredTier || rt.v.deployPreferredTier || rt.v.deployDefaultRotorTier || 'ch53');
+    const distM = estimateRotorDistanceM();
+    if (deployPickTierPillsEl) {
+      deployPickTierPillsEl.hidden = false;
+      for (const tier of V004_ROTOR_TIER_ORDER) {
+        const ref = deployPickTierBtnRefs.get(tier);
+        if (!ref) continue;
+        const isAct = tier === activeTier;
+        const eta = Math.round(computeRotorEtaSec(tier, distM));
+        ref.eta.textContent = `${eta}s`;
+        ref.btn.classList.toggle('is-active', isAct);
+        ref.btn.setAttribute('aria-pressed', String(isAct));
+        ref.badge1x.hidden = !(isAct && rt.v.deployPickTempOverride);
       }
     }
-
-    if (deployPickCarrierNameEl) deployPickCarrierNameEl.textContent = caption;
-    if (deployPickCarrierQuotaEl) deployPickCarrierQuotaEl.textContent = `${ts.remaining}/${ts.limit}`;
-    if (deployPickCarrierEtaEl) deployPickCarrierEtaEl.textContent = `~${etaSec}s`;
-    deployPickCarrierChipEl.dataset.deployTier = tier || '';
-    deployPickCarrierChipEl.dataset.compatCount = String(compatCount);
-    deployPickCarrierChipEl.classList.toggle('is-busy', isBusy);
-    deployPickCarrierChipEl.classList.toggle('is-switchable', compatCount > 1);
-    deployPickCarrierChipEl.hidden = false;
-    deployPickCarrierChipEl.title = compatCount > 1
-      ? `${spec?.label || caption}（${resolveDeliveryActionVerb(spec)} · 余量 ${ts.remaining}/${ts.limit} · 预计 ~${etaSec}s）· 按 Tab 轮切兼容机型`
-      : `${spec?.label || caption}（${resolveDeliveryActionVerb(spec)} · 余量 ${ts.remaining}/${ts.limit} · 预计 ~${etaSec}s · 唯一兼容机型）`;
-    return { compatCount, tier, spec };
+    // V-22 28m 下洗范围统一由 2D 原生高清层（空运吊运标绘.mjs · 方案 H）逐帧绘制；
+    // 本函数仅 ~4Hz 刷新，不再写 3D 下洗环，避免低频位置滞后形成拖影双环。仅清理残留。
+    if (rt.v.activeSupportPreview?.mode === 'v22_downwash') {
+      rt.v.activeSupportPreview = null;
+    }
+    return { compatCount: 3, tier: activeTier, spec: lim.spec };
   }
 
   function syncDeployLiveTransportAvailability() {
@@ -859,41 +684,25 @@ export function registerDeployCargoModule(rt) {
   }
 
   function setDeployPreferredTier(nextTier, slug = null) {
-    const normalized = normalizeDeliveryTier(nextTier);
-    if (!normalized) return null;
+    const normalized = normalizeRotorTier(nextTier);
     const activeSlug = slug || rt.v.interaction?.getState?.()?.deploySlug || '';
-    if (rt.v.activePickCargoItems && rt.v.activePickCargoItems.length > 0) {
-      const compat = resolveCompatibleCargoTiers(rt.v.activePickCargoItems);
-      if (!compat.some(t => t.tier === normalized)) return rt.v.deployCargoPreferredTier;
-      rt.v.deployCargoPreferredTier = normalized;
-    } else {
-      const limits = resolveDeployBatchLimits(activeSlug, normalized);
-      if (!limits.isGround) return null;
-      rt.v.deployPreferredTier = limits.preferredTier;
-      rt.v.deployBatchCount = Math.max(1, Math.min(limits.maxCount, rt.v.deployBatchCount));
-    }
-    const activeTier = rt.v.activePickCargoItems && rt.v.activePickCargoItems.length > 0
-      ? rt.v.deployCargoPreferredTier
-      : rt.v.deployPreferredTier;
-    rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(activeTier);
+    const limits = resolveDeployBatchLimits(activeSlug, normalized);
+    if (!limits.isGround) return null;
+    rt.v.deployPreferredTier = normalized;
+    rt.v.deployPickTempOverride = normalized !== normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+    rt.v.deployBatchCount = Math.max(1, Math.min(limits.maxCount, rt.v.deployBatchCount));
+    rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(normalized);
     syncDeployPickQtyUi(activeSlug);
     rt.v.interaction?.refreshDeployPreview?.();
-    const fleet = transportAirdrop.getFleetAvailability(activeTier);
-    const ts = fleet?.tierSummary?.[activeTier];
-    if (fleet.globalRemaining <= 0) {
+    const fleet = transportAirdrop.getFleetAvailability(normalized);
+    if ((fleet?.rotorAirspace?.remaining ?? fleet.globalRemaining) <= 0) {
       pushHudToast(
-        `战区空运走廊已满（${fleet.globalDeliveringCount}/${fleet.globalLimit}）`,
-        '待在途运输机完成投送进入离场折返后即刻释放名额',
-        'var(--ui-state-warn)',
-      );
-    } else if (ts && ts.remaining <= 0) {
-      pushHudToast(
-        `${ts.label || resolveTierPillCaption(activeTier)} 已达并发上限（${ts.used}/${ts.limit}）`,
-        '可按 Tab 切换其他兼容运输机，或待本机型离场后呼叫',
+        `旋翼空域已满（${fleet.globalDeliveringCount}/${fleet.globalLimit}）`,
+        '待在途旋翼机脱钩离场后即刻释放名额',
         'var(--ui-state-warn)',
       );
     }
-    return activeTier;
+    return normalized;
   }
 
   function syncDeployPickQtyUi(slug = null) {
@@ -942,6 +751,13 @@ export function registerDeployCargoModule(rt) {
 
     const limits = resolveDeployBatchLimits(activeSlug);
     const info = resolveDeployVehicleInfo(activeSlug);
+    const rapidWaves = Math.max(0, Number(rt.v.shiftRapidDropCount) || 0);
+    const isShiftRapid = Boolean(rt.v.shiftKeyHeld || rapidWaves > 0);
+    deployPickBannerEl?.classList.toggle('is-shift-rapid', isShiftRapid);
+    const shiftHintText = rapidWaves > 0
+      ? `Shift 连拍 · 已派 ${rapidWaves} 波 · 松开完成`
+      : 'Shift 连拍 · 连续左键投送 · 松开完成';
+
     if (!limits.isGround) {
       rt.v.deployBatchCount = 1;
       syncDeployPickCarrierChip(activeSlug, null, limits);
@@ -955,12 +771,12 @@ export function registerDeployCargoModule(rt) {
         pickCostEl.classList.toggle('is-cant-afford', eco.shortage > 0);
       }
       if (deployPickHintEl) {
-        deployPickHintEl.textContent = '左键呼叫 · 按住拖定方向 · 右键返回发牌桌';
+        deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键单拍 · 按住 Shift 连拍 · 右键返桌';
       }
       return limits;
     }
     rt.v.deployPreferredTier = limits.preferredTier;
-    const chipRes = syncDeployPickCarrierChip(activeSlug, cargoManifest, limits);
+    syncDeployPickCarrierChip(activeSlug, cargoManifest, limits);
     rt.v.deployBatchCount = Math.max(1, Math.min(limits.maxCount, Math.floor(Number(rt.v.deployBatchCount) || 1)));
     const unitCost = resolveUnitDeployCost(info.rec || { slug: activeSlug, iconKind: info.iconKind });
     const pickQuote = computeDeploymentQuote({
@@ -999,12 +815,67 @@ export function registerDeployCargoModule(rt) {
       });
     }
     if (deployPickHintEl) {
-      const modeVerb = resolveDeliveryActionVerb(limits.spec);
-      deployPickHintEl.textContent = chipRes.compatCount > 1
-        ? `左键呼叫${modeVerb} · 按住拖定方向 · Tab 切机 · 右键返桌`
-        : `左键呼叫${modeVerb} · 按住拖定方向 · 右键返桌`;
+      deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键单拍 · 按住 Shift 连拍 · 滚轮缩放 · Tab 切档';
     }
     return limits;
+  }
+
+  /**
+   * V004 在途落点信标右键紧急撤单（旋翼 >4s / C-17 >6s 退还 100% 车价、运费沉没不退；C-130 起飞即锁定）
+   */
+  function tryCancelInboundBeaconAt(worldPt, maxDistM = 36) {
+    if (!worldPt || !Number.isFinite(worldPt.x) || !Number.isFinite(worldPt.z)) return { handled: false };
+    const activeAirdrops = transportAirdrop?.getActiveAirdrops?.() || [];
+    let bestDrop = null;
+    let bestDist = maxDistM;
+    for (const d of activeAirdrops) {
+      if (!d || d.released || !d.targetPos) continue;
+      const dist = Math.hypot(d.targetPos.x - worldPt.x, d.targetPos.z - worldPt.z);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestDrop = d;
+      }
+    }
+    if (!bestDrop) return { handled: false };
+
+    const unit = combatSystem?.heroUnits?.find(u => u.id === bestDrop.unitId) || null;
+    const orderCost = unit?.deployInbound?.orderCost || null;
+    const tier = orderCost?.tier || bestDrop.spec?.tier || 'ch53';
+    const etaRem = Number.isFinite(bestDrop.remainSec) ? bestDrop.remainSec : Number(unit?.deployInbound?.remainSec || 0);
+    const unitCostTotal = Number(orderCost?.unitCostTotal ?? unit?.deployCost ?? resolveUnitDeployCost(unit || { slug: bestDrop.slug }));
+    const freightCost = Number(orderCost?.freightCost ?? computeRotorPercentageFreight(unitCostTotal, tier));
+    const usedTicket = Boolean(orderCost?.usedTicket);
+
+    const evalRes = evaluateInFlightCancelEligibility({
+      tier,
+      etaRemainingSec: etaRem,
+      unitCostTotal,
+      freightCost,
+      usedTicket,
+    });
+    if (!evalRes.allowed) {
+      pushHudToast('无法撤单', evalRes.reason || '已进入进近锁定窗口', 'var(--ui-state-warn)');
+      return { handled: true, cancelled: false, reason: evalRes.reason };
+    }
+
+    transportAirdrop?.cancelUnitAirdrop?.(bestDrop.unitId);
+    if (unit) {
+      combatSystem?.removeVehicle?.(unit.id);
+    }
+    const credit = combatSystem?.getEconomyRunner?.()?.refundInFlightCancel?.({
+      tier,
+      etaRemainingSec: etaRem,
+      unitCostTotal,
+      freightCost,
+      usedTicket,
+    }) || { refund: unitCostTotal, sunkFreight: freightCost };
+    pushHudToast(
+      `已紧急撤单：${unit?.shortName || bestDrop.slug}`,
+      `退还车价 +${credit.refund} 点（沉没运费 ${credit.sunkFreight} 点不退）`,
+      'var(--ui-state-safe)',
+    );
+    syncDeployLiveTransportAvailability();
+    return { handled: true, cancelled: true, refund: credit.refund, sunkFreight: credit.sunkFreight, unitId: bestDrop.unitId };
   }
 
   function setDeployBatchCount(nextCount, slug = null) {
@@ -1045,45 +916,82 @@ export function registerDeployCargoModule(rt) {
   rt.fn.syncDeployLiveTransportAvailability = syncDeployLiveTransportAvailability;
   rt.fn.syncDeployPickQtyUi = syncDeployPickQtyUi;
   rt.fn.syncDeployTransportDockUi = syncDeployTransportDockUi;
+  rt.fn.tryCancelInboundBeaconAt = tryCancelInboundBeaconAt;
+
+  function handleShiftRapidRelease() {
+    const hadShift = Boolean(rt.v.shiftKeyHeld);
+    rt.v.shiftKeyHeld = false;
+    if (rt.v.shiftRapidReenterTimer) {
+      window.clearTimeout(rt.v.shiftRapidReenterTimer);
+      rt.v.shiftRapidReenterTimer = 0;
+    }
+    const curMode = rt.v.interaction?.getState?.()?.mode;
+    if ((rt.v.shiftRapidDropCount || 0) > 0) {
+      rt.v.shiftRapidDropCount = 0;
+      rt.v.deployBatchCount = 1;
+      rt.v.deployPickTempOverride = false;
+      rt.v.deployPreferredTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+      if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+      state.deployPickReturnTable = false;
+      rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(null);
+      if (curMode === 'deploy') {
+        rt.v.interaction.exitToPlay();
+      }
+      if (state.deployOpen) {
+        rt.fn.setDeployDrawerOpen?.(false);
+      } else {
+        rt.fn.syncDeployLayoutMode?.();
+      }
+      return;
+    }
+    if (hadShift && curMode === 'deploy') {
+      syncDeployPickQtyUi();
+    }
+  }
 
   return {
     mount() {
-      const btnCargoClearEl = document.getElementById('btn-cargo-clear');
-
-      if (deployCargoCarrierEl) {
-        deployCargoCarrierEl.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (!rt.v.deployCargoItems.length) return;
-          const compat = resolveCompatibleCargoTiers(rt.v.deployCargoItems);
-          if (compat.length <= 1) {
-            const only = compat[0];
-            pushHudToast(
-              `当前货舱已锁定 ${only?.spec?.label || '兼容运输机'}`,
-              '多车混编或重装车辆仅支持兼容承运机型',
-              'var(--ui-state-select)',
-            );
-            return;
+      // 跟踪 Shift 连拍态（松键自动退回常规指挥）、DEPLOY 态数字 1~4 数量键与 Alt+滚轮切档（裸滚轮 100% 归还 3D 镜头缩放）
+      window.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Shift') {
+          const wasHeld = Boolean(rt.v.shiftKeyHeld);
+          rt.v.shiftKeyHeld = true;
+          if (!wasHeld && rt.v.interaction?.getState?.()?.mode === 'deploy') {
+            syncDeployPickQtyUi();
           }
-          const curTier = rt.v.deployCargoPreferredTier || evaluateAirdropCargoManifest(rt.v.deployCargoItems).tier;
-          const curIdx = compat.findIndex(t => t.tier === curTier);
-          const nextEntry = compat[(curIdx + 1) % compat.length];
-          rt.v.deployCargoPreferredTier = nextEntry.tier;
-          if (rt.v.activePrefs?.sfxEnabled) playUiSfx?.('click');
-          syncDeployCargoUi();
-        });
-      }
+        }
+        if (rt.v.interaction?.getState?.()?.mode !== 'deploy') return;
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        const m = /^Digit([1-4])$/.exec(ev.code);
+        if (m && !ev.shiftKey) {
+          ev.preventDefault();
+          setDeployBatchCount(Number(m[1]));
+          rt.v.interaction?.refreshDeployPreview?.();
+        }
+      });
+      window.addEventListener('keyup', (ev) => {
+        if (ev.key === 'Shift') handleShiftRapidRelease();
+      });
+      window.addEventListener('blur', () => {
+        handleShiftRapidRelease();
+      });
+      window.addEventListener('wheel', (ev) => {
+        if (!ev.altKey) return;
+        if (rt.v.interaction?.getState?.()?.mode !== 'deploy') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        cycleDeployTransportTier(ev.deltaY > 0 ? 1 : -1);
+      }, { passive: false, capture: true });
 
-      if (btnCargoClearEl) {
-        btnCargoClearEl.addEventListener('click', (ev) => {
+      if (deployPickTierPillsEl) {
+        deployPickTierPillsEl.addEventListener('click', (ev) => {
+          const btn = ev.target?.closest?.('.scv-pick-tier-btn[data-pick-tier]');
+          if (!btn) return;
+          ev.preventDefault();
           ev.stopPropagation();
-          clearDeployCargo();
-        });
-      }
-      if (btnCargoPickMapEl) {
-        btnCargoPickMapEl.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (!rt.v.deployCargoItems.length) return;
-          enterDeployCargoPickFlow([...deployCargoItems], rt.v.deployCargoPreferredTier);
+          if (rt.v.interaction?.getState?.()?.mode !== 'deploy') return;
+          if (rt.v.activePrefs?.sfxEnabled) playUiSfx?.('click');
+          setDeployPreferredTier(btn.dataset.pickTier);
         });
       }
 
@@ -1093,39 +1001,9 @@ export function registerDeployCargoModule(rt) {
           if (!cardBtn) return;
           ev.preventDefault();
           ev.stopPropagation();
-          const tier = normalizeDeliveryTier(cardBtn.dataset.transportTier);
-          if (!tier) return;
-          if (rt.v.deployCargoItems.length > 0) {
-            const compat = resolveCompatibleCargoTiers(rt.v.deployCargoItems);
-            if (!compat.some(t => t.tier === tier)) {
-              pushHudToast(
-                `当前混编舱不兼容 ${TIER_SHORT_LABELS[tier] || tier.toUpperCase()}`,
-                '重装或超格混编仅可使用高亮兼容机型',
-                'var(--ui-state-warn)',
-              );
-              return;
-            }
-            rt.v.deployCargoPreferredTier = tier;
-            if (rt.v.activePrefs?.sfxEnabled) playUiSfx?.('click');
-            syncDeployCargoUi();
-            return;
-          }
+          const tier = normalizeRotorTier(cardBtn.dataset.transportTier);
           if (rt.v.activePrefs?.sfxEnabled) playUiSfx?.('click');
-          setDeployDockLockedTier(rt.v.deployDockLockedTier === tier ? null : tier);
-        });
-      }
-
-      if (btnTransportAutoEl) {
-        btnTransportAutoEl.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (rt.v.activePrefs?.sfxEnabled) playUiSfx?.('click');
-          if (rt.v.deployCargoItems.length > 0) {
-            rt.v.deployCargoPreferredTier = null;
-            syncDeployCargoUi();
-            return;
-          }
-          setDeployDockLockedTier(null);
+          setDeployDockLockedTier(tier);
         });
       }
 

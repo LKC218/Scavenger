@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "weapon-vault-gallery-v1",
+  "weaponId": "WPN-AIR-V22-鱼鹰倾转旋翼家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "buckets": [
+    "外观全景",
+    "任务与吊运实拍",
+    "关键细节与舰载构型",
+    "三视图与线图",
+    "本仓模型实拍对照"
+  ],
+  "totalImages": 13,
+  "totalBytes": 956322,
+  "items": [
+    {
+      "id": "IMG-01",
+      "file": "01-MV22B-鱼鹰半倾转飞行全姿.webp",
+      "bucket": "外观全景",
+      "variant": "MV-22B 过渡模态",
+      "caption": "USMC MV-22B 鱼鹰在半倾转过渡走廊（~55°）姿态下带起落架飞行，清晰展现倾转短舱、高单翼与 H 型双垂尾。",
+      "callouts": [
+        "高单翼翼尖全动倾转短舱可平滑旋转 0°–97°",
+        "前翼肋与双垂尾标志性气动耦合抗尾流设计"
+      ],
+      "width": 1280,
+      "height": 854,
+      "bytes": 20720,
+      "sha256": "f0e1ef87c0a90142780dba37d7a4d9d60413da4ba5fde944c690897216c25662",
+      "license": "Public domain",
+      "author": "Lance Cpl. John Allen",
+      "date": "2024-04-21 06:46:39",
+      "sourceTitle": "File:MV-22B Osprey (8353069).jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:MV-22B_Osprey_(8353069).jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/01-MV22B-鱼鹰半倾转飞行全姿.jpg"
+    },
+    {
+      "id": "IMG-02",
+      "file": "02-CV22B-空军特战暗色涂装平飞.webp",
+      "bucket": "外观全景",
+      "variant": "CV-22B 固定翼巡航",
+      "caption": "USAF CV-22B 处于 0° 固定翼平飞模式高速穿越峡谷，机头集成 TF/TA 地形跟踪雷达与机鼻 FLIR。",
+      "callouts": [
+        "短舱压平 0° 转入高亚音速螺旋桨平飞，航速超 500 km/h",
+        "SCAV-132 对 CV-22B 默认配备暗绿重装战术斜带低可视涂装"
+      ],
+      "width": 922,
+      "height": 658,
+      "bytes": 161468,
+      "sha256": "cc29a232c1c7711e2d17b903f9f8ce305aa531e9a935ed5298529c11c8fd73cf",
+      "license": "Public domain",
+      "author": "U.S. Air Force photo/Staff Sgt. Markus Maier",
+      "date": "2007-08-07",
+      "sourceTitle": "File:CV-22 Osprey in flight.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:CV-22_Osprey_in_flight.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/02-CV22B-空军特战暗色涂装平飞.jpg"
+    },
+    {
+      "id": "IMG-03",
+      "file": "02B-MV22B-外挂吊运重装备实战.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "MV-22B 单点悬停吊运",
+      "caption": "USMC MV-22B 悬停（~90° 垂起模态）使用腹部吊点向地面轻型拖车挂接单索外挂装具（实证选型 V1 可见外挂基准）。",
+      "callouts": [
+        "双 11.6 米巨型三叶旋翼形成对称双涡核烈风下洗尘幕",
+        "带载巡航阶段采用 48°–55° 半倾转过渡态保留安全离地间隙与外挂可见性"
+      ],
+      "width": 1280,
+      "height": 853,
+      "bytes": 114260,
+      "sha256": "16750c3e0ce894d072084dd0f2bc16eeff77901b57b777559393863bcc26e235",
+      "license": "Public domain",
+      "author": "U.S. Marine Corps",
+      "date": "2020-11-18",
+      "sourceTitle": "File:Sling Load (6980676).jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Sling_Load_(6980676).jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/02B-MV22B-外挂吊运重装备实战.jpg"
+    },
+    {
+      "id": "IMG-04",
+      "file": "03-MV22B-航母甲板悬停与下洗.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "MV-22B 两栖攻击舰甲板作业",
+      "caption": "两栖攻击舰甲板上 MV-22B 处于 90° 直升机垂直起降模态，短舱垂立与双旋翼翼尖白带清晰。",
+      "callouts": [
+        "左右短舱通过机翼内互联传动轴（ICDS）确保单发失效时双桨仍同步驱动",
+        "双发尾喷管在 90° 模态垂直向下喷射高温高速燃气"
+      ],
+      "width": 1280,
+      "height": 720,
+      "bytes": 84544,
+      "sha256": "c317556e7bb0aafe7fd2c392e54f710bb9997bb74cb19b11ff66ceaba9662aec",
+      "license": "Public domain",
+      "author": "Lance Cpl. John Allen",
+      "date": "2024-04-24 15:11:22",
+      "sourceTitle": "File:MV-22B Osprey on USS Wasp (8361400).jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:MV-22B_Osprey_on_USS_Wasp_(8361400).jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/03-MV22B-航母甲板悬停与下洗.jpg"
+    },
+    {
+      "id": "IMG-05",
+      "file": "04-CMV22B-舰队型半倾转高可视短舱.webp",
+      "bucket": "任务与吊运实拍",
+      "variant": "CMV-22B 半倾转急刹",
+      "caption": "CMV-22B 于航母甲板执行约 80°–96° 大倾角进场减速接地，甲板面双核喷流与机身近似水平微仰姿态显而易见。",
+      "callouts": [
+        "通过短舱后倾 96° 实现反推急刹，无需像常规直升机那样机头大幅上仰 20°+",
+        "机身维持 +5°..+7° 微仰即可稳定刹停并打开尾舱门/悬停投放"
+      ],
+      "width": 1280,
+      "height": 800,
+      "bytes": 70384,
+      "sha256": "645ce04ec6a06bc1c0076fa378ab0232c92ba53cdfca88a2aea38f678b36712c",
+      "license": "Public domain",
+      "author": "U.S. Navy photo by Mass Communication Specialist 3rd Class Isaiah B. Goessl",
+      "date": "8 November 2023",
+      "sourceTitle": "File:Bell-Boeing CMV-22B Osprey of VRM-30 takes off from USS Carl Vinson (CVN-70) in the Pacific Ocean on 8 November 2023 (231108-N-TD381-1225).jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Bell-Boeing_CMV-22B_Osprey_of_VRM-30_takes_off_from_USS_Carl_Vinson_(CVN-70)_in_the_Pacific_Ocean_on_8_November_2023_(231108-N-TD381-1225).jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/04-CMV22B-舰队型半倾转高可视短舱.jpg"
+    },
+    {
+      "id": "IMG-06",
+      "file": "05-MV22B-夜间双桨叶微光涡环轨迹.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "MV-22B 夜间叶尖形成光环",
+      "caption": "MV-22B 夜间高功率试车时，11.6 米（38ft）三叶旋翼尖端夜间编队灯高速拉出标志性双青绿微光环。",
+      "callouts": [
+        "SCAV-134 实装 38ft 桨尖微光弧（亮度控制在 1.16 严格零 Bloom 白雾过曝）",
+        "双短舱防撞红闪与座舱 NVG 绿光夜景对比极具辨识度"
+      ],
+      "width": 1280,
+      "height": 720,
+      "bytes": 35578,
+      "sha256": "b8aaa911c9ef8acbdaeae71459ade924cf0e33123e2c92227c3635e13726118b",
+      "license": "Public domain",
+      "author": "Corporal Patrick King, United States Marine Corps",
+      "date": "2021-11-30",
+      "sourceTitle": "File:MV-22 Osprey after dark.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:MV-22_Osprey_after_dark.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/05-MV22B-夜间双桨叶微光涡环轨迹.jpg"
+    },
+    {
+      "id": "IMG-07",
+      "file": "06-V22-三视图线稿参考.webp",
+      "bucket": "三视图与线图",
+      "variant": "V-22 双模态对比三视图",
+      "caption": "MV-22B 直升机模态（90°）与固定翼平飞模态（0°）六视图精确机械对比。",
+      "callouts": [
+        "旋翼直径 11.61 m，地面平飞禁止前倾，半倾转 48°–55° 兼顾升力与桨尖离地净空",
+        "左右短舱枢轴与全机翼展（25.54 m 含桨盘）比例标尺"
+      ],
+      "width": 1142,
+      "height": 1280,
+      "bytes": 47366,
+      "sha256": "516f2508c3e39bcc746a6dc90b86d54e8cd9e451471beb03dc5573851595b2bb",
+      "license": "CC BY 3.0",
+      "author": "Jetijones",
+      "date": "2011-03-28",
+      "sourceTitle": "File:Bell Boeing MV-22 Osprey line drawing.svg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:Bell_Boeing_MV-22_Osprey_line_drawing.svg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/06-V22-三视图线稿参考.png"
+    },
+    {
+      "id": "IMG-08",
+      "file": "07-V22-玻璃座舱航电仪表特写.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "V-22 玻璃化数字驾驶舱",
+      "caption": "V-22 全玻璃座舱特写：4 块彩色 MFD 与中央 TCL 推力控制杆+短舱倾转拇指滚轮（Nacelle Tilt Thumbwheel）。",
+      "callouts": [
+        "飞行员通过左推力杆拇指滚轮实现从 0° 到 97.5°（后倾 7.5° 反推）无级倾转",
+        "全权三余度数字电传自动接管直升机周期距与固定翼副翼混控"
+      ],
+      "width": 1200,
+      "height": 800,
+      "bytes": 144162,
+      "sha256": "fd37aca31965afb7f9e79e140544e76d11a1403e30071561fc19140a1bb6369d",
+      "license": "CC BY-SA 3.0",
+      "author": "Boevaya mashina",
+      "date": "2021-09-19",
+      "sourceTitle": "File:USAF Boeing V-22 cockpit.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:USAF_Boeing_V-22_cockpit.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/07-V22-玻璃座舱航电仪表特写.jpg"
+    },
+    {
+      "id": "IMG-09",
+      "file": "09-本仓MV22B实机三维参考基线.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "本仓 US_MV-22_b",
+      "caption": "Scavenger 正式资产库 US_MV-22_b 五槽位拆分模型基线（hull + tilt_nacelle_left/right + rotor_left/right）。",
+      "callouts": [
+        "短舱枢轴精确锚定翼尖（±6.31m），驱动旋翼随动零断裂",
+        "左右尾喷管热排气按 SCAV-134 设计直接挂接短舱子节点实现 0°→96° 实时转向"
+      ],
+      "width": 768,
+      "height": 768,
+      "bytes": 7552,
+      "sha256": "c168fbb374e179cdb9737d9e777aa7d8a3c0160f9ba9ae5515dba82e147ee8c3",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (US_MV-22_b-MV-22B-Osprey.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/09-本仓MV22B实机三维参考基线.png"
+    },
+    {
+      "id": "IMG-10",
+      "file": "10-本仓CV22B实机三维参考基线.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "本仓 US_CV-22_b",
+      "caption": "Scavenger 正式资产库 US_CV-22_b 空中特战型三维基线（含机鼻雷达与特战航电鼓包）。",
+      "callouts": [
+        "与 MV-22B 共享五槽位倾转拓扑与 US_V-22_Osprey_Rotor 无缝循环引擎声"
+      ],
+      "width": 768,
+      "height": 768,
+      "bytes": 7660,
+      "sha256": "84ed044bbb528fd8d06fe8151070c6efb5a526af5f97beba3a50cbd6a90fa49b",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (US_CV-22_b-CV-22B-Osprey.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/10-本仓CV22B实机三维参考基线.png"
+    },
+    {
+      "id": "IMG-11",
+      "file": "11-本仓MV22B隔离护卫专机45度实拍.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "US_MV-22_b 隔离护卫涂装",
+      "caption": "SCAV-132 实装 540p 实机截图：MV-22B 在 45° 半倾转姿态启用「隔离护卫」斜切双色涂装。",
+      "callouts": [
+        "主表面精准匹配 m_ext_0 与专属图集，双短舱冠带、机翼前缘、双垂尾 04 与机身 ☣ MV-22B 完整对齐",
+        "旋转桨叶内外双条带警示环随 45° 短舱同步倾斜"
+      ],
+      "width": 1280,
+      "height": 719,
+      "bytes": 47998,
+      "sha256": "e96f78adb2ebacf3bfc890466e41068a7eaa05d47591f06d1e25c2e23ba3b8e7",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (armory-mv22-escort-hero.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/11-本仓MV22B隔离护卫专机45度实拍.png"
+    },
+    {
+      "id": "IMG-12",
+      "file": "12-本仓CV22B暗绿斜带45度实拍.webp",
+      "bucket": "本仓模型实拍对照",
+      "variant": "US_CV-22_b 暗绿战术斜带",
+      "caption": "SCAV-132 实装 540p 实机截图：CV-22B 在 45° 姿态启用方案 B 暗绿重装战术斜带，双垂尾标注 05。",
+      "callouts": [
+        "方案 B 暗绿与赭黄双斜带跨越机身、机背与短舱中段环箍，玻璃座舱与内饰严格隔离未染色"
+      ],
+      "width": 1280,
+      "height": 719,
+      "bytes": 48142,
+      "sha256": "8cd7bc184779b8d4d6f6a89efb2541a9fbadf08619d60e23eb986a4ef5c02783",
+      "license": "Project Internal Baseline",
+      "author": "Scavenger 129-Vehicle Runtime",
+      "date": "2026-12-09",
+      "sourceTitle": "本地实机三维基线图 (armory-cv22-tactical-hero.png)",
+      "sourcePageUrl": "",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/12-本仓CV22B暗绿斜带45度实拍.png"
+    },
+    {
+      "id": "IMG-13",
+      "file": "08-V22-尾舱门与货运机降特写.webp",
+      "bucket": "关键细节与舰载构型",
+      "variant": "MV-22B 尾部液压跳板",
+      "caption": "MV-22B 后货舱开启实景：可容纳 24 名全副武装士兵或小型轻型车辆。",
+      "callouts": [
+        "双 H 型垂尾为后舱门上方离机提供了干净清晰的尾部安全通道"
+      ],
+      "width": 1280,
+      "height": 853,
+      "bytes": 166488,
+      "sha256": "8e200446c8bc796aa65b3edf69f8bc1623c89d855788064b95d8e2b43cb20cc3",
+      "license": "Public domain",
+      "author": "ENS Alexander Perrien",
+      "date": "Taken on 12 November 2013",
+      "sourceTitle": "File:A U.S. Marine assigned to Marine Medium Tiltrotor Squadron (VMM) 166 mans the rear cargo hatch of an MV-22 Osprey tiltrotor aircraft during a flight over Camp Lemonnier, Djibouti, and its surrounding area 131112-N-UN924-046.jpg",
+      "sourcePageUrl": "https://commons.wikimedia.org/wiki/File:A_U.S._Marine_assigned_to_Marine_Medium_Tiltrotor_Squadron_(VMM)_166_mans_the_rear_cargo_hatch_of_an_MV-22_Osprey_tiltrotor_aircraft_during_a_flight_over_Camp_Lemonnier,_Djibouti,_and_its_surrounding_area_131112-N-UN924-046.jpg",
+      "localOriginalRel": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/08-V22-尾舱门与货运机降特写.jpg"
+    }
+  ]
+}

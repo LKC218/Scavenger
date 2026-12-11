@@ -6,24 +6,29 @@ import { registerPauseAndSettingsModule } from './暂停与系统设置.mjs';
 import { registerStageViewportModule } from './舞台视口与顶栏通知.mjs';
 import { registerDeployCargoModule } from './部署货舱与编队.mjs';
 import { registerDeployTableModule } from './部署发牌桌视图.mjs';
+import { registerDeployFlyoutAndDragModule } from './部署选机浮盘与拖放.mjs';
 import { registerDeployDragModule } from './部署拖拽与货舱投送.mjs';
 import { registerDeploySortieModule } from './部署出击与空战流转.mjs';
+import { registerFixedWingSupportModule } from './固定翼支援面板.mjs';
 import { registerBattleDeckModule } from './实战兵牌坞.mjs';
 import { registerUnitDetailModule } from './单位详情与空战调试栏.mjs';
 import { registerCmdRadarModule } from './指令盘与雷达实况.mjs';
 import { registerInteractionLabsModule } from './交互与实验模式装配.mjs';
+import { registerTransportCameraModule } from './运输机镜头追踪.mjs';
 import { registerFullPrecisionModule } from './流式全精度升级.mjs';
 import { registerUiEventsAndDebugModule } from './界面事件与调测句柄.mjs';
 function createBattleRuntime() {
   return {
     v: {
       activeCardDragSession: null,
+      activeExternalDeployDrag: null,
       activeCombatSystemRef: null,
       activeFogBoundsRef: null,
       activeInteractionRef: null,
       activePackedHeightRef: null,
       activePickCargoItems: null,
       activePrefs: null,
+      activeSupportPreview: null,
       activeTerrainUniformsRef: null,
       activeTransportAirdropRef: null,
       activeVfxEngineRef: null,
@@ -37,12 +42,18 @@ function createBattleRuntime() {
       deployCargoItems: [],
       deployCargoPreferredTier: null,
       deployCatalogCache: [],
-      deployDockLockedTier: null,
+      deployDefaultRotorTier: 'ch53',
+      deployDockLockedTier: 'ch53',
       deployDrawerHideTimer: 0,
       deployFlipActiveUntilMs: 0,
       deployHoverSlug: null,
       deployInspectSlug: null,
-      deployPreferredTier: null,
+      deployPickTempOverride: false,
+      deployPreferredTier: 'ch53',
+      deploySearchOpen: false,
+      shiftKeyHeld: false,
+      shiftRapidDropCount: 0,
+      shiftRapidReenterTimer: 0,
       globalSimNowSec: 0,
       heavyDealCommitQueue: Promise.resolve(),
       hordeLabCanvasClickCleanup: null,
@@ -96,11 +107,13 @@ function registerLifecycleHandlers(rt) {
     }
     rt.airAudio?.dispose?.();
     rt.spatialAudio?.dispose?.();
+    rt.specialPayloads?.dispose?.();
     rt.v.activeTransportAirdropRef?.dispose?.();
     rt.v.activeCombatSystemRef?.dispose?.();
     rt.v.activeInteractionRef?.adapter?.dispose?.();
     rt.v.activeInteractionRef?.cameraCtrl?.dispose?.();
     rt.v.activeInteractionRef?.dispose?.();
+    rt.outskirtsSkirt?.userData?.outskirtsController?.dispose?.();
     rt.v.activeVfxEngineRef?.dispose?.();
     rt.pipCamCtrl?.dispose?.();
     rt.vehicleEnvMaps?.dispose?.();
@@ -263,27 +276,11 @@ function registerMainLoopController(rt) {
         if (trackDiag) tAfterSim = performance.now();
         const isDeployTable = Boolean(hudGridEl?.classList.contains('is-deploy-table'));
         const isDeployPick = Boolean(hudGridEl?.classList.contains('is-deploy-pick'));
-        const isCardMotionActive = Boolean(
-          rt.v.activeCardDragSession
-          || heavyCardAnim?.isAnimating?.()
-          || now < rt.v.deployFlipActiveUntilMs,
-        );
-        // 卡片翻面/飞行/拖拽的短窗口内冻结背后 3D 渲染（0 FPS 保持静态帧），让 blur(8px) 毛玻璃 100% 命中静态 GPU 缓存零模糊重算；静止时 30fps，退桌立刻恢复满帧
-        let shouldRender3DFrame = true;
-        if (isDeployTable) {
-          if (isCardMotionActive && rt.v.lastDeployTableRenderMs > 0) {
-            shouldRender3DFrame = false;
-            deployPerfDiag.deployTableMotionFrozenFrames += 1;
-          } else {
-            shouldRender3DFrame = rt.v.lastDeployTableRenderMs === 0 || (now - rt.v.lastDeployTableRenderMs) >= 33;
-          }
-        } else {
-          rt.v.lastDeployTableRenderMs = 0;
-        }
+        // 路线 A 左上极简窄侧栏释放 60%+ 实时 3D 战场，不再冻结/限帧主 3D、也不跳过雷达与 Live PiP
+        const shouldRender3DFrame = true;
+        rt.v.lastDeployTableRenderMs = 0;
         if (state.coreReady) {
-          if (isDeployTable || isDeployPick) {
-            if (isDeployTable) deployPerfDiag.deployTablePipSkipped += 1;
-          } else {
+          if (!isDeployPick) {
             renderPipWindow(now, { force: false });
           }
           if (trackDiag) tAfterPip = performance.now();
@@ -300,11 +297,21 @@ function registerMainLoopController(rt) {
               hoveredId: combatSystem.hoveredUnitId,
               interactionMode: rt.v.interaction?.arbiter?.getMode?.() || 'play',
               airStrikePreview: rt.v.interaction?.getAirStrikePreview?.() || null,
+              supportPreview: rt.v.activeSupportPreview || null,
               queryGroundHeight: (x, z) => support.heightAt(x, z),
             });
           }
         }
         if (shouldRender3DFrame) {
+          rt.outskirtsSkirt?.userData?.outskirtsController?.updateFrame?.({
+            camera,
+            center: state.center,
+            span: state.span,
+            internalHeight: state.internalHeight,
+            nowSec,
+            heroUnits: combatSystem?.heroUnits,
+            transportAirdrop: rt.v.activeTransportAirdropRef,
+          });
           const applyShake = Boolean(microShake && microShake.magnitude > 0.001 && Number.isFinite(microShake.x));
           const savedCamX = camera.position.x;
           const savedCamY = camera.position.y;
@@ -315,7 +322,6 @@ function registerMainLoopController(rt) {
           }
           renderMainScene();
           if (isDeployTable) {
-            rt.v.lastDeployTableRenderMs = now;
             deployPerfDiag.deployTableMain3dRendered += 1;
           } else {
             deployPerfDiag.normalModeMain3dRendered += 1;
@@ -328,16 +334,9 @@ function registerMainLoopController(rt) {
           if (state.coreReady) {
             rt.v.interaction.renderOverlay();
           }
-        } else {
-          deployPerfDiag.deployTableMain3dSkipped += 1;
-          if (trackDiag) tAfterRender = performance.now();
         }
         if (state.coreReady) {
-          if (isDeployTable) {
-            deployPerfDiag.deployTableMinimapSkipped += 1;
-          } else {
-            drawMinimap(now);
-          }
+          drawMinimap(now);
         }
         if (trackDiag) tAfterOverlay = performance.now();
 
@@ -375,12 +374,12 @@ function registerMainLoopController(rt) {
         }
         if (uiTickAcc >= 140 && !state.hudHidden) {
           uiTickAcc = 0;
-          if (!isDeployTable) {
-            renderInspector();
-            renderCmdGrid();
-          }
+          renderInspector();
+          renderCmdGrid();
           renderCardDeck({ metricsOnly: true });
           syncTopbarTelemetry();
+          rt.fn.syncFixedWingSupportUi?.();
+          rt.fn.refreshAirliftFlyoutIfOpen?.();
           syncAirLabHeaderBadges();
           syncGamepadHudChrome();
         }
@@ -446,12 +445,15 @@ async function bootBattlefield() {
   const mStage = registerStageViewportModule(rt);
   const mDeployCargo = registerDeployCargoModule(rt);
   const mDeployTable = registerDeployTableModule(rt);
+  const mDeployFlyout = registerDeployFlyoutAndDragModule(rt);
   const mDeployDrag = registerDeployDragModule(rt);
   const mDeploySortie = registerDeploySortieModule(rt);
+  const mFwSupport = registerFixedWingSupportModule(rt);
   const mBattleDeck = registerBattleDeckModule(rt);
   const mUnitDetail = registerUnitDetailModule(rt);
   const mCmdRadar = registerCmdRadarModule(rt);
   const mInteractionLabs = registerInteractionLabsModule(rt);
+  const mTransportCam = registerTransportCameraModule(rt);
   const mFullPrecision = registerFullPrecisionModule(rt);
   const mUiEvents = registerUiEventsAndDebugModule(rt);
   const mMainLoop = registerMainLoopController(rt);
@@ -462,11 +464,14 @@ async function bootBattlefield() {
   mDeployTable.mount();
   mDeployDrag.mount();
   mDeploySortie.mount();
+  mFwSupport.mount();
   mBattleDeck.mount();
   mUnitDetail.mount();
   mPause.mountLate();
+  mDeployFlyout.mount();
   mCmdRadar.mount();
   await mInteractionLabs.mount();
+  mTransportCam.mount();
   await mFullPrecision.mountPrewarm();
   mUiEvents.mountListenersAndCoreReady();
   mMainLoop.start();

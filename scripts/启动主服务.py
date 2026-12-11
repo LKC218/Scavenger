@@ -40,7 +40,7 @@ from contextlib import contextmanager
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import parse_qs, unquote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 if sys.platform == "win32":
@@ -64,6 +64,10 @@ AUDIO_APP_DIR = ROOT / "src" / "音效索引"
 ZOM_APP_DIR = ROOT / "src" / "程序化丧尸"
 TECH_VAULT_APP_DIR = ROOT / "src" / "技术资料库"
 TECH_VAULT_DOCS_DIR = ROOT / "docs" / "技术资料库"
+WEAPON_VAULT_APP_DIR = ROOT / "src" / "武器资料库"
+WEAPON_VAULT_DOCS_DIR = ROOT / "docs" / "武器资料库"
+WEAPON_VAULT_LOCAL_DIR = ROOT / "local-data" / "武器资料库"
+CODEX_APP_DIR = ROOT / "src" / "百科全书"
 
 MAP_DATA_DIR = ROOT / "local-data" / "程序化地图" / "V001-fcf46de3"
 VEH_DATA_DIR = ROOT / "local-data" / "程序化载具" / "V001-b4570e71"
@@ -144,6 +148,8 @@ ROUTE_ALIASES: dict[str, str] = {
     "/": "/",
     "armory": "/armory",
     "settings": "/settings",
+    "codex": "/codex",
+    "encyclopedia": "/codex",
     "play": "/play",
     "editor": "/editor",
     "air-lab": "/air-lab",
@@ -159,10 +165,11 @@ ROUTE_ALIASES: dict[str, str] = {
     "dualsense-lab": "/dev/dualsense-lab",
     "zombies-lab": "/dev/zombies-lab",
     "tech-vault": "/dev/tech-vault",
+    "weapon-vault": "/dev/weapon-vault",
     "airdrop-lab": "/dev/airdrop-lab",
     "airdroplab": "/dev/airdrop-lab",
 }
-QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "airdrop-lab", "horde-lab", "armory", "settings", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab", "tech-vault")
+QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "airdrop-lab", "horde-lab", "armory", "settings", "codex", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab", "tech-vault", "weapon-vault")
 CONTROL_ACTIONS = ("open", "start", "stop", "restart", "status", "menu", "logs", "serve", "help")
 ALL_ACTIONS = CONTROL_ACTIONS + QUICK_ROUTE_ACTIONS
 
@@ -219,6 +226,7 @@ CONTENT_TYPES = {
     ".mjs": "text/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".md": "text/markdown; charset=utf-8",
+    ".pdf": "application/pdf",
     ".svg": "image/svg+xml; charset=utf-8",
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -842,10 +850,18 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return ZOM_APP_DIR / "index.html"
         if raw_path in ("/dev/tech-vault", "/dev/tech-vault/"):
             return TECH_VAULT_APP_DIR / "index.html"
+        if raw_path in ("/dev/weapon-vault", "/dev/weapon-vault/"):
+            return WEAPON_VAULT_APP_DIR / "index.html"
+        if raw_path in ("/codex", "/codex/") or raw_path.startswith("/codex/"):
+            return CODEX_APP_DIR / "index.html"
         if raw_path in ("/dev/airdrop-lab", "/dev/airdrop-lab/"):
             return MAP_APP_DIR / "空运投送试验台.html"
         if raw_path.startswith("/tech-vault-docs/"):
             return safe_under(TECH_VAULT_DOCS_DIR, raw_path[len("/tech-vault-docs/") :])
+        if raw_path.startswith("/weapon-vault-docs/"):
+            return safe_under(WEAPON_VAULT_DOCS_DIR, raw_path[len("/weapon-vault-docs/") :])
+        if raw_path.startswith("/weapon-vault-local/"):
+            return safe_under(WEAPON_VAULT_LOCAL_DIR, raw_path[len("/weapon-vault-local/") :])
 
         # 5. 开发工具保留视图：前线资产库 & 音效索引
         if raw_path == "/dev/library/":
@@ -1046,8 +1062,54 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "ui_spec_version": "V2.3",
                 "render_baseline": "stylized-680p-v1",
                 "source_sha256": compute_ui_spec_sha(),
-                "routes": ["/", "/armory", "/settings", "/play", "/editor", "/air-lab", "/airdrop-lab", "/horde-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab", "/dev/tech-vault", "/dev/airdrop-lab"],
+                "routes": ["/", "/armory", "/settings", "/codex", "/play", "/editor", "/air-lab", "/airdrop-lab", "/horde-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab", "/dev/tech-vault", "/dev/weapon-vault", "/dev/airdrop-lab"],
             }, send_body=send_body)
+            return
+
+        if raw_path == "/api/weapon-vault/local-files":
+            params = parse_qs(parsed.query)
+            weapon_id = params.get("id", [""])[0].strip()
+            if not weapon_id or "/" in weapon_id or "\\" in weapon_id or ".." in weapon_id or ":" in weapon_id:
+                self._send_json({"ok": False, "available": False, "error": "invalid weapon id", "files": []}, status=400, send_body=send_body)
+                return
+            local_dir = safe_under(WEAPON_VAULT_LOCAL_DIR, weapon_id)
+            manifest_path = (local_dir / "来源清单.json") if local_dir else None
+            if not manifest_path or not manifest_path.is_file():
+                self._send_json({"ok": True, "available": False, "weaponId": weapon_id, "totalFiles": 0, "totalBytes": 0, "files": []}, send_body=send_body)
+                return
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                out_files = []
+                total_bytes = 0
+                for rec in manifest.get("files", []):
+                    rel = str(rec.get("relPath") or "").replace("\\", "/").lstrip("/")
+                    target = safe_under(local_dir, rel) if rel else None
+                    if not target or not target.is_file():
+                        continue
+                    f_bytes = int(target.stat().st_size)
+                    total_bytes += f_bytes
+                    url_parts = "/".join(quote(p, safe="") for p in [weapon_id, *rel.split("/")])
+                    out_files.append({
+                        "id": rec.get("id", ""),
+                        "kind": rec.get("kind", "file"),
+                        "title": rec.get("title", ""),
+                        "relPath": rel,
+                        "bytes": f_bytes,
+                        "sha256": rec.get("sha256", ""),
+                        "mime": rec.get("mime", ""),
+                        "license": rec.get("license", ""),
+                        "url": f"/weapon-vault-local/{url_parts}",
+                    })
+                self._send_json({
+                    "ok": True,
+                    "available": len(out_files) > 0,
+                    "weaponId": weapon_id,
+                    "totalFiles": len(out_files),
+                    "totalBytes": total_bytes,
+                    "files": out_files,
+                }, send_body=send_body)
+            except Exception as exc:
+                self._send_json({"ok": False, "available": False, "error": str(exc), "files": []}, status=500, send_body=send_body)
             return
 
         if raw_path in ("/api/status", "/api/ui-spec/status"):
@@ -1189,7 +1251,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         has_query = bool(parsed.query)
 
         is_immutable = (
-            ext in (".scvmap", ".scvveh", ".scvi", ".scvh", ".scvp", ".scvs", ".scvt", ".scvb", ".scvc", ".scvzom", ".glb", ".webp", ".png", ".ktx2", ".wasm", ".bin", ".js", ".mjs", ".ogg", ".flac")
+            ext in (".scvmap", ".scvveh", ".scvh", ".scvp", ".scvs", ".scvt", ".scvb", ".scvc", ".scvzom", ".glb", ".webp", ".png", ".ktx2", ".wasm", ".bin", ".js", ".mjs", ".ogg", ".flac")
             and (
                 raw_path.startswith(("/vendor/", "/vehicles/", "/v3/", "/orig/", "/media/", "/portraits/", "/zombies-v1/"))
                 or (has_query and raw_path.startswith(("/b0/", "/b1/", "/b2/", "/b3/", "/b4/", "/public/assets/")))
@@ -2277,6 +2339,7 @@ def interactive_menu(port: int) -> int:
         "7": ("系统设置", "/settings"),
         "8": ("9km 尸群实验室", "/horde-lab"),
         "9": ("固定翼试飞台", "/air-lab"),
+        "c": ("百科全书", "/codex"),
     }
     while True:
         st = collect_status(port)
@@ -2295,7 +2358,7 @@ def interactive_menu(port: int) -> int:
         else:
             print("当前状态: 未运行", flush=True)
 
-        print("快捷键: [1]大厅 [2]武器库 [3]实战 [4]编辑器 [5]UI规范 [6]资产库 [7]设置 [8]尸群实验 [9]固定翼台", flush=True)
+        print("快捷键: [1]大厅 [2]武器库 [3]实战 [4]编辑器 [5]UI规范 [6]资产库 [7]设置 [8]尸群实验 [9]固定翼台 [c]百科全书", flush=True)
         print("        [r]平滑重启 [s]停止服务 [l]查看最近日志 [回车]刷新 [q]退出", flush=True)
         try:
             choice = input("请选择操作: ").strip().lower()

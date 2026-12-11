@@ -241,6 +241,48 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
   };
 }
 
+/**
+ * 落点引导组临时视野源：把「已下单、仍锁定在途（运输机投送中）」的地面单位落点转为虚拟侦察单位
+ * （archetype = lz_beacon，半径由 deriveUnitReconProfile 派生，精细穿透、不写入 G 历史探索）。
+ * 单位落地解锁后 deployInbound 清空，视野源自动移除，由单位自身视野接管；撤单移除单位同理。
+ * @param {Array<object>} heroUnits 运行时己方单位列表
+ * @param {Array<object>} out 调用方复用输出数组（追加写入，不清空）
+ * @param {Map<string, object>} pool 虚拟单位对象池（按单位 ID 复用，零热路径 GC；自动回收离场条目）
+ */
+export function appendLzBeaconFogUnits(heroUnits, out, pool) {
+  const list = Array.isArray(heroUnits) ? heroUnits : [];
+  for (const entry of pool.values()) entry._alive = false;
+  for (let i = 0; i < list.length; i += 1) {
+    const u = list[i];
+    const inb = u?.deployInbound;
+    if (!u || u.evacuated || u.destroyed || !inb?.locked || inb.kind !== 'airdrop') continue;
+    const x = Number(inb.targetX);
+    const z = Number(inb.targetZ);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+    const key = String(u.id ?? i);
+    let vu = pool.get(key);
+    if (!vu) {
+      vu = {
+        id: `lz_beacon_${key}`,
+        role: 'ground',
+        archetype: 'lz_beacon',
+        faction: 'friendly',
+        node: { visible: true, position: { x, z } },
+        _alive: true,
+      };
+      pool.set(key, vu);
+    }
+    vu.node.position.x = x;
+    vu.node.position.z = z;
+    vu._alive = true;
+    out.push(vu);
+  }
+  for (const [key, entry] of pool) {
+    if (!entry._alive) pool.delete(key);
+  }
+  return out;
+}
+
 export class FogOfWarEngine {
   /**
    * @param {{

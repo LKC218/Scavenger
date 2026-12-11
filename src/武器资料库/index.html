@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger 武器研究档案 · Agent 与开发考据台</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg" />
+  <link rel="stylesheet" href="/ui/令牌.css" />
+  <link rel="stylesheet" href="/ui/组件.css" />
+  <link rel="stylesheet" href="/src/武器资料库/样式.css" />
+</head>
+<body class="wv-body">
+  <header class="wv-topbar">
+    <div class="wv-brand">
+      <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
+        <span class="ui-back-home-arrow" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.5 3.5L5 8l4.5 4.5" />
+          </svg>
+        </span>
+        <span>返回大厅</span>
+      </a>
+      <div class="wv-brand-text">
+        <span class="ui-eyebrow">RESEARCH ARCHIVE · WEAPON-VAULT-V1</span>
+        <h1>武器研究档案 · Agent 与开发考据台</h1>
+      </div>
+    </div>
+    <div class="wv-topbar-meta">
+      <span class="wv-pill wv-pill--gold" id="wv-vault-ver">加载中…</span>
+      <span class="wv-pill" id="wv-count-badge">0 份档案</span>
+      <span class="wv-pill wv-pill--mono" id="wv-local-badge">本地原件: 检测中…</span>
+      <a class="ui-btn ui-btn--sm" href="/codex">玩家百科全书</a>
+      <a class="ui-btn ui-btn--sm" href="/dev/tech-vault">技术资料库</a>
+      <a class="ui-btn ui-btn--sm" href="/dev/airdrop-lab">空运试验台</a>
+      <a class="ui-btn ui-btn--sm ui-btn--primary" href="/armory">3D 武器库</a>
+    </div>
+  </header>
+
+  <main class="wv-shell">
+    <!-- 左栏：武器目录与分类检索 -->
+    <aside class="wv-sidebar ui-pod" aria-label="武器资料库目录">
+      <div class="wv-sidebar-head">
+        <label class="wv-sr-only" for="wv-search">检索武器档案</label>
+        <input
+          id="wv-search"
+          class="wv-search"
+          type="search"
+          placeholder="搜索代号、型号、标签或本仓单位…"
+          autocomplete="off"
+        />
+        <div class="wv-filter-group" id="wv-category-filters" role="group" aria-label="按装备分类筛选"></div>
+      </div>
+      <div class="wv-entry-list" id="wv-entry-list" role="listbox" aria-label="已入库武器档案"></div>
+      <div class="wv-sidebar-foot" id="wv-sidebar-foot"></div>
+    </aside>
+
+    <!-- 主工作区：九维全量装备档案 -->
+    <section class="wv-main" id="wv-main" aria-label="武器档案详情">
+      <div class="wv-loading-card ui-pod" id="wv-loading">正在加载武器资料库索引与示范档案…</div>
+    </section>
+  </main>
+
+  <!-- 全屏图库灯箱（接入 createEscStack） -->
+  <div class="wv-lightbox" id="wv-lightbox" hidden role="dialog" aria-modal="true" aria-label="实拍图库大图检视">
+    <div class="wv-lightbox-backdrop" id="wv-lightbox-backdrop"></div>
+    <div class="wv-lightbox-dialog ui-pod">
+      <div class="wv-lightbox-head">
+        <div class="wv-lightbox-title-wrap">
+          <span class="wv-pill wv-pill--gold" id="wv-lb-id">IMG-01</span>
+          <span class="wv-pill" id="wv-lb-bucket">外观全景</span>
+          <strong id="wv-lb-variant">CH-53K King Stallion</strong>
+        </div>
+        <div class="wv-lightbox-actions">
+          <a class="ui-btn ui-btn--sm" id="wv-lb-local-link" href="#" target="_blank" rel="noopener" hidden>打开本地高清原图</a>
+          <a class="ui-btn ui-btn--sm" id="wv-lb-source-link" href="#" target="_blank" rel="noopener" hidden>外部出处</a>
+          <button type="button" class="ui-btn ui-btn--sm" id="wv-lb-prev" aria-label="上一张">← 上一张</button>
+          <button type="button" class="ui-btn ui-btn--sm" id="wv-lb-next" aria-label="下一张">下一张 →</button>
+          <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="wv-lb-close" aria-label="关闭灯箱">关闭 (ESC)</button>
+        </div>
+      </div>
+      <div class="wv-lightbox-body">
+        <div class="wv-lightbox-stage">
+          <img id="wv-lb-img" alt="" />
+        </div>
+        <aside class="wv-lightbox-meta">
+          <p class="wv-lb-caption" id="wv-lb-caption"></p>
+          <div class="wv-lb-section">
+            <span class="ui-eyebrow">关键观测点（CALLOUTS）</span>
+            <ul class="wv-callout-list" id="wv-lb-callouts"></ul>
+          </div>
+          <div class="wv-lb-section">
+            <span class="ui-eyebrow">版权与校验信息</span>
+            <dl class="wv-meta-dl" id="wv-lb-tech"></dl>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/武器资料库/应用.mjs"></script>
+</body>
+</html>

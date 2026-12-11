@@ -34,6 +34,7 @@
         <span class="app-nav-gp-hint" id="nav-gp-l1" aria-hidden="true"></span>
         <button type="button" class="ui-skew-tab is-active" data-route="/" aria-current="page"><span>作战大厅</span></button>
         <button type="button" class="ui-skew-tab" data-route="/armory"><span>武器库 129 车</span></button>
+        <a class="ui-skew-tab" href="/codex"><span>百科全书</span></a>
         <button type="button" class="ui-skew-tab" data-route="/settings"><span>系统设置</span></button>
         <span class="app-nav-gp-hint" id="nav-gp-r1" aria-hidden="true"></span>
       </nav>
@@ -98,6 +99,17 @@
                 </div>
 
                 <div class="lobby-nav-enter" style="--stagger: 290ms;">
+                  <a class="lobby-nav-row" href="/codex">
+                    <span class="lobby-slot-roll">
+                      <span class="lobby-slot-roll-track">
+                        <span>百科全书</span>
+                        <span class="lobby-slot-roll-clone" aria-hidden="true">百科全书</span>
+                      </span>
+                    </span>
+                  </a>
+                </div>
+
+                <div class="lobby-nav-enter" style="--stagger: 345ms;">
                   <a class="lobby-nav-row" href="/editor">
                     <span class="lobby-slot-roll">
                       <span class="lobby-slot-roll-track">
@@ -108,7 +120,7 @@
                   </a>
                 </div>
 
-                <div class="lobby-nav-enter" style="--stagger: 345ms;">
+                <div class="lobby-nav-enter" style="--stagger: 400ms;">
                   <button type="button" class="lobby-nav-row" data-goto="/settings">
                     <span class="lobby-slot-roll">
                       <span class="lobby-slot-roll-track">
@@ -123,9 +135,9 @@
           </div>
 
           <div class="lobby-blade-foot">
-            <button type="button" class="lobby-dev-trigger" id="lobby-dev-open" aria-haspopup="dialog" aria-controls="lobby-dev-modal-backdrop" title="打开研发与测试工具箱（共 10 项内部台）">
+            <button type="button" class="lobby-dev-trigger" id="lobby-dev-open" aria-haspopup="dialog" aria-controls="lobby-dev-modal-backdrop" title="打开研发与测试工具箱（共 12 项内部台）">
               <span aria-hidden="true">⚙</span>
-              <span>研发工具箱 (10)</span>
+              <span>研发工具箱 (12)</span>
             </button>
             <span class="lobby-build-tag ui-mono">540P · V2.3</span>
           </div>
@@ -133,13 +145,13 @@
 
       </div>
 
-      <!-- 研发工具箱弹出抽屉（10 项研发/测试台全量收折，绝不污染玩家主界面） -->
+      <!-- 研发工具箱弹出抽屉（12 项研发/测试台全量收折，绝不污染玩家主界面） -->
       <div class="ui-dev-modal-backdrop" id="lobby-dev-modal-backdrop" hidden>
         <div class="ui-dev-modal" id="lobby-dev-workbench" role="dialog" aria-modal="true" aria-labelledby="lobby-dev-modal-title">
           <div class="lobby-dev-modal-head">
             <div>
               <span class="ui-eyebrow">DEV &amp; QA WORKBENCH // 研发与调试工作台</span>
-              <h2 class="ui-display lobby-dev-modal-title" id="lobby-dev-modal-title">内部测试台与工程工具（10 项全量入口）</h2>
+              <h2 class="ui-display lobby-dev-modal-title" id="lobby-dev-modal-title">内部测试台与工程工具（12 项全量入口）</h2>
             </div>
             <button type="button" class="ui-btn ui-btn--sm" id="lobby-dev-close">关闭 <kbd class="ui-kbd">ESC</kbd></button>
           </div>
@@ -228,6 +240,13 @@
               </div>
               <small>Shader 配方 / 微交互 / 性能可视化 · 540p 对照与 GLSL 热编译</small>
             </a>
+            <a class="dev-card" data-tone="select" href="/dev/weapon-vault">
+              <div class="dev-card-head">
+                <strong>武器研究档案 (Agent / 考据)</strong>
+                <span class="ui-mono">/dev/weapon-vault</span>
+              </div>
+              <small>全量参数矩阵、公有领域手册 PDF、来源清单与本仓模型音频映射</small>
+            </a>
           </div>
         </div>
       </div>
@@ -250,6 +269,7 @@
             <nav class="armory-float-nav" aria-label="主界面功能切换">
               <span class="app-nav-gp-hint" id="armory-gp-l1" aria-hidden="true"></span>
               <button type="button" class="armory-float-tab is-active" aria-current="page">武器库 129 车</button>
+              <a class="armory-float-tab" href="/codex">百科全书</a>
               <button type="button" class="armory-float-tab" data-goto="/settings">系统设置</button>
               <span class="app-nav-gp-hint" id="armory-gp-r1" aria-hidden="true"></span>
             </nav>
@@ -333,6 +353,11 @@
 
           <div class="armory-dossier ui-scroll" id="armory-dossier"></div>
 
+          <a class="ui-btn armory-codex-btn" id="armory-codex-btn" href="/codex" hidden>
+            <span id="armory-codex-label">装备百科条目</span>
+            <span class="ui-mono" id="armory-codex-path">/codex →</span>
+          </a>
+
           <a class="ui-btn armory-airlab-btn" id="armory-airlab-btn" href="/air-lab?unit=US_A10" hidden>
             <span>固定翼单机试飞</span>
             <span class="ui-mono">/air-lab →</span>
@@ -353,6 +378,7 @@
             <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-cam-reset">视角复位</button>
             <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-demo-toggle" aria-pressed="false">部件演示</button>
             <button type="button" class="ui-btn ui-btn--sm armory-dock-btn is-active" id="armory-autorotate-toggle" aria-pressed="true">自动旋转</button>
+            <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-livery-toggle" hidden aria-pressed="false" title="切换常规部署涂装 / 空运专机涂装预览">涂装 · 常规</button>
           </div>
 
           <section class="armory-squad-dock" aria-label="出击编队坞">

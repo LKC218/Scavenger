@@ -329,7 +329,49 @@ test('8. 状态订阅推送与 HUD/面板快照字段完整性校验', () => {
     assert.ok(key in latest, `快照缺少字段 ${key}`);
   }
   assert.equal(latest.inFlightAirdrops, 1);
+  assert.equal(latest.rotorAirspaceCap, 8);
+  assert.ok(latest.c17Tickets >= 2, '开局 1 券 + 占领 B 区应为 2 券');
   unsub();
+});
+
+test('9. V004 固定翼特种支援：C-17 战略券免运与 150s 冷却、C-130 野战补给箱停稳 60m 修补与诱饵上限 2 枚', () => {
+  const runner = makeRunner();
+  const platoon = [
+    { slug: 'US_M1A2_SEP3', iconKind: 'mbt' },
+    { slug: 'US_STRYKER_ICV', iconKind: 'ifv' },
+  ];
+  const spC17 = runner.trySpendForC17Support(platoon);
+  assert.equal(spC17.ok, true);
+  assert.equal(spC17.usedTicket, true);
+  assert.equal(spC17.charged, 280 + 155);
+  assert.equal(runner.getSnapshot().c17Tickets, 0);
+
+  // 占区后赠 1 张券并重置冷却
+  runner.state.c17CooldownSec = 100;
+  runner.onZoneCaptured('A');
+  assert.equal(runner.getSnapshot().c17Tickets, 1);
+  assert.equal(runner.getSnapshot().c17CooldownSec, 0);
+
+  // C-130 补给箱 90 点扣费 + 启动 45s 共享冷却
+  const spCrate = runner.trySpendForC130Support({ payloadType: 'supply_crate' });
+  assert.equal(spCrate.ok, true);
+  assert.equal(spCrate.charged, 90);
+  assert.equal(runner.getSnapshot().c130CooldownSec, 45);
+
+  // 补给箱仅服务 60m 内停稳友军（移动中或超距 60m 忽略）
+  const crate = { id: 'sc_1', phase: 'active', x: 0, z: 0, poolRemaining: 700, ttlRemainingSec: 90, radiusM: 60, requireStationary: true };
+  const parkedTank = { id: 'p1', role: 'ground', iconKind: 'mbt', deployCost: 280, hp: 500, maxHp: 1000, speedMps: 0, alive: true, destroyed: false, combatWeapons: [{ ammo: 10, maxAmmo: 28 }], node: { position: { x: 40, z: 0 } } };
+  const movingTank = { id: 'm1', role: 'ground', iconKind: 'mbt', deployCost: 280, hp: 500, maxHp: 1000, speedMps: 8.5, alive: true, destroyed: false, combatWeapons: [{ ammo: 10, maxAmmo: 28 }], node: { position: { x: 20, z: 0 } } };
+  runner.step(0.5, { units: [parkedTank, movingTank], supplyCrates: [crate] });
+  assert.ok(parkedTank.hp > 500 && parkedTank.combatWeapons[0].ammo > 10, '60m 内停稳友军应立即补弹抢修');
+  assert.equal(movingTank.hp, 500, '高速移动中单位不应触发野战补给箱修补');
+  assert.ok(crate.poolRemaining < 700, '野战补给箱 700 物资池应准确消耗');
+
+  // 在途撤单退还 100% 车价、运费沉没
+  const balBefore = runner.getSnapshot().balance;
+  const cancelRes = runner.refundInFlightCancel({ tier: 'v22', etaRemainingSec: 9, unitCostTotal: 280, freightCost: 98 });
+  assert.equal(cancelRes.allowed, true);
+  assert.equal(runner.getSnapshot().balance, balBefore + 280);
 });
 
 const failed = results.filter(r => !r.ok);

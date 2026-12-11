@@ -1,0 +1,2273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger · 9km 地图外围黑曜石珠粒算力沙盘对比预览 V002</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --slate-950: #090a0f;
+      --slate-900: #0d0e13;
+      --slate-850: #13141c;
+      --slate-800: #1b1c24;
+      --slate-750: #232530;
+      --gold-400: #f0d372;
+      --gold-300: #f6de86;
+      --amber-500: #ffb800;
+      --ui-ch-ground: #38e5c0;
+      --ui-ch-heli: #68c8ff;
+      --ui-state-danger: #ff5266;
+      --ui-state-safe: #3cd69f;
+      --ui-bg-pod: rgba(13, 15, 22, 0.84);
+      --ui-bg-slot: rgba(31, 33, 44, 0.90);
+      --ui-line-subtle: rgba(255, 255, 255, 0.10);
+      --ui-line-base: rgba(255, 255, 255, 0.20);
+      --ui-line-accent: rgba(240, 211, 114, 0.52);
+      --ui-text-primary: #f5f6f9;
+      --ui-text-secondary: #b6bac5;
+      --ui-text-muted: #838896;
+      --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+      --ui-font-mono: "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+      --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--slate-900);
+      color: var(--ui-text-primary);
+      font-family: var(--ui-font-sans);
+      user-select: none;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 顶栏 */
+    .top-bar {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--ui-bg-pod);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--ui-line-base);
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #0d0e13;
+      background: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--ui-text-muted);
+      white-space: nowrap;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 29px;
+      padding: 0 9px;
+      border-radius: 5px;
+      border: 1px solid var(--ui-line-base);
+      background: var(--ui-bg-slot);
+      color: var(--ui-text-secondary);
+      font-family: var(--ui-font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 150ms var(--ui-ease-enter), border-color 140ms, background-color 140ms, color 140ms;
+    }
+
+    .btn:hover {
+      border-color: rgba(255, 255, 255, 0.36);
+      color: var(--ui-text-primary);
+      background: rgba(46, 48, 64, 0.96);
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .btn:active {
+      transform: translate3d(0, 1px, 0);
+    }
+
+    .btn.active-gold {
+      background: rgba(240, 211, 114, 0.16);
+      border-color: var(--gold-400);
+      color: var(--gold-300);
+    }
+
+    .btn.active-safe {
+      background: rgba(60, 214, 159, 0.16);
+      border-color: var(--ui-state-safe);
+      color: #a6f5d8;
+    }
+
+    .btn.active-blue {
+      background: rgba(104, 200, 255, 0.16);
+      border-color: var(--ui-ch-heli);
+      color: #bae4ff;
+    }
+
+    .btn.active-wake {
+      background: rgba(255, 184, 0, 0.18);
+      border-color: var(--amber-500);
+      color: #ffe299;
+    }
+
+    .kbd {
+      font-family: var(--ui-font-mono);
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: inherit;
+    }
+
+    /* 主舞台 */
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #06070a;
+      overflow: hidden;
+    }
+
+    #gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    #gl-canvas:active {
+      cursor: grabbing;
+    }
+
+    #gl-canvas.is-540p {
+      image-rendering: pixelated;
+    }
+
+    /* 叠层 HUD 标签与分屏分隔线 */
+    .hud-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .split-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-1px);
+      background: linear-gradient(180deg, rgba(240, 211, 114, 0.15) 0%, rgba(240, 211, 114, 0.85) 50%, rgba(240, 211, 114, 0.15) 100%);
+      box-shadow: 0 0 12px rgba(240, 211, 114, 0.45);
+      display: none;
+    }
+
+    .split-divider.visible {
+      display: block;
+    }
+
+    .pane-badge {
+      position: absolute;
+      top: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(11, 13, 19, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--ui-line-base);
+      max-width: min(440px, 44vw);
+    }
+
+    .pane-badge.left {
+      left: 10px;
+      border-color: rgba(255, 82, 102, 0.50);
+    }
+
+    .pane-badge.right {
+      left: calc(50% + 10px);
+      border-color: rgba(104, 200, 255, 0.50);
+    }
+
+    .pane-badge.single {
+      left: 12px;
+      border-color: var(--ui-line-accent);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+    }
+
+    .badge-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ui-text-primary);
+      line-height: 1.25;
+    }
+
+    .badge-desc {
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    .telemetry-pills {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 5px;
+      max-width: 46vw;
+    }
+
+    .pill {
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: rgba(11, 13, 19, 0.80);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--ui-line-subtle);
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--ui-text-secondary);
+      white-space: nowrap;
+    }
+
+    .pill.accent {
+      border-color: rgba(240, 211, 114, 0.42);
+      color: var(--gold-300);
+    }
+
+    .pill.safe {
+      border-color: rgba(60, 214, 159, 0.45);
+      color: #9ff3d4;
+    }
+
+    .callout-card {
+      position: absolute;
+      left: 12px;
+      bottom: 10px;
+      max-width: min(560px, calc(100% - 24px));
+      padding: 7px 11px;
+      border-radius: 6px;
+      background: rgba(11, 13, 19, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--ui-line-subtle);
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--ui-text-secondary);
+      transition: opacity 180ms;
+    }
+
+    .callout-card strong {
+      color: var(--gold-400);
+    }
+
+    .callout-card.hidden {
+      opacity: 0;
+    }
+
+    .error-banner {
+      position: absolute;
+      inset: 20px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(13, 14, 19, 0.94);
+      border: 1px solid var(--ui-state-danger);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      color: #ffb3be;
+      font-size: 14px;
+      z-index: 40;
+    }
+
+    /* 底栏调参条 */
+    .bottom-dock {
+      flex: 0 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding: 7px 12px;
+      background: var(--ui-bg-pod);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--ui-line-base);
+      z-index: 30;
+    }
+
+    .sliders-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .slider-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--ui-text-secondary);
+    }
+
+    .slider-item input[type="range"] {
+      width: 78px;
+      accent-color: var(--gold-400);
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-family: var(--ui-font-mono);
+      font-size: 11px;
+      color: var(--gold-300);
+      min-width: 34px;
+      text-align: right;
+    }
+
+    .control-hints {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--ui-text-muted);
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="top-bar">
+    <div class="brand-group">
+      <span class="brand-badge">外围算力沙盘 V002</span>
+      <span class="brand-title">9km 地图外围 · 黑曜石珠粒算力海多方案对比</span>
+      <span class="brand-sub">WebGL2 真 HDR + 视距自适应六边形密排微球 + 局部 3D 浮球</span>
+    </div>
+
+    <div class="btn-group" id="scheme-buttons">
+      <button class="btn" data-scheme="0"><span class="kbd">0</span> 现状对照</button>
+      <button class="btn active-gold" data-scheme="1"><span class="kbd">1</span> 方案A：珠粒底海+3D浮球（推荐）</button>
+      <button class="btn" data-scheme="2"><span class="kbd">2</span> 方案B：纯3D密集球海</button>
+      <button class="btn" data-scheme="3"><span class="kbd">3</span> 方案C：极轻1DC珠粒海</button>
+    </div>
+
+    <div class="btn-group">
+      <button class="btn active-safe" id="btn-split"><span class="kbd">C</span> 分屏对比：开</button>
+      <button class="btn active-blue" id="btn-palette"><span class="kbd">P</span> 配色：冷钴电算</button>
+      <button class="btn" id="btn-view"><span class="kbd">V</span> 视角：西缘实战</button>
+      <button class="btn active-gold" id="btn-res"><span class="kbd">R</span> 540p 基线</button>
+      <button class="btn" id="btn-wake"><span class="kbd">E</span> 空运低掠尾波</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap" id="stage-wrap">
+    <canvas id="gl-canvas" class="is-540p"></canvas>
+
+    <div class="hud-overlay">
+      <div class="split-divider visible" id="split-divider"></div>
+
+      <div class="pane-badge left" id="badge-left">
+        <span class="dot" style="background: var(--ui-state-danger);"></span>
+        <div>
+          <div class="badge-title">对照组 · 0 现状等高线 + MGRS 网格</div>
+          <div class="badge-desc">对应截图红框：高频亮青绿/金网格铺满外围，与暗迷雾主战场抢视觉焦点</div>
+        </div>
+      </div>
+
+      <div class="pane-badge right" id="badge-main">
+        <span class="dot" id="main-dot" style="background: var(--gold-400);"></span>
+        <div>
+          <div class="badge-title" id="main-title">方案 A：多尺度黑曜石珠粒底海 + 局部真 3D 浮起球簇</div>
+          <div class="badge-desc" id="main-desc">88% 深沉黑曜石珠海压底 + 12% 脉冲点燃钴蓝/冰白簇 + 伪邻域 GI 晕染</div>
+        </div>
+      </div>
+
+      <div class="telemetry-pills">
+        <span class="pill safe" id="pill-fps">-- FPS</span>
+        <span class="pill" id="pill-res">960×540 (540p)</span>
+        <span class="pill accent" id="pill-dc">外围 2 DC</span>
+        <span class="pill" id="pill-span">跨度 2650m</span>
+      </div>
+
+      <div class="callout-card" id="callout-card">
+        <strong>方案 A 设计要点：</strong> 底层 1 DC 用视距自适应 2× 八度六边形微球保持 180m→9000m 任意缩放零闪烁；表层 1 DC 仅在脉冲峰顶浮起真实 3D 球形公告牌，搭配哑光枪灰剖面框让 9km 战场稳重嵌入粒子海。
+      </div>
+    </div>
+
+    <div class="error-banner" id="error-banner"></div>
+  </main>
+
+  <footer class="bottom-dock">
+    <div class="sliders-row">
+      <label class="slider-item">
+        激发占比
+        <input type="range" id="sl-ratio" min="0.04" max="0.34" step="0.01" value="0.11" />
+        <span class="slider-val" id="val-ratio">11%</span>
+      </label>
+      <label class="slider-item">
+        波浪速度
+        <input type="range" id="sl-speed" min="0.10" max="2.00" step="0.05" value="0.80" />
+        <span class="slider-val" id="val-speed">0.80×</span>
+      </label>
+      <label class="slider-item">
+        珠粒尺度
+        <input type="range" id="sl-scale" min="0.65" max="1.60" step="0.05" value="1.00" />
+        <span class="slider-val" id="val-scale">1.00×</span>
+      </label>
+      <label class="slider-item">
+        Bloom 辉光
+        <input type="range" id="sl-bloom" min="0.00" max="1.40" step="0.05" value="0.68" />
+        <span class="slider-val" id="val-bloom">0.68</span>
+      </label>
+      <button class="btn active-blue" id="btn-hover-pulse">鼠标微脉冲：开</button>
+      <button class="btn" id="btn-toggle-note">隐去说明</button>
+    </div>
+
+    <div class="control-hints">
+      左拖平移 · 滚轮缩放 · 右拖 / <span class="kbd">Q</span><span class="kbd">E</span> 旋转 · 快捷键 <span class="kbd">0-3</span> <span class="kbd">C</span> <span class="kbd">P</span> <span class="kbd">V</span> <span class="kbd">R</span> <span class="kbd">E</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const MAP_BOUNDS = { minX: -4425, maxX: 4575, minZ: -4150, maxZ: 4850 };
+  const TILT_RAD = (48 * Math.PI) / 180;
+
+  const SCHEME_META = {
+    0: {
+      title: '0 现状对照 · 青绿/金等高线 + MGRS 网格',
+      desc: '现役 OutskirtsHolographicTerrain 着色：高频线条铺满外围且带亮金流动边',
+      callout: '<strong>现状对照：</strong> 亮青绿等高线、MGRS 坐标网与 7 秒扫描波铺满整块外围，在西缘实战视角下比主战区本身更抢眼。',
+      dot: '#ff5266',
+      dc: '外围 2 DC',
+    },
+    1: {
+      title: '方案 A（推荐）：多尺度黑曜石珠粒底海 + 局部 3D 浮起球簇',
+      desc: '88% 深沉磨砂黑曜石珠海压底 + 12% 脉冲点燃簇（钴蓝SSS→冰白HDR）+ 3D 浮起粒子',
+      callout: '<strong>方案 A 设计要点：</strong> 底层 1 DC 用视距自适应 2× 八度六边形微球保持 180m→9000m 任意缩放零闪烁；表层 1 DC 仅在脉冲峰顶浮起真实 3D 球形公告牌，搭配哑光枪灰剖面框让 9km 战场稳重嵌入粒子海。',
+      dot: '#f0d372',
+      dc: '外围 3 DC (总)',
+    },
+    2: {
+      title: '方案 B：纯真 3D 密集球形公告牌海（16,384 实例）',
+      desc: '滑窗世界锁定的真实 3D 球体粒子海 + gl_FragDepth 球面深度自遮挡 + 独立波峰浮起',
+      callout: '<strong>方案 B 设计要点：</strong> 全外围由真实 3D 球形公告牌堆叠构成，山脊边缘呈完整圆珠剪影；适合近景震撼，但近远跨度极大时粒子总数与 Overdraw 开销明显高于方案 A。',
+      dot: '#68c8ff',
+      dc: '外围 3 DC (16k球)',
+    },
+    3: {
+      title: '方案 C：极致轻量 · 纯 1 DC 黑曜石珠粒微浮雕底海',
+      desc: '仅保留方案 A 底层解析珠粒山体与伪邻域 GI 晕染（关闭表层浮球，零额外实例几何）',
+      callout: '<strong>方案 C 设计要点：</strong> 与现役完全相同的 2 DC 预算（边框 + 底海）即可拥有《Computations》黑曜石光泽与离散光斑，仅在超近景边界缺少少数亮珠破面浮起的 3D 立体感。',
+      dot: '#3cd69f',
+      dc: '外围 2 DC (零增量)',
+    },
+  };
+
+  const PALETTES = [
+    {
+      key: 'cobalt',
+      label: '配色：冷钴电算',
+      albedo: [0.009, 0.012, 0.018],
+      sssDeep: [0.02, 0.06, 1.00],
+      sssShallow: [0.12, 0.65, 1.00],
+      emissive: [0.88, 0.98, 1.00],
+      giColor: [0.08, 0.34, 1.00],
+      skyRim: [0.22, 0.29, 0.42],
+    },
+    {
+      key: 'gold',
+      label: '配色：烟炭双金',
+      albedo: [0.011, 0.011, 0.015],
+      sssDeep: [0.58, 0.17, 0.02],
+      sssShallow: [0.96, 0.70, 0.16],
+      emissive: [1.00, 0.95, 0.78],
+      giColor: [0.88, 0.50, 0.09],
+      skyRim: [0.28, 0.25, 0.21],
+    },
+    {
+      key: 'hybrid',
+      label: '配色：冷蓝金锋',
+      albedo: [0.009, 0.012, 0.018],
+      sssDeep: [0.03, 0.22, 0.80],
+      sssShallow: [0.20, 0.86, 0.74],
+      emissive: [1.00, 0.91, 0.60],
+      giColor: [0.16, 0.68, 0.70],
+      skyRim: [0.23, 0.28, 0.36],
+    },
+  ];
+
+  const VIEWS = [
+    { key: 'west', label: '视角：西缘实战', cx: -4160, cz: -420, span: 2650, yaw: -0.14 },
+    { key: 'bezel', label: '视角：剖面近景', cx: -4425, cz: -200, span: 720, yaw: -0.32 },
+    { key: 'macro', label: '视角：9km 全景', cx: 75, cz: 350, span: 13200, yaw: 0.0 },
+  ];
+
+  const state = {
+    scheme: 1,
+    split: true,
+    paletteIdx: 0,
+    viewIdx: 0,
+    resMode: '540p', // '540p' | 'native'
+    cx: VIEWS[0].cx,
+    cz: VIEWS[0].cz,
+    span: VIEWS[0].span,
+    yaw: VIEWS[0].yaw,
+    targetCx: VIEWS[0].cx,
+    targetCz: VIEWS[0].cz,
+    targetSpan: VIEWS[0].span,
+    targetYaw: VIEWS[0].yaw,
+    activeRatio: 0.11,
+    waveSpeed: 0.80,
+    beadScale: 1.0,
+    bloomStrength: 0.68,
+    hoverPulse: true,
+    showNote: true,
+    mouseWorld: [-5200, -400],
+    mouseInsideOutskirts: 0,
+    wakeActive: false,
+    wakeAge: 0,
+    timeSec: 14.5,
+  };
+
+  // --- 矩阵与线性代数（零外部库） ---
+  function mat4Multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[0 * 4 + r] * b[c * 4 + 0] +
+          a[1 * 4 + r] * b[c * 4 + 1] +
+          a[2 * 4 + r] * b[c * 4 + 2] +
+          a[3 * 4 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function mat4Ortho(left, right, bottom, top, near, far) {
+    const lr = 1 / (left - right);
+    const bt = 1 / (bottom - top);
+    const nf = 1 / (near - far);
+    const out = new Float32Array(16);
+    out[0] = -2 * lr;
+    out[5] = -2 * bt;
+    out[10] = 2 * nf;
+    out[12] = (left + right) * lr;
+    out[13] = (top + bottom) * bt;
+    out[14] = (far + near) * nf;
+    out[15] = 1;
+    return out;
+  }
+
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0];
+    let zy = eye[1] - target[1];
+    let zz = eye[2] - target[2];
+    const zLen = Math.hypot(zx, zy, zz) || 1;
+    zx /= zLen; zy /= zLen; zz /= zLen;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    const xLen = Math.hypot(xx, xy, xz) || 1;
+    xx /= xLen; xy /= xLen; xz /= xLen;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    const out = new Float32Array(16);
+    out[0] = xx; out[4] = xy; out[8] = xz; out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[1] = yx; out[5] = yy; out[9] = yz; out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[2] = zx; out[6] = zy; out[10] = zz; out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[3] = 0;  out[7] = 0;  out[11] = 0;  out[15] = 1;
+    return out;
+  }
+
+  function mat4Invert(m) {
+    const out = new Float32Array(16);
+    const a00 = m[0], a01 = m[1], a02 = m[2], a03 = m[3];
+    const a10 = m[4], a11 = m[5], a12 = m[6], a13 = m[7];
+    const a20 = m[8], a21 = m[9], a22 = m[10], a23 = m[11];
+    const a30 = m[12], a31 = m[13], a32 = m[14], a33 = m[15];
+
+    const b00 = a00 * a11 - a01 * a10;
+    const b01 = a00 * a12 - a02 * a10;
+    const b02 = a00 * a13 - a03 * a10;
+    const b03 = a01 * a12 - a02 * a11;
+    const b04 = a01 * a13 - a03 * a11;
+    const b05 = a02 * a13 - a03 * a12;
+    const b06 = a20 * a31 - a21 * a30;
+    const b07 = a20 * a32 - a22 * a30;
+    const b08 = a20 * a33 - a23 * a30;
+    const b09 = a21 * a32 - a22 * a31;
+    const b10 = a21 * a33 - a23 * a31;
+    const b11 = a22 * a33 - a23 * a32;
+
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return null;
+    det = 1.0 / det;
+
+    out[0] = (a11 * b11 - a12 * b10 + a13 * b09) * det;
+    out[1] = (a02 * b10 - a01 * b11 - a03 * b09) * det;
+    out[2] = (a31 * b05 - a32 * b04 + a33 * b03) * det;
+    out[3] = (a22 * b04 - a21 * b05 - a23 * b03) * det;
+    out[4] = (a12 * b08 - a10 * b11 - a13 * b07) * det;
+    out[5] = (a00 * b11 - a02 * b08 + a03 * b07) * det;
+    out[6] = (a32 * b02 - a30 * b05 - a33 * b01) * det;
+    out[7] = (a20 * b05 - a22 * b02 + a23 * b01) * det;
+    out[8] = (a10 * b10 - a11 * b08 + a13 * b06) * det;
+    out[9] = (a01 * b08 - a00 * b10 - a03 * b06) * det;
+    out[10] = (a30 * b04 - a31 * b02 + a33 * b00) * det;
+    out[11] = (a21 * b02 - a20 * b04 - a23 * b00) * det;
+    out[12] = (a11 * b07 - a10 * b09 - a12 * b06) * det;
+    out[13] = (a00 * b09 - a01 * b07 + a02 * b06) * det;
+    out[14] = (a31 * b01 - a30 * b03 - a32 * b00) * det;
+    out[15] = (a20 * b03 - a21 * b01 + a22 * b00) * det;
+    return out;
+  }
+
+  function computeCameraMatrices(cx, cz, span, yaw, aspect) {
+    const halfH = (span * 0.5) / (16 / 9);
+    const halfW = halfH * aspect;
+    const dist = Math.max(2400, span * 1.85);
+    const eye = [
+      cx + Math.sin(yaw) * Math.cos(TILT_RAD) * dist,
+      Math.sin(TILT_RAD) * dist,
+      cz + Math.cos(yaw) * Math.cos(TILT_RAD) * dist,
+    ];
+    const view = mat4LookAt(eye, [cx, 0, cz], [0, 1, 0]);
+    const proj = mat4Ortho(-halfW, halfW, -halfH, halfH, 20.0, 42000.0);
+    const viewProj = mat4Multiply(proj, view);
+    const invViewProj = mat4Invert(viewProj);
+    return { view, proj, viewProj, invViewProj, eye, halfW, halfH };
+  }
+
+  function screenToGroundXZ(px, py, rw, rh, invViewProj) {
+    if (!invViewProj) return [state.cx, state.cz];
+    const ndcX = (px / Math.max(1, rw)) * 2 - 1;
+    const ndcY = 1 - (py / Math.max(1, rh)) * 2;
+    const unproj = (z) => {
+      const w = invViewProj[3] * ndcX + invViewProj[7] * ndcY + invViewProj[11] * z + invViewProj[15];
+      return [
+        (invViewProj[0] * ndcX + invViewProj[4] * ndcY + invViewProj[8] * z + invViewProj[12]) / w,
+        (invViewProj[1] * ndcX + invViewProj[5] * ndcY + invViewProj[9] * z + invViewProj[13]) / w,
+        (invViewProj[2] * ndcX + invViewProj[6] * ndcY + invViewProj[10] * z + invViewProj[14]) / w,
+      ];
+    };
+    const p0 = unproj(-1);
+    const p1 = unproj(1);
+    const dy = p1[1] - p0[1];
+    const t = Math.abs(dy) > 1e-6 ? (-p0[1] / dy) : 0.5;
+    return [p0[0] + (p1[0] - p0[0]) * t, p0[2] + (p1[2] - p0[2]) * t];
+  }
+
+  // --- WebGL2 初始化 ---
+  const canvas = document.getElementById('gl-canvas');
+  const errorBanner = document.getElementById('error-banner');
+  const gl = canvas.getContext('webgl2', {
+    antialias: true,
+    alpha: false,
+    depth: true,
+    powerPreference: 'high-performance',
+  });
+
+  if (!gl) {
+    errorBanner.style.display = 'flex';
+    errorBanner.textContent = '当前浏览器或渲染器不支持 WebGL2，无法启动实时预览。请使用新版 Chrome / Edge 桌面浏览器打开。';
+    return;
+  }
+
+  function showFatal(msg) {
+    errorBanner.style.display = 'flex';
+    errorBanner.textContent = 'WebGL2 着色器或帧缓冲初始化失败：' + msg;
+  }
+
+  const extColorFloat = gl.getExtension('EXT_color_buffer_float');
+  const extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+  let useFloatHdr = Boolean(extColorFloat || extColorHalf);
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh) || 'unknown shader error';
+      gl.deleteShader(sh);
+      throw new Error(log);
+    }
+    return sh;
+  }
+
+  function createProgram(vsSrc, fsSrc) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+    const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog) || 'program link error';
+      gl.deleteProgram(prog);
+      throw new Error(log);
+    }
+    return prog;
+  }
+
+  // --- 共享 GLSL 函数块（噪声、高度、Computations 能量脉冲、空运尾波） ---
+  const COMMON_NOISE_GLSL = /* glsl */ `
+    const vec4 MAP_BOUNDS = vec4(-4425.0, -4150.0, 9000.0, 9000.0);
+    const float TABLE_Y = -28.0;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    vec2 hash22(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.xx + p3.yz) * p3.zy);
+    }
+
+    float vnoise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      float a = hash12(i);
+      float b = hash12(i + vec2(1.0, 0.0));
+      float c = hash12(i + vec2(0.0, 1.0));
+      float d = hash12(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    }
+
+    // 轻量 3D 梯度/值噪声（复刻 Computations 的时间演进波动场）
+    float hash13(vec3 p) {
+      p = fract(p * 0.1031);
+      p += dot(p, p.zyx + 31.32);
+      return fract((p.x + p.y) * p.z);
+    }
+
+    float snoise3(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      vec3 u = f * f * (3.0 - 2.0 * f);
+      float n000 = hash13(i);
+      float n100 = hash13(i + vec3(1.0, 0.0, 0.0));
+      float n010 = hash13(i + vec3(0.0, 1.0, 0.0));
+      float n110 = hash13(i + vec3(1.0, 1.0, 0.0));
+      float n001 = hash13(i + vec3(0.0, 0.0, 1.0));
+      float n101 = hash13(i + vec3(1.0, 0.0, 1.0));
+      float n011 = hash13(i + vec3(0.0, 1.0, 1.0));
+      float n111 = hash13(i + vec3(1.0, 1.0, 1.0));
+      float nx00 = mix(n000, n100, u.x);
+      float nx10 = mix(n010, n110, u.x);
+      float nx01 = mix(n001, n101, u.x);
+      float nx11 = mix(n011, n111, u.x);
+      float nxy0 = mix(nx00, nx10, u.y);
+      float nxy1 = mix(nx01, nx11, u.y);
+      return mix(nxy0, nxy1, u.z) * 2.0 - 1.0;
+    }
+
+    float mapOutDist(vec2 xz) {
+      vec2 maxB = MAP_BOUNDS.xy + MAP_BOUNDS.zw;
+      vec2 ov = max(vec2(0.0), max(MAP_BOUNDS.xy - xz, xz - maxB));
+      return length(ov);
+    }
+
+    // 外围连绵波浪丘陵高度（复刻 Computations 起伏节奏 + 边界紧贴剖面底座）
+    float sampleOutskirtsHeight(vec2 xz, float timeSec, float waveSpeed) {
+      float distOut = mapOutDist(xz);
+      float riseMask = smoothstep(20.0, 380.0, distOut) * (1.0 - smoothstep(3200.0, 5000.0, distOut));
+      float t = timeSec * waveSpeed;
+      vec2 p = xz * 0.00105;
+      float w1 = snoise3(vec3(p * 1.15 + vec2(t * 0.045, -t * 0.028), t * 0.075));
+      float w2 = snoise3(vec3(p * 2.35 - vec2(t * 0.06, t * 0.04), t * 0.11 + 5.3));
+      float ridge = (0.56 + 0.44 * sin(xz.x * 0.00085 + cos(xz.y * 0.00095) * 0.9) * cos(xz.y * 0.00105)) * 28.0;
+      float wave = (w1 * 0.72 + w2 * 0.28) * 32.0 + 18.0;
+      return TABLE_Y + riseMask * max(0.0, ridge * 0.55 + wave);
+    }
+
+    // 复刻 Computations Domain-Warped 脉冲激活场（返回连续平滑能量 + 空运/光标刺激）
+    float evalEnergyField(
+      vec2 xz,
+      float timeSec,
+      float waveSpeed,
+      vec2 mouseXZ,
+      float mouseActive,
+      vec2 wakeHeadXZ,
+      vec2 wakeDir,
+      float wakeActive,
+      float wakeAge
+    ) {
+      float t = timeSec * waveSpeed * 0.22;
+      vec2 p = xz * 0.00105;
+      // Domain Warp 扭曲产生流体聚散感
+      vec2 warp = vec2(
+        snoise3(vec3(p * 1.35 + vec2(-1.4, 2.2), t * 0.65)),
+        snoise3(vec3(p * 1.35 + vec2(4.7, -3.1), t * 0.65))
+      );
+      vec2 q = p + warp * 0.52;
+      float n1 = snoise3(vec3(q * 1.18 + vec2(t * 0.55, -t * 0.35), t));
+      float n2 = snoise3(vec3(q * 2.45 - vec2(t * 0.70, t * 0.45), t * 1.35 + 4.7));
+      float field = (n1 * 0.74 + n2 * 0.26) * 0.5 + 0.5;
+
+      // 靠近边界 180m 内略压弱脉冲免抢边界，450m~3400m 最活跃
+      float distOut = mapOutDist(xz);
+      float zoneWeight = smoothstep(14.0, 260.0, distOut) * (1.0 - smoothstep(2900.0, 4800.0, distOut));
+      field *= mix(0.45, 1.0, zoneWeight);
+
+      // 鼠标悬停微脉冲
+      if (mouseActive > 0.5) {
+        float md = length(xz - mouseXZ);
+        float mPulse = exp(-(md * md) / (220.0 * 220.0)) * 0.36;
+        field = max(field, field * 0.65 + 0.46 * mPulse + mPulse * 0.55);
+      }
+
+      // 空运低掠航迹尾波（C-17 / A-10C 从外围切入战区犁出的能量槽）
+      if (wakeActive > 0.5) {
+        vec2 rel = xz - wakeHeadXZ;
+        float along = dot(rel, wakeDir);
+        float perp = abs(rel.x * wakeDir.y - rel.y * wakeDir.x);
+        // along < 0 表示飞机已经掠过的后方航迹
+        float trailMask = smoothstep(80.0, -40.0, along) * exp(max(-3800.0, along) * 0.00085);
+        float widthMask = exp(-(perp * perp) / (155.0 * 155.0));
+        float lifeFade = 1.0 - smoothstep(4.0, 7.5, wakeAge);
+        float wakeEnergy = trailMask * widthMask * lifeFade * 0.85;
+        field = max(field, wakeEnergy);
+      }
+
+      return clamp(field, 0.0, 1.35);
+    }
+
+    // 将平滑能量场 + 每颗珠子独立抖动映射为三段强度 (act in 0..1)
+    float evalBeadActivation(float energy, float beadRand, float activeRatio) {
+      float thresh = mix(0.84, 0.49, clamp((activeRatio - 0.04) / 0.30, 0.0, 1.0));
+      float spread = 0.19;
+      // 关键：edgeSparkle 让亮块边缘碎裂为离散闪烁珠粒
+      float e = energy + (beadRand - 0.5) * 0.21;
+      return smoothstep(thresh, thresh + spread, e);
+    }
+  `;
+
+  // --- 1. 9km 内区 Airbase 机场战区 Shader（还原截图右侧暗蓝灰迷雾 + 视野锥 + 跑道城市） ---
+  const PLAYZONE_VS = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aPos;
+    uniform mat4 uViewProj;
+    out vec3 vWorldPos;
+    void main() {
+      vec3 wp = vec3(aPos.x, 0.0, aPos.y);
+      vWorldPos = wp;
+      gl_Position = uViewProj * vec4(wp, 1.0);
+    }
+  `;
+
+  const PLAYZONE_FS = `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    uniform float uTime;
+    uniform float uHdrScale;
+    uniform float uScheme;
+    out vec4 fragColor;
+
+    float h12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h12(i), h12(i + vec2(1,0)), u.x), mix(h12(i + vec2(0,1)), h12(i + vec2(1,1)), u.x), u.y);
+    }
+
+    void main() {
+      vec2 xz = vWorldPos.xz;
+
+      // Airbase 跑道、滑行道、城市道路、建筑剪影与林区斑块
+      float macroN = vnoise(xz * 0.0018) * 0.65 + vnoise(xz * 0.006) * 0.35;
+      vec3 groundDay = mix(vec3(0.082, 0.095, 0.078), vec3(0.112, 0.115, 0.098), macroN);
+
+      // 机场核心区：中心附近主跑道与停机坪 (-1400..1500, -180..220)
+      float runway = (1.0 - smoothstep(20.0, 26.0, abs(xz.y - 38.0))) * (1.0 - smoothstep(1350.0, 1450.0, abs(xz.x - 100.0)));
+      float taxiway = (1.0 - smoothstep(9.0, 13.0, abs(xz.y + 75.0))) * (1.0 - smoothstep(1050.0, 1120.0, abs(xz.x + 60.0)));
+      float apron = (1.0 - smoothstep(120.0, 130.0, abs(xz.x + 100.0))) * (1.0 - smoothstep(65.0, 75.0, abs(xz.y - 40.0)));
+
+      // 西缘道路与城建街区剪影（匹配截图西侧城市街区感）
+      float roadX = smoothstep(5.5, 1.5, abs(mod(xz.x + 180.0, 360.0) - 180.0));
+      float roadZ = smoothstep(5.5, 1.5, abs(mod(xz.y + 180.0, 360.0) - 180.0));
+      float subRoadX = smoothstep(3.0, 0.8, abs(mod(xz.x + 60.0, 120.0) - 60.0));
+      float subRoadZ = smoothstep(3.0, 0.8, abs(mod(xz.y + 60.0, 120.0) - 60.0));
+      float urbanZone = smoothstep(0.32, 0.68, vnoise(xz * 0.0022 + 3.1));
+      float urban = max(max(roadX, roadZ), max(subRoadX, subRoadZ) * 0.55) * urbanZone;
+
+      vec2 bCell = floor(xz / 34.0);
+      vec2 bUv = fract(xz / 34.0) - 0.5;
+      float bHash = h12(bCell);
+      float bPlot = step(0.58, bHash) * step(abs(bUv.x), 0.30) * step(abs(bUv.y), 0.28) * urbanZone * (1.0 - max(roadX, roadZ));
+
+      // 森林斑块
+      float forest = smoothstep(0.50, 0.70, vnoise(xz * 0.0036 + 7.4)) * (1.0 - max(runway, apron)) * (1.0 - urbanZone * 0.5);
+      float treeSpeck = 0.72 + 0.52 * vnoise(xz * 0.055);
+      groundDay = mix(groundDay, vec3(0.042, 0.066, 0.040) * treeSpeck, forest * 0.82);
+      groundDay = mix(groundDay, vec3(0.145, 0.142, 0.135), max(max(runway, taxiway), apron) * 0.92);
+      groundDay = mix(groundDay, vec3(0.128, 0.132, 0.138), urban * 0.55);
+      groundDay = mix(groundDay, vec3(0.185, 0.188, 0.195) * (0.85 + 0.3 * bHash), bPlot * 0.85);
+
+      // 跑道中心虚线
+      float dash = step(0.5, fract(xz.x * 0.025));
+      float centerLine = (1.0 - smoothstep(1.2, 2.2, abs(xz.y - 38.0))) * (1.0 - smoothstep(1300.0, 1360.0, abs(xz.x - 100.0))) * dash;
+      groundDay += vec3(0.28, 0.25, 0.18) * centerLine;
+
+      // 战争迷雾（复刻截图暗冷蓝灰迷雾 + 两道圆形实时视野 + 一道固定翼 V 形探测扇区）
+      vec2 c1 = vec2(-3840.0, -330.0);
+      vec2 c2 = vec2(-3930.0, -590.0);
+      float r1 = 1.0 - smoothstep(135.0, 200.0, length(xz - c1));
+      float r2 = 1.0 - smoothstep(120.0, 185.0, length(xz - c2));
+
+      // V 形侦察视野锥
+      vec2 vApex = vec2(-3860.0, -310.0);
+      vec2 vDir = normalize(vec2(0.04, -1.0));
+      vec2 relV = xz - vApex;
+      float fwd = dot(relV, vDir);
+      float coneSin = abs(relV.x * vDir.y - relV.y * vDir.x) / max(1.0, length(relV));
+      float vCone = smoothstep(0.0, 110.0, fwd) * (1.0 - smoothstep(620.0, 1180.0, fwd)) * (1.0 - smoothstep(0.45, 0.56, coneSin));
+
+      // 中心停机坪再给一处暖色补给圈（全景模式下更有看点）
+      float rBase = 1.0 - smoothstep(260.0, 420.0, length(xz - vec2(0.0, 40.0)));
+      float reveal = clamp(max(max(r1, r2), max(vCone * 0.72, rBase)), 0.0, 1.0);
+
+      // 未探索与已探索蓝灰迷雾底色
+      float luma = dot(groundDay, vec3(0.2126, 0.7152, 0.0722));
+      vec3 fogged = mix(groundDay, vec3(luma), 0.45) * 0.40 + vec3(0.012, 0.020, 0.032);
+      vec3 litDay = groundDay * vec3(1.18, 1.08, 0.92) + vec3(0.035, 0.024, 0.008);
+      vec3 col = mix(fogged, litDay, reveal);
+
+      // 边界极轻收边压暗（让金属剖面边框干净分离）
+      float edgeDist = min(min(xz.x - (-4425.0), 4575.0 - xz.x), min(xz.y - (-4150.0), 4850.0 - xz.y));
+      col *= mix(0.62, 1.0, smoothstep(0.0, 32.0, edgeDist));
+
+      fragColor = vec4(col / uHdrScale, 1.0);
+    }
+  `;
+
+  // --- 2. 3D 剖面金属边框 Shader ---
+  const BEZEL_VS = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec3 aNorm;
+    layout(location = 2) in float aPart;
+    uniform mat4 uViewProj;
+    out vec3 vWorldPos;
+    out vec3 vNorm;
+    out float vPart;
+    void main() {
+      vWorldPos = aPos;
+      vNorm = aNorm;
+      vPart = aPart;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `;
+
+  const BEZEL_FS = `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    in vec3 vNorm;
+    in float vPart;
+    uniform float uTime;
+    uniform float uScheme;
+    uniform float uHdrScale;
+    out vec4 fragColor;
+
+    void main() {
+      vec3 sunDir = normalize(vec3(-0.65, 1.15, 0.45));
+      float ndl = max(0.0, dot(normalize(vNorm), sunDir));
+      float alongPos = abs(vNorm.z) > 0.5 ? vWorldPos.x : vWorldPos.z;
+      vec2 maxB = vec2(4575.0, 4850.0);
+      vec2 minB = vec2(-4425.0, -4150.0);
+      float dOut = length(max(vec2(0.0), max(minB - vWorldPos.xz, vWorldPos.xz - maxB)));
+
+      vec3 col = vec3(0.0);
+      if (uScheme < 0.5) {
+        // 现状方案：亮金刻尺边 + 表土/岩石剖面
+        if (vPart < 0.05) {
+          float tick = smoothstep(2.6, 0.4, abs(mod(alongPos + 125.0, 250.0) - 125.0));
+          float flow = fract(alongPos * 0.015 - uTime * 0.22);
+          float dash = smoothstep(0.4, 0.48, flow) * (1.0 - smoothstep(0.85, 0.92, flow));
+          float band = smoothstep(1.0, 3.0, dOut) * (1.0 - smoothstep(6.0, 8.8, dOut));
+          col = vec3(0.07, 0.085, 0.10) + vec3(0.85, 0.68, 0.24) * (band * dash * 0.65 + tick * 0.42);
+        } else {
+          vec3 soil = vec3(0.14, 0.10, 0.06);
+          vec3 rock = vec3(0.06, 0.07, 0.08);
+          vec3 base = vec3(0.02, 0.025, 0.032);
+          col = mix(mix(soil, rock, smoothstep(0.15, 0.35, vPart)), base, smoothstep(0.65, 0.8, vPart));
+          col *= (0.45 + 0.55 * ndl);
+          col += vec3(0.55, 0.42, 0.16) * smoothstep(0.92, 0.99, vPart) * 0.45;
+        }
+      } else {
+        // 新版方案：哑光深枪灰精工金属包框 + 深玄武岩地层剖面 + 脚底接触暗影
+        if (vPart < 0.05) {
+          float innerEdge = 1.0 - smoothstep(0.0, 2.2, dOut);
+          float bevelRim = smoothstep(0.0, 2.2, dOut) * (1.0 - smoothstep(7.5, 10.0, dOut));
+          float subtleTick = smoothstep(2.0, 0.4, abs(mod(alongPos + 500.0, 1000.0) - 500.0)) * 0.12;
+          col = vec3(0.020, 0.024, 0.032) * (0.78 + 0.45 * ndl)
+            + vec3(0.045, 0.054, 0.068) * bevelRim
+            + vec3(0.095, 0.115, 0.145) * innerEdge * 0.55
+            + vec3(0.16, 0.20, 0.26) * subtleTick;
+        } else {
+          vec3 topLayer = vec3(0.034, 0.037, 0.045);
+          vec3 midLayer = vec3(0.017, 0.020, 0.027);
+          vec3 botLayer = vec3(0.006, 0.008, 0.011);
+          col = mix(mix(topLayer, midLayer, smoothstep(0.12, 0.38, vPart)), botLayer, smoothstep(0.58, 0.92, vPart));
+          col *= (0.58 + 0.52 * ndl);
+        }
+      }
+      fragColor = vec4(col / uHdrScale, 1.0);
+    }
+  `;
+
+  // --- 3. 外围底层地形网格 Shader（模式 0 现状 / 模式 1/3 珠粒底海 / 模式 2 纯黑托底） ---
+  const OUTSKIRTS_BASE_VS = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aXZ;
+    uniform mat4 uViewProj;
+    uniform float uTime;
+    uniform float uWaveSpeed;
+    uniform float uScheme;
+    out vec3 vWorldPos;
+    out vec3 vSurfNormal;
+    out float vElev;
+    out float vDistOut;
+
+    ${COMMON_NOISE_GLSL}
+
+    void main() {
+      float outD = mapOutDist(aXZ);
+      float y = sampleOutskirtsHeight(aXZ, uTime, uWaveSpeed);
+      if (uScheme > 1.5 && uScheme < 2.5) {
+        // 方案 B 底层暗底网略微下沉防止与 3D 球体穿插
+        y -= 2.5;
+      }
+      float hL = sampleOutskirtsHeight(aXZ + vec2(-18.0, 0.0), uTime, uWaveSpeed);
+      float hR = sampleOutskirtsHeight(aXZ + vec2(18.0, 0.0), uTime, uWaveSpeed);
+      float hD = sampleOutskirtsHeight(aXZ + vec2(0.0, -18.0), uTime, uWaveSpeed);
+      float hU = sampleOutskirtsHeight(aXZ + vec2(0.0, 18.0), uTime, uWaveSpeed);
+      vSurfNormal = normalize(vec3(hL - hR, 36.0, hD - hU));
+      vWorldPos = vec3(aXZ.x, y, aXZ.y);
+      vElev = y - TABLE_Y;
+      vDistOut = outD;
+      gl_Position = uViewProj * vec4(vWorldPos, 1.0);
+    }
+  `;
+
+  const OUTSKIRTS_BASE_FS = `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    in vec3 vSurfNormal;
+    in float vElev;
+    in float vDistOut;
+
+    uniform float uScheme;
+    uniform float uTime;
+    uniform float uWaveSpeed;
+    uniform float uActiveRatio;
+    uniform float uBeadScale;
+    uniform float uWorldPerPx;
+    uniform vec3 uCamCenter;
+    uniform float uCamSpan;
+    uniform float uHdrScale;
+
+    uniform vec3 uAlbedo;
+    uniform vec3 uSssDeep;
+    uniform vec3 uSssShallow;
+    uniform vec3 uEmissive;
+    uniform vec3 uGiColor;
+    uniform vec3 uSkyRim;
+
+    uniform vec2 uMouseXZ;
+    uniform float uMouseActive;
+    uniform vec2 uWakeHeadXZ;
+    uniform vec2 uWakeDir;
+    uniform float uWakeActive;
+    uniform float uWakeAge;
+
+    out vec4 fragColor;
+
+    ${COMMON_NOISE_GLSL}
+
+    float aaGridLine(float coord, float stepM, float pxWidth) {
+      float scaled = coord / stepM;
+      float dist = abs(fract(scaled - 0.5) - 0.5) / max(1e-5, fwidth(scaled));
+      return 1.0 - smoothstep(pxWidth * 0.5, pxWidth * 0.5 + 1.05, dist);
+    }
+
+    // 3×3 交错六边形密排真立体黑曜石微球求解（含随机偏移/半径、Z缓冲互相嵌套、半球法线、缝隙 AO、三段发亮）
+    vec3 evalObsidianBeadLayer(
+      vec2 worldXZ,
+      float cellSize,
+      vec3 surfN,
+      vec2 giDir,
+      float energySmooth,
+      float distFade
+    ) {
+      vec2 uv = worldXZ / cellSize;
+      // 垂直压缩 0.8660254 实现密排六边形晶格
+      const float rowH = 0.8660254;
+      vec2 gridCoord = vec2(uv.x, uv.y / rowH);
+      vec2 baseCell = floor(gridCoord);
+
+      float bestTop = -1e5;
+      vec3 bestLocal = vec3(0.0);
+      float bestEdgeMask = 0.0;
+      float bestRand = 0.5;
+      float secondTop = -1e5;
+
+      for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+          vec2 cid = baseCell + vec2(float(dx), float(dy));
+          float odd = mod(abs(cid.y), 2.0);
+          vec2 centerUV = vec2(cid.x + odd * 0.5, cid.y * rowH);
+          vec2 r2 = hash22(cid);
+          float r3 = hash12(cid + vec2(37.1, 91.7));
+
+          // 轻微自然随机偏移，打破机械蜂窝对齐感
+          centerUV += (r2 - 0.5) * 0.34;
+          float rad = mix(0.46, 0.58, r3);
+          float baseZ = (r2.x - 0.5) * 0.20;
+
+          vec2 dUV = uv - centerUV;
+          float distSq = dot(dUV, dUV);
+          float rSq = rad * rad;
+
+          if (distSq < rSq * 1.15) {
+            float zCap = sqrt(max(0.0, rSq - distSq));
+            float topZ = baseZ + zCap;
+            if (topZ > bestTop) {
+              secondTop = bestTop;
+              bestTop = topZ;
+              bestLocal = vec3(dUV / rad, zCap / rad);
+              bestRand = r3;
+              // 屏幕空间抗锯齿边缘柔化
+              float edgeDist = sqrt(rSq) - sqrt(distSq);
+              float aaWidth = max(0.04, fwidth(length(uv)) * 1.15);
+              bestEdgeMask = smoothstep(-aaWidth * 0.35, aaWidth, edgeDist);
+            } else if (topZ > secondTop) {
+              secondTop = topZ;
+            }
+          }
+        }
+      }
+
+      if (bestTop < -1e4) {
+        return vec3(0.0015, 0.0020, 0.0030) * distFade;
+      }
+
+      // 构建倾斜山体上的真实 3D 珠粒法线（+X = rightAxis, +Z = fwdAxis）
+      vec3 rightAxis = normalize(cross(surfN, vec3(0.0, 0.0, 1.0)));
+      vec3 fwdAxis = normalize(cross(rightAxis, surfN));
+      vec3 beadN = normalize(rightAxis * bestLocal.x + fwdAxis * bestLocal.y + surfN * bestLocal.z);
+
+      // 球缝接触阴影 AO：缝隙越深越接近纯黑，还原深沉的黑曜石质感
+      float gapCrevice = smoothstep(0.0, 0.32, bestLocal.z);
+      float neighborPinch = smoothstep(0.0, 0.18, bestTop - max(secondTop, -0.5));
+      float ao = mix(0.05, 1.0, gapCrevice * mix(0.42, 1.0, neighborPinch)) * bestEdgeMask;
+
+      // 48° 俯视角下观测方向近似沿着相机方向
+      vec3 viewDir = normalize(vec3(0.0, 0.74, 0.67));
+      vec3 keyLight = normalize(vec3(-0.55, 0.85, 0.35));
+      vec3 rimLight = normalize(vec3(0.25, 0.42, -0.87));
+
+      // Blinn-Phong / GGX 近似磨砂黑曜石丝绸釉面高光（roughness ~ 0.18）
+      vec3 halfKey = normalize(keyLight + viewDir);
+      vec3 halfRim = normalize(rimLight + viewDir);
+      float specKey = pow(max(0.0, dot(beadN, halfKey)), 34.0) * 0.22;
+      float specRim = pow(max(0.0, dot(beadN, halfRim)), 20.0) * 0.18;
+      float fresnel = pow(1.0 - max(0.0, dot(beadN, viewDir)), 2.8);
+
+      // 增强山丘背光/迎光坡度对比 + 暗黑曜石柔冷顶光微反射（占 85%-90% 区域的沉稳基础）
+      float hillShade = 0.55 + 0.75 * max(0.0, dot(surfN, keyLight));
+      float diffuse = max(0.0, dot(beadN, keyLight)) * 0.62 + 0.22 * max(0.0, beadN.y);
+      vec3 darkBead = (uAlbedo * (0.45 + 1.45 * diffuse) + uSkyRim * (specKey + specRim + fresnel * 0.048)) * hillShade * ao;
+
+      // 三段激活能量计算（Computations 标志性：暗珠 -> 钴蓝次表面 -> 冰白 HDR 核）
+      float act = evalBeadActivation(energySmooth, bestRand, uActiveRatio);
+      // 微小高度浮起感：激活珠比暗珠略亮一点缝隙（假装微微抬升）
+      float sssZone = smoothstep(0.04, 0.58, act);
+      float coreZone = smoothstep(0.54, 0.96, act);
+
+      // 珠体内部次表面散射剖面（边缘通透深钴，中心浅蓝过渡到 HDR 冰白）
+      float domeDepth = pow(max(0.0, bestLocal.z), 0.75);
+      vec3 sssCol = mix(uSssDeep, uSssShallow, smoothstep(0.18, 0.88, domeDepth) * (0.45 + 0.55 * act));
+      vec3 activeGlow = sssCol * (sssZone * 1.45) + uEmissive * (coreZone * 2.55 * (0.65 + 0.35 * domeDepth));
+      // 激活珠边缘留 12% 柔和球体立体感
+      vec3 activeBead = darkBead * (1.0 - 0.65 * sssZone) + activeGlow * mix(0.28, 1.0, gapCrevice) * bestEdgeMask;
+
+      // 伪 3D 光场邻域晕染（GI Spill）：紧缩 GI 门槛至 0.44..0.76，仅照亮亮簇周围 3-5 排暗球
+      float giMask = smoothstep(0.44, 0.76, energySmooth) * (1.0 - coreZone * 0.82);
+      vec3 giLightDir = normalize(vec3(giDir.x, 0.36, giDir.y));
+      float giNdotL = max(0.0, dot(beadN, giLightDir));
+      vec3 giHalf = normalize(giLightDir + viewDir);
+      float giSpec = pow(max(0.0, dot(beadN, giHalf)), 18.0);
+      vec3 giBounce = (uSssDeep * 0.68 + uGiColor * 0.52) * (giNdotL * 0.48 + giSpec * 0.70) * giMask * ao * 1.35;
+
+      return (activeBead + giBounce) * distFade;
+    }
+
+    void main() {
+      float distFade = 1.0 - smoothstep(2800.0, 4950.0, vDistOut);
+      // 紧贴 3D 剖面壁外脚的接触阴影 AO
+      float bezelAo = mix(0.28, 1.0, smoothstep(8.0, 96.0, vDistOut));
+
+      if (uScheme < 0.5) {
+        // --- 现状 0：片元级平滑高度计算（消除三角网等高线折角）+ MGRS 网格 + 7s 脉冲波 ---
+        float fragElev = sampleOutskirtsHeight(vWorldPos.xz, uTime, uWaveSpeed) - TABLE_Y;
+        float elevTone = smoothstep(0.0, 56.0, fragElev);
+        vec3 charcoal = mix(vec3(0.011, 0.017, 0.022), vec3(0.025, 0.038, 0.048), elevTone) * bezelAo;
+        float wavePhase = fract(uTime * 0.14);
+        float waveFront = wavePhase * 3200.0;
+        float wDelta = (vDistOut - waveFront) / 145.0;
+        float waveBand = exp(-(wDelta * wDelta));
+
+        float focusRadius = clamp(uCamSpan * 0.95, 420.0, 2200.0);
+        float camDist = length(vWorldPos.xz - uCamCenter.xz);
+        float focusGlow = exp(-pow(camDist / focusRadius, 2.0));
+
+        float elevFade = smoothstep(1.2, 5.2, fragElev);
+        float mainC = aaGridLine(fragElev, 8.5, 1.15) * elevFade;
+        float subC = aaGridLine(fragElev, 2.833, 0.90) * elevFade * (1.0 - mainC);
+
+        float g1kX = aaGridLine(vWorldPos.x - MAP_BOUNDS.x, 1000.0, 1.15);
+        float g1kZ = aaGridLine(vWorldPos.z - MAP_BOUNDS.y, 1000.0, 1.15);
+        float g1k = max(g1kX, g1kZ);
+        float gCross = g1kX * g1kZ;
+        float subGFade = 1.0 - smoothstep(1400.0, 4000.0, uCamSpan);
+        float g250 = max(
+          aaGridLine(vWorldPos.x - MAP_BOUNDS.x, 250.0, 0.85),
+          aaGridLine(vWorldPos.z - MAP_BOUNDS.y, 250.0, 0.85)
+        ) * subGFade * (1.0 - g1k);
+
+        vec3 goldLin = vec3(0.86, 0.68, 0.24);
+        vec3 cyanLin = vec3(0.09, 0.72, 0.56);
+        float cEnergy = (0.36 + 0.72 * waveBand + 0.54 * focusGlow) * distFade;
+        float gEnergy = (0.26 + 0.55 * waveBand + 0.45 * focusGlow) * distFade;
+
+        vec3 holo = goldLin * mainC * cEnergy * 0.76
+          + cyanLin * subC * cEnergy * 0.46
+          + cyanLin * g1k * gEnergy * 0.50
+          + cyanLin * g250 * gEnergy * 0.34
+          + goldLin * gCross * (0.50 + waveBand) * distFade * 0.70;
+        vec3 col = charcoal + holo;
+        fragColor = vec4(col / uHdrScale, distFade);
+        return;
+      }
+
+      if (uScheme > 1.5 && uScheme < 2.5) {
+        // --- 方案 B 底层：纯深黑托底（由 16,384 颗真 3D 球粒子海覆盖） ---
+        vec3 baseVoid = vec3(0.002, 0.003, 0.005) * bezelAo * distFade;
+        fragColor = vec4(baseVoid / uHdrScale, distFade);
+        return;
+      }
+
+      // --- 方案 A & C 底层：视距自适应 2× 八度六边形黑曜石微球海 + 伪邻域 GI ---
+      float targetPx = 5.8 * uBeadScale;
+      float desiredCell = clamp(uWorldPerPx * targetPx, 4.0, 240.0);
+      float logCell = log2(desiredCell);
+      float octFloor = floor(logCell);
+      float octFrac = logCell - octFloor;
+      float cell0 = pow(2.0, octFloor);
+      float cell1 = cell0 * 2.0;
+
+      // 平滑能量场 + 解析 2D 梯度（用作伪 3D 光场邻域 GI 照射方向）
+      float eC = evalEnergyField(vWorldPos.xz, uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float gStep = max(45.0, cell0 * 2.5);
+      float eX1 = evalEnergyField(vWorldPos.xz + vec2(gStep, 0.0), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eX0 = evalEnergyField(vWorldPos.xz - vec2(gStep, 0.0), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eZ1 = evalEnergyField(vWorldPos.xz + vec2(0.0, gStep), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eZ0 = evalEnergyField(vWorldPos.xz - vec2(0.0, gStep), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      vec2 giDir = vec2(eX1 - eX0, eZ1 - eZ0);
+      if (dot(giDir, giDir) < 1e-6) giDir = vec2(0.0, 0.001);
+
+      float blendW = smoothstep(0.18, 0.82, octFrac);
+      vec3 col0 = evalObsidianBeadLayer(vWorldPos.xz, cell0, vSurfNormal, giDir, eC, distFade);
+      vec3 colOut = col0;
+      if (blendW > 0.01) {
+        vec3 col1 = evalObsidianBeadLayer(vWorldPos.xz, cell1, vSurfNormal, giDir, eC, distFade);
+        colOut = mix(col0, col1, blendW);
+      }
+
+      colOut *= bezelAo;
+      fragColor = vec4(colOut / uHdrScale, distFade);
+    }
+  `;
+
+  // --- 4. Instanced 3D 球形公告牌 Shader（方案 A 表层浮起簇 & 方案 B 纯 3D 球海） ---
+  const SPHERE_INST_VS = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aQuad; // [-1, 1]^2
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform vec2 uFocusXZ;
+    uniform float uGridN;
+    uniform float uStepM;
+    uniform float uRadiusBase;
+    uniform float uTime;
+    uniform float uWaveSpeed;
+    uniform float uActiveRatio;
+    uniform float uScheme; // 1.0 = 方案A局部浮起簇, 2.0 = 方案B全量3D球海
+
+    uniform vec2 uMouseXZ;
+    uniform float uMouseActive;
+    uniform vec2 uWakeHeadXZ;
+    uniform vec2 uWakeDir;
+    uniform float uWakeActive;
+    uniform float uWakeAge;
+
+    out vec2 vQuad;
+    out vec3 vViewCenter;
+    out float vRadius;
+    out float vAct;
+    out float vEnergy;
+    out vec2 vGiDir;
+    out float vDistFade;
+
+    ${COMMON_NOISE_GLSL}
+
+    void main() {
+      float N = uGridN;
+      int idx = gl_InstanceID;
+      float ix = float(idx % int(N));
+      float iz = float(idx / int(N));
+
+      // Toroidal 滑动世界网格：平移镜头时每个世界格子保持绝对静止、零闪烁！
+      float originX = floor(uFocusXZ.x / uStepM) - N * 0.5;
+      float originZ = floor(uFocusXZ.y / uStepM) - N * 0.5;
+      float gx = ix + ceil((originX - ix) / N) * N;
+      float gz = iz + ceil((originZ - iz) / N) * N;
+
+      float odd = mod(abs(gz), 2.0);
+      vec2 r2 = hash22(vec2(gx, gz));
+      float rRand = hash12(vec2(gx, gz) + vec2(37.1, 91.7));
+
+      vec2 wxz = vec2(
+        (gx + odd * 0.5 + (r2.x - 0.5) * 0.42) * uStepM,
+        (gz * 0.8660254 + (r2.y - 0.5) * 0.42) * uStepM
+      );
+
+      // 裁掉 9km 战区内部（只在外围渲染）
+      float distOut = mapOutDist(wxz);
+      if (distOut < 14.0 || distOut > 4800.0) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+
+      float eC = evalEnergyField(wxz, uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float act = evalBeadActivation(eC, rRand, uActiveRatio);
+
+      // 方案 A 仅保留被激活浮起的 10%~15% 球簇；方案 B 渲染全量球体
+      if (uScheme < 1.5 && act < 0.06) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+      }
+
+      float baseY = sampleOutskirtsHeight(wxz, uTime, uWaveSpeed);
+      // 激发态球体微微浮起散开（复刻 Computations 升腾翻涌）
+      float curlOffsetX = sin(uTime * uWaveSpeed * 1.4 + r2.x * 6.28) * act * uStepM * 0.25;
+      float curlOffsetZ = cos(uTime * uWaveSpeed * 1.3 + r2.y * 6.28) * act * uStepM * 0.25;
+      float liftY = act * max(16.0, uRadiusBase * 1.85) + (rRand - 0.5) * uRadiusBase * 0.35;
+
+      vec3 worldCenter = vec3(wxz.x + curlOffsetX, baseY + liftY, wxz.y + curlOffsetZ);
+      float rad = uRadiusBase * mix(0.84, 1.18, rRand);
+      if (uScheme < 1.5) {
+        rad *= smoothstep(0.05, 0.28, act) * mix(0.92, 1.18, act);
+      }
+
+      // 在观察空间中向正交相机方向展开正对相机的圆球公告牌
+      vec4 viewCenter = uView * vec4(worldCenter, 1.0);
+      vec3 cornerView = viewCenter.xyz + vec3(aQuad * rad * 1.08, 0.0);
+
+      // 计算邻域 GI 方向
+      float gStep = max(55.0, uStepM * 2.2);
+      float eX1 = evalEnergyField(wxz + vec2(gStep, 0.0), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eX0 = evalEnergyField(wxz - vec2(gStep, 0.0), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eZ1 = evalEnergyField(wxz + vec2(0.0, gStep), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      float eZ0 = evalEnergyField(wxz - vec2(0.0, gStep), uTime, uWaveSpeed, uMouseXZ, uMouseActive, uWakeHeadXZ, uWakeDir, uWakeActive, uWakeAge);
+      vec2 gi = vec2(eX1 - eX0, eZ1 - eZ0);
+      if (dot(gi, gi) < 1e-6) gi = vec2(0.0, 0.001);
+
+      vQuad = aQuad * 1.08;
+      vViewCenter = viewCenter.xyz;
+      vRadius = rad;
+      vAct = act;
+      vEnergy = eC;
+      vGiDir = gi;
+      vDistFade = 1.0 - smoothstep(2800.0, 4800.0, distOut);
+      gl_Position = uProj * vec4(cornerView, 1.0);
+    }
+  `;
+
+  const SPHERE_INST_FS = `#version 300 es
+    precision highp float;
+    in vec2 vQuad;
+    in vec3 vViewCenter;
+    in float vRadius;
+    in float vAct;
+    in float vEnergy;
+    in vec2 vGiDir;
+    in float vDistFade;
+
+    uniform mat4 uProj;
+    uniform mat4 uInvView3; // 或直接用世界向量近似，因正交视图中 viewZ 朝向相机
+    uniform mat4 uView;
+    uniform float uHdrScale;
+    uniform vec3 uAlbedo;
+    uniform vec3 uSssDeep;
+    uniform vec3 uSssShallow;
+    uniform vec3 uEmissive;
+    uniform vec3 uGiColor;
+    uniform vec3 uSkyRim;
+
+    out vec4 fragColor;
+
+    void main() {
+      float r2 = dot(vQuad, vQuad);
+      if (r2 > 1.0) discard;
+
+      float qz = sqrt(max(0.0, 1.0 - r2));
+      vec3 viewN = normalize(vec3(vQuad.x, vQuad.y, qz));
+
+      // 精确球面深度写入，保证互相重叠的 3D 球粒自然前后遮挡
+      vec3 surfViewPos = vViewCenter + vec3(vQuad.x, vQuad.y, qz) * vRadius;
+      vec4 clipP = uProj * vec4(surfViewPos, 1.0);
+      gl_FragDepth = (clipP.z / clipP.w) * 0.5 + 0.5;
+
+      // 转换世界法线与光照方向到观察空间
+      vec3 keyLight = normalize((uView * vec4(-0.55, 0.85, 0.35, 0.0)).xyz);
+      vec3 rimLight = normalize((uView * vec4(0.25, 0.42, -0.87, 0.0)).xyz);
+      vec3 viewDir = vec3(0.0, 0.0, 1.0);
+
+      float specKey = pow(max(0.0, dot(viewN, normalize(keyLight + viewDir))), 42.0) * 0.22;
+      float specRim = pow(max(0.0, dot(viewN, normalize(rimLight + viewDir))), 24.0) * 0.16;
+      float fresnel = pow(1.0 - max(0.0, viewN.z), 3.0);
+      float diffuse = max(0.0, dot(viewN, keyLight)) * 0.65 + 0.16;
+
+      // 球体底部轻微 AO 压暗增强立体感
+      float rimAo = smoothstep(0.0, 0.35, qz);
+      vec3 darkBead = (uAlbedo * (0.45 + 1.4 * diffuse) + uSkyRim * (specKey + specRim + fresnel * 0.055)) * mix(0.22, 1.0, rimAo);
+
+      // 激发态三段着色（与底层完全一致）
+      float sssZone = smoothstep(0.04, 0.58, vAct);
+      float coreZone = smoothstep(0.54, 0.96, vAct);
+      float dome = pow(qz, 0.72);
+      vec3 sssCol = mix(uSssDeep, uSssShallow, smoothstep(0.15, 0.85, dome) * (0.4 + 0.6 * vAct));
+      vec3 glow = sssCol * (sssZone * 1.65) + uEmissive * (coreZone * 2.85 * (0.62 + 0.38 * dome));
+      vec3 beadCol = darkBead * (1.0 - 0.7 * sssZone) + glow;
+
+      // 邻域 GI 晕染
+      vec3 giWorld = normalize(vec3(vGiDir.x, 0.36, vGiDir.y));
+      vec3 giView = normalize((uView * vec4(giWorld, 0.0)).xyz);
+      float giMask = smoothstep(0.44, 0.76, vEnergy) * (1.0 - coreZone * 0.82);
+      float giNdotL = max(0.0, dot(viewN, giView));
+      float giSpec = pow(max(0.0, dot(viewN, normalize(giView + viewDir))), 18.0);
+      beadCol += (uSssDeep * 0.65 + uGiColor * 0.55) * (giNdotL * 0.52 + giSpec * 0.75) * giMask * mix(0.3, 1.0, rimAo) * 1.4;
+
+      fragColor = vec4((beadCol * vDistFade) / uHdrScale, vDistFade);
+    }
+  `;
+
+  // --- 5. 全屏后处理（高亮提取 / 高斯+星芒模糊 / ACES Filmic 合成） ---
+  const FULLSCREEN_VS = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec2 aPos;
+    out vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  const BLOOM_EXTRACT_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tScene;
+    uniform float uHdrScale;
+    uniform float uThreshold;
+    out vec4 fragColor;
+    void main() {
+      vec3 c = texture(tScene, vUv).rgb * uHdrScale;
+      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      float soft = smoothstep(uThreshold * 0.72, uThreshold * 1.15, luma);
+      float contrib = max(0.0, luma - uThreshold * 0.65) * soft;
+      fragColor = vec4((c / max(luma, 1e-4)) * contrib / uHdrScale, 1.0);
+    }
+  `;
+
+  const BLOOM_BLUR_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tSrc;
+    uniform vec2 uStep;
+    uniform float uSplitClamp; // >0.5 时阻止模糊核跨越中心分屏线 0.5
+    out vec4 fragColor;
+
+    vec3 tap(vec2 uv) {
+      if (uSplitClamp > 0.5) {
+        if (vUv.x < 0.5) uv.x = min(uv.x, 0.4985);
+        else uv.x = max(uv.x, 0.5015);
+      }
+      return texture(tSrc, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+    }
+
+    void main() {
+      vec3 sum = tap(vUv) * 0.227027;
+      sum += (tap(vUv + uStep * 1.384615) + tap(vUv - uStep * 1.384615)) * 0.316216;
+      sum += (tap(vUv + uStep * 3.230769) + tap(vUv - uStep * 3.230769)) * 0.070270;
+      fragColor = vec4(sum, 1.0);
+    }
+  `;
+
+  const COMPOSITE_FS = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D tScene;
+    uniform sampler2D tBloom;
+    uniform sampler2D tStreak;
+    uniform float uHdrScale;
+    uniform float uBloomStrength;
+    uniform float uExposure;
+    out vec4 fragColor;
+
+    vec3 acesFilmic(vec3 x) {
+      float a = 2.51;
+      float b = 0.03;
+      float c = 2.43;
+      float d = 0.59;
+      float e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 hdr = texture(tScene, vUv).rgb * uHdrScale;
+      vec3 bloom = texture(tBloom, vUv).rgb * uHdrScale;
+      vec3 streak = texture(tStreak, vUv).rgb * uHdrScale;
+
+      vec3 combined = hdr + (bloom * 0.88 + streak * 0.28) * uBloomStrength;
+      vec3 mapped = acesFilmic(combined * uExposure);
+
+      // 极轻暗角
+      vec2 dv = (vUv - 0.5) * vec2(1.12, 1.0);
+      mapped *= (1.0 - smoothstep(0.36, 0.90, length(dv)) * 0.10);
+
+      // 线性转 sRGB
+      vec3 srgb = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+      fragColor = vec4(srgb, 1.0);
+    }
+  `;
+
+  let progPlayzone, progBezel, progOutskirts, progSphereInst, progExtract, progBlur, progComposite;
+  try {
+    progPlayzone = createProgram(PLAYZONE_VS, PLAYZONE_FS);
+    progBezel = createProgram(BEZEL_VS, BEZEL_FS);
+    progOutskirts = createProgram(OUTSKIRTS_BASE_VS, OUTSKIRTS_BASE_FS);
+    progSphereInst = createProgram(SPHERE_INST_VS, SPHERE_INST_FS);
+    progExtract = createProgram(FULLSCREEN_VS, BLOOM_EXTRACT_FS);
+    progBlur = createProgram(FULLSCREEN_VS, BLOOM_BLUR_FS);
+    progComposite = createProgram(FULLSCREEN_VS, COMPOSITE_FS);
+  } catch (err) {
+    showFatal(err.message);
+    return;
+  }
+
+  // --- 构建几何缓冲 ---
+  // 1) 9km 战区平面
+  const playzoneVao = gl.createVertexArray();
+  gl.bindVertexArray(playzoneVao);
+  const playzoneVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, playzoneVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    MAP_BOUNDS.minX, MAP_BOUNDS.minZ,
+    MAP_BOUNDS.maxX, MAP_BOUNDS.minZ,
+    MAP_BOUNDS.minX, MAP_BOUNDS.maxZ,
+    MAP_BOUNDS.maxX, MAP_BOUNDS.minZ,
+    MAP_BOUNDS.maxX, MAP_BOUNDS.maxZ,
+    MAP_BOUNDS.minX, MAP_BOUNDS.maxZ,
+  ]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // 2) 全屏四边形
+  const quadVao = gl.createVertexArray();
+  gl.bindVertexArray(quadVao);
+  const quadVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1, -1, 1, -1, -1, 1,
+    1, -1, 1, 1, -1, 1,
+  ]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  // 3) 3D 剖面金属边框几何
+  function samplePerimeterPt(s, segPerSide, d) {
+    const side = Math.floor(s / segPerSide);
+    const t = (s % segPerSide) / segPerSide;
+    const x0 = MAP_BOUNDS.minX - d;
+    const x1 = MAP_BOUNDS.maxX + d;
+    const z0 = MAP_BOUNDS.minZ - d;
+    const z1 = MAP_BOUNDS.maxZ + d;
+    if (side === 0) return [x0 + (x1 - x0) * t, z0, 0, -1];
+    if (side === 1) return [x1, z0 + (z1 - z0) * t, 1, 0];
+    if (side === 2) return [x1 - (x1 - x0) * t, z1, 0, 1];
+    return [x0, z1 - (z1 - z0) * t, -1, 0];
+  }
+
+  const bezelSegPerSide = 96;
+  const bezelPerim = bezelSegPerSide * 4;
+  const bezelRings = [
+    { d: -2.0, y: 0.4, part: 0.0, topNorm: true },
+    { d: 10.0, y: 0.4, part: 0.0, topNorm: true },
+    { d: 10.0, y: 0.4, part: 0.06, topNorm: false },
+    { d: 10.0, y: -32.0, part: 1.0, topNorm: false },
+  ];
+  const bStride = 7; // x, y, z, nx, ny, nz, part
+  const bVerts = new Float32Array(bezelRings.length * bezelPerim * bStride);
+  for (let r = 0; r < bezelRings.length; r++) {
+    const spec = bezelRings[r];
+    for (let s = 0; s < bezelPerim; s++) {
+      const [wx, wz, nx, nz] = samplePerimeterPt(s, bezelSegPerSide, spec.d);
+      const o = (r * bezelPerim + s) * bStride;
+      bVerts[o] = wx;
+      bVerts[o + 1] = spec.y;
+      bVerts[o + 2] = wz;
+      bVerts[o + 3] = spec.topNorm ? 0 : nx;
+      bVerts[o + 4] = spec.topNorm ? 1 : 0;
+      bVerts[o + 5] = spec.topNorm ? 0 : nz;
+      bVerts[o + 6] = spec.part;
+    }
+  }
+  const bIndices = [];
+  for (let r = 0; r < bezelRings.length - 1; r++) {
+    if (r === 1) continue;
+    const r0 = r * bezelPerim;
+    const r1 = (r + 1) * bezelPerim;
+    for (let s = 0; s < bezelPerim; s++) {
+      const sn = (s + 1) % bezelPerim;
+      const a = r0 + s, b = r0 + sn, c = r1 + s, d = r1 + sn;
+      bIndices.push(a, d, b, a, c, d);
+    }
+  }
+  const bezelVao = gl.createVertexArray();
+  gl.bindVertexArray(bezelVao);
+  const bezelVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bezelVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, bVerts, gl.STATIC_DRAW);
+  const bezelIbo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bezelIbo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bIndices), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, bStride * 4, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, bStride * 4, 12);
+  gl.enableVertexAttribArray(2);
+  gl.vertexAttribPointer(2, 1, gl.FLOAT, false, bStride * 4, 24);
+  const bezelIndexCount = bIndices.length;
+
+  // 4) 外围 5.2km 连续环形山体网格
+  const outSegPerSide = 128;
+  const outPerim = outSegPerSide * 4;
+  const outRingDists = [8, 28, 70, 150, 290, 520, 860, 1340, 1980, 2800, 3850, 5200];
+  const oVerts = new Float32Array(outRingDists.length * outPerim * 2);
+  for (let r = 0; r < outRingDists.length; r++) {
+    const d = outRingDists[r];
+    for (let s = 0; s < outPerim; s++) {
+      const [wx, wz] = samplePerimeterPt(s, outSegPerSide, d);
+      const o = (r * outPerim + s) * 2;
+      oVerts[o] = wx;
+      oVerts[o + 1] = wz;
+    }
+  }
+  const oIndices = [];
+  for (let r = 0; r < outRingDists.length - 1; r++) {
+    const r0 = r * outPerim;
+    const r1 = (r + 1) * outPerim;
+    for (let s = 0; s < outPerim; s++) {
+      const sn = (s + 1) % outPerim;
+      const a = r0 + s, b = r0 + sn, c = r1 + s, d = r1 + sn;
+      oIndices.push(a, b, d, a, d, c);
+    }
+  }
+  const outskirtsVao = gl.createVertexArray();
+  gl.bindVertexArray(outskirtsVao);
+  const outskirtsVbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, outskirtsVbo);
+  gl.bufferData(gl.ARRAY_BUFFER, oVerts, gl.STATIC_DRAW);
+  const outskirtsIbo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, outskirtsIbo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(oIndices), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const outskirtsIndexCount = oIndices.length;
+
+  gl.bindVertexArray(null);
+
+  // --- HDR & Bloom FBO 管理（支持 RGBA16F + RGBA8 软 HDR 无缝回退） ---
+  let fboW = 0, fboH = 0;
+  let sceneFbo = null, sceneTex = null, sceneDepth = null;
+  let bloomFboA = null, bloomTexA = null;
+  let bloomFboB = null, bloomTexB = null;
+  let streakFbo = null, streakTex = null;
+
+  function makeColorTarget(w, h, withDepth) {
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    const intFmt = useFloatHdr ? gl.RGBA16F : gl.RGBA8;
+    const type = useFloatHdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+    gl.texImage2D(gl.TEXTURE_2D, 0, intFmt, w, h, 0, gl.RGBA, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+    let depth = null;
+    if (withDepth) {
+      depth = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    }
+
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fbo, tex, depth, ok };
+  }
+
+  function disposeTarget(fbo, tex, depth) {
+    if (fbo) gl.deleteFramebuffer(fbo);
+    if (tex) gl.deleteTexture(tex);
+    if (depth) gl.deleteRenderbuffer(depth);
+  }
+
+  function ensureTargets(w, h) {
+    if (w === fboW && h === fboH && sceneFbo) return;
+    disposeTarget(sceneFbo, sceneTex, sceneDepth);
+    disposeTarget(bloomFboA, bloomTexA, null);
+    disposeTarget(bloomFboB, bloomTexB, null);
+    disposeTarget(streakFbo, streakTex, null);
+
+    fboW = w; fboH = h;
+    let s = makeColorTarget(w, h, true);
+    if (!s.ok && useFloatHdr) {
+      disposeTarget(s.fbo, s.tex, s.depth);
+      useFloatHdr = false;
+      s = makeColorTarget(w, h, true);
+    }
+    sceneFbo = s.fbo; sceneTex = s.tex; sceneDepth = s.depth;
+
+    const bw = Math.max(2, Math.round(w * 0.5));
+    const bh = Math.max(2, Math.round(h * 0.5));
+    const bA = makeColorTarget(bw, bh, false);
+    const bB = makeColorTarget(bw, bh, false);
+    const st = makeColorTarget(bw, bh, false);
+    bloomFboA = bA.fbo; bloomTexA = bA.tex;
+    bloomFboB = bB.fbo; bloomTexB = bB.tex;
+    streakFbo = st.fbo; streakTex = st.tex;
+  }
+
+  // --- 交互与事件 ---
+  const stageWrap = document.getElementById('stage-wrap');
+  const splitDivider = document.getElementById('split-divider');
+  const badgeLeft = document.getElementById('badge-left');
+  const badgeMain = document.getElementById('badge-main');
+  const mainDot = document.getElementById('main-dot');
+  const mainTitle = document.getElementById('main-title');
+  const mainDesc = document.getElementById('main-desc');
+  const calloutCard = document.getElementById('callout-card');
+  const pillFps = document.getElementById('pill-fps');
+  const pillRes = document.getElementById('pill-res');
+  const pillDc = document.getElementById('pill-dc');
+  const pillSpan = document.getElementById('pill-span');
+
+  function syncUi() {
+    const meta = SCHEME_META[state.scheme];
+    const pal = PALETTES[state.paletteIdx];
+    const view = VIEWS[state.viewIdx];
+
+    document.querySelectorAll('#scheme-buttons .btn').forEach((btn) => {
+      const s = Number(btn.dataset.scheme);
+      btn.classList.toggle('active-gold', s === state.scheme);
+    });
+
+    const splitBtn = document.getElementById('btn-split');
+    splitBtn.classList.toggle('active-safe', state.split);
+    splitBtn.innerHTML = `<span class="kbd">C</span> 分屏对比：${state.split ? '开' : '关'}`;
+    splitDivider.classList.toggle('visible', state.split);
+    badgeLeft.style.display = state.split ? 'inline-flex' : 'none';
+    badgeMain.className = 'pane-badge ' + (state.split ? 'right' : 'single');
+
+    mainDot.style.background = meta.dot;
+    mainTitle.textContent = meta.title;
+    mainDesc.textContent = meta.desc;
+    calloutCard.innerHTML = meta.callout;
+    calloutCard.classList.toggle('hidden', !state.showNote);
+
+    document.getElementById('btn-palette').innerHTML = `<span class="kbd">P</span> ${pal.label}`;
+    document.getElementById('btn-view').innerHTML = `<span class="kbd">V</span> ${view.label}`;
+
+    const resBtn = document.getElementById('btn-res');
+    resBtn.classList.toggle('active-gold', state.resMode === '540p');
+    resBtn.innerHTML = `<span class="kbd">R</span> ${state.resMode === '540p' ? '540p 基线' : '原生高清'}`;
+    canvas.classList.toggle('is-540p', state.resMode === '540p');
+
+    const wakeBtn = document.getElementById('btn-wake');
+    wakeBtn.classList.toggle('active-wake', state.wakeActive);
+    wakeBtn.innerHTML = `<span class="kbd">E</span> ${state.wakeActive ? '空运掠过中…' : '空运低掠尾波'}`;
+
+    const hoverBtn = document.getElementById('btn-hover-pulse');
+    hoverBtn.classList.toggle('active-blue', state.hoverPulse);
+    hoverBtn.textContent = `鼠标微脉冲：${state.hoverPulse ? '开' : '关'}`;
+
+    document.getElementById('btn-toggle-note').textContent = state.showNote ? '隐去说明' : '显示说明';
+    pillDc.textContent = meta.dc;
+  }
+
+  document.getElementById('scheme-buttons').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-scheme]');
+    if (!btn) return;
+    state.scheme = Number(btn.dataset.scheme);
+    syncUi();
+  });
+
+  document.getElementById('btn-split').addEventListener('click', () => { state.split = !state.split; syncUi(); });
+  document.getElementById('btn-palette').addEventListener('click', () => { state.paletteIdx = (state.paletteIdx + 1) % PALETTES.length; syncUi(); });
+  document.getElementById('btn-view').addEventListener('click', () => {
+    state.viewIdx = (state.viewIdx + 1) % VIEWS.length;
+    const v = VIEWS[state.viewIdx];
+    state.targetCx = v.cx; state.targetCz = v.cz; state.targetSpan = v.span; state.targetYaw = v.yaw;
+    syncUi();
+  });
+  document.getElementById('btn-res').addEventListener('click', () => { state.resMode = state.resMode === '540p' ? 'native' : '540p'; syncUi(); });
+  document.getElementById('btn-wake').addEventListener('click', () => {
+    state.wakeActive = true;
+    state.wakeAge = 0;
+    syncUi();
+  });
+  document.getElementById('btn-hover-pulse').addEventListener('click', () => { state.hoverPulse = !state.hoverPulse; syncUi(); });
+  document.getElementById('btn-toggle-note').addEventListener('click', () => { state.showNote = !state.showNote; syncUi(); });
+
+  const bindRange = (id, valId, fmt, fn) => {
+    const el = document.getElementById(id);
+    const out = document.getElementById(valId);
+    el.addEventListener('input', () => {
+      const v = Number(el.value);
+      out.textContent = fmt(v);
+      fn(v);
+    });
+  };
+  bindRange('sl-ratio', 'val-ratio', v => `${Math.round(v * 100)}%`, v => { state.activeRatio = v; });
+  bindRange('sl-speed', 'val-speed', v => `${v.toFixed(2)}×`, v => { state.waveSpeed = v; });
+  bindRange('sl-scale', 'val-scale', v => `${v.toFixed(2)}×`, v => { state.beadScale = v; });
+  bindRange('sl-bloom', 'val-bloom', v => v.toFixed(2), v => { state.bloomStrength = v; });
+
+  // 鼠标拖拽平移 / 右拖旋转 / 滚轮缩放 / 悬停脉冲
+  let dragMode = null; // 'pan' | 'yaw'
+  let lastClientX = 0, lastClientY = 0;
+  let lastInvViewProj = null;
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    lastClientX = e.clientX;
+    lastClientY = e.clientY;
+    dragMode = e.button === 2 ? 'yaw' : 'pan';
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+
+    if (dragMode === 'pan') {
+      const dx = e.clientX - lastClientX;
+      const dy = e.clientY - lastClientY;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      const scale = state.span / Math.max(320, rect.width);
+      const cosY = Math.cos(state.yaw);
+      const sinY = Math.sin(state.yaw);
+      const forwardStep = (dy / Math.sin(TILT_RAD)) * scale;
+      const rightStep = -dx * scale;
+      state.targetCx += rightStep * cosY - forwardStep * sinY;
+      state.targetCz += -rightStep * sinY - forwardStep * cosY;
+      state.cx = state.targetCx;
+      state.cz = state.targetCz;
+    } else if (dragMode === 'yaw') {
+      const dx = e.clientX - lastClientX;
+      lastClientX = e.clientX;
+      state.targetYaw += dx * 0.005;
+      state.yaw = state.targetYaw;
+    }
+
+    if (lastInvViewProj) {
+      let localX = px;
+      let halfW = rect.width;
+      if (state.split) {
+        halfW = rect.width * 0.5;
+        localX = px >= halfW ? (px - halfW) : px;
+      }
+      const [wx, wz] = screenToGroundXZ(localX, py, halfW, rect.height, lastInvViewProj);
+      state.mouseWorld[0] = wx;
+      state.mouseWorld[1] = wz;
+      const out = wx < MAP_BOUNDS.minX || wx > MAP_BOUNDS.maxX || wz < MAP_BOUNDS.minZ || wz > MAP_BOUNDS.maxZ;
+      state.mouseInsideOutskirts = out ? 1 : 0;
+    }
+  });
+
+  canvas.addEventListener('pointerup', () => { dragMode = null; });
+  canvas.addEventListener('pointerleave', () => { dragMode = null; state.mouseInsideOutskirts = 0; });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.12 : 0.89;
+    state.targetSpan = Math.max(180, Math.min(12500, state.targetSpan * factor));
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (k === '0' || k === '1' || k === '2' || k === '3') { state.scheme = Number(k); syncUi(); }
+    else if (k === 'c') { state.split = !state.split; syncUi(); }
+    else if (k === 'p') { state.paletteIdx = (state.paletteIdx + 1) % PALETTES.length; syncUi(); }
+    else if (k === 'v') { document.getElementById('btn-view').click(); }
+    else if (k === 'r') { state.resMode = state.resMode === '540p' ? 'native' : '540p'; syncUi(); }
+    else if (k === 'e') {
+      if (e.shiftKey) { state.targetYaw -= 0.08; }
+      else { state.wakeActive = true; state.wakeAge = 0; syncUi(); }
+    }
+    else if (k === 'q') { state.targetYaw += 0.08; }
+  });
+
+  // --- 渲染单个视窗（完整或半边） ---
+  function renderSceneSlice(schemeIdx, cam, halfWidthPx, renderH, hdrScale, pal, wakeHead, wakeDir) {
+    const worldPerPx = (cam.halfH * 2.0) / Math.max(1, renderH);
+
+    // 1) 9km 战区内部地面
+    gl.useProgram(progPlayzone);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progPlayzone, 'uViewProj'), false, cam.viewProj);
+    gl.uniform1f(gl.getUniformLocation(progPlayzone, 'uTime'), state.timeSec);
+    gl.uniform1f(gl.getUniformLocation(progPlayzone, 'uHdrScale'), hdrScale);
+    gl.uniform1f(gl.getUniformLocation(progPlayzone, 'uScheme'), schemeIdx);
+    gl.bindVertexArray(playzoneVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // 2) 3D 剖面金属边框
+    gl.useProgram(progBezel);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progBezel, 'uViewProj'), false, cam.viewProj);
+    gl.uniform1f(gl.getUniformLocation(progBezel, 'uTime'), state.timeSec);
+    gl.uniform1f(gl.getUniformLocation(progBezel, 'uScheme'), schemeIdx);
+    gl.uniform1f(gl.getUniformLocation(progBezel, 'uHdrScale'), hdrScale);
+    gl.bindVertexArray(bezelVao);
+    gl.drawElements(gl.TRIANGLES, bezelIndexCount, gl.UNSIGNED_INT, 0);
+
+    // 3) 外围底层地形网格
+    gl.useProgram(progOutskirts);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progOutskirts, 'uViewProj'), false, cam.viewProj);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uTime'), state.timeSec);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uWaveSpeed'), state.waveSpeed);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uScheme'), schemeIdx);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uActiveRatio'), state.activeRatio);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uBeadScale'), state.beadScale);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uWorldPerPx'), worldPerPx);
+    gl.uniform3f(gl.getUniformLocation(progOutskirts, 'uCamCenter'), state.cx, 0, state.cz);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uCamSpan'), state.span);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uHdrScale'), hdrScale);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uAlbedo'), pal.albedo);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uSssDeep'), pal.sssDeep);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uSssShallow'), pal.sssShallow);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uEmissive'), pal.emissive);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uGiColor'), pal.giColor);
+    gl.uniform3fv(gl.getUniformLocation(progOutskirts, 'uSkyRim'), pal.skyRim);
+    gl.uniform2fv(gl.getUniformLocation(progOutskirts, 'uMouseXZ'), state.mouseWorld);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uMouseActive'), (state.hoverPulse && state.mouseInsideOutskirts) ? 1.0 : 0.0);
+    gl.uniform2fv(gl.getUniformLocation(progOutskirts, 'uWakeHeadXZ'), wakeHead);
+    gl.uniform2fv(gl.getUniformLocation(progOutskirts, 'uWakeDir'), wakeDir);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uWakeActive'), state.wakeActive ? 1.0 : 0.0);
+    gl.uniform1f(gl.getUniformLocation(progOutskirts, 'uWakeAge'), state.wakeAge);
+    gl.bindVertexArray(outskirtsVao);
+    gl.drawElements(gl.TRIANGLES, outskirtsIndexCount, gl.UNSIGNED_INT, 0);
+
+    // 4) Instanced 3D 球形公告牌（方案 A 局部 3D 浮起球簇 / 方案 B 纯 3D 密集球海）
+    if (schemeIdx === 1 || schemeIdx === 2) {
+      const isFull = schemeIdx === 2;
+      const gridN = isFull ? 128 : 96;
+      const desiredCell = Math.max(4.0, Math.min(240.0, worldPerPx * 5.8 * state.beadScale));
+      const basePow2 = Math.pow(2.0, Math.round(Math.log2(desiredCell)));
+      const coverSpan = Math.max(state.span * (state.split ? 0.90 : 1.35), cam.halfH * 3.1);
+      const stepM = Math.max(basePow2, coverSpan / gridN);
+      const radiusBase = isFull ? (stepM * 0.56) : Math.min(stepM * 0.48, desiredCell * 0.58);
+
+      gl.useProgram(progSphereInst);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progSphereInst, 'uView'), false, cam.view);
+      gl.uniformMatrix4fv(gl.getUniformLocation(progSphereInst, 'uProj'), false, cam.proj);
+      gl.uniform2f(gl.getUniformLocation(progSphereInst, 'uFocusXZ'), state.cx, state.cz);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uGridN'), gridN);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uStepM'), stepM);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uRadiusBase'), radiusBase);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uTime'), state.timeSec);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uWaveSpeed'), state.waveSpeed);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uActiveRatio'), state.activeRatio);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uScheme'), schemeIdx);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uHdrScale'), hdrScale);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uAlbedo'), pal.albedo);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uSssDeep'), pal.sssDeep);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uSssShallow'), pal.sssShallow);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uEmissive'), pal.emissive);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uGiColor'), pal.giColor);
+      gl.uniform3fv(gl.getUniformLocation(progSphereInst, 'uSkyRim'), pal.skyRim);
+      gl.uniform2fv(gl.getUniformLocation(progSphereInst, 'uMouseXZ'), state.mouseWorld);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uMouseActive'), (state.hoverPulse && state.mouseInsideOutskirts) ? 1.0 : 0.0);
+      gl.uniform2fv(gl.getUniformLocation(progSphereInst, 'uWakeHeadXZ'), wakeHead);
+      gl.uniform2fv(gl.getUniformLocation(progSphereInst, 'uWakeDir'), wakeDir);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uWakeActive'), state.wakeActive ? 1.0 : 0.0);
+      gl.uniform1f(gl.getUniformLocation(progSphereInst, 'uWakeAge'), state.wakeAge);
+
+      gl.bindVertexArray(quadVao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, gridN * gridN);
+    }
+  }
+
+  // --- 主帧循环 ---
+  let prevMs = performance.now();
+  let fpsAcc = 0, fpsCount = 0;
+
+  function frame(nowMs) {
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
+    prevMs = nowMs;
+    state.timeSec += dt;
+
+    // 相机平滑缓动
+    const alpha = 1 - Math.exp(-10 * dt);
+    state.cx += (state.targetCx - state.cx) * alpha;
+    state.cz += (state.targetCz - state.cz) * alpha;
+    state.span += (state.targetSpan - state.span) * alpha;
+    state.yaw += (state.targetYaw - state.yaw) * alpha;
+
+    // 空运掠过轨迹动画
+    const wakeDir = [0.92388, 0.38268]; // 约东南向切入西缘机场
+    const wakeStart = [-6900, -1450];
+    let wakeHead = [wakeStart[0], wakeStart[1]];
+    if (state.wakeActive) {
+      state.wakeAge += dt;
+      const distTraveled = state.wakeAge * 880.0;
+      wakeHead = [wakeStart[0] + wakeDir[0] * distTraveled, wakeStart[1] + wakeDir[1] * distTraveled];
+      if (state.wakeAge > 7.8) {
+        state.wakeActive = false;
+        syncUi();
+      }
+    }
+
+    // 计算内部渲染分辨率（严格 540p 基线 或 原生高清）
+    const rect = stageWrap.getBoundingClientRect();
+    const vw = Math.max(320, Math.round(rect.width));
+    const vh = Math.max(200, Math.round(rect.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    let rw, rh;
+    if (state.resMode === '540p') {
+      rh = 540;
+      const ratio = Math.max(1.2, Math.min(3.5, vw / vh));
+      rw = Math.max(648, Math.round((rh * ratio) / 2) * 2);
+    } else {
+      rw = Math.round(vw * dpr);
+      rh = Math.round(vh * dpr);
+    }
+    if (canvas.width !== rw || canvas.height !== rh) {
+      canvas.width = rw;
+      canvas.height = rh;
+    }
+    ensureTargets(rw, rh);
+
+    const hdrScale = useFloatHdr ? 1.0 : 3.2;
+    const pal = PALETTES[state.paletteIdx];
+
+    // Pass 1：渲染 3D 场景到 HDR Scene FBO
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(0.004 / hdrScale, 0.006 / hdrScale, 0.010 / hdrScale, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    if (state.split) {
+      const halfW = Math.floor(rw * 0.5);
+      const subAspect = halfW / Math.max(1, rh);
+      const cam = computeCameraMatrices(state.cx, state.cz, state.span, state.yaw, subAspect);
+      lastInvViewProj = cam.invViewProj;
+
+      gl.enable(gl.SCISSOR_TEST);
+      // 左半：现状 0
+      gl.viewport(0, 0, halfW, rh);
+      gl.scissor(0, 0, halfW, rh);
+      renderSceneSlice(0, cam, halfW, rh, hdrScale, pal, wakeHead, wakeDir);
+
+      // 右半：当前候选方案
+      gl.viewport(halfW, 0, rw - halfW, rh);
+      gl.scissor(halfW, 0, rw - halfW, rh);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      renderSceneSlice(state.scheme, cam, rw - halfW, rh, hdrScale, pal, wakeHead, wakeDir);
+      gl.disable(gl.SCISSOR_TEST);
+    } else {
+      const aspect = rw / Math.max(1, rh);
+      const cam = computeCameraMatrices(state.cx, state.cz, state.span, state.yaw, aspect);
+      lastInvViewProj = cam.invViewProj;
+
+      gl.viewport(0, 0, rw, rh);
+      renderSceneSlice(state.scheme, cam, rw, rh, hdrScale, pal, wakeHead, wakeDir);
+    }
+
+    // Pass 2 & 3：半分辨率 Bloom + 横向星芒
+    const bw = Math.max(2, Math.round(rw * 0.5));
+    const bh = Math.max(2, Math.round(rh * 0.5));
+    gl.disable(gl.DEPTH_TEST);
+    gl.bindVertexArray(quadVao);
+
+    // 2.1 高亮提取 (threshold 1.35 对齐渲染基线)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboA);
+    gl.viewport(0, 0, bw, bh);
+    gl.useProgram(progExtract);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.uniform1i(gl.getUniformLocation(progExtract, 'tScene'), 0);
+    gl.uniform1f(gl.getUniformLocation(progExtract, 'uHdrScale'), hdrScale);
+    gl.uniform1f(gl.getUniformLocation(progExtract, 'uThreshold'), 1.35);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    const splitClamp = state.split ? 1.0 : 0.0;
+    // 2.2 模糊迭代 2 轮
+    gl.useProgram(progBlur);
+    gl.uniform1i(gl.getUniformLocation(progBlur, 'tSrc'), 0);
+    gl.uniform1f(gl.getUniformLocation(progBlur, 'uSplitClamp'), splitClamp);
+    for (let iter = 0; iter < 2; iter++) {
+      const spread = iter === 0 ? 1.2 : 2.6;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboB);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+      gl.uniform2f(gl.getUniformLocation(progBlur, 'uStep'), spread / bw, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFboA);
+      gl.bindTexture(gl.TEXTURE_2D, bloomTexB);
+      gl.uniform2f(gl.getUniformLocation(progBlur, 'uStep'), 0, spread / bh);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+
+    // 2.3 横向 Anamorphic 长程星芒（高光珠粒水平微光带）
+    gl.bindFramebuffer(gl.FRAMEBUFFER, streakFbo);
+    gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+    gl.uniform2f(gl.getUniformLocation(progBlur, 'uStep'), 5.8 / bw, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // Pass 4：合成 + ACES Filmic 色调映射输出到屏幕
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, rw, rh);
+    gl.useProgram(progComposite);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomTexA);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, streakTex);
+    gl.uniform1i(gl.getUniformLocation(progComposite, 'tScene'), 0);
+    gl.uniform1i(gl.getUniformLocation(progComposite, 'tBloom'), 1);
+    gl.uniform1i(gl.getUniformLocation(progComposite, 'tStreak'), 2);
+    gl.uniform1f(gl.getUniformLocation(progComposite, 'uHdrScale'), hdrScale);
+    gl.uniform1f(gl.getUniformLocation(progComposite, 'uBloomStrength'), state.bloomStrength);
+    gl.uniform1f(gl.getUniformLocation(progComposite, 'uExposure'), 1.05);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // 更新遥测胶囊
+    fpsAcc += dt;
+    fpsCount += 1;
+    if (fpsAcc >= 0.4) {
+      const fps = Math.round(fpsCount / fpsAcc);
+      pillFps.textContent = `${fps} FPS`;
+      pillRes.textContent = `${rw}×${rh} (${state.resMode === '540p' ? '540p' : '原生'}${useFloatHdr ? '·16F' : '·8B'})`;
+      pillSpan.textContent = `跨度 ${Math.round(state.span)}m`;
+      fpsAcc = 0;
+      fpsCount = 0;
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  syncUi();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

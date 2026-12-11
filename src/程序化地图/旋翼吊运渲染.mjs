@@ -18,6 +18,13 @@ import {
   lerp,
   smoothstep,
 } from './空投伞具与缓降渲染.mjs';
+import {
+  createDefaultSlingRig,
+  emitSlingRigVisuals,
+  resolveVehicleSlingRigGeometry,
+  stepSlingDoublePendulum,
+  transformLocalYXZInto,
+} from './吊具几何与柔性绳索.mjs';
 
 const DEG2RAD = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
@@ -30,13 +37,13 @@ export const SLING_PROFILE_SPECS = Object.freeze({
   long_sling: Object.freeze({
     mode: 'long_sling',
     label: 'CH-53 长索外挂重吊',
-    cableLengthM: 13.5,
-    bridleLenM: 3.8,
-    bellyHookOffset: Object.freeze([0, 0.75, 0.2]),
+    cableLengthM: 13.0,
+    bridleLenM: 8.6,
+    bellyHookOffset: Object.freeze([0, 0.82, 0.15]),
     hookStyle: 'single_spreader',
     maxPitchRad: 26 * DEG2RAD,
     maxRollRad: 20 * DEG2RAD,
-    retractSec: 0.75,
+    retractSec: 0.78,
     downwashRadiusM: 16.0,
     downwashGain: 1.35,
     downwashMaxAltM: 46,
@@ -45,14 +52,14 @@ export const SLING_PROFILE_SPECS = Object.freeze({
   dual_hook_sling: Object.freeze({
     mode: 'dual_hook_sling',
     label: 'CH-47 双钩紧凑外挂',
-    cableLengthM: 9.0,
-    bridleLenM: 2.6,
-    foreHookOffset: Object.freeze([0, 0.65, 2.6]),
-    aftHookOffset: Object.freeze([0, 0.65, -2.6]),
+    cableLengthM: 10.5,
+    bridleLenM: 6.6,
+    foreHookOffset: Object.freeze([0, 0.65, 2.0]),
+    aftHookOffset: Object.freeze([0, 0.65, -2.0]),
     hookStyle: 'dual_tandem',
     maxPitchRad: 18 * DEG2RAD,
     maxRollRad: 16 * DEG2RAD,
-    retractSec: 0.65,
+    retractSec: 0.68,
     downwashRadiusM: 14.5,
     downwashGain: 1.20,
     downwashMaxAltM: 42,
@@ -61,16 +68,16 @@ export const SLING_PROFILE_SPECS = Object.freeze({
   tiltrotor_hover: Object.freeze({
     mode: 'tiltrotor_hover',
     label: 'V-22 倾转悬停短索投放',
-    cableLengthM: 7.6,
+    cableLengthM: 7.2,
     bridleLenM: 2.4,
-    bellyHookOffset: Object.freeze([0, 0.80, -0.3]),
+    bellyHookOffset: Object.freeze([0, 0.78, -0.25]),
     hookStyle: 'short_hoist',
-    maxPitchRad: 15 * DEG2RAD,
-    maxRollRad: 15 * DEG2RAD,
+    maxPitchRad: 11 * DEG2RAD,
+    maxRollRad: 8 * DEG2RAD,
     retractSec: 0.55,
-    downwashRadiusM: 12.5,
-    downwashGain: 1.25,
-    downwashMaxAltM: 40,
+    downwashRadiusM: 16.0,
+    downwashGain: 1.48,
+    downwashMaxAltM: 46,
     twinRotorSpanHalfM: 6.4,
     downwashShape: 1, // 左右双短舱双涡核
   }),
@@ -107,13 +114,13 @@ export const SLING_PROFILE_SPECS = Object.freeze({
   long_sling_twin: Object.freeze({
     mode: 'long_sling_twin',
     label: 'CH-53 双车轻载串列独立长索',
-    cableLengthM: 13.5,
-    bridleLenM: 3.6,
-    bellyHookOffset: Object.freeze([0, 0.75, 0.2]),
+    cableLengthM: 13.0,
+    bridleLenM: 8.4,
+    bellyHookOffset: Object.freeze([0, 0.82, 0.15]),
     hookStyle: 'single_spreader',
     maxPitchRad: 24 * DEG2RAD,
     maxRollRad: 18 * DEG2RAD,
-    retractSec: 0.75,
+    retractSec: 0.78,
     downwashRadiusM: 16.0,
     downwashGain: 1.35,
     downwashMaxAltM: 46,
@@ -124,8 +131,8 @@ export const SLING_PROFILE_SPECS = Object.freeze({
     label: 'CH-47 双车轻载前后独立吊挂',
     cableLengthM: 9.0,
     bridleLenM: 2.6,
-    foreHookOffset: Object.freeze([0, 0.65, 2.6]),
-    aftHookOffset: Object.freeze([0, 0.65, -2.6]),
+    foreHookOffset: Object.freeze([0, 0.65, 2.0]),
+    aftHookOffset: Object.freeze([0, 0.65, -2.0]),
     hookStyle: 'dual_independent',
     maxPitchRad: 18 * DEG2RAD,
     maxRollRad: 16 * DEG2RAD,
@@ -167,109 +174,10 @@ export function computeDownwashGroundIntensity(aglM, maxAltM = 42, gain = 1.2, r
 }
 
 /**
- * 纯规则：二阶阻尼外挂钟摆推进器（严格原地修改 `pendState`，热路径零堆分配）。
- * - 正 `anglePitch` 表示载荷相对挂钩向机尾 `-Z` 拖摆（巡航尾拖/加速后摆）；
- * - 正 `angleRoll` 表示载荷相对挂钩向机体左侧 `+X` 侧摆。
+ * 纯规则：真两级欠阻尼外挂双摆 + 单点气动偏航微摇推进器（委托 `stepSlingDoublePendulum`，热路径严格零堆分配）。
  */
-export function stepSlingPendulum(
-  pendState,
-  {
-    accelX = 0,
-    accelZ = 0,
-    velX = 0,
-    velZ = 0,
-    windX = 0,
-    windZ = 0,
-    slingLenM = 12.0,
-    yaw = 0,
-    dt = 0.016,
-    maxPitchRad = 26 * DEG2RAD,
-    maxRollRad = 20 * DEG2RAD,
-    damping = 2.4,
-    dragGain = 0.0042,
-  } = {},
-) {
-  const st = pendState || {
-    anglePitch: 0,
-    angleRoll: 0,
-    velPitch: 0,
-    velRoll: 0,
-    offsetX: 0,
-    offsetY: 0,
-    offsetZ: 0,
-    pitchRad: 0,
-    rollRad: 0,
-    effectiveLenM: 0,
-  };
-
-  const len = Math.max(0, Number(slingLenM) || 0);
-  const safeDt = clamp(Number(dt) || 0.016, 0.0005, 0.05);
-  const safeYaw = Number.isFinite(yaw) ? yaw : 0;
-  const fwdX = Math.sin(safeYaw);
-  const fwdZ = Math.cos(safeYaw);
-  const leftX = Math.cos(safeYaw);
-  const leftZ = -Math.sin(safeYaw);
-
-  if (len <= 0.1) {
-    st.anglePitch = 0;
-    st.angleRoll = 0;
-    st.velPitch = 0;
-    st.velRoll = 0;
-    st.offsetX = 0;
-    st.offsetY = 0;
-    st.offsetZ = 0;
-    st.pitchRad = 0;
-    st.rollRad = 0;
-    st.effectiveLenM = 0;
-    return st;
-  }
-
-  const ax = Number.isFinite(accelX) ? accelX : 0;
-  const az = Number.isFinite(accelZ) ? accelZ : 0;
-  const vx = Number.isFinite(velX) ? velX : 0;
-  const vz = Number.isFinite(velZ) ? velZ : 0;
-  const wx = Number.isFinite(windX) ? windX : 0;
-  const wz = Number.isFinite(windZ) ? windZ : 0;
-
-  const accelFwd = clamp(ax * fwdX + az * fwdZ, -22, 22);
-  const accelLeft = clamp(ax * leftX + az * leftZ, -22, 22);
-
-  // 相对气动力（迎风 + 前飞气流使挂钩下方载荷向机尾方向拖曳）
-  const relAirFwd = clamp((wx - vx) * fwdX + (wz - vz) * fwdZ, -85, 85);
-  const relAirLeft = clamp((wx - vx) * leftX + (wz - vz) * leftZ, -85, 85);
-
-  const effLen = Math.max(2.0, len);
-  const omegaSq = 9.81 / effLen;
-  const damp = Math.max(0.6, Number(damping) || 2.4);
-
-  const targetPitchEq = clamp((accelFwd / 9.81) * 0.72 - relAirFwd * dragGain, -maxPitchRad, maxPitchRad);
-  const targetRollEq = clamp((-accelLeft / 9.81) * 0.72 + relAirLeft * dragGain, -maxRollRad, maxRollRad);
-
-  const accP = (targetPitchEq - st.anglePitch) * omegaSq * 2.1 - st.velPitch * damp;
-  const accR = (targetRollEq - st.angleRoll) * omegaSq * 2.1 - st.velRoll * damp;
-
-  st.velPitch = clamp(st.velPitch + accP * safeDt, -2.5, 2.5);
-  st.velRoll = clamp(st.velRoll + accR * safeDt, -2.5, 2.5);
-  st.anglePitch = clamp(st.anglePitch + st.velPitch * safeDt, -maxPitchRad, maxPitchRad);
-  st.angleRoll = clamp(st.angleRoll + st.velRoll * safeDt, -maxRollRad, maxRollRad);
-
-  const sinP = Math.sin(st.anglePitch);
-  const cosP = Math.cos(st.anglePitch);
-  const sinR = Math.sin(st.angleRoll);
-  const cosR = Math.cos(st.angleRoll);
-
-  // 机体系下偏移：+anglePitch 向 -Z（机尾）摆出，+angleRoll 向 +X（左侧）摆出
-  const localZ = -sinP * len;
-  const localX = sinR * len;
-  const localY = -cosP * cosR * len;
-
-  st.offsetX = fwdX * localZ + leftX * localX;
-  st.offsetZ = fwdZ * localZ + leftZ * localX;
-  st.offsetY = localY;
-  st.pitchRad = clamp(-st.anglePitch * 0.62, -maxPitchRad * 0.7, maxPitchRad * 0.7);
-  st.rollRad = clamp(st.angleRoll * 0.62, -maxRollRad * 0.7, maxRollRad * 0.7);
-  st.effectiveLenM = len;
-  return st;
+export function stepSlingPendulum(pendState, opts = {}) {
+  return stepSlingDoublePendulum(pendState, opts);
 }
 
 // ==================== 共享 GLSL 输出段（与 540p HDR / sRGB 管线完全同源） ====================
@@ -293,19 +201,63 @@ const GLSL_SLING_FINALIZE = `
   }
 `;
 
-// ==================== Batch 1：钢索与系留带 Shader（1 DC，相机朝向宽带，无 1px 线穿帮） ====================
+// ==================== Batch 1：多段柔性主吊带/暗枪钢索 Shader（1 DC，540p 分级屏宽防断闪 + uSunDir 真实受光） ====================
 const CABLE_VERT_SHADER = /* glsl */ `
+  attribute vec4 aSide;
   attribute vec3 aColor;
   attribute float aShade;
+  attribute float aStyle;
+  uniform float uViewportHeight;
+  uniform vec3 uSunDir;
   varying vec3 vColor;
   varying float vShade;
+  varying float vStyle;
+  varying float vTexDetail;
+  varying float vThinRatio;
+  varying float vSunLit;
+  varying float vSunSide;
   varying vec2 vUv;
 
   void main() {
     vColor = aColor;
     vShade = aShade;
+    vStyle = aStyle;
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    float halfW = abs(aSide.w);
+    float sideSign = aSide.w < 0.0 ? -1.0 : 1.0;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vec4 viewP = viewMatrix * wp;
+    vec3 worldT = normalize(mat3(modelMatrix) * aSide.xyz + vec3(0.0, -1e-5, 0.0));
+    vec3 viewT = mat3(viewMatrix) * worldT;
+    float tLen = length(viewT);
+    viewT = tLen > 1e-5 ? (viewT / tLen) : vec3(0.0, -1.0, 0.0);
+    vec4 clipC = projectionMatrix * viewP;
+    float wC = max(0.05, abs(clipC.w));
+    float aspect = projectionMatrix[1][1] / max(0.001, projectionMatrix[0][0]);
+    vec2 vp = vec2(max(320.0, uViewportHeight) * aspect, max(240.0, uViewportHeight));
+    vec4 clipUnitX = projectionMatrix * vec4(viewP.x + halfW, viewP.y, viewP.z, 1.0);
+    float pxHalf = abs((clipUnitX.x / max(0.05, abs(clipUnitX.w))) - (clipC.x / wC)) * 0.5 * vp.x;
+    // 上粗下细 540p 防断闪分级屏宽：深炭主带 1.18px，钢缆 0.88px，纤细四腿 0.72px（配合片元 Coverage 锐化）
+    float minPxHalf = (aStyle > 2.5) ? 1.18 : ((aStyle > 1.5) ? 1.05 : ((aStyle < 0.5) ? 0.88 : 0.72));
+    float boost = pxHalf > 1e-4 ? clamp(minPxHalf / pxHalf, 1.0, 6.5) : 1.0;
+    float targetPxHalf = pxHalf * boost;
+    vTexDetail = 1.0 - smoothstep(1.15, 2.2, boost);
+    vThinRatio = clamp(pxHalf / max(0.01, targetPxHalf), 0.48, 1.0);
+
+    // 真实场景方向受光：圆柱绕切线受太阳照射分量（避免无方向惨白）
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(cameraPosition - wp.xyz);
+    vec3 sideW = normalize(cross(V, worldT) + vec3(1e-4, 0.0, 0.0));
+    vec3 cylN = normalize(cross(worldT, sideW));
+    vSunLit = clamp((dot(cylN, L) + 0.35) / 1.35, 0.0, 1.0);
+    vSunSide = dot(sideW, L);
+
+    vec4 clipT = projectionMatrix * vec4(viewP.xyz + viewT * 0.15, 1.0);
+    vec2 pxDir = ((clipT.xy / max(0.05, abs(clipT.w))) - (clipC.xy / wC)) * 0.5 * vp;
+    float dLen = length(pxDir);
+    vec2 pxPerp = dLen > 1e-4 ? vec2(-pxDir.y, pxDir.x) / dLen : vec2(1.0, 0.0);
+    vec2 ndcOff = (pxPerp * (sideSign * targetPxHalf)) / (0.5 * vp);
+    gl_Position = vec4(clipC.xy + ndcOff * clipC.w, clipC.z, clipC.w);
   }
 `;
 
@@ -314,16 +266,59 @@ const CABLE_FRAG_SHADER = /* glsl */ `
   uniform float uBloomCap;
   varying vec3 vColor;
   varying float vShade;
+  varying float vStyle;
+  varying float vTexDetail;
+  varying float vThinRatio;
+  varying float vSunLit;
+  varying float vSunSide;
   varying vec2 vUv;
 
   ${GLSL_SLING_FINALIZE}
 
   void main() {
-    float across = abs(vUv.x - 0.5) * 2.0;
-    float roundNorm = sqrt(max(0.15, 1.0 - across * across));
-    float spec = pow(roundNorm, 3.0) * 0.24;
-    vec3 col = vColor * (0.58 + 0.44 * vShade * roundNorm) + vec3(0.18, 0.20, 0.23) * spec;
-    float alpha = 1.0 - smoothstep(0.86, 1.0, across) * 0.18;
+    float signedAcross = (vUv.x - 0.5) * 2.0;
+    float across = abs(signedAcross);
+    float roundNorm = sqrt(max(0.14, 1.0 - across * across));
+    float sideSun = clamp(vSunLit * roundNorm + signedAcross * vSunSide * 0.35, 0.0, 1.0);
+    vec3 lightTint = vec3(0.32, 0.36, 0.42) * 0.58 + vec3(1.05, 0.98, 0.88) * (0.28 + 0.72 * sideSun);
+
+    vec3 col;
+    float alpha = 1.0 - smoothstep(0.84, 1.0, across) * 0.22;
+    if (vStyle < 0.5) {
+      // 暗枪钢 45° 螺旋绞股钢缆：克制太阳侧冷金属高光（彻底去惨白）
+      float strand = 0.5 + 0.5 * sin(vUv.y * 16.0 + vUv.x * 12.56637);
+      float twistShade = mix(1.0, mix(0.82, 1.14, strand), 0.18 + 0.82 * vTexDetail);
+      float spec = pow(max(0.0, sideSun), 3.4) * (0.055 + 0.045 * mix(0.5, strand, vTexDetail));
+      col = vColor * lightTint * (0.78 + 0.24 * vShade) * twistShade + vec3(0.14, 0.16, 0.19) * spec;
+    } else if (vStyle < 1.5) {
+      // 纤细暗军灰/暗枪钢承重分索腿：Coverage-preserving 细锐度收敛，远近不断闪且不臃肿
+      float coreHalf = mix(0.68, 1.0, vThinRatio);
+      float effAcross = across / max(0.50, coreHalf);
+      float warp = 0.5 + 0.5 * sin(vUv.x * 28.0);
+      float weft = 0.5 + 0.5 * sin(vUv.y * 22.0);
+      float weave = mix(1.0, mix(0.88, 1.10, warp * 0.5 + weft * 0.5), 0.18 + 0.82 * vTexDetail);
+      float edgeBand = smoothstep(0.64, 0.78, across) * (1.0 - smoothstep(0.88, 0.96, across));
+      vec3 base = vColor * (1.0 - edgeBand * 0.24 * (0.3 + 0.7 * vTexDetail));
+      float rimSpec = pow(max(0.0, sideSun), 3.0) * 0.05;
+      col = base * lightTint * (0.82 + 0.20 * vShade) * weave + vec3(0.13, 0.14, 0.15) * rimSpec;
+      alpha = (1.0 - smoothstep(0.76, 1.18, effAcross)) * mix(0.84, 1.0, vThinRatio);
+      if (alpha <= 0.03) discard;
+    } else if (vStyle < 2.5) {
+      // 工业安全黄高可见度汇流织带 + 黑色载荷标线
+      float weft = mix(1.0, 0.92 + 0.14 * (0.5 + 0.5 * sin(vUv.y * 20.0)), vTexDetail);
+      float stripe = 1.0 - smoothstep(0.08, 0.16, across);
+      vec3 base = mix(vColor, vColor * 0.24, stripe * 0.85);
+      col = base * lightTint * (0.80 + 0.22 * vShade) * weft;
+    } else {
+      // 深炭黑重型单点主吊带（Pendant）：厚重编织护套感 + 清晰微亮边脊防暗背隐身
+      float groove = 0.5 + 0.5 * sin(vUv.y * 14.0);
+      float seam = smoothstep(0.55, 0.72, across) * (1.0 - smoothstep(0.82, 0.94, across));
+      float weave = mix(1.0, mix(0.84, 1.14, groove), 0.22 + 0.78 * vTexDetail);
+      vec3 base = vColor * (1.0 + seam * 0.22 * (0.35 + 0.65 * vTexDetail));
+      float edgeLift = pow(max(0.0, sideSun), 2.4) * 0.045;
+      col = base * lightTint * (0.82 + 0.22 * vShade) * weave + vec3(0.10, 0.11, 0.12) * edgeLift;
+      alpha = 1.0 - smoothstep(0.88, 1.0, across) * 0.16;
+    }
     gl_FragColor = finalizeSlingColor(col, alpha, uLinearOutput, uBloomCap);
   }
 `;
@@ -358,8 +353,16 @@ const HARDWARE_FRAG_SHADER = /* glsl */ `
 
   ${GLSL_SLING_FINALIZE}
 
+  float hwBayer4x4(vec2 fragCoord) {
+    vec2 p = mod(floor(fragCoord), 4.0);
+    float b0x = mod(p.x, 2.0), b0y = mod(p.y, 2.0);
+    float b1x = floor(p.x * 0.5), b1y = floor(p.y * 0.5);
+    return (abs(b0x - b0y) * 8.0 + b0y * 4.0 + abs(b1x - b1y) * 2.0 + b1y + 0.5) / 16.0;
+  }
+
   void main() {
     if (vFade <= 0.01) discard;
+    if (vFade < 0.999 && hwBayer4x4(gl_FragCoord.xy) > vFade) discard;
     vec3 N = normalize(vNormalW);
     if (!gl_FrontFacing) N = -N;
     vec3 L = normalize(uSunDir);
@@ -369,7 +372,7 @@ const HARDWARE_FRAG_SHADER = /* glsl */ `
     vec3 skyAmb = mix(vec3(0.24, 0.27, 0.32), vec3(0.42, 0.49, 0.58), N.y * 0.5 + 0.5);
     float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.10;
     vec3 lit = vColor * (skyAmb * 0.62 + vec3(1.06, 0.98, 0.86) * (wrapNdl * 0.70 + ndl * 0.30)) + vColor * rim;
-    gl_FragColor = finalizeSlingColor(lit, vFade, uLinearOutput, uBloomCap);
+    gl_FragColor = finalizeSlingColor(lit, 1.0, uLinearOutput, uBloomCap);
   }
 `;
 
@@ -435,10 +438,10 @@ const DOWNWASH_RING_FRAG_SHADER = /* glsl */ `
 
     float dustMask = 0.0;
     if (shapeType > 0.5 && shapeType < 1.5) {
-      // V-22 左右双翼尖下洗对称尘环
-      float leftRing = evalWashRing((p - vec2(0.42, 0.0)) * vec2(1.45, 1.35), 0.36, 0.16, 0.0, phase);
-      float rightRing = evalWashRing((p - vec2(-0.42, 0.0)) * vec2(1.45, 1.35), 0.36, 0.16, 1.7, phase + 1.4);
-      float outerMerged = evalWashRing(p * vec2(0.88, 1.05), 0.72, 0.19, 0.6, phase + 3.1) * 0.55;
+      // V-22 左右双翼尖下洗对称暴烈双核尘环（±6.4m / 16m）
+      float leftRing = evalWashRing((p - vec2(0.40, 0.0)) * vec2(1.42, 1.32), 0.34, 0.17, 0.0, phase) * 1.25;
+      float rightRing = evalWashRing((p - vec2(-0.40, 0.0)) * vec2(1.42, 1.32), 0.34, 0.17, 1.7, phase + 1.4) * 1.25;
+      float outerMerged = evalWashRing(p * vec2(0.86, 1.04), 0.76, 0.18, 0.6, phase + 3.1) * 0.85;
       dustMask = max(max(leftRing, rightRing), outerMerged);
     } else if (shapeType >= 1.5) {
       // CH-47 / MH-47G 纵列双桨椭圆延展尘环 + 尾舱推进尘浪
@@ -572,56 +575,8 @@ function nextRand01(rngStateObj) {
 }
 
 function defaultDimsForPayloadClass(payloadClass = 'light') {
-  const cls = String(payloadClass || 'light').toLowerCase();
-  if (cls === 'heavy') return { halfW: 1.85, height: 2.95, halfL: 3.8 };
-  if (cls === 'medium') return { halfW: 1.50, height: 2.65, halfL: 3.15 };
-  return { halfW: 1.18, height: 2.05, halfL: 2.45 };
-}
-
-function extractDimsFromMeta(unitMeta, payloadClass = 'light') {
-  const b = unitMeta?.bounds;
-  if (b && Array.isArray(b.size) && b.size.length >= 3) {
-    const sx = Number(b.size[0]);
-    const sy = Number(b.size[1]);
-    const sz = Number(b.size[2]);
-    if (Number.isFinite(sx) && Number.isFinite(sy) && Number.isFinite(sz) && sx > 0.4 && sy > 0.4 && sz > 0.4) {
-      return {
-        halfW: clamp(sx * 0.42, 0.85, 2.2),
-        height: clamp(sy * 0.92, 1.4, 3.6),
-        halfL: clamp(sz * 0.40, 1.5, 4.4),
-      };
-    }
-  }
-  return defaultDimsForPayloadClass(payloadClass);
-}
-
-/**
- * 旋转欧拉角 YXZ（与 `载具动效控制.mjs` / `固定翼底座.mjs` 同源）：
- * `ry = yaw`，`rx = -pitchDeg * DEG2RAD`，`rz = -rollDeg * DEG2RAD`。
- * 将局部向量 `(lx, ly, lz)` 变换后叠加 `(ox, oy, oz)` 写入目标三元组。
- */
-function transformLocalYXZInto(lx, ly, lz, ox, oy, oz, yaw, rx, rz, outArr, offset = 0) {
-  const cz = Math.cos(rz);
-  const sz = Math.sin(rz);
-  const cx = Math.cos(rx);
-  const sx = Math.sin(rx);
-  const cy = Math.cos(yaw);
-  const sy = Math.sin(yaw);
-
-  // 1) Rz(rz)
-  const x1 = lx * cz - ly * sz;
-  const y1 = lx * sz + ly * cz;
-  const z1 = lz;
-
-  // 2) Rx(rx)
-  const x2 = x1;
-  const y2 = y1 * cx - z1 * sx;
-  const z2 = y1 * sx + z1 * cx;
-
-  // 3) Ry(yaw)
-  outArr[offset] = ox + x2 * cy + z2 * sy;
-  outArr[offset + 1] = oy + y2;
-  outArr[offset + 2] = oz - x2 * sy + z2 * cy;
+  const rig = createDefaultSlingRig(payloadClass);
+  return { halfW: rig.halfW, height: rig.hullTopY, halfL: Math.max(rig.frontZ, -rig.rearZ) };
 }
 
 function createEmptySlingSlot() {
@@ -635,7 +590,15 @@ function createEmptySlingSlot() {
     dualCargo: false,
     payloadNode: null,
     payloadClass: 'medium',
-    dims: { halfW: 1.5, height: 2.6, halfL: 3.1 },
+    slug: '',
+    dims: { halfW: 1.5, height: 1.9, halfL: 2.5 },
+    rig: createDefaultSlingRig('medium'),
+    tension01: 1.0,
+    unhookAgeSec: 0,
+    velX: 0,
+    velZ: 0,
+    windX: 0,
+    windZ: 0,
     // 机腹挂钩世界姿态（由运输机每帧更新）
     hookX: 0,
     hookY: 0,
@@ -663,26 +626,43 @@ function createEmptySlingSlot() {
     cargoYaw: 0,
     cargoPitchRad: 0,
     cargoRollRad: 0,
-    cableLengthM: 13.5,
-    currentCableLenM: 13.5,
+    cableLengthM: 13.0,
+    currentCableLenM: 13.0,
+    _lastPendantLenM: 0,
+    _lastLegLenM: 0,
+    unhookPendantLenM: 0,
+    unhookLegLenM: 0,
     // 脱钩与收索状态
     attached: false,
     unhooked: false,
     retracting: false,
     retractProgress: 0,
-    retractDurationSec: 0.75,
+    retractDurationSec: 0.78,
     ageSec: 0,
     pendulum: {
       anglePitch: 0,
       angleRoll: 0,
       velPitch: 0,
       velRoll: 0,
+      subPitch: 0,
+      subRoll: 0,
+      subVelPitch: 0,
+      subVelRoll: 0,
+      yawOffset: 0,
+      yawVel: 0,
+      phaseSeed: 0.7,
+      simTimeSec: 0,
       offsetX: 0,
       offsetY: 0,
       offsetZ: 0,
+      apexOffsetX: 0,
+      apexOffsetY: 0,
+      apexOffsetZ: 0,
+      apexValid: false,
       pitchRad: 0,
       rollRad: 0,
-      effectiveLenM: 13.5,
+      effectiveLenM: 13.0,
+      pendantLenM: 3.0,
     },
     _anchorTmp: new Float32Array(12),
     _hookTmp: new Float32Array(6),
@@ -783,6 +763,15 @@ export class RotorSlingDeliveryVfxSystem {
     this._camUp = new Float32Array([0, 1, 0]);
     this._camPos = new Float32Array([0, 60, 60]);
     this._boundCamMatrix = this.THREE ? new this.THREE.Matrix4() : null;
+    this._rigEmitCtx = {
+      camPos: this._camPos,
+      ptsTmp: new Float32Array(26 * 3),
+      distTmp: new Float32Array(26),
+      sideTmp: new Float32Array(26 * 4),
+      pt12Tmp: new Float32Array(12),
+      pushCableQuad: this._pushCableQuad.bind(this),
+      pushHwBox: this._pushHwBox.bind(this),
+    };
 
     this._vfxGroup = null;
     this._cableBatch = null;
@@ -802,31 +791,40 @@ export class RotorSlingDeliveryVfxSystem {
     this._vfxGroup.name = 'rotor_sling_delivery_vfx_root';
     this.root.add(this._vfxGroup);
 
-    // 1. 钢索与系留带合批（1 DC）
-    const maxCableVerts = this.maxSlings * 28 * 6;
+    // 1. 多段柔性钢索与尼龙编织带合批（1 DC）
+    const maxCableVerts = this.maxSlings * 96 * 6;
     const cbPos = new Float32Array(maxCableVerts * 3);
+    const cbSide = new Float32Array(maxCableVerts * 4);
     const cbCol = new Float32Array(maxCableVerts * 3);
     const cbShade = new Float32Array(maxCableVerts);
+    const cbStyle = new Float32Array(maxCableVerts);
     const cbUv = new Float32Array(maxCableVerts * 2);
     const cbGeo = new T.BufferGeometry();
     const cbPosAttr = new T.BufferAttribute(cbPos, 3).setUsage(T.DynamicDrawUsage);
+    const cbSideAttr = new T.BufferAttribute(cbSide, 4).setUsage(T.DynamicDrawUsage);
     const cbColAttr = new T.BufferAttribute(cbCol, 3).setUsage(T.DynamicDrawUsage);
     const cbShadeAttr = new T.BufferAttribute(cbShade, 1).setUsage(T.DynamicDrawUsage);
+    const cbStyleAttr = new T.BufferAttribute(cbStyle, 1).setUsage(T.DynamicDrawUsage);
     const cbUvAttr = new T.BufferAttribute(cbUv, 2).setUsage(T.DynamicDrawUsage);
     cbGeo.setAttribute('position', cbPosAttr);
+    cbGeo.setAttribute('aSide', cbSideAttr);
     cbGeo.setAttribute('aColor', cbColAttr);
     cbGeo.setAttribute('aShade', cbShadeAttr);
+    cbGeo.setAttribute('aStyle', cbStyleAttr);
     cbGeo.setAttribute('uv', cbUvAttr);
     cbGeo.setDrawRange(0, 0);
     const cbMat = new T.ShaderMaterial({
       uniforms: {
+        uViewportHeight: { value: 540.0 },
+        uSunDir: { value: this.sunDir },
         uLinearOutput: { value: this.linearOutput ? 1.0 : 0.0 },
         uBloomCap: { value: BLOOM_SAFE_LINEAR_CAP },
       },
       vertexShader: CABLE_VERT_SHADER,
       fragmentShader: CABLE_FRAG_SHADER,
       transparent: true,
-      depthWrite: true,
+      depthWrite: false,
+      depthTest: true,
       toneMapped: false,
       side: T.DoubleSide,
     });
@@ -837,23 +835,14 @@ export class RotorSlingDeliveryVfxSystem {
     cbMesh.visible = false;
     this._vfxGroup.add(cbMesh);
     this._cableBatch = {
-      mesh: cbMesh,
-      geo: cbGeo,
-      mat: cbMat,
-      pos: cbPos,
-      col: cbCol,
-      shade: cbShade,
-      uv: cbUv,
-      posAttr: cbPosAttr,
-      colAttr: cbColAttr,
-      shadeAttr: cbShadeAttr,
-      uvAttr: cbUvAttr,
-      maxVerts: maxCableVerts,
-      count: 0,
+      mesh: cbMesh, geo: cbGeo, mat: cbMat,
+      pos: cbPos, side: cbSide, col: cbCol, shade: cbShade, style: cbStyle, uv: cbUv,
+      posAttr: cbPosAttr, sideAttr: cbSideAttr, colAttr: cbColAttr, shadeAttr: cbShadeAttr, styleAttr: cbStyleAttr, uvAttr: cbUvAttr,
+      maxVerts: maxCableVerts, count: 0,
     };
 
-    // 2. 吊具硬件（均衡器/挂钩/卸扣）与 MH-47G 尾跳板合批（1 DC）
-    const maxHwVerts = this.maxSlings * 192 + this.maxRamps * 144;
+    // 2. 吊具硬件（外展 H 型架/黄橙汇流环/四角卸扣/防磨护垫）与 MH-47G 尾跳板合批（1 DC）
+    const maxHwVerts = this.maxSlings * 648 + this.maxRamps * 144;
     const hwPos = new Float32Array(maxHwVerts * 3);
     const hwNorm = new Float32Array(maxHwVerts * 3);
     const hwCol = new Float32Array(maxHwVerts * 3);
@@ -876,15 +865,16 @@ export class RotorSlingDeliveryVfxSystem {
       },
       vertexShader: HARDWARE_VERT_SHADER,
       fragmentShader: HARDWARE_FRAG_SHADER,
-      transparent: true,
+      transparent: false,
       depthWrite: true,
+      depthTest: true,
       toneMapped: false,
-      side: T.DoubleSide,
+      side: T.FrontSide,
     });
     const hwMesh = new T.Mesh(hwGeo, hwMat);
     hwMesh.name = 'rotor_sling_hardware_ramp_batch';
     hwMesh.frustumCulled = false;
-    hwMesh.renderOrder = 4;
+    hwMesh.renderOrder = 0;
     hwMesh.visible = false;
     this._vfxGroup.add(hwMesh);
     this._hwBatch = {
@@ -1117,11 +1107,24 @@ export class RotorSlingDeliveryVfxSystem {
     slot.dualCargo = Boolean(dualCargo);
     slot.payloadNode = null;
     slot.payloadClass = String(payloadClass || 'medium');
-    slot.dims.halfW = clamp(Number(dims.halfW) || 1.3, 0.75, 2.3);
-    slot.dims.height = clamp(Number(dims.height) || 2.3, 1.3, 3.8);
-    slot.dims.halfL = clamp(Number(dims.halfL) || 2.8, 1.4, 4.6);
+    slot.slug = '';
+    slot.rig = createDefaultSlingRig(slot.payloadClass);
+    slot.tension01 = 1.0;
+    slot.unhookAgeSec = 0;
+    slot.velX = 0;
+    slot.velZ = 0;
+    slot.windX = 0;
+    slot.windZ = 0;
+    slot.dims.halfW = clamp(Number(dims.halfW) || slot.rig.halfW, 0.75, 2.3);
+    slot.dims.height = clamp(Number(dims.height) || slot.rig.hullTopY, 1.1, 3.8);
+    slot.dims.halfL = clamp(Number(dims.halfL) || Math.max(slot.rig.frontZ, -slot.rig.rearZ), 1.4, 4.6);
     slot.cableLengthM = cLen;
     slot.currentCableLenM = cLen;
+    slot._lastPendantLenM = 0;
+    slot._lastLegLenM = 0;
+    slot._lastForePendLenM = 0; slot._lastAftPendLenM = 0;
+    slot.unhookPendantLenM = 0;
+    slot.unhookLegLenM = 0;
     slot.leftHookX = 0;
     slot.leftHookY = 0;
     slot.leftHookZ = 0;
@@ -1141,45 +1144,55 @@ export class RotorSlingDeliveryVfxSystem {
       ? clamp(Number(retractSec), 0.15, 3.0)
       : (prof.retractSec || 0.7);
     slot.ageSec = 0;
-    slot.pendulum.anglePitch = 0;
-    slot.pendulum.angleRoll = 0;
-    slot.pendulum.velPitch = 0;
-    slot.pendulum.velRoll = 0;
+    // 赋予进场克制初始微扰与每槽位独立相位种子，开场沉稳流畅
+    const seed = 0.7 + ((this._seq * 1.91 + slot.hookIndex * 2.37) % TWO_PI);
+    slot.pendulum.anglePitch = 0.055;
+    slot.pendulum.angleRoll = Math.sin(seed) * 0.016;
+    slot.pendulum.velPitch = 0.018;
+    slot.pendulum.velRoll = Math.cos(seed) * 0.012;
+    slot.pendulum.subPitch = -0.020;
+    slot.pendulum.subRoll = Math.sin(seed) * 0.008;
+    slot.pendulum.subVelPitch = 0;
+    slot.pendulum.subVelRoll = 0;
+    slot.pendulum.yawOffset = Math.cos(seed) * 0.018;
+    slot.pendulum.yawVel = 0;
+    slot.pendulum.phaseSeed = seed;
+    slot.pendulum.simTimeSec = 0;
     slot.pendulum.offsetX = 0;
     slot.pendulum.offsetY = -cLen;
     slot.pendulum.offsetZ = 0;
+    slot.pendulum.apexOffsetX = 0;
+    slot.pendulum.apexOffsetY = -Math.min(3.0, cLen * 0.24);
+    slot.pendulum.apexOffsetZ = 0;
+    slot.pendulum.apexValid = false;
     slot.pendulum.pitchRad = 0;
     slot.pendulum.rollRad = 0;
     slot.pendulum.effectiveLenM = cLen;
+    slot.pendulum.pendantLenM = Math.min(3.0, cLen * 0.24);
 
     this._slingById.set(key, slot);
     return slot.id;
   }
 
-  attachPayloadNode(slotId, payloadNode, payloadClass = 'light', unitMeta = null) {
+  attachPayloadNode(slotId, payloadNode, payloadClass = 'light', unitMeta = null, slug = '') {
     const slot = this._slingById.get(slotId);
     if (!slot || !slot.active) return false;
     slot.payloadClass = String(payloadClass || slot.payloadClass);
-    const dims = extractDimsFromMeta(unitMeta, slot.payloadClass);
-    if (payloadNode && this.THREE && typeof this.THREE.Box3 === 'function') {
-      try {
-        payloadNode.updateMatrixWorld?.(true);
-        const box = new this.THREE.Box3().setFromObject(payloadNode);
-        const sx = box.max.x - box.min.x;
-        const sy = box.max.y - box.min.y;
-        const sz = box.max.z - box.min.z;
-        if (Number.isFinite(sx) && Number.isFinite(sy) && Number.isFinite(sz) && sx > 0.4 && sx < 12 && sz > 0.4 && sz < 16) {
-          dims.halfW = clamp(sx * 0.42, 0.85, 2.2);
-          dims.height = clamp(sy * 0.92, 1.4, 3.6);
-          dims.halfL = clamp(sz * 0.40, 1.5, 4.4);
-        }
-      } catch {
-        // 保留 unitMeta / payloadClass 兜底尺寸
-      }
-    }
-    slot.dims.halfW = dims.halfW;
-    slot.dims.height = dims.height;
-    slot.dims.halfL = dims.halfL;
+    slot.slug = String(slug || unitMeta?.slug || '');
+    const rig = resolveVehicleSlingRigGeometry({
+      unitMeta,
+      payloadNode,
+      payloadClass: slot.payloadClass,
+      slug: slot.slug,
+      deliveryMode: slot.deliveryMode,
+      THREE: this.THREE,
+    });
+    slot.rig = rig;
+    slot.dims.halfW = rig.halfW;
+    slot.dims.height = rig.hullTopY;
+    slot.dims.halfL = Math.max(rig.frontZ, -rig.rearZ);
+    slot.tension01 = 1.0;
+    slot.unhookAgeSec = 0;
     slot.payloadNode = payloadNode || null;
     slot.attached = Boolean(payloadNode);
     if (slot.payloadNode) {
@@ -1223,6 +1236,11 @@ export class RotorSlingDeliveryVfxSystem {
     if (Number.isFinite(patch.cargoPitchRad)) slot.cargoPitchRad = patch.cargoPitchRad;
     if (Number.isFinite(patch.cargoRollRad)) slot.cargoRollRad = patch.cargoRollRad;
     if (Number.isFinite(patch.currentCableLenM)) slot.currentCableLenM = Math.max(0, patch.currentCableLenM);
+    if (Number.isFinite(patch.tension01)) slot.tension01 = clamp(patch.tension01, 0.05, 1.0);
+    if (Number.isFinite(patch.velX)) slot.velX = patch.velX;
+    if (Number.isFinite(patch.velZ)) slot.velZ = patch.velZ;
+    if (Number.isFinite(patch.windX)) slot.windX = patch.windX;
+    if (Number.isFinite(patch.windZ)) slot.windZ = patch.windZ;
     if (typeof patch.unhooked === 'boolean') slot.unhooked = patch.unhooked;
     if (typeof patch.retracting === 'boolean') slot.retracting = patch.retracting;
 
@@ -1252,9 +1270,13 @@ export class RotorSlingDeliveryVfxSystem {
         slot.payloadNode.rotation.set(0, Number.isFinite(facingYaw) ? facingYaw : 0, 0);
       }
     }
+    slot.unhookPendantLenM = slot._lastPendantLenM > 0.3 ? slot._lastPendantLenM : Math.min(3.0, slot.currentCableLenM * 0.24);
+    slot.unhookLegLenM = slot._lastLegLenM > 0.4 ? slot._lastLegLenM : Math.max(2.0, slot.currentCableLenM - slot.unhookPendantLenM);
     slot.payloadNode = null;
     slot.attached = false;
     slot.unhooked = true;
+    slot.unhookAgeSec = 0;
+    slot.tension01 = 0.15;
     slot.retracting = true;
     slot.retractProgress = 0;
     return true;
@@ -1375,14 +1397,17 @@ export class RotorSlingDeliveryVfxSystem {
     const az = r1 * TWO_PI;
     const ca = Math.cos(az);
     const sa = Math.sin(az);
-    const radius = (3.4 + r2 * 4.8) * clamp((src.radiusM || 13.5) / 13.5, 0.75, 1.3);
-    const outSpd = (5.0 + r3 * 6.5) * clamp(src.intensity, 0.35, 1.45);
-
+    const isTwinCore = src.shapeType === 1;
+    const coreSign = r2 > 0.5 ? 1 : -1;
+    const coreOff = isTwinCore ? 6.4 : 0;
+    const radius = (isTwinCore ? (2.2 + r2 * 4.2) : (3.4 + r2 * 4.8)) * clamp((src.radiusM || 13.5) / 13.5, 0.75, 1.3);
+    const outSpd = (5.0 + r3 * 6.5) * clamp(src.intensity, 0.35, 1.45) * (isTwinCore ? 1.25 : 1.0);
+    const yaw = Number(src.yaw) || 0;
     p.active = true;
     p.groundY = gy;
-    p.x = src.x + ca * radius;
+    p.x = src.x + Math.cos(yaw) * coreSign * coreOff + ca * radius;
     p.y = gy + 0.40 + r2 * 0.45;
-    p.z = src.z + sa * radius;
+    p.z = src.z - Math.sin(yaw) * coreSign * coreOff + sa * radius;
     // 径向吹出 + 微弱切向涡流
     p.vx = ca * outSpd - sa * 1.4 * src.intensity;
     p.vy = 0.45 + r3 * 0.95;
@@ -1440,79 +1465,35 @@ export class RotorSlingDeliveryVfxSystem {
     p.cb = 0.23;
   }
 
-  // ==================== 零分配钢索线段与硬件写入 ====================
-  _pushCableSegment(ax, ay, az, bx, by, bz, halfWidth, cr, cg, cb, sagM = 0) {
+  // ==================== 零分配多段钢索宽带与硬件写入 ====================
+  _pushCableQuad(
+    p0x, p0y, p0z, s0x, s0y, s0z, shade0, v0,
+    p1x, p1y, p1z, s1x, s1y, s1z, shade1, v1,
+    halfWidth, cr, cg, cb, style,
+  ) {
     const b = this._cableBatch;
-    if (!b) return;
-    const segs = sagM > 0.01 ? 3 : 1;
-    if (b.count + segs * 6 > b.maxVerts) return;
+    if (!b || b.count + 6 > b.maxVerts) return;
+    // aSide 传入单位世界切线 (t0/t1) 与带符号半宽（u=0 负侧，u=1 正侧），GPU 着色器按屏幕像素垂直展宽
+    this._pushCableVert(b, p0x, p0y, p0z, s0x, s0y, s0z, -halfWidth, cr, cg, cb, shade0, style, 0, v0);
+    this._pushCableVert(b, p0x, p0y, p0z, s0x, s0y, s0z, halfWidth, cr, cg, cb, shade0, style, 1, v0);
+    this._pushCableVert(b, p1x, p1y, p1z, s1x, s1y, s1z, halfWidth, cr, cg, cb, shade1, style, 1, v1);
 
-    const camX = this._camPos[0];
-    const camY = this._camPos[1];
-    const camZ = this._camPos[2];
-
-    for (let s = 0; s < segs; s += 1) {
-      const t0 = s / segs;
-      const t1 = (s + 1) / segs;
-      const sag0 = sagM > 0.01 ? Math.sin(t0 * Math.PI) * sagM : 0;
-      const sag1 = sagM > 0.01 ? Math.sin(t1 * Math.PI) * sagM : 0;
-
-      const p0x = lerp(ax, bx, t0);
-      const p0y = lerp(ay, by, t0) - sag0;
-      const p0z = lerp(az, bz, t0);
-      const p1x = lerp(ax, bx, t1);
-      const p1y = lerp(ay, by, t1) - sag1;
-      const p1z = lerp(az, bz, t1);
-
-      const dx = p1x - p0x;
-      const dy = p1y - p0y;
-      const dz = p1z - p0z;
-      const len = Math.hypot(dx, dy, dz);
-      if (len < 1e-4) continue;
-
-      const mx = (p0x + p1x) * 0.5;
-      const my = (p0y + p1y) * 0.5;
-      const mz = (p0z + p1z) * 0.5;
-      const vx = camX - mx;
-      const vy = camY - my;
-      const vz = camZ - mz;
-
-      let sx = dy * vz - dz * vy;
-      let sy = dz * vx - dx * vz;
-      let sz = dx * vy - dy * vx;
-      let sl = Math.hypot(sx, sy, sz);
-      if (sl < 1e-4) {
-        sx = 1; sy = 0; sz = 0; sl = 1;
-      }
-      sx = (sx / sl) * halfWidth;
-      sy = (sy / sl) * halfWidth;
-      sz = (sz / sl) * halfWidth;
-
-      const shade = clamp(0.65 + 0.35 * ((dy / len) * 0.35 + 0.65), 0.35, 1.0);
-
-      this._pushCableVert(b, p0x - sx, p0y - sy, p0z - sz, cr, cg, cb, shade, 0, t0);
-      this._pushCableVert(b, p0x + sx, p0y + sy, p0z + sz, cr, cg, cb, shade, 1, t0);
-      this._pushCableVert(b, p1x + sx, p1y + sy, p1z + sz, cr, cg, cb, shade, 1, t1);
-
-      this._pushCableVert(b, p0x - sx, p0y - sy, p0z - sz, cr, cg, cb, shade, 0, t0);
-      this._pushCableVert(b, p1x + sx, p1y + sy, p1z + sz, cr, cg, cb, shade, 1, t1);
-      this._pushCableVert(b, p1x - sx, p1y - sy, p1z - sz, cr, cg, cb, shade, 0, t1);
-    }
+    this._pushCableVert(b, p0x, p0y, p0z, s0x, s0y, s0z, -halfWidth, cr, cg, cb, shade0, style, 0, v0);
+    this._pushCableVert(b, p1x, p1y, p1z, s1x, s1y, s1z, halfWidth, cr, cg, cb, shade1, style, 1, v1);
+    this._pushCableVert(b, p1x, p1y, p1z, s1x, s1y, s1z, -halfWidth, cr, cg, cb, shade1, style, 0, v1);
   }
 
-  _pushCableVert(b, x, y, z, cr, cg, cb, shade, u, v) {
+  _pushCableVert(b, x, y, z, sx, sy, sz, halfW, cr, cg, cb, shade, style, u, v) {
     const i = b.count;
     const i2 = i * 2;
     const i3 = i * 3;
-    b.pos[i3] = x;
-    b.pos[i3 + 1] = y;
-    b.pos[i3 + 2] = z;
-    b.col[i3] = cr;
-    b.col[i3 + 1] = cg;
-    b.col[i3 + 2] = cb;
+    const i4 = i * 4;
+    b.pos[i3] = x; b.pos[i3 + 1] = y; b.pos[i3 + 2] = z;
+    b.side[i4] = sx; b.side[i4 + 1] = sy; b.side[i4 + 2] = sz; b.side[i4 + 3] = halfW;
+    b.col[i3] = cr; b.col[i3 + 1] = cg; b.col[i3 + 2] = cb;
     b.shade[i] = shade;
-    b.uv[i2] = u;
-    b.uv[i2 + 1] = v;
+    b.style[i] = style;
+    b.uv[i2] = u; b.uv[i2 + 1] = v;
     b.count = i + 1;
   }
 
@@ -1576,204 +1557,16 @@ export class RotorSlingDeliveryVfxSystem {
         cr * shade, cg * shade, cb * shade, fade,
       );
     };
-    q(12, 15, 18, 21, 1.04); // top
-    q(9, 6, 3, 0, 0.62);    // bottom
-    q(21, 18, 6, 9, 0.92);  // +z
-    q(15, 12, 0, 3, 0.80);  // -z
-    q(18, 15, 3, 6, 0.88);  // +x
-    q(12, 21, 9, 0, 0.82);  // -x
+    q(12, 21, 18, 15, 1.04); // top (+Y)
+    q(0, 3, 6, 9, 0.62);     // bottom (-Y)
+    q(9, 6, 18, 21, 0.92);   // +z (+Z)
+    q(3, 0, 12, 15, 0.80);   // -z (-Z)
+    q(6, 3, 15, 18, 0.88);   // +x (+X)
+    q(0, 9, 21, 12, 0.82);   // -x (-X)
   }
 
-  _writeSlingVisuals(slot) {
-    const prof = slot.profile;
-    const len = slot.currentCableLenM;
-    if (len <= 0.12) return;
-
-    const fade = slot.retracting ? (1.0 - smoothstep(0.75, 1.0, slot.retractProgress)) : 1.0;
-    if (fade <= 0.02) return;
-
-    const scaleLen = slot.retracting ? (1.0 - smoothstep(0.0, 1.0, slot.retractProgress)) : 1.0;
-    const effLen = len * scaleLen;
-    if (effLen <= 0.12) return;
-
-    // 0. 双机协同超重联合吊运（V-22 / CH-53 / CH-47 双机 + 公共大型 Spreader Bar）
-    if (prof.mode === 'tandem_heavy_sling') {
-      const lx = slot.leftHookX || slot.hookX;
-      const ly = slot.leftHookY || slot.hookY;
-      const lz = slot.leftHookZ || slot.hookZ;
-      const rx = slot.rightHookX || slot.hookX;
-      const ry = slot.rightHookY || slot.hookY;
-      const rz = slot.rightHookZ || slot.hookZ;
-      const lYaw = slot.leftAircraftYaw || slot.aircraftYaw;
-      const rYaw = slot.rightAircraftYaw || slot.aircraftYaw;
-
-      this._pushHwBox(lx, ly, lz, lYaw, 0, 0, 0.24, 0.16, 0.24, 0.16, 0.18, 0.20, fade);
-      this._pushHwBox(rx, ry, rz, rYaw, 0, 0, 0.24, 0.16, 0.24, 0.16, 0.18, 0.20, fade);
-
-      const midHookX = (lx + rx) * 0.5;
-      const midHookY = (ly + ry) * 0.5;
-      const midHookZ = (lz + rz) * 0.5;
-      const dxLR = rx - lx;
-      const dzLR = rz - lz;
-      const distLR = Math.hypot(dxLR, dzLR);
-      const ux = distLR > 0.1 ? (dxLR / distLR) : Math.cos(slot.aircraftYaw);
-      const uz = distLR > 0.1 ? (dzLR / distLR) : -Math.sin(slot.aircraftYaw);
-      const barYaw = Math.atan2(-uz, ux);
-      const spHalf = clamp((slot.spreaderWidthM || 6.4) * 0.5, 2.2, 4.2);
-
-      if (!slot.unhooked) {
-        const anc = slot._anchorTmp;
-        const hw = slot.dims.halfW * 0.80;
-        const hl = slot.dims.halfL * 0.74;
-        const topY = slot.dims.height;
-        transformLocalYXZInto(-hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 0);
-        transformLocalYXZInto(hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 3);
-        transformLocalYXZInto(-hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 6);
-        transformLocalYXZInto(hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 9);
-
-        const cxTop = (anc[0] + anc[3] + anc[6] + anc[9]) * 0.25;
-        const cyTop = (anc[1] + anc[4] + anc[7] + anc[10]) * 0.25;
-        const czTop = (anc[2] + anc[5] + anc[8] + anc[11]) * 0.25;
-        const bridleH = Math.min(prof.bridleLenM || 3.4, Math.max(1.4, (midHookY - cyTop) * 0.34));
-        const spY = Math.min(midHookY - 1.2, cyTop + bridleH);
-        const spX = lerp(cxTop, midHookX, 0.28);
-        const spZ = lerp(czTop, midHookZ, 0.28);
-
-        const sLX = spX - ux * spHalf;
-        const sLZ = spZ - uz * spHalf;
-        const sRX = spX + ux * spHalf;
-        const sRZ = spZ + uz * spHalf;
-
-        // 左右两机斜向承重主钢缆
-        this._pushCableSegment(lx, ly, lz, sLX, spY + 0.14, sLZ, 0.098, 0.28, 0.30, 0.33, 0.08);
-        this._pushCableSegment(rx, ry, rz, sRX, spY + 0.14, sRZ, 0.098, 0.28, 0.30, 0.33, 0.08);
-
-        // 公共大型均衡承重桁架横梁 + 两端卸扣
-        this._pushHwBox(spX, spY, spZ, barYaw, slot.cargoPitchRad * 0.35, slot.cargoRollRad * 0.35, spHalf, 0.15, 0.19, 0.25, 0.24, 0.19, fade);
-        this._pushHwBox(sLX, spY, sLZ, barYaw, 0, 0, 0.22, 0.20, 0.24, 0.20, 0.22, 0.24, fade);
-        this._pushHwBox(sRX, spY, sRZ, barYaw, 0, 0, 0.22, 0.20, 0.24, 0.20, 0.22, 0.24, fade);
-
-        // 4 根底盘吊索（按横向投影同侧配对，杜绝交叉 X 形）
-        const fSwap = ((anc[0] - anc[3]) * ux + (anc[2] - anc[3 + 2]) * uz) > 0;
-        const fLIdx = fSwap ? 3 : 0;
-        const fRIdx = fSwap ? 0 : 3;
-        const rSwap = ((anc[6] - anc[9]) * ux + (anc[8] - anc[11]) * uz) > 0;
-        const rLIdx = rSwap ? 9 : 6;
-        const rRIdx = rSwap ? 6 : 9;
-
-        this._pushCableSegment(sLX, spY - 0.10, sLZ, anc[fLIdx], anc[fLIdx + 1], anc[fLIdx + 2], 0.064, 0.24, 0.26, 0.24, 0.04);
-        this._pushCableSegment(sLX, spY - 0.10, sLZ, anc[rLIdx], anc[rLIdx + 1], anc[rLIdx + 2], 0.064, 0.24, 0.26, 0.24, 0.04);
-        this._pushCableSegment(sRX, spY - 0.10, sRZ, anc[fRIdx], anc[fRIdx + 1], anc[fRIdx + 2], 0.064, 0.24, 0.26, 0.24, 0.04);
-        this._pushCableSegment(sRX, spY - 0.10, sRZ, anc[rRIdx], anc[rRIdx + 1], anc[rRIdx + 2], 0.064, 0.24, 0.26, 0.24, 0.04);
-      } else {
-        // 同步脱钩收索：两机主索与公共均衡横梁整体匀速上收
-        const tailDirX = -Math.sin(slot.aircraftYaw);
-        const tailDirZ = -Math.cos(slot.aircraftYaw);
-        const mainLen = Math.max(0.25, effLen - (prof.bridleLenM || 3.4) * scaleLen * 0.68);
-        const spX = midHookX + tailDirX * (1.35 * scaleLen);
-        const spY = midHookY - mainLen;
-        const spZ = midHookZ + tailDirZ * (1.35 * scaleLen);
-        const curHalf = spHalf * Math.max(0.45, scaleLen);
-        const sLX = spX - ux * curHalf;
-        const sLZ = spZ - uz * curHalf;
-        const sRX = spX + ux * curHalf;
-        const sRZ = spZ + uz * curHalf;
-        this._pushCableSegment(lx, ly, lz, sLX, spY + 0.12, sLZ, 0.092, 0.28, 0.30, 0.33, 0.12);
-        this._pushCableSegment(rx, ry, rz, sRX, spY + 0.12, sRZ, 0.092, 0.28, 0.30, 0.33, 0.12);
-        this._pushHwBox(spX, spY, spZ, barYaw, 0, 0, curHalf, 0.13, 0.17, 0.25, 0.24, 0.19, fade);
-      }
-      return;
-    }
-
-    // 1. 纵列双钩 CH-47（非双车时：前钩直接出 2 索、后钩直接出 2 索至载具四角）
-    if (prof.mode === 'dual_hook_sling' && !slot.dualCargo) {
-      const fx = slot.foreHookX || slot.hookX;
-      const fy = slot.foreHookY || slot.hookY;
-      const fz = slot.foreHookZ || slot.hookZ;
-      const ax = slot.aftHookX || slot.hookX;
-      const ay = slot.aftHookY || slot.hookY;
-      const az = slot.aftHookZ || slot.hookZ;
-
-      this._pushHwBox(fx, fy, fz, slot.aircraftYaw, 0, 0, 0.20, 0.14, 0.20, 0.18, 0.20, 0.22, fade);
-      this._pushHwBox(ax, ay, az, slot.aircraftYaw, 0, 0, 0.20, 0.14, 0.20, 0.18, 0.20, 0.22, fade);
-
-      if (!slot.unhooked) {
-        const anc = slot._anchorTmp;
-        const hw = slot.dims.halfW * 0.78;
-        const hl = slot.dims.halfL * 0.72;
-        const topY = slot.dims.height;
-        transformLocalYXZInto(-hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 0);
-        transformLocalYXZInto(hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 3);
-        transformLocalYXZInto(-hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 6);
-        transformLocalYXZInto(hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 9);
-
-        this._pushCableSegment(fx, fy, fz, anc[0], anc[1], anc[2], 0.068, 0.26, 0.28, 0.30, 0.06);
-        this._pushCableSegment(fx, fy, fz, anc[3], anc[4], anc[5], 0.068, 0.26, 0.28, 0.30, 0.06);
-        this._pushCableSegment(ax, ay, az, anc[6], anc[7], anc[8], 0.068, 0.26, 0.28, 0.30, 0.06);
-        this._pushCableSegment(ax, ay, az, anc[9], anc[10], anc[11], 0.068, 0.26, 0.28, 0.30, 0.06);
-      } else {
-        // 脱钩后前后空钩随风微偏垂下收起
-        const dropF = Math.min(effLen * 0.85, 6.2 * scaleLen);
-        const tailDirX = -Math.sin(slot.aircraftYaw);
-        const tailDirZ = -Math.cos(slot.aircraftYaw);
-        const drift = 1.15 * scaleLen;
-        this._pushCableSegment(fx, fy, fz, fx + tailDirX * drift, fy - dropF, fz + tailDirZ * drift, 0.072, 0.28, 0.30, 0.32, 0.14);
-        this._pushCableSegment(ax, ay, az, ax + tailDirX * drift, ay - dropF, az + tailDirZ * drift, 0.072, 0.28, 0.30, 0.32, 0.14);
-      }
-      return;
-    }
-
-    // 2. 单挂点模式（CH-53K/E 长索、V-22 短索、CH-47 双车独立挂钩）
-    const hx = slot.hookX;
-    const hy = slot.hookY;
-    const hz = slot.hookZ;
-    this._pushHwBox(hx, hy, hz, slot.aircraftYaw, 0, 0, 0.22, 0.16, 0.22, 0.16, 0.18, 0.20, fade);
-
-    if (!slot.unhooked) {
-      const anc = slot._anchorTmp;
-      const hw = slot.dims.halfW * 0.78;
-      const hl = slot.dims.halfL * 0.72;
-      const topY = slot.dims.height;
-      transformLocalYXZInto(-hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 0);
-      transformLocalYXZInto(hw, topY, hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 3);
-      transformLocalYXZInto(-hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 6);
-      transformLocalYXZInto(hw, topY, -hl, slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad, anc, 9);
-
-      const cxTop = (anc[0] + anc[3] + anc[6] + anc[9]) * 0.25;
-      const cyTop = (anc[1] + anc[4] + anc[7] + anc[10]) * 0.25;
-      const czTop = (anc[2] + anc[5] + anc[8] + anc[11]) * 0.25;
-
-      const bridleH = Math.min(prof.bridleLenM || 3.2, Math.max(1.2, (hy - cyTop) * 0.36));
-      const spX = lerp(cxTop, hx, clamp(bridleH / Math.max(0.5, hy - cyTop), 0.1, 0.45));
-      const spY = Math.min(hy - 0.5, cyTop + bridleH);
-      const spZ = lerp(czTop, hz, clamp(bridleH / Math.max(0.5, hy - cyTop), 0.1, 0.45));
-
-      // 主钢缆 + 均衡器吊梁（低可见度橄榄枪钢）+ 4 根分索至载具四角
-      this._pushCableSegment(hx, hy, hz, spX, spY, spZ, prof.mode === 'long_sling' ? 0.10 : 0.085, 0.28, 0.30, 0.33, 0.08);
-      this._pushHwBox(spX, spY, spZ, slot.cargoYaw, slot.cargoPitchRad * 0.5, slot.cargoRollRad * 0.5, 0.34, 0.09, 0.34, 0.21, 0.23, 0.18, fade);
-
-      for (let k = 0; k < 4; k += 1) {
-        const j = k * 3;
-        this._pushCableSegment(spX, spY - 0.06, spZ, anc[j], anc[j + 1], anc[j + 2], 0.056, 0.24, 0.25, 0.22, 0.04);
-      }
-    } else {
-      // 脱钩收索：均衡器上收，4 根短分索收拢自然下垂
-      const tailDirX = -Math.sin(slot.aircraftYaw);
-      const tailDirZ = -Math.cos(slot.aircraftYaw);
-      const mainLen = Math.max(0.2, effLen - (prof.bridleLenM || 3.0) * scaleLen * 0.7);
-      const spX = hx + tailDirX * (1.25 * scaleLen);
-      const spY = hy - mainLen;
-      const spZ = hz + tailDirZ * (1.25 * scaleLen);
-      this._pushCableSegment(hx, hy, hz, spX, spY, spZ, 0.09, 0.28, 0.30, 0.33, 0.12);
-      this._pushHwBox(spX, spY, spZ, slot.aircraftYaw, 0, 0, 0.28, 0.08, 0.28, 0.21, 0.23, 0.18, fade);
-
-      const tailDrop = (prof.bridleLenM || 3.0) * 0.65 * scaleLen;
-      if (tailDrop > 0.15) {
-        const s = 0.22 * scaleLen;
-        this._pushCableSegment(spX, spY, spZ, spX - s, spY - tailDrop, spZ - s, 0.046, 0.22, 0.24, 0.22, 0.05);
-        this._pushCableSegment(spX, spY, spZ, spX + s, spY - tailDrop, spZ + s, 0.046, 0.22, 0.24, 0.22, 0.05);
-      }
-    }
+  _writeSlingVisuals(slot, simClock = 0) {
+    emitSlingRigVisuals(this._rigEmitCtx, slot, simClock);
   }
 
   _writeRampVisual(ramp) {
@@ -1812,12 +1605,16 @@ export class RotorSlingDeliveryVfxSystem {
     const dx = tipProbeX - leftX * hw;
     const dz = tipProbeZ - leftZ * hw;
 
-    // 钢质防滑跳板主面
-    this._pushHwQuad(ax, hingeY, az, bx, hingeY, bz, cx, tipY, cz, dx, tipY, dz, 0.14, 0.15, 0.16, 1.0);
-    // 两侧低矮折叠安全护边 + 克制暖琥珀安全灯条（严格 <= 1.05，不爆白）
+    // 钢质防滑跳板主面 + 底面 + 两侧护边内外侧面（保证 FrontSide 下任意仰俯角完整实体）
+    const thick = 0.08;
     const railH = 0.24;
+    const railT = 0.04;
+    this._pushHwQuad(ax, hingeY, az, bx, hingeY, bz, cx, tipY, cz, dx, tipY, dz, 0.14, 0.15, 0.16, 1.0);
+    this._pushHwQuad(dx, tipY - thick, dz, cx, tipY - thick, cz, bx, hingeY - thick, bz, ax, hingeY - thick, az, 0.10, 0.11, 0.12, 1.0);
     this._pushHwQuad(ax, hingeY, az, dx, tipY, dz, dx, tipY + railH, dz, ax, hingeY + railH, az, 0.18, 0.19, 0.17, 1.0);
     this._pushHwQuad(bx, hingeY, bz, bx, hingeY + railH, bz, cx, tipY + railH, cz, cx, tipY, cz, 0.18, 0.19, 0.17, 1.0);
+    this._pushHwQuad(ax - leftX * railT, hingeY + railH, az - leftZ * railT, dx - leftX * railT, tipY + railH, dz - leftZ * railT, dx - leftX * railT, tipY, dz - leftZ * railT, ax - leftX * railT, hingeY, az - leftZ * railT, 0.15, 0.16, 0.15, 1.0);
+    this._pushHwQuad(cx + leftX * railT, tipY, cz + leftZ * railT, cx + leftX * railT, tipY + railH, cz + leftZ * railT, bx + leftX * railT, hingeY + railH, bz + leftZ * railT, bx + leftX * railT, hingeY, bz + leftZ * railT, 0.15, 0.16, 0.15, 1.0);
 
     const stOff = hw * 0.84;
     const stW = 0.09;
@@ -1967,11 +1764,12 @@ export class RotorSlingDeliveryVfxSystem {
       }
     }
 
-    // 1. 推进吊具收索生命周期
+    // 1. 推进吊具收索与脱钩甩尾生命周期
     for (let i = 0; i < this.maxSlings; i += 1) {
       const slot = this._slings[i];
       if (!slot.active) continue;
       slot.ageSec += dt;
+      if (slot.unhooked) slot.unhookAgeSec += dt;
       if (slot.retracting) {
         slot.retractProgress = clamp(slot.retractProgress + dt / Math.max(0.2, slot.retractDurationSec), 0, 1);
         if (slot.retractProgress >= 1.0) {
@@ -2055,7 +1853,7 @@ export class RotorSlingDeliveryVfxSystem {
     this._hwBatch.count = 0;
     for (let i = 0; i < this.maxSlings; i += 1) {
       const slot = this._slings[i];
-      if (slot.active) this._writeSlingVisuals(slot);
+      if (slot.active) this._writeSlingVisuals(slot, nowSec);
     }
     for (let i = 0; i < this.maxRamps; i += 1) {
       const ramp = this._ramps[i];
@@ -2102,8 +1900,10 @@ export class RotorSlingDeliveryVfxSystem {
     if (cb.count > 0) {
       cb.mesh.visible = true;
       cb.posAttr.needsUpdate = true;
+      cb.sideAttr.needsUpdate = true;
       cb.colAttr.needsUpdate = true;
       cb.shadeAttr.needsUpdate = true;
+      cb.styleAttr.needsUpdate = true;
       cb.uvAttr.needsUpdate = true;
       cb.geo.setDrawRange(0, cb.count);
       dc += 1;

@@ -751,6 +751,13 @@ export function createGamepadCombatController({
           hudBridge.setDeployDrawerOpen?.(true);
         }
       } else if (curMode === INTERACTION_MODES.DEPLOY) {
+        if (isJustPressed(GAMEPAD_BUTTON.L1)) {
+          hudBridge.cycleDeployTransportTier?.(-1);
+          notifyHaptic('tick');
+        } else if (isJustPressed(GAMEPAD_BUTTON.R1)) {
+          hudBridge.cycleDeployTransportTier?.(1);
+          notifyHaptic('tick');
+        }
         if ((r2EdgePressed || confirmEdge) && reticleWorld) {
           deployAtWorld?.(reticleWorld, { keepMode: l2Held });
           notifyHaptic('command_commit');
@@ -883,6 +890,29 @@ export function createGamepadCombatController({
         }
         if (isJustReleased(GAMEPAD_BUTTON.R1) && (nowMs - btnDownAt[GAMEPAD_BUTTON.R1]) < 450) {
           selectionCtrl?.cycleDeckUnit?.(1);
+        }
+        // V004 固定翼独立特种支援手柄适配：方向键 ◀/▶ 呼出 C-17/C-130，瞄准态右摇杆旋角、确认键投送、取消键退出
+        if (hudBridge.isFixedWingSupportTargeting?.()) {
+          if (Math.abs(rsX) > 0.16) {
+            hudBridge.rotateFixedWingSupportHeading?.(rsX * dtSec * 1.9);
+          }
+          if ((r2Val >= R2_TRIGGER_EDGE_THRESHOLD && !r2PrevPressed) || isJustPressed(confirmIndex)) {
+            if (reticleWorld) {
+              hudBridge.commitFixedWingSupportAt?.(reticleWorld);
+              notifyHaptic('command_commit');
+            }
+          } else if (isJustPressed(cancelIndex)) {
+            hudBridge.cancelFixedWingSupport?.();
+            notifyHaptic('tick');
+          }
+        } else {
+          if (isJustPressed(GAMEPAD_BUTTON.DPAD_LEFT)) {
+            hudBridge.toggleFixedWingSupport?.('c17');
+            notifyHaptic('tick');
+          } else if (isJustPressed(GAMEPAD_BUTTON.DPAD_RIGHT)) {
+            hudBridge.toggleFixedWingSupport?.('c130');
+            notifyHaptic('tick');
+          }
         }
       }
 

@@ -11,7 +11,7 @@
   "source_sha256": "badd56672529d20d6d8619310fe09ffa12b61289cf84eae954ec13f11fb43597",
   "used_golden_assembly": false,
   "retry_level": 0,
-  "elapsed_sec": 0.94,
+  "elapsed_sec": 1.05,
   "baseline_256_bytes": 1838016,
   "baseline_256_tris": 69986,
   "original_tris": 117634,
@@ -89,8 +89,8 @@
         0
       ],
       "axis": "y",
-      "tris_lod0": 2332,
-      "tris_lod1": 2066,
+      "tris_lod0": 4052,
+      "tris_lod1": 3460,
       "drawCalls": 1
     },
     {
@@ -101,8 +101,8 @@
         0
       ],
       "axis": "none",
-      "tris_lod0": 14210,
-      "tris_lod1": 4193,
+      "tris_lod0": 26911,
+      "tris_lod1": 18726,
       "drawCalls": 4
     },
     {
@@ -113,17 +113,17 @@
         10.2486
       ],
       "axis": "x",
-      "tris_lod0": 520,
-      "tris_lod1": 480,
+      "tris_lod0": 1629,
+      "tris_lod1": 1311,
       "drawCalls": 1
     }
   ],
   "lods": {
     "lod0": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_UH60M/lod0.glb",
-      "bytes": 294556,
-      "sha256": "b20659ece3438b30f2c96f1213d97f1f60afc36b96c648904ff42ddcbf734486",
-      "triangles": 17062,
+      "bytes": 543628,
+      "sha256": "73f3105470d2a5d383728728004479f0ae75be2967dbd211d31eb2ed7678aca2",
+      "triangles": 32592,
       "drawCalls": 6,
       "nodes": 3,
       "textures": [
@@ -180,9 +180,9 @@
     },
     "lod1": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_UH60M/lod1.glb",
-      "bytes": 125616,
-      "sha256": "bfd9d5912d563f08a3e88b78f9f68ed4b75cda1ecacb87cce2478426278ef734",
-      "triangles": 6739,
+      "bytes": 351524,
+      "sha256": "c57762e2be4acb0fa7ac7dcf74b5c7b7206493809442f50f2c223225d6f15ea7",
+      "triangles": 23497,
       "drawCalls": 6,
       "nodes": 3,
       "textures": [
@@ -239,9 +239,9 @@
     },
     "lod2": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_UH60M/lod2.glb",
-      "bytes": 35260,
-      "sha256": "68d3124812d5ae2faf4c1b843cd4bbef5b85b202e31122b2ef3c1f0961eb1621",
-      "triangles": 3214,
+      "bytes": 53124,
+      "sha256": "1cbf32bac46e3946b95fed9aa6e54f9bffa3bfc5bcae82c931351c4497ed671c",
+      "triangles": 5280,
       "drawCalls": 1,
       "nodes": 1,
       "textures": []
@@ -299,9 +299,9 @@
     }
   ],
   "totals": {
-    "lod0_plus_own_tex_bytes": 294556,
-    "lod0_lod1_plus_own_tex_bytes": 420172,
-    "lod0_plus_all_tex_bytes": 762317,
+    "lod0_plus_own_tex_bytes": 543628,
+    "lod0_lod1_plus_own_tex_bytes": 895152,
+    "lod0_plus_all_tex_bytes": 1011389,
     "shared_tex_bytes": 467761,
     "own_tex_bytes": 0,
     "opaque_draw_calls": 5

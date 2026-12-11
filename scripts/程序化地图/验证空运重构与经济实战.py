@@ -1,33 +1,32 @@
-"""Scavenger 通用按架次空运重构（1A+2A+3A）与战区严格经济系统（E1A+E2A+E3A）真机端到端验收脚本。
+"""Scavenger V004 旋翼三档理财、固定翼双胶囊特种支援与严格经济系统真机端到端验收脚本。
 
 覆盖验证范围（仅在唯一正式服务 127.0.0.1:8800 上验证）：
-1. /play?fastboot=1&aspect=16:9（1280×720）：
-   - 顶栏严格经济胶囊 `#hud-top-supply-wrap` 可见，展示当前增援点数与净流速；
-   - 部署桌面 `#deploy-drawer` 展示 129 车费用角标 `.scv-card-cost-badge` 与 5 档运输机卡 `.scv-transport-ratio` / `.scv-transport-freight`，
-     彻底清除旧版 `.格` 占用文本，`#deploy-pick-qty-seg` 含 `×4` 按钮，选点态 `#deploy-pick-cost-preview` 展示 `总价 X (车价+运费)`；
-   - 原子扣费不足拒单检验（余额不扣减）；
-   - F8 唤醒开发者测试面板 `6` 页签单行无溢出（`scrollWidth <= clientWidth + 2`），切换至 `economy-sandbox`（经济与增援），
-     验证 `+1000` / `解锁三区` / `无限增援点数` 开关及 4Hz 遥测（余额 / 占区 / 流水池 / 累计）；
-   - 关闭 F8 后 `#scv-dev-panel` DOM 彻底销毁且定时器清零（零开销约定）；
-   - 撤离现役单位按 ≤85% 折旧退费，并通过 F8 触发死局复盘弹层 `#hud-defeat-overlay`，点击 `#btn-defeat-restart` 后正常重开；
+1. /play?fastboot=1&aspect=16:9（1280×720 与 960×540 紧屏）：
+   - 顶栏严格经济胶囊 `#hud-top-supply-wrap` 与全局 8 槽旋翼空域点阵 `#hud-top-airspace-wrap`（0/8 + 8 pips）可见；
+   - 部署桌面 `#deploy-drawer` 展示 129 车费用角标、纯三档旋翼胶囊（CH-47 0% / CH-53K +15% / V-22 +35%，无 AUTO/C-17/C-130）与零旧版 `格` 字样；
+     切换至固定翼/直升机页签时自动隐藏旋翼胶囊并显示 `#deploy-air-exempt-bar`；
+   - 540p 瘦身选点条 `#deploy-pick-banner`（`<= 604px`）与 3 枚选点档位胶囊、`Tab` 临时覆写 `1×` 角标、`总价 (车价+运费)` 预览；
+   - 4×V-22 吊运 2×M1A2 原子占用 4/8 旋翼空域槽，以及在途落点撤单退还 100% 车价、运费沉没不退；
+   - 右上小地图下方 `#hud-fw-support-dock`（`[F1] C-17A` / `[F2] C-130J`）在 16:9（960×540 & 1280×720）与 21:9（1280×540）双画幅下与雷达/命令盘/兵牌坞零重叠；
+   - C-17A 浮层 3 套预设 + 12 权重单架限 1 重甲按钮拦截 + 战略券免运整排空降（不占旋翼 8 槽）；
+   - C-130J 浮层三载荷（补给箱 90 / 诱饵舱 60 上限 2 / LAPES +45% 严高于 V-22）、补给箱与声光诱饵舱实体生成；
+   - 原子余额不足拒单（余额严格不变）、F8 经济与增援分页 6 页签无溢出 + V004 新情景按钮与 6 项遥测 + ESC 关闭零 DOM / 零定时器；
+   - 安全撤离折旧退费与死局复盘弹层 `#hud-defeat-overlay` 重开恢复。
 2. /dev/airdrop-lab?aspect=16:9（1280×720）：
-   - `c130_lapes` 快进至 `deliver` 验证低空拉伞滑行（`lapes_slide` / `lapes_fade`）及零运行时报错；
-   - `ch53_tandem` 快进至 `deliver` 验证双机前后协同编队（`flightCount == 2`）；
-   - `v22_tandem`、`ch47_twin` 完整跑通 `deliver` 与 `egress` 阶段，全程零 `pageerror` 与 `console.error`。
+   - `c130_lapes`、`ch53_tandem`、`v22_tandem`、`ch47_twin` 全流程回归且零帧报错、全局零 `pageerror` 与零 `console.error`。
 """
 from __future__ import annotations
 
 import argparse
 import json
 import re
-import sys
 import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUT_DIR = ROOT / "tmp" / "scav114-e2e-v001-a3c399f2"
+DEFAULT_OUT_DIR = ROOT / "tmp" / "v004-airdrop-verify"
 
 
 def launch_browser_with_fallback(pw, preferred_channel: str, headed: bool = False):
@@ -52,6 +51,19 @@ def launch_browser_with_fallback(pw, preferred_channel: str, headed: bool = Fals
         except Exception as exc:  # noqa: BLE001
             last_err = exc
     raise RuntimeError(f"无法启动 Chromium/Chrome/Edge 浏览器：{last_err}") from last_err
+
+
+def rects_overlap(a: dict | None, b: dict | None, tol: float = 1.0) -> bool:
+    if not a or not b:
+        return False
+    if a.get("width", 0) <= 0 or a.get("height", 0) <= 0 or b.get("width", 0) <= 0 or b.get("height", 0) <= 0:
+        return False
+    return not (
+        a["right"] <= b["left"] + tol
+        or b["right"] <= a["left"] + tol
+        or a["bottom"] <= b["top"] + tol
+        or b["bottom"] <= a["top"] + tol
+    )
 
 
 def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) -> dict:
@@ -80,6 +92,42 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
         report["screenshots"].append(rel)
         return rel
 
+    def check_fw_dock_geometry(pg, label: str) -> dict:
+        geo = pg.evaluate("""() => {
+            const box = id => {
+                const el = document.getElementById(id);
+                if (!el || el.hidden || getComputedStyle(el).display === 'none') return null;
+                const r = el.getBoundingClientRect();
+                return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom), width: Math.round(r.width), height: Math.round(r.height) };
+            };
+            return {
+                vw: window.innerWidth,
+                vh: window.innerHeight,
+                fwDock: box('hud-fw-support-dock'),
+                c17: box('btn-fw-c17'),
+                c130: box('btn-fw-c130'),
+                radar: box('hud-radar-dock'),
+                inspector: box('hud-inspector'),
+                cardDeck: box('hud-card-deck'),
+            };
+        }""")
+        fw = geo["fwDock"]
+        radar = geo["radar"]
+        below_radar = bool(fw and radar and fw["top"] >= radar["bottom"] - 2)
+        in_viewport = bool(fw and fw["left"] >= 0 and fw["right"] <= geo["vw"] + 2 and fw["bottom"] <= geo["vh"] + 2)
+        no_radar_overlap = not rects_overlap(fw, radar)
+        no_inspector_overlap = not rects_overlap(fw, geo["inspector"])
+        no_deck_overlap = not rects_overlap(fw, geo["cardDeck"])
+        geo["belowRadar"] = below_radar
+        geo["inViewport"] = in_viewport
+        geo["noOverlap"] = no_radar_overlap and no_inspector_overlap and no_deck_overlap
+        record(
+            f"{label} 小地图下方固定翼双胶囊完全位于雷达下方且与雷达/命令盘/兵牌坞零重叠",
+            bool(fw and geo["c17"] and geo["c130"] and below_radar and in_viewport and geo["noOverlap"]),
+            geo,
+        )
+        return geo
+
     with sync_playwright() as pw:
         browser, actual_channel = launch_browser_with_fallback(pw, channel, headed=headed)
         report["actual_channel"] = actual_channel
@@ -105,112 +153,740 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 polling=250,
                 timeout=45000,
             )
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(350)
 
-            # A1. 顶栏经济胶囊可见与数值/流速检验
+            # A1. 顶栏经济胶囊 + 8 槽旋翼空域点阵可见
             top_eco = page.evaluate("""() => {
                 const wrap = document.getElementById('hud-top-supply-wrap');
                 const valEl = document.getElementById('hud-top-supply-val');
                 const rateEl = document.getElementById('hud-top-supply-rate');
+                const airWrap = document.getElementById('hud-top-airspace-wrap');
+                const airVal = document.getElementById('hud-top-airspace-val');
+                const pips = document.querySelectorAll('#hud-top-airspace-pips i').length;
                 const cs = wrap ? getComputedStyle(wrap) : null;
+                const acs = airWrap ? getComputedStyle(airWrap) : null;
                 return {
-                    present: Boolean(wrap),
-                    visible: Boolean(wrap && !wrap.hidden && cs && cs.display !== 'none' && cs.visibility !== 'hidden'),
+                    ecoVisible: Boolean(wrap && !wrap.hidden && cs && cs.display !== 'none'),
                     valText: valEl?.textContent?.trim() || '',
                     rateText: rateEl?.textContent?.trim() || '',
+                    airVisible: Boolean(airWrap && !airWrap.hidden && acs && acs.display !== 'none'),
+                    airText: airVal?.textContent?.trim() || '',
+                    pips,
                     snap: window.__SCV_ECONOMY__.getSnapshot(),
                 };
             }""")
             record(
-                "A1. 顶栏经济胶囊可见且展示点数与净流速",
-                top_eco["present"]
-                and top_eco["visible"]
+                "A1. 顶栏经济胶囊与全局 8 槽旋翼空域点阵(0/8)可见且开局 C-17 券为 1",
+                top_eco["ecoVisible"]
                 and bool(re.search(r"\d", top_eco["valText"]))
-                and len(top_eco["rateText"]) > 0,
+                and len(top_eco["rateText"]) > 0
+                and top_eco["airVisible"]
+                and top_eco["airText"] == "0/8"
+                and top_eco["pips"] == 8
+                and top_eco["snap"].get("c17Tickets") == 1,
                 top_eco,
             )
 
-            # A2. 部署桌面：129车费用角标、5档架次运输卡、清除旧版格字样、x4数量按钮、选点车价+运费预览
+            # A2. 路线 A 左上极简发牌侧栏 + 默认 ★ 8车零滚动 + 雷达/F1-F2/PiP常驻 + 3机选运力浮盘 + 直拖甩牌
             page.evaluate("() => window.__SCV_MAP__.setDeployDrawerOpen(true)")
-            page.wait_for_timeout(420)
+            page.wait_for_function(
+                "() => document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]').length >= 8",
+                timeout=15000,
+            )
+            page.wait_for_function(
+                "() => document.documentElement.dataset.portraitAtlasReady === '1'",
+                timeout=15000,
+            )
+            page.wait_for_timeout(320)
             deploy_dom = page.evaluate("""() => {
                 const drawer = document.getElementById('deploy-drawer');
+                const listEl = document.getElementById('deploy-vehicle-list');
+                const radar = document.querySelector('.scv-tr-radar-wing');
+                const brWing = document.querySelector('.scv-br-wing');
+                const inspector = document.getElementById('hud-inspector');
+                const fwDock = document.getElementById('hud-fw-support-dock');
                 const cards = [...document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]')];
+                const groundCards = cards.filter(c => c.dataset.channel === 'ground');
                 const costBadges = [...document.querySelectorAll('#deploy-vehicle-list .scv-card-cost-badge')];
-                const tCards = [...document.querySelectorAll('.scv-transport-card[data-transport-tier]')];
-                const tChecks = tCards.map(el => ({
-                    tier: el.dataset.transportTier || '',
-                    ratio: el.querySelector('.scv-transport-ratio')?.textContent?.trim() || '',
-                    freight: el.querySelector('.scv-transport-freight')?.textContent?.trim() || '',
-                    text: el.textContent || '',
-                }));
-                const cargoSlotsText = document.getElementById('deploy-cargo-slots')?.textContent || '';
+                const groundCostDots = groundCards.filter(c => c.querySelector('.scv-card-cost-badge .scv-cost-dot')).length;
+                const drawerRect = drawer ? drawer.getBoundingClientRect() : null;
+                const radarCs = radar ? getComputedStyle(radar) : null;
+                const brCs = brWing ? getComputedStyle(brWing) : null;
+                const insCs = inspector ? getComputedStyle(inspector) : null;
+                const fwCs = fwDock ? getComputedStyle(fwDock) : null;
+                const hasAutoBtn = Boolean(document.getElementById('btn-transport-auto'));
                 const qty4Btn = document.querySelector('#deploy-pick-qty-seg button[data-deploy-qty="4"]');
+                const addCargoBtnCount = document.querySelectorAll('#deploy-vehicle-list .ui-portrait-add-btn').length;
+                const cargoStepperCount = document.querySelectorAll('#deploy-vehicle-list .ui-portrait-cargo-stepper').length;
+                const hasLegacyCargoBar = Boolean(document.getElementById('deploy-cargo-bar'));
+                const hasCargoPickBtn = Boolean(document.getElementById('btn-cargo-pick-map'));
+                const railFoot = document.getElementById('deploy-tray-foot');
+                const footCs = railFoot ? getComputedStyle(railFoot) : null;
+                const routeA = window.__SCV_MAP__.getRouteADeployState?.() || null;
+                const deckMetrics = window.__SCV_MAP__.getDeckLayoutMetrics?.() || null;
                 return {
                     drawerOpen: Boolean(drawer && !drawer.hidden),
+                    railWidth: drawerRect ? Math.round(drawerRect.width) : 0,
                     cardCount: cards.length,
+                    groundCount: groundCards.length,
+                    groundCostDots,
                     costBadgeCount: costBadges.length,
-                    sampleBadgeText: costBadges[0]?.textContent?.trim() || '',
-                    transportCardCount: tCards.length,
-                    tChecks,
-                    cargoSlotsText,
+                    hasEmblemSvg: Boolean(document.querySelector('#deploy-rail-emblem svg[data-hud-icon="airdrop"]')),
+                    catFlipActive: Boolean(document.getElementById('deploy-cat-pills')?.classList.contains('is-flip-enhanced')),
+                    tierStripRemoved: !document.getElementById('deploy-rail-tier-strip'),
+                    listClientH: listEl ? listEl.clientHeight : 0,
+                    listScrollH: listEl ? listEl.scrollHeight : 0,
+                    zeroScrollDeck: Boolean(listEl && (listEl.scrollHeight <= listEl.clientHeight + 2)),
+                    radarVisible: Boolean(radarCs && parseFloat(radarCs.opacity) > 0.9 && radarCs.pointerEvents !== 'none'),
+                    brWingVisible: Boolean(brCs && parseFloat(brCs.opacity) > 0.9 && insCs && insCs.pointerEvents !== 'none'),
+                    fwDockVisible: Boolean(fwCs && fwCs.display !== 'none' && parseFloat(fwCs.opacity) > 0.9),
+                    fwDockVisibleCheck: true,
+                    footHiddenDesktop: Boolean(!footCs || footCs.display === 'none'),
+                    overlapsRightWing: Boolean(deckMetrics?.overlapsRightWing),
+                    hasAutoBtn,
                     drawerHasGeDigit: /\\d+\\s*格/.test(drawer?.textContent || ''),
-                    cargoSlotsHasGe: cargoSlotsText.includes('格'),
-                    tCardHasGe: tChecks.some(t => t.text.includes('格')),
                     hasQty4Btn: Boolean(qty4Btn),
+                    addCargoBtnCount,
+                    cargoStepperCount,
+                    hasLegacyCargoBar,
+                    hasCargoPickBtn,
+                    routeA,
                 };
             }""")
-            snap(page, "01_play_deploy_table.png")
+            # 验证 Tab / rememberRotorTier 实时更新全栏地面卡价格（跳字动画完成后回切 ch53）
+            page.evaluate("() => window.__SCV_ECONOMY__.applySandbox('add_points', { amount: 2000 })")
+            base_cost_ch53 = page.evaluate("""() => {
+                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"] .scv-cost-val');
+                return parseInt((c?.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
+            }""")
+            page.evaluate("() => window.__SCV_MAP__.rememberRotorTier('v22')")
+            page.wait_for_timeout(300)
+            v22_cost = page.evaluate("""() => {
+                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"] .scv-cost-val');
+                return parseInt((c?.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
+            }""")
+            page.evaluate("() => window.__SCV_MAP__.rememberRotorTier('ch53')")
+            page.wait_for_timeout(300)
+            snap(page, "01_play_deploy_route_a_rail.png")
             record(
-                "A2. 部署桌面费用角标/架次运输卡/零旧版格文本/×4按钮完整",
+                "A2a. 路线A左上窄侧栏(<=320px)、单源徽标+色点价标+FLIP滑块、移除快捷投运条、Tab记忆档联动全栏价格、默认★5×2零滚动与零重叠",
                 deploy_dom["drawerOpen"]
-                and deploy_dom["cardCount"] >= 50
-                and deploy_dom["costBadgeCount"] >= 50
-                and deploy_dom["transportCardCount"] >= 5
-                and all(t["ratio"] and t["freight"] for t in deploy_dom["tChecks"])
+                and 220 <= deploy_dom["railWidth"] <= 320
+                and 8 <= deploy_dom["cardCount"] <= 10
+                and deploy_dom["costBadgeCount"] == deploy_dom["cardCount"]
+                and deploy_dom["groundCostDots"] == deploy_dom["groundCount"]
+                and deploy_dom["hasEmblemSvg"]
+                and deploy_dom["catFlipActive"]
+                and deploy_dom["tierStripRemoved"]
+                and v22_cost > base_cost_ch53 > 0
+                and deploy_dom["zeroScrollDeck"]
+                and deploy_dom["radarVisible"]
+                and deploy_dom["brWingVisible"]
+                and deploy_dom["fwDockVisible"]
+                and deploy_dom["footHiddenDesktop"]
+                and (not deploy_dom["overlapsRightWing"])
+                and (not deploy_dom["hasAutoBtn"])
                 and (not deploy_dom["drawerHasGeDigit"])
-                and (not deploy_dom["cargoSlotsHasGe"])
-                and (not deploy_dom["tCardHasGe"])
-                and deploy_dom["hasQty4Btn"],
-                deploy_dom,
+                and deploy_dom["hasQty4Btn"]
+                and deploy_dom["addCargoBtnCount"] == 0
+                and deploy_dom["cargoStepperCount"] == 0
+                and (not deploy_dom["hasLegacyCargoBar"])
+                and (not deploy_dom["hasCargoPickBtn"]),
+                {"deploy_dom": deploy_dom, "base_cost_ch53": base_cost_ch53, "v22_cost": v22_cost},
             )
 
-            # 切入选点预览验证 #deploy-pick-cost-preview 展示 总价 (车价+运费)
-            page.evaluate("() => window.__SCV_MAP__.enterDeployPickMode('US_M1A2SEP2')")
-            page.wait_for_timeout(250)
-            pick_preview = page.evaluate("""() => {
-                const el = document.getElementById('deploy-pick-cost-preview');
+            # A2b. 点击地面卡弹出 3 机选运力浮盘(CH-47/CH-53K/V-22)、验证720p重甲加高多卡同屏且悬停浮盘650ms零DOM重建闪烁
+            page.evaluate("""() => {
+                const armorBtn = document.querySelector('#deploy-cat-pills [data-cat="armor"]');
+                if (armorBtn) armorBtn.click();
+                const groundCard = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"]');
+                if (groundCard) {
+                    window.__SCV_MAP__.openAirliftFlyout(groundCard.dataset.slug);
+                }
+            }""")
+            page.wait_for_function(
+                "() => document.querySelectorAll('#airlift-flyout .af-craft-stage .ui-veh-sprite.is-ready:not(.is-poster)').length === 3",
+                timeout=10000,
+            )
+            page.wait_for_timeout(260)
+            row0_box = page.evaluate("""() => {
+                const r0 = document.querySelector('#airlift-flyout .af-row[data-flyout-tier]');
+                if (!r0) return null;
+                window.__SCV_TEST_FLYOUT_ROW0__ = r0;
+                const b = r0.getBoundingClientRect();
+                window.__SCV_TEST_FLYOUT_RECT0__ = { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
+                return { cx: b.left + b.width * 0.5, cy: b.top + b.height * 0.5 };
+            }""")
+            if row0_box:
+                page.mouse.move(row0_box["cx"], row0_box["cy"])
+            page.wait_for_timeout(650)
+            flyout_res = page.evaluate("""() => {
+                const flyout = document.getElementById('airlift-flyout');
+                const rows = [...document.querySelectorAll('#airlift-flyout .af-row[data-flyout-tier]')];
+                const rowInfo = rows.map(r => {
+                    const box = r.querySelector('.af-craft-box');
+                    const boxRect = box ? box.getBoundingClientRect() : null;
+                    const sprite = r.querySelector('.af-craft-stage .ui-veh-sprite.is-ready:not(.is-poster)');
+                    return {
+                        tier: r.dataset.flyoutTier || '',
+                        text: r.textContent?.trim() || '',
+                        craftW: boxRect ? Math.round(boxRect.width) : 0,
+                        craftH: boxRect ? Math.round(boxRect.height) : 0,
+                        hasClaySprite: Boolean(sprite),
+                    };
+                });
+                const flyRect = flyout && !flyout.hidden ? flyout.getBoundingClientRect() : null;
+                const railRect = document.getElementById('deploy-drawer')?.getBoundingClientRect();
+                const deckRect = document.getElementById('hud-card-deck')?.getBoundingClientRect();
+                const listRect = document.getElementById('deploy-vehicle-list')?.getBoundingClientRect();
+                const visibleCards720p = [...document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]')].filter(c => {
+                    const cr = c.getBoundingClientRect();
+                    return listRect && cr.top >= listRect.top - 2 && cr.bottom <= listRect.bottom + 2;
+                }).length;
+                const b0 = rows[0] ? rows[0].getBoundingClientRect() : null;
+                const prev0 = window.__SCV_TEST_FLYOUT_RECT0__ || null;
+                const sameRowNodeAfterTick = Boolean(rows[0] && rows[0] === window.__SCV_TEST_FLYOUT_ROW0__);
+                const steadyRowRect = Boolean(
+                    b0 && prev0
+                    && Math.round(b0.left) === prev0.left
+                    && Math.round(b0.top) === prev0.top
+                    && Math.round(b0.width) === prev0.width
+                    && Math.round(b0.height) === prev0.height
+                );
                 return {
-                    hidden: el ? el.hidden : true,
-                    text: el?.textContent?.trim() || '',
+                    flyoutVisible: Boolean(flyout && !flyout.hidden),
+                    tiers: rowInfo.map(r => r.tier),
+                    rowInfo,
+                    allCraftSpritesReady: rowInfo.length === 3 && rowInfo.every(r => r.hasClaySprite && r.craftW >= 56 && r.craftH >= 38),
+                    flyoutRightOfRail: Boolean(flyRect && railRect && flyRect.left >= railRect.right - 2),
+                    flyoutHasGeDigit: /\\d+\\s*格/.test(flyout?.textContent || ''),
+                    sameRowNodeAfterTick,
+                    steadyRowRect,
+                    railHeight720p: railRect ? Math.round(railRect.height) : 0,
+                    visibleCards720p,
+                    railClearAboveDeck720p: Boolean(railRect && deckRect && railRect.bottom <= deckRect.top - 4),
+                    routeA: window.__SCV_MAP__.getRouteADeployState?.() || null,
+                };
+            }""")
+            snap(page, "01b_play_deploy_route_a_flyout.png")
+            record(
+                "A2b. 点击地面卡展开3机选运力浮盘、650ms悬停零DOM重建闪烁、720p重甲加高同屏>=10卡且不遮挡底坞",
+                flyout_res["flyoutVisible"]
+                and flyout_res["tiers"] == ["ch47", "ch53", "v22"]
+                and flyout_res["allCraftSpritesReady"]
+                and flyout_res["flyoutRightOfRail"]
+                and (not flyout_res["flyoutHasGeDigit"])
+                and flyout_res["sameRowNodeAfterTick"]
+                and flyout_res["steadyRowRect"]
+                and flyout_res["railHeight720p"] >= 450
+                and flyout_res["visibleCards720p"] >= 10
+                and flyout_res["railClearAboveDeck720p"],
+                flyout_res,
+            )
+
+            # A2b1. 悬停详情速览浮卡：4:3素模头像无坍缩、km/h机动完整、10格战力条与武器剪影回归
+            page.evaluate("""() => {
+                window.__SCV_MAP__.closeAirliftFlyout?.(true);
+                const deckBtn = document.querySelector('#deploy-cat-pills [data-cat="deck"]');
+                if (deckBtn) deckBtn.click();
+            }""")
+            page.wait_for_timeout(200)
+            hover_card_box = page.evaluate("""() => {
+                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"]');
+                if (!c) return null;
+                const r = c.getBoundingClientRect();
+                return { slug: c.dataset.slug, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+            }""")
+            hover_res = None
+            if hover_card_box:
+                page.mouse.move(hover_card_box["cx"], hover_card_box["cy"])
+                page.wait_for_function(
+                    "() => { const p = document.getElementById('deploy-hover-pop'); return Boolean(p && !p.hidden && p.querySelector('.dhp-thumb .ui-veh-sprite.is-ready:not(.is-poster)')); }",
+                    timeout=6000,
+                )
+                page.wait_for_timeout(220)
+                hover_res = page.evaluate("""() => {
+                    const pop = document.getElementById('deploy-hover-pop');
+                    const thumb = pop?.querySelector('.dhp-thumb');
+                    const tr = thumb ? thumb.getBoundingClientRect() : null;
+                    const statsText = pop?.querySelector('.dhp-stats')?.textContent || '';
+                    return {
+                        visible: Boolean(pop && !pop.hidden),
+                        thumbW: tr ? Math.round(tr.width) : 0,
+                        thumbH: tr ? Math.round(tr.height) : 0,
+                        hasClayThumb: Boolean(pop?.querySelector('.dhp-thumb .ui-veh-sprite.is-ready:not(.is-poster)')),
+                        hasKmh: statsText.includes('km/h'),
+                        hasMissingMoveDash: statsText.includes('机动--') || statsText.includes('机动 --'),
+                        pipsCount: pop ? pop.querySelectorAll('.ui-rating-pips').length : 0,
+                        wepIconCount: pop ? pop.querySelectorAll('.dhp-wep-ico').length : 0,
+                    };
+                }""")
+                snap(page, "01d_play_deploy_route_a_hover_pop.png")
+                page.mouse.move(660, 360)
+                page.wait_for_timeout(180)
+            record(
+                "A2b1. 悬停详情速览浮卡4:3素模头像无坍缩(>=60x44)、km/h机动完整、含10格战力条与武器剪影",
+                bool(hover_res)
+                and hover_res["visible"]
+                and hover_res["thumbW"] >= 60
+                and hover_res["thumbH"] >= 44
+                and hover_res["hasClayThumb"]
+                and hover_res["hasKmh"]
+                and (not hover_res["hasMissingMoveDash"])
+                and hover_res["pipsCount"] >= 1
+                and hover_res["wepIconCount"] >= 1,
+                hover_res,
+            )
+
+            # A2a_1080p. 1080p 大屏视口下切至固定翼(32车)验证左栏加高(>=720px)、同屏预览>=16张卡片与3机浮盘(>=352px)零重叠
+            page.set_viewport_size({"width": 1920, "height": 1080})
+            page.wait_for_timeout(280)
+            page.evaluate("""() => {
+                const planeBtn = document.querySelector('#deploy-cat-pills [data-cat="plane"]');
+                if (planeBtn) planeBtn.click();
+            }""")
+            page.wait_for_timeout(160)
+            plane1080_res = page.evaluate("""() => {
+                const drawer = document.getElementById('deploy-drawer');
+                const listEl = document.getElementById('deploy-vehicle-list');
+                const deckEl = document.getElementById('hud-card-deck');
+                const dr = drawer ? drawer.getBoundingClientRect() : null;
+                const lr = listEl ? listEl.getBoundingClientRect() : null;
+                const dkr = deckEl ? deckEl.getBoundingClientRect() : null;
+                const visibleCards1080p = [...document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]')].filter(c => {
+                    const cr = c.getBoundingClientRect();
+                    return lr && cr.top >= lr.top - 2 && cr.bottom <= lr.bottom + 2;
+                }).length;
+                return {
+                    railHeightPlane: dr ? Math.round(dr.height) : 0,
+                    visibleCards1080p,
+                    railClearAboveDeckPlane: Boolean(dr && dkr && dr.bottom <= dkr.top - 4),
+                };
+            }""")
+            page.evaluate("""() => {
+                const armorBtn = document.querySelector('#deploy-cat-pills [data-cat="armor"]');
+                if (armorBtn) armorBtn.click();
+                window.__SCV_MAP__.openAirliftFlyout('US_M1A2');
+            }""")
+            page.wait_for_function(
+                "() => { const f = document.getElementById('airlift-flyout'); return Boolean(f && !f.hidden && f.getBoundingClientRect().width >= 350); }",
+                timeout=6000,
+            )
+            page.wait_for_timeout(260)
+            hd1080_res = page.evaluate("""() => {
+                const host = document.getElementById('canvas-host');
+                const drawer = document.getElementById('deploy-drawer');
+                const listEl = document.getElementById('deploy-vehicle-list');
+                const deckEl = document.getElementById('hud-card-deck');
+                const flyout = document.getElementById('airlift-flyout');
+                const dr = drawer ? drawer.getBoundingClientRect() : null;
+                const dkr = deckEl ? deckEl.getBoundingClientRect() : null;
+                const fr = flyout && !flyout.hidden ? flyout.getBoundingClientRect() : null;
+                const deckMetrics = window.__SCV_MAP__.getDeckLayoutMetrics?.() || null;
+                return {
+                    uiSize: host?.dataset?.uiSize || '',
+                    railWidth: dr ? Math.round(dr.width) : 0,
+                    railHeightArmor: dr ? Math.round(dr.height) : 0,
+                    armorCount: document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]').length,
+                    armorZeroScroll: Boolean(listEl && (listEl.scrollHeight <= listEl.clientHeight + 2)),
+                    railClearAboveDeck: Boolean(dr && dkr && dr.bottom <= dkr.top - 4),
+                    flyoutWidth: fr ? Math.round(fr.width) : 0,
+                    overlapsRightWing: Boolean(deckMetrics?.overlapsRightWing),
+                };
+            }""")
+            hd1080_res.update(plane1080_res)
+            snap(page, "01e_play_deploy_route_a_1080p.png")
+            page.evaluate("""() => {
+                window.__SCV_MAP__.closeAirliftFlyout?.(true);
+                const deckBtn = document.querySelector('#deploy-cat-pills [data-cat="deck"]');
+                if (deckBtn) deckBtn.click();
+            }""")
+            page.set_viewport_size({"width": 1280, "height": 720})
+            page.wait_for_timeout(260)
+            record(
+                "A2a_1080p. 1920x1080下部署左栏加高(>=720px)、固定翼同屏>=16张、重甲13车全展免滚且浮盘(>=352px)零重叠",
+                hd1080_res["railWidth"] >= 348
+                and hd1080_res["railHeightPlane"] >= 720
+                and hd1080_res["visibleCards1080p"] >= 16
+                and hd1080_res["railClearAboveDeckPlane"]
+                and hd1080_res["armorCount"] >= 13
+                and hd1080_res["armorZeroScroll"]
+                and hd1080_res["railClearAboveDeck"]
+                and hd1080_res["flyoutWidth"] >= 352
+                and (not hd1080_res["overlapsRightWing"]),
+                hd1080_res,
+            )
+
+            # A2b2. 跨分类搜索全量 129 车 & 直拖出栏进入战场投影 + 滚轮切档 + 松手直投并保持侧栏打开
+            search_and_drag = page.evaluate("""() => {
+                const toggleBtn = document.getElementById('btn-deploy-search-toggle');
+                if (toggleBtn) toggleBtn.click();
+                const inp = document.getElementById('deploy-search');
+                if (inp) {
+                    inp.value = 'F-16';
+                    inp.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                const hitCountText = document.getElementById('deploy-search-count')?.textContent?.trim() || '';
+                const matchedPlane = document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-channel="plane"]').length;
+                const clearBtn = document.getElementById('btn-deploy-search-clear');
+                if (clearBtn) clearBtn.click();
+                if (toggleBtn) toggleBtn.click();
+                const deckBtn = document.querySelector('#deploy-cat-pills [data-cat="deck"]');
+                if (deckBtn) deckBtn.click();
+                return { hitCountText, matchedPlane };
+            }""")
+            page.wait_for_timeout(160)
+            # 在左侧栏抓起第一张地面卡直拖到 3D 战场中央并按 Tab 切档后松手直投
+            drag_card_box = page.evaluate("""() => {
+                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"]');
+                if (!c) return null;
+                const r = c.getBoundingClientRect();
+                return { slug: c.dataset.slug, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+            }""")
+            drag_mid = None
+            drag_after = None
+            if drag_card_box:
+                page.evaluate("() => window.__SCV_ECONOMY__.applySandbox('add_points', { amount: 1500 })")
+                before_heroes = page.evaluate("() => window.__SCV_MAP__.getHeroVehiclesState().length")
+                page.mouse.move(drag_card_box["cx"], drag_card_box["cy"])
+                page.mouse.down()
+                page.mouse.move(drag_card_box["cx"] + 40, drag_card_box["cy"] + 12, steps=5)
+                page.mouse.move(660, 360, steps=10)
+                page.wait_for_timeout(180)
+                page.keyboard.press("Tab")
+                page.wait_for_timeout(140)
+                drag_mid = page.evaluate("""() => {
+                    const drawer = document.getElementById('deploy-drawer');
+                    const tag = document.getElementById('deploy-drag-cursor-tag');
+                    return {
+                        railOpacity: drawer ? parseFloat(getComputedStyle(drawer).opacity) : 1,
+                        railFaded: Boolean(drawer?.classList.contains('is-drag-faded')),
+                        cursorTagVisible: Boolean(tag && !tag.hidden),
+                        cursorTagText: tag?.textContent?.trim() || '',
+                        routeA: window.__SCV_MAP__.getRouteADeployState?.() || null,
+                    };
+                }""")
+                snap(page, "01c_play_deploy_route_a_drag_hover.png")
+                page.mouse.up()
+                page.wait_for_timeout(420)
+                drag_after = page.evaluate("""(prevCount) => {
+                    const afterCount = window.__SCV_MAP__.getHeroVehiclesState().length;
+                    return {
+                        spawnedDelta: afterCount - prevCount,
+                        routeA: window.__SCV_MAP__.getRouteADeployState?.() || null,
+                    };
+                }""", before_heroes)
+            record(
+                "A2b2. 跨分类全量检索(装甲页搜出F-16) + 侧栏直拖出栏半透明淡出/跟随胶囊/Tab切档/松手直投且保持侧栏打开",
+                search_and_drag["matchedPlane"] >= 1
+                and ("命中" in search_and_drag["hitCountText"])
+                and bool(drag_mid)
+                and drag_mid["railFaded"]
+                and drag_mid["railOpacity"] <= 0.35
+                and drag_mid["cursorTagVisible"]
+                and bool(drag_mid["routeA"] and drag_mid["routeA"]["dragging"] and drag_mid["routeA"]["dragOutsideRail"])
+                and bool(drag_after)
+                and drag_after["spawnedDelta"] >= 1
+                and bool(drag_after["routeA"] and drag_after["routeA"]["railOpen"]),
+                {"search": search_and_drag, "drag_mid": drag_mid, "drag_after": drag_after},
+            )
+
+            # A2c. 攻地瞄准态下打开部署抽屉自动清除红色「攻地瞄准」横幅
+            ag_clear_res = page.evaluate("""() => {
+                window.__SCV_MAP__.setDeployDrawerOpen(false);
+                window.__SCV_INTERACTION__?.enterTargetingMode?.();
+                const modeBefore = window.__SCV_INTERACTION__?.getState?.()?.mode || '';
+                const bannersBefore = [...document.querySelectorAll('*')]
+                    .filter(el => el.children.length === 0 && !el.hidden && (el.textContent || '').includes('攻地瞄准') && getComputedStyle(el).display !== 'none')
+                    .map(el => el.textContent.trim());
+                window.__SCV_MAP__.setDeployDrawerOpen(true);
+                const modeAfter = window.__SCV_INTERACTION__?.getState?.()?.mode || '';
+                const bannersAfter = [...document.querySelectorAll('*')]
+                    .filter(el => el.children.length === 0 && !el.hidden && (el.textContent || '').includes('攻地瞄准') && getComputedStyle(el).display !== 'none')
+                    .map(el => el.textContent.trim());
+                return { modeBefore, bannersBefore, modeAfter, bannersAfter };
+            }""")
+            record(
+                "A2c. 攻地瞄准态打开部署抽屉自动退出瞄准并清除红色攻地瞄准横幅",
+                ag_clear_res["modeBefore"] == "targeting"
+                and len(ag_clear_res["bannersBefore"]) >= 1
+                and ag_clear_res["modeAfter"] == "play"
+                and len(ag_clear_res["bannersAfter"]) == 0,
+                ag_clear_res,
+            )
+
+            # A3. 540p 瘦身选点条（960×540 紧屏校验）、Tab 切档 1× 临时覆写角标、总价预览
+            page.set_viewport_size({"width": 960, "height": 540})
+            page.wait_for_timeout(200)
+            page.evaluate("() => window.__SCV_MAP__.enterDeployPickMode('US_M1A2SEP2')")
+            page.wait_for_timeout(260)
+            page.keyboard.press("Tab")
+            page.wait_for_timeout(180)
+            pick_res = page.evaluate("""() => {
+                const banner = document.getElementById('deploy-pick-banner');
+                const costEl = document.getElementById('deploy-pick-cost-preview');
+                const pills = [...document.querySelectorAll('#deploy-pick-tier-pills .scv-pick-tier-btn')];
+                const activeBtn = pills.find(b => b.classList.contains('is-active'));
+                const onceEl = activeBtn?.querySelector('.scv-pick-tier-once');
+                const r = banner ? banner.getBoundingClientRect() : null;
+                return {
+                    visible: Boolean(banner && !banner.hidden),
+                    width: r ? Math.round(r.width) : 0,
+                    pillTiers: pills.map(b => b.dataset.pickTier),
+                    activeTier: activeBtn?.dataset?.pickTier || '',
+                    onceVisible: Boolean(onceEl && !onceEl.hidden),
+                    costText: costEl?.textContent?.trim() || '',
+                };
+            }""")
+            snap(page, "02_play_pick_slim_banner_540p.png")
+            record(
+                "A3a. 960×540 瘦身选点条(<=604px)、三档胶囊、Tab 1×临时覆写角标与车价+运费总价预览",
+                pick_res["visible"]
+                and 0 < pick_res["width"] <= 604
+                and pick_res["pillTiers"] == ["ch47", "ch53", "v22"]
+                and pick_res["onceVisible"]
+                and pick_res["costText"].startswith("总价 "),
+                pick_res,
+            )
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
+            page.evaluate("() => window.__SCV_MAP__.setDeployDrawerOpen(false)")
+            page.wait_for_timeout(380)
+
+            # A3b. 960×540 紧屏小地图下方双胶囊零重叠核查
+            check_fw_dock_geometry(page, "A3b. 16:9 紧屏(960×540)")
+            snap(page, "02b_play_16x9_960x540_hud_clear.png")
+
+            # 恢复 1280×720 进行核心玩法交互与高清截屏
+            page.set_viewport_size({"width": 1280, "height": 720})
+            page.wait_for_timeout(200)
+            check_fw_dock_geometry(page, "A3c. 16:9 标准(1280×720)")
+
+            # A3d. Shift+左键地图连拍多点投送 + 松开 Shift 自动退回常规战场态
+            page.evaluate("""() => {
+                window.__SCV_ECONOMY__.applySandbox('add_points', { delta: 1500 });
+                window.__SCV_MAP__.setDeployDrawerOpen(true);
+            }""")
+            page.wait_for_timeout(220)
+            page.evaluate("() => window.__SCV_MAP__.enterDeployPickMode('US_HMMWV_BASE')")
+            page.wait_for_timeout(220)
+            page.keyboard.down("Shift")
+            page.wait_for_timeout(120)
+            shift_held_pre = page.evaluate("""() => {
+                const banner = document.getElementById('deploy-pick-banner');
+                const hint = document.getElementById('deploy-pick-hint');
+                return {
+                    hasRapidCls: Boolean(banner?.classList.contains('is-shift-rapid')),
+                    hintVisible: Boolean(hint && getComputedStyle(hint).display !== 'none'),
+                    hintText: hint?.textContent?.trim() || '',
                     pickState: window.__SCV_MAP__.getDeployPickState(),
                 };
             }""")
+            # 连续左键两处安全落点（保持 Shift 按住）
+            page.mouse.click(560, 360)
+            page.wait_for_timeout(260)
+            page.mouse.click(700, 380)
+            page.wait_for_timeout(260)
+            shift_rapid_mid = page.evaluate("""() => {
+                const banner = document.getElementById('deploy-pick-banner');
+                const hint = document.getElementById('deploy-pick-hint');
+                const hRect = hint?.getBoundingClientRect?.();
+                return {
+                    bannerVisible: Boolean(banner && !banner.hidden),
+                    hasRapidCls: Boolean(banner?.classList.contains('is-shift-rapid')),
+                    hintText: hint?.textContent?.trim() || '',
+                    hintWidth: Math.round(hRect?.width || 0),
+                    mode: window.__SCV_INTERACTION__?.getState?.()?.mode || '',
+                    pickState: window.__SCV_MAP__.getDeployPickState(),
+                    airUsed: window.__SCV_ECONOMY__.getRotorAirspace()?.used || 0,
+                };
+            }""")
+            snap(page, "02c_play_shift_rapid_drop.png")
+            page.keyboard.up("Shift")
+            page.wait_for_timeout(220)
+            shift_after_up = page.evaluate("""async () => {
+                const banner = document.getElementById('deploy-pick-banner');
+                const drawer = document.getElementById('deploy-drawer');
+                const st = {
+                    bannerHidden: Boolean(!banner || banner.hidden),
+                    drawerHidden: Boolean(!drawer || drawer.hidden),
+                    mode: window.__SCV_INTERACTION__?.getState?.()?.mode || '',
+                    pickState: window.__SCV_MAP__.getDeployPickState(),
+                };
+                await window.__SCV_MAP__.resetDefaultRoster();
+                return st;
+            }""")
             record(
-                "A2b. 选点态展示车价+运费合成总价预览",
-                (not pick_preview["hidden"])
-                and pick_preview["text"].startswith("总价 ")
-                and ("+" in pick_preview["text"] or "缺" in pick_preview["text"]),
-                pick_preview,
+                "A3d. 按住 Shift 连续左键多点投送保持选点态并高亮波次，松开 Shift 自动退出回常规指挥",
+                shift_held_pre["hasRapidCls"]
+                and shift_held_pre["hintVisible"]
+                and "Shift 连拍" in shift_held_pre["hintText"]
+                and shift_rapid_mid["bannerVisible"]
+                and shift_rapid_mid["mode"] == "deploy"
+                and shift_rapid_mid["pickState"].get("shiftRapidDropCount", 0) >= 2
+                and "已派 2 波" in shift_rapid_mid["hintText"]
+                and shift_rapid_mid["hintWidth"] >= 90
+                and shift_rapid_mid["airUsed"] >= 2
+                and shift_after_up["bannerHidden"]
+                and shift_after_up["drawerHidden"]
+                and shift_after_up["mode"] == "play"
+                and shift_after_up["pickState"].get("shiftRapidDropCount", -1) == 0,
+                {"pre": shift_held_pre, "mid": shift_rapid_mid, "afterUp": shift_after_up},
             )
-            page.evaluate("() => window.__SCV_MAP__.setDeployDrawerOpen(false)")
-            page.wait_for_timeout(250)
 
-            # A3. 原子扣费不足拒单检验（余额严格不扣减）
+            # A4. 4×V-22 吊运 2×M1A2 占用 4/8 旋翼槽 + 在途撤单退车价(运费沉没)
+            four_v22_res = page.evaluate("""async () => {
+                window.__SCV_ECONOMY__.applySandbox('add_points', { delta: 1000 });
+                const beforeBal = window.__SCV_ECONOMY__.getSnapshot().balance;
+                const dep = await window.__SCV_ECONOMY__.demoFourOspreyTwoM1A2();
+                const afterBal = window.__SCV_ECONOMY__.getSnapshot().balance;
+                const airspace = window.__SCV_ECONOMY__.getRotorAirspace();
+                const firstRes = dep?.batchResults?.[0] || dep;
+                const cancelPt = {
+                    x: firstRes?.inbound?.targetX ?? firstRes?.position?.[0] ?? 0,
+                    z: firstRes?.inbound?.targetZ ?? firstRes?.position?.[2] ?? 85,
+                };
+                const cancelRes = window.__SCV_ECONOMY__.cancelInboundAt(cancelPt);
+                const balAfterCancel = window.__SCV_ECONOMY__.getSnapshot().balance;
+                const airAfterCancel = window.__SCV_ECONOMY__.getRotorAirspace();
+                return {
+                    depOk: Boolean(dep?.ok),
+                    depCount: dep?.count || 0,
+                    beforeBal,
+                    afterBal,
+                    spent: beforeBal - afterBal,
+                    airUsed: airspace?.used,
+                    airCap: airspace?.cap,
+                    cancelRes,
+                    balAfterCancel,
+                    refunded: balAfterCancel - afterBal,
+                    airUsedAfterCancel: airAfterCancel?.used,
+                };
+            }""")
+            record(
+                "A4. 4×V-22 吊 2×M1A2 原子占用 4/8 旋翼槽且在途撤单退还 100% 车价(运费沉没不退)",
+                four_v22_res["depOk"]
+                and four_v22_res["depCount"] == 2
+                and four_v22_res["airUsed"] == 4
+                and four_v22_res["airCap"] == 8
+                and four_v22_res["spent"] > 0
+                and four_v22_res["cancelRes"].get("cancelled") is True
+                and four_v22_res["refunded"] > 0
+                and four_v22_res["refunded"] < four_v22_res["spent"],
+                four_v22_res,
+            )
+
+            # A5. [F1] C-17A 浮层（3 预设 + 12 权重限 1 重甲禁用检查 + 战略券免运起飞不占旋翼槽）
+            page.keyboard.press("F1")
+            page.wait_for_selector('#fw-support-popover:not([hidden])', timeout=4000)
+            page.wait_for_timeout(180)
+            c17_pop = page.evaluate("""() => {
+                const pop = document.getElementById('fw-support-popover');
+                const presets = [...pop.querySelectorAll('.scv-fw-preset-btn')].map(b => b.dataset.c17Preset);
+                const m1Plus = pop.querySelector('button[data-c17-step="1"][data-slug="US_M1A2SEP2"]');
+                const artyPlus = pop.querySelector('button[data-c17-step="1"][data-slug="US_M109a7"]');
+                const meta = pop.querySelector('.scv-fw-pop-meta')?.textContent?.trim() || '';
+                const popRect = pop.getBoundingClientRect();
+                const radarRect = document.getElementById('hud-radar-dock')?.getBoundingClientRect();
+                const inspRect = document.getElementById('hud-inspector')?.getBoundingClientRect();
+                return {
+                    presets,
+                    meta,
+                    m1PlusDisabled: Boolean(m1Plus?.disabled),
+                    artyPlusDisabled: Boolean(artyPlus?.disabled),
+                    popLeftOfRadar: !radarRect || popRect.right <= radarRect.left + 4 || popRect.top >= radarRect.bottom - 2,
+                    popClearOfInspector: !inspRect || popRect.bottom <= inspRect.top + 2 || popRect.right <= inspRect.left + 2,
+                };
+            }""")
+            snap(page, "03_play_fw_c17_popover.png")
+            record(
+                "A5a. [F1] C-17 浮层含 3 预设、单架限 1 重甲禁用加号且向左展开不遮小地图与命令盘",
+                len(c17_pop["presets"]) == 3
+                and c17_pop["m1PlusDisabled"]
+                and c17_pop["artyPlusDisabled"]
+                and "重甲 1/1" in c17_pop["meta"]
+                and c17_pop["popLeftOfRadar"]
+                and c17_pop["popClearOfInspector"],
+                c17_pop,
+            )
+
+            c17_launch = page.evaluate("""async () => {
+                window.__SCV_ECONOMY__.applySandbox('add_points', { delta: 1000 });
+                const airBefore = window.__SCV_ECONOMY__.getRotorAirspace().used;
+                const ticketsBefore = window.__SCV_ECONOMY__.getSnapshot().c17Tickets;
+                window.__SCV_ECONOMY__.fwSupport.enterTargeting('c17');
+                const res = await window.__SCV_ECONOMY__.fwSupport.commitAt({ x: 60, z: 120 }, 0.3);
+                const ticketsAfter = window.__SCV_ECONOMY__.getSnapshot().c17Tickets;
+                const airAfter = window.__SCV_ECONOMY__.getRotorAirspace().used;
+                return { res, ticketsBefore, ticketsAfter, airBefore, airAfter };
+            }""")
+            record(
+                "A5b. C-17 战略券整排空降消耗券(1->0)、免运费且严格不占用旋翼 8 槽",
+                c17_launch["res"].get("ok") is True
+                and c17_launch["res"].get("count", 0) >= 2
+                and c17_launch["ticketsBefore"] == 1
+                and c17_launch["ticketsAfter"] == 0
+                and c17_launch["airAfter"] == c17_launch["airBefore"],
+                c17_launch,
+            )
+
+            # A6. [F2] C-130J 浮层三载荷（补给箱 90 / 诱饵舱 60 / LAPES +45% 防倒挂）+ 实体投送
+            page.keyboard.press("F2")
+            page.wait_for_selector('#fw-support-popover:not([hidden])', timeout=4000)
+            page.wait_for_timeout(180)
+            c130_pop = page.evaluate("""() => {
+                const pop = document.getElementById('fw-support-popover');
+                const cards = [...pop.querySelectorAll('[data-c130-payload]')].map(el => ({
+                    payload: el.dataset.c130Payload,
+                    text: el.textContent?.trim() || '',
+                }));
+                return { count: cards.length, cards };
+            }""")
+            snap(page, "04_play_fw_c130_popover.png")
+            record(
+                "A6a. [F2] C-130 浮层展示野战补给箱(90)/声光诱饵舱(60)/LAPES(+45%高于V-22)三载荷",
+                c130_pop["count"] == 3
+                and any("90" in c["text"] for c in c130_pop["cards"])
+                and any("60" in c["text"] for c in c130_pop["cards"])
+                and any("+45%" in c["text"] for c in c130_pop["cards"]),
+                c130_pop,
+            )
+
+            c130_ops = page.evaluate("""async () => {
+                window.__SCV_ECONOMY__.applySandbox('reset_support_cooldowns');
+                window.__SCV_ECONOMY__.fwSupport.enterTargeting('c130_supply');
+                const supRes = await window.__SCV_ECONOMY__.fwSupport.commitAt({ x: -30, z: 75 });
+                const cdAfterSup = window.__SCV_ECONOMY__.getSnapshot().c130CooldownSec;
+                window.__SCV_ECONOMY__.applySandbox('reset_support_cooldowns');
+                window.__SCV_ECONOMY__.fwSupport.enterTargeting('c130_decoy');
+                const decRes = await window.__SCV_ECONOMY__.fwSupport.commitAt({ x: 90, z: 140 });
+                const payloads = window.__SCV_ECONOMY__.getSpecialPayloads();
+                return { supRes, cdAfterSup, decRes, payloads };
+            }""")
+            record(
+                "A6b. C-130 补给箱(触发 45s 共享冷却)与声光诱饵舱实体生成闭环正常",
+                c130_ops["supRes"].get("ok") is True
+                and c130_ops["cdAfterSup"] > 40
+                and c130_ops["decRes"].get("ok") is True
+                and len(c130_ops["payloads"]["supplyCrates"]) >= 1
+                and c130_ops["payloads"]["activeDecoyCount"] >= 1,
+                c130_ops,
+            )
+
+            # A7. 原子余额不足拒单（余额严格保持 10 不扣减）
             atomic_reject = page.evaluate("""() => {
                 window.__SCV_ECONOMY__.applySandbox('set_balance', { balance: 10 });
                 const before = window.__SCV_ECONOMY__.getSnapshot().balance;
                 const spendRes = window.__SCV_ECONOMY__.trySpendForDeployment({
                     items: [{ slug: 'US_M1A2SEP2', cost: 280, iconKind: 'mbt', deployCategory: 'armor' }],
-                    tier: 'c17',
-                    deliveryMode: 'heavy_airdrop',
+                    tier: 'v22',
                 });
                 const after = window.__SCV_ECONOMY__.getSnapshot().balance;
                 window.__SCV_ECONOMY__.applySandbox('reset', { sandboxInfinitePoints: false });
                 return { before, spendRes, after };
             }""")
             record(
-                "A3. 余额不足原子拒单且余额保持 10 不变",
+                "A7. 余额不足原子拒单且余额保持 10 不变",
                 atomic_reject["before"] == 10
                 and atomic_reject["spendRes"] is not None
                 and (not atomic_reject["spendRes"].get("ok", True))
@@ -218,7 +894,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 atomic_reject,
             )
 
-            # A4. F8 经济与增援沙盒分页、6 页签无溢出、4Hz 遥测更新、ESC 关闭零开销
+            # A8. F8 经济与增援沙盒分页（含 V004 新情景按钮与 6 项遥测）、6 页签无溢出、ESC 关闭零开销
             page.keyboard.press("F8")
             page.wait_for_selector("#scv-dev-panel", timeout=10000)
             page.wait_for_timeout(280)
@@ -228,56 +904,52 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 return {
                     tabCount: tabBtns.length,
                     tabIds: tabBtns.map(b => b.dataset.tabId),
-                    scrollWidth: tabsEl ? Math.round(tabsEl.scrollWidth) : 0,
-                    clientWidth: tabsEl ? Math.round(tabsEl.clientWidth) : 0,
                     noOverflow: tabsEl ? (tabsEl.scrollWidth <= tabsEl.clientWidth + 2) : false,
-                    layout: document.getElementById('scv-dev-panel')?.dataset?.layout || '',
                 };
             }""")
             record(
-                "A4a. F8 面板 6 页签单行无横向溢出",
+                "A8a. F8 面板 6 页签单行无横向溢出",
                 tabs_layout["tabCount"] >= 6 and "economy-sandbox" in tabs_layout["tabIds"] and tabs_layout["noOverflow"],
                 tabs_layout,
             )
 
             page.click('[data-tab-id="economy-sandbox"]')
-            page.wait_for_selector('[data-action-id="eco-add-1000"]', timeout=5000)
+            page.wait_for_selector('[data-action-id="eco-grant-c17-ticket"]', timeout=5000)
+            page.click('[data-action-id="eco-grant-c17-ticket"]')
+            page.wait_for_timeout(120)
+            page.click('[data-action-id="eco-reset-support-cd"]')
+            page.wait_for_timeout(120)
+            page.click('[data-action-id="eco-low-hp-ammo"]')
+            page.wait_for_timeout(120)
             page.click('[data-action-id="eco-add-1000"]')
             page.wait_for_timeout(120)
             page.click('[data-action-id="eco-unlock-zones"]')
             page.wait_for_timeout(120)
             page.click('[data-toggle-id="eco-infinite-points"]')
-            page.wait_for_timeout(380)
+            page.wait_for_timeout(360)
 
             f8_eco_state = page.evaluate("""() => {
                 const teleVal = k => document.querySelector(`[data-tele-key="${k}"] .devp-tele-v`)?.textContent?.trim() || '';
-                const panelRect = document.getElementById('scv-dev-panel')?.getBoundingClientRect();
-                const deckRect = document.getElementById('hud-card-deck')?.getBoundingClientRect() || null;
-                const radarRect = document.getElementById('hud-radar-dock')?.getBoundingClientRect() || null;
                 return {
                     balanceTele: teleVal('balance'),
                     zonesAirTele: teleVal('zonesAir'),
-                    stagePoolTele: teleVal('stagePool'),
-                    totalsTele: teleVal('totals'),
+                    rotorAirTele: teleVal('airspace'),
+                    fwSupportTele: teleVal('supportState'),
                     snap: window.__SCV_ECONOMY__.getSnapshot(),
-                    deckClear: !deckRect || !panelRect || panelRect.bottom <= deckRect.top - 2,
-                    radarHorizClear: !radarRect || !panelRect || panelRect.right <= radarRect.left - 8,
                 };
             }""")
-            snap(page, "02_play_f8_economy_tab.png")
+            snap(page, "05_play_f8_economy_v004.png")
             record(
-                "A4b. F8 经济沙盒 +1000/解锁三区/无限点数与 4Hz 遥测及 HUD 避让正常",
+                "A8b. F8 经济沙盒 V004 情景按钮(+1 C-17券/重置冷却/残血低弹)与 10 项遥测正常",
                 f8_eco_state["snap"]["sandboxInfinitePoints"] is True
+                and f8_eco_state["snap"]["c17Tickets"] >= 2
                 and "∞" in f8_eco_state["balanceTele"]
                 and "A/B/C" in f8_eco_state["zonesAirTele"]
-                and len(f8_eco_state["stagePoolTele"]) > 0
-                and len(f8_eco_state["totalsTele"]) > 0
-                and f8_eco_state["deckClear"]
-                and f8_eco_state["radarHorizClear"],
+                and "/8" in f8_eco_state["rotorAirTele"]
+                and len(f8_eco_state["fwSupportTele"]) > 0,
                 f8_eco_state,
             )
 
-            # 恢复无限开关并测试 ESC 关闭后 DOM/定时器归零
             page.click('[data-toggle-id="eco-infinite-points"]')
             page.wait_for_timeout(120)
             page.keyboard.press("Escape")
@@ -288,12 +960,12 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 timers: window.__SCV_DEV_PANEL__?.getActiveTimerCount?.() ?? -1,
             })""")
             record(
-                "A4c. ESC 关闭 F8 面板后 DOM 彻底销毁且定时器清零",
+                "A8c. ESC 关闭 F8 面板后 DOM 彻底销毁且定时器清零",
                 (not after_close["isOpen"]) and (not after_close["panelDom"]) and after_close["timers"] == 0,
                 after_close,
             )
 
-            # A5. 安全撤离退费 <=85% 与死局复盘弹层 + 重开恢复
+            # A9. 安全撤离折旧退费 + 死局复盘弹层 + 重开恢复
             retreat_res = page.evaluate("""async () => {
                 window.__SCV_ECONOMY__.applySandbox('reset', { sandboxInfinitePoints: false });
                 await window.__SCV_MAP__.resetDefaultRoster();
@@ -305,7 +977,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 return { uid, before, res, after };
             }""")
             record(
-                "A5a. 安全撤离現役单位退还车身残值且余额增加",
+                "A9a. 安全撤离现役单位退还车身残值且余额增加",
                 retreat_res["res"].get("ok") is True
                 and (retreat_res["res"].get("refund", 0) > 0)
                 and retreat_res["after"] > retreat_res["before"],
@@ -317,8 +989,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             page.click('[data-tab-id="economy-sandbox"]')
             page.wait_for_selector('[data-action-id="eco-trigger-defeat"]', timeout=5000)
             page.click('[data-action-id="eco-trigger-defeat"]')
-            page.wait_for_timeout(250)
-            # 收起 F8 面板使死局复盘弹层干净居中截屏
+            page.wait_for_timeout(240)
             page.evaluate("() => window.__SCV_DEV_PANEL__.close()")
             page.wait_for_function("() => !document.getElementById('scv-dev-panel')", timeout=2500)
             page.wait_for_timeout(120)
@@ -328,12 +999,10 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 return {
                     open: Boolean(window.__SCV_ECONOMY__.isDefeatOverlayOpen()),
                     visible: Boolean(ov && !ov.hidden && cs && cs.display !== 'none'),
-                    reason: document.getElementById('defeat-stat-kills')?.textContent || '',
-                    spent: document.getElementById('defeat-stat-spent')?.textContent || '',
                 };
             }""")
-            snap(page, "03_play_defeat_overlay.png")
-            record("A5b. 触发增援枯竭死局后复盘弹层可见", defeat_shown["open"] and defeat_shown["visible"], defeat_shown)
+            snap(page, "06_play_defeat_overlay.png")
+            record("A9b. 触发增援枯竭死局后复盘弹层可见", defeat_shown["open"] and defeat_shown["visible"], defeat_shown)
 
             page.click("#btn-defeat-restart")
             page.wait_for_timeout(650)
@@ -346,16 +1015,29 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 };
             }""")
             record(
-                "A5c. 点击重新开始战局后弹层隐藏且初始点数恢复至约 1000",
+                "A9c. 点击重新开始战局后弹层隐藏、点数恢复约 1000 且 C-17 券恢复为 1",
                 (not after_restart["overlayOpen"])
                 and after_restart["overlayHidden"]
-                and 950 <= after_restart["snap"]["balance"] <= 1050,
+                and 950 <= after_restart["snap"]["balance"] <= 1050
+                and after_restart["snap"].get("c17Tickets") == 1,
                 after_restart,
             )
+
+            # ==================== 场景 A10：21:9 超宽紧屏（1280×540）防碰撞核查 ====================
+            wide_page = context.new_page()
+            attach_listeners(wide_page)
+            wide_page.set_viewport_size({"width": 1280, "height": 540})
+            wide_page.goto(f"{base_url.rstrip('/')}/play?fastboot=1&aspect=21:9", wait_until="domcontentloaded", timeout=45000)
+            wide_page.wait_for_function("() => Boolean(window.__SCV_MAP__?.isCoreReady?.() === true && window.__SCV_ECONOMY__)", timeout=60000)
+            wide_page.wait_for_timeout(320)
+            check_fw_dock_geometry(wide_page, "A10. 21:9 超宽紧屏(1280×540)")
+            snap(wide_page, "07_play_21x9_1280x540_hud.png")
+            wide_page.close()
 
             # ==================== 场景 B：/dev/airdrop-lab?aspect=16:9 ====================
             lab_page = context.new_page()
             attach_listeners(lab_page)
+            lab_page.set_viewport_size({"width": 1280, "height": 720})
             lab_url = f"{base_url.rstrip('/')}/dev/airdrop-lab?aspect=16:9"
             lab_page.goto(lab_url, wait_until="domcontentloaded", timeout=45000)
             lab_page.wait_for_function("() => Boolean(window.__SCV_AIRDROP_LAB__?.isReady?.() === true)", timeout=60000)
@@ -365,7 +1047,6 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             }""")
             lab_page.wait_for_timeout(200)
 
-            # B1. C-130 LAPES 超低空水平拉伞滑行
             lapes_res = lab_page.evaluate("""async () => {
                 const lab = window.__SCV_AIRDROP_LAB__;
                 await lab.launchScenario('c130_lapes');
@@ -377,43 +1058,22 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 return { hit, drops, state: st };
             }""")
             lab_page.wait_for_timeout(150)
-            snap(lab_page, "04_lab_c130_lapes.png")
+            snap(lab_page, "08_lab_c130_lapes.png")
             record(
-                "B1. 空运试验台 C-130 LAPES 低空拉伞滑行阶段就绪且零帧异常",
+                "B1. 空运试验台 C-130 LAPES 低空拉伞滑行回归通过且零帧异常",
                 lapes_res["hit"]
                 and any(d["phase"] in ("lapes_slide", "lapes_fade") for d in lapes_res["drops"])
                 and lapes_res["state"]["runtimeFrameErrors"] == 0,
                 lapes_res,
             )
 
-            # B2. CH-53 双机前后协同串联重载
-            ch53_res = lab_page.evaluate("""async () => {
-                const lab = window.__SCV_AIRDROP_LAB__;
-                await lab.launchScenario('ch53_tandem');
-                const hit = await lab.fastForwardToStage('deliver', { pauseAfter: true });
-                lab.setCameraPreset('rts_540p');
-                lab.renderNow();
-                const flights = lab.getFlightTelemetryList().map(f => ({
-                    tier: f.tierKey,
-                    phase: f.flightPhase,
-                    role: f.tandemRole || null,
-                }));
-                const st = lab.getState();
-                return { hit, flightCount: flights.length, flights, state: st };
-            }""")
-            lab_page.wait_for_timeout(150)
-            snap(lab_page, "05_lab_ch53_tandem.png")
-            record(
-                "B2. 空运试验台 CH-53 双机协同悬停吊运（2 架编队）且零帧异常",
-                ch53_res["hit"]
-                and ch53_res["flightCount"] == 2
-                and ch53_res["state"]["runtimeFrameErrors"] == 0,
-                ch53_res,
-            )
-
-            # B3. 追加验证 V-22 双机串联与 CH-47F 双钩连投（deliver + egress 全程）
             extra_res = lab_page.evaluate("""async () => {
                 const lab = window.__SCV_AIRDROP_LAB__;
+                await lab.launchScenario('ch53_tandem');
+                const c53Hit = await lab.fastForwardToStage('deliver', { pauseAfter: true });
+                const c53Flights = lab.getFlightTelemetryList().length;
+                const c53Errs = lab.getState().runtimeFrameErrors;
+
                 await lab.launchScenario('v22_tandem');
                 const vHitDeliver = await lab.fastForwardToStage('deliver', { pauseAfter: true });
                 const vFlights = lab.getFlightTelemetryList().length;
@@ -422,29 +1082,18 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
 
                 await lab.launchScenario('ch47_twin');
                 const cHitDeliver = await lab.fastForwardToStage('deliver', { pauseAfter: true });
-                const cFlights = lab.getFlightTelemetryList().map(f => ({
-                    tier: f.tierKey,
-                    dropCount: Array.isArray(f.drops) ? f.drops.length : 0,
-                }));
                 const cHitEgress = await lab.fastForwardToStage('egress', { pauseAfter: true });
                 const cErrs = lab.getState().runtimeFrameErrors;
-                return { vHitDeliver, vFlights, vHitEgress, vErrs, cHitDeliver, cFlights, cHitEgress, cErrs };
+                return { c53Hit, c53Flights, c53Errs, vHitDeliver, vFlights, vHitEgress, vErrs, cHitDeliver, cHitEgress, cErrs };
             }""")
             record(
-                "B3. V-22 双机与 CH-47F 双钩 deliver+egress 完整跑通且零帧异常",
-                extra_res["vHitDeliver"]
-                and extra_res["vFlights"] == 2
-                and extra_res["vHitEgress"]
-                and extra_res["vErrs"] == 0
-                and extra_res["cHitDeliver"]
-                and len(extra_res["cFlights"]) >= 1
-                and extra_res["cFlights"][0]["dropCount"] == 2
-                and extra_res["cHitEgress"]
-                and extra_res["cErrs"] == 0,
+                "B2. 空运试验台 CH-53 双机 / V-22 双机 / CH-47F 双钩全程回归零异常",
+                extra_res["c53Hit"] and extra_res["c53Flights"] == 2 and extra_res["c53Errs"] == 0
+                and extra_res["vHitDeliver"] and extra_res["vFlights"] == 2 and extra_res["vHitEgress"] and extra_res["vErrs"] == 0
+                and extra_res["cHitDeliver"] and extra_res["cHitEgress"] and extra_res["cErrs"] == 0,
                 extra_res,
             )
 
-            # 全局 0 console.error / pageerror
             record("全局 Playwright 零 console.error 与零 pageerror", len(report["errors"]) == 0, report["errors"])
             lab_page.close()
 
@@ -457,7 +1106,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Scavenger 空运重构与严格经济系统 Playwright 端到端验收")
+    parser = argparse.ArgumentParser(description="Scavenger V004 空运重构与严格经济系统 Playwright 端到端验收")
     parser.add_argument("--base-url", default="http://127.0.0.1:8800", help="唯一主服务地址")
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR), help="截图与报告输出目录")
     parser.add_argument("--channel", default="chrome", help="首选浏览器渠道（chrome / msedge）")

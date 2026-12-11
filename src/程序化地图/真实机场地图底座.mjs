@@ -1043,6 +1043,14 @@ export async function createRealAirbaseMapStage({ THREE, renderer, scene, camera
       focusTmp.set(cx, cy, cz);
       transitionPipeline.syncFrame(focusTmp, effSpan, dtSec, { buildingReady: buildingSystem.isNearReady });
       terrainPool.update(focusTmp, effSpan, transitionCtrl.terrainTier);
+      outskirtsSkirt.userData?.outskirtsController?.updateFrame?.({
+        camera,
+        center: focusTmp,
+        span: effSpan,
+        internalHeight: 540,
+        nowSec,
+        linearOutput: true,
+      });
 
       const movedDist = Number.isFinite(lastStreamX) ? Math.hypot(cx - lastStreamX, cz - lastStreamZ) : Infinity;
       const spanRatio = Number.isFinite(lastStreamSpan) && lastStreamSpan > 0
@@ -1103,6 +1111,7 @@ export async function createRealAirbaseMapStage({ THREE, renderer, scene, camera
       terrainPool.root.removeFromParent();
       terrainPool.dispose();
       terrainMat.dispose();
+      outskirtsSkirt.userData?.outskirtsController?.dispose?.();
       outskirtsSkirt.removeFromParent();
       disposeObj(outskirtsSkirt);
       foliageSystem.root.removeFromParent();

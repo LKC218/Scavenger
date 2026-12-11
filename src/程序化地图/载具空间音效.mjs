@@ -17,6 +17,23 @@ import {
   createContinuousGunAcousticVoice,
   sliceRealGunTrack,
 } from '../音效索引/机炮物理声学引擎.mjs';
+import {
+  AIRLIFT_EVENT_REAL_CATALOG,
+  AIRLIFT_PRELOAD_EXTRA_KEYS,
+  AIRLIFT_DOWNWASH_PROFILES,
+  registerAirliftDerivedSlices,
+  buildAirdropCanopyBillowBuffer,
+  buildAirdropProbeArcBuffer,
+  buildAirdropRetroWashBuffer,
+  buildAirdropPalletThudBuffer,
+  buildAirdropCanopyWindLoopBuffer,
+  buildCargoTouchdownBuffer,
+  buildSlingUnhookBuffer,
+  buildHeliRampDeployBuffer,
+  buildTiltrotorActuatorBuffer,
+  buildRotorDownwashLoopBuffer,
+  computeAirliftEngineMotionState,
+} from './空运声学模块.mjs';
 
 export const DEFAULT_MAX_ENGINE_VOICES = 8;
 export const MAX_TRANSPORT_ENGINE_VOICES = 3;
@@ -276,7 +293,7 @@ export function computeSpanAudioGain(span) {
  */
 export function normalizeAudioKind(unit) {
   const r = unit?.role || unit?.kind || unit?.channel || 'ground';
-  if (r === 'helicopter' || r === 'heli') return 'heli';
+  if (r === 'helicopter' || r === 'heli' || r === 'rotorcraft' || r === 'tiltrotor') return 'heli';
   if (r === 'fixed_wing' || r === 'uav' || r === 'plane' || r === 'jet') return 'plane';
   return 'ground';
 }
@@ -294,6 +311,7 @@ export function isTransportAudioEntity(unit) {
   const fs = String(unit?.flightAttitude?.flightState || '');
   if (
     fs === 'airdrop_approach'
+    || fs === 'airdrop_drop_pass'
     || fs === 'airdrop_egress'
     || fs.startsWith('rotor_')
     || fs.startsWith('tiltrotor_')
@@ -319,110 +337,16 @@ export function computeEngineMotionState(unit) {
       : { name: '待机', gain: 0.24, rate: 0.88, filterHz: 14000, throttleLevel: 0.25, afterburnerActive: false };
   }
   if (kind === 'heli') {
-    const att = unit?.flightAttitude;
-    if (att?.customControlled) {
-      const fs = att.flightState || '';
-      const throttle = Number.isFinite(att.throttleLevel) ? clamp01(att.throttleLevel) : 0.72;
-      const downwash = Number.isFinite(att.downwashIntensity) ? clamp01(att.downwashIntensity) : 0;
-      const tiltDeg = Number.isFinite(att.tiltDeg) ? Math.max(0, Math.min(95, Number(att.tiltDeg))) : null;
-      const slugUpper = String(unit?.slug || '').toUpperCase();
-      const tier = String(unit?.transportTier || '').toLowerCase();
-
-      const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
-      const isMh47 = slugUpper.includes('MH47') || unit?.deliveryMode === 'specops_ramp';
-      const isCv22 = slugUpper.includes('CV-22') || slugUpper.includes('CV22');
-
-      const rateMul = isCh53 ? 0.98 : isMh47 ? 1.01 : 1.00;
-      const lpfOffset = isCh53 ? -450 : isMh47 ? 200 : 0;
-      const gainBoost = isCh53 ? 0.02 : isMh47 ? 0.01 : 0;
-
-      const clampState = (name, gainVal, rateVal, filterVal, thrVal = throttle) => ({
-        name,
-        gain: Number(Math.max(0, Math.min(0.72, gainVal)).toFixed(3)),
-        rate: Number(Math.max(0.78, Math.min(1.25, rateVal)).toFixed(3)),
-        filterHz: Math.round(Math.max(1500, Math.min(12000, filterVal))),
-        throttleLevel: Number(clamp01(thrVal).toFixed(2)),
-        afterburnerActive: false,
-      });
-
-      if (fs === 'evacuated' || fs === 'crashed' || fs === 'crashing') {
-        return clampState('关车', 0.0, 0.82, 1600, 0);
-      }
-      if (fs === 'rotor_approach') {
-        return clampState(
-          '旋翼进场',
-          0.41 + gainBoost,
-          (1.01 + (throttle - 0.5) * 0.06) * rateMul,
-          8600 + lpfOffset + (throttle - 0.5) * 600,
-        );
-      }
-      if (fs === 'rotor_flare') {
-        return clampState(
-          '旋翼拉平',
-          0.50 + gainBoost + downwash * 0.04,
-          (0.94 - downwash * 0.03) * rateMul,
-          4600 + lpfOffset - downwash * 500,
-        );
-      }
-      if (fs === 'rotor_hover_deliver') {
-        return clampState(
-          '悬停吊放',
-          0.56 + gainBoost + downwash * 0.06,
-          (0.90 + (throttle - 0.5) * 0.04) * rateMul,
-          2850 + lpfOffset - downwash * 450,
-        );
-      }
-      if (fs === 'rotor_egress') {
-        return clampState(
-          '旋翼脱离',
-          0.48 + gainBoost,
-          (1.09 + Math.max(0, throttle - 0.7) * 0.10) * rateMul,
-          9800 + lpfOffset + Math.max(0, throttle - 0.7) * 800,
-        );
-      }
-      if (fs === 'tiltrotor_cruise') {
-        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.0;
-        return clampState(
-          '倾转平飞',
-          0.43 + (isCv22 ? 0.01 : 0),
-          1.12 - tiltNorm * 0.08 + (throttle - 0.7) * 0.06,
-          10800 - tiltNorm * 3200 + (isCv22 ? 250 : 0),
-        );
-      }
-      if (fs === 'tiltrotor_transition') {
-        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.5;
-        return clampState(
-          '倾转切态',
-          0.46 + tiltNorm * 0.08 + downwash * 0.03,
-          1.08 - tiltNorm * 0.14,
-          9200 - tiltNorm * 5400,
-        );
-      }
-      if (fs === 'tiltrotor_hover_deliver') {
-        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 1.0;
-        return clampState(
-          '倾转悬停',
-          0.55 + downwash * 0.06,
-          0.91 - downwash * 0.03 + (1 - tiltNorm) * 0.08,
-          3100 - downwash * 500 + (1 - tiltNorm) * 1800,
-        );
-      }
-      if (fs === 'tiltrotor_egress') {
-        const tiltNorm = tiltDeg !== null ? clamp01(tiltDeg / 90) : 0.2;
-        return clampState(
-          '倾转脱离',
-          0.51 + (isCv22 ? 0.01 : 0),
-          1.14 - tiltNorm * 0.07 + Math.max(0, throttle - 0.8) * 0.08,
-          10400 - tiltNorm * 2200 + (isCv22 ? 250 : 0),
-        );
-      }
-    }
+    const airliftHeli = computeAirliftEngineMotionState(unit, kind);
+    if (airliftHeli) return airliftHeli;
     return moving
       ? { name: '旋翼飞行', gain: 0.42, rate: 1.04, filterHz: 11000, throttleLevel: 0.82, afterburnerActive: false }
       : { name: '悬停', gain: 0.28, rate: 1.00, filterHz: 11000, throttleLevel: 0.52, afterburnerActive: false };
   }
   const att = unit?.flightAttitude;
   if (att?.customControlled) {
+    const airliftPlane = computeAirliftEngineMotionState(unit, 'plane');
+    if (airliftPlane) return airliftPlane;
     const fs = att.flightState || 'orbit';
     const throttle = Number.isFinite(att.throttleLevel) ? clamp01(att.throttleLevel) : 0.55;
     const pitchDeg = Number(att.pitchDeg) || 0;
@@ -430,20 +354,6 @@ export function computeEngineMotionState(unit) {
 
     if (fs === 'evacuated' || fs === 'crashed' || fs === 'crashing') {
       return { name: '关车', gain: 0.0, rate: 0.85, filterHz: 1800, throttleLevel: 0, afterburnerActive: false };
-    }
-    if (fs === 'airdrop_approach') {
-      const tNorm = clamp01((throttle - 0.40) / 0.60);
-      return {
-        name: '低空投送',
-        gain: 0.37,
-        rate: Number((0.94 + tNorm * 0.08).toFixed(3)),
-        filterHz: 3100,
-        throttleLevel: Number(throttle.toFixed(2)),
-        afterburnerActive: false,
-      };
-    }
-    if (fs === 'airdrop_egress') {
-      return { name: '抛伞爬升', gain: 0.56, rate: 1.13, filterHz: 4950, throttleLevel: 0.96, afterburnerActive: false };
     }
     if (fs === 'egress' || fs === 'sprint' || fs === 'rtb' || throttle >= 0.95) {
       if (ab) {
@@ -1550,6 +1460,7 @@ export const AIR_EVENT_AUDIO_CATALOG = Object.freeze({
   'SFX_Expl_ROCKET_MISSILE-AT_80-105': '/media/bf26a35a927ad0ecb2f63f35c2be4a18fe7add2cae2894c7e44c33f3991167e1.ogg',
   'SFX_Expl_ROCKETPOD_62-77': '/media/82495050ef20941bc82950d42606facdb1be4332c576b0b47aede5b9c9fd52b3.ogg',
   SFX_Afterburner: '/media/e9aaf2cbc9d51f67c0842f4fb296f49e07b55e52fbc04a2d33d10227eeb2b7fb.ogg',
+  ...AIRLIFT_EVENT_REAL_CATALOG,
 });
 
 export const AIRDROP_PRELOAD_KEYS = Object.freeze([
@@ -1558,418 +1469,21 @@ export const AIRDROP_PRELOAD_KEYS = Object.freeze([
   'SFX_GENERIC_ROCKETPOD_Medium',
   'SFX_GENERIC_ROCKETPOD_Small',
   'SFX_Afterburner',
+  ...AIRLIFT_PRELOAD_EXTRA_KEYS,
 ]);
 
-function createDeterministicRng(seed = 0x5c4a7501) {
-  let state = seed >>> 0;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state / 4294967296) * 2 - 1;
-  };
-}
-
-function finalizeOfflineAudioArray(data, sr, { loop = false, fadeInSec = 0.004, fadeOutSec = 0.022 } = {}) {
-  const n = data.length;
-  if (!n) return data;
-  let mean = 0;
-  for (let i = 0; i < n; i += 1) {
-    mean += Number.isFinite(data[i]) ? data[i] : 0;
-  }
-  mean /= n;
-
-  const fiLen = loop ? 0 : Math.min(Math.floor(n * 0.25), Math.max(0, Math.round(sr * fadeInSec)));
-  const foLen = loop ? 0 : Math.min(Math.floor(n * 0.45), Math.max(0, Math.round(sr * fadeOutSec)));
-  for (let i = 0; i < n; i += 1) {
-    let v = (Number.isFinite(data[i]) ? data[i] : 0) - mean;
-    if (fiLen > 0 && i < fiLen) {
-      v *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fiLen);
-    }
-    if (foLen > 0 && i >= n - foLen) {
-      const u = (n - 1 - i) / Math.max(1, foLen);
-      v *= 0.5 - 0.5 * Math.cos(Math.PI * u);
-    }
-    if (v > 0.95) v = 0.95;
-    else if (v < -0.95) v = -0.95;
-    data[i] = v;
-  }
-  return data;
-}
-
-/**
- * 纯函数：离线烘焙 0.38s 主伞充气鼓胀"蓬！"声层（骤绷啪响 + 118Hz->46Hz 空气锤 + 闷兜粉噪）。
- */
-export function buildAirdropCanopyBillowBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const len = Math.max(256, Math.round(sr * 0.38));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(0x1a2b3c4d);
-  let phase = 0;
-  let pinkB0 = 0;
-  let pinkB1 = 0;
-  let snapLp = 0;
-  let billowLp = 0;
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    pinkB0 = 0.94 * pinkB0 + 0.06 * w;
-    pinkB1 = 0.80 * pinkB1 + 0.20 * w;
-    const bandSnap = pinkB1 - 0.88 * pinkB0;
-    snapLp = snapLp * 0.65 + bandSnap * 0.35;
-
-    const snapEnv = t < 0.036 ? Math.exp(-Math.pow((t - 0.006) / 0.008, 2)) : 0;
-    const thumpEnv = t > 0.010 ? Math.min(1, (t - 0.010) / 0.016) * Math.exp(-Math.max(0, t - 0.018) / 0.072) : 0;
-    const sweepU = Math.min(1, Math.max(0, (t - 0.012) / 0.165));
-    const freq = 118 * Math.pow(46 / 118, sweepU);
-    phase += (2 * Math.PI * freq) / sr;
-
-    const airTone = (Math.sin(phase) + 0.32 * Math.sin(phase * 2.0 + 0.35)) * 0.54;
-    billowLp = billowLp * 0.945 + (w * 0.55 + pinkB0 * 0.45) * 0.055;
-    const flutter = 0.82 + 0.18 * Math.sin(2 * Math.PI * 19 * t);
-    const tailEnv = Math.exp(-Math.max(0, t - 0.08) / 0.115);
-
-    data[i] = snapLp * snapEnv * 1.45 + airTone * thumpEnv + billowLp * tailEnv * flutter * 1.15;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.002, fadeOutSec: 0.035 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 0.075s 双探杆错峰触地电火花与金属探杆微鸣。
- */
-export function buildAirdropProbeArcBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const len = Math.max(128, Math.round(sr * 0.075));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(0x2b3c4d5e);
-  let prevW = 0;
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    const hp = w - 0.82 * prevW;
-    prevW = w;
-    const arcA = t < 0.022 ? Math.exp(-t / 0.0055) : 0;
-    const dtB = t - 0.013;
-    const arcB = dtB >= 0 && dtB < 0.028 ? Math.exp(-dtB / 0.0065) * 0.82 : 0;
-    const rodPing = (
-      Math.sin(2 * Math.PI * 1880 * t) * Math.exp(-t / 0.011)
-      + (dtB >= 0 ? Math.sin(2 * Math.PI * 2040 * dtB) * Math.exp(-dtB / 0.010) * 0.72 : 0)
-    ) * 0.24;
-    const crackleGate = (Math.abs(w) > 0.35 ? 1.0 : 0.35);
-    data[i] = hp * (arcA + arcB) * crackleGate * 0.78 + rodPing;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.001, fadeOutSec: 0.010 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 0.68s 反推喷流贴地扫尘滚浪底床（初燃冲击 + 低通浓烟湍流喘振）。
- */
-export function buildAirdropRetroWashBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const len = Math.max(256, Math.round(sr * 0.68));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(0x3c4d5e6f);
-  let phase = 0;
-  let lp1 = 0;
-  let lp2 = 0;
-  const alpha = Math.min(0.45, (2 * Math.PI * 520) / sr);
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    lp1 += alpha * (w - lp1);
-    lp2 += alpha * (lp1 - lp2);
-
-    const ignEnv = t < 0.14 ? Math.min(1, t / 0.006) * Math.exp(-t / 0.032) : 0;
-    const u = Math.min(1, t / 0.045);
-    const freq = 96 * Math.pow(40 / 96, u);
-    phase += (2 * Math.PI * freq) / sr;
-
-    const turb = 0.78 + 0.13 * Math.sin(2 * Math.PI * 22 * t) + 0.09 * Math.sin(2 * Math.PI * 31 * t + 0.8);
-    const washEnv = Math.min(1, t / 0.016) * (t < 0.46 ? 1.0 : Math.exp(-(t - 0.46) / 0.095));
-    data[i] = Math.sin(phase) * ignEnv * 0.56 + lp2 * washEnv * turb * 2.15;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.003, fadeOutSec: 0.060 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙货盘着陆闷顿（hard=false 为 0.34s 反推后受控坐地；hard=true 为 0.50s 无反推硬砸）。
- */
-export function buildAirdropPalletThudBuffer(ctx, { hard = false } = {}) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const dur = hard ? 0.50 : 0.34;
-  const len = Math.max(256, Math.round(sr * dur));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(hard ? 0x4d5e6f70 : 0x5e6f7081);
-  let phase = 0;
-  let lp1 = 0;
-  let lp2 = 0;
-  const lpAlpha = Math.min(0.55, (2 * Math.PI * (hard ? 760 : 290)) / sr);
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    lp1 += lpAlpha * (w - lp1);
-    lp2 += lpAlpha * (lp1 - lp2);
-
-    const sweepDur = hard ? 0.14 : 0.09;
-    const u = Math.min(1, t / sweepDur);
-    const f0 = hard ? 66 : 76;
-    const f1 = hard ? 24 : 32;
-    phase += (2 * Math.PI * (f0 * Math.pow(f1 / f0, u))) / sr;
-
-    const bodyEnv = Math.min(1, t / (hard ? 0.004 : 0.008)) * Math.exp(-t / (hard ? 0.115 : 0.068));
-    const metal = hard
-      ? (Math.sin(2 * Math.PI * 195 * t) * 0.22 + Math.sin(2 * Math.PI * 345 * t) * 0.14) * Math.exp(-t / 0.048)
-      : Math.sin(2 * Math.PI * 260 * t) * 0.18 * Math.exp(-t / 0.030);
-    const turfEnv = Math.min(1, t / 0.006) * Math.exp(-t / (hard ? 0.140 : 0.085));
-    const bodyWeight = hard ? 0.78 : 0.64;
-    const turfWeight = hard ? 1.55 : 1.05;
-
-    data[i] = Math.sin(phase) * bodyEnv * bodyWeight + metal + lp2 * turfEnv * turfWeight;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.002, fadeOutSec: 0.035 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 2.40s 等功率交叉淡化无缝帆布风振循环缓冲。
- */
-export function buildAirdropCanopyWindLoopBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const dur = 2.40;
-  const len = Math.max(512, Math.round(sr * dur));
-  const xfade = Math.min(Math.floor(len * 0.22), Math.max(64, Math.round(sr * 0.18)));
-  const totalLen = len + xfade;
-  const raw = new Float32Array(totalLen);
-  const rnd = createDeterministicRng(0x6f708192);
-
-  let hpPrev = 0;
-  let bpLp1 = 0;
-  let bpLp2 = 0;
-  const lpAlpha = Math.min(0.45, (2 * Math.PI * 780) / sr);
-  const hpCoeff = 1 - Math.min(0.25, (2 * Math.PI * 185) / sr);
-
-  for (let i = 0; i < totalLen; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    const hp = (w - hpPrev * 0.92);
-    hpPrev = hpPrev * hpCoeff + w * (1 - hpCoeff);
-    bpLp1 += lpAlpha * (hp - bpLp1);
-    bpLp2 += lpAlpha * (bpLp1 - bpLp2);
-
-    const gust = 0.80 + 0.14 * Math.sin((2 * Math.PI * t) / dur) + 0.08 * Math.cos((4 * Math.PI * t) / dur);
-    raw[i] = bpLp2 * gust * 1.35;
-  }
-
-  const out = new Float32Array(len);
-  out.set(raw.subarray(0, len));
-  for (let i = 0; i < xfade; i += 1) {
-    const u = i / xfade;
-    const wHead = Math.sin(u * Math.PI * 0.5);
-    const wTail = Math.cos(u * Math.PI * 0.5);
-    out[i] = raw[i] * wHead + raw[len + i] * wTail;
-  }
-  finalizeOfflineAudioArray(out, sr, { loop: true });
-
-  const buf = ctx.createBuffer(1, len, sr);
-  buf.getChannelData(0).set(out);
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 0.34s 旋翼外挂吊索金属锁舌弹脱与钢缆卸荷回弹声。
- * - 首尾样本归零、零直流偏置、限幅 [-0.95, 0.95]。
- */
-export function buildSlingUnhookBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const len = Math.max(256, Math.round(sr * 0.34));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(0x7a8192a3);
-
-  let prevW = 0;
-  let phase = 0;
-  let cableLp = 0;
-  let cableHpPrev = 0;
-  const cableAlpha = Math.min(0.45, (2 * Math.PI * 1150) / sr);
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-    const hpClick = w - 0.85 * prevW;
-    prevW = w;
-
-    // 1. 0~22ms 主吊钩锁舌弹脱金属脆响
-    const latchEnv = t < 0.032 ? Math.exp(-t / 0.0055) : 0;
-    const latchTone = (
-      Math.sin(2 * Math.PI * 2150 * t) * 0.48
-      + Math.sin(2 * Math.PI * 3480 * t + 0.4) * 0.34
-      + Math.sin(2 * Math.PI * 4920 * t + 0.9) * 0.22
-    ) * latchEnv;
-
-    // 2. 24ms 次级锁扣回弹轻磕
-    const dt2 = t - 0.024;
-    const bounceEnv = dt2 >= 0 && dt2 < 0.045 ? Math.exp(-dt2 / 0.0075) : 0;
-    const bounceTone = dt2 >= 0
-      ? (Math.sin(2 * Math.PI * 1620 * dt2) * 0.38 + Math.sin(2 * Math.PI * 2760 * dt2) * 0.22) * bounceEnv
-      : 0;
-
-    // 3. 26~330ms 卸荷钢缆低频微震与钢索摩擦颤声
-    const dt3 = Math.max(0, t - 0.022);
-    const cableEnv = t >= 0.022 ? Math.min(1, dt3 / 0.008) * Math.exp(-dt3 / 0.088) : 0;
-    const u = Math.min(1, dt3 / 0.24);
-    const cableFreq = 142 * Math.pow(88 / 142, u);
-    phase += (2 * Math.PI * cableFreq) / sr;
-    const cableBody = (Math.sin(phase) * 0.42 + Math.sin(phase * 2.0 + 0.3) * 0.16) * cableEnv;
-
-    const cableBuzzSrc = w - 0.72 * cableHpPrev;
-    cableHpPrev = w;
-    cableLp += cableAlpha * (cableBuzzSrc - cableLp);
-
-    data[i] = latchTone * 0.72 + hpClick * latchEnv * 0.42 + bounceTone * 0.58 + cableBody + cableLp * cableEnv * 0.52;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.0015, fadeOutSec: 0.032 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 0.52s 尾舱液压滑道放车轻顿（前 0.24s 液压导轨段同时供鱼鹰短舱倾转切态复用）。
- * - 首尾样本归零、零直流偏置、限幅 [-0.95, 0.95]。
- */
-export function buildHeliRampDeployBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const len = Math.max(256, Math.round(sr * 0.52));
-  const buf = ctx.createBuffer(1, len, sr);
-  const data = buf.getChannelData(0);
-  const rnd = createDeterministicRng(0x8b92a3b4);
-
-  let hydroPhase = 0;
-  let thudPhase = 0;
-  let railLp = 0;
-  let railHpPrev = 0;
-  let turfLp1 = 0;
-  let turfLp2 = 0;
-  const railAlpha = Math.min(0.45, (2 * Math.PI * 1450) / sr);
-  const turfAlpha = Math.min(0.35, (2 * Math.PI * 280) / sr);
-
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-
-    // 1. 前段 [0.00s ~ 0.24s]：尾舱/短舱液压伺服与机械导轨滑移
-    const rampWin = t < 0.28
-      ? Math.min(1, t / 0.014) * Math.exp(-Math.max(0, t - 0.16) / 0.045)
-      : 0;
-    const hydroFreq = 180 + 55 * Math.min(1, t / 0.22);
-    hydroPhase += (2 * Math.PI * hydroFreq) / sr;
-    const hydroTone = (Math.sin(hydroPhase) * 0.36 + Math.sin(hydroPhase * 2.0 + 0.25) * 0.15) * rampWin;
-    const railHp = w - 0.80 * railHpPrev;
-    railHpPrev = w;
-    railLp += railAlpha * (railHp - railLp);
-    const railSlide = railLp * rampWin * 0.65;
-
-    // 2. 中段 [0.215s ~ 0.285s]：滑道到位锁止轻磕
-    const dtLock = t - 0.215;
-    const lockEnv = dtLock >= 0 && dtLock < 0.07 ? Math.exp(-dtLock / 0.014) : 0;
-    const lockTone = dtLock >= 0
-      ? (Math.sin(2 * Math.PI * 620 * dtLock) * 0.28 + Math.sin(2 * Math.PI * 1180 * dtLock) * 0.16) * lockEnv
-      : 0;
-
-    // 3. 后段 [0.245s ~ 0.52s]：战车出舱触地轻顿与尘土闷响
-    const dtLand = t - 0.245;
-    const landEnv = dtLand >= 0 ? Math.min(1, dtLand / 0.009) * Math.exp(-dtLand / 0.085) : 0;
-    const landU = dtLand >= 0 ? Math.min(1, dtLand / 0.11) : 0;
-    const landFreq = 82 * Math.pow(36 / 82, landU);
-    if (dtLand >= 0) {
-      thudPhase += (2 * Math.PI * landFreq) / sr;
-    }
-    const landThud = dtLand >= 0 ? Math.sin(thudPhase) * landEnv * 0.62 : 0;
-    turfLp1 += turfAlpha * (w - turfLp1);
-    turfLp2 += turfAlpha * (turfLp1 - turfLp2);
-    const turfDust = turfLp2 * landEnv * 1.15;
-
-    data[i] = hydroTone + railSlide + lockTone + landThud + turfDust;
-  }
-  finalizeOfflineAudioArray(data, sr, { loop: false, fadeInSec: 0.003, fadeOutSec: 0.045 });
-  return buf;
-}
-
-/**
- * 纯函数：离线烘焙 2.60s 等功率交叉淡化旋翼贴地扫尘下洗气流无缝循环缓冲。
- * - 调制频率与时长成整周期（5Hz / 10Hz），零直流偏置，限幅 [-0.95, 0.95]。
- */
-export function buildRotorDownwashLoopBuffer(ctx) {
-  if (!ctx?.createBuffer) return null;
-  const sr = Number(ctx.sampleRate) || 48000;
-  const dur = 2.60;
-  const len = Math.max(512, Math.round(sr * dur));
-  const xfade = Math.min(Math.floor(len * 0.22), Math.max(64, Math.round(sr * 0.22)));
-  const totalLen = len + xfade;
-  const raw = new Float32Array(totalLen);
-  const rnd = createDeterministicRng(0x9ca3b4c5);
-
-  let hpPrev = 0;
-  let low1 = 0;
-  let low2 = 0;
-  let gritHpPrev = 0;
-  let gritLp1 = 0;
-  let gritLp2 = 0;
-  const lowAlpha = Math.min(0.42, (2 * Math.PI * 300) / sr);
-  const hpCoeff = 1 - Math.min(0.25, (2 * Math.PI * 42) / sr);
-  const gritAlpha = Math.min(0.42, (2 * Math.PI * 1450) / sr);
-
-  for (let i = 0; i < totalLen; i += 1) {
-    const t = i / sr;
-    const w = rnd();
-
-    const hp = w - hpPrev * 0.96;
-    hpPrev = hpPrev * hpCoeff + w * (1 - hpCoeff);
-    low1 += lowAlpha * (hp - low1);
-    low2 += lowAlpha * (low1 - low2);
-
-    const gritHp = w - 0.88 * gritHpPrev;
-    gritHpPrev = w;
-    gritLp1 += gritAlpha * (gritHp - gritLp1);
-    gritLp2 += gritAlpha * (gritLp1 - gritLp2);
-
-    // 整数周期桨叶涡旋脉动（13 / 2.60 = 5Hz，26 / 2.60 = 10Hz），确保循环首尾相位严格连续
-    const bladePulse = 0.68
-      + 0.22 * Math.sin(2 * Math.PI * 5.0 * t)
-      + 0.10 * Math.cos(2 * Math.PI * 10.0 * t);
-    const swirl = 0.90 + 0.10 * Math.sin((2 * Math.PI * t) / dur);
-
-    raw[i] = (low2 * 3.10 * bladePulse + gritLp2 * 0.45 * (0.75 + 0.25 * bladePulse)) * swirl;
-  }
-
-  const out = new Float32Array(len);
-  out.set(raw.subarray(0, len));
-  for (let i = 0; i < xfade; i += 1) {
-    const u = i / xfade;
-    const wHead = Math.sin(u * Math.PI * 0.5);
-    const wTail = Math.cos(u * Math.PI * 0.5);
-    out[i] = raw[i] * wHead + raw[len + i] * wTail;
-  }
-  finalizeOfflineAudioArray(out, sr, { loop: true });
-
-  const buf = ctx.createBuffer(1, len, sr);
-  buf.getChannelData(0).set(out);
-  return buf;
-}
+export {
+  buildAirdropCanopyBillowBuffer,
+  buildAirdropProbeArcBuffer,
+  buildAirdropRetroWashBuffer,
+  buildAirdropPalletThudBuffer,
+  buildAirdropCanopyWindLoopBuffer,
+  buildCargoTouchdownBuffer,
+  buildSlingUnhookBuffer,
+  buildHeliRampDeployBuffer,
+  buildTiltrotorActuatorBuffer,
+  buildRotorDownwashLoopBuffer,
+};
 
 /**
  * 纯规则：按 3D 距离平滑计算物理声速传播延迟：
@@ -2155,6 +1669,7 @@ export class AirEventAudioEngine {
     this.sonicBoomNoiseBuf = null;
     this.staticBufCtx = null;
     this.airdropAudioStats = {
+      scheme: 'A_real_mech_v3',
       preloadCalls: 0,
       releaseCount: 0,
       disreefCount: 0,
@@ -2164,9 +1679,11 @@ export class AirEventAudioEngine {
       cutawayCount: 0,
       windActive: false,
       windGain: 0,
+      cargoTouchdownCount: 0,
       slingUnhookCount: 0,
       heliRampDeployCount: 0,
       tiltrotorConvertCount: 0,
+      airdropClimbCount: 0,
       downwashActive: false,
       downwashGain: 0,
       downwashSourceCount: 0,
@@ -2277,6 +1794,9 @@ export class AirEventAudioEngine {
         realGunSlices: this.realGunSlices,
         impactBuf: this.buffers.get('SFX_Explosion_20-30mm_SupFAST_HE') || null,
       };
+      const downwashCh53 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch53);
+      const downwashCh47 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch47);
+      const downwashV22 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.v22);
       this.airdropResources = {
         canopyBillowBuf: buildAirdropCanopyBillowBuffer(ctx),
         probeArcBuf: buildAirdropProbeArcBuffer(ctx),
@@ -2284,12 +1804,20 @@ export class AirEventAudioEngine {
         palletThudBuf: buildAirdropPalletThudBuffer(ctx, { hard: false }),
         hardImpactBuf: buildAirdropPalletThudBuffer(ctx, { hard: true }),
         canopyWindLoopBuf: buildAirdropCanopyWindLoopBuffer(ctx),
+        cargoTouchdownHeavyBuf: buildCargoTouchdownBuffer(ctx, { heavy: true }),
+        cargoTouchdownMedBuf: buildCargoTouchdownBuffer(ctx, { heavy: false }),
         slingUnhookBuf: buildSlingUnhookBuffer(ctx),
         heliRampDeployBuf: buildHeliRampDeployBuffer(ctx),
-        rotorDownwashLoopBuf: buildRotorDownwashLoopBuffer(ctx),
+        tiltrotorHoverBuf: buildTiltrotorActuatorBuffer(ctx, { toHover: true }),
+        tiltrotorCruiseBuf: buildTiltrotorActuatorBuffer(ctx, { toHover: false }),
+        rotorDownwashLoopBuf: downwashCh53,
+        rotorDownwashLoops: { ch53: downwashCh53, ch47: downwashCh47, v22: downwashV22 },
       };
     } else if (this.gau8Resources) {
       if (!this.airdropResources) {
+        const downwashCh53 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch53);
+        const downwashCh47 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch47);
+        const downwashV22 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.v22);
         this.airdropResources = {
           canopyBillowBuf: buildAirdropCanopyBillowBuffer(ctx),
           probeArcBuf: buildAirdropProbeArcBuffer(ctx),
@@ -2297,19 +1825,42 @@ export class AirEventAudioEngine {
           palletThudBuf: buildAirdropPalletThudBuffer(ctx, { hard: false }),
           hardImpactBuf: buildAirdropPalletThudBuffer(ctx, { hard: true }),
           canopyWindLoopBuf: buildAirdropCanopyWindLoopBuffer(ctx),
+          cargoTouchdownHeavyBuf: buildCargoTouchdownBuffer(ctx, { heavy: true }),
+          cargoTouchdownMedBuf: buildCargoTouchdownBuffer(ctx, { heavy: false }),
           slingUnhookBuf: buildSlingUnhookBuffer(ctx),
           heliRampDeployBuf: buildHeliRampDeployBuffer(ctx),
-          rotorDownwashLoopBuf: buildRotorDownwashLoopBuffer(ctx),
+          tiltrotorHoverBuf: buildTiltrotorActuatorBuffer(ctx, { toHover: true }),
+          tiltrotorCruiseBuf: buildTiltrotorActuatorBuffer(ctx, { toHover: false }),
+          rotorDownwashLoopBuf: downwashCh53,
+          rotorDownwashLoops: { ch53: downwashCh53, ch47: downwashCh47, v22: downwashV22 },
         };
       } else {
+        if (!this.airdropResources.cargoTouchdownHeavyBuf) {
+          this.airdropResources.cargoTouchdownHeavyBuf = buildCargoTouchdownBuffer(ctx, { heavy: true });
+        }
+        if (!this.airdropResources.cargoTouchdownMedBuf) {
+          this.airdropResources.cargoTouchdownMedBuf = buildCargoTouchdownBuffer(ctx, { heavy: false });
+        }
         if (!this.airdropResources.slingUnhookBuf) {
           this.airdropResources.slingUnhookBuf = buildSlingUnhookBuffer(ctx);
         }
         if (!this.airdropResources.heliRampDeployBuf) {
           this.airdropResources.heliRampDeployBuf = buildHeliRampDeployBuffer(ctx);
         }
-        if (!this.airdropResources.rotorDownwashLoopBuf) {
-          this.airdropResources.rotorDownwashLoopBuf = buildRotorDownwashLoopBuffer(ctx);
+        if (!this.airdropResources.tiltrotorHoverBuf) {
+          this.airdropResources.tiltrotorHoverBuf = buildTiltrotorActuatorBuffer(ctx, { toHover: true });
+        }
+        if (!this.airdropResources.tiltrotorCruiseBuf) {
+          this.airdropResources.tiltrotorCruiseBuf = buildTiltrotorActuatorBuffer(ctx, { toHover: false });
+        }
+        if (!this.airdropResources.rotorDownwashLoops) {
+          const downwashCh53 = buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch53);
+          this.airdropResources.rotorDownwashLoopBuf = downwashCh53;
+          this.airdropResources.rotorDownwashLoops = {
+            ch53: downwashCh53,
+            ch47: buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.ch47),
+            v22: buildRotorDownwashLoopBuffer(ctx, AIRLIFT_DOWNWASH_PROFILES.v22),
+          };
         }
       }
       if (!this.gau8Resources.reverbIrBuf && this._getBattlefieldBus()?.reverbIrBuf) {
@@ -2372,6 +1923,7 @@ export class AirEventAudioEngine {
     }
     const trimmed = trimAudioBuffer(ctx, decoded, { thresholdRatio: 0.0001, padBeforeSec: 0.004, padAfterSec: 0.08 });
     this.buffers.set(key, trimmed);
+    registerAirliftDerivedSlices(ctx, key, trimmed, this.buffers);
     if (key === 'SFX_Explosion_20-30mm_SupFAST_HE' && this.gau8Resources) {
       this.gau8Resources.impactBuf = trimmed;
     }
@@ -3127,8 +2679,67 @@ export class AirEventAudioEngine {
     return true;
   }
 
+  _scheduleDerivedSlice(sliceKey, parentKey, worldPos, opts = {}) {
+    const cached = this.buffers.get(sliceKey);
+    if (cached) {
+      return this._scheduleStaticBufferEvent(sliceKey, () => this.buffers.get(sliceKey), worldPos, opts);
+    }
+    if (parentKey && AIR_EVENT_AUDIO_CATALOG[parentKey]) {
+      this._loadKey(parentKey);
+    }
+    return false;
+  }
+
   /**
-   * 旋翼外挂长索/双钩/短索吊钩弹脱音效（零新增静态 .ogg、零运行期新建 Filter/Convolver/Panner）。
+   * 旋翼/倾转外挂吊装载具在 slack 触地扬尘瞬间触发接地沉顿（零正弦土壤压缩 + BA_DropBomb 低通重垫）。
+   */
+  triggerCargoTouchdown(worldPos, spec = {}, meta = {}) {
+    this.airdropAudioStats.cargoTouchdownCount += 1;
+    const tier = String(spec?.tier || meta?.tier || '').toLowerCase();
+    const cargoClass = String(meta?.cargoClass || spec?.payloadClass || '').toLowerCase();
+    const heavy = tier === 'ch53' || cargoClass === 'heavy' || cargoClass === 'tracked';
+    const thudOk = this._scheduleStaticBufferEvent(
+      heavy ? 'CARGO_TOUCHDOWN_HEAVY' : 'CARGO_TOUCHDOWN_MED',
+      () => (heavy ? this.airdropResources?.cargoTouchdownHeavyBuf : this.airdropResources?.cargoTouchdownMedBuf),
+      worldPos,
+      {
+        gain: heavy ? 0.68 : 0.56,
+        powerTier: 'medium',
+        shakeTier: heavy ? 'medium' : 'light',
+        subPunch: false,
+        dedupKey: `cargo_touchdown_${meta?.dropId || (heavy ? 'h' : 'm')}`,
+        minIntervalMs: 50,
+      },
+    );
+    const layerOk = this._scheduleDerivedSlice('BA_DropBomb_TouchLayer', 'BA_DropBomb', worldPos, {
+      gain: 0.30,
+      playbackRate: heavy ? 0.68 : 0.78,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: `cargo_touchdown_pad_${meta?.dropId || 'pad'}`,
+      minIntervalMs: 50,
+    });
+    if (!heavy) {
+      this._scheduleStaticBufferEvent(
+        'CARGO_TOUCHDOWN_AXLE2',
+        () => this.airdropResources?.cargoTouchdownMedBuf,
+        worldPos,
+        {
+          delayOffsetMs: 140,
+          gain: 0.40,
+          playbackRate: 1.08,
+          powerTier: 'small',
+          shakeTier: 'none',
+          dedupKey: `cargo_touchdown_axle2_${meta?.dropId || 'a2'}`,
+          minIntervalMs: 50,
+        },
+      );
+    }
+    return Boolean(thudOk || layerOk);
+  }
+
+  /**
+   * 旋翼外挂长索/双钩/短索吊钩弹脱音效（方案 A：零正弦机械卡扣 + 实录 BA_DropBomb / Turret_Impact_Light / SFX_BulletShell_Drop 混编）。
    */
   triggerSlingUnhook(worldPos, spec = {}, meta = {}) {
     this.airdropAudioStats.slingUnhookCount += 1;
@@ -3137,41 +2748,94 @@ export class AirEventAudioEngine {
     const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
     const isCh47 = tier === 'ch47' || slugUpper.includes('CH47');
     const hookIdx = Math.max(0, Math.floor(Number(meta?.hookIndex ?? meta?.chuteIndex) || 0));
-    const rate = isCh53
-      ? 0.90
-      : isCh47
-        ? Number((1.00 + (hookIdx % 2) * 0.06).toFixed(3))
-        : 1.04;
-    return this._scheduleStaticBufferEvent(
-      'ROTOR_SLING_UNHOOK',
-      () => this.airdropResources?.slingUnhookBuf,
-      worldPos,
-      {
-        gain: isCh53 ? 0.56 : 0.48,
-        playbackRate: rate,
+    const isDualTandemLatch = isCh47 && meta?.dualHook === true && Number(meta?.hookCount || 1) === 1;
+
+    const fireHook = (delayMs, rateMul, tag) => {
+      const snapOk = this._scheduleStaticBufferEvent(
+        'ROTOR_SLING_UNHOOK',
+        () => this.airdropResources?.slingUnhookBuf,
+        worldPos,
+        {
+          delayOffsetMs: delayMs + 10,
+          gain: (isCh53 ? 0.42 : 0.38),
+          playbackRate: rateMul,
+          powerTier: 'medium',
+          shakeTier: 'none',
+          dedupKey: `rotary_sling_unhook_${tag}`,
+          minIntervalMs: 40,
+          concurrencyWindowMs: 260,
+        },
+      );
+      const dropOk = this._scheduleDerivedSlice('BA_DropBomb_UnhookLayer', 'BA_DropBomb', worldPos, {
+        delayOffsetMs: delayMs,
+        gain: 0.56,
+        playbackRate: Number((0.88 * rateMul).toFixed(3)),
         powerTier: 'medium',
         shakeTier: 'none',
-        dedupKey: `rotary_sling_unhook_${hookIdx % 2}`,
-        minIntervalMs: 45,
+        dedupKey: `rotary_sling_drop_${tag}`,
+        minIntervalMs: 40,
         concurrencyWindowMs: 260,
-      },
-    );
+      });
+      this._scheduleDerivedSlice('Turret_Impact_Light_HookLayer', 'Turret_Impact_Light', worldPos, {
+        delayOffsetMs: delayMs + 5,
+        gain: 0.28,
+        playbackRate: Number((1.08 * rateMul).toFixed(3)),
+        powerTier: 'medium',
+        shakeTier: 'none',
+        dedupKey: `rotary_sling_turret_${tag}`,
+        minIntervalMs: 40,
+        concurrencyWindowMs: 260,
+      });
+      this._scheduleDerivedSlice('SFX_BulletShell_Drop_PinLayer', 'SFX_BulletShell_Drop', worldPos, {
+        delayOffsetMs: delayMs + 12,
+        gain: 0.52,
+        playbackRate: Number((0.94 * rateMul).toFixed(3)),
+        powerTier: 'small',
+        shakeTier: 'none',
+        dedupKey: `rotary_sling_pin_${tag}`,
+        minIntervalMs: 40,
+        concurrencyWindowMs: 260,
+      });
+      if (!dropOk && this.buffers.has('BA_Chaff_Trap')) {
+        this.scheduleWorldEvent('BA_Chaff_Trap', worldPos, {
+          delayOffsetMs: delayMs + 4,
+          gain: 0.24,
+          maxDurationSec: 0.048,
+          fadeOutSec: 0.018,
+          playbackRate: rateMul,
+          powerTier: 'small',
+          shakeTier: 'none',
+          dedupKey: `rotary_sling_chaff_fb_${tag}`,
+          minIntervalMs: 40,
+        });
+      }
+      return Boolean(snapOk || dropOk);
+    };
+
+    if (isDualTandemLatch) {
+      const a = fireHook(0, 0.96, 'dual_fore');
+      const b = fireHook(240, 1.07, 'dual_aft');
+      return Boolean(a || b);
+    }
+    const baseRate = isCh53 ? 0.90 : isCh47 ? Number((0.96 + (hookIdx % 2) * 0.11).toFixed(3)) : 1.02;
+    return fireHook(0, baseRate, `h${hookIdx % 2}`);
   }
 
   /**
-   * 旋翼/MH-47G 贴地机降尾舱液压滑道放车轻顿音效（零新增静态 .ogg、零运行期新建 Filter/Convolver/Panner）。
+   * 旋翼/MH-47G 贴地机降尾舱液压滑道放车轻顿音效（方案 A：零正弦导轨 + 实录 BA_TurnHydraulic_Mechanic + 双轮着地）。
    */
   triggerHeliRampDeploy(worldPos, spec = {}, meta = {}) {
     this.airdropAudioStats.heliRampDeployCount += 1;
     const slugUpper = String(spec?.slug || spec?.modelSlug || meta?.slug || '').toUpperCase();
     const isMh47 = slugUpper.includes('MH47') || spec?.deliveryMode === 'specops_ramp';
-    return this._scheduleStaticBufferEvent(
+    const rate = isMh47 ? 0.96 : 1.03;
+    const rampOk = this._scheduleStaticBufferEvent(
       'ROTOR_HELI_RAMP_DEPLOY',
       () => this.airdropResources?.heliRampDeployBuf,
       worldPos,
       {
-        gain: isMh47 ? 0.54 : 0.48,
-        playbackRate: isMh47 ? 0.96 : 1.04,
+        gain: isMh47 ? 0.62 : 0.54,
+        playbackRate: rate,
         powerTier: 'medium',
         shakeTier: 'light',
         subPunch: false,
@@ -3179,37 +2843,92 @@ export class AirEventAudioEngine {
         minIntervalMs: 60,
       },
     );
+    this._scheduleDerivedSlice('BA_TurnHydraulic_RampLayer', 'BA_TurnHydraulic_Mechanic', worldPos, {
+      gain: 0.54,
+      playbackRate: rate,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: 'rotary_heli_ramp_hyd',
+      minIntervalMs: 60,
+    });
+    this._scheduleDerivedSlice('BA_DropBomb_UnhookLayer', 'BA_DropBomb', worldPos, {
+      delayOffsetMs: 190,
+      gain: 0.34,
+      maxDurationSec: 0.14,
+      fadeOutSec: 0.04,
+      playbackRate: 0.74,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: 'rotary_heli_ramp_bump',
+      minIntervalMs: 60,
+    });
+    return rampOk;
   }
 
   /**
-   * V-22 鱼鹰短舱倾转液压伺服与机械切态音效（复用预烘焙缓冲前段，零运行期新建 Filter/Convolver/Panner）。
+   * V-22 鱼鹰短舱 1.85s 双向倾转液压伺服与机械止动（修复 direction 字段与 0.23s 截断，混编实录液压+气浪）。
    */
   triggerTiltrotorConvert(worldPos, spec = {}, meta = {}) {
     this.airdropAudioStats.tiltrotorConvertCount += 1;
+    const dir = String(meta?.direction || '').toLowerCase();
     const toState = String(meta?.toState || meta?.flightState || meta?.phase || '').toLowerCase();
-    const toHover = (
-      meta?.toHover === true
-      || toState.includes('hover')
-      || toState.includes('transition')
-      || toState.includes('deliver')
-    );
-    return this._scheduleStaticBufferEvent(
-      'TILTROTOR_CONVERT',
-      () => this.airdropResources?.heliRampDeployBuf,
+    const toHover = dir === 'to_cruise'
+      ? false
+      : (
+        meta?.toHover === true
+        || dir === 'to_hover'
+        || toState.includes('hover')
+        || toState.includes('transition')
+        || toState.includes('deliver')
+      );
+    const actOk = this._scheduleStaticBufferEvent(
+      toHover ? 'TILTROTOR_CONVERT_TO_HOVER' : 'TILTROTOR_CONVERT_TO_CRUISE',
+      () => (toHover ? this.airdropResources?.tiltrotorHoverBuf : this.airdropResources?.tiltrotorCruiseBuf),
       worldPos,
       {
-        gain: 0.44,
-        startOffsetSec: 0,
-        maxDurationSec: 0.23,
-        fadeInSec: 0.025,
-        fadeOutSec: 0.09,
-        playbackRate: toHover ? 0.88 : 1.18,
+        gain: 0.50,
         powerTier: 'medium',
         shakeTier: 'none',
-        dedupKey: 'tiltrotor_convert',
+        dedupKey: `tiltrotor_convert_${toHover ? 'hover' : 'cruise'}`,
         minIntervalMs: 80,
       },
     );
+    this._scheduleDerivedSlice('BA_TurnHydraulic_TiltLayer', 'BA_TurnHydraulic_Mechanic', worldPos, {
+      gain: 0.60,
+      playbackRate: toHover ? 0.94 : 1.08,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: `tiltrotor_hyd_${toHover ? 'hover' : 'cruise'}`,
+      minIntervalMs: 80,
+    });
+    this._scheduleDerivedSlice('SFX_Afterburner_TiltLayer', 'SFX_Afterburner', worldPos, {
+      gain: 0.16,
+      playbackRate: toHover ? 0.80 : 1.10,
+      powerTier: 'medium',
+      shakeTier: 'none',
+      dedupKey: `tiltrotor_air_${toHover ? 'hover' : 'cruise'}`,
+      minIntervalMs: 80,
+    });
+    return actOk;
+  }
+
+  /**
+   * C-17A / C-130J 固定翼抛伞后满推拉起攀升脱离声层（接入 US_C17_Turbine_NPC_TakeOff）。
+   */
+  triggerAirdropClimb(worldPos, spec = {}, meta = {}) {
+    const tier = String(spec?.tier || meta?.tier || '').toLowerCase();
+    const slugUpper = String(spec?.slug || spec?.modelSlug || meta?.modelSlug || '').toUpperCase();
+    const isC17 = tier === 'c17' || slugUpper.includes('C17');
+    if (!isC17) return false;
+    this.airdropAudioStats.airdropClimbCount += 1;
+    return this._scheduleDerivedSlice('US_C17_TakeOff_Climb', 'US_C17_Turbine_NPC_TakeOff', worldPos, {
+      gain: 0.44,
+      playbackRate: 1.0,
+      powerTier: 'heavy',
+      shakeTier: 'none',
+      dedupKey: `airdrop_climb_${meta?.flightId || 'c17'}`,
+      minIntervalMs: 120,
+    });
   }
 
   _stopAirdropWindVoice({ immediate = false } = {}) {
@@ -3404,16 +3123,17 @@ export class AirEventAudioEngine {
     }
 
     this._ensureStaticBuffers(ctx);
-    const buf = this.airdropResources?.rotorDownwashLoopBuf;
+    const slugUpper = String(bestSrc.slug || '').toUpperCase();
+    const tier = String(bestSrc.tier || '').toLowerCase();
+    const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
+    const isV22 = tier === 'v22' || slugUpper.includes('V-22') || slugUpper.includes('V22');
+    const loopKey = isCh53 ? 'ch53' : isV22 ? 'v22' : 'ch47';
+    const buf = this.airdropResources?.rotorDownwashLoops?.[loopKey] || this.airdropResources?.rotorDownwashLoopBuf;
     if (!buf) {
       this._stopRotorDownwashVoice({ immediate: false });
       return false;
     }
 
-    const slugUpper = String(bestSrc.slug || '').toUpperCase();
-    const tier = String(bestSrc.tier || '').toLowerCase();
-    const isCh53 = tier === 'ch53' || slugUpper.includes('CH53');
-    const isV22 = tier === 'v22' || slugUpper.includes('V-22') || slugUpper.includes('V22');
     const tierGainMul = isCh53 ? 1.15 : isV22 ? 1.04 : 1.0;
 
     const spanFade = 1.0 - smoothstep01((this.lastSpan - 180) / 340);
@@ -3421,7 +3141,7 @@ export class AirEventAudioEngine {
     const targetGain = Number(
       Math.min(0.28, Math.max(0.015, 0.22 * bestIntensity * tierGainMul * spanFade * distFade)).toFixed(4),
     );
-    const targetRate = Number((isCh53 ? 0.90 : isV22 ? 1.06 : 0.98 + bestIntensity * 0.06).toFixed(3));
+    const targetRate = Number((isCh53 ? 0.96 : isV22 ? 1.04 : 0.99 + bestIntensity * 0.03).toFixed(3));
     const panVal = computeCameraPan(bestPos, this.virtualListenerPos, this.cameraRight, bestDist, 0.72);
     const panLane = selectStaticPanLane(panVal);
     const bus = this._getBattlefieldBus();
@@ -3429,7 +3149,10 @@ export class AirEventAudioEngine {
     const bucketInput = bus?.[bucketName]?.panInputs?.[panLane] || bus?.[bucketName]?.input || dest;
     const now = ctx.currentTime;
 
-    if (this._rotorDownwashVoice && (this._rotorDownwashVoice.ctx !== ctx || this._rotorDownwashVoice.retiring)) {
+    if (
+      this._rotorDownwashVoice
+      && (this._rotorDownwashVoice.ctx !== ctx || this._rotorDownwashVoice.buf !== buf || this._rotorDownwashVoice.retiring)
+    ) {
       this._stopRotorDownwashVoice({ immediate: true });
     }
 
@@ -3445,7 +3168,7 @@ export class AirEventAudioEngine {
         src.connect(gain);
         gain.connect(bucketInput);
         src.start(now);
-        this._rotorDownwashVoice = { ctx, src, gain, retiring: false, retireTimer: null };
+        this._rotorDownwashVoice = { ctx, buf, src, gain, retiring: false, retireTimer: null };
       } catch {
         this._stopRotorDownwashVoice({ immediate: true });
         return false;

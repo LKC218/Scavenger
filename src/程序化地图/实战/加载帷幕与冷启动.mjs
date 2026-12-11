@@ -49,8 +49,10 @@ import {
 } from '/src/程序化地图/载具空间音效.mjs';
 import { FixedWingBaseController } from '/src/程序化地图/固定翼底座.mjs';
 import { TransportAirdropController } from '/src/程序化地图/运输机空投.mjs';
+import { SpecialPayloadManager } from '/src/程序化地图/特种载荷实体管理.mjs';
 import { RealisticVfxEngine } from '/src/程序化地图/写实爆炸特效.mjs';
 import { TacticalLines3DEngine } from '/src/程序化地图/三维战术标绘.mjs';
+import { appendLzBeaconFogUnits } from '/src/程序化地图/战争迷雾引擎.mjs';
 import { normalizeMinimapThemeMode } from '/src/程序化地图/战术小地图.mjs';
 import { createStylizedVehicleEnvMaps } from '/src/程序化载具/载具风格化材质.mjs';
 export function initSceneCore(rt) {
@@ -595,7 +597,7 @@ export async function runColdStartBoot(rt) {
   rt.v.activeTerrainUniformsRef = terrainUniforms;
   const terrainPool = new ProceduralTerrainPool(terrainMat, b1Manifest.bounds);
   scene.add(terrainPool.root);
-  // 9km 作战区外围「方案 A+B 混搭：3D 实体地层剖面金属边框 + 外部深烟炭全息等高线动态战术沙盘」（2 DC）
+  // 9km 作战区外围「方案 A · 黑曜石珠粒算力沙盘（实装优化版）」（自动休眠 0 DC，激活 ≤ 3 DC）
   const outskirtsSkirt = createMapOutskirtsSkirtMesh(
     b1Manifest.bounds,
     macroTint.texture,
@@ -604,6 +606,10 @@ export async function runColdStartBoot(rt) {
     sharedGrassFieldTex,
     sharedTransitionUniforms
   );
+  outskirtsSkirt.userData?.outskirtsController?.setLinearOutput?.(
+    Boolean(rt.fn.shouldUseComposer ? rt.fn.shouldUseComposer() : (state.bloomEnabled || isDofActive())),
+  );
+  rt.outskirtsSkirt = outskirtsSkirt;
   scene.add(outskirtsSkirt);
 
   const nearGlbs = treeModels.slice(0, 8);
@@ -803,6 +809,15 @@ export async function runColdStartBoot(rt) {
   const onFixedWingTargetImpact = (impact) => combatSystem.handleWeaponImpact(impact, rt.v.globalSimNowSec); // [SCAV-4 combat mount]
   const resolveFixedWingDirectHit = (x0, y0, z0, x1, y1, z1, proj, out) => combatSystem.resolveDirectSegmentHit(x0, y0, z0, x1, y1, z1, proj, out); // [SCAV-4 combat mount]
 
+  const specialPayloads = new SpecialPayloadManager({
+    THREE,
+    root: combatSystem.root,
+    support,
+    getHordeCombat: () => combatSystem.hordeCombat || combatSystem.getHordeCombat?.() || null,
+    getHordeEngine: () => combatSystem.hordeEngine || combatSystem.getHordeEngine?.() || null,
+    getHeroUnits: () => combatSystem.heroUnits || [],
+    onToast: (title, sub, accent) => rt.fn.pushHudToast?.(title, sub, accent),
+  });
   const recentlyArrivedUntilMs = new Map();
   const transportAirdrop = new TransportAirdropController({
     THREE,
@@ -815,7 +830,7 @@ export async function runColdStartBoot(rt) {
     getBounds: () => physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds,
     getUnitWorldPos: (unitId) => combatSystem.heroUnits.find(it => it.id === unitId)?.node?.position || null,
     onPayloadRelease: (unitId) => combatSystem.attachAirdropPayload(unitId),
-    onPayloadTouchdown: (unitId, pos) => combatSystem.completeAirdropUnit(unitId, pos),
+    onPayloadTouchdown: (unitId, pos, yaw) => combatSystem.completeAirdropUnit(unitId, pos, yaw),
     onAirdropEvent: (evtType, spec, pos, meta = {}) => {
       try {
         if (evtType === 'scheduled') {
@@ -828,12 +843,26 @@ export async function runColdStartBoot(rt) {
           airAudio?.triggerAirdropRetroIgnite?.(pos, spec, meta);
         } else if (evtType === 'touchdown' || evtType === 'cutaway_touchdown') {
           airAudio?.triggerAirdropTouchdown?.(pos, spec, { retroEnabled: meta?.retroEnabled !== false });
+          specialPayloads.handleAirdropTouchdown({
+            tier: spec?.tier,
+            deliveryMode: meta?.deliveryMode || spec?.deliveryMode,
+            pos,
+          });
+        } else if (evtType === 'cargo_touchdown') {
+          airAudio?.triggerCargoTouchdown?.(pos, spec, meta);
         } else if (evtType === 'sling_unhook') {
           airAudio?.triggerSlingUnhook?.(pos, spec, meta);
+          specialPayloads.handleAirdropTouchdown({
+            tier: spec?.tier,
+            deliveryMode: meta?.deliveryMode || spec?.deliveryMode,
+            pos,
+          });
         } else if (evtType === 'heli_ramp_deploy') {
           airAudio?.triggerHeliRampDeploy?.(pos, spec, meta);
         } else if (evtType === 'tiltrotor_convert') {
           airAudio?.triggerTiltrotorConvert?.(pos, spec, meta);
+        } else if (evtType === 'airdrop_egress_climb') {
+          airAudio?.triggerAirdropClimb?.(pos, spec, meta);
         }
       } catch {
         // 空投音效不阻断伞降物理闭环
@@ -842,13 +871,28 @@ export async function runColdStartBoot(rt) {
   });
   rt.v.activeTransportAirdropRef = transportAirdrop;
   spatialAudio?.setExtraAudioUnitsProvider?.(() => transportAirdrop.getAudioEntities());
-  combatSystem.setExtraFogUnitsProvider?.(() => transportAirdrop.getFogReconUnits());
+  // 迷雾附加视野源：在途运输机航线走廊 + 已下单落点引导组临时视野（落地 / 撤单自动移除）
+  const extraFogUnitsScratch = [];
+  const lzBeaconFogPool = new Map();
+  combatSystem.setExtraFogUnitsProvider?.(() => {
+    extraFogUnitsScratch.length = 0;
+    const flights = transportAirdrop.getFogReconUnits();
+    for (let i = 0; i < flights.length; i += 1) extraFogUnitsScratch.push(flights[i]);
+    return appendLzBeaconFogUnits(combatSystem.heroUnits, extraFogUnitsScratch, lzBeaconFogPool);
+  });
   combatSystem.setAirdropCountProvider?.(() => transportAirdrop.getFleetAvailability().globalDeliveringCount);
 
   let lastPickTierLiveSyncMs = 0;
+  let lastDangerZoneScanMs = 0;
   function stepTransportAndInbound(dtSec) {
     if (!Number.isFinite(dtSec) || dtSec <= 0) return;
     transportAirdrop.update(dtSec, rt.v.globalSimNowSec, { camera });
+    rt.fn.stepTransportTracker?.();
+    specialPayloads.update(dtSec, rt.v.globalSimNowSec);
+    const activeCrates = specialPayloads.getActiveSupplyCrates();
+    if (activeCrates.length > 0) {
+      combatSystem.getEconomyRunner?.()?._stepSupplyAuraPulse?.(combatSystem.heroUnits || [], activeCrates);
+    }
     const activeAirdrops = transportAirdrop.getActiveAirdrops?.() || [];
     airAudio?.updateAirdropAmbience?.(
       activeAirdrops,
@@ -856,6 +900,9 @@ export async function runColdStartBoot(rt) {
       transportAirdrop.getActiveDownwashSources?.(),
     );
     const activeMap = new Map(activeAirdrops.map(it => [it.unitId, it]));
+    const nowPerfMs = performance.now();
+    const shouldScanDanger = (nowPerfMs - lastDangerZoneScanMs >= 500) && activeAirdrops.length > 0;
+    if (shouldScanDanger) lastDangerZoneScanMs = nowPerfMs;
     for (const u of combatSystem.heroUnits) {
       if (u?.deployInbound?.kind !== 'airdrop') continue;
       const jobState = activeMap.get(u.id);
@@ -866,16 +913,28 @@ export async function runColdStartBoot(rt) {
       } else {
         u.deployInbound.remainSec = Math.max(0, (Number(u.deployInbound.remainSec) || 0) - dtSec);
       }
+      if (shouldScanDanger && jobState?.targetPos && !jobState.released) {
+        const nearbyZ = specialPayloads.countZombiesNearPoint(jobState.targetPos.x, jobState.targetPos.z, 45);
+        const isDanger = nearbyZ >= 12;
+        u.deployInbound.dangerAlert = isDanger;
+        if (isDanger && !u.deployInbound._dangerToastSent) {
+          u.deployInbound._dangerToastSent = true;
+          rt.fn.pushHudToast?.(
+            `落点高危：${u.shortName || u.slug}`,
+            `落点周边 45m 尸群逼近（${nearbyZ} 只）· 右键落点信标可紧急撤单退车价`,
+            'var(--ui-state-danger)',
+          );
+        }
+      }
     }
-    // 发牌桌或地图选点开启期间以 ~4Hz 实时刷新各档位并发余量与全局 5 架状态
+    // 发牌桌或地图选点开启期间以 ~4Hz 实时刷新 8 槽旋翼空域与三档 ETA
     if (
       typeof rt.fn.syncDeployLiveTransportAvailability === 'function'
       && (state.deployOpen || (rt.deployPickBannerEl && !rt.deployPickBannerEl.hidden))
     ) {
-      const nowMs = performance.now();
-      if (nowMs - lastPickTierLiveSyncMs >= 240) {
-        lastPickTierLiveSyncMs = nowMs;
-        syncDeployLiveTransportAvailability();
+      if (nowPerfMs - lastPickTierLiveSyncMs >= 240) {
+        lastPickTierLiveSyncMs = nowPerfMs;
+        rt.fn.syncDeployLiveTransportAvailability();
       }
     }
   }
@@ -914,6 +973,7 @@ export async function runColdStartBoot(rt) {
   rt.recentlyArrivedUntilMs = recentlyArrivedUntilMs;
   rt.resolveFixedWingDirectHit = resolveFixedWingDirectHit;
   rt.sharedTransitionUniforms = sharedTransitionUniforms;
+  rt.specialPayloads = specialPayloads;
   rt.spatialAudio = spatialAudio;
   rt.support = support;
   rt.syncHordeLabHudVisibility = syncHordeLabHudVisibility;

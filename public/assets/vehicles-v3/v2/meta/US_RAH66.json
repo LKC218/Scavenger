@@ -11,7 +11,7 @@
   "source_sha256": "56295d43b463988009d3f78e05034ec0b973e2f86c9109d56b1bb79c637d2dfc",
   "used_golden_assembly": false,
   "retry_level": 0,
-  "elapsed_sec": 0.8,
+  "elapsed_sec": 1.01,
   "baseline_256_bytes": 730028,
   "baseline_256_tris": 24113,
   "original_tris": 39847,
@@ -40,14 +40,14 @@
   },
   "labelBounds": {
     "min": [
-      -10.0138,
+      -8.1306,
       0.2712,
-      -10.0138
+      -8.1306
     ],
     "max": [
-      10.0138,
+      8.1306,
       4.151,
-      10.0138
+      8.3575
     ]
   },
   "groundSamplePoints": [],
@@ -65,7 +65,7 @@
     ]
   },
   "avgLinearColor": [
-    0.1403,
+    0.1402,
     0.1031,
     0.0838
   ],
@@ -81,8 +81,8 @@
         0
       ],
       "axis": "none",
-      "tris_lod0": 14113,
-      "tris_lod1": 3073,
+      "tris_lod0": 19908,
+      "tris_lod1": 9430,
       "drawCalls": 4
     },
     {
@@ -93,8 +93,8 @@
         6.816
       ],
       "axis": "x",
-      "tris_lod0": 434,
-      "tris_lod1": 434,
+      "tris_lod0": 492,
+      "tris_lod1": 460,
       "drawCalls": 1
     },
     {
@@ -105,18 +105,18 @@
         0
       ],
       "axis": "y",
-      "tris_lod0": 1120,
-      "tris_lod1": 518,
-      "drawCalls": 2
+      "tris_lod0": 1605,
+      "tris_lod1": 459,
+      "drawCalls": 1
     }
   ],
   "lods": {
     "lod0": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_RAH66/lod0.glb",
-      "bytes": 245568,
-      "sha256": "4c4a57339129ecd2d9322ed3c2e55e388c6ff223c84f1b0c880a25bd56d0b7b3",
-      "triangles": 15667,
-      "drawCalls": 7,
+      "bytes": 305856,
+      "sha256": "51146dd94d4efb34c4910e0131fd546c504c67eb25aa8c1ace7d02da5fb4b638",
+      "triangles": 22005,
+      "drawCalls": 6,
       "nodes": 3,
       "textures": [
         {
@@ -172,10 +172,10 @@
     },
     "lod1": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_RAH66/lod1.glb",
-      "bytes": 77400,
-      "sha256": "f837a2b1ca33ca49a9cf07c4dc83a2520b214fa5d4c7b2c3aa5aca21a79d77db",
-      "triangles": 4025,
-      "drawCalls": 7,
+      "bytes": 157900,
+      "sha256": "3d065f9f4e9eeaad23b3733a6107d6d72a963ba5c245a53f8df01eb05001dbb2",
+      "triangles": 10349,
+      "drawCalls": 6,
       "nodes": 3,
       "textures": [
         {
@@ -231,9 +231,9 @@
     },
     "lod2": {
       "path": "local-data/程序化载具/V001-b4570e71/V2-全库编译/models/US_RAH66/lod2.glb",
-      "bytes": 18940,
-      "sha256": "f78670c70380752fca463debf5dbcf7cd3e91ab6b60daa5e2cfd3bb85cef4de7",
-      "triangles": 1650,
+      "bytes": 17844,
+      "sha256": "7b64e9471b8ad94f67b4651bf3265ab088e4df9d9d782f52daf636c15a853399",
+      "triangles": 1623,
       "drawCalls": 1,
       "nodes": 1,
       "textures": []
@@ -291,9 +291,9 @@
     }
   ],
   "totals": {
-    "lod0_plus_own_tex_bytes": 462634,
-    "lod0_lod1_plus_own_tex_bytes": 540034,
-    "lod0_plus_all_tex_bytes": 711517,
+    "lod0_plus_own_tex_bytes": 522922,
+    "lod0_lod1_plus_own_tex_bytes": 680822,
+    "lod0_plus_all_tex_bytes": 771805,
     "shared_tex_bytes": 248883,
     "own_tex_bytes": 217066,
     "opaque_draw_calls": 5

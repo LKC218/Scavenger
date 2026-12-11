@@ -1,0 +1,282 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-V22-鱼鹰倾转旋翼家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "title": "V-22 鱼鹰倾转旋翼快速战略投送家族（MV-22B / CV-22B Osprey）",
+  "englishTitle": "Bell Boeing V-22 Osprey Family (MV-22B & CV-22B)",
+  "category": "旋翼运输",
+  "role": "全动双短舱倾转旋翼高速投送平台 · 半倾转过渡走廊外挂、反推急刹与深远垂直突击",
+  "manufacturer": "Bell Textron & Boeing Defense, Space & Security",
+  "primaryOperators": [
+    "美国海军陆战队（USMC — MV-22B 两栖垂直突击主力）",
+    "美国空军特种作战司令部（AFSOC — CV-22B 远距低空渗入/救援）",
+    "美国海军（USN — CMV-22B 航母补给）/ 日本陆上自卫队（JGSDF V-22）"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "双现役主型号",
+      "value": "MV-22B / CV-22B",
+      "note": "海军陆战队突击运输型 + 空军特战远程渗透型"
+    },
+    {
+      "label": "双倾转旋翼盘",
+      "value": "2×11.61 m (38 ft)",
+      "note": "三叶高刚度扭转桨叶，夜间内置标志性叶尖青绿光环"
+    },
+    {
+      "label": "倾转转换走廊",
+      "value": "0° ↔ 96°",
+      "note": "52°半倾转进场 → 74°抬舱 → 96°后倾反推急刹 → 90°悬停 → 65°/0°疾驰"
+    },
+    {
+      "label": "动力与平飞极速",
+      "value": "2×6,150 shp (509 km/h)",
+      "note": "Rolls-Royce T406-AD-400 (AE 1107C)，固定翼模式两倍于普通直升机"
+    },
+    {
+      "label": "双涡核高盘载",
+      "value": "28 m 高速下洗震退",
+      "note": "左右翼尖双独立涡核高温喷流，强力排空着陆区障碍/尸群"
+    },
+    {
+      "label": "专机声学循环",
+      "value": "6.38s 倾转混音母带",
+      "note": "US_V-22_Osprey_Rotor_2b5ede0a（浑厚双桨拍频与涡桨合声）"
+    }
+  ],
+  "variants": [
+    {
+      "code": "MV-22B Osprey",
+      "name": "海军陆战队两栖突发突击主力型",
+      "familyGen": "量产主力型（2007 USMC IOC，超 360 架列装）",
+      "firstFlight": "1989-03-19（V-22 原型）",
+      "servicePeriod": "2007–至今（现役）",
+      "engines": "2 × Rolls-Royce T406 / AE 1107C 涡轴发动机（2 × 6,150 shp / 4,586 kW），翼内互联传动轴 ICDS",
+      "mainRotor": "左右翼尖双 3 叶梯形扭转复合旋翼（单副直径 11.61 m / 38 ft，异向对称抵消扭矩，禁止 0°地面转动触地）",
+      "tailRotor": "无传统尾桨；短舱本身可 0°（机鼻水平）→ 90°（正上悬停）→ 97.5°（后倾 7.5° 反推刹车）全域伺服倾转",
+      "lengthOverallM": 17.48,
+      "fuselageLengthM": 17.48,
+      "heightM": 6.73,
+      "cabinDimsM": "长 6.34 × 宽 1.73 × 高 1.68 m（配合两栖甲板可电动折叠收翼与全舱门快速离机）",
+      "emptyWeightKg": 15032,
+      "mtowKg": 23859,
+      "maxExternalLiftKg": 6800,
+      "cruiseSpeedKmh": 446,
+      "rangeKm": 1627,
+      "ceilingM": 7620,
+      "troopCapacity": "24 名战斗员 / 32 名紧缩座位，或 9,070 kg 舱内/外挂联合载荷",
+      "highlights": [
+        "同时结合垂直起降与涡桨固定翼高速远航能力（最高速度 509 km/h，作战半径达两倍于 CH-46/UH-60）",
+        "进场时先进入 48°–55° 半倾转过渡态挂载可见紧凑腹下外挂，再经 74°抬舱与 96°后倾反推快速刹停至 90° 悬停",
+        "由于 96° 短舱即可直接提供向后反推制动力，机身全程只需保持 5°–7° 近似水平微仰即可完成急刹，无传统直升机大仰角抬头"
+      ]
+    },
+    {
+      "code": "CV-22B Osprey",
+      "name": "空军特种作战远程渗透与救援型",
+      "familyGen": "AFSOC 特战航电强化版（2009 IOC）",
+      "firstFlight": "2000-09-14（Block 0/10）",
+      "servicePeriod": "2009–至今（现役）",
+      "engines": "2 × Rolls-Royce AE 1107C（增容翼根防弹副油箱，无加压空中受油探管可单次奔袭超 2,400 km）",
+      "mainRotor": "双 3 叶 38 ft 倾转旋翼（短舱枢轴 X=±6.31m、旋翼端距 ±7.195m，配备夜间叶尖青绿低光导航弧）",
+      "tailRotor": "H 型双垂尾配合全动升降舵；双短舱 96° 后倾刹停与两段（90°→65°→0°）迅猛离场爬升加速",
+      "lengthOverallM": 17.48,
+      "fuselageLengthM": 17.48,
+      "heightM": 6.73,
+      "cabinDimsM": "长 6.34 × 宽 1.73 × 高 1.68 m（尾部集成电抗干扰设备与机降特战突击车快速通道）",
+      "emptyWeightKg": 15422,
+      "mtowKg": 27443,
+      "maxExternalLiftKg": 6800,
+      "cruiseSpeedKmh": 460,
+      "rangeKm": 3590,
+      "ceilingM": 7900,
+      "troopCapacity": "18 名全副武装特种作战队员（配备额外内油与雷达告警阵列）",
+      "highlights": [
+        "机鼻集成 AN/APQ-186 静默地形跟随/回避雷达（TF/TA），能在零能见度夜间 30 m 超低空掠地高速突防",
+        "全套 AN/ALQ-211 SIRFC 综合射频对抗与 AN/AAQ-24 定向红外抑制对抗装置",
+        "在本仓「隔离护卫」专机体系中默认装配方案 B 暗绿重装战术斜带，与 MV-22B 方案 A 形成鲜明兵种辨识"
+      ]
+    }
+  ],
+  "slingAndCargoSpec": {
+    "hookSystemName": "V-22 双腹点中心挂钩系统（Dual-Belly Center Cargo Hook System，主要单/双短索悬吊）",
+    "hooks": [
+      {
+        "position": "前腹主挂钩（Fwd Cargo Hook）",
+        "ratedLb": 10000,
+        "ratedKg": 4536,
+        "usage": "与后腹钩协同或独立承重，实装选型 V1 紧凑短索悬挂载荷自进场首帧即可见"
+      },
+      {
+        "position": "后腹主挂钩（Aft Cargo Hook）",
+        "ratedLb": 10000,
+        "ratedKg": 4536,
+        "usage": "前后串联最大联合额定外挂 15,000 lb (6,800 kg)，悬停精确垂直下方投放轻战车/迫击炮/补给车"
+      }
+    ],
+    "riggingReference": {
+      "standardManuals": [
+        "NAVAIR A1-V22AB-NFM-000（V-22B NATOPS Flight Manual 倾转走廊包线与外挂制限）",
+        "TM 4-48.09 / MCRP 4-11.3E（V-22 紧凑短索外挂与着陆区双核热浪防护规定）"
+      ],
+      "standardSlings": "实机 V-22 外挂通常采用较紧凑的 7.2 m 主索与 2.4 m 短叉腿，严禁在 0° 纯固定翼模态携带外挂低掠或悬停刷车穿帮；SCAV-134 选型 V1 强制自生成帧起保持 48°–55° 半倾转可见紧凑外挂直到 90° 悬停脱钩。",
+      "groundClearanceRule": "38 ft（11.6 m）旋翼在 0° 平飞状态下方桨尖低于机身腹部 2.0 m 以上，因此地面悬停与贴地进出始终需要 >= 48° 以上倾转角确保翼尖净空。",
+      "dualLiftRealWorldNote": "V-22 两具高转速大载荷旋翼的下洗速率大幅高于 CH-47（局部喷流接近 > 80 节且混有短舱随动高温排气），严禁地勤在 90° 垂起下方长时间滞留。"
+    }
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "尾部液压跳板轴架：1 挺 FN M240D 7.62mm 或 GAU-21 .50 BMG 机枪",
+      "部分型号曾测试机腹可收放式 BAE IDWS 远程遥控三管 7.62mm GAU-17 机枪塔",
+      "Scavenger 战区定位以超高速垂直突击投送为核心，配备 2,000 发自卫 M134 舱门压制火力"
+    ],
+    "avionicsAndFbw": [
+      "全权三余度数字电传飞控系统（PFCS + AFCS）：在倾转角从 0° 至 97.5° 变动过程中自动连续重构舵面混合控制律",
+      "左推力控制杆（TCL）集成了核心「短舱倾转拇指滚轮（Nacelle Tilt Thumbwheel）」，飞行员可随时精准定位至 52°/74°/96°/90°",
+      "CV-22B 加装 AN/APQ-186 雷达与 FLIR 夜视头盔显示集成"
+    ],
+    "countermeasures": [
+      "AN/ALE-47 自动箔条/红外干扰弹撒布器与机身尾部热焰弹导槽",
+      "发动机短舱高温尾喷口配置红外扩散抑制结构，且短舱倾转时喷流方向随动（0° 朝后、90° 垂射地面扬起强烈热尘）"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "USMC MV-22B 海洋战术双色灰（FS 35237 / FS 36320）",
+        "variants": "MV-22B 现役",
+        "swatches": [
+          {
+            "code": "FS 35237",
+            "label": "机背及短舱顶部蓝灰",
+            "hex": "#626d78"
+          },
+          {
+            "code": "FS 36320",
+            "label": "机腹与垂尾浅灰",
+            "hex": "#8a949e"
+          }
+        ],
+        "notes": "海陆两用高盐雾抑制涂层；本仓专机系统对 MV-22B 默认启用方案 A「隔离护卫·斜切双色」（黄黑冠带短舱与 04 双垂尾）。"
+      },
+      {
+        "name": "AFSOC CV-22B 暗夜灰/碳素灰（FS 36118 Gunship Gray）",
+        "variants": "CV-22B 特战",
+        "swatches": [
+          {
+            "code": "FS 36118",
+            "label": "特战暗灰",
+            "hex": "#4b5156"
+          },
+          {
+            "code": "D350 Tactical",
+            "label": "本仓方案 B 暗绿斜带",
+            "hex": "#343d39"
+          }
+        ],
+        "notes": "特战全夜涂装机身；本仓默认绑定方案 B 暗绿斜带配黄冠带与双垂尾 05 丝印。"
+      }
+    ],
+    "acousticAndDownwash": {
+      "mainRotorRpm": "约 397 RPM（悬停高攻角 ~100% Nr）↔ 333 RPM（84% Nr 固定翼省油巡航）",
+      "bladePassFreqHz": "双 3 叶高频谐波与高桨尖马赫数混合声纹，低飞掠过呈深沉涡桨嗡鸣，悬停接近呈现高能脉动轰鸣",
+      "downwashCharacteristics": "左右 12.6 m 宽翼尖双旋翼产生「Twin-Core（双核裂解下洗）」流场——短舱内侧热尾喷流在 90° 悬停直接压向下洗边界层，对地面目标与 28m 半径尸群形成极其暴烈的双核排空冲击！"
+    }
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_MV-22_b",
+        "displayName": "MV-22B Osprey",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_MV-22_b.json",
+        "armoryRoute": "/armory?unit=US_MV-22_b",
+        "measuredBoundsM": {
+          "width": 24.5069,
+          "height": 9.5261,
+          "length": 18.0677
+        },
+        "realWorldRefM": {
+          "width": 25.54,
+          "height": 6.73,
+          "length": 17.48
+        },
+        "scaleAccuracyNote": "含翼尖双桨扫略全宽 24.51 m / 全长 18.07 m；高单翼左右短舱枢轴 (±6.31m, 4.10m, -0.47m)",
+        "originalTris": 67956,
+        "lod0Tris": 16604,
+        "lod1Tris": 6094,
+        "lod2Tris": 1592,
+        "drawCallsLod0": 8,
+        "parts": "hull + tilt_nacelle_left/right + rotor_left/right（5 槽位父子联动倾转，m_ext_0 主漆面 + m_ext_1 内饰分离）",
+        "exhaustHardpoints": 2
+      },
+      {
+        "unitId": "US_CV-22_b",
+        "displayName": "CV-22B Osprey",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_CV-22_b.json",
+        "armoryRoute": "/armory?unit=US_CV-22_b",
+        "measuredBoundsM": {
+          "width": 24.5069,
+          "height": 9.5261,
+          "length": 18.1454
+        },
+        "realWorldRefM": {
+          "width": 25.54,
+          "height": 6.73,
+          "length": 17.48
+        },
+        "scaleAccuracyNote": "含鼻锥雷达全长 18.15 m、全宽 24.51 m，复用同源 5 槽位机械倾转层级",
+        "originalTris": 69994,
+        "lod0Tris": 17184,
+        "lod1Tris": 6205,
+        "lod2Tris": 1593,
+        "drawCallsLod0": 8,
+        "parts": "hull + tilt_nacelle_left/right + rotor_left/right",
+        "exhaustHardpoints": 2
+      }
+    ],
+    "audioAssets": [
+      {
+        "assetId": "audio:loop:v2:US_V-22_Osprey_Rotor_2b5ede0a",
+        "runtimePath": "local-data/资源库/当前资源/音效/引擎循环/循环V2-US_V-22_Osprey_Rotor-2b5ede0a-8d758d0b69.ogg",
+        "format": "48 kHz 单声道 OGG Opus · 6.38 s 无缝循环（接缝差 0.2021 dB）",
+        "bindingNote": "同时绑定至 US_MV-22_b 与 US_CV-22_b，配合 3D 距离衰减与悬停下洗多普勒风压。"
+      }
+    ],
+    "gameplayConfig": {
+      "configPath": "src/程序化地图/空投编组规则.mjs",
+      "rendererPath": "src/程序化地图/旋翼吊运渲染.mjs",
+      "exteriorFxPath": "src/程序化地图/旋翼外观特效.mjs",
+      "labRoute": "/dev/airdrop-lab?preset=v22",
+      "currentValues": {
+        "cruiseSpeedKmh": 245,
+        "dropSpeedKmh": 50.0,
+        "egressSpeedKmh": 340.0,
+        "conversionCorridorDeg": "52° → 74° → 96°(反推) → 90° → 65° → 0°",
+        "cableLengthM": 7.2,
+        "twinRotorSpanHalfM": 6.4,
+        "downwashRadiusM": 16.0,
+        "tipLightBloomPeak": "≤1.16（零白雾）",
+        "opticsM": 1700,
+        "costPt": 160,
+        "hp": 16
+      }
+    },
+    "phase2Backlog": [
+      "SCAV-132：已实装 MV-22B（隔离护卫默认）与 CV-22B（暗绿斜带默认）含短舱/双垂尾/桨环 5 槽位涂装覆写",
+      "SCAV-134：推进选型 V1 52° 全程可见紧凑外挂、4 段 Conversion Corridor（含 96° 后倾急刹）、短舱随动热排气、38ft 青绿光弧与 16m 双核下洗"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-09",
+      "summary": "新建 V-22 鱼鹰倾转旋翼家族双层权威档案与玩家百科",
+      "changes": [
+        "完成 12 张 5 大分桶 WebP 展示图逐张视觉审校（含 USMC 外挂吊运实战、夜间双绿光环、CMV-22B 倾转起降与双模态三视图）",
+        "本地归档 2 份美国国会 CRS RL31384 与 NPS 保障性研究公有领域报告",
+        "确立选型 V1（半倾转可见外挂）与短舱随动坐标标定基准，直接服务 SCAV-134 动画与 VFX 升级"
+      ]
+    }
+  ]
+}

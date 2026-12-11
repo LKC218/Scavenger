@@ -24,13 +24,19 @@ import {
   createEconomyState,
   stepEconomyTick,
   spendForDeployment,
+  spendForFixedWingSupport,
   recordZoneCapture,
   recordZombieKills,
   creditUnitRetreat,
+  creditInFlightCancel,
   evaluateDefeatSoftLock,
   applySandboxAction,
   getEconomySnapshot,
 } from './经济与增援规则.mjs';
+import {
+  evaluateC17Manifest,
+  evaluateC130SupportOrder,
+} from './空运三档与特种支援规则.mjs';
 
 export const DEFAULT_SUPPLY_TRUCK_RESERVE = 2400;
 export const SUPPLY_AURA_RADIUS_M = 120;
@@ -401,6 +407,56 @@ export class BattlefieldEconomyRunner {
     });
   }
 
+  quoteC17Support(items = []) {
+    return evaluateC17Manifest(items, {
+      tickets: this.state.c17Tickets,
+      cooldownRemainingSec: this.state.c17CooldownSec,
+      scales: this.scales,
+    });
+  }
+
+  trySpendForC17Support(items = []) {
+    const order = this.quoteC17Support(items);
+    const res = spendForFixedWingSupport(this.state, order, this.scales);
+    if (res.ok) {
+      this.state.defeated = false;
+      this.state.defeatReason = '';
+      this._defeatEmitted = false;
+      this._notify('c17_support_spend');
+    }
+    return Object.freeze({ ...res, order });
+  }
+
+  quoteC130Support({ payloadType, vehicle = null, activeDecoyCount = 0 } = {}) {
+    return evaluateC130SupportOrder({
+      payloadType,
+      vehicle,
+      cooldownRemainingSec: this.state.c130CooldownSec,
+      activeDecoyCount,
+      scales: this.scales,
+    });
+  }
+
+  trySpendForC130Support({ payloadType, vehicle = null, activeDecoyCount = 0 } = {}) {
+    const order = this.quoteC130Support({ payloadType, vehicle, activeDecoyCount });
+    const res = spendForFixedWingSupport(this.state, order, this.scales);
+    if (res.ok) {
+      this.state.defeated = false;
+      this.state.defeatReason = '';
+      this._defeatEmitted = false;
+      this._notify('c130_support_spend');
+    }
+    return Object.freeze({ ...res, order });
+  }
+
+  refundInFlightCancel(params = {}) {
+    const res = creditInFlightCancel(this.state, params);
+    if (res.allowed) {
+      this._notify('inflight_cancel_refund');
+    }
+    return res;
+  }
+
   onZombieKills(killCount = 1) {
     const res = recordZombieKills(this.state, killCount, { scales: this.scales });
     if (res && (res.addedWhole > 0 || res.killsProcessed > 0)) {
@@ -459,7 +515,7 @@ export class BattlefieldEconomyRunner {
     });
   }
 
-  _stepSupplyAuraPulse(units = []) {
+  _stepSupplyAuraPulse(units = [], supplyCrates = []) {
     if (!Array.isArray(units) || units.length === 0) return 0;
     let totalConsumed = 0;
 
@@ -533,10 +589,65 @@ export class BattlefieldEconomyRunner {
       }
     }
 
+    // V004 C-130 野战补给箱脉冲（700 物资池 · 60m · 仅服务停稳地面友军，补修速率 1.4×）
+    const crates = Array.isArray(supplyCrates) ? supplyCrates : [];
+    for (const crate of crates) {
+      if (!crate || crate.phase === 'descending' || !(crate.poolRemaining > 1e-6)) continue;
+      if (Number.isFinite(Number(crate.ttlRemainingSec)) && crate.ttlRemainingSec <= 0) continue;
+      const radiusM = Number(crate.radiusM) > 0 ? Number(crate.radiusM) : 60;
+      for (const ally of units) {
+        if (crate.poolRemaining <= 1e-6) break;
+        if (!ally || ally.role === 'fixed_wing' || ally.channel === 'plane') continue;
+        if (ally.destroyed || ally.alive === false || ally.evacuated || ally.deployInbound?.locked) continue;
+        if (crate.requireStationary !== false) {
+          const spd = Number(ally.speedMps ?? ally.speed ?? 0);
+          if (Number.isFinite(spd) && spd > 0.65) continue;
+        }
+        const aPos = readUnitPosXZ(ally);
+        if (!aPos || Math.hypot(aPos.x - crate.x, aPos.z - crate.z) > radiusM) continue;
+
+        const maxHp = Number(ally.maxHp) > 0 ? Number(ally.maxHp) : 0;
+        const curHp = maxHp > 0 ? clamp(Number.isFinite(Number(ally.hp)) ? Number(ally.hp) : maxHp, 0, maxHp) : 0;
+        const missHp = maxHp > 0 ? clamp((maxHp - curHp) / maxHp, 0, 1) : 0;
+        const ammoState = readUnitAmmoState(ally);
+        const missAmmo = ammoState.missingAmmoRatio;
+        if (missHp <= 1e-6 && missAmmo <= 1e-6) continue;
+
+        const stepMissHp = Math.min(missHp, MAX_SUPPLY_HP_PULSE_RATIO * 1.45);
+        const stepMissAmmo = Math.min(missAmmo, MAX_SUPPLY_AMMO_PULSE_RATIO * 1.45);
+        const allyCost = Number.isFinite(Number(ally.deployCost)) && Number(ally.deployCost) > 0
+          ? Math.round(Number(ally.deployCost))
+          : resolveUnitDeployCost(ally, this.scales);
+        const restore = computeSupplyRestoreCost({
+          targetUnitCost: allyCost,
+          vehicle: ally,
+          missingHpRatio: stepMissHp,
+          missingAmmoRatio: stepMissAmmo,
+          availableSupplyReserve: crate.poolRemaining,
+          scales: this.scales,
+        });
+        if (restore.consumedSupply <= 1e-9 && restore.restoredHpRatio <= 1e-9 && restore.restoredAmmoRatio <= 1e-9) continue;
+
+        let hpDelta = 0;
+        if (maxHp > 0 && restore.restoredHpRatio > 0) {
+          const nextHp = Math.min(maxHp, curHp + maxHp * restore.restoredHpRatio);
+          hpDelta = Math.max(0, nextHp - curHp);
+          ally.hp = nextHp;
+          refreshUnitDamageTier(ally);
+        }
+        const ammoDeltaRatio = restore.restoredAmmoRatio > 0 ? applyAmmoRestoreDelta(ally, restore.restoredAmmoRatio) : 0;
+        crate.poolRemaining = Math.max(0, Number((crate.poolRemaining - restore.consumedSupply).toFixed(3)));
+        totalConsumed += restore.consumedSupply;
+        if (hpDelta > 1e-6 || ammoDeltaRatio > 1e-6) {
+          this.onUnitRestored?.(ally, hpDelta, ammoDeltaRatio, crate);
+        }
+      }
+    }
+
     return totalConsumed;
   }
 
-  step(dtSec = 0, { units = [], inFlightAirdrops = 0 } = {}) {
+  step(dtSec = 0, { units = [], inFlightAirdrops = 0, supplyCrates = [] } = {}) {
     const dt = Math.max(0, Math.min(1.0, Number(dtSec) || 0));
     const unitList = Array.isArray(units) ? units : [];
     const activeFieldValue = this.computeActiveFieldValue(unitList);
@@ -561,7 +672,7 @@ export class BattlefieldEconomyRunner {
       let guard = 0;
       while (this._supplyAuraAccumSec >= SUPPLY_AURA_TICK_SEC && guard < 4) {
         this._supplyAuraAccumSec -= SUPPLY_AURA_TICK_SEC;
-        supplyConsumed += this._stepSupplyAuraPulse(unitList);
+        supplyConsumed += this._stepSupplyAuraPulse(unitList, supplyCrates);
         guard += 1;
       }
     }

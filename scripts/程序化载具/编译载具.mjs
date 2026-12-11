@@ -192,7 +192,62 @@ function inferSlot(role, chainNames, isGoldenAssembly) {
 }
 
 // ---------------- 旋翼机独立连通分量安全剥离器 ----------------
-function splitRotorcraftComponents(chunks, anchors, totalTris) {
+const COMPILER_TAIL_CANT_TABLE = [
+  ['US_CH53K', 19.22],
+  ['US_CH53', 21.03],
+  ['US_MH60M_IDAP', 19.52],
+  ['US_MH60M_SOAR', 19.52],
+  ['US_MH60X', 5.0],
+  ['US_RAH66', 9.17],
+  ['US_AH6', 18.2],
+  ['US_MH6', 18.2],
+];
+
+function stripModelIdPrefix(vid = '') {
+  return String(vid || '').replace(/^model:/i, '').trim();
+}
+
+function resolveCompilerTailCantDeg(vid = '') {
+  const upper = stripModelIdPrefix(vid).toUpperCase();
+  for (const [px, deg] of COMPILER_TAIL_CANT_TABLE) {
+    if (upper.startsWith(px.toUpperCase())) return deg;
+  }
+  return 0;
+}
+
+function measureCompInTailFrame(comp, pos, idx, tailAnchor, cosC, sinC) {
+  let minN = Infinity, maxN = -Infinity;
+  let minR = Infinity, maxR = 0;
+  const seen = new Set();
+  for (const t of comp.tris) {
+    for (let k = 0; k < 3; k++) {
+      const vi = idx[t * 3 + k];
+      if (seen.has(vi)) continue;
+      seen.add(vi);
+      const rx = pos[vi * 3] - tailAnchor[0];
+      const ry = pos[vi * 3 + 1] - tailAnchor[1];
+      const rz = pos[vi * 3 + 2] - tailAnchor[2];
+      const alongN = rx * cosC + ry * sinC;
+      const inU = -rx * sinC + ry * cosC;
+      const pr = Math.hypot(inU, rz);
+      if (alongN < minN) minN = alongN;
+      if (alongN > maxN) maxN = alongN;
+      if (pr < minR) minR = pr;
+      if (pr > maxR) maxR = pr;
+    }
+  }
+  return {
+    minN,
+    maxN,
+    midN: (minN + maxN) * 0.5,
+    spanN: maxN - minN,
+    minPlanarR: minR,
+    maxPlanarR: maxR,
+    bladeSpan: Math.max(0, maxR - minR),
+  };
+}
+
+function splitRotorcraftComponents(chunks, anchors, totalTris, vid = '') {
   // 仅当存在旋翼锚点且尚无独立 main_rotor / tail_rotor 时尝试基于空间连通分量安全剥离
   const mainAnchor = anchors.main_rotor;
   const tailAnchor = anchors.tail_rotor;
@@ -204,10 +259,10 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
   const hasTail = chunks.some(c => c.slot === 'tail_rotor');
   if (hasMain && hasTail) return chunks;
 
-  const out = [];
+  const jobs = [];
   for (const ch of chunks) {
     if (ch.slot !== 'hull' || ch.indices.length < 30) {
-      out.push(ch);
+      jobs.push({ ch, comps: null, triCount: ch.indices.length / 3 });
       continue;
     }
     const pos = ch.positions;
@@ -254,19 +309,22 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
       unite(b, c);
     }
 
-    // 统计各连通岛包围盒与三角形列表
-    const comps = new Map();
+    // 统计各连通岛包围盒、最近主桨毂水平距与三角形列表
+    const compsMap = new Map();
     for (let t = 0; t < triCount; t++) {
       const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2];
       const root = find(vRep[a]);
-      let comp = comps.get(root);
+      let comp = compsMap.get(root);
       if (!comp) {
         comp = {
           tris: [],
           minX: Infinity, minY: Infinity, minZ: Infinity,
           maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity,
+          minHorizDistToMain: Infinity,
+          maxHorizDistToMain: 0,
+          slotAssign: 'hull',
         };
-        comps.set(root, comp);
+        compsMap.set(root, comp);
       }
       comp.tris.push(t);
       for (const vi of [a, b, c]) {
@@ -277,36 +335,50 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
         if (x > comp.maxX) comp.maxX = x;
         if (y > comp.maxY) comp.maxY = y;
         if (z > comp.maxZ) comp.maxZ = z;
+        if (mainAnchor) {
+          const dhMain = Math.hypot(x - mainAnchor[0], z - mainAnchor[2]);
+          if (dhMain < comp.minHorizDistToMain) comp.minHorizDistToMain = dhMain;
+          if (dhMain > comp.maxHorizDistToMain) comp.maxHorizDistToMain = dhMain;
+        }
       }
     }
+    const compList = [];
+    for (const comp of compsMap.values()) {
+      comp.sx = comp.maxX - comp.minX;
+      comp.sy = comp.maxY - comp.minY;
+      comp.sz = comp.maxZ - comp.minZ;
+      comp.cx = (comp.minX + comp.maxX) * 0.5;
+      comp.cy = (comp.minY + comp.maxY) * 0.5;
+      comp.cz = (comp.minZ + comp.maxZ) * 0.5;
+      comp.horizSpan = Math.max(comp.sx, comp.sz);
+      comp.maxDim = Math.max(comp.sx, comp.sy, comp.sz);
+      compList.push(comp);
+    }
+    jobs.push({ ch, comps: compList, triCount });
+  }
 
-    const triTargetSlot = new Array(triCount).fill('hull');
-    let mainTrisAdded = 0, tailTrisAdded = 0;
+  let mainTrisAdded = 0, tailTrisAdded = 0;
+  let maxMainBladeR = 0, bladeMinY = Infinity, bladeMaxY = -Infinity;
 
-    for (const comp of comps.values()) {
+  // 第一阶段：纵列双桨直接拆分；常规单旋翼先收主桨叶/内毂，记录叶尖半径与高度带
+  for (const job of jobs) {
+    if (!job.comps) continue;
+    for (const comp of job.comps) {
       const tCnt = comp.tris.length;
       if (tCnt < 6 || tCnt > totalTris * 0.38) continue;
-      const sx = comp.maxX - comp.minX;
-      const sy = comp.maxY - comp.minY;
-      const sz = comp.maxZ - comp.minZ;
-      const cx = (comp.minX + comp.maxX) * 0.5;
-      const cy = (comp.minY + comp.maxY) * 0.5;
-      const cz = (comp.minZ + comp.maxZ) * 0.5;
-      const horizSpan = Math.max(sx, sz);
 
       if (isTandem && mainAnchor && tailAnchor) {
-        // 纵列双主旋翼（CH-47 / MH-47）：按 Z 与 Y 同时归属前/后水平大旋翼
-        const dMain = Math.hypot(cx - mainAnchor[0], cz - mainAnchor[2]);
-        const dTail = Math.hypot(cx - tailAnchor[0], cz - tailAnchor[2]);
-        const isFrontPlane = Math.abs(cy - mainAnchor[1]) <= 1.05 && sy <= 1.4 && (horizSpan >= 2.0 || dMain <= 1.3);
-        const isRearPlane = Math.abs(cy - tailAnchor[1]) <= 1.05 && sy <= 1.4 && (horizSpan >= 2.0 || dTail <= 1.3);
+        const dMain = Math.hypot(comp.cx - mainAnchor[0], comp.cz - mainAnchor[2]);
+        const dTail = Math.hypot(comp.cx - tailAnchor[0], comp.cz - tailAnchor[2]);
+        const isFrontPlane = Math.abs(comp.cy - mainAnchor[1]) <= 1.05 && comp.sy <= 1.4 && (comp.horizSpan >= 2.0 || dMain <= 1.3);
+        const isRearPlane = Math.abs(comp.cy - tailAnchor[1]) <= 1.05 && comp.sy <= 1.4 && (comp.horizSpan >= 2.0 || dTail <= 1.3);
         if (!hasMain && isFrontPlane && dMain <= dTail && dMain <= 9.5 && mainTrisAdded + tCnt <= totalTris * 0.35) {
-          for (const ti of comp.tris) triTargetSlot[ti] = 'main_rotor';
+          comp.slotAssign = 'main_rotor';
           mainTrisAdded += tCnt;
           continue;
         }
         if (!hasTail && isRearPlane && dTail < dMain && dTail <= 9.5 && tailTrisAdded + tCnt <= totalTris * 0.35) {
-          for (const ti of comp.tris) triTargetSlot[ti] = 'tail_rotor';
+          comp.slotAssign = 'tail_rotor';
           tailTrisAdded += tCnt;
           continue;
         }
@@ -314,39 +386,232 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
       }
 
       if (!hasMain && mainAnchor) {
-        const dHoriz = Math.hypot(cx - mainAnchor[0], cz - mainAnchor[2]);
-        // 以 mainAnchor[1] 自身高度为基准，不再拿高耸尾翼顶点卡死重型/低矮主旋翼
-        const nearMainPlane = comp.minY >= mainAnchor[1] - 1.15 && Math.abs(cy - mainAnchor[1]) <= 1.35 && sy <= 2.25;
-        const nearBladeAnchor = bladeAnchors.some(ba => Math.hypot(cx - ba[0], cy - ba[1], cz - ba[2]) <= 4.5);
+        const dHoriz = Math.hypot(comp.cx - mainAnchor[0], comp.cz - mainAnchor[2]);
+        const dTailHoriz = tailAnchor ? Math.hypot(comp.cx - tailAnchor[0], comp.cz - tailAnchor[2]) : Infinity;
+        const rootedNearHub = comp.minHorizDistToMain <= 2.6;
+        const inTailZone = Boolean(tailAnchor) && dTailHoriz < 4.0 && dTailHoriz < dHoriz;
+        const reachesRotorPlane = comp.maxY >= mainAnchor[1] - 0.20;
+        const nearMainPlane = comp.minY >= mainAnchor[1] - 0.90 && Math.abs(comp.cy - mainAnchor[1]) <= 1.15 && comp.sy <= 1.95 && reachesRotorPlane;
+        const nearBladeAnchor = bladeAnchors.some(ba => Math.hypot(comp.cx - ba[0], comp.cy - ba[1], comp.cz - ba[2]) <= 4.5);
         const isBladeOrHub =
-          (horizSpan >= 2.0 && dHoriz <= 12.5 && sy <= 1.55) ||
-          (dHoriz <= 1.35 && comp.minY >= mainAnchor[1] - 0.55 && sy <= 1.35 && horizSpan <= 3.6) ||
-          (nearBladeAnchor && sy <= 1.4 && horizSpan >= 1.5);
-        if (nearMainPlane && isBladeOrHub && mainTrisAdded + tCnt <= totalTris * 0.42) {
-          for (const ti of comp.tris) triTargetSlot[ti] = 'main_rotor';
+          (comp.horizSpan >= 2.0 && dHoriz <= 12.5 && comp.sy <= 1.45) ||
+          (dHoriz <= 1.35 && comp.minY >= mainAnchor[1] - 0.55 && comp.sy <= 1.35 && comp.horizSpan <= 3.6) ||
+          (nearBladeAnchor && comp.sy <= 1.35 && comp.horizSpan >= 1.5);
+        if (rootedNearHub && !inTailZone && nearMainPlane && isBladeOrHub && mainTrisAdded + tCnt <= totalTris * 0.42) {
+          comp.slotAssign = 'main_rotor';
           mainTrisAdded += tCnt;
-          continue;
-        }
-      }
-      if (!hasTail && tailAnchor) {
-        const d3 = Math.hypot(cx - tailAnchor[0], cy - tailAnchor[1], cz - tailAnchor[2]);
-        const maxDim = Math.max(sx, sy, sz);
-        // 常规单旋翼尾桨必位于垂尾左侧或右侧单边，严格排除横跨机身对称中轴线 x=0 的垂直尾翼本体
-        const straddlesCenterline = comp.minX < -0.07 && comp.maxX > 0.07;
-        const isSideMounted = !straddlesCenterline && Math.abs(cx) >= 0.08 && sx <= 0.72;
-        if (isSideMounted && d3 <= 1.35 && maxDim <= 3.8 && tailTrisAdded + tCnt <= totalTris * 0.12) {
-          for (const ti of comp.tris) triTargetSlot[ti] = 'tail_rotor';
-          tailTrisAdded += tCnt;
+          if (comp.horizSpan >= 2.0) {
+            if (comp.maxHorizDistToMain > maxMainBladeR) maxMainBladeR = comp.maxHorizDistToMain;
+            if (comp.minY < bladeMinY) bladeMinY = comp.minY;
+            if (comp.maxY > bladeMaxY) bladeMaxY = comp.maxY;
+          }
         }
       }
     }
+  }
 
-    if (mainTrisAdded === 0 && tailTrisAdded === 0) {
+  // 主桨 Pass 2：按大型主桨实测高度带收纳外圈桨根折叠卡箍与阻尼连杆（严格隔离下方固定斜盘与机身顶盖）
+  if (!isTandem && !hasMain && mainAnchor && maxMainBladeR >= 5.5 && bladeMinY < bladeMaxY) {
+    const outerHubLimitR = Math.min(2.15, Math.max(1.40, maxMainBladeR * 0.25));
+    const minPass2Y = Math.max(bladeMinY - 0.14, mainAnchor[1] - 0.45);
+    for (const job of jobs) {
+      if (!job.comps) continue;
+      for (const comp of job.comps) {
+        if (comp.slotAssign !== 'hull') continue;
+        const tCnt = comp.tris.length;
+        if (tCnt < 6 || tCnt > 600) continue;
+        const dHoriz = Math.hypot(comp.cx - mainAnchor[0], comp.cz - mainAnchor[2]);
+        const dTailHoriz = tailAnchor ? Math.hypot(comp.cx - tailAnchor[0], comp.cz - tailAnchor[2]) : Infinity;
+        if (dTailHoriz < 4.0 && dTailHoriz < dHoriz) continue;
+        if (
+          dHoriz <= outerHubLimitR &&
+          comp.minY >= minPass2Y &&
+          comp.maxY <= bladeMaxY + 0.14 &&
+          comp.sy <= 0.50 &&
+          comp.horizSpan <= 1.60 &&
+          mainTrisAdded + tCnt <= totalTris * 0.42
+        ) {
+          comp.slotAssign = 'main_rotor';
+          mainTrisAdded += tCnt;
+        }
+      }
+    }
+  }
+
+  // 尾桨斜轴感知两阶段安全剥离（支持 20.5° 大叶、RAH-66 涵道尾扇，严防异侧天线/垂尾/平尾端板混入）
+  if (!isTandem && !hasTail && tailAnchor) {
+    const cleanSlug = stripModelIdPrefix(vid);
+    const cantRad = (resolveCompilerTailCantDeg(cleanSlug) * Math.PI) / 180;
+    const cosC = Math.cos(cantRad);
+    const sinC = Math.sin(cantRad);
+    const isFenestron = /^US_RAH66/i.test(cleanSlug);
+
+    const tailCands = [];
+    for (const job of jobs) {
+      if (!job.comps) continue;
+      for (const comp of job.comps) {
+        if (comp.slotAssign !== 'hull') continue;
+        const tCnt = comp.tris.length;
+        if (tCnt < 6 || tCnt > totalTris * 0.25) continue;
+        const d3 = Math.hypot(comp.cx - tailAnchor[0], comp.cy - tailAnchor[1], comp.cz - tailAnchor[2]);
+        if (d3 > 4.5) continue;
+        const proj = measureCompInTailFrame(comp, job.ch.positions, job.ch.indices, tailAnchor, cosC, sinC);
+        const straddlesCenterline = comp.minX < -0.07 && comp.maxX > 0.07;
+        const dYZ = Math.hypot(comp.cy - tailAnchor[1], comp.cz - tailAnchor[2]);
+        tailCands.push({ comp, tCnt, straddlesCenterline, dYZ, ...proj });
+      }
+    }
+
+    if (isFenestron) {
+      let fenNSum = 0;
+      let fenNW = 0;
+      for (const c of tailCands) {
+        if (
+          c.tCnt >= 8 &&
+          c.tCnt <= 300 &&
+          c.minPlanarR <= 0.42 &&
+          c.maxPlanarR >= 0.55 &&
+          c.maxPlanarR <= 0.88 &&
+          c.spanN <= 0.26 &&
+          c.comp.maxDim <= 0.82 &&
+          c.comp.maxY < tailAnchor[1] + 0.95
+        ) {
+          fenNSum += c.midN * c.tCnt;
+          fenNW += c.tCnt;
+        }
+      }
+      const fenPlaneN = fenNW > 0 ? fenNSum / fenNW : 0;
+      for (const c of tailCands) {
+        if (
+          c.tCnt >= 8 &&
+          c.tCnt <= 300 &&
+          c.minPlanarR <= 0.42 &&
+          c.maxPlanarR <= 0.88 &&
+          c.spanN <= 0.26 &&
+          Math.abs(c.midN - fenPlaneN) <= 0.09 &&
+          c.comp.maxDim <= 0.82 &&
+          c.comp.maxY < tailAnchor[1] + 0.95 &&
+          tailTrisAdded + c.tCnt <= totalTris * 0.14
+        ) {
+          c.comp.slotAssign = 'tail_rotor';
+          tailTrisAdded += c.tCnt;
+        }
+      }
+    } else {
+      // Stage 1：用最贴近尾桨旋转轴线的核心种子岛锁定真实侧向 rotorSideX 与锚点平面偏移
+      const seeds = tailCands
+        .filter(c => (
+          !c.straddlesCenterline &&
+          Math.abs(c.comp.cx) >= 0.08 &&
+          c.spanN <= 0.65 &&
+          c.comp.maxDim <= 1.25 &&
+          c.tCnt <= totalTris * 0.08 &&
+          c.dYZ <= 0.55 &&
+          Math.abs(c.midN) <= 1.15
+        ))
+        .sort((a, b) => a.dYZ - b.dYZ || b.tCnt - a.tCnt);
+
+      const bestSeed = seeds[0] || null;
+      const rotorSideX = bestSeed
+        ? Math.sign(bestSeed.comp.cx)
+        : (Math.abs(tailAnchor[0]) >= 0.08 ? Math.sign(tailAnchor[0]) : 0);
+      const seedN = bestSeed ? bestSeed.midN : 0;
+
+      if (rotorSideX !== 0) {
+        // Stage 2A：收录核心桨毂与近轴叶片
+        const stage2A = [];
+        let coreMaxR = 0;
+        let coreNSum = 0, coreNW = 0;
+        let outerNSum = 0, outerNW = 0;
+        for (const c of tailCands) {
+          const outward = rotorSideX * (c.midN - seedN);
+          if (
+            !c.straddlesCenterline &&
+            Math.sign(c.comp.cx) === rotorSideX &&
+            Math.abs(c.comp.cx) >= 0.08 &&
+            c.spanN <= 0.72 &&
+            outward >= -0.42 &&
+            outward <= 0.95 &&
+            c.minPlanarR <= 0.85 &&
+            c.maxPlanarR <= 2.30 &&
+            c.comp.maxDim <= 2.40 &&
+            tailTrisAdded + c.tCnt <= totalTris * 0.14
+          ) {
+            c.comp.slotAssign = 'tail_rotor';
+            tailTrisAdded += c.tCnt;
+            stage2A.push(c);
+            if (c.maxPlanarR > coreMaxR) coreMaxR = c.maxPlanarR;
+            coreNSum += c.midN * c.tCnt;
+            coreNW += c.tCnt;
+          }
+        }
+        for (const c of stage2A) {
+          if (c.maxPlanarR >= Math.min(0.45, coreMaxR * 0.55)) {
+            outerNSum += c.midN * c.tCnt;
+            outerNW += c.tCnt;
+          }
+        }
+        const bladePlaneN = outerNW > 0 ? outerNSum / outerNW : (coreNW > 0 ? coreNSum / coreNW : seedN);
+
+        // Stage 2B：径向外延大桨叶（收纳 CH-53K/E 独立 2.15m 实体尾桨叶及斜置尾桨越过 x=0 的上方桨叶，排除远处端板与垂直尾翼）
+        const rootConnectLimit = Math.max(1.05, coreMaxR + 0.22);
+        for (const c of tailCands) {
+          if (c.comp.slotAssign !== 'hull') continue;
+          const cantedCrossOk =
+            Math.abs(cantRad) >= 0.15 &&
+            (rotorSideX > 0 ? c.comp.maxX >= 0.12 : c.comp.minX <= -0.12) &&
+            rotorSideX * c.comp.cx >= -0.05 &&
+            Math.abs(c.midN - bladePlaneN) <= 0.22 &&
+            c.spanN <= 0.32 &&
+            c.minPlanarR <= 0.45 &&
+            c.maxPlanarR <= 2.20;
+          const sideOk =
+            (!c.straddlesCenterline && Math.sign(c.comp.cx) === rotorSideX && Math.abs(c.comp.cx) >= 0.20) ||
+            cantedCrossOk;
+          if (
+            sideOk &&
+            c.spanN <= 0.55 &&
+            Math.abs(c.midN - bladePlaneN) <= 0.38 &&
+            c.minPlanarR <= rootConnectLimit &&
+            c.maxPlanarR <= 3.45 &&
+            c.bladeSpan >= 0.65 &&
+            c.comp.maxDim <= 2.90 &&
+            c.tCnt <= 400 &&
+            tailTrisAdded + c.tCnt <= totalTris * 0.14
+          ) {
+            c.comp.slotAssign = 'tail_rotor';
+            tailTrisAdded += c.tCnt;
+          }
+        }
+      }
+    }
+  }
+
+  const out = [];
+  for (const job of jobs) {
+    const { ch, comps, triCount } = job;
+    if (!comps) {
+      out.push(ch);
+      continue;
+    }
+    let hasSplit = false;
+    for (const comp of comps) {
+      if (comp.slotAssign !== 'hull') {
+        hasSplit = true;
+        break;
+      }
+    }
+    if (!hasSplit) {
       out.push(ch);
       continue;
     }
 
-    // 按新槽位拆出子块
+    const triTargetSlot = new Array(triCount).fill('hull');
+    for (const comp of comps) {
+      if (comp.slotAssign === 'hull') continue;
+      for (const ti of comp.tris) triTargetSlot[ti] = comp.slotAssign;
+    }
+
     const bySlot = new Map();
     for (let t = 0; t < triCount; t++) {
       const s = triTargetSlot[t];
@@ -357,6 +622,8 @@ function splitRotorcraftComponents(chunks, anchors, totalTris) {
       }
       bucket.push(t);
     }
+    const pos = ch.positions;
+    const idx = ch.indices;
     for (const [slotName, tList] of bySlot.entries()) {
       const vMap = new Map();
       const nPos = [], nNorm = [], nUv = [], nIdx = [];
@@ -1368,7 +1635,7 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
     role === 'rotorcraft' && !isGoldenAssembly
       ? (hasTiltAnchors
           ? splitTiltrotorComponents(rawChunks, anchors)
-          : splitRotorcraftComponents(rawChunks, anchors, totalOrigTris))
+          : splitRotorcraftComponents(rawChunks, anchors, totalOrigTris, vid))
       : rawChunks;
 
   // 2b. 过滤不可见/过小/内藏假可动槽位（如运输机舱门微枪、迫击炮车内藏炮管、微小传感器），归并回有效父槽或 hull
@@ -1398,7 +1665,9 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
       const sz = sb.max[2] - sb.min[2];
       const maxDim = Math.max(sx, sy, sz);
       const tris = preTris.get(sn) || 0;
-      const isTiny = tris < 240 || maxDim < 0.72;
+      const isTiny = sn === 'tail_rotor'
+        ? (tris < 40 || maxDim < 0.50)
+        : (tris < 240 || maxDim < 0.72);
       const isTransportDoorGun = role === 'rotorcraft' && sn === 'gun' && !isAttackHeli;
       // 地面载具若炮管/炮塔完全藏于车体内部（如迫击炮舱内炮管）且顶部未明显探出，则视为内藏件归并入 hull
       const isHiddenInsideHull =
@@ -1851,17 +2120,22 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
 
   // 7. 同源生成 LOD0 / LOD1 / LOD2
   const approxRadius = Math.hypot(wholeMax[0] - wholeMin[0], wholeMax[1] - wholeMin[1], wholeMax[2] - wholeMin[2]) * 0.5;
-  const lod0BaseBudget = Math.min(13800, rule.lod0_target_tris || 13200);
+  const isLargeAircraft = (role === 'rotorcraft' || role === 'fixed_wing') && approxRadius > 8.5;
+  const lod0BaseBudget = isLargeAircraft
+    ? Math.min(22000, Math.max(rule.lod0_target_tris || 13200, 21000))
+    : Math.min(13800, rule.lod0_target_tris || 13200);
   const lod0Budget =
     retryLevel === 0
       ? lod0BaseBudget
       : retryLevel === 1
         ? Math.round(lod0BaseBudget * 1.45)
         : Math.min(weldedTotalTris, 26000);
-  const lod0Error = retryLevel === 0 ? 0.0095 : retryLevel === 1 ? 0.0035 : 0.0014;
+  const lod0Error = retryLevel === 0 ? (isLargeAircraft ? 0.0042 : 0.0095) : retryLevel === 1 ? 0.0035 : 0.0014;
   const skipLod0Simp = retryLevel >= 2 && weldedTotalTris <= 26000;
 
-  const lod1Budget = Math.min(2900, rule.lod1_target_tris || 2800);
+  const lod1Budget = isLargeAircraft
+    ? Math.min(4600, Math.max(rule.lod1_target_tris || 2800, 4400))
+    : Math.min(2900, rule.lod1_target_tris || 2800);
   // LOD2 兼顾清晰剪影（保巨型运输机 T 型垂尾/长拖车底盘/四叶旋翼不塌断）与极小体积(全库129车<=2.4MiB)
   const lod2Budget = approxRadius > 6.2 || role === 'rotorcraft' ? 1350 : 980;
 
@@ -1881,10 +2155,10 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
       lockBorder: false,
       useAttributes: true,
       skipSimplify: skipLod0Simp,
-      cullMicroAreaSq: retryLevel === 0 && weldedTotalTris > 90000 ? 4e-7 : 0,
+      cullMicroAreaSq: 0,
     });
 
-    // LOD1 严格使用带属性保轮廓减面，严禁无属性二刀流破坏垂尾与旋翼，旋翼槽位进一步收紧误差
+    // LOD1 严格使用带属性保轮廓减面，彻底取消暴力删面（杜绝受油管/支撑杆中段被削空形成悬浮探头）
     const minKeep1 = isRotorSlot
       ? Math.min(g0.indices.length / 3, 460)
       : isTiltNacelleSlot
@@ -1893,11 +2167,11 @@ async function compileOneVehicle(vEntry, rule, sharedHashMap, outDir, retryLevel
           ? Math.min(g0.indices.length / 3, 300)
           : 140;
     const target1 = Math.max(minKeep1, Math.round(lod1Budget * share));
-    const g1 = simplifyGeo(g0, target1, isRotorSlot ? 0.007 : (isTiltNacelleSlot ? 0.014 : 0.019), {
+    const g1 = simplifyGeo(g0, target1, isRotorSlot ? 0.007 : (isTiltNacelleSlot ? 0.014 : (isLargeAircraft ? 0.011 : 0.019)), {
       lockBorder: false,
       useAttributes: true,
       skipSimplify: false,
-      cullMicroAreaSq: isRotorSlot ? 0 : 1.5e-5,
+      cullMicroAreaSq: 0,
       allowGeomFallback: false,
       fallbackSloppy: false,
     });

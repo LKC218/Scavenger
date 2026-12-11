@@ -1586,9 +1586,13 @@ body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit
 body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card:hover .scv-card-eye-btn,
 body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card:focus-within .scv-card-eye-btn,
 body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card.active .scv-card-eye-btn,
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card.is-inbound-locked .scv-card-eye-btn,
+body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit-card.is-transport-locked .scv-card-eye-btn,
 .scv-unit-card:hover .scv-card-eye-btn,
 .scv-unit-card:focus-within .scv-card-eye-btn,
-.scv-unit-card.active .scv-card-eye-btn {
+.scv-unit-card.active .scv-card-eye-btn,
+.scv-unit-card.is-inbound-locked .scv-card-eye-btn,
+.scv-unit-card.is-transport-locked .scv-card-eye-btn {
   display: inline-flex;
   opacity: 0.96;
   color: var(--ui-text-primary);
@@ -4957,11 +4961,6 @@ body[data-input-mode="gamepad"] .scv-unit-detail-card {
   min-height: 34px;
 }
 
-.scv-tray-foot.has-cargo .ui-deploy-cargo-bar {
-  padding-bottom: 5px;
-  border-bottom: 1px dashed rgba(240, 211, 114, 0.24);
-}
-
 .scv-tray-foot-main {
   display: flex;
   align-items: center;
@@ -5390,7 +5389,7 @@ body[data-input-mode="gamepad"] .scv-unit-detail-card {
   flex: 0 0 auto;
 }
 
-/* 1. 发牌桌专注模式：隐藏重复左上收起钮收回 42px + 双底角平滑滑出 + 托盘满高贴底 0 留白 + 动态整行均摊卡高 */
+/* 1. 路线 A 桌面左上极简发牌侧栏：保留 60%+ 活体 3D 战场、右上雷达 + [F1]/[F2] 与右下 Live PiP/命令盘全常驻 */
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table #hud-deploy-rail,
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-pick #hud-deploy-rail {
   opacity: 0;
@@ -5402,201 +5401,330 @@ body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-scheme-b-ba
   position: relative;
 }
 
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-tr-radar-wing {
-  opacity: 0;
-  transform: translate3d(28px, -14px, 0);
-  pointer-events: none;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cg-shoulder {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 6px);
-  opacity: 0;
-  transform: translate3d(-32px, 20px, 0);
-  pointer-events: none;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-br-wing {
-  position: absolute;
-  right: var(--scv-hud-inset-x);
-  bottom: var(--scv-hud-inset-bottom);
-  opacity: 0;
-  transform: translate3d(32px, 20px, 0);
-  pointer-events: none;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-tr-radar-wing > *,
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cg-shoulder > *,
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-br-wing > * {
-  pointer-events: none !important;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-slot {
-  width: 100%;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
-  width: 100% !important;
-  max-width: 1680px;
-  height: 168px;
-  padding: 5px 10px 6px;
-  gap: 3px;
-  margin-inline: auto;
-  background: linear-gradient(180deg, rgba(15, 19, 28, 0.72) 0%, rgba(10, 13, 20, 0.66) 100%);
-  backdrop-filter: var(--ui-blur-hud);
-  -webkit-backdrop-filter: var(--ui-blur-hud);
-  border: 1px solid rgba(240, 211, 114, 0.42);
-  border-radius: var(--ui-r-surface);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.10);
-}
-
-body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-card-deck {
-  height: 148px;
-  padding: 4px 8px 5px;
-}
-
-body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-card-deck {
-  height: 182px;
-  padding: 6px 12px 6px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-tabs {
-  height: 26px;
-  padding-bottom: 4px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-tab {
-  height: 21px;
-  padding: 0 8px;
-  font-size: 11px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-cards-grid {
-  padding-top: 2px;
-  padding-bottom: 2px;
-  gap: 6px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck:not(.is-expanded) .scv-cards-grid {
-  flex: 0 1 auto;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck.is-no-overflow .scv-gp-wing-cap {
-  display: none;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck:not(.is-expanded) .scv-deck-drop-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  flex: 0 0 134px;
-  padding: 0 10px;
-  border-radius: var(--ui-r-control);
-  border: 1px dashed rgba(240, 211, 114, 0.28);
-  background: rgba(240, 211, 114, 0.035);
-  color: rgba(240, 211, 114, 0.72);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck.is-drop-ready .scv-deck-drop-slot {
-  border-color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.14);
-  color: var(--ui-state-select);
-}
-
-html[data-ui-glass="solid"] body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
-  background: var(--ui-bg-pod-elevated);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-card-deck {
-    background: var(--ui-bg-pod-elevated);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table #btn-deck-expand {
+/* 桌面端隐藏旧手柄专用分类项、底部三档运力坞与内嵌详情窗（手柄模式 body[data-input-mode="gamepad"] 完整保留） */
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .scv-gp-only-pill,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-foot,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-inspect-pane,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-actions {
   display: none !important;
 }
 
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deck-deal-hint {
-  display: inline-flex;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card {
-  flex: 0 0 86px;
-  width: 86px;
-  min-width: 86px;
-  transform: none;
-  cursor: grab;
-  user-select: none;
-}
-
-body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-unit-card {
-  flex: 0 0 76px;
-  width: 76px;
-  min-width: 76px;
-}
-
-body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-unit-card {
-  flex: 0 0 94px;
-  width: 94px;
-  min-width: 94px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card:active {
-  cursor: grabbing;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-hdr {
-  height: 20px;
-  padding: 0 3px 0 4px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-footer {
-  padding: 6px 4px 3px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-name {
-  font-size: 10px;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .ui-card-recall-btn {
-  display: inline-flex;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-unit-card .scv-card-eye-btn {
-  display: none !important;
-}
-
-/* 方案 1：发牌桌居中收束（21:9 上限 1680px）+ 稀疏页签自适应紧贴 + JS 动态整行均摊卡高 */
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer {
+  --scv-left-rail-w: 360px;
   top: 0 !important;
   left: var(--scv-hud-inset-x);
-  right: var(--scv-hud-inset-x);
-  width: auto;
-  max-width: min(calc(100% - var(--scv-hud-inset-x) * 2), 1680px);
-  margin-inline: auto;
-  max-height: 100% !important;
-  --scv-tray-card-h: 176px;
-  --scv-tray-gap: 8px;
-  --scv-tray-rows: 3;
+  right: auto;
+  width: var(--scv-left-rail-w);
+  max-width: calc(100vw - var(--scv-hud-inset-x) * 2);
+  margin: 0;
+  padding: 10px 11px 11px;
+  gap: 7px;
+  max-height: var(--scv-rail-max-h, 100%) !important;
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid var(--ui-line-obsidian);
+  box-shadow: var(--ui-shadow-pod), var(--ui-rim-glass);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity var(--ui-dur-micro) ease,
+    transform var(--ui-dur-standard) var(--ui-ease-mech),
+    border-color var(--ui-dur-micro) ease,
+    box-shadow var(--ui-dur-micro) ease;
+  --scv-tray-card-h: 92px;
+  --scv-tray-gap: 7px;
+  --scv-tray-rows: 4;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer {
+  --scv-left-rail-w: 268px;
+  padding: 7px 8px 8px;
+  gap: 5px;
+  --scv-tray-gap: 6px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-deploy-drawer {
+  --scv-left-rail-w: 408px;
+  padding: 11px 12px 12px;
+  gap: 8px;
 }
 
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer.is-collapsed {
   min-height: 0 !important;
   bottom: auto;
+  opacity: 0;
+  transform: translate3d(-18px, 0, 0);
+  pointer-events: none;
+  transition:
+    opacity var(--ui-dur-exit) var(--ui-ease-exit),
+    transform var(--ui-dur-exit) var(--ui-ease-exit);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer.is-drag-faded {
+  opacity: 0.25;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer.is-cancel-zone {
+  opacity: 0.94;
+  border-color: rgba(255, 102, 122, 0.72);
+  box-shadow: 0 0 0 1px rgba(255, 102, 122, 0.36), 0 14px 36px rgba(0, 0, 0, 0.62);
+}
+
+.scv-rail-cancel-veil {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  border-radius: inherit;
+  background: rgba(34, 12, 18, 0.84);
+  border: 1px dashed rgba(255, 114, 132, 0.72);
+  color: #ff9eaa;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.scv-deploy-drawer.is-cancel-zone .scv-rail-cancel-veil {
+  display: flex;
+}
+
+.scv-rail-chrome {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 6px !important;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scv-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+.scv-rail-head-l,
+.scv-rail-head-r {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scv-rail-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(240, 211, 114, 0.12);
+  border: 1px solid rgba(240, 211, 114, 0.34);
+  color: var(--ui-state-select);
+  flex: 0 0 auto;
+}
+
+.scv-rail-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+}
+
+.scv-rail-search-count {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #8ee6ff;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  white-space: nowrap;
+}
+
+.scv-rail-search-count[hidden] {
+  display: none !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-quota {
+  display: inline-flex;
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(212, 222, 236, 0.88);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.scv-rail-close-btn {
+  height: 23px !important;
+  min-height: 23px !important;
+  padding: 0 8px !important;
+  font-size: 11px !important;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.scv-rail-autofollow-btn {
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(212, 222, 236, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+.scv-rail-autofollow-btn.is-active {
+  color: var(--ui-state-select);
+  border-color: rgba(240, 211, 114, 0.56);
+  background: rgba(240, 211, 114, 0.16);
+  box-shadow: 0 0 8px rgba(240, 211, 114, 0.24);
+}
+#canvas-host[data-scv-transport-hover="1"] canvas {
+  cursor: pointer;
+}
+.scv-unit-card.is-transport-locked {
+  border-color: rgba(240, 211, 114, 0.65) !important;
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.34), var(--ui-shadow-hud, 0 8px 20px rgba(0,0,0,0.45));
+}
+
+.scv-rail-cats {
+  display: flex;
+  align-items: center;
+  gap: 3px !important;
+  width: 100%;
+  padding: 2px;
+  border-radius: var(--ui-r-control);
+  background: rgba(6, 9, 15, 0.44);
+  border: 1px solid var(--ui-line-subtle);
+  flex-wrap: nowrap !important;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  padding: 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  justify-content: center;
+  white-space: nowrap;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ui-text-secondary);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill:hover:not(.active) {
+  color: var(--ui-text-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-cats.is-flip-enhanced > .ui-flip-ink {
+  background: linear-gradient(135deg, rgba(240, 211, 114, 0.24), rgba(240, 211, 114, 0.11));
+  border: 1px solid rgba(240, 211, 114, 0.62);
+  box-shadow: 0 0 12px rgba(240, 211, 114, 0.18), inset 0 1px 0 rgba(255, 240, 180, 0.18);
+  border-radius: var(--ui-r-sm);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-cats.is-flip-enhanced > .ui-deploy-cat-pill.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-state-select);
+  text-shadow: 0 0 10px rgba(240, 211, 114, 0.28);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill.is-deck-pill {
+  flex: 0 0 30px;
+  padding: 0;
+  font-size: 13px;
+}
+
+.scv-rail-search-toggle {
+  flex: 0 0 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+  transition: border-color var(--ui-dur-micro) ease, background var(--ui-dur-micro) ease, color var(--ui-dur-micro) ease;
+}
+
+.scv-rail-search-toggle:hover,
+.scv-rail-search-toggle.active {
+  border-color: rgba(240, 211, 114, 0.54);
+  background: rgba(240, 211, 114, 0.14);
+  color: var(--ui-state-select);
+}
+
+.scv-rail-search-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.scv-rail-search-row[hidden] {
+  display: none !important;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-rail-search-row .scv-deploy-search {
+  width: 100%;
+  max-width: 100%;
+  height: 27px;
+  padding: 2px 26px 2px 9px;
+  font-size: 11.5px;
+}
+
+.scv-rail-search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translate3d(0, -50%, 0);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ui-text-muted);
+  font-size: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scv-rail-search-clear:hover {
+  color: var(--ui-text-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.scv-rail-search-clear[hidden] {
+  display: none !important;
 }
 
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-body {
@@ -5610,31 +5738,374 @@ body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-draw
   flex: 1 1 auto;
   height: 100%;
   max-height: 100% !important;
-  padding: 8px 10px 8px 12px !important;
-  gap: var(--scv-tray-gap, 8px) !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  padding: 4px 2px 6px 0 !important;
+  gap: var(--scv-tray-gap, 7px) !important;
   grid-auto-rows: auto;
   align-content: start;
   box-sizing: border-box !important;
 }
 
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-inspect-pane {
-  height: 100%;
-  max-height: 100%;
-}
-
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-foot {
-  margin-top: auto;
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-deploy-tray-grid.is-fit-no-scroll {
+  overflow-y: hidden !important;
 }
 
 body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card {
-  height: var(--scv-tray-card-h, 176px);
-  min-height: var(--scv-tray-card-h, 176px);
+  position: relative;
+  height: var(--scv-tray-card-h, 92px);
+  min-height: var(--scv-tray-card-h, 92px);
+  border-radius: 7px;
   cursor: grab;
   user-select: none;
+  --mx: 50%;
+  --my: 50%;
+  background: linear-gradient(180deg, rgba(22, 28, 39, 0.88) 0%, rgba(12, 16, 24, 0.94) 100%);
+  transition:
+    transform var(--ui-dur-standard) var(--ui-ease-enter),
+    border-color var(--ui-dur-micro) var(--ui-ease-enter),
+    box-shadow var(--ui-dur-standard) var(--ui-ease-enter);
 }
 
-body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:active {
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:hover:not(.is-quota-full):not(.is-rearming) {
+  transform: translate3d(0, -2px, 0);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:active:not(.is-quota-full):not(.is-rearming) {
   cursor: grabbing;
+  transform: translate3d(0, 1px, 0);
+  transition-duration: var(--ui-dur-instant);
+  transition-timing-function: var(--ui-ease-exit);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-reticle-brackets {
+  z-index: 4;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-reticle-brackets i {
+  width: 8px;
+  height: 8px;
+  --hc-col: var(--ui-state-select);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:is(:hover, :focus-visible, .is-flyout-open, .is-picking) > .ui-reticle-brackets i {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-portrait-wrap {
+  inset: 16px 5px 16px 5px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-portrait-wrap .ui-veh-sprite-stage {
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-content: center;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-portrait-wrap .ui-veh-sprite {
+  opacity: 0.96;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card::after {
+  background:
+    linear-gradient(180deg, rgba(6, 9, 14, 0.42) 0%, transparent 26%),
+    linear-gradient(180deg, transparent 58%, rgba(7, 10, 15, 0.88) 100%);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:hover:not(.is-quota-full):not(.is-rearming)::after {
+  background:
+    radial-gradient(155px circle at var(--mx) var(--my), rgba(240, 211, 114, 0.18), transparent 66%),
+    linear-gradient(180deg, rgba(6, 9, 14, 0.42) 0%, transparent 26%),
+    linear-gradient(180deg, transparent 58%, rgba(7, 10, 15, 0.88) 100%);
+}
+
+/* 色彩语义解耦：地面卡本体回归中性冷银灰，高饱和绿/金/橙全权留给 3 档旋翼运费与拖放投影 */
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card[data-channel="ground"] {
+  border-color: rgba(182, 196, 214, 0.22);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card[data-channel="ground"]::before {
+  background: linear-gradient(180deg, rgba(196, 208, 224, 0.14) 0%, rgba(16, 21, 30, 0.08) 46%, rgba(8, 11, 16, 0.90) 100%);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card[data-channel="ground"] .ui-portrait-role,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card[data-channel="ground"] .ui-portrait-quota {
+  color: rgba(206, 216, 230, 0.86);
+  background: rgba(15, 20, 28, 0.78);
+  border-color: rgba(196, 208, 224, 0.24);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card.is-flyout-open {
+  border-color: rgba(240, 211, 114, 0.86);
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.42), 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-top {
+  padding: 4px 5px;
+  gap: 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-tags {
+  width: 100%;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-role {
+  height: 18px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  line-height: 18px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-foot {
+  padding: 9px 15px 5px 6px;
+  gap: 1px;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-name {
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-meta {
+  display: none;
+}
+
+.scv-rail-card-arrow {
+  display: none;
+  position: absolute;
+  right: 4px;
+  bottom: 5px;
+  z-index: 4;
+  font-size: 11px;
+  line-height: 1;
+  color: rgba(206, 216, 232, 0.48);
+  pointer-events: none;
+  transition: color var(--ui-dur-micro) ease, transform var(--ui-dur-micro) var(--ui-ease-enter);
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-card-arrow {
+  display: inline-flex;
+}
+
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card:hover .scv-rail-card-arrow,
+body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card.is-flyout-open .scv-rail-card-arrow {
+  color: var(--ui-state-select);
+  transform: translate3d(2px, 0, 0);
+}
+
+@keyframes scvTierBadgePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(240, 211, 114, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 5px rgba(240, 211, 114, 0);
+  }
+}
+
+.scv-deploy-drawer.is-tier-pulsing .ui-portrait-card[data-channel="ground"] .scv-card-cost-badge {
+  animation: scvTierBadgePulse 0.34s ease-out 1;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-head {
+  min-height: 28px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-title {
+  font-size: 15px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill {
+  height: 30px;
+  font-size: 12.5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill.is-deck-pill {
+  flex: 0 0 32px;
+  font-size: 14px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-rail-search-toggle {
+  flex: 0 0 30px;
+  height: 30px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="xl"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-name {
+  font-size: 13px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-head {
+  min-height: 22px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-emblem {
+  width: 18px;
+  height: 18px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-title {
+  font-size: 12.5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-quota {
+  height: 19px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-rail-close-btn {
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 0 6px !important;
+  font-size: 10px !important;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill {
+  height: 23px;
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill.is-deck-pill {
+  flex: 0 0 25px;
+  font-size: 11.5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-rail-search-toggle {
+  flex: 0 0 23px;
+  height: 23px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-portrait-wrap {
+  inset: 13px 4px 12px 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-top {
+  padding: 3px 4px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-role {
+  height: 15px;
+  padding: 0 4px;
+  font-size: 8.5px;
+  line-height: 15px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-foot {
+  padding: 8px 13px 4px 5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-name {
+  font-size: 10.5px;
+}
+
+body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size="compact"] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-reticle-brackets i {
+  width: 7px;
+  height: 7px;
+}
+
+@media (max-width: 1380px) {
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer {
+    --scv-left-rail-w: 268px;
+    padding: 7px 8px 8px;
+    gap: 5px;
+    --scv-tray-gap: 6px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-head {
+    min-height: 22px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-emblem {
+    width: 18px;
+    height: 18px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .scv-rail-title {
+    font-size: 12.5px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-quota {
+    height: 19px;
+    padding: 0 5px;
+    font-size: 10px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-rail-close-btn {
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0 6px !important;
+    font-size: 10px !important;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill {
+    height: 23px;
+    padding: 0 4px;
+    font-size: 10.5px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-rail-cats .ui-deploy-cat-pill.is-deck-pill {
+    flex: 0 0 25px;
+    font-size: 11.5px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-rail-search-toggle {
+    flex: 0 0 23px;
+    height: 23px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-portrait-wrap {
+    inset: 13px 4px 12px 4px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-top {
+    padding: 3px 4px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-role {
+    height: 15px;
+    padding: 0 4px;
+    font-size: 8.5px;
+    line-height: 15px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-foot {
+    padding: 8px 13px 4px 5px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-name {
+    font-size: 10.5px;
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card .ui-reticle-brackets i {
+    width: 7px;
+    height: 7px;
+  }
+}
+
+html[data-ui-glass="solid"] body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer {
+  background: var(--ui-bg-pod-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer {
+    background: var(--ui-bg-pod-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+[data-ui-motion="reduced"] body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer,
+[data-ui-motion="reduced"] body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card {
+  transition: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer,
+  body:not([data-input-mode="gamepad"]) #hud-grid.is-deploy-table .scv-deploy-drawer .ui-portrait-card {
+    transition: none !important;
+  }
 }
 
 /* 2. 左键选点退避模式：上方托盘缩成 36px 提示条 + 右上 9km 雷达顺滑滑回 + 右下状态舱保持退避 */
@@ -5735,18 +6206,89 @@ body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-grid.is-deploy-pick)
 .scv-card-cost-badge {
   display: inline-flex;
   align-items: center;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 3px;
+  gap: 5px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 4px;
   font-family: var(--ui-font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
   color: var(--ui-state-select);
-  background: rgba(16, 20, 28, 0.84);
-  border: 1px solid rgba(240, 211, 114, 0.40);
+  background: rgba(14, 18, 26, 0.88);
+  border: 1px solid rgba(240, 211, 114, 0.42);
   white-space: nowrap;
+}
+
+.scv-card-cost-badge .scv-cost-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.scv-card-cost-badge .scv-cost-ico {
+  flex: 0 0 auto;
+  display: block;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-card-cost-badge {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-cost-badge {
+  height: 17px;
+  padding: 0 5px;
+  gap: 4px;
+  font-size: 9.5px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-card-cost-badge .scv-cost-dot {
+  width: 5px;
+  height: 5px;
+}
+
+@media (max-width: 1380px) {
+  #canvas-host[data-ui-size] .scv-card-cost-badge {
+    height: 17px;
+    padding: 0 5px;
+    gap: 4px;
+    font-size: 9.5px;
+  }
+  #canvas-host[data-ui-size] .scv-card-cost-badge .scv-cost-dot {
+    width: 5px;
+    height: 5px;
+  }
+}
+
+.scv-card-cost-badge.is-tier-ch47 {
+  color: #38e5c0;
+  border-color: rgba(56, 229, 192, 0.50);
+  background: rgba(10, 32, 28, 0.88);
+}
+
+.scv-card-cost-badge.is-tier-ch53 {
+  color: #f0d372;
+  border-color: rgba(240, 211, 114, 0.52);
+  background: rgba(30, 26, 12, 0.88);
+}
+
+.scv-card-cost-badge.is-tier-v22 {
+  color: #ff8c3a;
+  border-color: rgba(255, 140, 58, 0.56);
+  background: rgba(38, 20, 10, 0.90);
+}
+
+.scv-card-cost-badge.is-air-self {
+  color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.52);
+  background: rgba(28, 16, 42, 0.88);
 }
 
 .scv-card-cost-badge.is-rearm-discount {
@@ -5757,8 +6299,8 @@ body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-grid.is-deploy-pick)
 
 .scv-card-cost-badge.is-shortage {
   color: var(--ui-state-danger);
-  border-color: rgba(255, 82, 102, 0.52);
-  background: rgba(42, 14, 20, 0.88);
+  border-color: rgba(255, 82, 102, 0.56);
+  background: rgba(42, 14, 20, 0.90);
 }
 
 .ui-portrait-card.is-cant-afford {
@@ -5870,4 +6412,1624 @@ body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-grid.is-deploy-pick)
   justify-content: flex-end;
   gap: 10px;
   margin-top: 4px;
+}
+
+/* ============================================================
+   V004 旋翼三档比例理财 · 全局 8 槽空域 · 540p 瘦身横幅 · 小地图下方固定翼双胶囊（SCAV-125 / SCAV-127）
+   ============================================================ */
+
+.scv-top-airspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scv-top-airspace.is-full .scv-airspace-val {
+  color: var(--ui-state-danger);
+}
+
+.scv-airspace-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.scv-airspace-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.scv-airspace-pips i {
+  display: block;
+  width: 5px;
+  height: 10px;
+  border-radius: 1.5px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background-color 160ms ease;
+}
+
+.scv-airspace-pips.is-dock i {
+  width: 6px;
+  height: 9px;
+}
+
+/* 空中作战单位免运费提示条 */
+.scv-air-exempt-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(177, 151, 252, 0.12);
+  border: 1px solid rgba(177, 151, 252, 0.34);
+  color: var(--ui-text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+
+.scv-air-exempt-bar[hidden] {
+  display: none !important;
+}
+
+.scv-air-exempt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ui-ch-plane, #b197fc);
+  box-shadow: 0 0 8px rgba(177, 151, 252, 0.72);
+  flex: 0 0 auto;
+}
+
+/* 纯三档旋翼胶囊底栏 */
+.scv-transport-dock.is-v004-rotor-3 .scv-transport-dock-ctrl {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-width: 74px;
+}
+
+.scv-rotor-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.scv-transport-card.scv-rotor-pill {
+  min-width: 148px;
+  padding: 5px 10px 5px 7px;
+}
+
+.scv-transport-card.scv-rotor-pill.is-tier-ch47.is-locked {
+  border-color: rgba(56, 229, 192, 0.78);
+  background: rgba(56, 229, 192, 0.14);
+}
+
+.scv-transport-card.scv-rotor-pill.is-tier-ch53.is-locked {
+  border-color: rgba(240, 211, 114, 0.82);
+  background: rgba(240, 211, 114, 0.14);
+}
+
+.scv-transport-card.scv-rotor-pill.is-tier-v22.is-locked {
+  border-color: rgba(255, 140, 58, 0.84);
+  background: rgba(255, 140, 58, 0.16);
+}
+
+/* 540p 瘦身落点横幅（≤ 600px）与三档秒切胶囊（角标 1×） */
+.scv-deploy-pick-banner.is-slim-540p {
+  max-width: min(600px, calc(100vw - 260px));
+  padding: 5px 10px;
+}
+
+.scv-deploy-pick-banner.is-slim-540p .ui-deploy-pick-hint {
+  display: none;
+}
+
+.scv-deploy-pick-banner.is-shift-rapid {
+  border-color: rgba(240, 211, 114, 0.88);
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.34), 0 8px 24px rgba(0, 0, 0, 0.54);
+}
+
+.scv-deploy-pick-banner.is-slim-540p.is-shift-rapid {
+  max-width: min(980px, calc(100vw - 48px));
+}
+
+.scv-deploy-pick-banner.is-slim-540p.is-shift-rapid .ui-deploy-pick-left {
+  flex: 0 1 auto;
+  overflow: visible;
+}
+
+.scv-deploy-pick-banner.is-slim-540p.is-shift-rapid .ui-deploy-pick-title {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scv-deploy-pick-banner.is-slim-540p.is-shift-rapid .ui-deploy-pick-hint {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(240, 211, 114, 0.18);
+  border: 1px solid rgba(240, 211, 114, 0.56);
+  color: var(--ui-state-select);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.scv-pick-tier-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scv-pick-tier-pills[hidden] {
+  display: none !important;
+}
+
+.scv-pick-tier-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(15, 18, 26, 0.78);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.scv-pick-tier-btn:hover {
+  border-color: var(--ui-line-strong);
+  color: var(--ui-text-primary);
+}
+
+.scv-pick-tier-btn.is-active {
+  color: var(--ui-text-primary);
+  border-color: rgba(240, 211, 114, 0.78);
+  background: rgba(240, 211, 114, 0.16);
+}
+
+.scv-pick-tier-btn.is-tier-ch47.is-active {
+  border-color: rgba(56, 229, 192, 0.8);
+  background: rgba(56, 229, 192, 0.16);
+}
+
+.scv-pick-tier-btn.is-tier-v22.is-active {
+  border-color: rgba(255, 140, 58, 0.85);
+  background: rgba(255, 140, 58, 0.18);
+}
+
+.scv-pick-tier-eta {
+  font-size: 10px;
+  opacity: 0.86;
+}
+
+.scv-pick-tier-once {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #ff8c3a;
+  color: #0d0e13;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 12px;
+  pointer-events: none;
+}
+
+.scv-pick-tier-once[hidden] {
+  display: none !important;
+}
+
+/* 右上角小地图正下方右缘：固定翼独立特种支援双胶囊与弹出配置浮层 */
+.scv-fw-support-dock {
+  position: relative;
+  margin-top: 8px;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  pointer-events: auto;
+  z-index: calc(var(--ui-z-hud) + 6);
+}
+
+.scv-fw-support-dock[hidden] {
+  display: none !important;
+}
+
+.scv-fw-support-pills {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scv-fw-pill {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(13, 15, 22, 0.86);
+  border: 1px solid rgba(177, 151, 252, 0.34);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.scv-fw-pill:hover,
+.scv-fw-pill.is-open,
+.scv-fw-pill.is-targeting {
+  border-color: rgba(240, 211, 114, 0.82);
+  background: rgba(24, 27, 39, 0.94);
+}
+
+.scv-fw-pill.is-targeting {
+  box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45), 0 8px 22px rgba(0, 0, 0, 0.52);
+}
+
+.scv-fw-kbd {
+  flex: 0 0 auto;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(177, 151, 252, 0.16);
+  border: 1px solid rgba(177, 151, 252, 0.48);
+  color: #e4dcff;
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scv-fw-pill-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scv-fw-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.scv-fw-pill-top strong {
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-fw-pill-sub {
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-fw-ticket,
+.scv-fw-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--ui-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  background: rgba(56, 229, 192, 0.16);
+  color: var(--ui-state-safe);
+  border: 1px solid rgba(56, 229, 192, 0.42);
+}
+
+.scv-fw-ticket.is-has-ticket {
+  background: rgba(240, 211, 114, 0.2);
+  color: var(--ui-state-select);
+  border-color: rgba(240, 211, 114, 0.56);
+}
+
+.scv-fw-ticket.is-cd,
+.scv-fw-badge.is-cd {
+  background: rgba(255, 184, 0, 0.14);
+  color: var(--ui-state-warn);
+  border-color: rgba(255, 184, 0, 0.42);
+}
+
+.scv-fw-cd-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 0%;
+  background: var(--ui-state-warn);
+  transition: width 220ms linear;
+}
+
+/* 左侧展开配置浮层（居中落于顶部 Toast 与右下实况窗之间的黄金留白区，绝不遮挡雷达与命令盘） */
+.scv-fw-popover {
+  position: absolute;
+  bottom: -62px;
+  top: auto;
+  right: calc(100% + 10px);
+  width: 318px;
+  max-width: calc(100vw - 270px);
+  padding: 10px 12px;
+  border-radius: var(--ui-r-md);
+  background: rgba(13, 15, 22, 0.95);
+  border: 1px solid rgba(240, 211, 114, 0.44);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: calc(var(--ui-z-hud) + 14);
+}
+
+.scv-fw-popover[hidden] {
+  display: none !important;
+}
+
+.scv-fw-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+
+.scv-fw-pop-head strong {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+}
+
+.scv-fw-pop-meta {
+  font-size: 10.5px;
+  color: var(--ui-state-select);
+}
+
+.scv-fw-pop-close {
+  padding: 2px 7px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ui-text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.scv-fw-pop-close:hover {
+  color: var(--ui-text-primary);
+  border-color: var(--ui-line-strong);
+}
+
+.scv-fw-preset-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.scv-fw-preset-btn {
+  padding: 4px 6px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scv-fw-preset-btn.is-active {
+  border-color: rgba(177, 151, 252, 0.78);
+  background: rgba(177, 151, 252, 0.18);
+  color: #efe9ff;
+}
+
+.scv-fw-roster-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.scv-fw-roster-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: var(--ui-r-sm);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--ui-line-soft);
+}
+
+.scv-fw-roster-nm {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-text-primary);
+  min-width: 0;
+}
+
+.scv-fw-roster-nm small {
+  font-size: 9.5px;
+  color: var(--ui-text-secondary);
+  font-weight: 500;
+}
+
+.scv-fw-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scv-fw-stepper b {
+  min-width: 14px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.scv-fw-step-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ui-text-primary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.scv-fw-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.scv-fw-payload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.scv-fw-payload-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.scv-fw-payload-card.is-active {
+  border-color: rgba(240, 211, 114, 0.76);
+  background: rgba(240, 211, 114, 0.11);
+}
+
+.scv-fw-payload-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.scv-fw-payload-top .is-safe { color: var(--ui-state-safe); }
+.scv-fw-payload-top .is-warn { color: var(--ui-state-warn); }
+.scv-fw-payload-top .is-express { color: #ff8c3a; }
+
+.scv-fw-payload-card small {
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+  line-height: 1.35;
+}
+
+.scv-fw-lapes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.scv-fw-lapes-chip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--ui-line-soft);
+  background: rgba(15, 18, 26, 0.8);
+  color: var(--ui-text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scv-fw-lapes-chip.is-active {
+  border-color: #ff8c3a;
+  background: rgba(255, 140, 58, 0.2);
+  color: #ffd3b3;
+}
+
+.scv-fw-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-line-soft);
+}
+
+.scv-fw-pop-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.scv-fw-pop-summary b {
+  font-size: 12px;
+  color: var(--ui-state-select);
+}
+
+.scv-fw-pop-summary small {
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-fw-pop-summary small.is-warn {
+  color: var(--ui-state-danger);
+}
+
+body.is-fw-support-targeting canvas {
+  cursor: crosshair;
+}
+
+/* 16:9 / 21:9 矮视口（960×540 / 1280×540 等 max-height<=620px）严防雷达+双胶囊与右下命令盘碰撞 */
+@media (max-width: 1080px) {
+  .scv-fw-support-dock {
+    width: 198px;
+    margin-top: 6px;
+  }
+  .scv-fw-pill {
+    padding: 4px 7px;
+    gap: 6px;
+  }
+  .scv-fw-pill-top {
+    font-size: 10.5px;
+  }
+  .scv-fw-pill-sub {
+    font-size: 9.2px;
+  }
+  .scv-fw-popover {
+    width: 288px;
+    padding: 8px 10px;
+  }
+  .scv-deploy-pick-banner.is-slim-540p:not(.is-shift-rapid) {
+    max-width: min(580px, calc(100vw - 220px));
+  }
+}
+
+@media (max-height: 620px) {
+  #canvas-host .scv-radar-dock:not(.is-expanded-map) {
+    --scv-mm-size: 136px;
+  }
+  .scv-fw-support-dock {
+    width: 248px;
+    margin-top: 4px;
+  }
+  .scv-fw-support-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .scv-fw-pill {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .scv-fw-pill-top {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .scv-fw-pill-sub {
+    display: none;
+  }
+  .scv-fw-kbd {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 3px;
+    font-size: 9px;
+  }
+  .scv-fw-ticket,
+  .scv-fw-badge {
+    padding: 0 3px;
+    font-size: 9px;
+  }
+  .scv-fw-popover {
+    top: -120px;
+    bottom: auto;
+    width: 296px;
+    padding: 7px 9px;
+  }
+  .scv-deploy-pick-banner.is-slim-540p:not(.is-shift-rapid) {
+    max-width: min(580px, calc(100vw - 220px));
+  }
+  body:not([data-input-mode="gamepad"]) #canvas-host[data-ui-size] #hud-grid.is-deploy-table .scv-deploy-drawer {
+    --scv-left-rail-w: 264px;
+    padding: 6px 7px 6px;
+    gap: 4px;
+  }
+}
+
+/* ====== SCAV-141 路线 A 浮层：3 机选运力浮盘、详情悬停浮卡、直拖卡影与战场跟随胶囊 ====== */
+.scv-airlift-flyout[hidden],
+.scv-deploy-hover-pop[hidden],
+.scv-drag-ghost-card[hidden],
+.scv-drag-cursor-tag[hidden] {
+  display: none !important;
+}
+
+@keyframes scvFlyoutIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes scvFlyoutOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+}
+
+@keyframes scvFlyoutRowIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.scv-airlift-flyout {
+  position: absolute;
+  z-index: 36;
+  width: 364px;
+  padding: 10px 11px 9px;
+  border-radius: var(--ui-r-surface);
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid var(--ui-line-accent);
+  box-shadow: var(--ui-shadow-pod), var(--ui-rim-glass);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  --af-arrow-y: 50%;
+  animation: scvFlyoutIn var(--ui-dur-standard) var(--ui-ease-mech) both;
+}
+
+.scv-airlift-flyout.is-leaving {
+  pointer-events: none;
+  animation: scvFlyoutOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.scv-airlift-flyout.is-fresh-open .af-row {
+  animation: scvFlyoutRowIn var(--ui-dur-standard) var(--ui-ease-enter) both;
+  animation-delay: calc(var(--af-stagger-i, 0) * 24ms);
+}
+
+#canvas-host[data-ui-size="xl"] .scv-airlift-flyout {
+  width: 396px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout {
+  width: 308px;
+  padding: 8px 9px;
+  gap: 6px;
+}
+
+.scv-airlift-flyout .af-pointer {
+  position: absolute;
+  left: -6px;
+  top: var(--af-arrow-y);
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background: rgba(15, 20, 30, 0.94);
+  border-left: 1px solid rgba(240, 211, 114, 0.42);
+  border-bottom: 1px solid rgba(240, 211, 114, 0.42);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.scv-airlift-flyout .af-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scv-airlift-flyout .af-head-main {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.scv-airlift-flyout .af-unit-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-airlift-flyout .af-unit-base {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+  white-space: nowrap;
+}
+
+.scv-airlift-flyout .af-close-btn {
+  flex: 0 0 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ui-text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.scv-airlift-flyout .af-close-btn:hover {
+  border-color: rgba(240, 211, 114, 0.54);
+  color: var(--ui-state-select);
+}
+
+.scv-airlift-flyout .af-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scv-airlift-flyout .af-row {
+  position: relative;
+  overflow: hidden;
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px 7px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--ui-dur-micro) ease,
+    background var(--ui-dur-micro) ease;
+}
+
+.scv-airlift-flyout .af-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 2.5px;
+  border-radius: 0 2px 2px 0;
+  background: var(--af-accent);
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.scv-airlift-flyout .af-row:hover::before,
+.scv-airlift-flyout .af-row.is-last-used::before {
+  opacity: 1;
+}
+
+.scv-airlift-flyout .af-row.tier-ch47 {
+  --af-accent: #38e5c0;
+}
+
+.scv-airlift-flyout .af-row.tier-ch53 {
+  --af-accent: #f0d372;
+}
+
+.scv-airlift-flyout .af-row.tier-v22 {
+  --af-accent: #ff8c3a;
+}
+
+.scv-airlift-flyout .af-row.is-last-used,
+.scv-airlift-flyout .af-row:hover {
+  border-color: color-mix(in srgb, var(--af-accent) 68%, transparent);
+  background: color-mix(in srgb, var(--af-accent) 12%, rgba(14, 18, 28, 0.86));
+}
+
+.scv-airlift-flyout .af-row.is-shortage {
+  opacity: 0.62;
+}
+
+.scv-airlift-flyout .af-row.is-airspace-full {
+  border-style: dashed;
+}
+
+.scv-airlift-flyout .af-kbd {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--af-accent);
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid color-mix(in srgb, var(--af-accent) 44%, transparent);
+}
+
+.scv-airlift-flyout .af-craft-box {
+  position: relative;
+  width: 76px;
+  height: 52px;
+  flex: 0 0 76px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--af-accent);
+  background: radial-gradient(ellipse at 50% 62%, rgba(44, 52, 68, 0.54) 0%, rgba(11, 14, 21, 0.92) 82%);
+  border: 1px solid color-mix(in srgb, var(--af-accent) 28%, rgba(255, 255, 255, 0.12));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.scv-airlift-flyout .af-craft-stage.ui-veh-sprite-stage {
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-content: center;
+}
+
+.scv-airlift-flyout .af-craft-stage .ui-veh-sprite {
+  opacity: 0.96;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
+}
+
+.scv-airlift-flyout .af-row:hover .af-craft-stage .ui-veh-sprite {
+  transform: translate3d(2px, -1px, 0);
+  opacity: 1;
+}
+
+.scv-airlift-flyout .af-craft-x2 {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  z-index: 3;
+  height: 14px;
+  line-height: 14px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #160c04;
+  background: var(--af-accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.scv-airlift-flyout .af-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.scv-airlift-flyout .af-name-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.scv-airlift-flyout .af-name-line strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--af-accent);
+  white-space: nowrap;
+}
+
+.scv-airlift-flyout .af-last-tag,
+.scv-airlift-flyout .af-tandem-tag {
+  padding: 0 4px;
+  height: 15px;
+  line-height: 15px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.scv-airlift-flyout .af-last-tag {
+  color: #0b111a;
+  background: var(--af-accent);
+}
+
+.scv-airlift-flyout .af-tandem-tag {
+  color: #ffd38c;
+  background: rgba(255, 140, 58, 0.22);
+  border: 1px solid rgba(255, 140, 58, 0.52);
+}
+
+.scv-airlift-flyout .af-sub-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+.scv-airlift-flyout .af-spd-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.scv-airlift-flyout .af-spd-bars i {
+  width: 3px;
+  height: 8px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.scv-airlift-flyout .af-spd-bars i.on {
+  background: var(--af-accent);
+}
+
+.scv-airlift-flyout .af-metrics {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.scv-airlift-flyout .af-price {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--af-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.scv-airlift-flyout .af-row.is-shortage .af-price {
+  color: var(--ui-state-danger);
+}
+
+.scv-airlift-flyout .af-eta {
+  font-size: 10.5px;
+  color: var(--ui-text-muted);
+}
+
+.scv-airlift-flyout .af-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: var(--ui-text-muted);
+}
+
+.scv-airlift-flyout .af-airspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-airlift-flyout .af-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.scv-airlift-flyout .af-pips i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  opacity: 0.7;
+}
+
+/* 详情悬停 / 右键固定速览浮卡 */
+.scv-deploy-hover-pop {
+  position: absolute;
+  z-index: 34;
+  width: 316px;
+  padding: 11px 12px;
+  border-radius: var(--ui-r-surface);
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid var(--ui-line-obsidian);
+  box-shadow: var(--ui-shadow-pod), var(--ui-rim-glass);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: scvFlyoutIn var(--ui-dur-standard) var(--ui-ease-mech) both;
+}
+
+.scv-deploy-hover-pop.is-leaving {
+  animation: scvFlyoutOut var(--ui-dur-exit) var(--ui-ease-exit) both;
+}
+
+.scv-deploy-hover-pop.is-pinned {
+  pointer-events: auto;
+  border-color: var(--ui-line-accent);
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deploy-hover-pop {
+  width: 340px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-deploy-hover-pop {
+  width: 280px;
+  padding: 9px 10px;
+  gap: 7px;
+}
+
+.scv-deploy-hover-pop .dhp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scv-deploy-hover-pop .dhp-thumb {
+  width: 76px;
+  height: 57px;
+  flex: 0 0 76px;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 62%, rgba(46, 54, 70, 0.56) 0%, rgba(11, 14, 21, 0.92) 84%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  align-content: center;
+  justify-content: center;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-deploy-hover-pop .dhp-thumb {
+  width: 88px;
+  height: 66px;
+  flex-basis: 88px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-deploy-hover-pop .dhp-thumb {
+  width: 64px;
+  height: 48px;
+  flex-basis: 64px;
+}
+
+.scv-deploy-hover-pop .dhp-thumb .ui-veh-sprite {
+  opacity: 0.98;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+}
+
+.scv-deploy-hover-pop .dhp-title-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.scv-deploy-hover-pop .dhp-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.scv-deploy-hover-pop .dhp-title-row strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-deploy-hover-pop .dhp-role {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: rgba(214, 224, 238, 0.90);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.scv-deploy-hover-pop .dhp-sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-deploy-hover-pop .dhp-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.scv-deploy-hover-pop .dhp-stats.is-grid-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.scv-deploy-hover-pop .dhp-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.scv-deploy-hover-pop .dhp-stats span {
+  font-size: 9.5px;
+  color: var(--ui-text-muted);
+}
+
+.scv-deploy-hover-pop .dhp-stats b {
+  font-size: 11px;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-deploy-hover-pop .dhp-caps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: rgba(6, 9, 15, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.scv-deploy-hover-pop .dhp-cap-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 6px;
+}
+
+.scv-deploy-hover-pop .dhp-cap-lbl {
+  font-size: 10px;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+}
+
+.scv-deploy-hover-pop .dhp-cap-row .ui-rating-pips {
+  width: 100%;
+  height: 8px;
+}
+
+.scv-deploy-hover-pop .dhp-cap-val {
+  font-size: 10px;
+  font-weight: 800;
+  text-align: right;
+  color: var(--ui-text-primary);
+}
+
+.scv-deploy-hover-pop .dhp-weps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scv-deploy-hover-pop .dhp-wep-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--ui-text-secondary);
+}
+
+.scv-deploy-hover-pop .dhp-wep-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.scv-deploy-hover-pop .dhp-wep-ico {
+  flex: 0 0 auto;
+  color: var(--ui-state-select);
+  opacity: 0.88;
+}
+
+.scv-deploy-hover-pop .dhp-wep-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-deploy-hover-pop .dhp-wep-rng {
+  color: var(--ui-text-muted);
+  white-space: nowrap;
+}
+
+.scv-deploy-hover-pop .dhp-foot {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10px;
+  color: rgba(240, 211, 114, 0.88);
+}
+
+/* 老手直拖：侧栏内跟手卡影 + 战场跟手投送胶囊 */
+.scv-drag-ghost-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 162px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid rgba(240, 211, 114, 0.64);
+  box-shadow: var(--ui-shadow-pod), var(--ui-rim-glass);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  opacity: 0.96;
+  transition: opacity var(--ui-dur-instant) ease;
+}
+
+.scv-drag-ghost-card.is-morphed {
+  opacity: 0;
+}
+
+.scv-drag-ghost-card .sdg-thumb {
+  width: 44px;
+  height: 33px;
+  flex: 0 0 44px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.scv-drag-ghost-card .sdg-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.scv-drag-ghost-card .sdg-info strong {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scv-drag-ghost-card .sdg-info span {
+  font-size: 9.5px;
+  color: var(--ui-state-select);
+}
+
+.scv-drag-cursor-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 72;
+  min-width: 224px;
+  max-width: 296px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ui-bg-pod);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  border: 1px solid rgba(240, 211, 114, 0.56);
+  box-shadow: var(--ui-shadow-pod), var(--ui-rim-glass);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  --dct-accent: #f0d372;
+}
+
+.scv-drag-cursor-tag.tier-ch47 {
+  --dct-accent: #38e5c0;
+  border-color: rgba(56, 229, 192, 0.64);
+}
+
+.scv-drag-cursor-tag.tier-ch53 {
+  --dct-accent: #f0d372;
+  border-color: rgba(240, 211, 114, 0.64);
+}
+
+.scv-drag-cursor-tag.tier-v22 {
+  --dct-accent: #ff8c3a;
+  border-color: rgba(255, 140, 58, 0.68);
+}
+
+.scv-drag-cursor-tag.is-air-self {
+  --dct-accent: #c084fc;
+  border-color: rgba(192, 132, 252, 0.64);
+}
+
+.scv-drag-cursor-tag.is-invalid {
+  border-color: rgba(255, 82, 102, 0.78);
+}
+
+.scv-drag-cursor-tag .dct-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.scv-drag-cursor-tag .dct-top strong {
+  color: var(--ui-text-primary);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.scv-drag-cursor-tag .dct-ok {
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  color: var(--dct-accent);
+  white-space: nowrap;
+}
+
+.scv-drag-cursor-tag .dct-warn {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ui-state-danger);
+  white-space: nowrap;
+}
+
+.scv-drag-cursor-tag .dct-tier-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scv-drag-cursor-tag .dct-t-chip {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: var(--ui-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ui-text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  white-space: nowrap;
+}
+
+.scv-drag-cursor-tag .dct-t-chip.active.tier-ch47 {
+  color: #091512;
+  background: #38e5c0;
+  border-color: #38e5c0;
+}
+
+.scv-drag-cursor-tag .dct-t-chip.active.tier-ch53 {
+  color: #171206;
+  background: #f0d372;
+  border-color: #f0d372;
+}
+
+.scv-drag-cursor-tag .dct-t-chip.active.tier-v22 {
+  color: #1c0c04;
+  background: #ff8c3a;
+  border-color: #ff8c3a;
+}
+
+.scv-drag-cursor-tag .dct-t-chip.active.is-air-self {
+  color: #180b26;
+  background: #c084fc;
+  border-color: #c084fc;
+}
+
+.scv-drag-cursor-tag .dct-hint {
+  font-size: 9.5px;
+  color: var(--ui-text-muted);
+}
+
+#canvas-host[data-ui-size="xl"] .scv-airlift-flyout .af-row {
+  grid-template-columns: 22px 84px minmax(0, 1fr) auto;
+}
+
+#canvas-host[data-ui-size="xl"] .scv-airlift-flyout .af-craft-box {
+  width: 84px;
+  height: 58px;
+  flex-basis: 84px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout .af-row {
+  grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+  gap: 7px;
+  padding: 6px 7px 6px 9px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout .af-craft-box {
+  width: 64px;
+  height: 44px;
+  flex-basis: 64px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout .af-unit-name {
+  font-size: 12.5px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout .af-name-line strong {
+  font-size: 12px;
+}
+
+#canvas-host[data-ui-size="compact"] .scv-airlift-flyout .af-price {
+  font-size: 13px;
+}
+
+@media (max-width: 1380px) {
+  #canvas-host[data-ui-size] .scv-airlift-flyout {
+    width: 308px;
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-row {
+    grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 6px 7px 6px 9px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-craft-box {
+    width: 64px;
+    height: 44px;
+    flex-basis: 64px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-unit-name {
+    font-size: 12.5px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-name-line strong {
+    font-size: 12px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-price {
+    font-size: 13px;
+  }
+  #canvas-host[data-ui-size] .scv-deploy-hover-pop {
+    width: 280px;
+    padding: 9px 10px;
+    gap: 7px;
+  }
+  #canvas-host[data-ui-size] .scv-deploy-hover-pop .dhp-thumb {
+    width: 64px;
+    height: 48px;
+    flex-basis: 64px;
+  }
+}
+
+@media (max-height: 620px) {
+  #canvas-host[data-ui-size] .scv-airlift-flyout {
+    width: 308px;
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-row {
+    grid-template-columns: 20px 64px minmax(0, 1fr) auto;
+    gap: 7px;
+    padding: 5px 7px 5px 9px;
+  }
+  #canvas-host[data-ui-size] .scv-airlift-flyout .af-craft-box {
+    width: 64px;
+    height: 44px;
+    flex-basis: 64px;
+  }
+}
+
+html[data-ui-glass="solid"] .scv-airlift-flyout,
+html[data-ui-glass="solid"] .scv-deploy-hover-pop,
+html[data-ui-glass="solid"] .scv-drag-ghost-card,
+html[data-ui-glass="solid"] .scv-drag-cursor-tag {
+  background: var(--ui-bg-pod-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .scv-airlift-flyout,
+  .scv-deploy-hover-pop,
+  .scv-drag-ghost-card,
+  .scv-drag-cursor-tag {
+    background: var(--ui-bg-pod-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+[data-ui-motion="reduced"] .scv-airlift-flyout,
+[data-ui-motion="reduced"] .scv-airlift-flyout.is-leaving,
+[data-ui-motion="reduced"] .scv-airlift-flyout.is-fresh-open .af-row,
+[data-ui-motion="reduced"] .scv-airlift-flyout .af-row,
+[data-ui-motion="reduced"] .scv-deploy-hover-pop,
+[data-ui-motion="reduced"] .scv-deploy-hover-pop.is-leaving {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scv-airlift-flyout,
+  .scv-airlift-flyout.is-leaving,
+  .scv-airlift-flyout.is-fresh-open .af-row,
+  .scv-airlift-flyout .af-row,
+  .scv-deploy-hover-pop,
+  .scv-deploy-hover-pop.is-leaving {
+    animation: none !important;
+    transition: none !important;
+  }
 }

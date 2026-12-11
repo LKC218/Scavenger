@@ -56,60 +56,60 @@ runCase('1. 12类原站造价、4款标杆精校覆写与 GLOBAL_BALANCE_SCALES.
   assert.equal(resolveUnitDeployCost('US_A10'), 345);
   assert.equal(resolveUnitDeployCost('US_AH64D'), 240);
   assert.equal(resolveUnitDeployCost('US_B1B'), 440);
-  assert.equal(computeMinimumDeployableCost(), 125);
+  assert.equal(computeMinimumDeployableCost(), 95);
 
   const scaled = { ...GLOBAL_BALANCE_SCALES, costScale: 1.5 };
   const cfgScaled = deriveEconomyConfig(scaled);
   assert.equal(cfgScaled.initialPoints, 1500);
   assert.equal(cfgScaled.upkeepTaxCap, 3600);
   assert.equal(resolveUnitDeployCost('US_M1A2', scaled), 428);
-  assert.equal(computeMinimumDeployableCost(scaled), 188);
+  assert.equal(computeMinimumDeployableCost(scaled), 143);
 });
 
-// 2. 双段部署计价（批发 vs 零售 / 双机协同 / C-130 LAPES / 作战空军 0 运费）
-runCase('2. 双段部署计价：批发C-17×4 vs 零售V-22、双机联吊、LAPES 与空战单位0运费', () => {
+// 2. V004 比例部署计价（CH-47 0% / CH-53K +15% / V-22 +35% / C-130 LAPES +45% / 空战 0 运费）
+runCase('2. V004 比例部署计价：CH-47免运、V-22双机联吊+35%、C-130 LAPES+45% 与空战0运费', () => {
   const hmmwv = { slug: 'US_HMMWV_BASE', iconKind: 'recon' };
   const m1a2 = { slug: 'US_M1A2_SEP3', iconKind: 'mbt' };
 
-  // 批发：1架 C-17 空降 4 辆 Humvee = 95×4 + 60 = 440（单车 110）
-  const wholesale = computeDeploymentQuote({
+  // CH-47 经济免运：4 辆 Humvee = 95×4 + 0 = 380
+  const econ = computeDeploymentQuote({
     vehicle: hmmwv,
-    tier: 'c17',
-    dispatchGroups: 1,
+    tier: 'ch47',
+    dispatchGroups: 4,
   });
-  assert.equal(wholesale.unitCount, 4);
-  assert.equal(wholesale.unitCostTotal, 380);
-  assert.equal(wholesale.freightCost, 60);
-  assert.equal(wholesale.totalCost, 440);
+  assert.equal(econ.unitCount, 4);
+  assert.equal(econ.unitCostTotal, 380);
+  assert.equal(econ.freightCost, 0);
+  assert.equal(econ.totalCost, 380);
 
-  // 零售：1架 V-22 投 1 辆 Humvee = 95 + 40 = 135
+  // V-22 特快零售：1 辆 Humvee = 95 + round(95*0.35)=33 => 128
   const retail = computeDeploymentQuote({
     vehicle: hmmwv,
     tier: 'v22',
     dispatchGroups: 1,
   });
   assert.equal(retail.unitCount, 1);
-  assert.equal(retail.freightCost, 40);
-  assert.equal(retail.totalCost, 135);
+  assert.equal(retail.freightCost, 33);
+  assert.equal(retail.totalCost, 128);
 
-  // 双机协同重吊：2架 V-22 抬 1 辆 M1A2 = 280 + 80 = 360
+  // 双机协同重吊：2架 V-22 抬 1 辆 M1A2 = 280 + round(280*0.35)=98 => 378
   const tandem = computeDeploymentQuote({
     items: [m1a2],
     tier: 'v22',
   });
   assert.equal(tandem.aircraftCount, 2);
   assert.equal(tandem.unitCostTotal, 280);
-  assert.equal(tandem.freightCost, 80);
-  assert.equal(tandem.totalCost, 360);
+  assert.equal(tandem.freightCost, 98);
+  assert.equal(tandem.totalCost, 378);
 
-  // C-130 LAPES 拉投 M1A2 = 280 + 75 = 355
+  // C-130 LAPES 拉投 M1A2 = 280 + round(280*0.45)=126 => 406（严格高于 V-22 378）
   const lapes = computeDeploymentQuote({
     items: [m1a2],
     tier: 'c130',
   });
   assert.equal(lapes.deliveryMode, 'lapes_extract');
-  assert.equal(lapes.freightCost, 75);
-  assert.equal(lapes.totalCost, 355);
+  assert.equal(lapes.freightCost, 126);
+  assert.equal(lapes.totalCost, 406);
 
   // 作战旋翼/固定翼自身入场无运输机运费
   const a10Buy = computeDeploymentQuote({ items: [{ slug: 'US_A10' }] });
@@ -266,7 +266,7 @@ runCase('9. 固定翼 22% 挂弹出动费与前线补给车定量修补闭环（
 // 10. 死局战败精确触发 & F8 沙盒开关免疫
 runCase('10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000/解锁三区池校验', () => {
   const st = createEconomyState();
-  st.balance = 120;
+  st.balance = 90;
   st.stagePoolRemaining = 0;
 
   // 有兵 / 有空投 / 有就绪飞机 / 或流水池够凑钱 时绝不判负
@@ -274,10 +274,10 @@ runCase('10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000
   assert.equal(evaluateDefeatSoftLock(st, { inFlightAirdrops: 1 }).defeated, false);
   assert.equal(evaluateDefeatSoftLock(st, { readyFixedWingCount: 1 }).defeated, false);
 
-  st.stagePoolRemaining = 10; // 120 + 10 = 130 >= 125
+  st.stagePoolRemaining = 10; // 90 + 10 = 100 >= 95
   assert.equal(evaluateDefeatSoftLock(st, {}).defeated, false);
 
-  // 全空且 120 + 0 < 125 立即判负
+  // 全空且 90 + 0 < 95 立即判负
   st.stagePoolRemaining = 0;
   const lost = evaluateDefeatSoftLock(st, {});
   assert.equal(lost.defeated, true);
@@ -294,10 +294,10 @@ runCase('10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000
   // +1000、解锁三区池与重置经济
   applySandboxAction(st, 'set_infinite', { enabled: false });
   applySandboxAction(st, 'add_points', { amount: 1000 });
-  assert.equal(st.balance, 1120);
+  assert.equal(st.balance, 1090);
   applySandboxAction(st, 'unlock_all_zones');
   assert.equal(st.capturedZones.length, 3);
-  assert.equal(st.balance, 2320);
+  assert.equal(st.balance, 2290);
   const resetSnap = applySandboxAction(st, 'reset');
   assert.equal(resetSnap.balance, 1000);
   assert.equal(resetSnap.capturedZones.length, 0);

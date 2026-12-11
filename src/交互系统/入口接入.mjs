@@ -17,26 +17,11 @@ import { resolveWeaponIconKind } from '../界面规范/图标与标绘.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
 
 const HUD_BLOCK_SELECTOR = [
-  '.ui-pod:not(.scv-mode-banner)',
-  '.scv-roster-flyout',
-  '.scv-editor-drawer',
-  '.scv-deploy-drawer',
-  '.scv-pause-overlay',
-  '.scv-minimap-box',
-  '.scv-radar-dock',
-  '.scv-card-deck',
-  '.scv-deck-popover',
-  '.scv-right-dock',
-  '.scv-unit-detail-card',
-  '.scv-deploy-pick-banner',
-  '.ui-deploy-qty-seg',
-  '.ui-prompt-btn',
-  '.ui-btn',
-  '.ui-select',
-  '.scv-wheel-host',
-  'a',
-  'button',
-  'input',
+  '.ui-pod:not(.scv-mode-banner)', '.scv-roster-flyout', '.scv-editor-drawer', '.scv-deploy-drawer',
+  '.scv-airlift-flyout', '.scv-deploy-hover-pop', '.scv-pause-overlay', '.scv-minimap-box',
+  '.scv-radar-dock', '.scv-card-deck', '.scv-deck-popover', '.scv-right-dock',
+  '.scv-unit-detail-card', '.scv-deploy-pick-banner', '.ui-deploy-qty-seg', '.ui-prompt-btn',
+  '.ui-btn', '.ui-select', '.scv-wheel-host', 'a', 'button', 'input',
 ].join(', ');
 
 export function createTacticalInteraction({
@@ -112,7 +97,7 @@ export function createTacticalInteraction({
       hudBridge.updateHudText?.();
     },
     onFollowChange: (followId) => {
-      if (!followId) {
+      if (!followId || hudBridge.isExternalFollowTarget?.(followId)) {
         selectionCtrl?.notifyCameraFollowStopped?.();
       }
       hudBridge.syncCombatHud?.();
@@ -129,6 +114,10 @@ export function createTacticalInteraction({
     host,
     adapter,
     cameraCtrl,
+    isExternalFollowTarget: id => Boolean(hudBridge.isExternalFollowTarget?.(id)),
+    onRequestEmptyPointClick: (pt, meta) => hudBridge.tryClickTransportFlight?.(pt, meta),
+    onRequestFallbackFollow: () => hudBridge.tryFallbackFollowTransport?.(),
+    onSampleEmptyHover: (lx, ly) => hudBridge.sampleHoverTransportFlight?.(lx, ly),
     onChange: () => {
       hudBridge.syncCombatHud?.();
     },
@@ -973,6 +962,7 @@ export function createTacticalInteraction({
     cleanups.push(
       cameraCtrl.bindMinimapDrag(minimapBox, b1Manifest?.bounds, {
         screenToWorld: minimapScreenToWorld,
+        onBeforeMinimapJump: (ev, pt, box) => Boolean(hudBridge.tryClickMinimapTransport?.(ev, pt, box)),
         onRightClickWorld: (pt, ev) => {
           if (state.paused) return;
           commitMoveCommand({ type: 'move', point: { x: pt.x, z: pt.z } }, Boolean(ev?.shiftKey));
@@ -1554,7 +1544,7 @@ export function createTacticalInteraction({
   });
 
   on(host, 'wheel', e => {
-    if (state.paused || isHudBlockingTarget(e.target, -1)) return;
+    if (state.paused || hudBridge.isExternalCardDragging?.() || isHudBlockingTarget(e.target, -1)) return;
     e.preventDefault();
     cameraCtrl.zoomAtPointer(e.deltaY, e.deltaMode, e.clientX, e.clientY);
   }, { passive: false });
@@ -1580,6 +1570,7 @@ export function createTacticalInteraction({
     if (state.paused) return;
     if (hudBridge.isEditableTarget?.(e.target)) return;
     if (e.ctrlKey || e.metaKey) return;
+    if (hudBridge.handleDeployOverlayKeydown?.(e)) return;
 
     const lk = e.key.toLowerCase();
 
@@ -1956,7 +1947,13 @@ export function createTacticalInteraction({
     saveControlGroup: key => selectionCtrl.saveControlGroup(key),
     recallControlGroup: key => selectionCtrl.recallControlGroup(key),
     queryGroundAt: (lx, ly) => adapter.queryGroundAt(lx, ly),
+    screenClientToWorld: (clientX, clientY) => { const p = toLocal({ clientX, clientY }); return adapter.queryGroundAt(p.x, p.y); },
+    setExternalDeployPreview: preview => overlayLayer.setDeployPreview?.(preview ? { ...preview, externalDrag: true } : null),
+    clearExternalDeployPreview: () => { if (overlayLayer.getDeployPreview?.()?.externalDrag) overlayLayer.setDeployPreview?.(null); },
+    setExtraFocusProvider: fn => adapter.setExtraFocusProvider?.(fn),
+    setTransportOverlayProvider: fn => overlayLayer.setTransportOverlayProvider?.(fn),
     pickUnits: (lx, ly, filter) => adapter.pickUnits(lx, ly, filter),
+    projectWorld: (wx, wy, wz) => adapter.projectWorld(wx, wy, wz),
     projectUnit: id => adapter.projectUnit(id),
     dispose,
   });

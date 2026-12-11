@@ -339,7 +339,7 @@ export function registerDeployDragModule(rt) {
   function bindUpperCardSpringDrag(cardEl, rec) {
     cardEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || document.body.dataset.inputMode === 'gamepad') return;
-      if (e.target.closest('.ui-portrait-info-btn, .ui-portrait-add-btn, .ui-portrait-cargo-stepper')) return;
+      if (e.target.closest('.ui-portrait-info-btn')) return;
       if (rt.v.activeCardDragSession) return;
       if (getCardLiveDeployState(rec).deployDisabled) return;
       const startX = e.clientX;
@@ -585,6 +585,23 @@ export function registerDeployDragModule(rt) {
     }
     if (!next) {
       rt.v.deployHoverSlug = null;
+      rt.fn.closeAirliftFlyout?.(true);
+      rt.fn.hideDeployHoverPop?.(true);
+      rt.v.deploySearchOpen = false;
+      const searchRowEl = document.getElementById('deploy-search-row');
+      if (searchRowEl) searchRowEl.hidden = true;
+      const searchToggleBtn = document.getElementById('btn-deploy-search-toggle');
+      if (searchToggleBtn) {
+        searchToggleBtn.classList.remove('active');
+        searchToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+      const searchInputEl = document.getElementById('deploy-search');
+      if (searchInputEl && searchInputEl.value) searchInputEl.value = '';
+      if (deployFilterState.query) deployFilterState.query = '';
+      const searchCountEl = document.getElementById('deploy-search-count');
+      if (searchCountEl) { searchCountEl.hidden = true; searchCountEl.textContent = ''; }
+      const searchClearEl = document.getElementById('btn-deploy-search-clear');
+      if (searchClearEl) searchClearEl.hidden = true;
       setDeployInspectSlug(null, { toggle: false, instant: true });
     }
     if (next && state.unitDetailOpen) {
@@ -608,12 +625,22 @@ export function registerDeployDragModule(rt) {
         b.classList.toggle('active', b.dataset.cat === norm);
       }
     }
-    if (!state.deployOpen && rt.v.interaction?.getState?.()?.mode === 'deploy') {
+    const curInterMode = rt.v.interaction?.getState?.()?.mode || 'play';
+    if (rt.v.shiftRapidReenterTimer) {
+      window.clearTimeout(rt.v.shiftRapidReenterTimer);
+      rt.v.shiftRapidReenterTimer = 0;
+    }
+    if (!state.deployOpen && curInterMode === 'deploy') {
       state.deployPickReturnTable = false;
+      rt.v.shiftRapidDropCount = 0;
       rt.v.interaction.exitToPlay();
     }
-    if (state.deployOpen && rt.v.interaction?.getState?.()?.mode === 'deploy') {
-      rt.v.interaction.exitToPlay();
+    if (state.deployOpen) {
+      rt.v.shiftRapidDropCount = 0;
+      if (curInterMode !== 'play') {
+        rt.v.interaction?.exitToPlay?.();
+      }
+      rt.fwSupport?.closeAll?.();
     }
     renderDeployRail();
     syncDeployLayoutMode();
@@ -679,6 +706,8 @@ export function registerDeployDragModule(rt) {
       b.classList.toggle('active', b.dataset.cat === nextCat);
     }
     rt.v.deployHoverSlug = null;
+    rt.fn.closeAirliftFlyout?.(true);
+    rt.fn.hideDeployHoverPop?.(true);
     renderDeployRail();
     syncDeployTransportDockUi();
     if (state.deployOpen && hudGridEl?.classList.contains('is-deploy-table')) {

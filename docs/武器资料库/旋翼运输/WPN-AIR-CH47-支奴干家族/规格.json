@@ -1,0 +1,289 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-CH47-支奴干家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "title": "CH-47 支奴干重型纵列双旋翼运输直升机家族（含 MH-47G SOAR）",
+  "englishTitle": "Boeing CH-47F Chinook & MH-47G SOAR Family",
+  "category": "旋翼运输",
+  "role": "纵列双旋翼全天候重型突击运输 · 双钩稳定外挂与 MH-47G 特战崖顶（Pinnacle）尾舱快卸平台",
+  "manufacturer": "Boeing Defense, Space & Security（原 Boeing Vertol / Piasecki）",
+  "primaryOperators": [
+    "美国陆军航空兵（US Army Aviation — CH-47D/F/F Block II）",
+    "美国陆军第160特种作战航空团（160th SOAR(A) 'Night Stalkers' — MH-47E/G）",
+    "英国皇家空军 / 意大利陆军 / 日本陆上自卫队等 20+ 国现役"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "现役核心双型号",
+      "value": "CH-47F / MH-47G",
+      "note": "常规重吊主力 + 160 特战团全天候夜间渗透机王"
+    },
+    {
+      "label": "前/后纵列双桨",
+      "value": "2×18.29 m (3叶)",
+      "note": "异向旋转 + 60° 几何交错啮合零干涉 + 重叠错相间隙 ≥1.5m"
+    },
+    {
+      "label": "三钩吊挂体系",
+      "value": "主 12.7t / 双副 9.1t",
+      "note": "前后副钩协同消除摆动，实机双钩间距收拢至 ±2.0 m"
+    },
+    {
+      "label": "动力与最高极速",
+      "value": "2×4,733 shp (315 km/h)",
+      "note": "两台 Honeywell T55-GA-714A 并联驱动双浆传动轴"
+    },
+    {
+      "label": "崖顶微仰机降",
+      "value": "Pinnacle +3.5°..5.5°",
+      "note": "MH-47G 悬停尾跳板紧贴地表，装甲突击车直接非线形冲出"
+    },
+    {
+      "label": "游弋与空运声学",
+      "value": "6.38s 循环无缝音",
+      "note": "US_Chenook_Rotor_065f0275（双浆 6-叶基频独特低沉拍击）"
+    }
+  ],
+  "variants": [
+    {
+      "code": "CH-47F Block I / II",
+      "name": "美陆军数字座舱主力重吊运输型",
+      "familyGen": "第三代数字化支奴干（2007 IOC，Block II 2024 量产）",
+      "firstFlight": "2001-06-25（CH-47F）",
+      "servicePeriod": "2007–至今（现役）",
+      "engines": "2 × Honeywell T55-GA-714A 涡轴发动机（2 × 4,733 shp / 3,529 kW）",
+      "mainRotor": "前/后各 1 副 3 叶玻璃钢全复合材料异向旋转旋翼，直径 18.29 m（60 ft），前轴前倾 ~9°、后塔更高 ~1.45 m",
+      "tailRotor": "无单独小尾桨；后塔座即第 2 具全尺寸 18.29 m 重型旋翼，通过同步纵贯传动轴与前桨保持严格 60° 机械交错相角",
+      "lengthOverallM": 30.14,
+      "fuselageLengthM": 15.88,
+      "heightM": 5.77,
+      "cabinDimsM": "长 9.14 × 宽 2.29 × 高 1.98 m（贯通尾跳板可直装 HMMWV/ISV）",
+      "emptyWeightKg": 11148,
+      "mtowKg": 22680,
+      "maxExternalLiftKg": 12700,
+      "cruiseSpeedKmh": 291,
+      "rangeKm": 741,
+      "ceilingM": 6100,
+      "troopCapacity": "33–55 名全副武装士兵 或 24 副担架",
+      "highlights": [
+        "集成 Rockwell Collins CAAS 通用航电架构与 DAFCS 数字自动飞控（具备一键悬停保持与近盲自动接地能力）",
+        "整体机械铣削单片式前机身框段大幅减少铆钉数与震动 fatigue，大幅提升外挂高过载耐久",
+        "腹下配有前/中/后三吊钩系统，日常多以「前后双副钩（±2.0m）」联合稳定外挂 M777/HMMWV/船艇消减高速自旋"
+      ]
+    },
+    {
+      "code": "MH-47G SOAR",
+      "name": "第160特战航空团全天候渗透型",
+      "familyGen": "特种作战深度改装旗舰（Block II Renew 进行中）",
+      "firstFlight": "2004-05-06",
+      "servicePeriod": "2004–至今（160th SOAR 现役唯一重型直升机）",
+      "engines": "2 × Honeywell T55-GA-714A（4,867 shp 应急，带红外抑制排气管尾罩）",
+      "mainRotor": "前/后双 3 叶全复合宽弦旋翼，直径 18.29 m（225 RPM，重型大迎角高高原高热载荷性能）",
+      "tailRotor": "纵列后全尺寸 3 叶旋翼（异向旋转 60° 精准错相防碰，零额外尾桨功耗）",
+      "lengthOverallM": 30.14,
+      "fuselageLengthM": 15.88,
+      "heightM": 5.77,
+      "cabinDimsM": "长 9.14 × 宽 2.29 × 高 1.98 m（兼带快速绳降装置、绞车及多门多管 M134 自卫火力）",
+      "emptyWeightKg": 12000,
+      "mtowKg": 24494,
+      "maxExternalLiftKg": 11793,
+      "cruiseSpeedKmh": 280,
+      "rangeKm": 1400,
+      "ceilingM": 6100,
+      "troopCapacity": "44 名特战队员 或 2 台特种突击全地形车（Polaris DAGOR / GMV）",
+      "highlights": [
+        "配备右前伸不可收放空中受油探管（IFR Probe）、AN/APQ-174B/187 地形跟踪/回避多模雷达与机鼻 FLIR 光电转塔",
+        "加宽加厚两侧整体油箱浮筒（Extended-Range Sponsons），内油容积翻倍至 ~7,800 升，无需中途落地即可跨战区奔袭",
+        "擅长在悬崖边缘或窄小山头仅将后起落架与开启尾跳板压触地面的「Pinnacle Landing（崖顶微仰机降）」"
+      ]
+    }
+  ],
+  "slingAndCargoSpec": {
+    "hookSystemName": "CH-47 三钩串联外挂体系与贯通式尾跳板快速投放系统",
+    "hooks": [
+      {
+        "position": "前辅助吊钩（Forward Hook · Z=-2.0 m）",
+        "ratedLb": 20000,
+        "ratedKg": 9072,
+        "usage": "与后辅助吊钩构成纵列双点吊装，防止长尺寸炮架或轮式战车航向风车效应与外八撕裂"
+      },
+      {
+        "position": "中央主吊钩（Center Hook · Z≈0.0 m）",
+        "ratedLb": 28000,
+        "ratedKg": 12700,
+        "usage": "单点最大额定吊重钩（28,000 lb / 12.7 吨），承担超高重量单件工程机械或轻型步战车吊运"
+      },
+      {
+        "position": "后辅助吊钩（Aft Hook · Z=+2.0 m）",
+        "ratedLb": 20000,
+        "ratedKg": 9072,
+        "usage": "与前钩配合双车分批卸载或 M777A2 / HMMWV 复合串吊"
+      }
+    ],
+    "riggingReference": {
+      "standardManuals": [
+        "TM 4-48.09 / MCRP 4-11.3E Vol I（多军种外挂基本操作与双钩载荷分配规范）",
+        "TM 4-48.11 / MCRP 4-11.3E Vol III（CH-47 双点纵列外挂与复合吊具捆绑标准）"
+      ],
+      "standardSlings": "CH-47 双点外挂真实前/后钩中心距为 13.3 ft（约 ±2.0 m），主吊索近似垂直平行下垂并经黄色安全旋转钩与汇流环转入四腿车体吊带；履带/重型载荷额外增配 H 型防挤压横梁或兜底托带（Cradle）。",
+      "groundClearanceRule": "CH-47F 脱钩瞬间主吊钩、汇流环与四条下吊腿不会凭空消失，而是保持柔性阻尼行波甩尾状态由电动绞车匀速回收入腹舱；MH-47G 采用内舱尾部液压跳板滑跑/推卸，全程零外露悬索。",
+      "dualLiftRealWorldNote": "重装双钩严禁盲目拉大至 ±2.6m 以上产生失真「外八字」角；SCAV-133 依据本实测将双钩收拢至 ±2.0 m 实机规范并补齐脱钩保留双黄钩甩尾与 MH-47G 非线性尾门冲出动画。"
+    }
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "左/右前舱门与左后侧窗口：M134D 7.62×51mm 六管加特林机枪（射速 3,000 发/分）或 M240H 7.62mm 通用机枪（本仓配置 2,000 发 M134 自卫压制）",
+      "后液压尾跳板枢轴位：可加装 1 挺 M240H 或 M2 .50 BMG 尾部掩护机枪",
+      "历史武装型号回忆：越战 ACH-47A 'Guns A Go-Go' 曾加装 20mm M24A1 机炮、40mm 自动榴弹发射器及 70mm 火箭巢重火力护航"
+    ],
+    "avionicsAndFbw": [
+      "CAAS 通用航电架构系统（5 块高亮度 NVG 兼容多功能显示器）+ DAFCS 数字自动飞行控制与悬停维持",
+      "MH-47G 专配 Quiet Knight 静默骑士低空地形跟踪毫米波雷达（TF/TA）与前视红外转塔（AN/AAQ-26/36）",
+      "双冗余电传辅助控制与纵列差动总距/纵向周期距混控（通过前后旋翼总距差形成大俯仰控制力矩而无需尾桨）"
+    ],
+    "countermeasures": [
+      "AN/AAQ-24(V) 复仇女神定向红外干扰塔（DIRCM）+ AN/AVR-2B 激光告警 + AN/APR-39 雷达告警",
+      "MH-47G 全覆盖 Kevlar / 陶瓷防弹地板装甲、自封闭抗弹防爆油箱与 IR 红外热抑制排气管尾罩"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "美陆军橄榄褐绿迷彩（CARC Aircraft Green）",
+        "variants": "CH-47F 常规陆航",
+        "swatches": [
+          {
+            "code": "FS 34031",
+            "label": "陆航红外抑制深橄榄绿",
+            "hex": "#454a36"
+          },
+          {
+            "code": "FS 37038",
+            "label": "高可见黑黄双徽 / UNITED STATES ARMY",
+            "hex": "#222421"
+          }
+        ],
+        "notes": "标准陆航单色抗红外涂装，本仓「隔离护卫」空运专机方案 A 在此基础上升级斜切黄黑双色块与后塔座高亮警示帽。"
+      },
+      {
+        "name": "160th SOAR 哑光炭黑/特战深灰",
+        "variants": "MH-47G 夜行者",
+        "swatches": [
+          {
+            "code": "FS 37030",
+            "label": "特战哑光吸波灰黑",
+            "hex": "#303335"
+          },
+          {
+            "code": "D350 Tactical",
+            "label": "本仓方案 B 暗绿重装战术斜带",
+            "hex": "#343d39"
+          }
+        ],
+        "notes": "真机夜间渗透使用低反光灰黑涂层；本仓 MH-47G 默认绑定方案 B「暗绿重装战术斜带 + 探管金环 + 03 后塔丝印」。"
+      }
+    ],
+    "acousticAndDownwash": {
+      "mainRotorRpm": "约 225 RPM（前后双 3 叶旋翼严格同步反向旋转）",
+      "bladePassFreqHz": "双 3 叶交错叠加呈极其独特的 11.25 Hz / 22.5 Hz 低频'Whop-Whop-Whop'爆裂拍击音（源自前后涡流干涉 BVI，数公里外可清晰辨声识机）",
+      "downwashCharacteristics": "前后双核心独立下洗气流在机体下方交汇并沿纵轴两侧喷涌，近地悬停形成椭圆形剧烈双核尘暴；MH-47G 在山地 Cliff/Pinnacle 尽量只以后轮贴地减短扬尘盲区时间。"
+    }
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_Ch47",
+        "displayName": "CH-47 Chinook",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_Ch47.json",
+        "armoryRoute": "/armory?unit=US_Ch47",
+        "measuredBoundsM": {
+          "width": 16.9805,
+          "height": 6.3567,
+          "length": 26.62
+        },
+        "realWorldRefM": {
+          "width": 18.29,
+          "height": 5.77,
+          "length": 30.14
+        },
+        "scaleAccuracyNote": "含旋转桨扫略 26.62 m / 翼宽 16.98 m（主枢轴 Z=-5.37m / 后枢轴 Z=+6.62m，前/后各 3 叶）",
+        "originalTris": 88363,
+        "lod0Tris": 22301,
+        "lod1Tris": 8714,
+        "lod2Tris": 3685,
+        "drawCallsLod0": 6,
+        "parts": "hull (含前/后双塔座) + main_rotor (Z=-5.37m) + tail_rotor (Z=+6.62m，y轴纵列异向错相)",
+        "exhaustHardpoints": 2
+      },
+      {
+        "unitId": "US_MH47",
+        "displayName": "MH-47G SOAR",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_MH47.json",
+        "armoryRoute": "/armory?unit=US_MH47",
+        "measuredBoundsM": {
+          "width": 17.0042,
+          "height": 5.9321,
+          "length": 26.2035
+        },
+        "realWorldRefM": {
+          "width": 18.29,
+          "height": 5.77,
+          "length": 30.14
+        },
+        "scaleAccuracyNote": "含超长受油探管 hull Z[-11.28, 7.95]；前/后枢轴与 US_Ch47 同级精密匹配",
+        "originalTris": 177265,
+        "lod0Tris": 22104,
+        "lod1Tris": 9829,
+        "lod2Tris": 5215,
+        "drawCallsLod0": 7,
+        "parts": "hull (m_main 带 alphaTest=0.383 窗格镂空) + main_rotor + tail_rotor",
+        "exhaustHardpoints": 2
+      }
+    ],
+    "audioAssets": [
+      {
+        "assetId": "audio:loop:v2:US_Chenook_Rotor_065f0275",
+        "runtimePath": "local-data/资源库/当前资源/音效/引擎循环/循环V2-US_Chenook_Rotor-065f0275-8af904deab.ogg",
+        "format": "48 kHz 单声道 OGG Opus · 6.38 s 无缝循环（接缝差 0.0803 dB）",
+        "bindingNote": "同时绑定至 US_Ch47 与 US_MH47，由 MoveEvent 原始采样派生并接入 8 声部空间混音总线。"
+      }
+    ],
+    "gameplayConfig": {
+      "configPath": "src/程序化地图/空投编组规则.mjs",
+      "rendererPath": "src/程序化地图/旋翼吊运渲染.mjs",
+      "exteriorFxPath": "src/程序化地图/旋翼外观特效.mjs",
+      "labRoute": "/dev/airdrop-lab?preset=ch47",
+      "currentValues": {
+        "cruiseSpeedKmh": 245,
+        "dropSpeedKmh": 40.0,
+        "egressSpeedKmh": 275.0,
+        "approachAltM": 58,
+        "hoverAltM": 24,
+        "slingLengthM": 10.5,
+        "dualHookSpacingHalfM": 2.0,
+        "mh47Mode": "Pinnacle 贴地微仰 + 尾舱非线形冲出",
+        "downwashRadiusM": 14.5,
+        "opticsM": 1700,
+        "costPt": 160,
+        "hp": 16
+      }
+    },
+    "phase2Backlog": [
+      "SCAV-132：已实装 US_Ch47（隔离护卫默认）与 US_MH47（暗绿斜带默认）4 档零额外 DrawCall 涂装与双面丝印",
+      "SCAV-133：推进 CH-47 纵列 60° 错相微调（-1.35°/-1.95°）、±2.0m 紧凑双钩脱钩行波收索与 MH-47G Pinnacle 尾舱快卸"
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-09",
+      "summary": "新建 CH-47F / MH-47G 支奴干家族双层权威档案与玩家百科",
+      "changes": [
+        "完成 14 张 6 大分桶 WebP 展示图逐张视觉审校（含实机双钩复合吊运 HMMWV+M119、M777、沙暴下洗、三视图线稿与 540p 涂装对比）",
+        "本地归档 2 份美军公有领域报告（MH-47E 特种航空后勤 NPS 报告与 TM-1-1500-250-23）",
+        "录齐实测 GLB 枢轴/包围盒与错相边界结论（零位已错相 ~60°，仅需微调 -1.35° / -1.95° 保持 ≥1.5m 零碰撞）"
+      ]
+    }
+  ]
+}

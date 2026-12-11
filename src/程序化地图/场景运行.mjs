@@ -4572,7 +4572,7 @@ export class TacticalVehicleAndCombatSystem {
   /**
    * 供 SCAV-73 空投触地瞬间移交地面载具：贴地对齐预设朝向、清零倾斜角并解除锁定正式参战。
    */
-  completeAirdropUnit(unitId, landingPos = null) {
+  completeAirdropUnit(unitId, landingPos = null, landingYaw = null) {
     const unit = this.heroUnits.find(u => u.id === unitId);
     if (!unit) return false;
     if (unit.node && unit.node.parent !== this.root) {
@@ -4581,7 +4581,7 @@ export class TacticalVehicleAndCombatSystem {
     const tx = Number.isFinite(landingPos?.x) ? landingPos.x : (unit.deployInbound?.targetX ?? unit.node.position.x);
     const tz = Number.isFinite(landingPos?.z) ? landingPos.z : (unit.deployInbound?.targetZ ?? unit.node.position.z);
     const gy = this.support.heightAt(tx, tz) || 0;
-    const yaw = Number.isFinite(unit.deployInbound?.facingYaw) ? unit.deployInbound.facingYaw : unit.node.rotation.y;
+    const yaw = Number.isFinite(landingYaw) ? landingYaw : (Number.isFinite(unit.deployInbound?.facingYaw) ? unit.deployInbound.facingYaw : unit.node.rotation.y);
     if (unit.node) {
       unit.node.visible = this.combatMode === 'g01_vehicles';
       unit.node.position.set(tx, gy, tz);

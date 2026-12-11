@@ -1,0 +1,415 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-A10-雷电II攻击机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-08",
+  "title": "A-10 雷电 II 攻击机",
+  "englishTitle": "Fairchild Republic A-10 Thunderbolt II",
+  "category": "空中火力与无人机",
+  "role": "单座亚音速近距空中支援（CAS）攻击机，兼任前进空中管制（FAC-A）与战斗搜救护航（CSAR / Sandy）",
+  "manufacturer": "Fairchild Republic（仙童-共和，1987 年后并入 Fairchild Aircraft；A-10C 航电升级由 Lockheed Martin 主导，新机翼由 Boeing 生产）",
+  "primaryOperators": [
+    "美国空军（USAF：现役战斗机中队，如第 23 联队「飞虎」、第 354/357 中队）",
+    "美国空军国民警卫队（ANG：如马里兰 175 联队、密歇根 127 联队、爱达荷 124 联队）",
+    "美国空军预备役司令部（AFRC：如第 442 联队、第 924 大队）",
+    "历史编队：驻欧美空军 USAFE（英国本特沃特斯 / 伍德布里奇第 81 战术战斗机联队、德国前进作战基地）、驻韩第 51 联队（OA-10A / A-10）"
+  ],
+  "headlineMetrics": [
+    { "label": "核心武器", "value": "GAU-8/A 30mm 七管", "note": "射速约 3,900 发/分，典型备弹 1,150 发（弹鼓上限 1,174 发）" },
+    { "label": "座舱装甲", "value": "约 540 kg 钛合金「浴缸」", "note": "厚 12.7–38 mm，设计抵御 23mm 高炮弹片与直射" },
+    { "label": "外挂能力", "value": "11 挂架 · 7,260 kg", "note": "翼下 8 个 + 机腹 3 个，最大外挂 16,000 lb" },
+    { "label": "动力", "value": "2 × TF34-GE-100A", "note": "高涵道比涡扇，单台 9,065 lbf（40.3 kN），高置于后机身" },
+    { "label": "作战半径", "value": "约 460 km（250 nmi）", "note": "CAS 剖面含 1.88 h 待机；转场航程约 4,150 km" },
+    { "label": "Scavenger 关联模型", "value": "US_A10", "note": "翼展 100.4%、全长 99.5% 实机还原；燃油制无血量对地攻击机" }
+  ],
+  "variantColumns": [
+    { "key": "code", "label": "型号", "unit": "" },
+    { "key": "familyGen", "label": "定位", "unit": "" },
+    { "key": "firstFlight", "label": "首飞", "unit": "" },
+    { "key": "servicePeriod", "label": "服役/试飞期", "unit": "" },
+    { "key": "engines", "label": "动力", "unit": "" },
+    { "key": "wingspanM", "label": "翼展", "unit": "m" },
+    { "key": "lengthOverallM", "label": "全长", "unit": "m" },
+    { "key": "heightM", "label": "高", "unit": "m" },
+    { "key": "emptyWeightKg", "label": "空重", "unit": "kg" },
+    { "key": "mtowKg", "label": "最大起飞重量", "unit": "kg" },
+    { "key": "maxSpeedKmh", "label": "最大平飞速度", "unit": "km/h" },
+    { "key": "cruiseSpeedKmh", "label": "巡航速度", "unit": "km/h" },
+    { "key": "combatRadiusKm", "label": "作战半径", "unit": "km" },
+    { "key": "ferryRangeKm", "label": "转场航程", "unit": "km" },
+    { "key": "ceilingM", "label": "实用升限", "unit": "m" },
+    { "key": "hardpoints", "label": "挂架", "unit": "个" },
+    { "key": "crew", "label": "乘员", "unit": "人" }
+  ],
+  "variantDataNote": "数值字段为 null 表示公开资料未给出可核实数值，不做臆测填充；A-10A / OA-10A / A-10C 机体几何相同，性能数据以美国空军 Fact Sheet 与公开飞行手册口径为准（MTOW 采用 USAF Fact Sheet 51,000 lb，另有公开资料取 46,000 lb ≈ 20,865 kg）。",
+  "variants": [
+    {
+      "code": "YA-10A",
+      "name": "A-X 竞标原型机",
+      "familyGen": "原型 / 竞标验证",
+      "firstFlight": "1972-05-10",
+      "servicePeriod": "1972–1975 试飞（2 架：71-1369、71-1370）",
+      "engines": "2 × GE YTF34-GE-2 原型涡扇",
+      "lengthOverallM": 16.26,
+      "wingspanM": 17.53,
+      "heightM": 4.47,
+      "emptyWeightKg": null,
+      "mtowKg": null,
+      "maxSpeedKmh": null,
+      "cruiseSpeedKmh": null,
+      "combatRadiusKm": null,
+      "ferryRangeKm": null,
+      "ceilingM": null,
+      "hardpoints": 11,
+      "crew": 1,
+      "highlights": "1972 年在 A-X 竞标中对抗 Northrop YA-9A，1973-01-18 宣布胜出；试飞初期 GAU-8 尚未就绪，临时装 M61A1 20mm 机炮。2 号机 71-1370 后期涂装与量产型相近，可用作原型外形对照（几何数值按量产型近似，未单独核实）。"
+    },
+    {
+      "code": "A-10A",
+      "name": "Thunderbolt II 首批量产型（「疣猪」Warthog）",
+      "familyGen": "量产攻击型（冷战反装甲）",
+      "firstFlight": "1975-10-21（首架量产机）",
+      "servicePeriod": "1976–2010s（1977-10 形成初始作战能力；1984 年停产，共制造 716 架含原型与预生产机）",
+      "engines": "2 × GE TF34-GE-100（9,065 lbf/台）",
+      "lengthOverallM": 16.26,
+      "wingspanM": 17.53,
+      "heightM": 4.47,
+      "emptyWeightKg": 11321,
+      "mtowKg": 22950,
+      "maxSpeedKmh": 706,
+      "cruiseSpeedKmh": 560,
+      "combatRadiusKm": 460,
+      "ferryRangeKm": 4150,
+      "ceilingM": 13700,
+      "hardpoints": 11,
+      "crew": 1,
+      "highlights": "全机围绕 GAU-8/A 机炮设计：机炮偏左安装使射击位身管落在机身中线，前起落架因此右偏；钛合金浴缸座舱、双发高置、双垂尾、冗余液压+手动机械回退操纵与外露半截的起落架构成「能挨打」的生存性体系。冷战期以欧洲一号（European I）蜥蜴迷彩为主；1990 年代初加装 LASTE（低空安全与瞄准增强）与右侧机鼻 AN/AAS-35 Pave Penny 激光光斑跟踪吊舱。"
+    },
+    {
+      "code": "OA-10A",
+      "name": "前进空中管制型（Fast-FAC）",
+      "familyGen": "A-10A 改任务代号",
+      "firstFlight": "1987（首批 A-10A 改称 OA-10A 交付 FAC 中队）",
+      "servicePeriod": "1987–2010s（随 A-10C 精确打击改装统一回归 A-10C 代号）",
+      "engines": "2 × GE TF34-GE-100（9,065 lbf/台）",
+      "lengthOverallM": 16.26,
+      "wingspanM": 17.53,
+      "heightM": 4.47,
+      "emptyWeightKg": 11321,
+      "mtowKg": 22950,
+      "maxSpeedKmh": 706,
+      "cruiseSpeedKmh": 560,
+      "combatRadiusKm": 460,
+      "ferryRangeKm": 4150,
+      "ceilingM": 13700,
+      "hardpoints": 11,
+      "crew": 1,
+      "highlights": "机体与 A-10A 完全相同（非新生产），以任务代号区分：典型挂载 LAU-68 / LAU-131 白磷发烟目标指示火箭、AIM-9 自卫导弹与机炮，用于在战区上空标定目标并引导其他攻击机。1991 年海湾战争与 1999 年科索沃均有 OA-10A 担任空中管制并战损记录。"
+    },
+    {
+      "code": "YA-10B N/AW",
+      "name": "夜间/恶劣天气双座验证机",
+      "familyGen": "技术验证（未量产）",
+      "firstFlight": "1979-05-04",
+      "servicePeriod": "1979–1980 试飞（仅 1 架，由首架 DT&E 机 73-1664 改装）",
+      "engines": "2 × GE TF34-GE-100",
+      "lengthOverallM": 16.26,
+      "wingspanM": 17.53,
+      "heightM": null,
+      "emptyWeightKg": null,
+      "mtowKg": null,
+      "maxSpeedKmh": null,
+      "cruiseSpeedKmh": null,
+      "combatRadiusKm": null,
+      "ferryRangeKm": null,
+      "ceilingM": null,
+      "hardpoints": 11,
+      "crew": 2,
+      "highlights": "后座加装武器系统官（WSO）席位，搭载前视红外（FLIR）、地形跟踪雷达与激光测距吊舱，垂尾加高以补偿双座座舱带来的航向安定性变化（加高后机高未见可靠公开数值）。美国空军未采购，现保存于爱德华兹空军基地飞行试验博物馆。"
+    },
+    {
+      "code": "A-10C",
+      "name": "精确打击改进型（Precision Engagement）",
+      "familyGen": "现役数字化改进型",
+      "firstFlight": "2005-01-20（首架 PE 改装机）",
+      "servicePeriod": "2007 年前后形成初始作战能力–现役（2011 年前后全机队完成 PE 改装；美国空军计划 2020 年代后期全面退役）",
+      "engines": "2 × GE TF34-GE-100A（9,065 lbf/台）",
+      "lengthOverallM": 16.26,
+      "wingspanM": 17.53,
+      "heightM": 4.47,
+      "emptyWeightKg": 11321,
+      "mtowKg": 22950,
+      "maxSpeedKmh": 706,
+      "cruiseSpeedKmh": 560,
+      "combatRadiusKm": 460,
+      "ferryRangeKm": 4150,
+      "ceilingM": 13700,
+      "hardpoints": 11,
+      "crew": 1,
+      "highlights": "PE 改装：数字化座舱（2 块彩色多功能显示器 + HOTAS）、数字式挂载管理系统（DSMS）、SADL 战术数据链、LITENING / Sniper 目标指示吊舱、JDAM 与 WCMD 卫星/惯性制导弹药能力，后续加装 Scorpion 头盔指引系统（HMCS）。结构延寿：HOG UP 机体寿命延长项目将机体寿命目标提至约 16,000 飞行小时；机翼更换计划（Wing Replacement Program，Boeing 承制，2007 年签约、2011 年起换装，2019 年追加合同）为约 170 余架换装新翼。"
+    }
+  ],
+  "loadoutSpec": {
+    "gun": {
+      "name": "GAU-8/A Avenger（复仇者）",
+      "manufacturer": "General Electric（现 General Dynamics Ordnance and Tactical Systems）",
+      "caliber": "30 × 173 mm",
+      "barrels": 7,
+      "operation": "液压驱动转管（加特林式），两台液压马达驱动",
+      "rateOfFireRpm": 3900,
+      "rateOfFireNote": "早期可选 2,100 / 4,200 发/分两档，后统一固定约 3,900 发/分；起转至满射速约 0.5 s",
+      "ammoTypical": 1150,
+      "ammoDrumMax": 1174,
+      "ammoTypes": [
+        { "code": "PGU-14/B", "type": "API 穿甲燃烧弹", "note": "贫铀（DU）合金穿甲芯，弹丸约 425 g" },
+        { "code": "PGU-13/B", "type": "HEI 高爆燃烧弹", "note": "对软目标与轻装甲杀伤" },
+        { "code": "PGU-15/B", "type": "TP 训练弹", "note": "与 API 弹道匹配的训练用弹" }
+      ],
+      "combatMix": "4:1（4 发 PGU-14/B API : 1 发 PGU-13/B HEI）",
+      "muzzleVelocityMps": "约 1,010–1,070（依弹种）",
+      "recoilForce": "约 10,000 lbf（45 kN），与单台 TF34 推力同量级",
+      "systemLengthM": 6.06,
+      "systemWeightKg": "约 1,830（含满载弹鼓与供弹系统）",
+      "gunWeightKg": 281,
+      "effectiveRangeM": 1220,
+      "installationNote": "机炮略偏左安装，使正在射击的 9 点钟方位身管位于机身中线以抵消偏航；前起落架因此向右偏置。"
+    },
+    "hardpointsNote": "11 个挂架编号自左翼尖 1 号至右翼尖 11 号，6 号为机腹中线挂架（与 5/7 号同时挂载受净空限制，实际极少使用）。下表额定值为公开二手资料常见口径，尚未经 T.O. 1A-10C-34 系列装载手册核验。",
+    "hardpoints": [
+      { "station": "1 / 11", "position": "翼尖外侧", "ratedLb": 1000, "typicalStores": ["AN/ALQ-131 / ALQ-184 电子干扰吊舱", "LAU-105 双联导轨 + 2 × AIM-9M 响尾蛇"] },
+      { "station": "2 / 10", "position": "外翼", "ratedLb": 1000, "typicalStores": ["LAU-131 七管 70mm 火箭巢（Hydra 70 / APKWS）", "LAU-68 发烟目标指示火箭巢"] },
+      { "station": "3 / 9", "position": "外翼主挂架", "ratedLb": 2500, "typicalStores": ["LAU-117 单发 / LAU-88 三联 AGM-65 小牛导弹", "GBU-12 激光制导炸弹", "Mk 82 / CBU-87 / CBU-97"] },
+      { "station": "4 / 8", "position": "内翼（发动机短舱下方外侧）", "ratedLb": 3500, "typicalStores": ["GBU-38 / GBU-54 JDAM", "GBU-31 2,000 lb JDAM", "CBU-103 / CBU-105 WCMD", "600 gal 副油箱（转场）"] },
+      { "station": "5 / 7", "position": "机腹两侧", "ratedLb": 3500, "typicalStores": ["Mk 84 / GBU-10", "SUU-25 照明弹投放器", "训练弹挂架"] },
+      { "station": "6", "position": "机腹中线", "ratedLb": 5000, "typicalStores": ["600 gal 副油箱（与 5/7 互斥）"] }
+    ],
+    "targetingPods": "AN/AAQ-28 LITENING 或 AN/AAQ-33 Sniper 先进瞄准吊舱（A-10C，常挂 2 号或 10 号挂架）；A-10A 时代为机鼻右下 AN/AAS-35(V) Pave Penny 激光光斑跟踪器",
+    "maxExternalLoadKg": 7260,
+    "typicalLoadouts": [
+      {
+        "name": "冷战欧洲反装甲（1980s，A-10A）",
+        "stores": ["GAU-8/A × 1,174 发（Combat Mix）", "AGM-65B/D 小牛 × 4–6（LAU-88 三联）", "Mk 20 Rockeye / CBU-87 集束弹 × 4", "AN/ALQ-119 / ALQ-131 干扰吊舱 × 1", "AIM-9 × 2"]
+      },
+      {
+        "name": "沙漠风暴猎杀坦克（1991，A-10A）",
+        "stores": ["GAU-8/A × 1,174 发", "AGM-65B/D 小牛 × 2–4", "CBU-87 / Mk 82 × 4–6", "AN/ALQ-119 / ALQ-131 × 1", "AIM-9M × 2"]
+      },
+      {
+        "name": "反恐战争持久 CAS（2000s–2010s，A-10C）",
+        "stores": ["GAU-8/A × 1,150 发", "GBU-12 × 2", "GBU-38 × 2", "LAU-131（7 × APKWS / Hydra 70）× 1–2", "AGM-65 × 1", "LITENING / Sniper 吊舱 × 1", "ALQ-131 × 1", "LAU-105 + AIM-9M × 2"]
+      },
+      {
+        "name": "前进空中管制（OA-10A / A-10C FAC-A）",
+        "stores": ["GAU-8/A × 1,150 发", "LAU-131 / LAU-68 白磷发烟火箭巢 × 2", "GBU-12 × 1–2", "目标指示吊舱 × 1", "AIM-9M × 2", "ALQ-131 × 1"]
+      }
+    ]
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "GAU-8/A Avenger 30mm 七管转管机炮（主武器，Combat Mix 4:1 API/HEI）",
+      "AGM-65 Maverick 空地导弹（电视 / 红外 / 激光制导，LAU-117 单发或 LAU-88 三联挂架）",
+      "GBU-12 / GBU-10 激光制导炸弹；GBU-38 / GBU-31 / GBU-54 JDAM 与激光 JDAM",
+      "CBU-87 / CBU-97 / CBU-103 / CBU-105 集束与风修正布撒器（WCMD）",
+      "Mk 82 / Mk 84 通用炸弹（低阻 / 高阻减速尾翼）",
+      "LAU-131 / LAU-68 70mm 火箭巢（Hydra 70 / APKWS 激光制导火箭 / 发烟指示弹）",
+      "AIM-9M Sidewinder 红外近距空空导弹（LAU-105 双联导轨，自卫）"
+    ],
+    "avionicsAndFbw": [
+      "无电传飞控：双套独立液压 + 手动机械回退（Manual Reversion）操纵，双液压全失时仍可凭钢索/推拉杆配平飞行（2003 年巴格达战伤返航案例）",
+      "A-10A：模拟仪表座舱 + 平视显示器；1990 年代 LASTE 改装增加地面防撞告警、自动驾驶与弹道解算",
+      "A-10C：2 块彩色多功能显示器（MFCD）+ HOTAS + 数字挂载管理系统（DSMS）+ SADL / Link 16 数据链 + ARC-210 电台",
+      "目标指示：LITENING / Sniper 先进瞄准吊舱（光电/红外/激光指示）；Scorpion 头盔指引系统（HMCS）",
+      "导航：嵌入式 GPS/INS（EGI）"
+    ],
+    "countermeasures": [
+      "AN/ALR-69 / ALR-69A 雷达告警接收机",
+      "AN/ALE-40 → AN/ALE-47 箔条/红外干扰弹投放系统（布置于翼尖整流罩与主起落架舱）",
+      "AN/AAR-47 导弹逼近告警（A-10C 部分批次）",
+      "AN/ALQ-119 / ALQ-131 / ALQ-184 外挂电子干扰吊舱（1/11 号挂架）",
+      "约 540 kg（1,200 lb）钛合金座舱浴缸装甲，厚 12.7–38 mm，可抗 23mm 穿甲弹；防弹风挡",
+      "自密封、内充阻燃泡沫的油箱，供油管路冗余；关键油箱置于机身中心远离被弹面",
+      "双发高置于后机身并由机翼与双垂尾遮挡地面红外视线与碎片；单发、单垂尾、单升降舵、半边机翼受损仍可返航",
+      "主起落架收起时半截外露于翼下整流罩，迫降时可减轻机体损伤；左右主翼与垂尾等大量部件可互换以降低战损修复难度"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "欧洲一号「蜥蜴」迷彩（European I / Lizard）",
+        "variants": "A-10A（1979–1990s 初，驻欧与本土部队通用）",
+        "swatches": [
+          { "code": "FS 34092", "label": "欧洲深绿", "hex": "#2f3b30" },
+          { "code": "FS 34102", "label": "中绿", "hex": "#5c6b48" },
+          { "code": "FS 36081", "label": "欧洲深灰", "hex": "#3f4245" }
+        ],
+        "notes": "三色环绕式迷彩（上下表面同涂），针对中欧阴雨低空环境；黑色低可视机号与国徽，部分海湾战争参战机仍保留此涂装。hex 为屏显近似值。"
+      },
+      {
+        "name": "低可视双色灰（Ghost / Gunship Gray）",
+        "variants": "A-10A 后期 / OA-10A / A-10C（1990s 至今）",
+        "swatches": [
+          { "code": "FS 36118", "label": "炮艇灰（上表面与机鼻）", "hex": "#4d5359" },
+          { "code": "FS 36270", "label": "中性灰（侧面与下表面）", "hex": "#83888c" }
+        ],
+        "notes": "机腹机鼻下方常涂深灰「假座舱盖」以迷惑地面射手判断飞行姿态；黑色/深灰低可视标识。色号为公开模型考据常用口径，未经 T.O. 1-1-4 核验，hex 为屏显近似值。"
+      },
+      {
+        "name": "第 23 战斗机大队「飞虎」鲨鱼嘴",
+        "variants": "A-10A / A-10C（第 74 / 75 战斗机中队，穆迪空军基地，前波普空军基地）",
+        "swatches": [
+          { "code": "FS 31136", "label": "国徽红（口腔）", "hex": "#a8323b" },
+          { "code": "FS 37875", "label": "白（牙齿）", "hex": "#f2f2ee" },
+          { "code": "FS 37038", "label": "黑（眼睛与描边）", "hex": "#1f1f20" }
+        ],
+        "notes": "继承二战陈纳德「飞虎队」P-40 传统，叠加在双色灰基色上，仅限第 23 大队飞机绘制；色号为通用国徽色近似，hex 为屏显近似值。"
+      },
+      {
+        "name": "早期浅灰试验/交付涂装",
+        "variants": "YA-10A 原型与首批 A-10A（1972–1979）",
+        "swatches": [
+          { "code": "FS 16473（待核）", "label": "浅灰", "hex": "#9ea3a3" }
+        ],
+        "notes": "原型与早期量产机多为整体浅灰，期间亦试验过 JAWS 沙漠/林地方案；具体色号公开资料不一，标记为待核。"
+      }
+    ],
+    "acousticNotes": [
+      { "label": "TF34 涡扇啸叫", "text": "高涵道比（约 6.2:1）TF34 的风扇叶片通过频率落在中高频段，地面听感为尖锐、持续的「吸尘器式」啸叫而非战斗机的轰鸣，低空掠过时音量相对温和，有「Whispering Death」之称。" },
+      { "label": "GAU-8「BRRRT」", "text": "约 3,900 发/分即每秒约 65 发，单发脉冲融合为约 65 Hz 基频的撕裂锯齿音；连射一般为 1–2 s 短点射（约 60–130 发）。" },
+      { "label": "声音落后于弹着", "text": "30mm 弹丸初速约 1,000 m/s，约为声速 3 倍；地面观察者先看到目标区爆闪，随后才听到炮声，远距离时机炮声与发动机声可相差数秒到达。" },
+      { "label": "排气与热特征", "text": "双发高置并被双垂尾、水平尾翼遮挡，排气与冷涵道空气混合后温度低，红外特征较弱；无加力燃烧室，无超音速音爆与高空凝结尾迹（游戏中以 capabilities 显式关闭）。" }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_A10",
+        "displayName": "A-10C Thunderbolt II",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_A10.json",
+        "armoryRoute": "/armory?unit=US_A10",
+        "measuredBoundsM": { "width": 17.5918, "height": 4.0153, "length": 16.171 },
+        "measuredBoundsMinMaxY": { "minY": 0.8976, "maxY": 4.913 },
+        "realWorldRefM": { "width": 17.53, "height": 4.47, "length": 16.26 },
+        "scaleAccuracyNote": "翼展 100.4%、全长 99.5%；包围盒高 4.02 m 为机身底部（y=0.90）至垂尾顶（y=4.91）的收起落架飞行构型高度，实机 4.47 m 含放下的起落架，两者口径不同，不视为尺度误差",
+        "originalTris": 38583,
+        "baseline256Tris": 28159,
+        "lod0Tris": 14950,
+        "lod1Tris": 2770,
+        "drawCallsLod0": 4,
+        "opaqueDrawCalls": 3,
+        "parts": "hull 单槽（无独立机炮转管、减速板/裂式副翼、起落架动件）",
+        "exhaustHardpoints": 2,
+        "exhaustsNative": [[-1.42, 3.3313, 4.3], [1.42, 3.3313, 4.3]],
+        "muzzleRig": [0.069, 1.661, 7.208],
+        "pylonSlotsRig": 14,
+        "liveryObserved": "整体浅灰单色，尾翼代码 IN（印第安纳空中国民警卫队第 122 联队）、短舱「Blacksnakes」字样；该部队已于 2023 年完成 A-10 退役"
+      }
+    ],
+    "audioAssets": [
+      {
+        "assetId": "audio:loop:v2:US_A10_Turbine_New_71d3cf2e",
+        "runtimePath": "/media/d2452aa931b6c22375c113b6948b637c19e989ccc78dc1c69d28c5911ff5defa.ogg",
+        "format": "48 kHz 单声道 OGG · 6.38 s 无缝循环（接缝差 0.0588 dB，派生自 US_A10_Turbine_New 原轨）",
+        "bindingNote": "资料库登记绑定 model:US_A10；运行时 载具空间音效.mjs 的 US_A10_Turbine_New 键当前指向原轨 /media/51edfad3….ogg（V2 循环的 source），固定翼底座 defaultEngineAudio = 'US_A10_Turbine_New'。"
+      },
+      {
+        "assetId": "audio:d0b4add9-afe6-4994-ba84-472d0ca65bf3:ee71eeb1f6aa858f",
+        "runtimePath": "/media/7a56d552df58ec4b6269fd42c31c4260aa68f4f6e58c1f003e06c10029a410fc.ogg",
+        "format": "FMOD 事件 SFX_AIR_PLANEGUN_30mm_GAU8_US 导出 · 约 10.24 s",
+        "bindingNote": "fireAudioKey；运行时经 sliceGau8Buffers 切出 sustain [0.205 s, 0.720 s] 循环与 release [0.68 s, 3.20 s] 余音，并叠加 GSh-30（primaryRealKey）与 GAU-12（secondaryRealKey）真实质感层、冲击脉冲与雷鸣尾音四层实时合成。"
+      }
+    ],
+    "gameplayConfig": {
+      "configPath": "src/程序化地图/固定翼底座.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "labRoute": "/air-lab?unit=US_A10",
+      "labRouteNote": "重定向至 /play?mode=air-lab&unit=US_A10",
+      "sourceRef": "https://brokenarrowstats.com/unit/a-10c-thunderbolt-ii-282/?lang=zh",
+      "currentValues": {
+        "archetype": "cas_gunship",
+        "cost": 345,
+        "hp": 30,
+        "ecmPct": 20,
+        "opticsM": 2500,
+        "attackSpeedKmh": 450,
+        "cruiseSpeedKmh": 351,
+        "lowAltitudeM": 135,
+        "cruiseAltitudeM": 185,
+        "highAltitudeM": 215,
+        "minTurnRadiusM": 88,
+        "orbitRadiusM": 150,
+        "maxBankDeg": 52,
+        "maxRollRateDegPerSec": 64,
+        "maxDivePitchDeg": -32,
+        "baseFuelSec": 480,
+        "rearmCooldownSec": 35,
+        "capabilities": "supersonic / afterburner / contrail / sonicBoom 全部 false",
+        "gau8": { "ammo": 1150, "salvoCount": 102, "rpm": 3970, "projectileSpeedMps": 1010, "damage": 2.25, "pen": 75, "splashInnerM": 2.2, "splashOuterM": 5.5, "strafeLenM": "60–240（默认 120）", "strafeWidthM": 20, "combatMixRatio": "4:1", "tracerEveryN": 5, "minRangeM": 160 },
+        "hydra70": { "ammoInWeaponsSpec": 21, "ammoInUnitCard": 42, "salvoCount": 7, "pylonIndices": [10, 11, 12] },
+        "agm65": { "ammo": 6, "pylonIndices": [0, 3, 1, 4, 2, 5], "damage": 22.0, "pen": 900 },
+        "gbu31": { "ammo": 4, "pylonIndices": [6, 7, 8, 9], "damage": 56.0 },
+        "alq131": { "pylonIndices": [13], "ecmPct": 20 }
+      }
+    },
+    "phase2Backlog": [
+      {
+        "id": "P2-A10-DATA-01",
+        "priority": "P1",
+        "status": "待确认",
+        "title": "Hydra 70 火箭弹量两处不一致（21 vs 42）",
+        "location": "src/程序化地图/固定翼底座.mjs createA10WeaponsSpec / src/程序化地图/数值基底与倍率规范.mjs US_A10 单位卡",
+        "evidence": "固定翼底座武器工厂为 ammo/maxAmmo = 21（3 巢 × 7 发），单位卡 weapons 列表为 42；武器库展示与实战弹量可能不一致。",
+        "plannedFix": "以 brokenarrowstats 原站数据为准统一一处 SSOT，另一处改为派生引用。"
+      },
+      {
+        "id": "P2-A10-AUDIO-01",
+        "priority": "P2",
+        "status": "待确认",
+        "title": "发动机音频运行时指向原轨而非 V2 无缝循环",
+        "location": "src/程序化地图/载具空间音效.mjs FIXED_WING 事件资产表 US_A10_Turbine_New",
+        "evidence": "资料库 V2 循环 /media/d2452aa9….ogg（接缝差 0.0588 dB）已就绪，但映射键仍为原轨 /media/51edfad3….ogg；需确认原轨是否在运行时另行切片循环。",
+        "plannedFix": "核对引擎循环播放链路，必要时切换到 V2 派生循环并在 /air-lab 听感验收。"
+      },
+      {
+        "id": "P2-A10-MODEL-01",
+        "priority": "P2",
+        "status": "建议",
+        "title": "缺少 GAU-8 转管、裂式副翼减速板与起落架动件",
+        "location": "public/assets/vehicles-v3/v2/meta/US_A10.json（slots 仅 hull）",
+        "evidence": "实机标志性动作：射击时 7 管旋转与炮口烟、翼尖裂式副翼（deceleron）上下张开减速、主起落架向前收入翼下整流罩；当前模型单 hull 槽无法表现。",
+        "plannedFix": "编译管线拆出 gun_barrels（绕机炮轴旋转）与 deceleron_L/R 槽；起落架可维持收起态（游戏内无起降）。"
+      },
+      {
+        "id": "P2-A10-LIVERY-01",
+        "priority": "P3",
+        "status": "建议",
+        "title": "涂装为整体浅灰单色，与现役双色灰不符",
+        "location": "US_A10 贴图 tex_e0f09b46c41f24_b",
+        "evidence": "实机 A-10C 为 FS 36118 炮艇灰上表面/机鼻 + FS 36270 侧下表面，机腹有假座舱盖；本仓预览为均匀浅灰，尾码 IN（印第安纳 ANG 已于 2023 年退役 A-10）。",
+        "plannedFix": "如需更高辨识度，可按双色灰或鲨鱼嘴方案出一版涂装变体。"
+      },
+      {
+        "id": "P2-A10-DATA-02",
+        "priority": "P3",
+        "status": "建议",
+        "title": "机炮声学预设射速 3,970 rpm 与实机 3,900 rpm 微差；挂载组合偏「冷战满挂」",
+        "location": "src/程序化地图/固定翼底座.mjs gunAcousticPreset / US_A10_HARDPOINTS.pylons",
+        "evidence": "6 × AGM-65（双 LAU-88 三联）+ 4 × GBU-31 + 3 火箭巢 + ALQ-131 属游戏化满挂；现役 A-10C 实战典型为 1–2 枚小牛 + 2–4 枚 GBU-12/38。属玩法取舍，记录供美术与数值对照。",
+        "plannedFix": "不强制修改；若追求写实可将声学 rpm 调为 3,900。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-08",
+      "summary": "A-10 雷电 II 攻击机九维档案初版入库（SCAV-120）",
+      "changes": [
+        "建立 YA-10A / A-10A / OA-10A / YA-10B N/AW / A-10C 五型对比矩阵与 variantColumns 列定义",
+        "新增 loadoutSpec：GAU-8/A 机炮参数、11 挂架额定值（待 T.O. 核验）与 4 套典型挂载",
+        "完成 US_A10 模型尺寸、音频、固定翼底座与数值基底实装参数对照，记录 5 项 Phase 2 观察",
+        "同步读者层 百科.md 与资料层 Agent阅读指引.md"
+      ]
+    }
+  ]
+}

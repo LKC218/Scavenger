@@ -18,6 +18,11 @@ import {
   AIRDROP_DESCENT_SPEED_MPS,
 } from '/src/程序化地图/运输机空投.mjs';
 import { resolveUnitDeployCost } from '/src/程序化地图/经济与增援规则.mjs';
+import {
+  normalizeRotorTier,
+  computeRotorPercentageFreight,
+  evaluateRotorAirspaceGate,
+} from '/src/程序化地图/空运三档与特种支援规则.mjs';
 export function registerDeploySortieModule(rt) {
   const {
     TIER_SHORT_LABELS,
@@ -53,7 +58,38 @@ export function registerDeploySortieModule(rt) {
   const shouldEnforceEconomy = (...args) => rt.fn.shouldEnforceEconomy(...args);
   const syncCombatHud = (...args) => rt.fn.syncCombatHud(...args);
   const syncDeployLayoutMode = (...args) => rt.fn.syncDeployLayoutMode(...args);
+  const syncDeployPickQtyUi = (...args) => rt.fn.syncDeployPickQtyUi?.(...args);
   const syncDeployQuotaBadge = (...args) => rt.fn.syncDeployQuotaBadge(...args);
+
+  function beginShiftRapidContinuation(slug, {
+    preserveCount = 1,
+    preserveTier = null,
+    preserveTempOverride = false,
+  } = {}) {
+    state.deployPickReturnTable = false;
+    state.deployOpen = false;
+    if (deployDrawerEl) {
+      deployDrawerEl.classList.add('is-collapsed');
+      deployDrawerEl.hidden = true;
+    }
+    rt.v.shiftRapidDropCount = (rt.v.shiftRapidDropCount || 0) + 1;
+    if (rt.v.shiftRapidReenterTimer) {
+      window.clearTimeout(rt.v.shiftRapidReenterTimer);
+      rt.v.shiftRapidReenterTimer = 0;
+    }
+    enterDeployPickFlow(slug, {
+      fromShiftRapid: true,
+      preserveCount,
+      preserveTier,
+      preserveTempOverride,
+    });
+    return true;
+  }
+
+  function rollbackShiftRapidContinuation() {
+    rt.v.shiftRapidDropCount = Math.max(0, (rt.v.shiftRapidDropCount || 1) - 1);
+    syncDeployPickQtyUi();
+  }
 
   async function deployVehicleFlow(
     slug,
@@ -71,6 +107,7 @@ export function registerDeploySortieModule(rt) {
       fromHeavyDeal = false,
       deferGlbMs = 0,
       inboundMode = null,
+      keepRailOpen = false,
     } = {},
   ) {
     if (worldPos && rt.v.activePickCargoItems && rt.v.activePickCargoItems.length > 0) {
@@ -126,24 +163,36 @@ export function registerDeploySortieModule(rt) {
       const actionVerb = resolveDeliveryActionVerb(spec);
       const reqCount = Math.max(1, Math.min(limits.maxCount || 1, Math.floor(Number(count) || 1)));
 
-      // 1) 单机多车批投（reqCount > 1）：独享 1 架运输机按沿航线一字排布连续拉伞或 CH-47 双钩外挂
+      // 1) 多车成组投送（reqCount > 1）：含双机协同重吊多组（如 4×V-22 吊 2×M1A2 原子占 4/8 槽）与单机多车批投
       if (reqCount > 1) {
-        const batchGate = transportAirdrop.canAcceptAirdrop({
-          slug,
-          iconKind: arch.iconKind,
-          deployCategory: limits.deployCategory,
-          preferredTier: activeTier,
-          count: reqCount,
-          allowMerge: false,
-        });
-        if (!batchGate.ok) {
-          transportAirdrop.recordBusyRejection?.();
-          pushHudToast(
-            batchGate.reason || `空运走廊繁忙（${MAX_CONCURRENT_AIRDROP_FLIGHTS}/${MAX_CONCURRENT_AIRDROP_FLIGHTS} 架投送中）`,
-            '待在途运输机完成投送进入离场折返后即刻释放名额',
-            'var(--ui-state-warn)',
-          );
-          return { ok: false, blocked: true, reason: batchGate.reason, reasonCode: batchGate.reasonCode };
+        const isTandemMulti = Number(spec?.aircraftPerVehicle) >= 2;
+        const neededSlots = isTandemMulti ? reqCount * 2 : reqCount;
+        const isRotorTier = activeTier === 'ch47' || activeTier === 'ch53' || activeTier === 'v22';
+        if (isRotorTier) {
+          const rGate = evaluateRotorAirspaceGate(transportAirdrop._activeFlights || [], neededSlots, activeTier);
+          if (!rGate.allowed) {
+            transportAirdrop.recordBusyRejection?.();
+            pushHudToast(rGate.reason || '旋翼空域不足', '待在途旋翼脱钩离场后释放空域槽', 'var(--ui-state-warn)');
+            return { ok: false, blocked: true, reason: rGate.reason, reasonCode: 'ROTOR_AIRSPACE_FULL' };
+          }
+        } else {
+          const batchGate = transportAirdrop.canAcceptAirdrop({
+            slug,
+            iconKind: arch.iconKind,
+            deployCategory: limits.deployCategory,
+            preferredTier: activeTier,
+            count: reqCount,
+            allowMerge: false,
+          });
+          if (!batchGate.ok) {
+            transportAirdrop.recordBusyRejection?.();
+            pushHudToast(
+              batchGate.reason || '空运走廊繁忙',
+              '待在途运输机完成投送进入离场折返后即刻释放名额',
+              'var(--ui-state-warn)',
+            );
+            return { ok: false, blocked: true, reason: batchGate.reason, reasonCode: batchGate.reasonCode };
+          }
         }
 
         const hasExplicit = Boolean(worldPos && Number.isFinite(worldPos.x) && Number.isFinite(worldPos.z));
@@ -205,6 +254,16 @@ export function registerDeploySortieModule(rt) {
           }
         }
 
+        const keepCount = reqCount;
+        const keepTier = activeTier;
+        const keepTempOverride = Boolean(rt.v.deployPickTempOverride);
+        const continuedShiftRapid = Boolean(worldPos && rt.v.shiftKeyHeld)
+          && beginShiftRapidContinuation(slug, {
+            preserveCount: keepCount,
+            preserveTier: keepTier,
+            preserveTempOverride: keepTempOverride,
+          });
+
         const spawnedResults = [];
         const batchItems = [];
         for (let i = 0; i < plannedPts.length; i += 1) {
@@ -221,6 +280,7 @@ export function registerDeploySortieModule(rt) {
           });
           if (!r?.ok) {
             if (spawnedResults.length === 0) {
+              if (continuedShiftRapid) rollbackShiftRapidContinuation();
               pushHudToast('载具部署未执行', r?.reason || '当前编制已满', 'var(--ui-state-danger)');
               if (state.deployOpen) patchDeployCardsQuotaInPlace();
               else syncDeployQuotaBadge();
@@ -245,24 +305,134 @@ export function registerDeploySortieModule(rt) {
           });
         }
 
-        const batchJob = transportAirdrop.scheduleAirdropBatch({
-          items: batchItems,
-          preferredTier: activeTier,
-          beaconPreset,
-          customYaw: resolvedFacingYaw,
-          inboundInfo: corridorInbound,
-          nowSec: rt.v.globalSimNowSec,
-        });
-        if (batchJob?.ok) {
-          const dropRemainByUnit = new Map((batchJob.drops || []).map(d => [d.unitId, d.remainSec]));
-          for (const r of spawnedResults) {
-            const uRef = combatSystem.heroUnits.find(u => u.id === r.unitId);
+        let batchJob = null;
+        const maxPerSortie = Math.max(1, Number(spec?.maxPerFlight) || 1);
+        if (isTandemMulti) {
+          // 双机协同重吊多辆（例如 2×M1A2 -> 4 架 V-22 分两组双机均衡横梁编队齐飞）
+          const tandemJobs = [];
+          for (let i = 0; i < batchItems.length; i += 1) {
+            const bi = batchItems[i];
+            const tj = transportAirdrop.scheduleAirdrop({
+              unitId: bi.unitId,
+              slug: bi.slug,
+              iconKind: bi.iconKind,
+              deployCategory: bi.deployCategory,
+              preferredTier: activeTier,
+              beaconPreset,
+              targetPos: bi.targetPos,
+              facingYaw: bi.facingYaw,
+              customYaw: resolvedFacingYaw,
+              allowMerge: false,
+              nowSec: rt.v.globalSimNowSec,
+            });
+            if (tj?.ok) tandemJobs.push(tj);
+            const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
             if (uRef?.deployInbound) {
-              uRef.deployInbound.aircraftLabel = batchJob.aircraftLabel;
-              const rem = dropRemainByUnit.get(r.unitId);
-              if (Number.isFinite(rem)) {
-                uRef.deployInbound.etaSec = rem;
-                uRef.deployInbound.remainSec = rem;
+              uRef.deployInbound.aircraftLabel = tj?.aircraftLabel || `${spec.label}×2`;
+              if (Number.isFinite(tj?.etaSec)) {
+                uRef.deployInbound.etaSec = tj.etaSec;
+                uRef.deployInbound.remainSec = tj.etaSec;
+              }
+              uRef.deployInbound.orderCost = {
+                unitCostTotal: unitDeployCost,
+                freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
+                tier: activeTier,
+                usedTicket: false,
+              };
+            }
+          }
+          batchJob = {
+            ok: tandemJobs.length > 0,
+            aircraftLabel: `${spec.label} ×${tandemJobs.length * 2}（${tandemJobs.length}组双机）`,
+            etaSec: tandemJobs[0]?.etaSec ?? corridorInbound.etaSec,
+            edgeLabel: tandemJobs[0]?.edgeLabel ?? corridorInbound.edgeLabel,
+            tandemJobs,
+          };
+        } else if (batchItems.length > maxPerSortie) {
+          // 多架次分派（例如 CH-53 批投 3 辆中型 IFV 分 3 架，每架各占 1 旋翼空域槽）
+          const multiJobs = [];
+          for (let i = 0; i < batchItems.length; i += maxPerSortie) {
+            const chunk = batchItems.slice(i, i + maxPerSortie);
+            const subJob = chunk.length === 1
+              ? transportAirdrop.scheduleAirdrop({
+                  unitId: chunk[0].unitId,
+                  slug: chunk[0].slug,
+                  iconKind: chunk[0].iconKind,
+                  deployCategory: chunk[0].deployCategory,
+                  preferredTier: activeTier,
+                  beaconPreset,
+                  targetPos: chunk[0].targetPos,
+                  facingYaw: chunk[0].facingYaw,
+                  customYaw: resolvedFacingYaw,
+                  allowMerge: false,
+                  nowSec: rt.v.globalSimNowSec,
+                })
+              : transportAirdrop.scheduleAirdropBatch({
+                  items: chunk,
+                  preferredTier: activeTier,
+                  beaconPreset,
+                  customYaw: resolvedFacingYaw,
+                  nowSec: rt.v.globalSimNowSec,
+                });
+            if (subJob?.ok) multiJobs.push(subJob);
+            for (const bi of chunk) {
+              const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
+              if (uRef?.deployInbound) {
+                if (subJob?.flightId) {
+                  uRef.deployInbound.flightId = subJob.flightId;
+                  uRef.lastAirdropFlightId = subJob.flightId;
+                }
+                uRef.deployInbound.aircraftLabel = subJob?.aircraftLabel || spec.label;
+                if (Number.isFinite(subJob?.etaSec)) {
+                  uRef.deployInbound.etaSec = subJob.etaSec;
+                  uRef.deployInbound.remainSec = subJob.etaSec;
+                }
+                uRef.deployInbound.orderCost = {
+                  unitCostTotal: unitDeployCost,
+                  freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
+                  tier: activeTier,
+                  usedTicket: false,
+                };
+              }
+            }
+          }
+          batchJob = {
+            ok: multiJobs.length > 0,
+            aircraftLabel: `${spec.label} ×${multiJobs.length}`,
+            etaSec: multiJobs[0]?.etaSec ?? corridorInbound.etaSec,
+            edgeLabel: multiJobs[0]?.edgeLabel ?? corridorInbound.edgeLabel,
+            multiJobs,
+          };
+        } else {
+          batchJob = transportAirdrop.scheduleAirdropBatch({
+            items: batchItems,
+            preferredTier: activeTier,
+            beaconPreset,
+            customYaw: resolvedFacingYaw,
+            inboundInfo: corridorInbound,
+            nowSec: rt.v.globalSimNowSec,
+          });
+          if (batchJob?.ok) {
+            const dropRemainByUnit = new Map((batchJob.drops || []).map(d => [d.unitId, d.remainSec]));
+            for (const r of spawnedResults) {
+              const uRef = combatSystem.heroUnits.find(u => u.id === r.unitId);
+              if (uRef?.deployInbound) {
+                if (batchJob?.flightId) {
+                  uRef.deployInbound.flightId = batchJob.flightId;
+                  uRef.lastAirdropFlightId = batchJob.flightId;
+                }
+                uRef.deployInbound.aircraftLabel = batchJob.aircraftLabel;
+                const rem = dropRemainByUnit.get(r.unitId);
+                if (Number.isFinite(rem)) {
+                  uRef.deployInbound.etaSec = rem;
+                  uRef.deployInbound.remainSec = rem;
+                }
+                uRef.deployInbound.orderCost = {
+                  unitCostTotal: unitDeployCost,
+                  freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
+                  tier: activeTier,
+                  usedTicket: false,
+                };
               }
             }
           }
@@ -276,26 +446,51 @@ export function registerDeploySortieModule(rt) {
           'var(--ui-ch-ground)',
         );
 
-        rt.v.deployBatchCount = 1;
-        rt.v.deployPreferredTier = null;
         if (worldPos) {
           state.deployPickReturnTable = false;
-          if (state.deployOpen) {
+          if (continuedShiftRapid) {
             syncDeployQuotaBadge();
-            setDeployDrawerOpen(false);
+            syncDeployPickQtyUi();
           } else {
-            syncDeployQuotaBadge();
-            syncDeployLayoutMode();
+            rt.v.shiftRapidDropCount = 0;
+            rt.v.deployBatchCount = 1;
+            rt.v.deployPickTempOverride = false;
+            rt.v.deployPreferredTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+            if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+            if (state.deployOpen) {
+              if (keepRailOpen) {
+                patchDeployCardsQuotaInPlace();
+                rt.fn.refreshAirliftFlyoutIfOpen?.();
+              } else {
+                syncDeployQuotaBadge();
+                setDeployDrawerOpen(false);
+              }
+            } else {
+              syncDeployQuotaBadge();
+              syncDeployLayoutMode();
+            }
           }
-        } else if (state.deployOpen) {
-          patchDeployCardsQuotaInPlace();
         } else {
-          syncDeployQuotaBadge();
+          rt.v.deployBatchCount = 1;
+          rt.v.deployPickTempOverride = false;
+          rt.v.deployPreferredTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+          if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+          if (state.deployOpen) patchDeployCardsQuotaInPlace();
+          else syncDeployQuotaBadge();
         }
         if (worldPos && !fromHeavyDeal) {
           const prof = resolveCardWeightProfile(rec || { channel: 'ground', iconKind: firstRes.iconKind });
           heavyCardAnim.playCardSfx('slam', prof);
           heavyCardAnim.triggerDockRecoil(prof);
+        }
+        const dispatchedFlightIds = Array.isArray(batchJob?.multiJobs)
+          ? batchJob.multiJobs.map(j => j?.flightId).filter(Boolean)
+          : (batchJob?.flightId ? [batchJob.flightId] : []);
+        if (dispatchedFlightIds.length > 0) {
+          rt.fn.onAirdropDispatched?.({
+            flightIds: dispatchedFlightIds,
+            unitIds: spawnedResults.map(r => r.unitId),
+          });
         }
         return {
           ...firstRes,
@@ -381,6 +576,15 @@ export function registerDeploySortieModule(rt) {
         }
       }
 
+      const keepTierSingle = activeTier;
+      const keepTempOverrideSingle = Boolean(rt.v.deployPickTempOverride);
+      const continuedShiftRapidSingle = Boolean(worldPos && rt.v.shiftKeyHeld)
+        && beginShiftRapidContinuation(slug, {
+          preserveCount: 1,
+          preserveTier: keepTierSingle,
+          preserveTempOverride: keepTempOverrideSingle,
+        });
+
       const res = await combatSystem.deployVehicle(slug, targetSpotPos, {
         autoSelect: true,
         loadRealGlb: !fastColdStartOnly,
@@ -391,6 +595,7 @@ export function registerDeploySortieModule(rt) {
         skipSafeSpotSearch: skipSpotSearch,
       });
       if (!res?.ok) {
+        if (continuedShiftRapidSingle) rollbackShiftRapidContinuation();
         pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
         if (state.deployOpen) patchDeployCardsQuotaInPlace();
         else syncDeployQuotaBadge();
@@ -423,11 +628,21 @@ export function registerDeploySortieModule(rt) {
       if (job?.ok) {
         res.airdropJob = job;
         if (unitRef?.deployInbound) {
+          if (job.flightId) {
+            unitRef.deployInbound.flightId = job.flightId;
+            unitRef.lastAirdropFlightId = job.flightId;
+          }
           unitRef.deployInbound.aircraftLabel = job.aircraftLabel;
           if (Number.isFinite(job.etaSec)) {
             unitRef.deployInbound.etaSec = job.etaSec;
             unitRef.deployInbound.remainSec = job.etaSec;
           }
+          unitRef.deployInbound.orderCost = {
+            unitCostTotal: singleUnitCost,
+            freightCost: computeRotorPercentageFreight(singleUnitCost, activeTier),
+            tier: activeTier,
+            usedTicket: false,
+          };
         }
       }
       minimapEngine.triggerDropZonePing([{ x: dropX, z: dropZ }], isFixedWingDrop ? '#38e5c0' : '#68c8ff', 2500);
@@ -440,26 +655,48 @@ export function registerDeploySortieModule(rt) {
         `var(--ui-ch-${res.channel || 'ground'})`,
       );
 
-      rt.v.deployBatchCount = 1;
-      rt.v.deployPreferredTier = null;
       if (worldPos) {
         state.deployPickReturnTable = false;
-        if (state.deployOpen) {
+        if (continuedShiftRapidSingle) {
           syncDeployQuotaBadge();
-          setDeployDrawerOpen(false);
+          syncDeployPickQtyUi();
         } else {
-          syncDeployQuotaBadge();
-          syncDeployLayoutMode();
+          rt.v.shiftRapidDropCount = 0;
+          rt.v.deployBatchCount = 1;
+          rt.v.deployPickTempOverride = false;
+          rt.v.deployPreferredTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+          if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+          if (state.deployOpen) {
+            if (keepRailOpen) {
+              patchDeployCardsQuotaInPlace();
+              rt.fn.refreshAirliftFlyoutIfOpen?.();
+            } else {
+              syncDeployQuotaBadge();
+              setDeployDrawerOpen(false);
+            }
+          } else {
+            syncDeployQuotaBadge();
+            syncDeployLayoutMode();
+          }
         }
-      } else if (state.deployOpen) {
-        patchDeployCardsQuotaInPlace();
       } else {
-        syncDeployQuotaBadge();
+        rt.v.deployBatchCount = 1;
+        rt.v.deployPickTempOverride = false;
+        rt.v.deployPreferredTier = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
+        if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
+        if (state.deployOpen) patchDeployCardsQuotaInPlace();
+        else syncDeployQuotaBadge();
       }
       if (worldPos && !fromHeavyDeal) {
         const prof = resolveCardWeightProfile(rec || { channel: res.channel, iconKind: res.iconKind });
         heavyCardAnim.playCardSfx('slam', prof);
         heavyCardAnim.triggerDockRecoil(prof);
+      }
+      if (job?.ok && job.flightId) {
+        rt.fn.onAirdropDispatched?.({
+          flightIds: [job.flightId],
+          unitIds: res.unitId ? [res.unitId] : [],
+        });
       }
       return res;
     }
@@ -489,6 +726,9 @@ export function registerDeploySortieModule(rt) {
       }
     }
 
+    const continuedShiftRapidAir = Boolean(worldPos && rt.v.shiftKeyHeld)
+      && beginShiftRapidContinuation(slug, { preserveCount: 1 });
+
     const res = await combatSystem.deployVehicle(slug, worldPos, {
       autoSelect: true,
       loadRealGlb: !fastColdStartOnly,
@@ -498,6 +738,7 @@ export function registerDeploySortieModule(rt) {
       facingYaw: resolvedFacingYaw,
     });
     if (!res?.ok) {
+      if (continuedShiftRapidAir) rollbackShiftRapidContinuation();
       pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
       if (state.deployOpen) patchDeployCardsQuotaInPlace();
       else syncDeployQuotaBadge();
@@ -532,12 +773,23 @@ export function registerDeploySortieModule(rt) {
     rt.v.deployBatchCount = 1;
     if (worldPos) {
       state.deployPickReturnTable = false;
-      if (state.deployOpen) {
+      if (continuedShiftRapidAir) {
         syncDeployQuotaBadge();
-        setDeployDrawerOpen(false);
+        syncDeployPickQtyUi();
       } else {
-        syncDeployQuotaBadge();
-        syncDeployLayoutMode();
+        rt.v.shiftRapidDropCount = 0;
+        if (state.deployOpen) {
+          if (keepRailOpen) {
+            patchDeployCardsQuotaInPlace();
+            rt.fn.refreshAirliftFlyoutIfOpen?.();
+          } else {
+            syncDeployQuotaBadge();
+            setDeployDrawerOpen(false);
+          }
+        } else {
+          syncDeployQuotaBadge();
+          syncDeployLayoutMode();
+        }
       }
     } else if (state.deployOpen) {
       patchDeployCardsQuotaInPlace();
@@ -553,42 +805,54 @@ export function registerDeploySortieModule(rt) {
     return res;
   }
 
-  function enterDeployPickFlow(slug) {
+  function enterDeployPickFlow(slug, {
+    fromShiftRapid = false,
+    preserveCount = null,
+    preserveTier = null,
+    preserveTempOverride = false,
+    preferredTier = null,
+  } = {}) {
     if (!rt.v.interaction) return null;
+    if (rt.v.shiftRapidReenterTimer) {
+      window.clearTimeout(rt.v.shiftRapidReenterTimer);
+      rt.v.shiftRapidReenterTimer = 0;
+    }
     const st = rt.v.interaction.getState();
-    if (st.mode === 'deploy' && st.deploySlug === slug) {
+    if (!fromShiftRapid && st.mode === 'deploy' && st.deploySlug === slug) {
+      rt.v.shiftRapidDropCount = 0;
       rt.v.interaction.exitToPlay();
       syncDeployLayoutMode();
       patchDeployCardsQuotaInPlace();
       return 'play';
     }
     rt.v.deployHoverSlug = null;
-    const fromTable = Boolean(state.deployOpen) && document.body.dataset.inputMode !== 'gamepad';
-    state.deployPickReturnTable = fromTable;
+    const fromTable = !fromShiftRapid && Boolean(state.deployOpen) && document.body.dataset.inputMode !== 'gamepad';
+    if (!fromShiftRapid) {
+      rt.v.shiftRapidDropCount = 0;
+      state.deployPickReturnTable = fromTable;
+    } else {
+      state.deployPickReturnTable = false;
+    }
     rt.v.activePickCargoItems = null;
-    rt.v.deployBatchCount = 1;
+    rt.v.deployBatchCount = (fromShiftRapid && Number.isFinite(preserveCount))
+      ? Math.max(1, Math.min(4, Math.floor(preserveCount)))
+      : 1;
 
     const info = resolveDeployVehicleInfo(slug);
     let initialPreferred = null;
-    let fallbackNotice = null;
     if (info.channel === 'ground') {
-      const limits = resolveDeployBatchLimits(slug, rt.v.deployDockLockedTier);
-      if (rt.v.deployDockLockedTier && !limits.options.some(o => o.tier === rt.v.deployDockLockedTier)) {
-        initialPreferred = limits.recommendedTier;
-        const cardDisplayName = resolveDeployCardDisplayName(info.rec) || slug;
-        const lockedLbl = TIER_SHORT_LABELS[rt.v.deployDockLockedTier] || rt.v.deployDockLockedTier.toUpperCase();
-        const recLbl = resolveTierPillCaption(limits.recommendedTier, limits.spec?.modelSlug);
-        fallbackNotice = {
-          title: `${cardDisplayName} 不兼容 ${lockedLbl}`,
-          sub: `已自动匹配推荐机型 ${recLbl}`,
-        };
-      } else {
-        initialPreferred = limits.preferredTier;
-      }
+      initialPreferred = preferredTier
+        ? normalizeRotorTier(preferredTier)
+        : ((fromShiftRapid && preserveTier)
+          ? normalizeRotorTier(preserveTier)
+          : normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53'));
     }
+    rt.v.deployPickTempOverride = Boolean(fromShiftRapid && preserveTempOverride);
     rt.v.deployPreferredTier = initialPreferred;
     rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(rt.v.deployPreferredTier);
 
+    rt.fn.closeAirliftFlyout?.(true);
+    rt.fn.hideDeployHoverPop?.(true);
     setDeployInspectSlug(null, { toggle: false, instant: true });
     rt.v.interaction.enterDeployMode(slug);
     if (fromTable) {
@@ -603,11 +867,9 @@ export function registerDeploySortieModule(rt) {
       }, 165);
     }
     syncDeployLayoutMode();
-    if (fallbackNotice) {
-      pushHudToast(fallbackNotice.title, fallbackNotice.sub, 'var(--ui-state-select)');
-    } else if (!deployPickBannerEl || deployPickBannerEl.hidden) {
+    if (!fromShiftRapid && (!deployPickBannerEl || deployPickBannerEl.hidden)) {
       const matched = rt.v.deployCatalogCache.find(it => it.slug === slug);
-      pushHudToast(`地图落点：${matched?.name || slug}`, '左键呼叫 · 按住拖定方向 · 右键返回发牌桌', 'var(--ui-state-select)');
+      pushHudToast(`地图落点：${matched?.name || slug}`, '左键单拍即退 · 按住 Shift 连拍（松开结束）· Tab 切档', 'var(--ui-state-select)');
     }
     return 'deploy';
   }
@@ -628,6 +890,7 @@ export function registerDeploySortieModule(rt) {
       rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
     }
     if (targetId) {
+      rt.fn.onUnitCancelledOrRemoved?.(targetId);
       transportAirdrop?.cancelUnitAirdrop?.(targetId);
     }
     const res = shouldEnforceEconomy() && combatSystem?.retreatUnitWithRefund
@@ -794,7 +1057,7 @@ export function registerDeploySortieModule(rt) {
       return res;
     }
     if (targetCat === 'all') {
-      transportAirdrop?.dispose?.();
+      transportAirdrop?.clearAllFlights?.();
     } else {
       const afterSet = new Set(combatSystem.heroUnits.map(u => u.id));
       for (const id of beforeIds) {
@@ -812,7 +1075,7 @@ export function registerDeploySortieModule(rt) {
     if (rt.v.interaction?.getState?.()?.mode === 'deploy') {
       rt.v.interaction.exitToPlay();
     }
-    transportAirdrop?.dispose?.();
+    transportAirdrop?.clearAllFlights?.();
     const res = await combatSystem.resetDefaultRoster(!fastColdStartOnly);
     pushHudToast('已重置默认 3 车编队', 'M1A2 · AH-64D · A-10C', 'var(--ui-ch-ground)');
     return res;

@@ -6,7 +6,9 @@ import {
   readStoredRosterSlugs,
 } from '/src/程序化地图/场景运行.mjs';
 import {
+  attachPointerSpotlight,
   createVehiclePortraitEl,
+  enhanceSegmentedFlip,
   loadUiPrefs,
   renderVehicleDetailCard,
   resolveCardWeightProfile,
@@ -33,20 +35,18 @@ export function registerDeployTableModule(rt) {
     pendingNewDealSlugs,
     state,
   } = rt;
-  const addRecToDeployCargo = (...args) => rt.fn.addRecToDeployCargo(...args);
-  const applyCardCargoVisualState = (...args) => rt.fn.applyCardCargoVisualState(...args);
   const applyCardEconomyState = (...args) => rt.fn.applyCardEconomyState(...args);
+  const activateRailCard = (...args) => rt.fn.activateRailCard?.(...args);
+  const bindRailCardGesture = (...args) => rt.fn.bindRailCardGesture?.(...args);
   const bindUpperCardSpringDrag = (...args) => rt.fn.bindUpperCardSpringDrag(...args);
   const enterDeployPickFlow = (...args) => rt.fn.enterDeployPickFlow(...args);
   const getActiveHeroUnits = (...args) => rt.fn.getActiveHeroUnits(...args);
   const pulseTopbarEconomyShortage = (...args) => rt.fn.pulseTopbarEconomyShortage(...args);
   const pushHudToast = (...args) => rt.fn.pushHudToast(...args);
-  const removeOneFromDeployCargo = (...args) => rt.fn.removeOneFromDeployCargo(...args);
   const renderCardDeck = (...args) => rt.fn.renderCardDeck(...args);
   const resolveCardEconomyDisplay = (...args) => rt.fn.resolveCardEconomyDisplay(...args);
   const syncDeckGeometryAndWidth = (...args) => rt.fn.syncDeckGeometryAndWidth(...args);
   const syncDeployCardsTierCompatibility = (...args) => rt.fn.syncDeployCardsTierCompatibility(...args);
-  const syncDeployCargoUi = (...args) => rt.fn.syncDeployCargoUi(...args);
   const syncDeployPickQtyUi = (...args) => rt.fn.syncDeployPickQtyUi(...args);
   const syncDeployTransportDockUi = (...args) => rt.fn.syncDeployTransportDockUi(...args);
 
@@ -88,6 +88,20 @@ export function registerDeployTableModule(rt) {
   const deployInspectHeroEl = document.getElementById('deploy-inspect-hero');
   const deployInspectBodyEl = document.getElementById('deploy-inspect-body');
   const btnInspectPickEl = document.getElementById('btn-inspect-pick');
+  let catTabsFlip = null;
+  let railSpotlightHandle = null;
+
+  function ensureCatTabsFlip() {
+    const pillsEl = document.getElementById('deploy-cat-pills');
+    if (!pillsEl) return null;
+    if (!catTabsFlip) {
+      catTabsFlip = enhanceSegmentedFlip(pillsEl, {
+        itemSelector: '.ui-deploy-cat-pill:not(.scv-gp-only-pill)',
+        activeSelector: '.active',
+      });
+    }
+    return catTabsFlip;
+  }
 
   function getCachedDeploySpec(rec) {
     if (!rec || !rec.slug) return null;
@@ -99,13 +113,60 @@ export function registerDeployTableModule(rt) {
     return spec;
   }
 
+  const DEFAULT_ROUTE_A_DECK_SLUGS = Object.freeze([
+    'US_M1A2',
+    'US_M1A2SEP2',
+    'US_M2A3',
+    'US_LAV25',
+    'US_HIMARS',
+    'US_PATRIOT_PAC3MSE',
+    'US_AH64D',
+    'US_AH-1Z_Viper',
+    'US_A10',
+    'US_F16block52',
+  ]);
+
   function getDeployDeckSlugSet() {
     const stored = readStoredRosterSlugs();
     const set = new Set(Array.isArray(stored) ? stored : []);
-    if (!set.size) {
-      for (const u of getActiveHeroUnits()) {
-        if (u?.slug) set.add(u.slug);
+    if (set.size >= 10) return set;
+
+    for (const u of getActiveHeroUnits()) {
+      if (u?.slug && set.size < 10) set.add(u.slug);
+    }
+    if (rt.v.deployCatalogCache.length > 0) {
+      const bySlug = new Map(rt.v.deployCatalogCache.map(it => [it.slug, it]));
+      for (const slug of DEFAULT_ROUTE_A_DECK_SLUGS) {
+        if (set.size >= 10) break;
+        if (bySlug.has(slug)) set.add(slug);
       }
+      const catTargets = [
+        ['armor', 2],
+        ['recon_ifv', 2],
+        ['support', 2],
+        ['heli', 2],
+        ['plane', 2],
+      ];
+      for (const [cat, want] of catTargets) {
+        if (set.size >= 10) break;
+        let cur = 0;
+        for (const s of set) {
+          const r = bySlug.get(s);
+          if (r && (r.deployCategory || resolveDeployCategory(r)) === cat) cur += 1;
+        }
+        for (const r of rt.v.deployCatalogCache) {
+          if (set.size >= 10 || cur >= want) break;
+          if ((r.deployCategory || resolveDeployCategory(r)) === cat && !set.has(r.slug)) {
+            set.add(r.slug);
+            cur += 1;
+          }
+        }
+      }
+      return set;
+    }
+    for (const slug of DEFAULT_ROUTE_A_DECK_SLUGS) {
+      if (set.size >= 10) break;
+      set.add(slug);
     }
     return set;
   }
@@ -158,7 +219,7 @@ export function registerDeployTableModule(rt) {
         mode: (instant || !hadOpen) ? 'instant-close' : 'leave',
         mutateLayout: refreshGridClose,
         onLeaveDone: refreshGridClose,
-        isSfxEnabled: () => uiPrefs.sfxEnabled,
+        isSfxEnabled: () => Boolean(rt.v.activePrefs?.sfxEnabled),
       });
       deployPerfDiag.lastInspectMotion = res;
       if (!res.skipped && res.durMs > 0) {
@@ -246,7 +307,7 @@ export function registerDeployTableModule(rt) {
     const res = runDeployInspectPaneMotion(deployInspectPaneEl, deployVehicleListEl, {
       mode: wasClosed ? 'enter' : 'switch',
       mutateLayout: populateInspectContent,
-      isSfxEnabled: () => uiPrefs.sfxEnabled,
+      isSfxEnabled: () => Boolean(rt.v.activePrefs?.sfxEnabled),
     });
     deployPerfDiag.lastInspectMotion = res;
     if (!res.skipped && res.durMs > 0) {
@@ -289,20 +350,36 @@ export function registerDeployTableModule(rt) {
     }
     const deckCount = getDeployDeckSlugSet().size;
     const totalCatalog = rt.v.deployCatalogCache.length || 129;
+    const isGamepad = document.body.dataset.inputMode === 'gamepad';
     for (const btn of document.querySelectorAll('#deploy-cat-pills button[data-cat]')) {
       const rawCat = btn.dataset.cat || 'all';
       if (rawCat === 'deck') {
-        btn.innerHTML = `★ 出击编队 <span class="ui-cat-quota">${deckCount}</span>`;
+        if (isGamepad) {
+          btn.innerHTML = `★ 出击编队 <span class="ui-cat-quota">${deckCount}</span>`;
+        } else {
+          btn.textContent = '★';
+          btn.title = `常用出击编队 (${deckCount})`;
+        }
         btn.classList.remove('is-cat-full');
       } else if (rawCat === 'all') {
-        btn.innerHTML = `全部 ${totalCatalog} <span class="ui-cat-quota">${summary.totalCount}/${summary.maxTotal}</span>`;
+        if (isGamepad) {
+          btn.innerHTML = `全部 ${totalCatalog} <span class="ui-cat-quota">${summary.totalCount}/${summary.maxTotal}</span>`;
+        } else {
+          btn.textContent = '全部';
+          btn.title = `全量 ${totalCatalog} 车 (${summary.totalCount}/${summary.maxTotal})`;
+        }
         btn.classList.toggle('is-cat-full', summary.isTotalFull);
       } else {
         const normCat = normalizeDeployCategoryKey(rawCat);
         const info = summary.categories[normCat];
         if (info) {
           const shortLbl = DEPLOY_SHORT_CAT_LABELS[normCat] || info.label;
-          btn.innerHTML = `${shortLbl} <span class="ui-cat-quota">${info.count}/${info.quota}</span>`;
+          if (isGamepad) {
+            btn.innerHTML = `${shortLbl} <span class="ui-cat-quota">${info.count}/${info.quota}</span>`;
+          } else {
+            btn.textContent = shortLbl;
+            btn.title = `${info.label} ${info.count}/${info.quota}`;
+          }
           btn.classList.toggle('is-cat-full', info.isFull);
         }
       }
@@ -338,13 +415,18 @@ export function registerDeployTableModule(rt) {
     card.tabIndex = deployDisabled ? -1 : 0;
     card.dataset.deployDisabled = deployDisabled ? '1' : '0';
     const cardDisplayName = resolveDeployCardDisplayName(rec);
+    const isDesktopRail = document.body.dataset.inputMode !== 'gamepad';
     const nextTitle = isRearming
       ? `机场补油补弹整备中（剩余 ${Math.ceil(rearmCd.remainSec)}s）`
       : (isCatFull
         ? `${catQuotaInfo?.label || '该分类'}已达部署上限 (${catQuotaInfo?.quota || MAX_HERO_UNITS})`
-        : (rec.channel === 'ground'
-          ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 点卡角 + 加入同机空运舱 · 右键或点 i 速览`
-          : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 右键或点 i 查看详细数值`));
+        : (isDesktopRail
+          ? (rec.channel === 'ground'
+            ? `单击展开 3 机选运力浮盘 · 按住直拖至战场立即呼叫 ${cardDisplayName}（滚轮/Tab 切档）· 右键固定速览`
+            : `单击进入地图选点 · 按住直拖至战场立即呼叫 ${cardDisplayName} · 右键固定速览`)
+          : (rec.channel === 'ground'
+            ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 速览`
+            : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 查看详细数值`)));
     if (card.title !== nextTitle) card.title = nextTitle;
 
     const quotaEl = card.querySelector('.ui-portrait-quota');
@@ -418,7 +500,8 @@ export function registerDeployTableModule(rt) {
     }
     deployPerfDiag.deployQuotaPatchCount += 1;
     syncDeployInspectPaneActions(quotaSummary);
-    syncDeployCargoUi();
+    syncDeployTransportDockUi();
+    syncDeployCardsTierCompatibility();
     return quotaSummary;
   }
 
@@ -465,12 +548,14 @@ export function registerDeployTableModule(rt) {
     lastRenderedDeckSlugsKey = [...getDeployDeckSlugSet()].sort().join(',');
     const quotaSummary = syncDeployQuotaBadge();
     const q = deployFilterState.query.trim().toLowerCase();
+    const isGamepad = document.body.dataset.inputMode === 'gamepad';
+    const crossCatSearch = Boolean(q && !isGamepad);
     const activePickSlug = rt.v.interaction?.getState?.()?.mode === 'deploy'
       ? rt.v.interaction?.getState?.()?.deploySlug
       : null;
 
     rt.v.lastFilteredDeployCatalog = rt.v.deployCatalogCache.filter(rec => {
-      if (!matchDeployCategory(rec, deployFilterState.cat)) return false;
+      if (!crossCatSearch && !matchDeployCategory(rec, deployFilterState.cat)) return false;
       if (!q) return true;
       const spec = getCachedDeploySpec(rec);
       const wepNames = (spec?.weapons || []).map(w => `${w.name || ''} ${w.roleTag || ''}`).join(' ');
@@ -479,6 +564,19 @@ export function registerDeployTableModule(rt) {
       const hay = `${rec.slug} ${cardDisplayName} ${rec.name} ${rec.fullModel || ''} ${rec.label} ${partLabels} ${wepNames}`.toLowerCase();
       return hay.includes(q);
     });
+
+    const searchCountEl = document.getElementById('deploy-search-count');
+    if (searchCountEl) {
+      if (q) {
+        searchCountEl.hidden = false;
+        searchCountEl.textContent = `命中 ${rt.v.lastFilteredDeployCatalog.length}/${rt.v.deployCatalogCache.length || 129}`;
+      } else {
+        searchCountEl.hidden = true;
+        searchCountEl.textContent = '';
+      }
+    }
+    const searchClearEl = document.getElementById('btn-deploy-search-clear');
+    if (searchClearEl) searchClearEl.hidden = !q;
 
     const showChannelSections = deployFilterState.cat === 'all' && !q;
     const channelCounts = { ground: 0, heli: 0, plane: 0 };
@@ -495,7 +593,12 @@ export function registerDeployTableModule(rt) {
       syncDeployTableGridMetrics();
     }
 
+    railSpotlightHandle?.destroy?.();
+    railSpotlightHandle = null;
     listEl.replaceChildren();
+    if (!isGamepad) {
+      ensureCatTabsFlip()?.update();
+    }
     if (!rt.v.lastFilteredDeployCatalog.length) {
       const empty = document.createElement('div');
       empty.className = 'scv-deploy-empty';
@@ -511,23 +614,30 @@ export function registerDeployTableModule(rt) {
     const flipDurMs = esportsMotion ? 210 : 460;
     const flipDelayCapMs = esportsMotion ? 110 : 260;
     const effBaseDelayMs = esportsMotion ? Math.round(Math.max(0, baseDelayMs) * 0.45) : Math.max(0, baseDelayMs);
-    const useSinglePassFlip = Boolean(animateCards && !searchMode && !reducedMotion);
+    const useSinglePassFlip = Boolean(animateCards && !searchMode && !reducedMotion && isGamepad);
     let flipCols = 1;
     let flipVisRows = 4;
     let flipMaxAnimated = 0;
     let flipMaxDelayMs = 0;
     if (useSinglePassFlip) {
-      const minCardW = host.dataset.uiSize === 'compact' ? 108 : (host.dataset.uiSize === 'xl' ? 134 : 122);
-      const gap = 8;
-      const padX = 22;
-      const paneW = (deployInspectPaneEl && !deployInspectPaneEl.hidden)
-        ? (host.dataset.uiSize === 'compact' ? 302 : (host.dataset.uiSize === 'xl' ? 378 : 346))
-        : 0;
-      const availW = Math.max(minCardW, (listEl.clientWidth || ((deployDrawerEl?.clientWidth || host.clientWidth || 1280) - 24 - paneW)) - padX);
-      flipCols = Math.max(1, Math.floor((availW + gap) / (minCardW + gap)));
-      const cssRows = parseInt(deployDrawerEl?.style?.getPropertyValue('--scv-tray-rows') || '0', 10);
-      flipVisRows = cssRows > 0 ? cssRows : 4;
-      flipMaxAnimated = Math.min(rt.v.lastFilteredDeployCatalog.length, flipCols * flipVisRows);
+      if (!isGamepad && hudGridEl?.classList.contains('is-deploy-table')) {
+        flipCols = 2;
+        const cssRows = parseInt(deployDrawerEl?.style?.getPropertyValue('--scv-tray-rows') || '0', 10);
+        flipVisRows = cssRows > 0 ? cssRows : 4;
+        flipMaxAnimated = Math.min(rt.v.lastFilteredDeployCatalog.length, flipCols * flipVisRows);
+      } else {
+        const minCardW = host.dataset.uiSize === 'compact' ? 108 : (host.dataset.uiSize === 'xl' ? 134 : 122);
+        const gap = 8;
+        const padX = 22;
+        const paneW = (deployInspectPaneEl && !deployInspectPaneEl.hidden)
+          ? (host.dataset.uiSize === 'compact' ? 302 : (host.dataset.uiSize === 'xl' ? 378 : 346))
+          : 0;
+        const availW = Math.max(minCardW, (listEl.clientWidth || ((deployDrawerEl?.clientWidth || host.clientWidth || 1280) - 24 - paneW)) - padX);
+        flipCols = Math.max(1, Math.floor((availW + gap) / (minCardW + gap)));
+        const cssRows = parseInt(deployDrawerEl?.style?.getPropertyValue('--scv-tray-rows') || '0', 10);
+        flipVisRows = cssRows > 0 ? cssRows : 4;
+        flipMaxAnimated = Math.min(rt.v.lastFilteredDeployCatalog.length, flipCols * flipVisRows);
+      }
     }
 
     const CHANNEL_SECTION_META = Object.freeze({
@@ -536,6 +646,7 @@ export function registerDeployTableModule(rt) {
       plane: '固定翼航空',
     });
     const frag = document.createDocumentFragment();
+    const createdDesktopCards = [];
     let cardIdx = 0;
     let lastSectionCh = '';
     for (const rec of rt.v.lastFilteredDeployCatalog) {
@@ -585,9 +696,13 @@ export function registerDeployTableModule(rt) {
         ? `机场补油补弹整备中（剩余 ${Math.ceil(rearmCd.remainSec)}s）`
         : (isCatFull
           ? `${catQuotaInfo?.label || '该分类'}已达部署上限 (${catQuotaInfo?.quota || MAX_HERO_UNITS})`
-          : (rec.channel === 'ground'
-            ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 点卡角 + 加入同机空运舱 · 右键或点 i 速览`
-            : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 右键或点 i 查看详细数值`));
+          : (!isGamepad
+            ? (rec.channel === 'ground'
+              ? `单击展开 3 机选运力浮盘 · 按住直拖至战场立即呼叫 ${cardDisplayName}（滚轮/Tab 切档）· 右键固定速览`
+              : `单击进入地图选点 · 按住直拖至战场立即呼叫 ${cardDisplayName} · 右键固定速览`)
+            : (rec.channel === 'ground'
+              ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 速览`
+              : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 查看详细数值`)));
 
       // 1. 2:3 军事职能兵牌海报单图集（兼容 3/4 银白微浮雕与自动剪影降级）
       const portraitWrap = document.createElement('div');
@@ -597,8 +712,11 @@ export function registerDeployTableModule(rt) {
         iconSize: 42,
         alt: cardDisplayName,
       }));
+      if (!isGamepad) {
+        rt.fn.applyClayPortraitToContainer?.(portraitWrap, rec.slug);
+      }
 
-      // 2. 顶部条：左军标角色 + 右上角紧凑微钮（i 右侧参数速览 + 悬停分瓣空投伞即时快投 + 地面加舱钮）
+      // 2. 顶部条：左军标角色 + 费用角标，右仅保留 i 速览微钮（彻底移除旧混装 +/步进器防遮挡）
       const topRow = document.createElement('div');
       topRow.className = 'ui-portrait-top';
       const tagsWrap = document.createElement('div');
@@ -608,10 +726,6 @@ export function registerDeployTableModule(rt) {
       roleEl.textContent = roleTag;
       const costBadgeEl = document.createElement('span');
       costBadgeEl.className = 'scv-card-cost-badge';
-      const initEco = resolveCardEconomyDisplay(rec);
-      costBadgeEl.textContent = initEco.badgeText;
-      costBadgeEl.classList.toggle('is-rearm-discount', initEco.isRearmDiscount && initEco.shortage <= 0);
-      costBadgeEl.classList.toggle('is-shortage', initEco.shortage > 0);
       tagsWrap.append(roleEl, costBadgeEl);
 
       const actionsWrap = document.createElement('div');
@@ -631,58 +745,7 @@ export function registerDeployTableModule(rt) {
         setDeployInspectSlug(rec.slug, { toggle: true });
       });
 
-      if ((rec.channel || 'ground') === 'ground') {
-        const btnAddCargo = document.createElement('button');
-        btnAddCargo.type = 'button';
-        btnAddCargo.className = 'ui-portrait-add-btn';
-        btnAddCargo.dataset.cargoAdd = rec.slug;
-        btnAddCargo.textContent = '+';
-        btnAddCargo.setAttribute('aria-label', `加入空运待发舱：${cardDisplayName}`);
-        btnAddCargo.addEventListener('pointerdown', (e) => e.stopPropagation());
-        btnAddCargo.addEventListener('click', (e) => {
-          e.stopPropagation();
-          addRecToDeployCargo(rec);
-        });
-
-        const cargoStepper = document.createElement('span');
-        cargoStepper.className = 'ui-portrait-cargo-stepper';
-        cargoStepper.hidden = true;
-        cargoStepper.setAttribute('role', 'group');
-        cargoStepper.setAttribute('aria-label', `${cardDisplayName} 空运数量调整`);
-        cargoStepper.addEventListener('pointerdown', (e) => e.stopPropagation());
-        cargoStepper.addEventListener('click', (e) => e.stopPropagation());
-
-        const btnMinus = document.createElement('button');
-        btnMinus.type = 'button';
-        btnMinus.className = 'ui-portrait-cargo-step-btn';
-        btnMinus.dataset.cargoStep = '-1';
-        btnMinus.textContent = '−';
-        btnMinus.title = `移出 1 辆 ${cardDisplayName}`;
-        btnMinus.addEventListener('click', (e) => {
-          e.stopPropagation();
-          removeOneFromDeployCargo(rec.slug);
-        });
-
-        const valSpan = document.createElement('span');
-        valSpan.className = 'ui-portrait-cargo-step-val';
-        valSpan.textContent = '×1';
-
-        const btnPlus = document.createElement('button');
-        btnPlus.type = 'button';
-        btnPlus.className = 'ui-portrait-cargo-step-btn';
-        btnPlus.dataset.cargoStep = '+1';
-        btnPlus.textContent = '+';
-        btnPlus.title = `再加 1 辆 ${cardDisplayName}`;
-        btnPlus.addEventListener('click', (e) => {
-          e.stopPropagation();
-          addRecToDeployCargo(rec);
-        });
-
-        cargoStepper.append(btnMinus, valSpan, btnPlus);
-        actionsWrap.append(cargoStepper, btnAddCargo, btnInfo);
-      } else {
-        actionsWrap.append(btnInfo);
-      }
+      actionsWrap.append(btnInfo);
       topRow.append(tagsWrap, actionsWrap);
 
       // 3. 底部信息层（叠加在消隐黑底之上，保持高对比度）
@@ -703,6 +766,13 @@ export function registerDeployTableModule(rt) {
       foot.append(nameEl, metaRow);
 
       card.append(portraitWrap, topRow, foot);
+      if (rec.channel === 'ground') {
+        const arrowEl = document.createElement('span');
+        arrowEl.className = 'scv-rail-card-arrow';
+        arrowEl.setAttribute('aria-hidden', 'true');
+        arrowEl.textContent = '▸';
+        card.append(arrowEl);
+      }
 
       // 4. 固定翼机场整备斜纹遮罩（z-index:2 位于文字之下，琥珀倒计时胶囊 z-index:5 居中）
       if (isRearming) {
@@ -715,51 +785,63 @@ export function registerDeployTableModule(rt) {
         card.append(cdVeil);
       }
 
-      card.classList.toggle('is-cant-afford', initEco.shortage > 0);
-      card.dataset.ecoShortage = String(initEco.shortage);
+      applyCardEconomyState(card, rec);
 
-      // 左键点卡 / 键盘回车 / 按住拖入底部手牌坊均统一进入地图落点选择；右键切换右侧参数速览
-      card.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setDeployInspectSlug(rec.slug, { toggle: true });
-      });
-      card.addEventListener('click', () => {
-        if (card.dataset.suppressClick === '1') {
-          card.dataset.suppressClick = '0';
-          return;
-        }
-        const live = getCardLiveDeployState(rec);
-        if (live.deployDisabled) {
-          if (live.isRearming) {
-            pushHudToast(`${cardDisplayName} 正在机场整备`, `补油补弹冷却中，剩余 ${Math.ceil(live.rearmCd.remainSec)}s`, 'var(--ui-state-warn)');
-          } else if (live.isCatFull) {
-            pushHudToast('当前兵种已达配额上限', `${live.catQuotaInfo?.label || '该分类'} ${live.catQuotaInfo?.count}/${live.catQuotaInfo?.quota}`, 'var(--ui-state-warn)');
+      if (!isGamepad) {
+        // V2.3 M2 四角战术弹簧锁框（零容器 scale，纯 translate3d 过冲咬合）
+        const reticle = document.createElement('span');
+        reticle.className = 'ui-reticle-brackets';
+        reticle.setAttribute('aria-hidden', 'true');
+        reticle.innerHTML = '<i></i><i></i><i></i><i></i>';
+        card.append(reticle);
+        createdDesktopCards.push(card);
+        // 路线 A 桌面窄侧栏：单击地面卡展开 3 机选运力浮盘，按住直拖出栏即刻甩牌，右键固定速览浮卡
+        bindRailCardGesture(card, rec);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            activateRailCard(card, rec);
           }
-          return;
-        }
-        const ecoCheck = applyCardEconomyState(card, rec);
-        if (ecoCheck && ecoCheck.shortage > 0) {
-          pulseTopbarEconomyShortage();
-          pushHudToast('增援点数不足', `${cardDisplayName} 至少需 ${ecoCheck.effectiveCost} 点（仍缺 ${ecoCheck.shortage} 点）`, 'var(--ui-state-danger)');
-          return;
-        }
-        if (rt.v.deployCargoItems.length > 0 && (rec.channel || 'ground') === 'ground') {
-          addRecToDeployCargo(rec);
-          return;
-        }
-        setDeployInspectSlug(null, { toggle: false });
-        enterDeployPickFlow(rec.slug);
-      });
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        });
+      } else {
+        // 手柄/主机模式完整保留旧选点与右侧速览链路
+        card.addEventListener('contextmenu', (e) => {
           e.preventDefault();
-          card.click();
-        }
-      });
-      bindUpperCardSpringDrag(card, rec);
+          e.stopPropagation();
+          setDeployInspectSlug(rec.slug, { toggle: true });
+        });
+        card.addEventListener('click', () => {
+          if (card.dataset.suppressClick === '1') {
+            card.dataset.suppressClick = '0';
+            return;
+          }
+          const live = getCardLiveDeployState(rec);
+          if (live.deployDisabled) {
+            if (live.isRearming) {
+              pushHudToast(`${cardDisplayName} 正在机场整备`, `补油补弹冷却中，剩余 ${Math.ceil(live.rearmCd.remainSec)}s`, 'var(--ui-state-warn)');
+            } else if (live.isCatFull) {
+              pushHudToast('当前兵种已达配额上限', `${live.catQuotaInfo?.label || '该分类'} ${live.catQuotaInfo?.count}/${live.catQuotaInfo?.quota}`, 'var(--ui-state-warn)');
+            }
+            return;
+          }
+          const ecoCheck = applyCardEconomyState(card, rec);
+          if (ecoCheck && ecoCheck.shortage > 0) {
+            pulseTopbarEconomyShortage();
+            pushHudToast('增援点数不足', `${cardDisplayName} 至少需 ${ecoCheck.effectiveCost} 点（仍缺 ${ecoCheck.shortage} 点）`, 'var(--ui-state-danger)');
+            return;
+          }
+          setDeployInspectSlug(null, { toggle: false });
+          enterDeployPickFlow(rec.slug);
+        });
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            card.click();
+          }
+        });
+        bindUpperCardSpringDrag(card, rec);
+      }
 
-      applyCardCargoVisualState(card, rec, rt.v.deployCargoItems.length > 0);
       if (useSinglePassFlip && idxNow < flipMaxAnimated) {
         const row = Math.floor(idxNow / flipCols);
         const col = idxNow % flipCols;
@@ -772,6 +854,9 @@ export function registerDeployTableModule(rt) {
       }
     }
     listEl.append(frag);
+    if (!isGamepad && createdDesktopCards.length > 0) {
+      railSpotlightHandle = attachPointerSpotlight(createdDesktopCards);
+    }
     if (useSinglePassFlip && flipMaxAnimated > 0) {
       triggerDeployCardsFade(listEl, {
         searchMode: false,
@@ -808,19 +893,72 @@ export function registerDeployTableModule(rt) {
       deployDrawerEl.style.removeProperty('--scv-tray-rows');
       deployDrawerEl.style.removeProperty('--scv-tray-grid-h');
       deployDrawerEl.style.removeProperty('--scv-tray-gap');
+      deployDrawerEl.style.removeProperty('--scv-rail-max-h');
       return null;
     }
     const midEl = deployDrawerEl.closest('.scv-hud-middle');
-    const midH = Math.floor(midEl?.getBoundingClientRect().height || 0);
-    if (midH < 240) return null;
+    const midRect = midEl?.getBoundingClientRect();
+    const midH = Math.floor(midRect?.height || 0);
+    if (midH < 200) return null;
 
+    const isGamepad = document.body.dataset.inputMode === 'gamepad';
     const trayCs = getComputedStyle(deployDrawerEl);
-    const trayPadY = (parseFloat(trayCs.paddingTop) || 10) + (parseFloat(trayCs.paddingBottom) || 10);
+    const trayPadY = (parseFloat(trayCs.paddingTop) || 8) + (parseFloat(trayCs.paddingBottom) || 8);
     const trayBorderY = (parseFloat(trayCs.borderTopWidth) || 1) + (parseFloat(trayCs.borderBottomWidth) || 1);
-    const trayGap = parseFloat(trayCs.rowGap || trayCs.gap) || 8;
+    const trayGap = parseFloat(trayCs.rowGap || trayCs.gap) || 6;
     const headEl = deployDrawerEl.querySelector('.ui-deploy-tray-head');
+    const headH = Math.ceil(Math.max(headEl?.scrollHeight || 0, headEl?.getBoundingClientRect().height || 0)) || 58;
+
+    // 路线 A 桌面左上窄侧栏：直接延展至左下兵牌坞/编组栏上方，结合紧凑横牌释放 10~20 张同屏预览
+    if (!isGamepad) {
+      const hostW = host.clientWidth || window.innerWidth || 1280;
+      const is540pHint = midH < 410 || hostW <= 1080;
+      const bottomSafeGap = is540pHint ? 6 : 10;
+      let bottomLeftTopY = null;
+      for (const elId of ['hud-cg-shoulder', 'hud-card-deck']) {
+        const bEl = document.getElementById(elId);
+        if (!bEl || bEl.hidden) continue;
+        if (getComputedStyle(bEl).display === 'none') continue;
+        const br = bEl.getBoundingClientRect();
+        if (br.height > 4 && br.top > midRect.top + 120) {
+          bottomLeftTopY = bottomLeftTopY === null ? br.top : Math.min(bottomLeftTopY, br.top);
+        }
+      }
+      const availRailH = bottomLeftTopY !== null
+        ? Math.max(200, Math.floor(bottomLeftTopY - midRect.top - bottomSafeGap))
+        : midH;
+      deployDrawerEl.style.setProperty('--scv-rail-max-h', `${availRailH}px`);
+
+      const chromeH = Math.ceil(trayPadY + trayBorderY + headH + trayGap + 2);
+      const gridAvailH = Math.max(120, availRailH - chromeH);
+      const is540p = availRailH < 390 || hostW <= 1080;
+      const isCompactW = !is540p && (host.dataset.uiSize === 'compact' || hostW <= 1380);
+      const isXl = !is540p && !isCompactW && host.dataset.uiSize === 'xl';
+      const gap = is540p ? 5 : (isCompactW ? 5 : (isXl ? 7 : 6));
+      const padY = is540p ? 8 : (isCompactW ? 8 : 10);
+      const minCardH = is540p ? 50 : (isCompactW ? 60 : (isXl ? 80 : 74));
+      const maxCardH = is540p ? 66 : (isCompactW ? 74 : (isXl ? 96 : 88));
+      const idealRows = is540p ? 4 : (isCompactW ? 6 : (isXl ? 10 : 8));
+      const idealCardH = Math.floor((gridAvailH - padY - (idealRows - 1) * gap) / idealRows);
+      const cardH = Math.max(minCardH, Math.min(maxCardH, idealCardH));
+      const itemCount = Math.max(1, rt.v.lastFilteredDeployCatalog.length || 10);
+      const contentRows = Math.max(1, Math.ceil(itemCount / 2));
+      const maxRows = Math.max(2, Math.floor((gridAvailH - padY + gap) / (cardH + gap)));
+      const rows = Math.min(maxRows, contentRows);
+      const fitNoScroll = contentRows <= maxRows;
+      const rawGridH = padY + rows * cardH + Math.max(0, rows - 1) * gap + (fitNoScroll ? 2 : 0);
+      const exactGridH = Math.min(gridAvailH, rawGridH);
+
+      deployVehicleListEl?.classList.toggle('is-fit-no-scroll', fitNoScroll);
+      deployDrawerEl.style.setProperty('--scv-tray-gap', `${gap}px`);
+      deployDrawerEl.style.setProperty('--scv-tray-rows', String(rows));
+      deployDrawerEl.style.setProperty('--scv-tray-card-h', `${cardH}px`);
+      deployDrawerEl.style.setProperty('--scv-tray-grid-h', `${exactGridH}px`);
+      ensureCatTabsFlip()?.update();
+      return { midH, availRailH, gridAvailH, rows, maxRows, cardH, exactGridH, fitNoScroll };
+    }
+
     const footEl = deployDrawerEl.querySelector('.ui-deploy-tray-foot');
-    const headH = Math.ceil(Math.max(headEl?.scrollHeight || 0, headEl?.getBoundingClientRect().height || 0)) || 32;
     const footH = Math.ceil(Math.max(footEl?.scrollHeight || 0, footEl?.getBoundingClientRect().height || 0)) || 34;
     const chromeH = Math.ceil(trayPadY + trayBorderY + headH + footH + trayGap * 2);
     const gridAvailH = Math.max(96, midH - chromeH);
@@ -968,6 +1106,10 @@ export function registerDeployTableModule(rt) {
           }
         });
         ro.observe(midEl);
+        const deckEl = document.getElementById('hud-card-deck');
+        const shoulderEl = document.getElementById('hud-cg-shoulder');
+        if (deckEl) ro.observe(deckEl);
+        if (shoulderEl) ro.observe(shoulderEl);
       }
     }
 
@@ -975,6 +1117,8 @@ export function registerDeployTableModule(rt) {
       syncDeployTableGridMetrics();
     } else {
       rt.v.lastDeployTableRenderMs = 0;
+      rt.fn.closeAirliftFlyout?.(true);
+      rt.fn.hideDeployHoverPop?.(true);
       syncDeployTableGridMetrics();
     }
 
@@ -1082,6 +1226,7 @@ export function registerDeployTableModule(rt) {
   rt.fn.ensureDeployCatalogLoaded = ensureDeployCatalogLoaded;
   rt.fn.findBottomHandCardBySlug = findBottomHandCardBySlug;
   rt.fn.findUpperDeployCardBySlug = findUpperDeployCardBySlug;
+  rt.fn.getCachedDeploySpec = getCachedDeploySpec;
   rt.fn.getCardLiveDeployState = getCardLiveDeployState;
   rt.fn.patchDeployCardsQuotaInPlace = patchDeployCardsQuotaInPlace;
   rt.fn.renderDeployList = renderDeployList;

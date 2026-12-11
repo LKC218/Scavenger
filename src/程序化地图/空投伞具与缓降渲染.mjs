@@ -345,12 +345,12 @@ function pushBox(verts, norms, cols, cx, cy, cz, wx, wy, wz, col, slopeTopZ = 0)
     [cx + hx, cy + hy, cz + hz - slopeTopZ], [cx - hx, cy + hy, cz + hz - slopeTopZ],
   ];
   const faces = [
-    [4, 5, 6, 7, 1.06],
-    [3, 2, 1, 0, 0.58],
-    [7, 6, 2, 3, 0.94],
-    [5, 4, 0, 1, 0.80],
-    [6, 5, 1, 2, 0.88],
-    [4, 7, 3, 0, 0.82],
+    [4, 7, 6, 5, 1.06],
+    [0, 1, 2, 3, 0.58],
+    [3, 2, 6, 7, 0.94],
+    [1, 0, 4, 5, 0.80],
+    [2, 1, 5, 6, 0.88],
+    [0, 3, 7, 4, 0.82],
   ];
   for (const [i0, i1, i2, i3, shade] of faces) {
     const a = p[i0];

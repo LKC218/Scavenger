@@ -503,6 +503,13 @@
                   <b class="ui-mono ui-topbar-metric-val scv-top-metric-val is-gold" id="hud-top-supply-val">1,000</b>
                   <span class="ui-mono scv-top-rate" id="hud-top-supply-rate">+4.0/s</span>
                 </span>
+                <span class="ui-topbar-sep scv-top-sep" id="hud-top-airspace-sep" hidden></span>
+                <span class="ui-topbar-metric scv-top-metric scv-top-airspace" id="hud-top-airspace-wrap" hidden title="全局 8 槽旋翼空域并发（绿=CH-47 / 金=CH-53K / 橙=V-22；固定翼不占旋翼槽）">
+                  <b class="ui-mono scv-airspace-val" id="hud-top-airspace-val">0/8</b>
+                  <span class="scv-airspace-pips" id="hud-top-airspace-pips" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                  </span>
+                </span>
               </div>
               <span class="ui-topbar-sep scv-top-sep"></span>
               <button type="button" class="ui-topbar-clock scv-run-btn" id="hud-pause-btn" title="点击或按 ESC 暂停 / 恢复战局">
@@ -605,22 +612,40 @@
             <span id="airlab-top-scale">1.00×</span>
           </div>
           <aside class="scv-deploy-rail" id="hud-deploy-rail" aria-label="方案 B 战区增援呼出入口"></aside>
-          <aside class="ui-deploy-tray scv-deploy-drawer is-collapsed" id="deploy-drawer" hidden aria-label="129 车方案 B 横向增援部署托盘">
+          <aside class="ui-deploy-tray scv-deploy-drawer is-collapsed" id="deploy-drawer" hidden aria-label="路线 A 左上极简增援发牌侧栏">
             <div class="ui-deploy-recall-veil" id="deploy-recall-veil" aria-hidden="true">↑ 松手收牌撤编（-1 退回战区牌库）</div>
-            <div class="ui-deploy-tray-head">
-              <div class="ui-deploy-tray-cats" id="deploy-cat-pills" role="group" aria-label="部署兵种分类过滤">
-                <button type="button" class="ui-deploy-cat-pill is-deck-pill" data-cat="deck">★ 出击编队</button>
-                <button type="button" class="ui-deploy-cat-pill active" data-cat="all">全部 129 <span class="ui-cat-quota">3/50</span></button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="armor">重甲 <span class="ui-cat-quota">1/12</span></button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="recon_ifv">战车 <span class="ui-cat-quota">0/16</span></button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="support">支援 <span class="ui-cat-quota">0/8</span></button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="heli">旋翼 <span class="ui-cat-quota">1/8</span></button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="plane">固定翼 <span class="ui-cat-quota">1/6</span></button>
+            <div class="scv-rail-cancel-veil" id="deploy-cancel-veil" aria-hidden="true">↩ 松手取消本轮呼叫</div>
+            <div class="ui-deploy-tray-head scv-rail-chrome">
+              <div class="scv-rail-head">
+                <div class="scv-rail-head-l">
+                  <span class="scv-rail-emblem" id="deploy-rail-emblem" aria-hidden="true"></span>
+                  <span class="scv-rail-title">战区增援</span>
+                  <span class="scv-rail-search-count ui-mono" id="deploy-search-count" hidden></span>
+                </div>
+                <div class="scv-rail-head-r">
+                  <button type="button" class="ui-btn ui-btn--sm scv-rail-autofollow-btn" id="btn-deploy-autofollow" aria-pressed="false" title="自动追踪：开启后每次呼叫空投自动锁定运输机（默认关闭）"></button>
+                  <span class="scv-deploy-quota ui-mono" id="deploy-quota-badge" title="当前在场编制 / 战区上限">3 / 50</span>
+                  <button type="button" class="ui-btn ui-btn--sm scv-rail-close-btn" id="btn-close-deploy" title="收起战区增援侧栏 [B]">✕ B</button>
+                </div>
               </div>
-              <div class="ui-deploy-tray-right">
-                <span class="scv-deploy-quota ui-mono" id="deploy-quota-badge" title="当前在场编制 / 战区上限">3 / 50</span>
-                <input type="search" class="ui-input scv-deploy-search" id="deploy-search" placeholder="快速过滤型号 / 武器..." autocomplete="off" />
-                <button type="button" class="ui-btn ui-btn--sm" id="btn-close-deploy">收起 [B]</button>
+              <div class="ui-deploy-tray-cats scv-rail-cats" id="deploy-cat-pills" role="group" aria-label="部署兵种分类过滤">
+                <button type="button" class="ui-deploy-cat-pill is-deck-pill active" data-cat="deck" title="常用出击编队">★</button>
+                <button type="button" class="ui-deploy-cat-pill scv-gp-only-pill" data-cat="all" title="全量 129 车">全部</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="armor" title="重甲单位">重甲</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="recon_ifv" title="步战与侦察车">战车</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="support" title="炮兵/防空/后勤支援">支援</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="heli" title="旋翼航空兵">旋翼</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="plane" title="固定翼航空兵">固定翼</button>
+                <button type="button" class="scv-rail-search-toggle" id="btn-deploy-search-toggle" aria-expanded="false" aria-label="搜索全量 129 车" title="搜索全量 129 车（跨分类检索）">
+                  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="7" cy="7" r="4.5" />
+                    <path d="M10.4 10.4L13.8 13.8" />
+                  </svg>
+                </button>
+              </div>
+              <div class="scv-rail-search-row" id="deploy-search-row" hidden>
+                <input type="search" class="ui-input scv-deploy-search" id="deploy-search" placeholder="搜全量 129 车 · 型号 / 武器..." autocomplete="off" />
+                <button type="button" class="scv-rail-search-clear" id="btn-deploy-search-clear" hidden aria-label="清空搜索">✕</button>
               </div>
             </div>
 
@@ -641,54 +666,49 @@
             </div>
 
             <div class="ui-deploy-tray-foot scv-tray-foot" id="deploy-tray-foot">
-              <div class="ui-deploy-cargo-bar" id="deploy-cargo-bar" hidden role="region" aria-label="发牌桌空运待发舱">
-                <div class="ui-deploy-cargo-meter" id="deploy-cargo-meter">
-                  <button type="button" class="ui-deploy-cargo-carrier scv-cargo-carrier-btn" id="deploy-cargo-carrier" title="点击切换兼容承运运输机">C-130</button>
-                  <span class="ui-deploy-cargo-fill-track"><span class="ui-deploy-cargo-fill-bar" id="deploy-cargo-fill-bar"></span></span>
-                  <span class="ui-deploy-cargo-slots" id="deploy-cargo-slots">0 架次</span>
-                </div>
-                <div class="ui-deploy-cargo-chips" id="deploy-cargo-chips"></div>
-                <div class="ui-deploy-cargo-actions">
-                  <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" id="btn-cargo-clear">清空</button>
-                  <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="btn-cargo-pick-map">地图选点</button>
-                </div>
-              </div>
               <div class="scv-tray-foot-main" id="deploy-tray-foot-main">
-                <div class="scv-transport-dock" id="deploy-transport-dock" role="group" aria-label="空运运输机兵牌直选坞">
+                <div class="scv-transport-dock is-v004-rotor-3" id="deploy-transport-dock" role="group" aria-label="V004 旋翼三档比例理财投送选机">
                   <div class="scv-transport-dock-ctrl">
-                    <button type="button" class="scv-transport-auto-btn is-active" id="btn-transport-auto" aria-pressed="true" title="自动按载具匹配推荐运输机（点击右侧运输机兵牌可主动锁定）">自动推荐</button>
-                    <span class="scv-deploy-fleet-chip" id="deploy-dock-fleet-chip" title="战区空运走廊实时并发">空运 0/5</span>
+                    <span class="scv-deploy-fleet-chip" id="deploy-dock-fleet-chip" title="全局 8 槽旋翼空域实时并发（固定翼不占槽）">空域 0/8</span>
+                    <span class="scv-airspace-pips is-dock" id="deploy-dock-airspace-pips" aria-hidden="true">
+                      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                    </span>
                   </div>
                   <div class="scv-transport-cards" id="deploy-transport-cards"></div>
                 </div>
-                <span id="deploy-foot-default-hint" hidden>左键点卡或拖入底槽 → 地图选点呼叫进场 · 右键 / 点右上 i → 右侧速览</span>
+                <div class="scv-air-exempt-bar" id="deploy-air-exempt-bar" hidden role="status">
+                  <span class="scv-air-exempt-dot" aria-hidden="true"></span>
+                  <span>空中作战单位自行飞入战区 · 免空运运费（RTB 再出动 22% 挂弹费）</span>
+                </div>
+                <span id="deploy-foot-default-hint" hidden>左键点卡 → 地图选点呼叫 · 滚轮缩放镜头 · Tab 临时加急</span>
                 <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" id="btn-deploy-clear-cat" title="一键清空当前分类或全部已部署单位">清空全部</button>
               </div>
             </div>
           </aside>
-          <div class="ui-deploy-pick-banner scv-deploy-pick-banner" id="deploy-pick-banner" hidden role="status" aria-live="polite">
+          <div class="ui-deploy-pick-banner scv-deploy-pick-banner is-slim-540p" id="deploy-pick-banner" hidden role="status" aria-live="polite">
             <div class="scv-deploy-pick-row">
               <div class="ui-deploy-pick-left">
                 <span class="ui-deploy-pick-dot" id="deploy-pick-dot" aria-hidden="true"></span>
-                <span class="ui-deploy-pick-title" id="deploy-pick-title">正在落点部署</span>
-                <span class="ui-deploy-pick-hint" id="deploy-pick-hint">左键呼叫 · 按住拖定方向 · Tab 切机 · 右键返桌</span>
+                <span class="ui-deploy-pick-title" id="deploy-pick-title">落点部署</span>
+                <span class="ui-deploy-pick-hint" id="deploy-pick-hint">左键单拍即退 · Shift连拍 · Tab切档</span>
               </div>
               <div class="scv-deploy-pick-actions">
-                <div class="scv-pick-carrier-chip" id="deploy-pick-carrier-chip" hidden title="当前承运运输机 · 按 Tab / Shift+Tab 无弹窗轮切兼容机型">
+                <div class="scv-pick-tier-pills" id="deploy-pick-tier-pills" role="group" aria-label="落点三档旋翼切换"></div>
+                <div class="scv-pick-carrier-chip" id="deploy-pick-carrier-chip" hidden title="当前承运运输机 · 按 Tab / Alt+滚轮 切换">
                   <span class="scv-pick-carrier-art" id="deploy-pick-carrier-art"></span>
-                  <span class="scv-pick-carrier-name" id="deploy-pick-carrier-name">C-130</span>
-                  <span class="scv-pick-carrier-quota" id="deploy-pick-carrier-quota">2/2</span>
-                  <span class="scv-pick-carrier-eta" id="deploy-pick-carrier-eta">~38s</span>
+                  <span class="scv-pick-carrier-name" id="deploy-pick-carrier-name">CH-53K</span>
+                  <span class="scv-pick-carrier-quota" id="deploy-pick-carrier-quota">0/8</span>
+                  <span class="scv-pick-carrier-eta" id="deploy-pick-carrier-eta">~33s</span>
                 </div>
-                <div class="ui-deploy-qty-seg" id="deploy-pick-qty-seg" hidden role="group" aria-label="单机投放数量">
+                <div class="ui-deploy-qty-seg" id="deploy-pick-qty-seg" hidden role="group" aria-label="投送数量">
                   <span class="ui-deploy-qty-aircraft" id="deploy-pick-aircraft-lbl">单机</span>
                   <button type="button" class="ui-deploy-qty-btn active" data-deploy-qty="1">×1</button>
                   <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="2">×2</button>
                   <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="3">×3</button>
-                  <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="4" hidden>×4</button>
+                  <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="4">×4</button>
                 </div>
                 <span class="scv-pick-cost-preview" id="deploy-pick-cost-preview" hidden>0 点</span>
-                <button type="button" class="ui-btn ui-btn--sm" id="btn-deploy-pick-back">返回发牌桌 [右键]</button>
+                <button type="button" class="ui-btn ui-btn--sm" id="btn-deploy-pick-back">返桌</button>
               </div>
             </div>
           </div>
@@ -733,6 +753,34 @@
                   </div>
                 </div>
               </div>
+            </section>
+            <!-- V004 固定翼特种支援紧凑双胶囊（红队修补 #1：挂载于右上小地图正下方右缘，严防遮挡雷达与左耳条） -->
+            <section class="scv-fw-support-dock" id="hud-fw-support-dock" aria-label="固定翼独立特种支援双胶囊">
+              <div class="scv-fw-support-pills">
+                <button type="button" class="scv-fw-pill is-c17" id="btn-fw-c17" aria-expanded="false" title="F1（手柄 ◀）：C-17A 战略整排空降（单架限 1 重甲 · 2000m 走廊扫雾 · 不占旋翼槽）">
+                  <span class="scv-fw-kbd" data-fw-kbd="c17">F1</span>
+                  <span class="scv-fw-pill-main">
+                    <span class="scv-fw-pill-top">
+                      <strong>C-17 整排空降</strong>
+                      <span class="scv-fw-ticket" id="fw-c17-ticket">券×1</span>
+                    </span>
+                    <span class="scv-fw-pill-sub ui-mono" id="fw-c17-sub">免运 · 2000m扫雾</span>
+                  </span>
+                  <span class="scv-fw-cd-bar" id="fw-c17-cd-bar"></span>
+                </button>
+                <button type="button" class="scv-fw-pill is-c130" id="btn-fw-c130" aria-expanded="false" title="F2（手柄 ▶）：C-130J 前线特种支援（共享 45s 冷却 · 补给箱 / 诱饵舱 / LAPES）">
+                  <span class="scv-fw-kbd" data-fw-kbd="c130">F2</span>
+                  <span class="scv-fw-pill-main">
+                    <span class="scv-fw-pill-top">
+                      <strong>C-130 特种支援</strong>
+                      <span class="scv-fw-badge" id="fw-c130-badge">就绪</span>
+                    </span>
+                    <span class="scv-fw-pill-sub ui-mono" id="fw-c130-sub">补给 / 诱饵 / LAPES</span>
+                  </span>
+                  <span class="scv-fw-cd-bar" id="fw-c130-cd-bar"></span>
+                </button>
+              </div>
+              <div class="scv-fw-popover" id="fw-support-popover" hidden role="dialog" aria-label="固定翼特种支援配置浮层"></div>
             </section>
           </div>
 
@@ -975,6 +1023,12 @@
       <div class="scv-gp-ctx-row scv-gp-only" id="hud-gp-ctx-row">
         <div class="ui-gp-context-bar" id="hud-gp-context-bar" aria-live="polite"></div>
       </div>
+
+      <!-- 路线 A 浮动交互层：3 机选运力浮盘 / 悬停与右键详情卡 / 直拖跟手卡影与运力胶囊 -->
+      <aside class="ui-pod scv-airlift-flyout" id="airlift-flyout" hidden role="dialog" aria-label="3 机选运力浮盘"></aside>
+      <div class="ui-pod scv-deploy-hover-pop" id="deploy-hover-pop" hidden aria-hidden="true"></div>
+      <div class="scv-drag-ghost-card" id="deploy-drag-ghost" hidden aria-hidden="true"></div>
+      <div class="scv-drag-cursor-tag" id="deploy-drag-cursor-tag" hidden aria-hidden="true"></div>
     </div>
 
     <!-- Z-400 方案 A 电影双刃战术暂停菜单（左指挥刃 + 居中透视/按需操作指南 + 贴右态势刃，仅此全屏遮罩层允许 backdrop-filter） -->

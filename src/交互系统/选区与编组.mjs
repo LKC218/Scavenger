@@ -24,6 +24,10 @@ export function createSelectionAndGroupController({
   host,
   adapter,
   cameraCtrl = null,
+  isExternalFollowTarget = null,
+  onRequestEmptyPointClick = null,
+  onRequestFallbackFollow = null,
+  onSampleEmptyHover = null,
   onChange = null,
   onHoverChange = null,
   onToast = null,
@@ -64,7 +68,8 @@ export function createSelectionAndGroupController({
   function syncFollowRelay() {
     if (!cameraCtrl) return;
     if (!followModeActive) {
-      if (cameraCtrl.getFollowUnitId?.()) {
+      const curFollow = cameraCtrl.getFollowUnitId?.();
+      if (curFollow && !isExternalFollowTarget?.(curFollow)) {
         cameraCtrl.stopFollowing({ notify: true });
       }
       return;
@@ -145,6 +150,11 @@ export function createSelectionAndGroupController({
     lastHoverSampleMs = nowMs;
     const candidates = adapter?.pickUnits?.(localX, localY, channelFilter) || [];
     setHoveredUnit(candidates[0] || null);
+    if (!candidates.length) {
+      onSampleEmptyHover?.(localX, localY, nowMs);
+    } else {
+      onSampleEmptyHover?.(null, null, nowMs);
+    }
     return hoveredUnitId;
   }
 
@@ -440,6 +450,10 @@ export function createSelectionAndGroupController({
 
     if (!candidates.length) {
       lastClick = null;
+      const extHit = onRequestEmptyPointClick?.(localPt, { append, nowMs });
+      if (extHit?.handled) {
+        return extHit.result || [];
+      }
       if (!append && selectedIds.size > 0) {
         setSelection([]);
       }
@@ -573,6 +587,12 @@ export function createSelectionAndGroupController({
   }
 
   function focusSelection({ spanLimit = 260 } = {}) {
+    const curFollow = cameraCtrl?.getFollowUnitId?.();
+    if (curFollow && isExternalFollowTarget?.(curFollow)) {
+      cameraCtrl?.resetFollowOffset?.();
+      onToast?.('已归中追踪中的运输机', 'Q/E 旋转 · 滚轮缩放 · 按 G 退出锁机', 'select');
+      return { recenteredExternal: true };
+    }
     const chosen = getAllowedUnits().filter(u => selectedIds.has(u.id));
     if (!chosen.length) {
       onToast?.('请先选择需要聚焦的载具', '', 'warn');
@@ -609,7 +629,9 @@ export function createSelectionAndGroupController({
 
   function toggleFollow() {
     if (!cameraCtrl) return null;
-    if (followModeActive || cameraCtrl.getFollowUnitId?.()) {
+    const prevFollow = cameraCtrl.getFollowUnitId?.();
+    if (followModeActive || prevFollow) {
+      const wasExternal = Boolean(prevFollow && isExternalFollowTarget?.(prevFollow));
       followModeActive = false;
       cameraCtrl.stopFollowing({ notify: true });
       onChange?.({
@@ -618,11 +640,17 @@ export function createSelectionAndGroupController({
         channelFilter,
         followModeActive,
       });
-      onToast?.('已退出持续跟随', '再次按 G 或点击「跟随」可重新开启', 'select');
+      onToast?.(
+        wasExternal ? '已解除运输机镜头锁定' : '已退出持续跟随',
+        wasExternal ? '可点击在途兵牌、运输机本体或小地图航标重新锁定' : '再次按 G 或点击「跟随」可重新开启',
+        'select',
+      );
       return null;
     }
     const targetId = primaryUnitId || [...selectedIds][0] || null;
     if (!targetId) {
+      const extFallback = onRequestFallbackFollow?.();
+      if (extFallback) return extFallback;
       onToast?.('请先选择需要跟随的载具', '支持单选或多选主车持续跟随', 'warn');
       return null;
     }

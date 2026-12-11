@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-V22-鱼鹰倾转旋翼家族",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-09",
+  "groups": [
+    {
+      "groupId": "gov-manuals",
+      "title": "军方与科研公开报告（已本地归档 PDF）",
+      "description": "全部来源于 Wikimedia Commons / Internet Archive / NPS / CRS 的美国政府及军方公开出版物（Public Domain），已离线归档至本机原件层，支持 8800 服务直接点击阅览。",
+      "items": [
+        {
+          "id": "PDF-01",
+          "title": "RL31384 (IA RL31384-crs).pdf",
+          "org": "Naval Postgraduate School / U.S. Army / CRS",
+          "year": "1994–2010",
+          "type": "公有领域技术报告 / 军用维护手册 (PDF)",
+          "access": "local (938 KB · Public Domain)",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/文献/V22鱼鹰倾转旋翼国会研究报告-CRS-RL31384.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:RL31384_(IA_RL31384-crs).pdf",
+          "takeaway": "涵盖该型旋翼运输机家族后勤保障、机械结构、起降过渡与战术运用核心一手论证资料。"
+        },
+        {
+          "id": "PDF-02",
+          "title": "Supportability for the V-22 Osprey (IA supportabilityfo1094510006).pdf",
+          "org": "Naval Postgraduate School / U.S. Army / CRS",
+          "year": "1994–2010",
+          "type": "公有领域技术报告 / 军用维护手册 (PDF)",
+          "access": "local (1361 KB · Public Domain)",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/文献/V22鱼鹰保障性与倾转旋翼部署研究-NPS.pdf",
+          "url": "https://commons.wikimedia.org/wiki/File:Supportability_for_the_V-22_Osprey_(IA_supportabilityfo1094510006).pdf",
+          "takeaway": "涵盖该型旋翼运输机家族后勤保障、机械结构、起降过渡与战术运用核心一手论证资料。"
+        }
+      ]
+    },
+    {
+      "groupId": "official-authoritative",
+      "title": "权威公开数据与战区基准参考",
+      "description": "用于交叉核验几何尺寸、最大外挂载荷、倾转过渡走廊与 Broken Arrow 实战游戏数值基准的公开权威入口。",
+      "items": [
+        {
+          "id": "WEB-01",
+          "title": "Bell Boeing V-22 Osprey Official Specifications",
+          "org": "Bell Textron / Boeing",
+          "year": "2024",
+          "type": "制造商公开倾转性能参数",
+          "access": "online",
+          "localRelPath": "",
+          "url": "https://www.bellflight.com/products/bell-boeing-v-22-osprey",
+          "takeaway": "核对 AE 1107C 6,150 shp 双发动力、38 ft 桨盘直径与 0°–97.5° 倾转包线。"
+        },
+        {
+          "id": "WEB-02",
+          "title": "Broken Arrow Stats — US_MV-22_b / US_CV-22_b",
+          "org": "brokenarrowstats.com",
+          "year": "2025",
+          "type": "游戏战区数值唯一真相源",
+          "access": "online",
+          "localRelPath": "",
+          "url": "https://brokenarrowstats.com",
+          "takeaway": "核对 MV-22B / CV-22B 战区 160 pt / 16 HP 与快速突击投送定位。"
+        }
+      ]
+    },
+    {
+      "groupId": "media-sources",
+      "title": "图库高清实拍原始出处（已本地存档）",
+      "description": "对应本条目 WebP 图库的高清原件与授权记录，可在开发研究台或本地归档中核查摄影师与出处。",
+      "items": [
+        {
+          "id": "REF-IMG-01",
+          "title": "MV-22B Osprey (8353069).jpg",
+          "org": "Lance Cpl. John Allen",
+          "year": "2024",
+          "type": "Public domain · 1280×854 (6724 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/01-MV22B-鱼鹰半倾转飞行全姿.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:MV-22B_Osprey_(8353069).jpg",
+          "takeaway": "USMC MV-22B 鱼鹰倾转旋翼机半倾转过渡飞行姿态全貌"
+        },
+        {
+          "id": "REF-IMG-02",
+          "title": "CV-22 Osprey in flight.jpg",
+          "org": "U.S. Air Force photo/Staff Sgt. Markus Maier",
+          "year": "2007",
+          "type": "Public domain · 922×658 (1655 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/02-CV22B-空军特战暗色涂装平飞.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:CV-22_Osprey_in_flight.jpg",
+          "takeaway": "USAF CV-22B 固定翼高速平飞与特战低可视深灰涂装"
+        },
+        {
+          "id": "REF-IMG-03",
+          "title": "Sling Load (6980676).jpg",
+          "org": "U.S. Marine Corps",
+          "year": "2020",
+          "type": "Public domain · 1280×853 (5314 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/02B-MV22B-外挂吊运重装备实战.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:Sling_Load_(6980676).jpg",
+          "takeaway": "MV-22B 鱼鹰 90° 悬停腹部单吊点外挂装具高空运输实战"
+        },
+        {
+          "id": "REF-IMG-04",
+          "title": "MV-22B Osprey on USS Wasp (8361400).jpg",
+          "org": "Lance Cpl. John Allen",
+          "year": "2024",
+          "type": "Public domain · 1280×720 (5209 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/03-MV22B-航母甲板悬停与下洗.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:MV-22B_Osprey_on_USS_Wasp_(8361400).jpg",
+          "takeaway": "MV-22B 90度直升机模态甲板垂直悬停与双短舱下洗流场"
+        },
+        {
+          "id": "REF-IMG-05",
+          "title": "Bell-Boeing CMV-22B Osprey of VRM-30 takes off from USS Carl Vinson (CVN-70) in the Pacific Ocean on 8 November 2023 (231108-N-TD381-1225).jpg",
+          "org": "U.S. Navy photo by Mass Communication Specialist 3rd Class Isaiah B. Goessl",
+          "year": "8 No",
+          "type": "Public domain · 1280×800 (444 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/04-CMV22B-舰队型半倾转高可视短舱.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:Bell-Boeing_CMV-22B_Osprey_of_VRM-30_takes_off_from_USS_Carl_Vinson_(CVN-70)_in_the_Pacific_Ocean_on_8_November_2023_(231108-N-TD381-1225).jpg",
+          "takeaway": "CMV-22B 双短舱 60度过渡倾转与后尾门起降热排气特征"
+        },
+        {
+          "id": "REF-IMG-06",
+          "title": "MV-22 Osprey after dark.jpg",
+          "org": "Corporal Patrick King, United States Marine Corps",
+          "year": "2021",
+          "type": "Public domain · 1280×720 (8277 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/05-MV22B-夜间双桨叶微光涡环轨迹.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:MV-22_Osprey_after_dark.jpg",
+          "takeaway": "V-22 夜间地面试车与 38ft 三叶倾转旋翼桨尖叶尖灯环光迹"
+        },
+        {
+          "id": "REF-IMG-07",
+          "title": "Bell Boeing MV-22 Osprey line drawing.svg",
+          "org": "Jetijones",
+          "year": "2011",
+          "type": "CC BY 3.0 · 1142×1280 (147 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/06-V22-三视图线稿参考.png",
+          "url": "https://commons.wikimedia.org/wiki/File:Bell_Boeing_MV-22_Osprey_line_drawing.svg",
+          "takeaway": "Bell-Boeing MV-22 鱼鹰悬停与平飞双模态三视图尺寸参照"
+        },
+        {
+          "id": "REF-IMG-08",
+          "title": "USAF Boeing V-22 cockpit.jpg",
+          "org": "Boevaya mashina",
+          "year": "2021",
+          "type": "CC BY-SA 3.0 · 1200×800 (473 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/07-V22-玻璃座舱航电仪表特写.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:USAF_Boeing_V-22_cockpit.jpg",
+          "takeaway": "V-22 全玻璃座舱航电与推力矢量倾转拇指滚轮操纵架构"
+        },
+        {
+          "id": "REF-IMG-13",
+          "title": "A U.S. Marine assigned to Marine Medium Tiltrotor Squadron (VMM) 166 mans the rear cargo hatch of an MV-22 Osprey tiltrotor aircraft during a flight over Camp Lemonnier, Djibouti, and its surrounding area 131112-N-UN924-046.jpg",
+          "org": "ENS Alexander Perrien",
+          "year": "Take",
+          "type": "Public domain · 1280×853 (547 KB 原件)",
+          "access": "local",
+          "localRelPath": "local-data/武器资料库/WPN-AIR-V22-鱼鹰倾转旋翼家族/原图/08-V22-尾舱门与货运机降特写.jpg",
+          "url": "https://commons.wikimedia.org/wiki/File:A_U.S._Marine_assigned_to_Marine_Medium_Tiltrotor_Squadron_(VMM)_166_mans_the_rear_cargo_hatch_of_an_MV-22_Osprey_tiltrotor_aircraft_during_a_flight_over_Camp_Lemonnier,_Djibouti,_and_its_surrounding_area_131112-N-UN924-046.jpg",
+          "takeaway": "MV-22B 尾部液压货舱跳板与陆战队机降视野实拍"
+        }
+      ]
+    }
+  ]
+}

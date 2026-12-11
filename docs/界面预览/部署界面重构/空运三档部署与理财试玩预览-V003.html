@@ -1,0 +1,3293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>空运三档部署与理财试玩预览 V003（纯三档游戏化策略版） · Scavenger</title>
+<style>
+  :root {
+    --bg-canvas: #0d0e13;
+    --bg-pod: rgba(13, 15, 22, 0.80);
+    --bg-pod-solid: #13151e;
+    --bg-elevated: #171a24;
+    --bg-slot: rgba(33, 36, 48, 0.90);
+    --line-subtle: rgba(255, 255, 255, 0.09);
+    --line-base: rgba(255, 255, 255, 0.18);
+    --line-strong: rgba(255, 255, 255, 0.34);
+    --rim-glass: rgba(255, 255, 255, 0.15);
+
+    --text-primary: #f5f6f9;
+    --text-secondary: #b6bac5;
+    --text-muted: #838896;
+    --text-inverse: #0d0e13;
+
+    --ch-ground: #38e5c0;
+    --ch-heli: #68c8ff;
+    --ch-plane: #b197fc;
+    --state-select: #f0d372;
+    --state-warn: #ffb800;
+    --state-danger: #ff5266;
+    --state-safe: #3cd69f;
+    --state-express: #ff8c3a;
+
+    --r-surface: 12px;
+    --r-control: 5px;
+    --r-sm: 4px;
+    --r-pill: 9999px;
+
+    --ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
+    --ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
+    --ease-mech: cubic-bezier(0.24, 1.18, 0.38, 1);
+
+    --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --font-mono: "Cascadia Code", "Consolas", "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #08090d;
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 顶部实验沙盒工具条 */
+  .lab-bar {
+    height: 44px;
+    padding: 0 12px;
+    background: #10121a;
+    border-bottom: 1px solid var(--line-base);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: relative;
+    z-index: 500;
+  }
+
+  .lab-group {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .lab-brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--state-select);
+    white-space: nowrap;
+  }
+
+  .lab-brand-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: var(--r-sm);
+    background: rgba(255, 140, 58, 0.16);
+    border: 1px solid rgba(255, 140, 58, 0.45);
+    color: #ffbe8a;
+  }
+
+  .seg-bar {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-base);
+    border-radius: var(--r-control);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    height: 26px;
+    padding: 0 9px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 130ms ease, background 130ms ease, border-color 130ms ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .seg-btn.active {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.55);
+    color: var(--state-select);
+  }
+
+  .seg-btn.is-warn.active {
+    background: rgba(255, 82, 102, 0.22);
+    border-color: rgba(255, 82, 102, 0.65);
+    color: #ff9aa6;
+  }
+
+  .lab-btn {
+    height: 28px;
+    padding: 0 9px;
+    border-radius: var(--r-control);
+    border: 1px solid var(--line-base);
+    background: var(--bg-slot);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 130ms ease, color 130ms ease;
+  }
+
+  .lab-btn:hover {
+    border-color: var(--state-select);
+    color: var(--state-select);
+  }
+
+  /* 舞台容器：支持 full / 16:9 (960×540) / 21:9 (1280×540) */
+  .stage-shell {
+    width: 100%;
+    height: calc(100% - 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #12151f 0%, #07080c 100%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .viewport-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #0d0e13;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line-base), 0 24px 60px rgba(0, 0, 0, 0.65);
+    transition: width 240ms var(--ease-mech), height 240ms var(--ease-mech);
+  }
+
+  .viewport-frame[data-aspect="16:9"] {
+    width: min(calc(100vw - 24px), 960px, calc((100vh - 68px) * 16 / 9));
+    height: min(calc(100vh - 68px), 540px, calc((100vw - 24px) * 9 / 16));
+  }
+
+  .viewport-frame[data-aspect="21:9"] {
+    width: min(calc(100vw - 24px), 1280px, calc((100vh - 68px) * 21 / 9));
+    height: min(calc(100vh - 68px), 540px, calc((100vw - 24px) * 9 / 21));
+  }
+
+  #battlefield-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: default;
+  }
+
+  #battlefield-canvas.is-placing {
+    cursor: crosshair;
+  }
+
+  /* 游戏内贴顶三岛 HUD */
+  .hud-topbar {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px 6px;
+    background: var(--bg-pod);
+    backdrop-filter: blur(10px) saturate(1.16);
+    border: 1px solid var(--line-base);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .hud-metric {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 7px;
+    border-right: 1px solid var(--line-subtle);
+    white-space: nowrap;
+  }
+
+  .hud-metric:last-child {
+    border-right: none;
+    padding-right: 2px;
+  }
+
+  .hud-metric-lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .hud-metric-val {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--state-select);
+  }
+
+  .hud-metric-sub {
+    font-size: 10.5px;
+    color: var(--state-safe);
+  }
+
+  .hud-metric-val.is-heli { color: var(--ch-heli); }
+  .hud-metric-val.is-danger { color: var(--state-danger); }
+  .hud-metric-val.is-ground { color: var(--ch-ground); }
+
+  /* 空域拥堵进度槽（直观体现慢机占空域久 vs 快机高周转） */
+  .air-slots-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .air-slot-dot {
+    width: 5px;
+    height: 11px;
+    border-radius: 1.5px;
+    background: rgba(255, 255, 255, 0.14);
+    transition: background 140ms ease;
+  }
+
+  .air-slot-dot.is-ch47 { background: #38e5c0; }
+  .air-slot-dot.is-ch53 { background: #f0d372; }
+  .air-slot-dot.is-v22  { background: #ff8c3a; }
+
+  .hud-deploy-cta {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    border: 1px solid rgba(240, 211, 114, 0.55);
+    background: rgba(240, 211, 114, 0.16);
+    color: var(--state-select);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+  }
+
+  .hud-deploy-cta:hover {
+    background: rgba(240, 211, 114, 0.28);
+    border-color: var(--state-select);
+  }
+
+  .hud-deploy-cta:active {
+    transform: translate3d(0, 1px, 0);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 3px;
+    border: 1px solid var(--line-strong);
+    background: rgba(0, 0, 0, 0.5);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .kbd.is-ps {
+    border-color: rgba(104, 200, 255, 0.65);
+    color: #bae4ff;
+  }
+
+  /* 左上角精简可折叠操作指南 */
+  .guide-card {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 210;
+    max-width: 256px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(13, 15, 22, 0.80);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line-base);
+    font-size: 11px;
+    line-height: 1.48;
+    color: var(--text-secondary);
+  }
+
+  .guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--state-select);
+    cursor: pointer;
+  }
+
+  .guide-body {
+    margin-top: 5px;
+    border-top: 1px solid var(--line-subtle);
+    padding-top: 5px;
+  }
+
+  .guide-body[hidden] { display: none; }
+  .guide-body ul { margin: 0; padding-left: 14px; }
+  .guide-body li { margin: 2px 0; }
+  .guide-body strong { color: var(--text-primary); }
+
+  /* 右侧固定翼特殊支援栏 */
+  .strategic-rail {
+    position: absolute;
+    right: 10px;
+    top: 50px;
+    z-index: 210;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 178px;
+  }
+
+  .strategic-head {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ch-plane);
+    padding: 0 2px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .strategic-card {
+    position: relative;
+    padding: 7px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(177, 151, 252, 0.34);
+    background: rgba(17, 16, 28, 0.84);
+    backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 140ms ease, background 140ms ease, transform 140ms var(--ease-enter);
+  }
+
+  .strategic-card:hover:not(:disabled) {
+    border-color: var(--ch-plane);
+    background: rgba(31, 25, 52, 0.92);
+    transform: translate3d(-2px, 0, 0);
+  }
+
+  .strategic-card.is-active {
+    border-color: var(--state-select);
+    box-shadow: 0 0 0 1px rgba(240, 211, 114, 0.45);
+  }
+
+  .strategic-card:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .strategic-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .strategic-tag {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(177, 151, 252, 0.2);
+    color: #dcd0ff;
+    white-space: nowrap;
+  }
+
+  .strategic-desc {
+    margin-top: 3px;
+    font-size: 10px;
+    color: var(--text-secondary);
+    line-height: 1.35;
+  }
+
+  .strategic-foot {
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--state-select);
+  }
+
+  .strategic-sub-toggle {
+    display: flex;
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .strategic-mini-btn {
+    flex: 1;
+    height: 20px;
+    border-radius: 3px;
+    border: 1px solid var(--line-subtle);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-muted);
+    font-size: 9.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .strategic-mini-btn.active {
+    border-color: rgba(177, 151, 252, 0.65);
+    background: rgba(177, 151, 252, 0.2);
+    color: #e4dcff;
+  }
+
+  .strategic-cd-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--ch-plane);
+    transition: width 100ms linear;
+  }
+
+  /* 540p 瘦身落点横幅（<= 600px，适配 16:9 窄屏零挤压） */
+  .pick-banner {
+    position: absolute;
+    top: 42px;
+    left: 50%;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 260;
+    max-width: min(calc(100% - 20px), 610px);
+    padding: 5px 8px;
+    border-radius: 9px;
+    background: rgba(13, 15, 22, 0.90);
+    backdrop-filter: blur(12px) saturate(1.16);
+    border: 1px solid rgba(240, 211, 114, 0.45);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: nowrap;
+    animation: bannerIn 200ms var(--ease-enter);
+  }
+
+  .pick-banner[hidden] { display: none; }
+
+  @keyframes bannerIn {
+    from { opacity: 0; transform: translate3d(-50%, -8px, 0); }
+    to   { opacity: 1; transform: translate3d(-50%, 0, 0); }
+  }
+
+  .pick-unit-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding-right: 6px;
+    border-right: 1px solid var(--line-subtle);
+    white-space: nowrap;
+  }
+
+  .pick-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ch-ground);
+  }
+
+  .pick-unit-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .pick-tier-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 2px;
+    border-radius: 5px;
+    border: 1px solid var(--line-subtle);
+  }
+
+  .pick-tier-btn {
+    position: relative;
+    height: 25px;
+    padding: 0 7px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: all 130ms ease;
+  }
+
+  .pick-tier-btn:hover:not(:disabled) {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .pick-tier-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pick-tier-btn.active[data-tier="ch47"] {
+    background: rgba(56, 229, 192, 0.17);
+    border-color: rgba(56, 229, 192, 0.65);
+    color: #82f6db;
+  }
+  .pick-tier-btn.active[data-tier="ch53"] {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.65);
+    color: var(--state-select);
+  }
+  .pick-tier-btn.active[data-tier="v22"] {
+    background: rgba(255, 140, 58, 0.22);
+    border-color: rgba(255, 140, 58, 0.72);
+    color: #ffbe8a;
+  }
+  .pick-tier-btn.active[data-tier="air"],
+  .pick-tier-btn.active[data-tier="c17"],
+  .pick-tier-btn.active[data-tier="c130"] {
+    background: rgba(177, 151, 252, 0.22);
+    border-color: rgba(177, 151, 252, 0.7);
+    color: #e4dcff;
+  }
+
+  .pick-tier-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .pick-temp-sup {
+    position: absolute;
+    top: -5px;
+    right: -4px;
+    padding: 0 3px;
+    height: 12px;
+    line-height: 12px;
+    border-radius: 3px;
+    background: var(--state-express);
+    color: #0d0e13;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    font-weight: 800;
+  }
+
+  .pick-tier-eta {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    opacity: 0.92;
+  }
+
+  .qty-seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.04);
+    padding: 2px;
+    border-radius: 5px;
+    border: 1px solid var(--line-subtle);
+  }
+
+  .qty-btn {
+    min-width: 24px;
+    height: 23px;
+    padding: 0 4px;
+    border-radius: 3px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .qty-btn.active {
+    background: rgba(240, 211, 114, 0.2);
+    border-color: rgba(240, 211, 114, 0.65);
+    color: var(--state-select);
+  }
+
+  .qty-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .pick-cost {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--state-select);
+    white-space: nowrap;
+    padding-left: 5px;
+    border-left: 1px solid var(--line-subtle);
+  }
+
+  .pick-cost.is-short { color: var(--state-danger); }
+
+  .pick-back-btn {
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px solid var(--line-base);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .pick-back-btn:hover {
+    border-color: var(--line-strong);
+    color: var(--text-primary);
+  }
+
+  /* 底部发牌桌抽屉 */
+  .deploy-drawer {
+    position: absolute;
+    left: 50%;
+    bottom: 8px;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 300;
+    width: min(calc(100% - 20px), 940px);
+    background: var(--bg-pod);
+    backdrop-filter: blur(12px) saturate(1.16);
+    border: 1px solid var(--line-base);
+    border-top-color: var(--rim-glass);
+    border-radius: var(--r-surface);
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 220ms var(--ease-mech), opacity 160ms ease;
+  }
+
+  .deploy-drawer.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(-50%, 22px, 0);
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line-subtle);
+    gap: 8px;
+  }
+
+  .drawer-cats {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .cat-pill {
+    height: 23px;
+    padding: 0 9px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-subtle);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    font-size: 10.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .cat-pill.active {
+    border-color: rgba(240, 211, 114, 0.6);
+    background: rgba(240, 211, 114, 0.16);
+    color: var(--state-select);
+  }
+
+  .cat-pill.is-air-cat.active {
+    border-color: rgba(177, 151, 252, 0.65);
+    background: rgba(177, 151, 252, 0.18);
+    color: #e4dcff;
+  }
+
+  .drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 8px 10px;
+    max-height: 218px;
+    overflow-y: auto;
+  }
+
+  .drawer-grid::-webkit-scrollbar { width: 5px; }
+  .drawer-grid::-webkit-scrollbar-thumb { background: rgba(240, 211, 114, 0.35); border-radius: 99px; }
+
+  .veh-card {
+    position: relative;
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--line-base);
+    background: linear-gradient(155deg, rgba(31, 35, 48, 0.94) 0%, rgba(18, 20, 29, 0.94) 100%);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 130ms ease, transform 150ms var(--ease-enter);
+  }
+
+  .veh-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
+    background: var(--ch-ground);
+  }
+
+  .veh-card.is-air-heli::before { background: var(--ch-heli); }
+  .veh-card.is-air-plane::before { background: var(--ch-plane); }
+
+  .veh-card:hover:not(.is-unaffordable) {
+    border-color: var(--state-select);
+    transform: translate3d(0, -2px, 0);
+  }
+
+  .veh-card.is-unaffordable {
+    opacity: 0.45;
+    border-color: rgba(255, 82, 102, 0.35);
+  }
+
+  .veh-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .veh-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .veh-class-tag {
+    font-size: 9px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(56, 229, 192, 0.14);
+    color: var(--ch-ground);
+    font-weight: 600;
+  }
+
+  .veh-card.is-air-heli .veh-class-tag {
+    background: rgba(104, 200, 255, 0.16);
+    color: var(--ch-heli);
+  }
+
+  .veh-card.is-air-plane .veh-class-tag {
+    background: rgba(177, 151, 252, 0.18);
+    color: #dcd0ff;
+  }
+
+  .veh-price {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--state-select);
+    white-space: nowrap;
+  }
+
+  .veh-price.is-short { color: var(--state-danger); }
+
+  .veh-mid {
+    font-size: 10px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .veh-freight-line {
+    font-size: 10px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    padding-top: 3px;
+  }
+
+  .veh-freight-line .is-free { color: var(--state-safe); font-weight: 700; }
+  .veh-freight-line .is-std  { color: var(--state-select); font-weight: 600; }
+  .veh-freight-line .is-fast { color: #ffbe8a; font-weight: 700; }
+  .veh-freight-line .is-self { color: #dcd0ff; font-weight: 600; }
+
+  /* 发牌桌底栏：纯净三档胶囊（彻底移除省钱自动） */
+  .drawer-foot {
+    padding: 7px 10px;
+    border-top: 1px solid var(--line-subtle);
+    background: rgba(10, 11, 17, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tier-capsule-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-base);
+    border-radius: 7px;
+    padding: 2px;
+  }
+
+  .tier-capsule {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 140ms ease;
+    white-space: nowrap;
+  }
+
+  .tier-capsule:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .tier-capsule-title { font-size: 11.5px; font-weight: 700; }
+  .tier-capsule-meta  { font-family: var(--font-mono); font-size: 10px; opacity: 0.88; }
+  .tier-capsule-perk  {
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.07);
+    color: inherit;
+  }
+
+  .tier-capsule.active[data-tier="ch47"] {
+    background: rgba(56, 229, 192, 0.16);
+    border-color: rgba(56, 229, 192, 0.68);
+    color: #82f6db;
+  }
+  .tier-capsule.active[data-tier="ch53"] {
+    background: rgba(240, 211, 114, 0.18);
+    border-color: rgba(240, 211, 114, 0.68);
+    color: var(--state-select);
+  }
+  .tier-capsule.active[data-tier="v22"] {
+    background: rgba(255, 140, 58, 0.22);
+    border-color: rgba(255, 140, 58, 0.72);
+    color: #ffbe8a;
+  }
+
+  .air-self-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(177, 151, 252, 0.12);
+    border: 1px solid rgba(177, 151, 252, 0.35);
+    color: #e4dcff;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .fleet-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: var(--r-pill);
+    background: rgba(104, 200, 255, 0.12);
+    border: 1px solid rgba(104, 200, 255, 0.35);
+    color: var(--ch-heli);
+    font-size: 10.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .foot-tip {
+    font-size: 10.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* 左下角缩放遥测与尸潮告警 */
+  .bottom-left-stack {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 210;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .cam-chip {
+    align-self: flex-start;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(13, 15, 22, 0.78);
+    border: 1px solid var(--line-subtle);
+    color: var(--text-secondary);
+    font-size: 10px;
+  }
+
+  .crisis-banner {
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: rgba(34, 14, 20, 0.88);
+    border: 1px solid rgba(255, 82, 102, 0.58);
+    color: #ffc2c9;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .crisis-banner[hidden] { display: none; }
+
+  .crisis-pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--state-danger);
+    box-shadow: 0 0 9px var(--state-danger);
+    animation: pulseGlow 1s infinite alternate;
+  }
+
+  @keyframes pulseGlow {
+    from { opacity: 0.45; }
+    to   { opacity: 1; }
+  }
+
+  /* 右下角统计与调参 */
+  .tuning-toggle {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 320;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--line-base);
+    background: rgba(13, 15, 22, 0.86);
+    backdrop-filter: blur(10px);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tuning-toggle:hover {
+    border-color: var(--state-select);
+    color: var(--state-select);
+  }
+
+  .tuning-drawer {
+    position: absolute;
+    right: 10px;
+    bottom: 44px;
+    z-index: 330;
+    width: 286px;
+    max-height: calc(100% - 96px);
+    overflow-y: auto;
+    padding: 11px;
+    border-radius: 10px;
+    background: rgba(16, 18, 27, 0.94);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--line-base);
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+    font-size: 11px;
+  }
+
+  .tuning-drawer[hidden] { display: none; }
+
+  .tuning-section {
+    padding-bottom: 9px;
+    margin-bottom: 9px;
+    border-bottom: 1px solid var(--line-subtle);
+  }
+  .tuning-section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+  .tuning-h {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--state-select);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .stat-box {
+    padding: 5px 7px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--line-subtle);
+  }
+
+  .stat-k { font-size: 9.5px; color: var(--text-muted); }
+  .stat-v { margin-top: 2px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; color: var(--text-primary); }
+
+  .slider-row { margin: 6px 0; }
+  .slider-lbl { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-secondary); margin-bottom: 2px; }
+
+  .ui-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+  }
+  .ui-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 6px;
+    height: 13px;
+    border-radius: 2px;
+    background: #f5f6f9;
+    border: 1px solid #0d0e13;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 5px 0;
+    color: var(--text-secondary);
+    cursor: pointer;
+  }
+
+  .ui-toggle-pill {
+    width: 32px;
+    height: 17px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid var(--line-base);
+    position: relative;
+    transition: background 140ms ease, border-color 140ms ease;
+    flex-shrink: 0;
+  }
+
+  .ui-toggle-pill::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #f5f6f9;
+    transition: transform 160ms var(--ease-enter);
+  }
+
+  .ui-toggle-pill.is-on {
+    background: rgba(240, 211, 114, 0.35);
+    border-color: var(--state-select);
+  }
+
+  .ui-toggle-pill.is-on::after {
+    transform: translate3d(15px, 0, 0);
+    background: var(--state-select);
+  }
+
+  .toast-stack {
+    position: absolute;
+    left: 50%;
+    top: 80px;
+    transform: translate3d(-50%, 0, 0);
+    z-index: 420;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    pointer-events: none;
+  }
+
+  .toast-item {
+    padding: 5px 11px;
+    border-radius: var(--r-pill);
+    background: rgba(13, 15, 22, 0.92);
+    border: 1px solid rgba(240, 211, 114, 0.5);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    animation: toastIn 180ms var(--ease-enter);
+  }
+
+  .toast-item.is-danger {
+    border-color: rgba(255, 82, 102, 0.72);
+    color: #ffa6b0;
+  }
+
+  .toast-item.is-express {
+    border-color: rgba(255, 140, 58, 0.75);
+    color: #ffc599;
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translate3d(0, -6px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+</style>
+</head>
+<body>
+  <header class="lab-bar">
+    <div class="lab-group">
+      <div class="lab-brand">
+        <span>SCAVENGER</span>
+        <span class="lab-brand-tag">V003 · 纯三档游戏化理财 + 鱼鹰震退</span>
+      </div>
+      <div class="seg-bar" id="mode-seg" role="group" aria-label="试玩场景">
+        <button type="button" class="seg-btn active" data-mode="sandbox">自由摆拍</button>
+        <button type="button" class="seg-btn is-warn" data-mode="crisis">30s 尸潮急救战</button>
+      </div>
+      <div class="seg-bar" id="aspect-seg" role="group" aria-label="画幅基线">
+        <button type="button" class="seg-btn active" data-aspect="full">全屏</button>
+        <button type="button" class="seg-btn" data-aspect="16:9">16:9 (960×540)</button>
+        <button type="button" class="seg-btn" data-aspect="21:9">21:9 (1280×540)</button>
+      </div>
+      <div class="seg-bar" id="input-seg" role="group" aria-label="键标模式预览">
+        <button type="button" class="seg-btn active" data-input="kbm">键鼠</button>
+        <button type="button" class="seg-btn" data-input="ps5">PS5 键标</button>
+      </div>
+    </div>
+
+    <div class="lab-group">
+      <button type="button" class="lab-btn" id="btn-demo-osprey">演示 4×鱼鹰吊 2×M1A2</button>
+      <button type="button" class="lab-btn" id="btn-reset-sim">重置沙盘</button>
+    </div>
+  </header>
+
+  <main class="stage-shell">
+    <div class="viewport-frame" id="viewport-frame" data-aspect="full">
+      <canvas id="battlefield-canvas"></canvas>
+
+      <!-- 贴顶三岛 HUD（附空域槽位色块，直观感知慢机堵空域 vs 快机高周转） -->
+      <div class="hud-topbar">
+        <div class="hud-metric">
+          <span class="hud-metric-lbl">增援点数</span>
+          <span class="hud-metric-val mono" id="hud-points">2,000</span>
+          <span class="hud-metric-sub mono" id="hud-income">自由摆拍</span>
+        </div>
+        <div class="hud-metric" title="空域槽位实时占用（绿=CH-47占槽久 / 金=CH-53K / 橙=V-22快周转）">
+          <span class="hud-metric-lbl">空域</span>
+          <span class="hud-metric-val is-heli mono" id="hud-airspace">0/8</span>
+          <span class="air-slots-dots" id="hud-air-dots"></span>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-metric-lbl">部队</span>
+          <span class="hud-metric-val is-ground mono" id="hud-ground">0</span>
+        </div>
+        <button type="button" class="hud-deploy-cta" id="btn-toggle-drawer">
+          <span>增援发牌桌</span>
+          <span class="kbd" data-key-role="drawer">B</span>
+        </button>
+      </div>
+
+      <!-- 左上角可折叠 V003 核心策略说明 -->
+      <aside class="guide-card">
+        <div class="guide-head" id="guide-toggle">
+          <span>V003 游戏化三档要点（点击折叠）</span>
+          <span class="mono" id="guide-arrow">▾</span>
+        </div>
+        <div class="guide-body" id="guide-body">
+          <ul>
+            <li><strong>纯三档百分比定价</strong>：CH-47 <strong>免运费 (50m/s)</strong> · CH-53K <strong>+15% (85m/s)</strong> · V-22 <strong>+35% (140m/s)</strong>，经济与视觉编队解耦。</li>
+            <li><strong>V-22 救火红利</strong>：鱼鹰落地瞬间炸开<strong>强下洗冲击波</strong>，震退并减速落点近身尸群 2.2s！</li>
+            <li><strong>空域吞吐博弈</strong>：CH-47 免运但占槽久（看顶栏绿条）；高频补兵时切 53K/V-22 可成倍提速周转。</li>
+            <li><strong>零冲突手势</strong>：滚轮缩放视野、普通左键单拍即退可框选走位、<span class="kbd" data-key-role="multi">Shift</span> 连拍、右键信标撤单。</li>
+          </ul>
+        </div>
+      </aside>
+
+      <!-- 右侧固定翼特殊支援栏（不倒挂：LAPES 410 点 > 鱼鹰 M1A2 378 点） -->
+      <aside class="strategic-rail" id="strategic-rail">
+        <div class="strategic-head">
+          <span>固定翼特殊支援</span>
+          <span class="mono">独立于发牌桌</span>
+        </div>
+
+        <button type="button" class="strategic-card" id="btn-strat-c17">
+          <div class="strategic-top">
+            <span>C-17 战略空降</span>
+            <span class="strategic-tag">整排免运</span>
+          </div>
+          <div class="strategic-desc">高空伞降 2×Bradley + 1×LMTV（不占旋翼空域）</div>
+          <div class="strategic-foot">
+            <span class="mono">420 点</span>
+            <span class="mono" id="cd-c17">就绪</span>
+          </div>
+          <div class="strategic-cd-bar" id="bar-c17" style="width:0%"></div>
+        </button>
+
+        <div class="strategic-card" id="card-strat-c130" role="button" tabindex="0">
+          <div class="strategic-top">
+            <span id="c130-title">C-130 前线补给箱</span>
+            <span class="strategic-tag" id="c130-tag">专属补给</span>
+          </div>
+          <div class="strategic-desc" id="c130-desc">空投补给信标：半径内友军满修+火力提速 12s</div>
+          <div class="strategic-sub-toggle" id="c130-mode-seg">
+            <button type="button" class="strategic-mini-btn active" data-c130-mode="supply">补给箱 (90)</button>
+            <button type="button" class="strategic-mini-btn" data-c130-mode="lapes">LAPES (410)</button>
+          </div>
+          <div class="strategic-foot">
+            <span class="mono" id="c130-cost">90 点</span>
+            <span class="mono" id="cd-c130">就绪</span>
+          </div>
+          <div class="strategic-cd-bar" id="bar-c130" style="width:0%"></div>
+        </div>
+      </aside>
+
+      <!-- 540p 瘦身落点横幅（<= 610px） -->
+      <div class="pick-banner" id="pick-banner" hidden>
+        <div class="pick-unit-pill">
+          <span class="pick-dot" id="pick-dot"></span>
+          <span class="pick-unit-name" id="pick-unit-name">M1A2</span>
+        </div>
+
+        <div class="pick-tier-seg" id="pick-tier-seg" role="group" aria-label="落点实时对比档位"></div>
+
+        <div class="qty-seg" id="pick-qty-seg" role="group" aria-label="载具数量">
+          <button type="button" class="qty-btn active" data-qty="1">×1</button>
+          <button type="button" class="qty-btn" data-qty="2">×2</button>
+          <button type="button" class="qty-btn" data-qty="3">×3</button>
+          <button type="button" class="qty-btn" data-qty="4">×4</button>
+        </div>
+
+        <span class="pick-cost" id="pick-cost">322 点</span>
+        <button type="button" class="pick-back-btn" id="btn-pick-back">返桌 [<span data-key-role="cancel">右键</span>]</button>
+      </div>
+
+      <!-- 底部发牌桌抽屉 -->
+      <section class="deploy-drawer" id="deploy-drawer" aria-label="战区增援发牌桌">
+        <div class="drawer-head">
+          <div class="drawer-cats" id="drawer-cats">
+            <button type="button" class="cat-pill active" data-cat="all">全部 (12)</button>
+            <button type="button" class="cat-pill" data-cat="heavy">重甲 / 重炮</button>
+            <button type="button" class="cat-pill" data-cat="medium">中战车</button>
+            <button type="button" class="cat-pill" data-cat="light">轻型 / 补给</button>
+            <button type="button" class="cat-pill is-air-cat" data-cat="air">★ 空中自飞 (4)</button>
+          </div>
+          <div class="lab-group">
+            <span class="foot-tip">点卡进落点 · 单拍即退 / <span class="kbd" data-key-role="multi">Shift</span>+左键连拍</span>
+            <button type="button" class="pick-back-btn" id="btn-drawer-close">收起 [<span data-key-role="drawer">B</span>]</button>
+          </div>
+        </div>
+
+        <div class="drawer-grid" id="drawer-grid"></div>
+        <div class="drawer-foot" id="drawer-foot"></div>
+      </section>
+
+      <!-- 左下角缩放遥测与尸潮告警 -->
+      <div class="bottom-left-stack">
+        <div class="cam-chip mono" id="cam-chip">镜头 1.00× · 滚轮缩放 / 中键平移 · 左键框选地面部队 / 右键撤单信标</div>
+        <div class="crisis-banner" id="crisis-banner" hidden>
+          <span class="crisis-pulse"></span>
+          <span id="crisis-text">尸潮压境：A 区预计 28s 接敌</span>
+        </div>
+      </div>
+
+      <!-- 轻提示栈 -->
+      <div class="toast-stack" id="toast-stack"></div>
+
+      <!-- 右下角统计与调参抽屉 -->
+      <button type="button" class="tuning-toggle" id="btn-tuning-toggle">
+        <span>速度与费率调参</span>
+        <span class="mono" id="stat-avg-badge">省 0 点</span>
+      </button>
+
+      <aside class="tuning-drawer" id="tuning-drawer" hidden>
+        <div class="tuning-section">
+          <div class="tuning-h">
+            <span>实测效率与理财遥测</span>
+            <button type="button" class="pick-back-btn" id="btn-reset-stats">清零</button>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="stat-k">完成部署单数</div>
+              <div class="stat-v" id="st-orders">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">平均点击 / 单</div>
+              <div class="stat-v" id="st-avg-clicks">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">累计运费 / 撤单</div>
+              <div class="stat-v" id="st-freight">0 / 0次</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-k">较全 V-22 省下</div>
+              <div class="stat-v" style="color:var(--state-safe)" id="st-saved">0 点</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tuning-section">
+          <div class="tuning-h">
+            <span>游戏化三档速度与费率实调</span>
+            <button type="button" class="pick-back-btn" id="btn-reset-tuning">恢复默认</button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-lbl"><span>CH-47 经济 · 航速</span><span class="mono" id="lbl-s-ch47">50 m/s</span></div>
+            <input type="range" class="ui-range" id="rng-s-ch47" min="35" max="75" step="5" value="50" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>CH-53K 标准 · 航速 / 费率</span><span class="mono" id="lbl-ch53">85 m/s · +15%</span></div>
+            <input type="range" class="ui-range" id="rng-s-ch53" min="65" max="115" step="5" value="85" />
+            <input type="range" class="ui-range" id="rng-r-ch53" min="5" max="30" step="5" value="15" style="margin-top:4px;" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>V-22 特快 · 航速 / 费率</span><span class="mono" id="lbl-v22">140 m/s · +35%</span></div>
+            <input type="range" class="ui-range" id="rng-s-v22" min="110" max="180" step="5" value="140" />
+            <input type="range" class="ui-range" id="rng-r-v22" min="20" max="60" step="5" value="35" style="margin-top:4px;" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-lbl"><span>全局旋翼空域上限</span><span class="mono" id="lbl-aircap">8 架</span></div>
+            <input type="range" class="ui-range" id="rng-aircap" min="4" max="10" step="1" value="8" />
+          </div>
+        </div>
+
+        <div class="tuning-section">
+          <div class="tuning-h"><span>机制与交互开关</span></div>
+          <div class="toggle-row" id="tgl-knockback">
+            <span>V-22 落地强下洗震退近身尸群 2.2s</span>
+            <span class="ui-toggle-pill is-on" id="pill-knockback"></span>
+          </div>
+          <div class="toggle-row" id="tgl-revert">
+            <span>落点 Tab 切档仅本次生效（1× 不粘连）</span>
+            <span class="ui-toggle-pill is-on" id="pill-revert"></span>
+          </div>
+          <div class="toggle-row" id="tgl-auto-exit">
+            <span>普通左键单拍即退（Shift 连拍）</span>
+            <span class="ui-toggle-pill is-on" id="pill-auto-exit"></span>
+          </div>
+          <div class="toggle-row" id="tgl-sfx">
+            <span>Web Audio 离线反馈音</span>
+            <span class="ui-toggle-pill is-on" id="pill-sfx"></span>
+          </div>
+          <div style="margin-top:8px; display:flex; gap:6px;">
+            <button type="button" class="lab-btn" id="btn-add-pts" style="flex:1; justify-content:center;">+1,000 点</button>
+            <button type="button" class="lab-btn" id="btn-reset-cam" style="flex:1; justify-content:center;">镜头复位</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ==================== 1. 单位池与三档游戏化配置 ==================== */
+  const UNITS_CATALOG = [
+    { id: 'm1a2', name: 'M1A2 Abrams', short: 'M1A2', domain: 'ground', cat: 'heavy', vClass: 'heavy', cost: 280, range: 215, dps: 52, speed: 52, hp: 520, desc: '主战坦克 · 穿甲重甲推进' },
+    { id: 'm109', name: 'M109A7 Paladin', short: 'M109', domain: 'ground', cat: 'heavy', vClass: 'heavy', cost: 220, range: 320, dps: 44, speed: 42, hp: 260, desc: '自行榴弹炮 · 远程面杀伤' },
+    { id: 'bradley', name: 'M2A3 Bradley', short: 'Bradley', domain: 'ground', cat: 'medium', vClass: 'medium_tracked', cost: 155, range: 185, dps: 38, speed: 60, hp: 310, desc: '重步战车 · 机炮连射清尸' },
+    { id: 'stryker', name: 'Stryker M1126', short: 'Stryker', domain: 'ground', cat: 'medium', vClass: 'medium_wheeled', cost: 145, range: 175, dps: 31, speed: 74, hp: 250, desc: '轮式步战 · 高速机动支援' },
+    { id: 'lav25', name: 'LAV-25A2', short: 'LAV-25', domain: 'ground', cat: 'medium', vClass: 'medium_wheeled', cost: 135, range: 170, dps: 28, speed: 78, hp: 220, desc: '轻轮战车 · 侧翼快反拦截' },
+    { id: 'lmtv', name: 'LMTV 补给车', short: 'LMTV', domain: 'ground', cat: 'light', vClass: 'light_tactical', cost: 110, range: 0, dps: 0, speed: 64, hp: 180, desc: '前线维修补弹光环支援' },
+    { id: 'matv', name: 'M-ATV 防雷车', short: 'M-ATV', domain: 'ground', cat: 'light', vClass: 'light_tactical', cost: 105, range: 150, dps: 22, speed: 82, hp: 190, desc: '轻型战术车 · 遥控武器站' },
+    { id: 'hmmwv', name: 'HMMWV 侦察车', short: 'HMMWV', domain: 'ground', cat: 'light', vClass: 'ultralight', cost: 95, range: 145, dps: 18, speed: 90, hp: 140, desc: '超轻侦察车 · 视野广可双挂' },
+    // 空中自飞 4 机
+    { id: 'ah64', name: 'AH-64D Apache', short: 'AH-64D', domain: 'air_heli', cat: 'air', vClass: 'attack_heli', cost: 240, range: 230, dps: 56, speed: 120, hp: 240, desc: '武装直升机 · 自行飞入免运费' },
+    { id: 'a10', name: 'A-10C Thunderbolt', short: 'A-10C', domain: 'air_plane', cat: 'air', vClass: 'cas', cost: 320, range: 260, dps: 95, speed: 240, hp: 300, desc: '对地攻击机 · 盘旋洗地 / RTB 22%' },
+    { id: 'f16', name: 'F-16C Viper', short: 'F-16C', domain: 'air_plane', cat: 'air', vClass: 'fighter', cost: 360, range: 280, dps: 82, speed: 290, hp: 260, desc: '多用途战机 · 极速精确打击' },
+    { id: 'mq9', name: 'MQ-9 Reaper', short: 'MQ-9', domain: 'air_plane', cat: 'air', vClass: 'uav', cost: 150, range: 240, dps: 26, speed: 155, hp: 120, desc: '察打无人机 · 持久侦察点杀' },
+  ];
+
+  const CLASS_LABELS = {
+    heavy: '重甲',
+    medium_tracked: '中履',
+    medium_wheeled: '中轮',
+    light_tactical: '轻型',
+    ultralight: '超轻',
+    attack_heli: '武直',
+    cas: '攻击机',
+    fighter: '战机',
+    uav: '无人机',
+  };
+
+  // V003 核心：纯三档游戏化速度梯度 + 按车价百分比费率（经济与视觉编队完全解耦）
+  const TIER_CONFIG = {
+    ch47: { id: 'ch47', name: 'CH-47', label: '慢', perk: '免运', speedMps: 50, hoverSec: 1.55, rate: 0.00, color: '#38e5c0' },
+    ch53: { id: 'ch53', name: 'CH-53K', label: '中', perk: '主力', speedMps: 85, hoverSec: 1.00, rate: 0.15, color: '#f0d372' },
+    v22:  { id: 'v22',  name: 'V-22',  label: '急', perk: '震退', speedMps: 140, hoverSec: 0.72, rate: 0.35, color: '#ff8c3a' },
+    c17:  { id: 'c17',  name: 'C-17',  label: '战略', perk: '整排', speedMps: 165, hoverSec: 0, rate: 0, color: '#b197fc' },
+    c130: { id: 'c130', name: 'C-130', label: '支援', perk: '特投', speedMps: 145, hoverSec: 0, rate: 0, color: '#c4b5fd' },
+  };
+  const ROTOR_TIERS = ['ch47', 'ch53', 'v22'];
+
+  const WORLD_W = 1600;
+  const WORLD_H = 900;
+
+  const state = {
+    mode: 'sandbox',
+    aspect: 'full',
+    inputMode: 'kbm',
+    airspaceCap: 8,
+    v22Knockback: true,
+    revertTempOnDrop: true,
+    autoExitOnDrop: true,
+    sfxEnabled: true,
+
+    points: 2000,
+    baseIncome: 4.0,
+    drawerOpen: true,
+    activeCat: 'all',
+
+    // 发牌桌持久选中的唯一旋翼档（默认 CH-53K 主力档，随时切 CH-47 免运或 V-22 急救）
+    defaultTier: 'ch53',
+
+    c130Mode: 'supply',
+    stratCd: { c17: 0, c130: 0 },
+
+    placing: null,
+    cam: { x: WORLD_W * 0.5, y: WORLD_H * 0.5, zoom: 1.0 },
+    mouse: {
+      sx: 480, sy: 270, wx: 800, wy: 450, inside: false,
+      draggingPlace: false, dragStartWx: 0, dragStartWy: 0, dragAngle: 0,
+      panning: false, panStartSx: 0, panStartSy: 0, panCamX: 0, panCamY: 0,
+      boxSelecting: false, boxStartSx: 0, boxStartSy: 0,
+    },
+    shiftHeld: false,
+
+    flights: [],
+    units: [],
+    supplyCrates: [],
+    zombies: [],
+    effects: [],
+    floatTexts: [],
+    crisisEnded: null,
+
+    currentOrderClicks: 0,
+    stats: {
+      orders: 0,
+      totalClicks: 0,
+      totalFreight: 0,
+      totalSavedVsExpress: 0,
+      cancelled: 0,
+    },
+  };
+
+  /* ==================== 2. Web Audio 轻量音效 ==================== */
+  let audioCtx = null;
+  function playTone(freq, dur, type = 'triangle', gainVal = 0.045) {
+    if (!state.sfxEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  /* ==================== 3. 百分比定价 × 视觉编队解耦引擎 ==================== */
+  function computeDeliveryPlan(unit, tierId, qty) {
+    if (unit.domain !== 'ground') {
+      return {
+        tierId: 'air',
+        aircraftCount: 0,
+        tandem: false,
+        vehiclesPerSortie: 1,
+        modeLabel: '自行飞入',
+        freight: 0,
+        unitCost: unit.cost * qty,
+        totalCost: unit.cost * qty,
+      };
+    }
+
+    const t = TIER_CONFIG[tierId];
+    const vClass = unit.vClass;
+
+    // 视觉编队依然保持厚重军事大片感（重甲双机联吊 -> 2辆M1A2出动4架鱼鹰！）
+    let aircraftPerVehicle = 1;
+    let vehiclesPerAircraft = 1;
+    if (vClass === 'heavy') {
+      aircraftPerVehicle = 2;
+    } else if ((vClass === 'medium_tracked' || vClass === 'medium_wheeled') && tierId === 'v22') {
+      aircraftPerVehicle = 2;
+    } else if (vClass === 'ultralight' && (tierId === 'ch47' || tierId === 'ch53')) {
+      vehiclesPerAircraft = 2;
+    }
+
+    const aircraftCount = vehiclesPerAircraft > 1
+      ? Math.ceil(qty / vehiclesPerAircraft)
+      : qty * aircraftPerVehicle;
+
+    // 经济账彻底解耦：严格按载具总价 × 档位费率（0% / +15% / +35%）
+    const unitCost = unit.cost * qty;
+    const freight = Math.round(unitCost * t.rate);
+    const tandem = aircraftPerVehicle === 2;
+    const modeLabel = tandem
+      ? '双机协同重吊'
+      : (vehiclesPerAircraft > 1 && qty > 1 ? '单机双车外挂' : (tierId === 'v22' ? '倾转闪送' : (tierId === 'ch53' ? '长索重吊' : '双钩外挂')));
+
+    return {
+      tierId,
+      aircraftCount,
+      vehiclesPerSortie: vehiclesPerAircraft,
+      tandem,
+      modeLabel,
+      freight,
+      unitCost,
+      totalCost: unitCost + freight,
+    };
+  }
+
+  function getActiveAirspaceSlots() {
+    const slots = [];
+    for (const f of state.flights) {
+      if (f.phase !== 'egress' && f.countsAirspace) {
+        for (let i = 0; i < f.aircraftCount; i++) slots.push(f.tierId);
+      }
+    }
+    return slots;
+  }
+
+  function checkAirspaceAvailability(plan) {
+    if (plan.aircraftCount <= 0) return { ok: true, reason: '' };
+    const used = getActiveAirspaceSlots().length;
+    if (used + plan.aircraftCount > state.airspaceCap) {
+      return { ok: false, reason: `空域已堵（剩 ${Math.max(0, state.airspaceCap - used)} 槽，需 ${plan.aircraftCount} 架）` };
+    }
+    return { ok: true, reason: '' };
+  }
+
+  function computeNearestEntry(wx, wy) {
+    const dLeft = wx;
+    const dRight = WORLD_W - wx;
+    const dTop = wy;
+    const dBottom = WORLD_H - wy;
+    const minD = Math.min(dLeft, dRight, dTop, dBottom);
+    if (minD === dLeft) return { ex: -80, ey: wy, distUnits: wx + 80 };
+    if (minD === dRight) return { ex: WORLD_W + 80, ey: wy, distUnits: (WORLD_W - wx) + 80 };
+    if (minD === dTop) return { ex: wx, ey: -80, distUnits: wy + 80 };
+    return { ex: wx, ey: WORLD_H + 80, distUnits: (WORLD_H - wy) + 80 };
+  }
+
+  function computeEtaSec(wx, wy, tierId) {
+    const entry = computeNearestEntry(wx, wy);
+    const distMeters = 1300 + entry.distUnits * 4.2;
+    const cfg = TIER_CONFIG[tierId] || { speedMps: 140, hoverSec: 1 };
+    return Math.max(5, Math.round(distMeters / cfg.speedMps + cfg.hoverSec + 1.2));
+  }
+
+  /* ==================== 4. 镜头坐标变换 ==================== */
+  const canvas = document.getElementById('battlefield-canvas');
+  const ctx = canvas.getContext('2d');
+
+  function getBaseScale() {
+    const cw = canvas.clientWidth || 960;
+    const ch = canvas.clientHeight || 540;
+    return Math.min(cw / WORLD_W, ch / WORLD_H);
+  }
+
+  function worldToScreen(wx, wy) {
+    const cw = canvas.clientWidth || 960;
+    const ch = canvas.clientHeight || 540;
+    const s = getBaseScale() * state.cam.zoom;
+    return { x: (wx - state.cam.x) * s + cw * 0.5, y: (wy - state.cam.y) * s + ch * 0.5 };
+  }
+
+  function screenToWorld(sx, sy) {
+    const cw = canvas.clientWidth || 960;
+    const ch = canvas.clientHeight || 540;
+    const s = getBaseScale() * state.cam.zoom;
+    return { x: (sx - cw * 0.5) / s + state.cam.x, y: (sy - ch * 0.5) / s + state.cam.y };
+  }
+
+  function clampCamera() {
+    state.cam.zoom = Math.max(0.75, Math.min(2.4, state.cam.zoom));
+    const margin = 120;
+    state.cam.x = Math.max(margin, Math.min(WORLD_W - margin, state.cam.x));
+    state.cam.y = Math.max(margin, Math.min(WORLD_H - margin, state.cam.y));
+  }
+
+  function resetCamera() {
+    state.cam.x = WORLD_W * 0.5;
+    state.cam.y = WORLD_H * 0.5;
+    state.cam.zoom = 1.0;
+  }
+
+  /* ==================== 5. Toast & 键标 ==================== */
+  const toastStack = document.getElementById('toast-stack');
+  function showToast(msg, tone = 'normal') {
+    const el = document.createElement('div');
+    el.className = 'toast-item' + (tone === 'danger' ? ' is-danger' : (tone === 'express' ? ' is-express' : ''));
+    el.textContent = msg;
+    toastStack.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 160ms ease';
+      setTimeout(() => el.remove(), 180);
+    }, 2200);
+  }
+
+  function syncKeycaps() {
+    const isPs = state.inputMode === 'ps5';
+    const map = {
+      drawer: isPs ? '△' : 'B',
+      tier: isPs ? 'L1/R1' : 'Tab',
+      multi: isPs ? 'L2' : 'Shift',
+      cancel: isPs ? '○' : '右键',
+    };
+    document.querySelectorAll('[data-key-role]').forEach((el) => {
+      const role = el.dataset.keyRole;
+      if (map[role]) el.textContent = map[role];
+      if (el.classList.contains('kbd')) el.classList.toggle('is-ps', isPs);
+    });
+  }
+
+  /* ==================== 6. UI 渲染 ==================== */
+  const drawerEl = document.getElementById('deploy-drawer');
+  const drawerGridEl = document.getElementById('drawer-grid');
+  const drawerFootEl = document.getElementById('drawer-foot');
+  const pickBannerEl = document.getElementById('pick-banner');
+  const pickTierSegEl = document.getElementById('pick-tier-seg');
+  const pickQtySegEl = document.getElementById('pick-qty-seg');
+
+  function renderDrawer() {
+    drawerEl.classList.toggle('is-hidden', !state.drawerOpen);
+
+    const filtered = state.activeCat === 'all'
+      ? UNITS_CATALOG
+      : UNITS_CATALOG.filter((u) => u.cat === state.activeCat);
+
+    drawerGridEl.innerHTML = filtered.map((u) => {
+      const isGround = u.domain === 'ground';
+      const tierId = isGround ? state.defaultTier : 'air';
+      const plan = computeDeliveryPlan(u, tierId, 1);
+      const affordable = state.mode === 'sandbox' || state.points >= plan.totalCost;
+      const domainCls = u.domain === 'air_heli' ? 'is-air-heli' : (u.domain === 'air_plane' ? 'is-air-plane' : '');
+
+      let subLine = '';
+      if (!isGround) {
+        const rtbFee = Math.round(u.cost * 0.22);
+        subLine = `<span>免运费 · RTB挂弹 ${rtbFee}</span><span class="is-self">自行飞入战区</span>`;
+      } else {
+        const t = TIER_CONFIG[tierId];
+        const liftTxt = plan.tandem ? `2×${t.name}` : `1×${t.name}`;
+        if (tierId === 'ch47') {
+          const v22Freight = Math.round(u.cost * TIER_CONFIG.v22.rate);
+          subLine = `<span class="is-free">免运费（比鱼鹰省 ${v22Freight}）</span><span>${liftTxt} · 慢运</span>`;
+        } else if (tierId === 'ch53') {
+          subLine = `<span class="is-std">车 ${u.cost} + 运 ${plan.freight} (+${Math.round(t.rate * 100)}%)</span><span>${liftTxt}</span>`;
+        } else {
+          subLine = `<span class="is-fast">车 ${u.cost} + 急运 ${plan.freight} (+${Math.round(t.rate * 100)}%)</span><span>${liftTxt} · 震退</span>`;
+        }
+      }
+
+      return `
+        <button type="button" class="veh-card ${domainCls} ${!affordable ? 'is-unaffordable' : ''}" data-unit="${u.id}">
+          <div class="veh-top">
+            <span class="veh-name">${u.short}<span class="veh-class-tag">${CLASS_LABELS[u.vClass]}</span></span>
+            <span class="veh-price ${!affordable ? 'is-short' : ''}">${plan.totalCost} 点</span>
+          </div>
+          <div class="veh-mid">${u.desc}</div>
+          <div class="veh-freight-line">${subLine}</div>
+        </button>
+      `;
+    }).join('');
+
+    const used = getActiveAirspaceSlots().length;
+    if (state.activeCat === 'air') {
+      drawerFootEl.innerHTML = `
+        <div class="air-self-banner">
+          <span>空中作战单位自行飞入战区 · 免空运运费（RTB 整备再出动收 22% 挂弹费）</span>
+        </div>
+        <span class="fleet-chip mono">旋翼空域 ${used} / ${state.airspaceCap}</span>
+      `;
+    } else {
+      drawerFootEl.innerHTML = `
+        <div class="tier-capsule-group" role="group" aria-label="纯净三档旋翼投送">
+          ${ROTOR_TIERS.map((tid) => {
+            const t = TIER_CONFIG[tid];
+            const feeTxt = t.rate === 0 ? '免运费' : `+${Math.round(t.rate * 100)}%`;
+            return `
+              <button type="button" class="tier-capsule ${state.defaultTier === tid ? 'active' : ''}" data-tier="${tid}">
+                <span class="tier-capsule-title">${t.name}</span>
+                <span class="tier-capsule-meta">${t.label} ${t.speedMps}m/s · ${feeTxt}</span>
+                <span class="tier-capsule-perk">${t.perk}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="fleet-chip mono">空域 ${used} / ${state.airspaceCap} 架</span>
+          <span class="foot-tip">记住偏好 · 落点按 ${state.inputMode === 'ps5' ? 'L1/R1' : 'Tab'} 单次加急</span>
+        </div>
+      `;
+    }
+  }
+
+  function renderPickBanner() {
+    if (!state.placing) {
+      pickBannerEl.hidden = true;
+      canvas.classList.remove('is-placing');
+      return;
+    }
+    pickBannerEl.hidden = false;
+    canvas.classList.add('is-placing');
+
+    const wx = state.mouse.wx;
+    const wy = state.mouse.wy;
+
+    if (state.placing.type === 'strategic') {
+      const kind = state.placing.kind;
+      const isC17 = kind === 'c17';
+      const isSupply = kind === 'c130_supply';
+      const tierId = isC17 ? 'c17' : 'c130';
+      const eta = computeEtaSec(wx, wy, tierId);
+      const cost = isC17 ? 420 : (isSupply ? 90 : 410);
+
+      document.getElementById('pick-dot').style.background = 'var(--ch-plane)';
+      document.getElementById('pick-unit-name').textContent = isC17
+        ? 'C-17 整排伞降'
+        : (isSupply ? 'C-130 补给箱' : 'C-130 LAPES M1A2');
+      pickTierSegEl.innerHTML = `<span class="pick-tier-btn active" data-tier="${tierId}"><span class="pick-tier-dot" style="background:var(--ch-plane)"></span>${isC17 ? '免运伞降' : (isSupply ? '前线补给' : '5m 拉投')} <span class="pick-tier-eta">${eta}s</span></span>`;
+      pickQtySegEl.hidden = true;
+      const costEl = document.getElementById('pick-cost');
+      costEl.textContent = `${cost} 点`;
+      costEl.classList.toggle('is-short', state.mode !== 'sandbox' && state.points < cost);
+      return;
+    }
+
+    const { unit, qty, tier, isTempOverride } = state.placing;
+
+    if (unit.domain !== 'ground') {
+      document.getElementById('pick-dot').style.background = unit.domain === 'air_heli' ? 'var(--ch-heli)' : 'var(--ch-plane)';
+      document.getElementById('pick-unit-name').textContent = unit.short;
+      pickTierSegEl.innerHTML = `<span class="pick-tier-btn active" data-tier="air"><span class="pick-tier-dot" style="background:var(--ch-plane)"></span>自行飞入 · 免运费</span>`;
+      pickQtySegEl.hidden = true;
+      const costEl = document.getElementById('pick-cost');
+      costEl.textContent = `${unit.cost} 点`;
+      costEl.classList.toggle('is-short', state.mode !== 'sandbox' && state.points < unit.cost);
+      return;
+    }
+
+    const plan = computeDeliveryPlan(unit, tier, qty);
+    const tierCfg = TIER_CONFIG[tier];
+    document.getElementById('pick-dot').style.background = tierCfg.color;
+    document.getElementById('pick-unit-name').textContent = unit.short;
+    pickQtySegEl.hidden = false;
+
+    pickTierSegEl.innerHTML = ROTOR_TIERS.map((tid) => {
+      const t = TIER_CONFIG[tid];
+      const p = computeDeliveryPlan(unit, tid, qty);
+      const eta = computeEtaSec(wx, wy, tid);
+      const avail = checkAirspaceAvailability(p);
+      const showTempSup = tid === tier && isTempOverride && state.revertTempOnDrop && tid !== state.defaultTier;
+      return `
+        <button type="button" class="pick-tier-btn ${tier === tid ? 'active' : ''}" data-tier="${tid}" ${!avail.ok ? 'disabled' : ''} title="${!avail.ok ? avail.reason : `${t.name} · 费率 ${Math.round(t.rate * 100)}% (+${p.freight}) · 预计 ${eta}s`}">
+          <span class="pick-tier-dot" style="background:${t.color}"></span>
+          <span>${t.name}</span>
+          <span class="pick-tier-eta">${eta}s</span>
+          ${showTempSup ? '<span class="pick-temp-sup" title="临时切档：仅本次生效，落完自动弹回">1×</span>' : ''}
+        </button>
+      `;
+    }).join('');
+
+    pickQtySegEl.querySelectorAll('.qty-btn').forEach((btn) => {
+      const q = Number(btn.dataset.qty);
+      const p = computeDeliveryPlan(unit, tier, q);
+      const avail = checkAirspaceAvailability(p);
+      btn.classList.toggle('active', q === qty);
+      btn.disabled = !avail.ok;
+      btn.title = avail.ok ? `${q} 辆（视觉 ${p.aircraftCount} 架 · ${p.totalCost} 点）` : avail.reason;
+    });
+
+    const costEl = document.getElementById('pick-cost');
+    costEl.textContent = `${plan.totalCost} 点`;
+    costEl.classList.toggle('is-short', state.mode !== 'sandbox' && state.points < plan.totalCost);
+  }
+
+  function renderTopbarAndStats() {
+    document.getElementById('hud-points').textContent = state.mode === 'sandbox'
+      ? `${Math.floor(state.points).toLocaleString()} (∞)`
+      : Math.floor(state.points).toLocaleString();
+    document.getElementById('hud-income').textContent = state.mode === 'sandbox' ? '自由摆拍' : `+${state.baseIncome.toFixed(1)}/s`;
+
+    const slots = getActiveAirspaceSlots();
+    const airEl = document.getElementById('hud-airspace');
+    airEl.textContent = `${slots.length}/${state.airspaceCap}`;
+    airEl.classList.toggle('is-danger', slots.length >= state.airspaceCap);
+
+    // 渲染空域色块槽（直观感受慢机 CH-47 绿条占槽久 vs 快机橙条快速释放）
+    const dotsEl = document.getElementById('hud-air-dots');
+    let dotsHtml = '';
+    for (let i = 0; i < state.airspaceCap; i++) {
+      const tid = slots[i];
+      dotsHtml += `<span class="air-slot-dot ${tid ? 'is-' + tid : ''}"></span>`;
+    }
+    dotsEl.innerHTML = dotsHtml;
+
+    document.getElementById('hud-ground').textContent = String(state.units.length);
+
+    // 固定翼状态
+    const c17Btn = document.getElementById('btn-strat-c17');
+    c17Btn.disabled = state.stratCd.c17 > 0 || (state.mode !== 'sandbox' && state.points < 420);
+    c17Btn.classList.toggle('is-active', Boolean(state.placing && state.placing.type === 'strategic' && state.placing.kind === 'c17'));
+    document.getElementById('cd-c17').textContent = state.stratCd.c17 > 0 ? `${Math.ceil(state.stratCd.c17)}s` : '就绪';
+    document.getElementById('bar-c17').style.width = `${Math.min(100, (state.stratCd.c17 / 40) * 100)}%`;
+
+    const isSupply = state.c130Mode === 'supply';
+    const c130Cost = isSupply ? 90 : 410;
+    const c130MaxCd = isSupply ? 18 : 35;
+    const c130Card = document.getElementById('card-strat-c130');
+    c130Card.style.opacity = (state.stratCd.c130 > 0 || (state.mode !== 'sandbox' && state.points < c130Cost)) ? '0.55' : '1';
+    c130Card.classList.toggle('is-active', Boolean(state.placing && state.placing.type === 'strategic' && state.placing.kind.startsWith('c130')));
+    document.getElementById('c130-title').textContent = isSupply ? 'C-130 前线补给箱' : 'C-130 LAPES 急投';
+    document.getElementById('c130-tag').textContent = isSupply ? '专属补给' : '无视旋翼槽';
+    document.getElementById('c130-desc').textContent = isSupply
+      ? '空投补给信标：半径内友军满修+火力提速 12s'
+      : '5m 贴地拉出 M1A2（410点 > 鱼鹰 378点，不倒挂）';
+    document.getElementById('c130-cost').textContent = `${c130Cost} 点`;
+    document.getElementById('cd-c130').textContent = state.stratCd.c130 > 0 ? `${Math.ceil(state.stratCd.c130)}s` : '就绪';
+    document.getElementById('bar-c130').style.width = `${Math.min(100, (state.stratCd.c130 / c130MaxCd) * 100)}%`;
+
+    // 统计与调参标签
+    const avg = state.stats.orders > 0 ? (state.stats.totalClicks / state.stats.orders).toFixed(1) : '0.0';
+    document.getElementById('stat-avg-badge').textContent = `省 ${state.stats.totalSavedVsExpress} 点`;
+    document.getElementById('st-orders').textContent = String(state.stats.orders);
+    document.getElementById('st-avg-clicks').textContent = avg;
+    document.getElementById('st-freight').textContent = `${state.stats.totalFreight} / ${state.stats.cancelled}次`;
+    document.getElementById('st-saved').textContent = `${state.stats.totalSavedVsExpress} 点`;
+
+    document.getElementById('lbl-s-ch47').textContent = `${TIER_CONFIG.ch47.speedMps} m/s · 免运`;
+    document.getElementById('lbl-ch53').textContent = `${TIER_CONFIG.ch53.speedMps} m/s · +${Math.round(TIER_CONFIG.ch53.rate * 100)}%`;
+    document.getElementById('lbl-v22').textContent = `${TIER_CONFIG.v22.speedMps} m/s · +${Math.round(TIER_CONFIG.v22.rate * 100)}%`;
+    document.getElementById('lbl-aircap').textContent = `${state.airspaceCap} 架`;
+
+    const selCount = state.units.filter((u) => u.selected).length;
+    document.getElementById('cam-chip').textContent = selCount > 0
+      ? `镜头 ${state.cam.zoom.toFixed(2)}× · 已选中 ${selCount} 支部队（右键下达移动）`
+      : `镜头 ${state.cam.zoom.toFixed(2)}× · 滚轮缩放 / 中键平移 · 左键框选部队 / 右键撤单信标`;
+
+    const crisisEl = document.getElementById('crisis-banner');
+    if (state.mode === 'crisis') {
+      crisisEl.hidden = false;
+      const aliveZ = state.zombies.length;
+      if (state.crisisEnded === 'win') {
+        document.getElementById('crisis-text').textContent = '肃清完成！A 区防线已守住（可点重置再玩）';
+      } else if (state.crisisEnded === 'lose') {
+        document.getElementById('crisis-text').textContent = '防线失守！尸潮冲入 A 区（试试 V-22 闪送+下洗震退救场）';
+      } else {
+        const minX = aliveZ > 0 ? Math.min(...state.zombies.map((z) => z.x)) : 9999;
+        const aX = WORLD_W * 0.34;
+        const etaZ = Math.max(0, Math.round((minX - aX) / 26));
+        document.getElementById('crisis-text').textContent = `尸潮压境：预计 ${etaZ}s 触及 A 区 · 剩余尸群 ${aliveZ}`;
+      }
+    } else {
+      crisisEl.hidden = true;
+    }
+  }
+
+  /* ==================== 7. 派飞、V-22 下洗震退与在途撤单 ==================== */
+  function startUnitPlacement(unit) {
+    const startTier = unit.domain === 'ground' ? state.defaultTier : 'air';
+    state.placing = {
+      type: 'unit',
+      unit,
+      qty: 1,
+      tier: startTier,
+      isTempOverride: false,
+    };
+    state.drawerOpen = false;
+    playTone(540, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  }
+
+  function spawnGroundAirdrop(wx, wy, angle, unit, qty, tierId, overrideCost = null, customKind = null) {
+    const plan = computeDeliveryPlan(unit, tierId, qty);
+    const totalCost = overrideCost !== null ? overrideCost : plan.totalCost;
+    const isFixed = tierId === 'c17' || tierId === 'c130';
+
+    if (state.mode !== 'sandbox' && state.points < totalCost) {
+      playTone(180, 0.14, 'sawtooth', 0.06);
+      showToast(`增援点数不足：需要 ${totalCost} 点，当前 ${Math.floor(state.points)} 点`, 'danger');
+      return false;
+    }
+
+    if (!isFixed) {
+      const avail = checkAirspaceAvailability(plan);
+      if (!avail.ok) {
+        playTone(180, 0.14, 'sawtooth', 0.06);
+        showToast(avail.reason, 'danger');
+        return false;
+      }
+    }
+
+    if (state.mode !== 'sandbox') state.points -= totalCost;
+
+    if (!isFixed) {
+      const expressPlan = computeDeliveryPlan(unit, 'v22', qty);
+      state.stats.orders += 1;
+      state.stats.totalClicks += Math.max(2, state.currentOrderClicks);
+      state.stats.totalFreight += plan.freight;
+      state.stats.totalSavedVsExpress += Math.max(0, expressPlan.freight - plan.freight);
+      state.currentOrderClicks = 0;
+    }
+
+    const entry = computeNearestEntry(wx, wy);
+    // 速度映射：让 50 / 85 / 140 m/s 在 1600 世界宽里产生非常明显的快慢对比
+    const speedUnits = TIER_CONFIG[tierId].speedMps * 1.65;
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+    const orderGroupId = Math.random().toString(36).slice(2);
+
+    if (isFixed) {
+      const cargoList = customKind === 'c17_pack'
+        ? [UNITS_CATALOG[2], UNITS_CATALOG[2], UNITS_CATALOG[5]]
+        : (customKind === 'c130_supply' ? [] : [UNITS_CATALOG[0]]);
+      state.flights.push({
+        id: orderGroupId,
+        orderGroupId,
+        tierId,
+        countsAirspace: false,
+        aircraftCount: 1,
+        tandem: false,
+        lapes: customKind === 'c130_lapes',
+        isSupplyCrate: customKind === 'c130_supply',
+        x: entry.ex,
+        y: entry.ey,
+        tx: wx,
+        ty: wy,
+        angle,
+        speed: speedUnits,
+        phase: 'approach',
+        hoverTimer: 0,
+        dropped: false,
+        unitRefundValue: customKind === 'c130_supply' ? 0 : 280,
+        cargoList,
+      });
+    } else {
+      const groups = plan.vehiclesPerSortie > 1 ? Math.ceil(qty / 2) : qty;
+      for (let g = 0; g < groups; g++) {
+        const off = (g - (groups - 1) / 2) * 58;
+        const gtx = wx + perpX * off;
+        const gty = wy + perpY * off;
+        const vehCountInGroup = plan.vehiclesPerSortie > 1 ? Math.min(2, qty - g * 2) : 1;
+        state.flights.push({
+          id: Math.random().toString(36).slice(2),
+          orderGroupId,
+          tierId,
+          countsAirspace: true,
+          aircraftCount: plan.tandem ? 2 : 1,
+          tandem: plan.tandem,
+          lapes: false,
+          isSupplyCrate: false,
+          x: entry.ex - g * 44,
+          y: entry.ey + off * 0.65,
+          tx: gtx,
+          ty: gty,
+          angle,
+          speed: speedUnits,
+          phase: 'approach',
+          hoverTimer: 0,
+          splitOffset: 0,
+          dropped: false,
+          unitRefundValue: unit.cost * vehCountInGroup,
+          cargoList: Array.from({ length: vehCountInGroup }, () => unit),
+        });
+      }
+    }
+
+    state.effects.push({ type: 'beacon', x: wx, y: wy, color: TIER_CONFIG[tierId].color, life: 1.0, maxLife: 1.0 });
+    playTone(tierId === 'v22' ? 780 : (tierId === 'ch53' ? 540 : 420), 0.08);
+    showToast(
+      customKind
+        ? `已派发 ${TIER_CONFIG[tierId].name} 特殊支援 · 预计 ${computeEtaSec(wx, wy, tierId)}s`
+        : `已派发 ${plan.aircraftCount}×${TIER_CONFIG[tierId].name} → ${unit.short} ×${qty}（${totalCost} 点）`,
+      tierId === 'v22' ? 'express' : 'normal'
+    );
+    return true;
+  }
+
+  function spawnSelfFlyingAirUnit(wx, wy, unit) {
+    if (state.mode !== 'sandbox' && state.points < unit.cost) {
+      playTone(180, 0.14, 'sawtooth', 0.06);
+      showToast(`增援点数不足：需要 ${unit.cost} 点`, 'danger');
+      return false;
+    }
+    if (state.mode !== 'sandbox') state.points -= unit.cost;
+    const entry = computeNearestEntry(wx, wy);
+    state.units.push({
+      id: Math.random().toString(36).slice(2),
+      unit,
+      x: entry.ex,
+      y: entry.ey,
+      targetX: wx,
+      targetY: wy,
+      orbitAngle: Math.random() * Math.PI * 2,
+      angle: Math.atan2(wy - entry.ey, wx - entry.ex),
+      hp: unit.hp,
+      maxHp: unit.hp,
+      fireCd: 0.2,
+      selected: false,
+      boostTimer: 0,
+    });
+    playTone(680, 0.09);
+    showToast(`${unit.short} 自行升空飞赴目标空域（免空运运费）`);
+    return true;
+  }
+
+  function tryCancelFlightAt(wx, wy) {
+    for (let i = state.flights.length - 1; i >= 0; i--) {
+      const f = state.flights[i];
+      if (f.phase !== 'approach' || f.dropped) continue;
+      if (Math.hypot(f.tx - wx, f.ty - wy) <= 46) {
+        const remSec = Math.hypot(f.tx - f.x, f.ty - f.y) / f.speed;
+        if (remSec <= 4.0) {
+          showToast('已进入最终进近窗（< 4s），无法取消空投！', 'danger');
+          return true;
+        }
+        const gid = f.orderGroupId;
+        let refund = 0;
+        for (const item of state.flights) {
+          if (item.orderGroupId === gid && item.phase === 'approach') {
+            item.phase = 'egress';
+            item.dropped = true;
+            item.heading = Math.atan2(item.y - item.ty, item.x - item.tx) + 0.5;
+            item.egressLeftAngle = item.heading - 0.5;
+            item.egressRightAngle = item.heading + 0.5;
+            refund += item.unitRefundValue || 0;
+          }
+        }
+        if (state.mode !== 'sandbox') state.points += refund;
+        state.stats.cancelled += 1;
+        playTone(320, 0.12, 'sine', 0.05);
+        showToast(`紧急撤单返航：全额退车价 +${refund} 点（沉没运费不退）`);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function triggerV22DownwashShockwave(wx, wy) {
+    if (!state.v22Knockback) return;
+    const radius = 155;
+    let affected = 0;
+    for (const z of state.zombies) {
+      const dx = z.x - wx;
+      const dy = z.y - wy;
+      const d = Math.hypot(dx, dy);
+      if (d < radius) {
+        const nx = d > 1 ? dx / d : 1;
+        const ny = d > 1 ? dy / d : 0;
+        const push = (1 - d / radius) * 95 + 32;
+        z.x += nx * push;
+        z.y += ny * push;
+        z.slowTimer = 2.2;
+        affected++;
+      }
+    }
+    state.effects.push({ type: 'v22_shock', x: wx, y: wy, color: '#ff8c3a', life: 0.72, maxLife: 0.72 });
+    if (affected > 0) {
+      state.floatTexts.push({ x: wx, y: wy - 28, text: `V-22 下洗震退 ×${affected}`, color: '#ffbe8a', life: 1.5, maxLife: 1.5 });
+      playTone(150, 0.22, 'sawtooth', 0.06);
+    }
+  }
+
+  function commitPlacementAt(wx, wy, angle) {
+    if (!state.placing) return;
+    state.currentOrderClicks += 1;
+
+    if (state.placing.type === 'strategic') {
+      const kind = state.placing.kind;
+      const isC17 = kind === 'c17';
+      const isSupply = kind === 'c130_supply';
+      const ok = spawnGroundAirdrop(
+        wx, wy, angle,
+        isC17 ? UNITS_CATALOG[2] : UNITS_CATALOG[0],
+        isC17 ? 3 : 1,
+        isC17 ? 'c17' : 'c130',
+        isC17 ? 420 : (isSupply ? 90 : 410),
+        isC17 ? 'c17_pack' : (isSupply ? 'c130_supply' : 'c130_lapes')
+      );
+      if (ok) {
+        if (isC17) state.stratCd.c17 = 40;
+        else state.stratCd.c130 = isSupply ? 18 : 35;
+        state.placing = null;
+        renderPickBanner();
+      }
+      return;
+    }
+
+    const { unit, qty, tier, isTempOverride } = state.placing;
+    const ok = unit.domain !== 'ground'
+      ? spawnSelfFlyingAirUnit(wx, wy, unit)
+      : spawnGroundAirdrop(wx, wy, angle, unit, qty, tier);
+
+    if (ok) {
+      if (isTempOverride && state.revertTempOnDrop) {
+        state.placing.tier = state.defaultTier;
+        state.placing.isTempOverride = false;
+      }
+      if (state.autoExitOnDrop && !state.shiftHeld) {
+        state.placing = null;
+      }
+      renderPickBanner();
+      renderDrawer();
+    }
+  }
+
+  /* ==================== 8. 尸潮急救战与仿真步进 ==================== */
+  function spawnCrisisZombies() {
+    state.zombies = [];
+    state.crisisEnded = null;
+    const clusters = [
+      { cx: WORLD_W * 0.84, cy: WORLD_H * 0.30, count: 18 },
+      { cx: WORLD_W * 0.88, cy: WORLD_H * 0.50, count: 22 },
+      { cx: WORLD_W * 0.83, cy: WORLD_H * 0.70, count: 16 },
+    ];
+    for (const c of clusters) {
+      for (let i = 0; i < c.count; i++) {
+        state.zombies.push({
+          x: c.cx + (Math.random() - 0.5) * 95,
+          y: c.cy + (Math.random() - 0.5) * 80,
+          hp: 62,
+          maxHp: 62,
+          speed: 22 + Math.random() * 8,
+          slowTimer: 0,
+        });
+      }
+    }
+  }
+
+  function resetSimulation() {
+    state.flights = [];
+    state.units = [];
+    state.supplyCrates = [];
+    state.effects = [];
+    state.floatTexts = [];
+    state.placing = null;
+    state.stratCd = { c17: 0, c130: 0 };
+    state.points = state.mode === 'sandbox' ? 2000 : 1000;
+    state.drawerOpen = true;
+    resetCamera();
+    if (state.mode === 'crisis') {
+      spawnCrisisZombies();
+      showToast('30s 尸潮急救战开始！体验 CH-47 免运、CH-53K 主力与 V-22 下洗震退救场');
+    } else {
+      state.zombies = [];
+      state.crisisEnded = null;
+    }
+    renderDrawer();
+    renderPickBanner();
+    renderTopbarAndStats();
+  }
+
+  function dropCargo(f) {
+    if (f.dropped) return;
+    f.dropped = true;
+
+    if (f.tierId === 'v22') {
+      triggerV22DownwashShockwave(f.tx, f.ty);
+    }
+
+    if (f.isSupplyCrate) {
+      state.supplyCrates.push({ x: f.tx, y: f.ty, life: 12.0, maxLife: 12.0 });
+      state.effects.push({ type: 'touchdown', x: f.tx, y: f.ty, color: '#3cd69f', life: 1.0, maxLife: 1.0 });
+      playTone(520, 0.14, 'sine', 0.06);
+      showToast('C-130 前线补给箱落地：半径内友军满修+火力加速 12s');
+      return;
+    }
+
+    const perpX = -Math.sin(f.angle);
+    const perpY = Math.cos(f.angle);
+    f.cargoList.forEach((unit, idx) => {
+      const off = (idx - (f.cargoList.length - 1) / 2) * 38;
+      const ux = f.tx + perpX * off + (f.lapes ? Math.cos(f.heading) * 38 : 0);
+      const uy = f.ty + perpY * off + (f.lapes ? Math.sin(f.heading) * 38 : 0);
+      state.units.push({
+        id: Math.random().toString(36).slice(2),
+        unit,
+        x: ux,
+        y: uy,
+        targetX: ux,
+        targetY: uy,
+        angle: f.angle,
+        hp: unit.hp,
+        maxHp: unit.hp,
+        fireCd: f.tierId === 'v22' ? 0.02 : 0.25, // 鱼鹰落地即刻开火零准备延迟
+        selected: false,
+        boostTimer: 0,
+      });
+      state.effects.push({
+        type: f.lapes ? 'lapes_dust' : 'touchdown',
+        x: ux,
+        y: uy,
+        color: TIER_CONFIG[f.tierId].color,
+        life: 0.9,
+        maxLife: 0.9,
+      });
+    });
+    playTone(230, 0.11, 'sine', 0.05);
+    renderDrawer();
+  }
+
+  function countNearbyZombies(wx, wy, radius) {
+    let n = 0;
+    for (const z of state.zombies) {
+      if (Math.hypot(z.x - wx, z.y - wy) <= radius) n++;
+    }
+    return n;
+  }
+
+  /* ==================== 9. 渲染与主循环 ==================== */
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawAircraftShape(ctx, tierId, x, y, angle, time, hovering) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    const col = TIER_CONFIG[tierId].color;
+
+    if (tierId === 'v22') {
+      ctx.fillStyle = '#d7e2f0';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(16, 0); ctx.lineTo(-15, -4); ctx.lineTo(-19, -8); ctx.lineTo(-19, 8); ctx.lineTo(-15, 4); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillRect(-4, -18, 7, 36);
+      const spin = time * (hovering ? 28 : 18);
+      [-18, 18].forEach((ry) => {
+        ctx.save();
+        ctx.translate(hovering ? 0 : 5, ry);
+        ctx.strokeStyle = hovering ? 'rgba(255, 186, 130, 0.92)' : 'rgba(255, 186, 130, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, hovering ? 10.5 : 6.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(spin);
+        ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.stroke();
+        ctx.restore();
+      });
+    } else if (tierId === 'ch47') {
+      ctx.fillStyle = '#c8d7cf';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-18, -5, 36, 10, 4); ctx.fill(); ctx.stroke();
+      const spin = time * 19;
+      [-13, 13].forEach((rx) => {
+        ctx.save();
+        ctx.translate(rx, 0);
+        ctx.strokeStyle = 'rgba(56, 229, 192, 0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(spin);
+        ctx.beginPath(); ctx.moveTo(-11, 0); ctx.lineTo(11, 0); ctx.moveTo(0, -11); ctx.lineTo(0, 11); ctx.stroke();
+        ctx.restore();
+      });
+    } else if (tierId === 'ch53') {
+      ctx.fillStyle = '#dcd4bd';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(18, 0); ctx.lineTo(-13, -5.5); ctx.lineTo(-23, -2); ctx.lineTo(-23, 2); ctx.lineTo(-13, 5.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.save();
+      ctx.translate(2, 0);
+      ctx.strokeStyle = 'rgba(240, 211, 114, 0.78)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(time * 22);
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath(); ctx.moveTo(-15.5, 0); ctx.lineTo(15.5, 0); ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      const sc = tierId === 'c17' ? 1.4 : 1.15;
+      ctx.scale(sc, sc);
+      ctx.fillStyle = '#ddd6fe';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(22, 0); ctx.lineTo(5, -4.5); ctx.lineTo(-5, -27); ctx.lineTo(-10, -25); ctx.lineTo(-6, -4.5);
+      ctx.lineTo(-20, -3.5); ctx.lineTo(-25, -11); ctx.lineTo(-27, -10); ctx.lineTo(-23, 0);
+      ctx.lineTo(-27, 10); ctx.lineTo(-25, 11); ctx.lineTo(-20, 3.5); ctx.lineTo(-6, 4.5);
+      ctx.lineTo(-10, 25); ctx.lineTo(-5, 27); ctx.lineTo(5, 4.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+  function tick(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    const timeSec = ts / 1000;
+
+    if (state.mode === 'crisis' && !state.crisisEnded) {
+      const activeVal = state.units.reduce((s, u) => s + u.unit.cost, 0);
+      const taxFactor = Math.max(0.25, 1 - (activeVal / 2400) * 0.75);
+      state.baseIncome = 4.0 * taxFactor;
+      state.points += state.baseIncome * dt;
+    }
+    if (state.stratCd.c17 > 0) state.stratCd.c17 = Math.max(0, state.stratCd.c17 - dt);
+    if (state.stratCd.c130 > 0) state.stratCd.c130 = Math.max(0, state.stratCd.c130 - dt);
+
+    for (let i = state.supplyCrates.length - 1; i >= 0; i--) {
+      const c = state.supplyCrates[i];
+      c.life -= dt;
+      for (const u of state.units) {
+        if (Math.hypot(u.x - c.x, u.y - c.y) <= 180) {
+          u.hp = Math.min(u.maxHp, u.hp + 45 * dt);
+          u.boostTimer = 1.5;
+        }
+      }
+      if (c.life <= 0) state.supplyCrates.splice(i, 1);
+    }
+
+    for (let i = state.flights.length - 1; i >= 0; i--) {
+      const f = state.flights[i];
+      if (f.phase === 'approach') {
+        const dx = f.tx - f.x;
+        const dy = f.ty - f.y;
+        const dist = Math.hypot(dx, dy);
+        f.heading = Math.atan2(dy, dx);
+        const step = f.speed * dt;
+        if (dist <= step + 5) {
+          f.x = f.tx; f.y = f.ty;
+          if (f.tierId === 'c17' || f.tierId === 'c130') {
+            dropCargo(f);
+            f.phase = 'egress';
+          } else {
+            f.phase = 'hover';
+            f.hoverTimer = TIER_CONFIG[f.tierId].hoverSec;
+          }
+        } else {
+          f.x += (dx / dist) * step;
+          f.y += (dy / dist) * step;
+        }
+      } else if (f.phase === 'hover') {
+        f.hoverTimer -= dt;
+        if (f.hoverTimer <= 0) {
+          dropCargo(f);
+          f.phase = 'egress';
+          f.egressLeftAngle = f.heading - 0.55;
+          f.egressRightAngle = f.heading + 0.55;
+          f.splitOffset = 0;
+        }
+      } else if (f.phase === 'egress') {
+        const spd = f.speed * 1.2;
+        if (f.tandem) f.splitOffset += spd * dt;
+        f.x += Math.cos(f.heading) * spd * dt;
+        f.y += Math.sin(f.heading) * spd * dt;
+        if (f.x < -220 || f.x > WORLD_W + 220 || f.y < -220 || f.y > WORLD_H + 220) {
+          state.flights.splice(i, 1);
+        }
+      }
+    }
+
+    for (const u of state.units) {
+      if (u.boostTimer > 0) u.boostTimer = Math.max(0, u.boostTimer - dt);
+      if (u.unit.domain === 'air_plane') {
+        u.orbitAngle += 1.35 * dt;
+        const ox = u.targetX + Math.cos(u.orbitAngle) * 115;
+        const oy = u.targetY + Math.sin(u.orbitAngle) * 85;
+        const dx = ox - u.x;
+        const dy = oy - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 2) {
+          u.angle = Math.atan2(dy, dx);
+          u.x += (dx / d) * Math.min(d, u.unit.speed * dt);
+          u.y += (dy / d) * Math.min(d, u.unit.speed * dt);
+        }
+      } else {
+        const dx = u.targetX - u.x;
+        const dy = u.targetY - u.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 4) {
+          u.angle = Math.atan2(dy, dx);
+          u.x += (dx / d) * Math.min(d, u.unit.speed * dt);
+          u.y += (dy / d) * Math.min(d, u.unit.speed * dt);
+        }
+      }
+
+      if (u.unit.dps > 0 && state.zombies.length > 0) {
+        u.fireCd = Math.max(0, u.fireCd - dt * (u.boostTimer > 0 ? 1.6 : 1.0));
+        if (u.fireCd <= 0) {
+          let best = null;
+          let bestD = u.unit.range;
+          for (const z of state.zombies) {
+            const d = Math.hypot(z.x - u.x, z.y - u.y);
+            if (d < bestD) { bestD = d; best = z; }
+          }
+          if (best) {
+            u.fireCd = u.unit.domain === 'air_plane' ? 0.32 : 0.52;
+            if (u.unit.domain === 'ground') u.angle = Math.atan2(best.y - u.y, best.x - u.x);
+            best.hp -= u.unit.dps * 0.72;
+            state.effects.push({ type: 'tracer', x1: u.x, y1: u.y, x2: best.x, y2: best.y, life: 0.14, maxLife: 0.14 });
+            if (best.hp <= 0) {
+              const idx = state.zombies.indexOf(best);
+              if (idx >= 0) state.zombies.splice(idx, 1);
+              state.points += 12;
+              state.effects.push({ type: 'blast', x: best.x, y: best.y, life: 0.32, maxLife: 0.32 });
+            }
+          }
+        }
+      }
+    }
+
+    if (state.mode === 'crisis' && !state.crisisEnded) {
+      const aX = WORLD_W * 0.34;
+      const aY = WORLD_H * 0.50;
+      for (let i = state.zombies.length - 1; i >= 0; i--) {
+        const z = state.zombies[i];
+        if (z.slowTimer > 0) z.slowTimer = Math.max(0, z.slowTimer - dt);
+        const spdMul = z.slowTimer > 0 ? 0.28 : 1.0;
+        const dx = aX - z.x;
+        const dy = aY - z.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 34) {
+          state.crisisEnded = 'lose';
+          showToast('防线失守！尸潮攻入 A 区指挥圈', 'danger');
+          break;
+        }
+        z.x += (dx / d) * z.speed * spdMul * dt;
+        z.y += (dy / d) * z.speed * spdMul * dt;
+      }
+      if (state.zombies.length === 0 && !state.crisisEnded) {
+        state.crisisEnded = 'win';
+        showToast('A 区尸潮全灭！本轮防守胜利');
+      }
+    }
+
+    for (let i = state.effects.length - 1; i >= 0; i--) {
+      state.effects[i].life -= dt;
+      if (state.effects[i].life <= 0) state.effects.splice(i, 1);
+    }
+    for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+      state.floatTexts[i].life -= dt;
+      state.floatTexts[i].y -= 22 * dt;
+      if (state.floatTexts[i].life <= 0) state.floatTexts.splice(i, 1);
+    }
+
+    drawScene(timeSec);
+    renderTopbarAndStats();
+    if (state.placing) renderPickBanner();
+    requestAnimationFrame(tick);
+  }
+
+  function drawScene(timeSec) {
+    const cw = canvas.clientWidth || 960;
+    const ch = canvas.clientHeight || 540;
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(0, 0, cw, ch);
+
+    const s = getBaseScale() * state.cam.zoom;
+    ctx.save();
+    ctx.translate(cw * 0.5, ch * 0.5);
+    ctx.scale(s, s);
+    ctx.translate(-state.cam.x, -state.cam.y);
+
+    ctx.fillStyle = '#0e1118';
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.strokeStyle = 'rgba(240, 211, 114, 0.25)';
+    ctx.lineWidth = 2 / s;
+    ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+    ctx.lineWidth = 1 / s;
+    for (let x = 0; x <= WORLD_W; x += 80) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD_H); ctx.stroke();
+    }
+    for (let y = 0; y <= WORLD_H; y += 80) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_W, y); ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(WORLD_W * 0.48, WORLD_H * 0.52);
+    ctx.rotate(-0.16);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.fillRect(-520, -34, 1040, 68);
+    ctx.strokeStyle = 'rgba(240, 211, 114, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([20, 16]);
+    ctx.beginPath(); ctx.moveTo(-490, 0); ctx.lineTo(490, 0); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    const zones = [
+      { name: 'A 区 · 主停机坪', x: WORLD_W * 0.34, y: WORLD_H * 0.50, r: 74, col: state.mode === 'crisis' ? '#ff5266' : '#38e5c0' },
+      { name: 'B 区 · 北翼塔台', x: WORLD_W * 0.58, y: WORLD_H * 0.30, r: 64, col: '#f0d372' },
+      { name: 'C 区 · 东侧油库', x: WORLD_W * 0.72, y: WORLD_H * 0.66, r: 68, col: '#68c8ff' },
+    ];
+    for (const z of zones) {
+      ctx.strokeStyle = z.col + '55';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = z.col + '12';
+      ctx.fill();
+      ctx.fillStyle = z.col + 'cc';
+      ctx.font = '700 16px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(z.name, z.x, z.y - z.r - 12);
+    }
+
+    for (const c of state.supplyCrates) {
+      ctx.strokeStyle = 'rgba(60, 214, 159, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(c.x, c.y, 180, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(60, 214, 159, 0.1)';
+      ctx.fill();
+      ctx.fillStyle = '#3cd69f';
+      ctx.fillRect(c.x - 8, c.y - 8, 16, 16);
+      ctx.fillStyle = '#c8ffee';
+      ctx.font = '700 13px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`补给箱 ${Math.ceil(c.life)}s`, c.x, c.y - 16);
+    }
+
+    // 尸群（被 V-22 下洗减速的尸群呈现浅橙晕眩描边）
+    for (const z of state.zombies) {
+      ctx.fillStyle = z.slowTimer > 0 ? '#ffb374' : 'rgba(255, 82, 102, 0.88)';
+      ctx.beginPath(); ctx.arc(z.x, z.y, z.slowTimer > 0 ? 4.8 : 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    for (const u of state.units) {
+      const isAir = u.unit.domain !== 'ground';
+      const ringCol = u.selected ? '#f0d372' : (u.unit.domain === 'air_plane' ? '#b197fc' : (u.unit.domain === 'air_heli' ? '#68c8ff' : '#38e5c0'));
+
+      if (u.selected && Math.hypot(u.targetX - u.x, u.targetY - u.y) > 8) {
+        ctx.strokeStyle = 'rgba(240, 211, 114, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.targetX, u.targetY); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.save();
+      ctx.translate(u.x, u.y);
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = u.selected ? 2.4 : 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, isAir ? 20 : 16, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(u.angle);
+      if (isAir) {
+        ctx.fillStyle = ringCol;
+        ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -11); ctx.lineTo(-6, 0); ctx.lineTo(-10, 11); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = u.boostTimer > 0 ? '#7df5d9' : '#38e5c0';
+        ctx.fillRect(-10, -6.5, 20, 13);
+        ctx.fillStyle = '#0d0e13';
+        ctx.fillRect(3, -2, 10, 4);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = u.selected ? '#f0d372' : '#d8f7ee';
+      ctx.font = '700 13px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(u.unit.short, u.x, u.y + 30);
+    }
+
+    for (const ef of state.effects) {
+      const p = ef.life / ef.maxLife;
+      if (ef.type === 'v22_shock') {
+        const r = (1 - p) * 155 + 16;
+        ctx.strokeStyle = '#ff8c3a';
+        ctx.globalAlpha = p * 0.9;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(255, 140, 58, ${p * 0.16})`;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else if (ef.type === 'beacon' || ef.type === 'touchdown' || ef.type === 'lapes_dust') {
+        const r = (1 - p) * (ef.type === 'lapes_dust' ? 68 : 42) + 12;
+        ctx.strokeStyle = ef.color;
+        ctx.globalAlpha = p * 0.78;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else if (ef.type === 'tracer') {
+        ctx.strokeStyle = `rgba(255, 226, 120, ${p})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
+      } else if (ef.type === 'blast') {
+        ctx.fillStyle = `rgba(255, 140, 58, ${p * 0.7})`;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, (1 - p) * 20 + 5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    for (const f of state.flights) {
+      const col = TIER_CONFIG[f.tierId].color;
+      if (f.phase === 'approach') {
+        const remSec = Math.hypot(f.tx - f.x, f.ty - f.y) / f.speed;
+        const dangerCount = countNearbyZombies(f.tx, f.ty, 105);
+        const isHot = dangerCount >= 4;
+        const beaconCol = isHot ? '#ff5266' : col;
+
+        ctx.strokeStyle = beaconCol + '55';
+        ctx.setLineDash([8, 7]);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = beaconCol;
+        ctx.lineWidth = isHot ? 2.6 : 1.8;
+        ctx.beginPath(); ctx.arc(f.tx, f.ty, 18, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = beaconCol;
+        ctx.font = '700 12px Consolas, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        const tip = isHot
+          ? `⚠ 落点高危 · ${Math.ceil(remSec)}s (右键撤单)`
+          : (remSec > 4 ? `${Math.ceil(remSec)}s · 右键撤单` : `${Math.ceil(remSec)}s 锁定`);
+        ctx.fillText(tip, f.tx, f.ty - 24);
+      }
+
+      if (f.phase === 'hover') {
+        const pulse = (timeSec * 2.4) % 1;
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = (1 - pulse) * 0.65;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(f.x, f.y, 16 + pulse * 44, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      if (f.tandem) {
+        const perpX = -Math.sin(f.heading);
+        const perpY = Math.cos(f.heading);
+        const sep = f.phase === 'egress' ? (24 + f.splitOffset * 0.45) : 24;
+        const lx = f.x + perpX * sep;
+        const ly = f.y + perpY * sep;
+        const rx = f.x - perpX * sep;
+        const ry = f.y - perpY * sep;
+        if (!f.dropped) {
+          ctx.strokeStyle = 'rgba(245, 246, 249, 0.9)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(rx, ry); ctx.stroke();
+          ctx.fillStyle = '#38e5c0';
+          ctx.fillRect(f.x - 7, f.y - 4.5, 14, 9);
+        }
+        drawAircraftShape(ctx, f.tierId, lx, ly, f.phase === 'egress' ? f.egressLeftAngle : f.heading, timeSec, f.phase === 'hover');
+        drawAircraftShape(ctx, f.tierId, rx, ry, f.phase === 'egress' ? f.egressRightAngle : f.heading, timeSec, f.phase === 'hover');
+      } else {
+        drawAircraftShape(ctx, f.tierId, f.x, f.y, f.heading, timeSec, f.phase === 'hover');
+      }
+    }
+
+    for (const ft of state.floatTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life / ft.maxLife * 1.4);
+      ctx.fillStyle = ft.color;
+      ctx.font = '800 15px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.globalAlpha = 1;
+    }
+
+    if (state.placing && state.mouse.inside) {
+      drawWorldPlacementPreview(state.mouse.wx, state.mouse.wy, state.mouse.dragAngle);
+    }
+
+    ctx.restore();
+
+    if (state.mouse.boxSelecting) {
+      const x = Math.min(state.mouse.boxStartSx, state.mouse.sx);
+      const y = Math.min(state.mouse.boxStartSy, state.mouse.sy);
+      const w = Math.abs(state.mouse.sx - state.mouse.boxStartSx);
+      const h = Math.abs(state.mouse.sy - state.mouse.boxStartSy);
+      ctx.fillStyle = 'rgba(240, 211, 114, 0.14)';
+      ctx.strokeStyle = 'rgba(240, 211, 114, 0.85)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    if (state.placing && state.mouse.inside) {
+      drawScreenCursorTag(state.mouse.sx, state.mouse.sy);
+    }
+  }
+
+  function drawWorldPlacementPreview(wx, wy, angle) {
+    const isStrat = state.placing.type === 'strategic';
+    const isAirSelf = !isStrat && state.placing.unit.domain !== 'ground';
+    const tierId = isStrat ? (state.placing.kind === 'c17' ? 'c17' : 'c130') : (isAirSelf ? 'c17' : state.placing.tier);
+    const col = isAirSelf ? '#b197fc' : TIER_CONFIG[tierId].color;
+    const qty = isStrat ? (state.placing.kind === 'c17' ? 3 : 1) : (isAirSelf ? 1 : state.placing.qty);
+
+    ctx.save();
+    // V-22 下洗震退范围虚影提示
+    if (!isStrat && !isAirSelf && tierId === 'v22' && state.v22Knockback) {
+      ctx.strokeStyle = 'rgba(255, 140, 58, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath(); ctx.arc(wx, wy, 155, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    const radius = isStrat && state.placing.kind === 'c130_supply' ? 180 : (qty > 1 ? 48 + qty * 10 : 34);
+    ctx.beginPath(); ctx.arc(wx, wy, radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const entry = computeNearestEntry(wx, wy);
+    const dirAng = Math.atan2(wy - entry.ey, wx - entry.ex);
+    ctx.strokeStyle = col + 'aa';
+    ctx.beginPath();
+    ctx.moveTo(wx - Math.cos(dirAng) * 95, wy - Math.sin(dirAng) * 95);
+    ctx.lineTo(wx - Math.cos(dirAng) * 32, wy - Math.sin(dirAng) * 32);
+    ctx.stroke();
+
+    if (!isAirSelf && !(isStrat && state.placing.kind === 'c130_supply')) {
+      const perpX = -Math.sin(angle);
+      const perpY = Math.cos(angle);
+      for (let i = 0; i < qty; i++) {
+        const off = (i - (qty - 1) / 2) * 44;
+        const vx = wx + perpX * off;
+        const vy = wy + perpY * off;
+        ctx.save();
+        ctx.translate(vx, vy);
+        ctx.rotate(angle);
+        ctx.fillStyle = col + '33';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-12, -7.5, 24, 15);
+        ctx.strokeRect(-12, -7.5, 24, 15);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawScreenCursorTag(sx, sy) {
+    const isStrat = state.placing.type === 'strategic';
+    const isAirSelf = !isStrat && state.placing.unit.domain !== 'ground';
+    let label = '';
+    let col = '#f0d372';
+
+    if (isStrat) {
+      const isC17 = state.placing.kind === 'c17';
+      const isSup = state.placing.kind === 'c130_supply';
+      const tid = isC17 ? 'c17' : 'c130';
+      col = '#b197fc';
+      label = `${isC17 ? 'C-17 整排' : (isSup ? 'C-130 补给箱' : 'C-130 LAPES')} · ${computeEtaSec(state.mouse.wx, state.mouse.wy, tid)}s`;
+    } else if (isAirSelf) {
+      col = '#b197fc';
+      label = `${state.placing.unit.short} · 自行飞入 · ${state.placing.unit.cost}点`;
+    } else {
+      const { unit, qty, tier } = state.placing;
+      const p = computeDeliveryPlan(unit, tier, qty);
+      col = TIER_CONFIG[tier].color;
+      const eta = computeEtaSec(state.mouse.wx, state.mouse.wy, tier);
+      const perk = tier === 'v22' && state.v22Knockback ? ' · 震退护场' : (tier === 'ch47' ? ' · 免运' : '');
+      const shiftHint = state.shiftHeld ? ' · 连拍中' : '';
+      label = `${unit.short} ×${qty} · ${p.aircraftCount}×${TIER_CONFIG[tier].name} · ${eta}s · ${p.totalCost}点${perk}${shiftHint}`;
+    }
+
+    ctx.save();
+    ctx.font = '700 11px Consolas, "Segoe UI", sans-serif';
+    const tw = ctx.measureText(label).width + 16;
+    const cw = canvas.clientWidth || 960;
+    const bx = Math.min(cw - tw - 8, sx + 16);
+    const by = Math.max(54, sy - 34);
+    ctx.fillStyle = 'rgba(13, 15, 22, 0.92)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(bx, by, tw, 23, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f5f6f9';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, bx + 8, by + 15);
+    ctx.restore();
+  }
+
+  /* ==================== 10. 交互事件绑定 ==================== */
+  function cyclePlacementTier(dir = 1) {
+    if (!state.placing || state.placing.type !== 'unit' || state.placing.unit.domain !== 'ground') return;
+    const idx = ROTOR_TIERS.indexOf(state.placing.tier);
+    const next = ROTOR_TIERS[(idx + dir + ROTOR_TIERS.length) % ROTOR_TIERS.length];
+    state.placing.tier = next;
+    state.placing.isTempOverride = next !== state.defaultTier;
+    playTone(620, 0.05);
+    renderPickBanner();
+  }
+
+  document.getElementById('mode-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mode]');
+    if (!btn) return;
+    state.mode = btn.dataset.mode;
+    document.querySelectorAll('#mode-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    resetSimulation();
+  });
+
+  document.getElementById('aspect-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-aspect]');
+    if (!btn) return;
+    state.aspect = btn.dataset.aspect;
+    document.querySelectorAll('#aspect-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('viewport-frame').setAttribute('data-aspect', state.aspect);
+    setTimeout(resizeCanvas, 260);
+  });
+
+  document.getElementById('input-seg').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-input]');
+    if (!btn) return;
+    state.inputMode = btn.dataset.input;
+    document.querySelectorAll('#input-seg .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    syncKeycaps();
+    renderDrawer();
+  });
+
+  document.getElementById('btn-demo-osprey').addEventListener('click', () => {
+    state.drawerOpen = false;
+    state.placing = null;
+    renderDrawer();
+    renderPickBanner();
+    spawnGroundAirdrop(WORLD_W * 0.56, WORLD_H * 0.50, 0, UNITS_CATALOG[0], 2, 'v22');
+  });
+
+  document.getElementById('btn-reset-sim').addEventListener('click', resetSimulation);
+  document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+    state.placing = null;
+    state.drawerOpen = !state.drawerOpen;
+    renderDrawer();
+    renderPickBanner();
+  });
+  document.getElementById('btn-drawer-close').addEventListener('click', () => {
+    state.drawerOpen = false;
+    renderDrawer();
+  });
+
+  document.getElementById('guide-toggle').addEventListener('click', () => {
+    const body = document.getElementById('guide-body');
+    body.hidden = !body.hidden;
+    document.getElementById('guide-arrow').textContent = body.hidden ? '▸' : '▾';
+  });
+
+  document.getElementById('drawer-cats').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cat]');
+    if (!btn) return;
+    state.activeCat = btn.dataset.cat;
+    document.querySelectorAll('#drawer-cats .cat-pill').forEach((b) => b.classList.toggle('active', b === btn));
+    renderDrawer();
+  });
+
+  drawerGridEl.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-unit]');
+    if (!card) return;
+    const unit = UNITS_CATALOG.find((u) => u.id === card.dataset.unit);
+    if (!unit) return;
+    state.currentOrderClicks += 1;
+    startUnitPlacement(unit);
+  });
+
+  drawerFootEl.addEventListener('click', (e) => {
+    const tierBtn = e.target.closest('[data-tier]');
+    if (!tierBtn) return;
+    state.defaultTier = tierBtn.dataset.tier;
+    state.currentOrderClicks += 1;
+    playTone(580, 0.05);
+    renderDrawer();
+  });
+
+  pickTierSegEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tier]');
+    if (!btn || btn.disabled || !state.placing || state.placing.type !== 'unit') return;
+    state.currentOrderClicks += 1;
+    state.placing.tier = btn.dataset.tier;
+    state.placing.isTempOverride = btn.dataset.tier !== state.defaultTier;
+    playTone(620, 0.05);
+    renderPickBanner();
+  });
+
+  pickQtySegEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-qty]');
+    if (!btn || btn.disabled || !state.placing || state.placing.type !== 'unit') return;
+    state.currentOrderClicks += 1;
+    state.placing.qty = Number(btn.dataset.qty);
+    playTone(660, 0.04);
+    renderPickBanner();
+  });
+
+  document.getElementById('btn-pick-back').addEventListener('click', () => {
+    state.placing = null;
+    state.drawerOpen = true;
+    renderPickBanner();
+    renderDrawer();
+  });
+
+  document.getElementById('btn-strat-c17').addEventListener('click', () => {
+    state.drawerOpen = false;
+    state.placing = { type: 'strategic', kind: 'c17' };
+    playTone(720, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  });
+
+  document.getElementById('c130-mode-seg').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const btn = e.target.closest('[data-c130-mode]');
+    if (!btn) return;
+    state.c130Mode = btn.dataset.c130Mode;
+    document.querySelectorAll('#c130-mode-seg .strategic-mini-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    playTone(540, 0.04);
+    renderTopbarAndStats();
+  });
+
+  document.getElementById('card-strat-c130').addEventListener('click', () => {
+    const cost = state.c130Mode === 'supply' ? 90 : 410;
+    if (state.stratCd.c130 > 0 || (state.mode !== 'sandbox' && state.points < cost)) return;
+    state.drawerOpen = false;
+    state.placing = { type: 'strategic', kind: state.c130Mode === 'supply' ? 'c130_supply' : 'c130_lapes' };
+    playTone(720, 0.06);
+    renderDrawer();
+    renderPickBanner();
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.altKey && state.placing && state.placing.type === 'unit' && state.placing.unit.domain === 'ground') {
+      cyclePlacementTier(e.deltaY > 0 ? 1 : -1);
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const before = screenToWorld(sx, sy);
+    state.cam.zoom *= e.deltaY < 0 ? 1.14 : 0.88;
+    clampCamera();
+    const after = screenToWorld(sx, sy);
+    state.cam.x += before.x - after.x;
+    state.cam.y += before.y - after.y;
+    clampCamera();
+  }, { passive: false });
+
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    state.mouse.sx = sx; state.mouse.sy = sy;
+    state.mouse.inside = true;
+
+    if (state.mouse.panning) {
+      const s = getBaseScale() * state.cam.zoom;
+      state.cam.x = state.mouse.panCamX - (sx - state.mouse.panStartSx) / s;
+      state.cam.y = state.mouse.panCamY - (sy - state.mouse.panStartSy) / s;
+      clampCamera();
+      return;
+    }
+
+    const wPos = screenToWorld(sx, sy);
+    if (state.mouse.draggingPlace) {
+      const dx = wPos.x - state.mouse.dragStartWx;
+      const dy = wPos.y - state.mouse.dragStartWy;
+      if (Math.hypot(dx, dy) > 10) state.mouse.dragAngle = Math.atan2(dy, dx);
+    } else {
+      state.mouse.wx = wPos.x; state.mouse.wy = wPos.y;
+    }
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    state.mouse.inside = false;
+    state.mouse.panning = false;
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const wPos = screenToWorld(sx, sy);
+    state.mouse.sx = sx; state.mouse.sy = sy;
+    state.mouse.wx = wPos.x; state.mouse.wy = wPos.y;
+
+    if (e.button === 1) {
+      e.preventDefault();
+      state.mouse.panning = true;
+      state.mouse.panStartSx = sx; state.mouse.panStartSy = sy;
+      state.mouse.panCamX = state.cam.x; state.mouse.panCamY = state.cam.y;
+      return;
+    }
+
+    if (e.button === 2) {
+      if (state.placing) {
+        state.placing = null;
+        state.drawerOpen = true;
+        renderPickBanner();
+        renderDrawer();
+        return;
+      }
+      if (tryCancelFlightAt(wPos.x, wPos.y)) return;
+      const selected = state.units.filter((u) => u.selected);
+      if (selected.length > 0) {
+        selected.forEach((u, idx) => {
+          const off = (idx - (selected.length - 1) / 2) * 34;
+          u.targetX = wPos.x;
+          u.targetY = wPos.y + off;
+        });
+        state.effects.push({ type: 'beacon', x: wPos.x, y: wPos.y, color: '#f0d372', life: 0.45, maxLife: 0.45 });
+        playTone(420, 0.05);
+      }
+      return;
+    }
+
+    if (e.button === 0) {
+      if (state.placing) {
+        state.mouse.draggingPlace = true;
+        state.mouse.dragStartWx = wPos.x;
+        state.mouse.dragStartWy = wPos.y;
+        return;
+      }
+      state.mouse.boxSelecting = true;
+      state.mouse.boxStartSx = sx;
+      state.mouse.boxStartSy = sy;
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 1) state.mouse.panning = false;
+    if (e.button === 0) {
+      if (state.mouse.draggingPlace && state.placing) {
+        state.mouse.draggingPlace = false;
+        commitPlacementAt(state.mouse.dragStartWx, state.mouse.dragStartWy, state.mouse.dragAngle);
+      } else if (state.mouse.boxSelecting) {
+        state.mouse.boxSelecting = false;
+        const x1 = Math.min(state.mouse.boxStartSx, state.mouse.sx);
+        const x2 = Math.max(state.mouse.boxStartSx, state.mouse.sx);
+        const y1 = Math.min(state.mouse.boxStartSy, state.mouse.sy);
+        const y2 = Math.max(state.mouse.boxStartSy, state.mouse.sy);
+        const isClick = (x2 - x1) < 6 && (y2 - y1) < 6;
+        for (const u of state.units) {
+          const sp = worldToScreen(u.x, u.y);
+          u.selected = isClick
+            ? Math.hypot(sp.x - state.mouse.sx, sp.y - state.mouse.sy) <= 20
+            : (sp.x >= x1 && sp.x <= x2 && sp.y >= y1 && sp.y <= y2);
+        }
+      }
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift') state.shiftHeld = true;
+    if (e.key === 'Tab' && state.placing && state.placing.type === 'unit' && state.placing.unit.domain === 'ground') {
+      e.preventDefault();
+      state.currentOrderClicks += 1;
+      cyclePlacementTier(e.shiftKey ? -1 : 1);
+    } else if (e.key.toLowerCase() === 'b') {
+      state.placing = null;
+      state.drawerOpen = !state.drawerOpen;
+      renderPickBanner();
+      renderDrawer();
+    } else if (e.key === 'Escape') {
+      if (state.placing) {
+        state.placing = null;
+        state.drawerOpen = true;
+      } else if (state.drawerOpen) {
+        state.drawerOpen = false;
+      }
+      renderPickBanner();
+      renderDrawer();
+    } else if (['1', '2', '3', '4'].includes(e.key) && state.placing && state.placing.type === 'unit' && state.placing.unit.domain === 'ground') {
+      const q = Number(e.key);
+      const p = computeDeliveryPlan(state.placing.unit, state.placing.tier, q);
+      if (checkAirspaceAvailability(p).ok) {
+        state.placing.qty = q;
+        playTone(660, 0.04);
+        renderPickBanner();
+      } else {
+        showToast(checkAirspaceAvailability(p).reason, 'danger');
+      }
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift') state.shiftHeld = false;
+  });
+
+  // 调参滑块与开关
+  const tuningDrawerEl = document.getElementById('tuning-drawer');
+  document.getElementById('btn-tuning-toggle').addEventListener('click', () => {
+    tuningDrawerEl.hidden = !tuningDrawerEl.hidden;
+  });
+
+  document.getElementById('rng-s-ch47').addEventListener('input', (e) => {
+    TIER_CONFIG.ch47.speedMps = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-s-ch53').addEventListener('input', (e) => {
+    TIER_CONFIG.ch53.speedMps = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-r-ch53').addEventListener('input', (e) => {
+    TIER_CONFIG.ch53.rate = Number(e.target.value) / 100;
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-s-v22').addEventListener('input', (e) => {
+    TIER_CONFIG.v22.speedMps = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-r-v22').addEventListener('input', (e) => {
+    TIER_CONFIG.v22.rate = Number(e.target.value) / 100;
+    renderDrawer(); renderPickBanner();
+  });
+  document.getElementById('rng-aircap').addEventListener('input', (e) => {
+    state.airspaceCap = Number(e.target.value);
+    renderDrawer(); renderPickBanner();
+  });
+
+  document.getElementById('btn-reset-tuning').addEventListener('click', () => {
+    TIER_CONFIG.ch47.speedMps = 50; TIER_CONFIG.ch47.rate = 0;
+    TIER_CONFIG.ch53.speedMps = 85; TIER_CONFIG.ch53.rate = 0.15;
+    TIER_CONFIG.v22.speedMps = 140; TIER_CONFIG.v22.rate = 0.35;
+    state.airspaceCap = 8;
+    document.getElementById('rng-s-ch47').value = 50;
+    document.getElementById('rng-s-ch53').value = 85;
+    document.getElementById('rng-r-ch53').value = 15;
+    document.getElementById('rng-s-v22').value = 140;
+    document.getElementById('rng-r-v22').value = 35;
+    document.getElementById('rng-aircap').value = 8;
+    renderDrawer(); renderPickBanner();
+    showToast('已恢复默认速度与费率（50/85/140 m/s · 0%/+15%/+35%）');
+  });
+
+  document.getElementById('tgl-knockback').addEventListener('click', () => {
+    state.v22Knockback = !state.v22Knockback;
+    document.getElementById('pill-knockback').classList.toggle('is-on', state.v22Knockback);
+  });
+  document.getElementById('tgl-revert').addEventListener('click', () => {
+    state.revertTempOnDrop = !state.revertTempOnDrop;
+    document.getElementById('pill-revert').classList.toggle('is-on', state.revertTempOnDrop);
+  });
+  document.getElementById('tgl-auto-exit').addEventListener('click', () => {
+    state.autoExitOnDrop = !state.autoExitOnDrop;
+    document.getElementById('pill-auto-exit').classList.toggle('is-on', state.autoExitOnDrop);
+  });
+  document.getElementById('tgl-sfx').addEventListener('click', () => {
+    state.sfxEnabled = !state.sfxEnabled;
+    document.getElementById('pill-sfx').classList.toggle('is-on', state.sfxEnabled);
+  });
+
+  document.getElementById('btn-add-pts').addEventListener('click', () => {
+    state.points += 1000;
+    renderDrawer(); renderPickBanner();
+    showToast('已补充 +1,000 点');
+  });
+  document.getElementById('btn-reset-cam').addEventListener('click', () => {
+    resetCamera();
+    showToast('镜头已复位至 1.00×');
+  });
+  document.getElementById('btn-reset-stats').addEventListener('click', () => {
+    state.stats = { orders: 0, totalClicks: 0, totalFreight: 0, totalSavedVsExpress: 0, cancelled: 0 };
+    renderTopbarAndStats();
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  /* ==================== 11. 初始化 ==================== */
+  resizeCanvas();
+  syncKeycaps();
+  renderDrawer();
+  renderPickBanner();
+  renderTopbarAndStats();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

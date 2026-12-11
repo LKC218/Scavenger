@@ -129,6 +129,18 @@ export function registerInteractionLabsModule(rt) {
           setDeployDrawerOpen,
           cycleDeployCategory,
           cycleDeployTransportTier,
+          isExternalCardDragging: () => Boolean(rt.fn.isExternalCardDragging?.()),
+          isExternalFollowTarget: id => Boolean(rt.fn.isExternalFollowTarget?.(id)),
+          tryClickTransportFlight: (pt, meta) => rt.fn.tryClickTransportFlight?.(pt, meta),
+          tryFallbackFollowTransport: () => rt.fn.tryFallbackFollowTransport?.(),
+          sampleHoverTransportFlight: (lx, ly) => rt.fn.sampleHoverTransportFlight?.(lx, ly),
+          tryClickMinimapTransport: (ev, pt, box) => Boolean(rt.fn.tryClickMinimapTransport?.(ev, pt, box)),
+          handleDeployOverlayKeydown: (ev) => Boolean(rt.fn.handleDeployOverlayKeydown?.(ev)),
+          toggleFixedWingSupport: (which) => rt.fwSupport?.togglePanel?.(which),
+          isFixedWingSupportTargeting: () => Boolean(rt.fwSupport?.isTargeting?.()),
+          rotateFixedWingSupportHeading: (deltaRad) => rt.fwSupport?.rotateHeading?.(deltaRad),
+          commitFixedWingSupportAt: (pt) => rt.fwSupport?.commitAt?.(pt),
+          cancelFixedWingSupport: () => rt.fwSupport?.closeAll?.(),
           deployVehicleAt: (slug, worldPt, opts) => deployVehicleFlow(slug, worldPt, opts),
           getDeployBatchCount: () => rt.v.deployBatchCount,
           setDeployBatchCount: (n) => setDeployBatchCount(n),
@@ -213,13 +225,20 @@ export function registerInteractionLabsModule(rt) {
             return { valid: true, reason: '' };
           },
           onDeployPickCancelled: (reason) => {
+            if (rt.v.shiftRapidReenterTimer) {
+              window.clearTimeout(rt.v.shiftRapidReenterTimer);
+              rt.v.shiftRapidReenterTimer = 0;
+            }
+            rt.v.shiftRapidDropCount = 0;
+            rt.v.deployPickTempOverride = false;
             rt.v.activePickCargoItems = null;
             rt.v.deployPreferredTier = null;
+            if (rt.v.activeSupportPreview?.mode === 'v22_downwash') rt.v.activeSupportPreview = null;
             rt.v.interaction?.overlayLayer?.setDeployPreferredTier?.(null);
             if (reason === 'right_click' && state.deployPickReturnTable) {
               state.deployPickReturnTable = false;
               setDeployDrawerOpen(true);
-              pushHudToast('已返回增援发牌桌', '继续挑选或调整空运待发舱', 'var(--ui-state-select)');
+              pushHudToast('已返回增援发牌桌', '继续挑选单位或调整旋翼运力档位', 'var(--ui-state-select)');
               return true;
             }
             state.deployPickReturnTable = false;
@@ -838,6 +857,8 @@ export function registerInteractionLabsModule(rt) {
       });
       rt.v.activeInteractionRef = rt.v.interaction;
       window.__SCV_INTERACTION__ = rt.v.interaction;
+      rt.v.interaction?.setExtraFocusProvider?.(id => rt.fn.getExtraUnitFocus?.(id) || null);
+      rt.v.interaction?.setTransportOverlayProvider?.(() => rt.fn.getTransportOverlaySnapshot?.() || null);
       const wheelHostEl = document.getElementById('scv-wheel-host');
       if (wheelHostEl) wheelHostEl.dataset.motionTier = 'productive';
 

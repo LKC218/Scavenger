@@ -36,6 +36,121 @@ export const GLOBAL_BALANCE_SCALES = Object.freeze({
 });
 
 /**
+ * V004 战区空运纯三档旋翼调度与比例费率基底（单源可配，保留原站 sourceRef 航速字段不覆盖）
+ * - CH-47 经济：50 m/s · 0% 免运费（提前规划发育省钱，但占全局 8 槽空域时间长）
+ * - CH-53K 标准：85 m/s · +15% 运费（均衡中局主力）
+ * - V-22 特快：140 m/s · +35% 运费（火线闪送 + 落地强下洗震退减速 2.2s）
+ */
+export const AIRDROP_ROTOR_TIER_PROFILES = Object.freeze({
+  ch47: Object.freeze({
+    tier: 'ch47',
+    label: 'CH-47',
+    shortLabel: '经济',
+    speedLabel: '慢',
+    perkLabel: '免运',
+    dispatchSpeedMps: 50,
+    hoverSec: 1.55,
+    freightRate: 0.0,
+    colorHex: '#38e5c0',
+    downwashImpulse: null,
+  }),
+  ch53: Object.freeze({
+    tier: 'ch53',
+    label: 'CH-53K',
+    shortLabel: '标准',
+    speedLabel: '中',
+    perkLabel: '主力',
+    dispatchSpeedMps: 85,
+    hoverSec: 1.0,
+    freightRate: 0.15,
+    colorHex: '#f0d372',
+    downwashImpulse: null,
+  }),
+  v22: Object.freeze({
+    tier: 'v22',
+    label: 'V-22',
+    shortLabel: '特快',
+    speedLabel: '急',
+    perkLabel: '震退',
+    dispatchSpeedMps: 140,
+    hoverSec: 0.72,
+    freightRate: 0.35,
+    colorHex: '#ff8c3a',
+    downwashImpulse: Object.freeze({
+      radiusM: 28,
+      pushM: 5.5,
+      slowSec: 2.2,
+      slowFactor: 0.35,
+      damage: 0,
+    }),
+  }),
+});
+
+/**
+ * V004 固定翼独立特种支援基底参数（全部费用经 GLOBAL_BALANCE_SCALES.costScale 派生）
+ */
+export const FIXED_WING_SUPPORT_BASE_PROFILES = Object.freeze({
+  specVersion: 'v004-airdrop-support-v1',
+  rotorAirspaceCap: 8,
+  rotorCancelMinEtaSec: 4.0,
+  c17: Object.freeze({
+    tier: 'c17',
+    label: 'C-17A 战略空降',
+    dispatchSpeedMps: 175,
+    cargoCapWeight: 12,
+    maxHeavyUnits: 1,
+    classWeights: Object.freeze({
+      heavy: 8,
+      medium_tracked: 5,
+      medium_wheeled: 4,
+      light_tactical: 3,
+      ultralight: 2,
+    }),
+    initialTickets: 1,
+    cooldownSec: 150,
+    regularLaunchFeeBase: 60,
+    sweepCorridorWidthM: 2000,
+    smokeCoverSec: 8.0,
+    cancelMinEtaSec: 6.0,
+  }),
+  c130: Object.freeze({
+    tier: 'c130',
+    label: 'C-130J 特种支援',
+    dispatchSpeedMps: 165,
+    cooldownSec: 45,
+    cancelAllowed: false,
+    supplyCrate: Object.freeze({
+      costBase: 90,
+      poolCapacity: 700,
+      durationSec: 90,
+      auraRadiusM: 60,
+      requireStationary: true,
+    }),
+    decoyPod: Object.freeze({
+      costBase: 60,
+      armDelaySec: 3.0,
+      durationSec: 28.0,
+      soundRadiusM: 450,
+      soundPulseIntervalSec: 2.5,
+      maxHp: 320,
+      maxActiveCount: 2,
+    }),
+    lapes: Object.freeze({
+      freightRate: 0.45,
+      corridorLengthM: 120,
+      corridorHalfWidthM: 14,
+      maxTerrainSlopeDeg: 12,
+      autoSnapMaxDeg: 30,
+      autoSnapStepDeg: 3,
+      slidePushM: 6.8,
+      slideSlowSec: 1.8,
+      slideSlowFactor: 0.4,
+      slideDamage: 85,
+    }),
+  }),
+});
+
+/**
  * 固定翼 5 大原型族燃油留空与机场整备基底配置（统一经 GLOBAL_BALANCE_SCALES 派生）
  * - 工况油耗口径（Q7-A 方案B）：盘旋巡航 1.0×，入航对准 1.2×，突击接敌/脱离 1.45×，超音速加力 1.85×
  * - 返航红线口径（Q6-A 方案B）：按距最近战场边界动态核算 10%–18% 余油，触线强制返航并整备冷却
@@ -221,6 +336,22 @@ export const FOG_RECON_PROFILES = Object.freeze({
     highPenetrationTier: 255,
     lowPenetrationTier: 255,
     ignoresGroundOcclusion: false,
+  }),
+  // 项目自定（原站无对应数值）：地面投送下单后至落地前的落点引导组临时视野。
+  // 默认基准 1600m × 0.05 = 80m（不低于 256 格迷雾约 35m/格下可读成圆的下限），精细穿透、不写入 G 历史探索。
+  lz_beacon: Object.freeze({
+    shape: 'circle',
+    highRadiusFactor: 0.05,
+    lowRadiusFactor: 0.05,
+    corridorHalfWidthFactor: 0.0,
+    corridorConeWidthFactor: 0.0,
+    corridorForwardFactor: 0.0,
+    corridorTrailFadeSec: 0.0,
+    ewPulseRadiusFactor: 0.0,
+    writesExploredG: false,
+    highPenetrationTier: 255,
+    lowPenetrationTier: 255,
+    ignoresGroundOcclusion: true,
   }),
 });
 
@@ -450,7 +581,9 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
       ? 4000
       : profileKey === 'transport_airdrop'
         ? 2000
-        : profileKey === 'helicopter'
+        : profileKey === 'lz_beacon'
+          ? LZ_BEACON_BASE_OPTICS_M
+          : profileKey === 'helicopter'
           ? 1800
           : profileKey === 'ground'
             ? 1400
@@ -490,6 +623,17 @@ export function deriveUnitReconProfile(sourceRef = {}, unitMeta = {}, scales = G
     lowPenetrationTier: prof.lowPenetrationTier,
     ignoresGroundOcclusion: prof.ignoresGroundOcclusion,
   });
+}
+
+/** 落点引导组临时视野默认光学基准（项目自定，经 opticsScale 派生为实战半径）。 */
+export const LZ_BEACON_BASE_OPTICS_M = 1600;
+
+/**
+ * 派生落点引导组临时视野半径（米），供迷雾光栅化与 2D 标绘视野圈同源使用。
+ * @param {typeof GLOBAL_BALANCE_SCALES} [scales]
+ */
+export function deriveLzBeaconVisionRadiusM(scales = GLOBAL_BALANCE_SCALES) {
+  return deriveUnitReconProfile({}, { role: 'ground', archetype: 'lz_beacon' }, scales).highRadiusM;
 }
 
 /**
