@@ -88,7 +88,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
     def snap(page, filename: str) -> str:
         fp = out_dir / filename
         page.screenshot(path=str(fp))
-        rel = fp.relative_to(ROOT).as_posix()
+        rel = fp.relative_to(ROOT).as_posix() if fp.is_relative_to(ROOT) else fp.name
         report["screenshots"].append(rel)
         return rel
 
@@ -156,7 +156,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
             record("F8 懒加载唤醒并启动单一 4Hz 定时器", opened_f8["isOpen"] and opened_f8["shellLoaded"] and opened_f8["timers"] == 1 and opened_f8["layout"] == "wide", opened_f8)
 
             page.keyboard.press("Escape")
-            page.wait_for_timeout(180)
+            page.wait_for_function("() => !document.getElementById('scv-dev-panel')", timeout=1500)
             after_esc = page.evaluate("""() => ({
                 isOpen: window.__SCV_DEV_PANEL__.isOpen(),
                 panelDom: Boolean(document.getElementById('scv-dev-panel')),
@@ -177,8 +177,8 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
 
             # 5. 功能验证：分页 1 尸群攻防
             page.click('[data-tab-id="horde-combat"]')
-            page.wait_for_selector('[data-action-id="horde-spawn-200"]', timeout=5000)
-            page.click('[data-action-id="horde-spawn-200"]')
+            page.wait_for_selector('[data-action-id="horde-spawn-500"]', timeout=5000)
+            page.click('[data-action-id="horde-spawn-500"]')
             page.wait_for_timeout(350)
             page.click('[data-action-id="horde-sound-lure"]')
             page.click('[data-toggle-id="horde-fog-reveal"]')
@@ -187,7 +187,12 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
                 const panelRect = document.getElementById('scv-dev-panel').getBoundingClientRect();
                 const radarRect = document.getElementById('hud-minimap-box')?.getBoundingClientRect() || null;
                 const tabsEl = document.querySelector('#scv-dev-panel .devp-tabs');
-                const radarClear = !radarRect || panelRect.bottom <= radarRect.top - 4;
+                const radarClear = !radarRect || (
+                    panelRect.right <= radarRect.left - 4
+                    || panelRect.left >= radarRect.right + 4
+                    || panelRect.bottom <= radarRect.top - 4
+                    || panelRect.top >= radarRect.bottom + 4
+                );
                 const tabsNoOverflow = tabsEl ? (tabsEl.scrollWidth <= tabsEl.clientWidth + 2) : true;
                 return {
                     fogReveal: Boolean(window.__SCV_HORDE__.getSnapshot().fogRevealOverride),
@@ -265,7 +270,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
                 const hasErrorBox = Boolean(document.querySelector('#scv-dev-panel .devp-error-box'));
                 const expBadge = document.querySelector('[data-tab-id="fault-test-tab"] .devp-tab-exp')?.textContent || '';
                 await window.__SCV_DEV_PANEL__.selectTab('horde-combat');
-                const recoveredOk = Boolean(document.querySelector('[data-action-id="horde-spawn-200"]'));
+                const recoveredOk = Boolean(document.querySelector('[data-action-id="horde-spawn-500"]'));
                 const snap = await window.__SCV_DEV_PANEL__.getDiagnosticsSnapshot();
                 window.__SCV_DEV_PANEL__.unregisterTab('fault-test-tab');
                 return {
@@ -327,7 +332,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str) -> dict:
 
             # 关闭再重开位置记忆 + 双击标题栏一键复位
             page.keyboard.press("Escape")
-            page.wait_for_timeout(120)
+            page.wait_for_function("() => !document.getElementById('scv-dev-panel')", timeout=1500)
             page.keyboard.press("F8")
             page.wait_for_selector("#scv-dev-panel", timeout=5000)
             reopened_pos = page.evaluate("window.__SCV_DEV_PANEL__.getPosition()")

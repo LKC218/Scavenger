@@ -57,12 +57,12 @@
   <!-- Main Wordmark & Subtitle -->
   <text x="282" y="100" fill="#f0d372" font-family="'Bahnschrift', 'Segoe UI', 'Microsoft YaHei', sans-serif" font-size="14" font-weight="700" letter-spacing="4.2" opacity="0.86">AIRBASE 9KM // WEBGL TACTICAL RTS &amp; COMBINED-ARMS SANDBOX</text>
   <text x="278" y="168" fill="#f5f3ea" font-family="'Bahnschrift', 'Segoe UI', sans-serif" font-size="72" font-weight="800" letter-spacing="8">SCAVENGER</text>
-  <rect x="282" y="184" width="640" height="2" fill="url(#lineGold)"/>
-  <text x="282" y="218" fill="#c7cbd4" font-family="'Microsoft YaHei', 'Segoe UI', sans-serif" font-size="19" font-weight="500" letter-spacing="1.2">9km×9km 程序化大地图 · 129 型现代陆空载具 · 540p 冷硬微缩沙盘 3D × 原生高清双层 UI</text>
+  <rect x="282" y="184" width="600" height="2" fill="url(#lineGold)"/>
+  <text x="282" y="218" fill="#c7cbd4" font-family="'Microsoft YaHei', 'Segoe UI', sans-serif" font-size="17" font-weight="500" letter-spacing="0.8">9km×9km 大地图 · 129 型陆空载具 · 540p 冷硬微缩沙盘 3D × 原生高清双层 UI</text>
 
   <!-- Right Telemetry Tag -->
   <g font-family="Consolas, 'Cascadia Mono', monospace" font-size="12" fill="#f0d372" opacity="0.72" text-anchor="end">
-    <text x="1156" y="218">PORT 127.0.0.1:8800</text>
+    <text x="1156" y="216">PORT 127.0.0.1:8800</text>
     <text x="1156" y="238" fill="#ffb800">STYLIZED-540P-V1 // CODE SSOT V2.3</text>
   </g>
 </svg>

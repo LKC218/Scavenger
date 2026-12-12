@@ -789,7 +789,7 @@ test('28. DEPLOY 落点部署模式与 Esc 第 2 级仲裁及 plannedRows 直传
   assert.equal(pathCallCount, 1, '传入 plannedRows 提交时应零重复调用 findGroundPath');
 });
 
-test('29. full 全屏自适应 680p 渲染基线、默认全屏偏好迁移与三态循环', () => {
+test('29. full 全屏自适应 540p 渲染基线、默认全屏偏好迁移与三态循环', () => {
   assert.equal(RENDER_STYLE_BASELINE.defaultAspect, 'full');
   assert.equal(DEFAULT_UI_PREFS.aspect, 'full');
   assert.deepEqual(ASPECT_CYCLE, ['16:9', '21:9', 'full']);
@@ -799,14 +799,14 @@ test('29. full 全屏自适应 680p 渲染基线、默认全屏偏好迁移与�
 
   const spec1080 = getStandardAspectSpec('full', 1920, 1080);
   assert.equal(spec1080.key, 'full');
-  assert.equal(spec1080.height, 680);
+  assert.equal(spec1080.height, 540);
   assert.equal(spec1080.width % 2, 0);
-  assert.equal(spec1080.width, 1208);
+  assert.equal(spec1080.width, 960);
 
   const specUw = getStandardAspectSpec('full', 2560, 1080);
-  assert.equal(specUw.height, 680);
+  assert.equal(specUw.height, 540);
   assert.equal(specUw.width % 2, 0);
-  assert.equal(specUw.width, 1612);
+  assert.equal(specUw.width, 1280);
 
   // 验证 localStorage 存量偏好平滑迁移：旧版默认 16:9 自动迁至 full，旧版 21:9 保留，迁移后主动改选 16:9 忠实保留
   const prevStorage = globalThis.localStorage;
@@ -1370,7 +1370,7 @@ test('43. 方案 A 8 槽轮盘纯几何规则：死区取消、8 方向 45° 扇
 test('44. 方案 A 轮盘 16:9/21:9 四角内推防裁切与槽位提交四态拦截校验', () => {
   const r = TACTICAL_WHEEL_CONFIG.visualRadius;
   const pad = TACTICAL_WHEEL_CONFIG.edgePaddingPx;
-  for (const [w, h] of [[1208, 680], [1588, 680]]) {
+  for (const [w, h] of [[960, 540], [1280, 540]]) {
     for (const origin of [{ x: 4, y: 4 }, { x: w - 4, y: 4 }, { x: 4, y: h - 4 }, { x: w - 4, y: h - 4 }]) {
       const c = clampWheelVisualCenter(origin, w, h);
       assert.equal(c.clamped, true);
