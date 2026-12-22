@@ -50,13 +50,18 @@ function normalizeSlug(slugOrRec) {
   return raw === 'special:' + SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME ? SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME : raw;
 }
 
+function safeCall(fn) {
+  try { return fn(); } catch { return undefined; }
+}
+
 function resolveDamageTierValue(tier, hp, maxHp, profile) {
+  // P2-2：hp <= 0 时强制优先判为 DESTROYED，防止过期 damageTier 残留导致死尸存活
+  if (hp <= 0) return VEHICLE_DAMAGE_TIERS.DESTROYED;
   if (typeof tier === 'number' && tier >= 0 && tier <= 3) return Math.floor(tier);
   if (typeof tier === 'string') {
     const key = tier.trim().toUpperCase();
     if (Object.hasOwn(TIER_BY_NAME, key)) return TIER_BY_NAME[key];
   }
-  if (hp <= 0) return VEHICLE_DAMAGE_TIERS.DESTROYED;
   const scale = maxHp > 0 && profile.maxHp > 0 ? (maxHp / profile.maxHp) : 1;
   if (hp <= profile.fireHp * scale) return VEHICLE_DAMAGE_TIERS.FIRE;
   if (hp <= profile.smokeHp * scale) return VEHICLE_DAMAGE_TIERS.SMOKE;
@@ -198,6 +203,7 @@ export function createSpecialUnitController({
       flameHeat: { heat: 0, overheated: false, lockTimerSec: 0 },
       flameTickAccumSec: 0, flameTickCount: 0, residualFireAccumSec: 0, combatSimSec: 0,
       animState: createSpecialAnimState(lifecycle0),
+      animPulseSeq: 0,
       animAccumSec: 0, lastCameraDistM: 0, lastLodIntervalSec: 0, mixerUpdateCount: 0, mixerSkippedCount: 0,
       hp: profile.maxHp, maxHp: profile.maxHp, smokeHp: profile.smokeHp, fireHp: profile.fireHp,
       damageTier: VEHICLE_DAMAGE_TIERS.HEALTHY, alive: true, destroyed: false, cookOffTriggered: false,
@@ -224,7 +230,11 @@ export function createSpecialUnitController({
     u.waypointIndex = 0;
     u.arrivalRadiusM = Number.isFinite(arrivalRadiusM) && arrivalRadiusM > 0.1 ? arrivalRadiusM : DEFAULT_ARRIVAL_RADIUS_M;
     u.targetFacingYaw = Number.isFinite(facingYaw) ? wrapAngleRad(facingYaw) : null;
-    if (!keepTarget) u.firingRequested = false;
+    if (!keepTarget) {
+      u.engageTarget = null;
+      u.firingRequested = false;
+      u.pulseTriggerPending = false;
+    }
     return { ok: true, waypointCount: normalized.length };
   }
 
@@ -490,9 +500,11 @@ export function createSpecialUnitController({
       const isOverheated = Boolean(u.flameHeat.overheated || u.flameHeat.lockTimerSec > 0);
       const activeFiring = Boolean(wantsFire && canFireAfter && !isOverheated);
 
-      fillAnimInput(_animInput, u.alive, u.slung, false, u.speedMps, activeFiring, isOverheated, Boolean(u.engageTarget), movingIntent, u.pulseTriggerPending);
+      const consumedPulse = Boolean(u.pulseTriggerPending);
+      fillAnimInput(_animInput, u.alive, u.slung, false, u.speedMps, activeFiring, isOverheated, Boolean(u.engageTarget), movingIntent, consumedPulse);
       u.pulseTriggerPending = false;
       stepSpecialAnimState(u.animState, _animInput, seconds);
+      if (consumedPulse && u.animState.lifecycle === L.ENGAGING) u.animPulseSeq += 1;
       if (u.animState.lifecycle !== prevLifecycle) onLifecycleChange?.(u, prevLifecycle, u.animState.lifecycle);
 
       if (u.animState.flameActive) {
@@ -519,8 +531,10 @@ export function createSpecialUnitController({
       } else if (Number.isFinite(lodInterval)) {
         u.animAccumSec += seconds;
         if (u.animAccumSec + TIME_EPS >= lodInterval) {
-          const sampleDt = u.animAccumSec;
-          u.animAccumSec = 0;
+          // P2-1：非整除步长下按档位扣除并保留余量，避免采样率向下漂移
+          const steps = Math.max(1, Math.floor((u.animAccumSec + TIME_EPS) / lodInterval));
+          const sampleDt = steps * lodInterval;
+          u.animAccumSec = Math.max(0, u.animAccumSec - sampleDt);
           u.mixerUpdateCount += 1;
           onMixerSample?.(u, sampleDt, u.animState, lodInterval);
         } else {
@@ -562,16 +576,20 @@ export function createSpecialUnitController({
     if (!u) return false;
     activeUnits.delete(unitId);
     wreckUnits.delete(unitId);
-    onUnitRemoved?.(unitId, u);
+    safeCall(() => onUnitRemoved?.(unitId, u));
     return true;
   }
 
   function dispose() {
-    if (disposed) return;
-    for (const id of [...activeUnits.keys(), ...wreckUnits.keys()]) removeUnit(id);
-    activeUnits.clear();
-    wreckUnits.clear();
     disposed = true;
+    try {
+      for (const id of [...activeUnits.keys(), ...wreckUnits.keys()]) {
+        safeCall(() => removeUnit(id));
+      }
+    } finally {
+      activeUnits.clear();
+      wreckUnits.clear();
+    }
   }
 
   function getSnapshot() {
@@ -649,13 +667,77 @@ function cloneRigHierarchy(templateScene, THREE) {
   return { rigBodyGroup: clone, ownedClonedMats };
 }
 
+function isOutlineOrAuxNode(obj) {
+  const name = String(obj?.name || '');
+  return Boolean(
+    obj?.userData?.isStylizedOutline
+    || obj?.userData?.__isOutline
+    || /_outline$/i.test(name)
+    || /^__zy04_nozzle_anchor_/.test(name)
+    || name === '__special_flame_fx__'
+    || name === '__zy04_damage_fx__',
+  );
+}
+
+/**
+ * 精准提取最外层左右双侧喷口定位节点（最多 2 个），严格排除描边网格与已命中父节点的全部子网格。
+ */
+export function selectNozzleNodes(root, nozzleHint = '火焰外饰', THREE = null) {
+  if (!root || !nozzleHint) return [];
+  const candidates = [];
+  const walk = (node, ancestorMatched) => {
+    if (!node || isOutlineOrAuxNode(node)) return;
+    const matched = !ancestorMatched && Boolean(node.name && String(node.name).includes(nozzleHint));
+    if (matched) {
+      candidates.push(node);
+      // 最外层已命中喷口定位节点，不再递归其合批子网格与描边子节点
+      return;
+    }
+    const children = node.children;
+    if (Array.isArray(children)) {
+      for (let i = 0; i < children.length; i += 1) walk(children[i], false);
+    }
+  };
+  walk(root, false);
+  if (candidates.length <= 2) return candidates;
+
+  // 若模型在同级拆分多个喷口零件，按机体左右侧（X>=0 / X<0）各保留 1 个最优代表，严格不超过 2 个
+  const box = THREE ? new THREE.Box3() : null;
+  const center = THREE ? new THREE.Vector3() : null;
+  const measure = (node) => {
+    if (box && center && typeof node.updateMatrixWorld === 'function') {
+      box.setFromObject(node);
+      if (!box.isEmpty()) {
+        box.getCenter(center);
+        return { x: center.x, z: box.max.z };
+      }
+    }
+    return { x: Number(node.position?.x) || 0, z: Number(node.position?.z) || 0 };
+  };
+  let leftBest = null, leftScore = -Infinity;
+  let rightBest = null, rightScore = -Infinity;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const node = candidates[i];
+    const m = measure(node);
+    const score = (node.isMesh ? 0 : 10) + m.z;
+    if (m.x >= 0) {
+      if (score > leftScore) { leftScore = score; leftBest = node; }
+    } else if (score > rightScore) {
+      rightScore = score; rightBest = node;
+    }
+  }
+  const picked = [];
+  if (leftBest) picked.push(leftBest);
+  if (rightBest) picked.push(rightBest);
+  return picked.length ? picked : candidates.slice(0, 2);
+}
+
 function attachNozzleAnchors(rigBodyGroup, nozzleHint, THREE) {
   const anchors = [];
-  const nozzles = [];
-  rigBodyGroup.traverse(obj => { if (obj.name && obj.name.includes(nozzleHint)) nozzles.push(obj); });
+  rigBodyGroup.updateMatrixWorld(true);
+  const nozzles = selectNozzleNodes(rigBodyGroup, nozzleHint, THREE);
   if (!nozzles.length) return anchors;
 
-  rigBodyGroup.updateMatrixWorld(true);
   const box = new THREE.Box3(), center = new THREE.Vector3();
   const tipWorld = new THREE.Vector3(), fwdWorld = new THREE.Vector3();
   for (let i = 0; i < nozzles.length; i += 1) {
@@ -778,10 +860,10 @@ export function createSpecialUnitPool({
 
   function disposeTemplateEntry(entry) {
     if (!entry) return;
-    if (typeof entry.dispose === 'function') { entry.dispose(); return; }
+    if (typeof entry.dispose === 'function') { safeCall(() => entry.dispose()); return; }
     if (!entry.scene) return;
     const geos = new Set(), mats = new Set(), texs = new Set();
-    entry.scene.traverse?.(obj => {
+    safeCall(() => entry.scene.traverse?.(obj => {
       if (!obj.isMesh) return;
       if (obj.geometry) geos.add(obj.geometry);
       const list = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -792,15 +874,16 @@ export function createSpecialUnitPool({
           if (m[key]) texs.add(m[key]);
         }
       }
-    });
-    for (const g of geos) g.dispose?.();
-    for (const m of mats) m.dispose?.();
-    for (const t of texs) t.dispose?.();
+    }));
+    for (const g of geos) safeCall(() => g.dispose?.());
+    for (const m of mats) safeCall(() => m.dispose?.());
+    for (const t of texs) safeCall(() => t.dispose?.());
   }
 
   async function preloadTemplate(slug = SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME) {
     const cleanSlug = normalizeSlug(slug);
     if (!isSpecialUnitSlug(cleanSlug)) throw new RangeError(`未登记的特殊战备型号: ${cleanSlug}`);
+    if (poolDisposed) return null;
     if (templateCache.has(cleanSlug)) return templateCache.get(cleanSlug);
     if (templatePromises.has(cleanSlug)) return templatePromises.get(cleanSlug);
 
@@ -808,11 +891,16 @@ export function createSpecialUnitPool({
     const task = (async () => {
       if (typeof templateLoader === 'function') {
         const loaded = await templateLoader(meta);
-        if (!poolDisposed) templateCache.set(cleanSlug, loaded);
+        if (poolDisposed) {
+          disposeTemplateEntry(loaded);
+          return null;
+        }
+        templateCache.set(cleanSlug, loaded);
         return loaded;
       }
       if (!THREE) return null;
       const deps = await loadBrowserDeps();
+      if (poolDisposed) return null;
       if (!sharedGltfLoader) {
         sharedGltfLoader = new deps.GLTFLoader();
         sharedGltfLoader.setMeshoptDecoder(deps.MeshoptDecoder);
@@ -830,24 +918,45 @@ export function createSpecialUnitPool({
     try { return await task; } finally { templatePromises.delete(cleanSlug); }
   }
 
-  function applyVisualAnimation(vis, stepDt, animState) {
+  function applyVisualAnimation(vis, stepDt, animState, unit = null) {
     if (!vis) return;
-    if (typeof vis.sampleAnimation === 'function') { vis.sampleAnimation(stepDt, animState); return; }
+    const pulseSeq = unit ? unit.animPulseSeq : 0;
+    const needsSwitch = (
+      animState.clipName !== vis.currentClipName
+      || animState.lifecycle !== vis.currentLifecycle
+      || Boolean(animState.loop) !== vis.currentLoop
+      || pulseSeq !== vis.currentPulseSeq
+    );
+    if (typeof vis.sampleAnimation === 'function') {
+      vis.currentClipName = animState.clipName ?? null;
+      vis.currentLifecycle = animState.lifecycle ?? null;
+      vis.currentLoop = Boolean(animState.loop);
+      vis.currentPulseSeq = pulseSeq;
+      vis.sampleAnimation(stepDt, animState, needsSwitch);
+      return;
+    }
     const mixer = vis.mixer;
     if (!mixer) return;
     if (!animState.clipName) {
-      if (vis.activeAction) { mixer.stopAllAction(); vis.activeAction = null; vis.currentClipName = null; }
+      if (vis.activeAction) mixer.stopAllAction();
+      vis.activeAction = null;
+      vis.currentClipName = null;
+      vis.currentLifecycle = animState.lifecycle ?? null;
+      vis.currentLoop = false;
+      vis.currentPulseSeq = pulseSeq;
       return;
     }
-    if (animState.clipName !== vis.currentClipName) {
+    if (needsSwitch) {
       const nextAction = vis.actionsByName?.get(animState.clipName) || null;
       if (nextAction) {
-        nextAction.reset();
-        if (THREE) nextAction.setLoop(animState.loop ? THREE.LoopRepeat : THREE.LoopOnce, animState.loop ? Infinity : 1);
+        const loopOnceMode = THREE?.LoopOnce ?? 2200;
+        const loopRepeatMode = THREE?.LoopRepeat ?? 2201;
+        nextAction.setLoop?.(animState.loop ? loopRepeatMode : loopOnceMode, animState.loop ? Infinity : 1);
         nextAction.clampWhenFinished = !animState.loop;
+        nextAction.reset?.();
         nextAction.setEffectiveWeight?.(1);
         nextAction.timeScale = animState.timeScale;
-        nextAction.play();
+        nextAction.play?.();
         if (vis.activeAction && vis.activeAction !== nextAction) {
           if (animState.blendSec > 0 && typeof vis.activeAction.crossFadeTo === 'function') {
             vis.activeAction.crossFadeTo(nextAction, animState.blendSec, false);
@@ -857,6 +966,9 @@ export function createSpecialUnitPool({
         }
         vis.activeAction = nextAction;
         vis.currentClipName = animState.clipName;
+        vis.currentLifecycle = animState.lifecycle ?? null;
+        vis.currentLoop = Boolean(animState.loop);
+        vis.currentPulseSeq = pulseSeq;
       }
     }
     if (vis.activeAction) vis.activeAction.timeScale = animState.timeScale;
@@ -874,94 +986,136 @@ export function createSpecialUnitPool({
 
   function applyVisualDestroyed(vis) {
     if (!vis) return;
-    vis.mixer?.stopAllAction?.();
+    safeCall(() => vis.mixer?.stopAllAction?.());
     vis.activeAction = null;
     vis.currentClipName = null;
-    vis.damageFx?.setTier?.(false, false);
-    if (typeof vis.setDestroyedVisual === 'function') { vis.setDestroyedVisual(true); return; }
-    vis.rigBodyGroup?.traverse?.(obj => {
+    vis.currentLifecycle = L.DEAD;
+    vis.currentLoop = false;
+    safeCall(() => vis.damageFx?.setTier?.(false, false));
+    if (typeof vis.setDestroyedVisual === 'function') { safeCall(() => vis.setDestroyedVisual(true)); return; }
+    safeCall(() => vis.rigBodyGroup?.traverse?.(obj => {
       if (!obj.isMesh) return;
-      if (obj.userData?.isStylizedOutline) { obj.visible = false; return; }
+      if (isOutlineOrAuxNode(obj)) { obj.visible = false; return; }
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (m?.color?.multiplyScalar) m.color.multiplyScalar(0.32);
         if (m?.emissive?.setHex) m.emissive.setHex(0x000000);
       }
-    });
+    }));
+  }
+
+  function safeDisposeVisualObject(vis) {
+    if (!vis) return;
+    if (vis.mixer) {
+      safeCall(() => vis.mixer.stopAllAction?.());
+      if (vis.rigBodyGroup) safeCall(() => vis.mixer.uncacheRoot?.(vis.rigBodyGroup));
+    }
+    safeCall(() => vis.damageFx?.dispose?.());
+    safeCall(() => vis.styleHandle?.dispose?.());
+    safeCall(() => vis.bioLivery?.dispose?.());
+    if (Array.isArray(vis.ownedClonedMats)) {
+      for (let i = 0; i < vis.ownedClonedMats.length; i += 1) safeCall(() => vis.ownedClonedMats[i]?.dispose?.());
+      vis.ownedClonedMats.length = 0;
+    }
+    safeCall(() => vis.rootNode?.removeFromParent?.());
+    safeCall(() => vis.dispose?.());
   }
 
   function disposeVisual(unitId) {
     const vis = visualsByUnitId.get(unitId);
     if (!vis) return;
     visualsByUnitId.delete(unitId);
-    if (vis.mixer) {
-      vis.mixer.stopAllAction?.();
-      if (vis.rigBodyGroup) vis.mixer.uncacheRoot?.(vis.rigBodyGroup);
-    }
-    vis.damageFx?.dispose?.();
-    vis.styleHandle?.dispose?.();
-    vis.bioLivery?.dispose?.();
-    if (Array.isArray(vis.ownedClonedMats)) {
-      for (let i = 0; i < vis.ownedClonedMats.length; i += 1) vis.ownedClonedMats[i]?.dispose?.();
-      vis.ownedClonedMats.length = 0;
-    }
-    vis.rootNode?.removeFromParent?.();
-    vis.dispose?.();
+    safeDisposeVisualObject(vis);
   }
 
-  function createThreeVisual(unit, templateEntry) {
+  function populateThreeVisual(vis, unit, templateEntry) {
+    const rootNode = vis.rootNode;
+    try {
+      const { rigBodyGroup, ownedClonedMats } = cloneRigHierarchy(templateEntry.scene, THREE);
+      vis.rigBodyGroup = rigBodyGroup;
+      vis.ownedClonedMats = ownedClonedMats;
+      rootNode.add(rigBodyGroup);
+
+      const { attachSpecialBioLivery, applyVehicleStyleToObject } = templateEntry.deps;
+      vis.bioLivery = attachSpecialBioLivery(rigBodyGroup, { initialMode: liveryMode });
+      vis.styleHandle = applyVehicleStyleToObject(rigBodyGroup, null, {
+        envMap: currentEnvMap, width: currentResW, height: currentResH, outlineEnabled: true,
+      });
+      vis.nozzleAnchors = attachNozzleAnchors(rigBodyGroup, unit.meta.flameNozzleHint, THREE);
+      vis.damageFx = createLightweightDamageFx(THREE, rootNode);
+
+      const mixer = new THREE.AnimationMixer(rigBodyGroup);
+      const actionsByName = new Map();
+      for (let i = 0; i < templateEntry.animations.length; i += 1) {
+        const clip = templateEntry.animations[i];
+        actionsByName.set(clip.name, mixer.clipAction(clip));
+      }
+      vis.mixer = mixer;
+      vis.actionsByName = actionsByName;
+      syncVisualTransform(vis, unit);
+      applyVisualAnimation(vis, 0, unit.animState, unit);
+      if (!rootNode.parent) poolRoot?.add(rootNode);
+      if (unit.destroyed) applyVisualDestroyed(vis);
+      return vis;
+    } catch (err) {
+      safeDisposeVisualObject(vis);
+      throw err;
+    }
+  }
+
+  function createThreeVisualPlaceholder(unit) {
     const rootNode = new THREE.Group();
     rootNode.name = `special_unit_${unit.id}`;
     rootNode.rotation.order = 'YXZ';
-    const { rigBodyGroup, ownedClonedMats } = cloneRigHierarchy(templateEntry.scene, THREE);
-    rootNode.add(rigBodyGroup);
-
-    const { attachSpecialBioLivery, applyVehicleStyleToObject } = templateEntry.deps;
-    const bioLivery = attachSpecialBioLivery(rigBodyGroup, { initialMode: liveryMode });
-    const styleHandle = applyVehicleStyleToObject(rigBodyGroup, null, {
-      envMap: currentEnvMap, width: currentResW, height: currentResH, outlineEnabled: true,
-    });
-    const nozzleAnchors = attachNozzleAnchors(rigBodyGroup, unit.meta.flameNozzleHint, THREE);
-    const damageFx = createLightweightDamageFx(THREE, rootNode);
-
-    const mixer = new THREE.AnimationMixer(rigBodyGroup);
-    const actionsByName = new Map();
-    for (let i = 0; i < templateEntry.animations.length; i += 1) {
-      const clip = templateEntry.animations[i];
-      actionsByName.set(clip.name, mixer.clipAction(clip));
-    }
-    poolRoot?.add(rootNode);
-    const vis = {
-      unitId: unit.id, rootNode, rigBodyGroup, ownedClonedMats, bioLivery, styleHandle,
-      nozzleAnchors, damageFx, mixer, actionsByName, activeAction: null, currentClipName: null, vfxSmokeAccumSec: 0,
+    if (unit.slung) rootNode.visible = false;
+    return {
+      unitId: unit.id, rootNode, rigBodyGroup: null, ownedClonedMats: [], bioLivery: null, styleHandle: null,
+      nozzleAnchors: [], damageFx: null, mixer: null, actionsByName: new Map(),
+      activeAction: null, currentClipName: null, currentLifecycle: null, currentLoop: null, currentPulseSeq: -1,
+      vfxSmokeAccumSec: 0,
     };
-    syncVisualTransform(vis, unit);
-    applyVisualAnimation(vis, 0, unit.animState);
-    return vis;
   }
 
   function attachVisualIfReady(unit) {
     if (poolDisposed || visualsByUnitId.has(unit.id)) return;
     if (typeof instanceFactory === 'function') {
-      const vis = instanceFactory(unit, templateCache.get(unit.slug) || null);
-      if (vis) { visualsByUnitId.set(unit.id, vis); syncVisualTransform(vis, unit); }
+      let vis = null;
+      try {
+        vis = instanceFactory(unit, templateCache.get(unit.slug) || null);
+        if (vis) {
+          if (unit.slung && vis.rootNode && vis.rootNode.visible !== false) vis.rootNode.visible = false;
+          syncVisualTransform(vis, unit);
+          applyVisualAnimation(vis, 0, unit.animState, unit);
+          visualsByUnitId.set(unit.id, vis);
+        }
+      } catch (err) {
+        safeDisposeVisualObject(vis);
+        throw err;
+      }
       return;
     }
     if (!THREE) return;
+    const vis = createThreeVisualPlaceholder(unit);
     const cached = templateCache.get(unit.slug);
     if (cached) {
-      const vis = createThreeVisual(unit, cached);
+      populateThreeVisual(vis, unit, cached);
       visualsByUnitId.set(unit.id, vis);
-      if (unit.destroyed) applyVisualDestroyed(vis);
       return;
     }
+    // 同步挂出空根容器供旋翼吊具立即绑定同一 rootNode，待模板异步加载完成后原地挂载机体与骨骼
+    poolRoot?.add(vis.rootNode);
+    syncVisualTransform(vis, unit);
+    visualsByUnitId.set(unit.id, vis);
     preloadTemplate(unit.slug).then(entry => {
       if (!entry || poolDisposed) return;
       const live = controller.getUnit(unit.id);
-      if (!live || visualsByUnitId.has(unit.id)) return;
-      const vis = createThreeVisual(live, entry);
-      visualsByUnitId.set(unit.id, vis);
-      if (live.destroyed) applyVisualDestroyed(vis);
+      if (!live || visualsByUnitId.get(unit.id) !== vis) return;
+      try {
+        populateThreeVisual(vis, live, entry);
+      } catch {
+        visualsByUnitId.delete(unit.id);
+        controller.removeUnit(unit.id);
+      }
     }).catch(() => {});
   }
 
@@ -980,7 +1134,7 @@ export function createSpecialUnitPool({
     },
     onMixerSample(unit, stepDt, animState) {
       const vis = visualsByUnitId.get(unit.id);
-      if (vis) applyVisualAnimation(vis, stepDt, animState);
+      if (vis) applyVisualAnimation(vis, stepDt, animState, unit);
     },
     onWreckExpired(unitId, wreck) { onWreckExpired?.(unitId, wreck); },
     onUnitRemoved(unitId) { disposeVisual(unitId); },
@@ -989,7 +1143,13 @@ export function createSpecialUnitPool({
   function spawnUnit(params = {}) {
     const res = controller.spawnUnit(params);
     if (!res.ok) return res;
-    attachVisualIfReady(res.unit);
+    try {
+      attachVisualIfReady(res.unit);
+    } catch (err) {
+      disposeVisual(res.unitId);
+      controller.removeUnit(res.unitId);
+      return { ok: false, reason: 'visual_create_failed', error: err, activeCount: controller.getActiveCount(), cap: res.cap };
+    }
     return { ...res, visual: visualsByUnitId.get(res.unitId) || null };
   }
 
@@ -1068,15 +1228,17 @@ export function createSpecialUnitPool({
   }
 
   function dispose() {
-    if (poolDisposed) return;
     poolDisposed = true;
-    controller.dispose();
-    for (const id of [...visualsByUnitId.keys()]) disposeVisual(id);
-    visualsByUnitId.clear();
-    for (const entry of templateCache.values()) disposeTemplateEntry(entry);
-    templateCache.clear();
-    templatePromises.clear();
-    poolRoot?.removeFromParent?.();
+    try {
+      safeCall(() => controller.dispose());
+      for (const id of [...visualsByUnitId.keys()]) safeCall(() => disposeVisual(id));
+      for (const entry of [...templateCache.values()]) safeCall(() => disposeTemplateEntry(entry));
+    } finally {
+      visualsByUnitId.clear();
+      templateCache.clear();
+      templatePromises.clear();
+      safeCall(() => poolRoot?.removeFromParent?.());
+    }
   }
 
   function getResourceStats() {
@@ -1092,10 +1254,38 @@ export function createSpecialUnitPool({
     };
   }
 
+  function setSlungPose(unitId, pose = {}) {
+    const res = controller.setSlungPose(unitId, pose);
+    if (!res.ok) return res;
+    const u = controller.getUnit(unitId);
+    const vis = visualsByUnitId.get(unitId);
+    if (u && vis) {
+      if (vis.rootNode && pose?.visible !== undefined) vis.rootNode.visible = Boolean(pose.visible);
+      syncVisualTransform(vis, u);
+    }
+    return res;
+  }
+
+  function notifyLanded(unitId, landingPose = null) {
+    const res = controller.notifyLanded(unitId, landingPose);
+    if (!res.ok) return res;
+    const u = controller.getUnit(unitId);
+    const vis = visualsByUnitId.get(unitId);
+    if (u && vis) {
+      if (vis.rootNode) {
+        if (poolRoot && vis.rootNode.parent !== poolRoot) poolRoot.add(vis.rootNode);
+        vis.rootNode.visible = true;
+      }
+      syncVisualTransform(vis, u);
+      applyVisualAnimation(vis, 0, u.animState, u);
+    }
+    return res;
+  }
+
   return {
     poolRoot, preloadTemplate, spawnUnit,
     setMoveTarget: controller.setMoveTarget, setWaypoints: controller.setWaypoints, stopUnit: controller.stopUnit,
-    setSlungPose: controller.setSlungPose, notifyLanded: controller.notifyLanded,
+    setSlungPose, notifyLanded,
     setEngageTarget: controller.setEngageTarget, setFiring: controller.setFiring,
     syncDamageState: controller.syncDamageState, step,
     getUnit: controller.getUnit, getActiveUnits: controller.getActiveUnits, getWreckUnits: controller.getWreckUnits,

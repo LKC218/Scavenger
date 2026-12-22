@@ -68,6 +68,12 @@ export function registerDeploySortieModule(rt) {
   const syncDeployQuotaBadge = (...args) => rt.fn.syncDeployQuotaBadge(...args);
 
   const getSpecialUnitPool = () => rt.specialUnitPool || rt.v?.specialUnitPool || null;
+  let specialPoolSeq = 0;
+  let pendingSpecialSlots = 0;
+  const heroToSpecialPoolId = new Map();
+  const slingNodeToPoolId = new WeakMap();
+
+  const resolveSpecialPoolId = heroUnitId => heroToSpecialPoolId.get(heroUnitId) || heroUnitId;
 
   function countActiveSpecialUnits() {
     const pool = getSpecialUnitPool();
@@ -83,12 +89,35 @@ export function registerDeploySortieModule(rt) {
 
   function checkSpecialUnitCap(addCount = 1) {
     const cap = SPECIAL_UNIT_RUNTIME_CAPS.maxActivePerField;
-    const active = countActiveSpecialUnits();
+    const active = countActiveSpecialUnits() + pendingSpecialSlots;
     if (active + Math.max(1, addCount) > cap) {
       pushHudToast('特殊战备在场数量已达上限', `ZHONGYA-04 同场最多部署 ${cap} 台（当前 ${active}/${cap}）`, 'var(--ui-state-warn)');
       return { ok: false, blocked: true, reason: 'cap_reached', reasonCode: 'SPECIAL_UNIT_CAP_REACHED', cap, activeCount: active };
     }
     return { ok: true, cap, activeCount: active, remain: cap - active };
+  }
+
+  function reserveSpecialSlots(addCount = 1) {
+    const req = Math.max(1, Math.floor(Number(addCount) || 1));
+    const gate = checkSpecialUnitCap(req);
+    if (!gate.ok) return gate;
+    pendingSpecialSlots += req;
+    let remaining = req;
+    return {
+      ok: true,
+      cap: gate.cap,
+      consume(n = 1) {
+        const take = Math.min(remaining, Math.max(0, n));
+        remaining -= take;
+        pendingSpecialSlots = Math.max(0, pendingSpecialSlots - take);
+      },
+      releaseAll() {
+        if (remaining > 0) {
+          pendingSpecialSlots = Math.max(0, pendingSpecialSlots - remaining);
+          remaining = 0;
+        }
+      },
+    };
   }
 
   function resolveSpecialRotorTier(requestedTier) {
@@ -98,37 +127,136 @@ export function registerDeploySortieModule(rt) {
     return allowed.includes(fallback) ? fallback : 'ch53';
   }
 
-  function ensureSpecialTouchdownHook() {
-    if (!transportAirdrop || transportAirdrop._specialUnitTouchdownHooked) return;
-    const prevTouchdown = transportAirdrop.onPayloadTouchdown;
-    transportAirdrop._specialUnitTouchdownHooked = true;
-    transportAirdrop.onPayloadTouchdown = (unitId, pos, yaw) => {
-      const out = prevTouchdown?.(unitId, pos, yaw);
-      const pool = getSpecialUnitPool();
-      if (pool && unitId) {
-        const uRef = combatSystem.heroUnits.find(u => u.id === unitId);
-        if (pool.getUnit?.(unitId) || (uRef && isSpecialUnitSlug(uRef.slug))) {
-          pool.notifyLanded?.(unitId, {
-            x: pos?.x ?? uRef?.node?.position?.x,
-            y: pos?.y ?? uRef?.node?.position?.y,
-            z: pos?.z ?? uRef?.node?.position?.z,
-            yaw: Number.isFinite(yaw) ? yaw : uRef?.node?.rotation?.y,
-          });
-        }
-      }
-      return out;
-    };
+  function suppressGenericHeroVisual(unitRef) {
+    if (!unitRef) return;
+    unitRef.isSpecialUnit = true;
+    unitRef.skipGenericVisual = true;
+    if (unitRef.rig?.rigBodyGroup) unitRef.rig.rigBodyGroup.visible = false;
+    if (unitRef.node) unitRef.node.visible = false;
   }
 
-  function registerSpecialPoolUnit(unitId, slug, { x = 0, y = null, z = 0, yaw = 0, slung = false } = {}) {
+  function removeSpecialPoolByHeroId(heroUnitId) {
+    if (!heroUnitId) return false;
     const pool = getSpecialUnitPool();
-    if (!pool || !unitId || !isSpecialUnitSlug(slug)) return null;
-    ensureSpecialTouchdownHook();
-    const spawned = pool.spawnUnit?.({ unitId, slug, x, y, z, yaw, slung });
-    if (spawned?.ok && !slung) {
-      pool.notifyLanded?.(unitId, { x, y, z, yaw });
+    const poolId = heroToSpecialPoolId.get(heroUnitId);
+    heroToSpecialPoolId.delete(heroUnitId);
+    if (!pool) return false;
+    if (poolId) return Boolean(pool.removeUnit?.(poolId));
+    return Boolean(pool.removeUnit?.(heroUnitId));
+  }
+
+  function refundDeploySpend(economyRunner, charged) {
+    const amt = Number(charged);
+    if (!economyRunner || !Number.isFinite(amt) || amt <= 0) return;
+    if (typeof economyRunner.refundDeployFailure === 'function') {
+      economyRunner.refundDeployFailure(amt);
+    } else if (economyRunner.state && Number.isFinite(economyRunner.state.balance)) {
+      economyRunner.state.balance += amt;
+      if (Number.isFinite(economyRunner.state.totalSpent)) {
+        economyRunner.state.totalSpent = Math.max(0, economyRunner.state.totalSpent - amt);
+      }
+      economyRunner._notify?.('deploy_rollback');
+    } else {
+      economyRunner.refundInFlightCancel?.({ unitCostTotal: amt, freightCost: 0 });
     }
-    return spawned || null;
+  }
+
+  function rollbackDeployUnits(unitIds, { economyRunner = null, chargedAmount = 0, continuedShiftRapid = false } = {}) {
+    for (let i = 0; i < unitIds.length; i += 1) {
+      const id = unitIds[i];
+      if (!id) continue;
+      transportAirdrop?.cancelUnitAirdrop?.(id);
+      removeSpecialPoolByHeroId(id);
+      combatSystem.removeVehicle?.(id);
+    }
+    refundDeploySpend(economyRunner, chargedAmount);
+    if (continuedShiftRapid) rollbackShiftRapidContinuation();
+  }
+
+  function ensureSpecialAirdropHooks() {
+    if (!transportAirdrop) return;
+    const slingVfx = transportAirdrop.rotorSlingVfx;
+    if (slingVfx && typeof slingVfx.updateSlingSlot === 'function' && !slingVfx._specialUnitSlingHooked) {
+      const prevUpdate = slingVfx.updateSlingSlot.bind(slingVfx);
+      slingVfx._specialUnitSlingHooked = true;
+      slingVfx.updateSlingSlot = (slotId, patch) => {
+        const res = prevUpdate(slotId, patch);
+        const pool = getSpecialUnitPool();
+        const slot = pool ? slingVfx._slingById?.get?.(slotId) : null;
+        if (slot?.payloadNode && !slot.unhooked) {
+          const poolId = slingNodeToPoolId.get(slot.payloadNode);
+          if (poolId) {
+            pool.setSlungPose?.(poolId, {
+              x: slot.cargoX, y: slot.cargoY, z: slot.cargoZ,
+              yaw: slot.cargoYaw, pitch: slot.cargoPitchRad, roll: slot.cargoRollRad, visible: true,
+            });
+          }
+        }
+        return res;
+      };
+    }
+    if (!transportAirdrop._specialUnitReleaseHooked) {
+      const prevRelease = transportAirdrop.onPayloadRelease;
+      transportAirdrop._specialUnitReleaseHooked = true;
+      transportAirdrop.onPayloadRelease = (unitId) => {
+        const payload = prevRelease?.(unitId);
+        const pool = getSpecialUnitPool();
+        if (!payload || !pool || !unitId) return payload;
+        const poolId = resolveSpecialPoolId(unitId);
+        const poolUnit = pool.getUnit?.(poolId);
+        if (!poolUnit) return payload;
+        suppressGenericHeroVisual(payload.unit);
+        const vis = pool.getVisual?.(poolId);
+        if (vis?.rootNode) {
+          slingNodeToPoolId.set(vis.rootNode, poolId);
+          pool.setSlungPose?.(poolId, {
+            x: payload.targetX, y: payload.targetY, z: payload.targetZ, yaw: payload.facingYaw, visible: true,
+          });
+          return { ...payload, node: vis.rootNode };
+        }
+        return payload;
+      };
+    }
+    if (!transportAirdrop._specialUnitTouchdownHooked) {
+      const prevTouchdown = transportAirdrop.onPayloadTouchdown;
+      transportAirdrop._specialUnitTouchdownHooked = true;
+      transportAirdrop.onPayloadTouchdown = (unitId, pos, yaw) => {
+        const out = prevTouchdown?.(unitId, pos, yaw);
+        const pool = getSpecialUnitPool();
+        if (pool && unitId) {
+          const uRef = combatSystem.heroUnits.find(u => u.id === unitId);
+          const poolId = resolveSpecialPoolId(unitId);
+          if (pool.getUnit?.(poolId) || (uRef && isSpecialUnitSlug(uRef.slug))) {
+            suppressGenericHeroVisual(uRef);
+            pool.notifyLanded?.(poolId, {
+              x: pos?.x ?? uRef?.node?.position?.x,
+              y: pos?.y ?? uRef?.node?.position?.y,
+              z: pos?.z ?? uRef?.node?.position?.z,
+              yaw: Number.isFinite(yaw) ? yaw : uRef?.node?.rotation?.y,
+            });
+          }
+        }
+        return out;
+      };
+    }
+  }
+
+  function registerSpecialPoolUnit(heroUnitId, slug, { x = 0, y = null, z = 0, yaw = 0, slung = false } = {}, heroUnitRef = null) {
+    const pool = getSpecialUnitPool();
+    if (!pool || !heroUnitId || !isSpecialUnitSlug(slug)) return { ok: true, skipped: true };
+    ensureSpecialAirdropHooks();
+    const poolUnitId = `${heroUnitId}#sp${++specialPoolSeq}`;
+    const spawned = pool.spawnUnit?.({ unitId: poolUnitId, slug, x, y, z, yaw, slung });
+    if (!spawned?.ok) {
+      return { ok: false, reason: spawned?.reason || 'special_pool_register_failed', cap: spawned?.cap };
+    }
+    heroToSpecialPoolId.set(heroUnitId, poolUnitId);
+    if (heroUnitRef) {
+      heroUnitRef.specialPoolId = poolUnitId;
+      suppressGenericHeroVisual(heroUnitRef);
+    }
+    if (!slung) pool.notifyLanded?.(poolUnitId, { x, y, z, yaw });
+    return { ok: true, poolUnitId, spawned };
   }
 
   function beginShiftRapidContinuation(slug, {
@@ -243,11 +371,10 @@ export function registerDeploySortieModule(rt) {
       const actionVerb = resolveDeliveryActionVerb(spec);
       const maxBatchCount = isSpecial ? SPECIAL_UNIT_RUNTIME_CAPS.maxActivePerField : (limits.maxCount || 1);
       const reqCount = Math.max(1, Math.min(maxBatchCount, Math.floor(Number(count) || 1)));
-      if (isSpecial) {
-        const capGate = checkSpecialUnitCap(reqCount);
-        if (!capGate.ok) return capGate;
-      }
+      const specialReservation = isSpecial ? reserveSpecialSlots(reqCount) : null;
+      if (specialReservation && !specialReservation.ok) return specialReservation;
 
+      try {
       // 1) 多车成组投送（reqCount > 1）：含双机协同重吊多组（如 4×V-22 吊 2×M1A2 原子占 4/8 槽）与单机多车批投
       if (reqCount > 1) {
         const isTandemMulti = Number(spec?.aircraftPerVehicle) >= 2;
@@ -326,8 +453,10 @@ export function registerDeploySortieModule(rt) {
         }
 
         const unitDeployCost = resolveUnitDeployCost(rec || { slug, iconKind: arch.iconKind });
-        if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
-          const batchSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+        const batchEconomy = shouldEnforceEconomy() ? combatSystem?.getEconomyRunner?.() : null;
+        let batchCharged = 0;
+        if (batchEconomy) {
+          const batchSpend = batchEconomy.trySpendForDeployment({
             items: plannedPts.map(() => ({ slug, iconKind: arch.iconKind, deployCategory: limits.deployCategory, cost: unitDeployCost })),
             tier: activeTier,
             deliveryMode: spec.deliveryMode,
@@ -337,6 +466,7 @@ export function registerDeploySortieModule(rt) {
             pushHudToast('增援点数不足', batchSpend.reason || '无法支付多车空投总价', 'var(--ui-state-danger)');
             return { ok: false, blocked: true, reasonCode: batchSpend.reasonCode, reason: batchSpend.reason };
           }
+          batchCharged = Number(batchSpend.charged) || 0;
         }
 
         const keepCount = reqCount;
@@ -355,7 +485,7 @@ export function registerDeploySortieModule(rt) {
           const pt = plannedPts[i];
           const r = await combatSystem.deployVehicle(slug, pt, {
             autoSelect: i === 0,
-            loadRealGlb: !fastColdStartOnly,
+            loadRealGlb: isSpecial ? false : !fastColdStartOnly,
             deferRealGlbMs: deferGlbMs + i * 85,
             centerHint: state.center,
             inboundMode: 'airdrop',
@@ -365,7 +495,7 @@ export function registerDeploySortieModule(rt) {
           });
           if (!r?.ok) {
             if (spawnedResults.length === 0) {
-              if (continuedShiftRapid) rollbackShiftRapidContinuation();
+              rollbackDeployUnits([], { economyRunner: batchEconomy, chargedAmount: batchCharged, continuedShiftRapid });
               pushHudToast('载具部署未执行', r?.reason || '当前编制已满', 'var(--ui-state-danger)');
               if (state.deployOpen) patchDeployCardsQuotaInPlace();
               else syncDeployQuotaBadge();
@@ -382,7 +512,15 @@ export function registerDeploySortieModule(rt) {
           };
           const batchYaw = r.inbound?.facingYaw ?? resolvedFacingYaw ?? corridorInbound.entryYaw;
           if (isSpecial) {
-            registerSpecialPoolUnit(r.unitId, r.slug || slug, { ...batchTargetPos, yaw: batchYaw, slung: true });
+            const reg = registerSpecialPoolUnit(r.unitId, r.slug || slug, { ...batchTargetPos, yaw: batchYaw, slung: true }, uRefBatch);
+            if (!reg.ok) {
+              rollbackDeployUnits([...spawnedResults.map(s => s.unitId), r.unitId], {
+                economyRunner: batchEconomy, chargedAmount: batchCharged, continuedShiftRapid,
+              });
+              pushHudToast('特殊战备注册失败', reg.reason === 'cap_reached' ? '在场特殊战备已达 6 台上限' : (reg.reason || '实例池注册失败'), 'var(--ui-state-warn)');
+              return { ok: false, blocked: true, reason: reg.reason, cap: reg.cap };
+            }
+            specialReservation?.consume(1);
           }
           spawnedResults.push(r);
           batchItems.push({
@@ -396,9 +534,9 @@ export function registerDeploySortieModule(rt) {
         }
 
         let batchJob = null;
+        const failedScheduleIds = [];
         const maxPerSortie = Math.max(1, Number(spec?.maxPerFlight) || 1);
         if (isTandemMulti) {
-          // 双机协同重吊多辆（例如 2×M1A2 -> 4 架 V-22 分两组双机均衡横梁编队齐飞）
           const tandemJobs = [];
           for (let i = 0; i < batchItems.length; i += 1) {
             const bi = batchItems[i];
@@ -415,20 +553,24 @@ export function registerDeploySortieModule(rt) {
               allowMerge: false,
               nowSec: rt.v.globalSimNowSec,
             });
-            if (tj?.ok) tandemJobs.push(tj);
-            const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
-            if (uRef?.deployInbound) {
-              uRef.deployInbound.aircraftLabel = tj?.aircraftLabel || `${spec.label}×2`;
-              if (Number.isFinite(tj?.etaSec)) {
-                uRef.deployInbound.etaSec = tj.etaSec;
-                uRef.deployInbound.remainSec = tj.etaSec;
+            if (tj?.ok) {
+              tandemJobs.push(tj);
+              const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
+              if (uRef?.deployInbound) {
+                uRef.deployInbound.aircraftLabel = tj.aircraftLabel || `${spec.label}×2`;
+                if (Number.isFinite(tj.etaSec)) {
+                  uRef.deployInbound.etaSec = tj.etaSec;
+                  uRef.deployInbound.remainSec = tj.etaSec;
+                }
+                uRef.deployInbound.orderCost = {
+                  unitCostTotal: unitDeployCost,
+                  freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
+                  tier: activeTier,
+                  usedTicket: false,
+                };
               }
-              uRef.deployInbound.orderCost = {
-                unitCostTotal: unitDeployCost,
-                freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
-                tier: activeTier,
-                usedTicket: false,
-              };
+            } else {
+              failedScheduleIds.push(bi.unitId);
             }
           }
           batchJob = {
@@ -439,7 +581,6 @@ export function registerDeploySortieModule(rt) {
             tandemJobs,
           };
         } else if (batchItems.length > maxPerSortie) {
-          // 多架次分派（例如 CH-53 批投 3 辆中型 IFV 分 3 架，每架各占 1 旋翼空域槽）
           const multiJobs = [];
           for (let i = 0; i < batchItems.length; i += maxPerSortie) {
             const chunk = batchItems.slice(i, i + maxPerSortie);
@@ -464,26 +605,30 @@ export function registerDeploySortieModule(rt) {
                   customYaw: resolvedFacingYaw,
                   nowSec: rt.v.globalSimNowSec,
                 });
-            if (subJob?.ok) multiJobs.push(subJob);
-            for (const bi of chunk) {
-              const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
-              if (uRef?.deployInbound) {
-                if (subJob?.flightId) {
-                  uRef.deployInbound.flightId = subJob.flightId;
-                  uRef.lastAirdropFlightId = subJob.flightId;
+            if (subJob?.ok) {
+              multiJobs.push(subJob);
+              for (const bi of chunk) {
+                const uRef = combatSystem.heroUnits.find(u => u.id === bi.unitId);
+                if (uRef?.deployInbound) {
+                  if (subJob.flightId) {
+                    uRef.deployInbound.flightId = subJob.flightId;
+                    uRef.lastAirdropFlightId = subJob.flightId;
+                  }
+                  uRef.deployInbound.aircraftLabel = subJob.aircraftLabel || spec.label;
+                  if (Number.isFinite(subJob.etaSec)) {
+                    uRef.deployInbound.etaSec = subJob.etaSec;
+                    uRef.deployInbound.remainSec = subJob.etaSec;
+                  }
+                  uRef.deployInbound.orderCost = {
+                    unitCostTotal: unitDeployCost,
+                    freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
+                    tier: activeTier,
+                    usedTicket: false,
+                  };
                 }
-                uRef.deployInbound.aircraftLabel = subJob?.aircraftLabel || spec.label;
-                if (Number.isFinite(subJob?.etaSec)) {
-                  uRef.deployInbound.etaSec = subJob.etaSec;
-                  uRef.deployInbound.remainSec = subJob.etaSec;
-                }
-                uRef.deployInbound.orderCost = {
-                  unitCostTotal: unitDeployCost,
-                  freightCost: computeRotorPercentageFreight(unitDeployCost, activeTier),
-                  tier: activeTier,
-                  usedTicket: false,
-                };
               }
+            } else {
+              for (const bi of chunk) failedScheduleIds.push(bi.unitId);
             }
           }
           batchJob = {
@@ -507,7 +652,7 @@ export function registerDeploySortieModule(rt) {
             for (const r of spawnedResults) {
               const uRef = combatSystem.heroUnits.find(u => u.id === r.unitId);
               if (uRef?.deployInbound) {
-                if (batchJob?.flightId) {
+                if (batchJob.flightId) {
                   uRef.deployInbound.flightId = batchJob.flightId;
                   uRef.lastAirdropFlightId = batchJob.flightId;
                 }
@@ -525,6 +670,25 @@ export function registerDeploySortieModule(rt) {
                 };
               }
             }
+          } else {
+            for (const bi of batchItems) failedScheduleIds.push(bi.unitId);
+          }
+        }
+        if (!batchJob?.ok) {
+          rollbackDeployUnits(spawnedResults.map(r => r.unitId), {
+            economyRunner: batchEconomy, chargedAmount: batchCharged, continuedShiftRapid,
+          });
+          pushHudToast('空运调度未执行', batchJob?.reason || '运输机空域门禁拒绝，已回滚编队与费用', 'var(--ui-state-warn)');
+          if (state.deployOpen) patchDeployCardsQuotaInPlace();
+          else syncDeployQuotaBadge();
+          return { ok: false, blocked: true, reason: batchJob?.reason || '空运调度失败', reasonCode: batchJob?.reasonCode };
+        }
+        if (failedScheduleIds.length > 0) {
+          const refundPart = Math.round(batchCharged * (failedScheduleIds.length / Math.max(1, plannedPts.length)));
+          rollbackDeployUnits(failedScheduleIds, { economyRunner: batchEconomy, chargedAmount: refundPart });
+          const failedSet = new Set(failedScheduleIds);
+          for (let i = spawnedResults.length - 1; i >= 0; i -= 1) {
+            if (failedSet.has(spawnedResults[i].unitId)) spawnedResults.splice(i, 1);
           }
         }
         minimapEngine.triggerDropZonePing(plannedPts, isFixedWingDrop ? '#38e5c0' : '#68c8ff', 2500);
@@ -652,8 +816,10 @@ export function registerDeploySortieModule(rt) {
       }
 
       const singleUnitCost = resolveUnitDeployCost(rec || { slug, iconKind: arch.iconKind });
-      if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
-        const singleSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+      const singleEconomy = shouldEnforceEconomy() ? combatSystem?.getEconomyRunner?.() : null;
+      let singleCharged = 0;
+      if (singleEconomy) {
+        const singleSpend = singleEconomy.trySpendForDeployment({
           vehicle: rec || { slug, iconKind: arch.iconKind, cost: singleUnitCost },
           tier: activeTier,
           deliveryMode: spec.deliveryMode,
@@ -664,6 +830,7 @@ export function registerDeploySortieModule(rt) {
           pushHudToast('增援点数不足', singleSpend.reason || '无法支付当前单车与运费', 'var(--ui-state-danger)');
           return { ok: false, blocked: true, reasonCode: singleSpend.reasonCode, reason: singleSpend.reason };
         }
+        singleCharged = Number(singleSpend.charged) || 0;
       }
 
       const keepTierSingle = activeTier;
@@ -677,7 +844,7 @@ export function registerDeploySortieModule(rt) {
 
       const res = await combatSystem.deployVehicle(slug, targetSpotPos, {
         autoSelect: true,
-        loadRealGlb: !fastColdStartOnly,
+        loadRealGlb: isSpecial ? false : !fastColdStartOnly,
         deferRealGlbMs: deferGlbMs,
         centerHint: state.center,
         inboundMode: 'airdrop',
@@ -685,7 +852,7 @@ export function registerDeploySortieModule(rt) {
         skipSafeSpotSearch: skipSpotSearch,
       });
       if (!res?.ok) {
-        if (continuedShiftRapidSingle) rollbackShiftRapidContinuation();
+        rollbackDeployUnits([], { economyRunner: singleEconomy, chargedAmount: singleCharged, continuedShiftRapid: continuedShiftRapidSingle });
         pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
         if (state.deployOpen) patchDeployCardsQuotaInPlace();
         else syncDeployQuotaBadge();
@@ -699,7 +866,13 @@ export function registerDeploySortieModule(rt) {
       const dropZ = res.inbound?.targetZ ?? res.position?.[2] ?? 0;
       const dropYaw = res.inbound?.facingYaw ?? singleFacingYaw ?? 0;
       if (isSpecial) {
-        registerSpecialPoolUnit(res.unitId, res.slug || slug, { x: dropX, y: dropY, z: dropZ, yaw: dropYaw, slung: true });
+        const reg = registerSpecialPoolUnit(res.unitId, res.slug || slug, { x: dropX, y: dropY, z: dropZ, yaw: dropYaw, slung: true }, unitRef);
+        if (!reg.ok) {
+          rollbackDeployUnits([res.unitId], { economyRunner: singleEconomy, chargedAmount: singleCharged, continuedShiftRapid: continuedShiftRapidSingle });
+          pushHudToast('特殊战备注册失败', reg.reason === 'cap_reached' ? '在场特殊战备已达 6 台上限' : (reg.reason || '实例池注册失败'), 'var(--ui-state-warn)');
+          return { ok: false, blocked: true, reason: reg.reason, cap: reg.cap };
+        }
+        specialReservation?.consume(1);
       }
       const job = transportAirdrop.scheduleAirdrop({
         unitId: res.unitId,
@@ -720,25 +893,30 @@ export function registerDeploySortieModule(rt) {
         allowMerge: Boolean(allowMerge && isFixedWingDrop),
         nowSec: rt.v.globalSimNowSec,
       });
-      if (job?.ok) {
-        res.airdropJob = job;
-        if (unitRef?.deployInbound) {
-          if (job.flightId) {
-            unitRef.deployInbound.flightId = job.flightId;
-            unitRef.lastAirdropFlightId = job.flightId;
-          }
-          unitRef.deployInbound.aircraftLabel = job.aircraftLabel;
-          if (Number.isFinite(job.etaSec)) {
-            unitRef.deployInbound.etaSec = job.etaSec;
-            unitRef.deployInbound.remainSec = job.etaSec;
-          }
-          unitRef.deployInbound.orderCost = {
-            unitCostTotal: singleUnitCost,
-            freightCost: computeRotorPercentageFreight(singleUnitCost, activeTier),
-            tier: activeTier,
-            usedTicket: false,
-          };
+      if (!job?.ok) {
+        rollbackDeployUnits([res.unitId], { economyRunner: singleEconomy, chargedAmount: singleCharged, continuedShiftRapid: continuedShiftRapidSingle });
+        pushHudToast('空运调度未执行', job?.reason || '空运走廊拒绝派机，已回滚编队与费用', 'var(--ui-state-warn)');
+        if (state.deployOpen) patchDeployCardsQuotaInPlace();
+        else syncDeployQuotaBadge();
+        return { ok: false, blocked: true, reason: job?.reason || '空运调度失败', reasonCode: job?.reasonCode };
+      }
+      res.airdropJob = job;
+      if (unitRef?.deployInbound) {
+        if (job.flightId) {
+          unitRef.deployInbound.flightId = job.flightId;
+          unitRef.lastAirdropFlightId = job.flightId;
         }
+        unitRef.deployInbound.aircraftLabel = job.aircraftLabel;
+        if (Number.isFinite(job.etaSec)) {
+          unitRef.deployInbound.etaSec = job.etaSec;
+          unitRef.deployInbound.remainSec = job.etaSec;
+        }
+        unitRef.deployInbound.orderCost = {
+          unitCostTotal: singleUnitCost,
+          freightCost: computeRotorPercentageFreight(singleUnitCost, activeTier),
+          tier: activeTier,
+          usedTicket: false,
+        };
       }
       minimapEngine.triggerDropZonePing([{ x: dropX, z: dropZ }], isFixedWingDrop ? '#38e5c0' : '#68c8ff', 2500);
       const posTxt = `(${Math.round(dropX)}, ${Math.round(dropZ)})`;
@@ -794,13 +972,15 @@ export function registerDeploySortieModule(rt) {
         });
       }
       return res;
+      } finally {
+        specialReservation?.releaseAll();
+      }
     }
 
     // 旋翼 / 固定翼 / 特殊战备实验室直接落地 / 即时回退部署路径
-    if (isSpecial) {
-      const directCapGate = checkSpecialUnitCap(1);
-      if (!directCapGate.ok) return directCapGate;
-    }
+    const directReservation = isSpecial ? reserveSpecialSlots(1) : null;
+    if (directReservation && !directReservation.ok) return directReservation;
+    try {
     const airDeployCat = rec?.deployCategory || resolveDeployCategory({ slug, ...arch });
     const airQuota = combatSystem.getDeployQuotaSummary();
     const airCatQuota = airQuota?.categories?.[airDeployCat];
@@ -810,9 +990,10 @@ export function registerDeploySortieModule(rt) {
     }
 
     const airUnitCost = resolveUnitDeployCost(rec || { slug, channel: arch.channel, iconKind: arch.iconKind });
+    const airEconomy = shouldEnforceEconomy() ? combatSystem?.getEconomyRunner?.() : null;
     let airSpend = null;
-    if (shouldEnforceEconomy() && combatSystem?.getEconomyRunner?.()) {
-      airSpend = combatSystem.getEconomyRunner().trySpendForDeployment({
+    if (airEconomy) {
+      airSpend = airEconomy.trySpendForDeployment({
         vehicle: rec || { slug, channel: arch.channel, iconKind: arch.iconKind, cost: airUnitCost },
         slug,
         isFixedWing: arch.role === 'fixed_wing',
@@ -830,14 +1011,14 @@ export function registerDeploySortieModule(rt) {
 
     const res = await combatSystem.deployVehicle(slug, worldPos, {
       autoSelect: true,
-      loadRealGlb: !fastColdStartOnly,
+      loadRealGlb: isSpecial ? false : !fastColdStartOnly,
       deferRealGlbMs: deferGlbMs,
       centerHint: state.center,
       inboundMode: effectiveInboundMode,
       facingYaw: resolvedFacingYaw,
     });
     if (!res?.ok) {
-      if (continuedShiftRapidAir) rollbackShiftRapidContinuation();
+      rollbackDeployUnits([], { economyRunner: airEconomy, chargedAmount: Number(airSpend?.charged) || 0, continuedShiftRapid: continuedShiftRapidAir });
       pushHudToast('载具部署未执行', res?.reason || '目标位置不可用', 'var(--ui-state-danger)');
       if (state.deployOpen) patchDeployCardsQuotaInPlace();
       else syncDeployQuotaBadge();
@@ -849,13 +1030,15 @@ export function registerDeploySortieModule(rt) {
       const lx = res.position?.[0] ?? worldPos?.x ?? 0;
       const lz = res.position?.[2] ?? worldPos?.z ?? 0;
       const ly = res.position?.[1] ?? (support.heightAt(lx, lz) || 0);
-      registerSpecialPoolUnit(res.unitId, res.slug || slug, {
-        x: lx,
-        y: ly,
-        z: lz,
-        yaw: resolvedFacingYaw ?? airUnitRef?.node?.rotation?.y ?? 0,
-        slung: false,
-      });
+      const reg = registerSpecialPoolUnit(res.unitId, res.slug || slug, {
+        x: lx, y: ly, z: lz, yaw: resolvedFacingYaw ?? airUnitRef?.node?.rotation?.y ?? 0, slung: false,
+      }, airUnitRef);
+      if (!reg.ok) {
+        rollbackDeployUnits([res.unitId], { economyRunner: airEconomy, chargedAmount: Number(airSpend?.charged) || 0, continuedShiftRapid: continuedShiftRapidAir });
+        pushHudToast('特殊战备注册失败', reg.reason === 'cap_reached' ? '在场特殊战备已达 6 台上限' : (reg.reason || '实例池注册失败'), 'var(--ui-state-warn)');
+        return { ok: false, blocked: true, reason: reg.reason, cap: reg.cap };
+      }
+      directReservation?.consume(1);
     }
 
     if (res.inbound?.kind === 'heli_edge' || res.inbound?.kind === 'fixed_wing_edge') {
@@ -914,6 +1097,9 @@ export function registerDeploySortieModule(rt) {
       heavyCardAnim.triggerDockRecoil(prof);
     }
     return res;
+    } finally {
+      directReservation?.releaseAll();
+    }
   }
 
   function enterDeployPickFlow(slug, {
@@ -1000,20 +1186,20 @@ export function registerDeploySortieModule(rt) {
 
   function removeSelectedVehicleFlow(unitId = null) {
     const targetId = unitId || combatSystem.selectedUnitId;
-    if (targetId && rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === targetId) {
-      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
-    }
-    if (targetId) {
-      rt.fn.onUnitCancelledOrRemoved?.(targetId);
-      transportAirdrop?.cancelUnitAirdrop?.(targetId);
-      getSpecialUnitPool()?.removeUnit?.(targetId);
-    }
     const res = shouldEnforceEconomy() && combatSystem?.retreatUnitWithRefund
       ? combatSystem.retreatUnitWithRefund(targetId)
       : combatSystem.removeVehicle(targetId);
     if (!res?.ok) {
       pushHudToast('无法撤回单位', res?.reason || '请先选择在场存活载具', 'var(--ui-state-warn)');
       return res;
+    }
+    if (targetId && rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === targetId) {
+      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
+    }
+    if (targetId) {
+      rt.fn.onUnitCancelledOrRemoved?.(targetId);
+      transportAirdrop?.cancelUnitAirdrop?.(targetId);
+      removeSpecialPoolByHeroId(targetId);
     }
     const refundNote = Number.isFinite(res.refund) && res.refund > 0
       ? `撤回退还${res.refund} 点（运费不退）· 编制 ${res.heroCount}/${MAX_HERO_UNITS}`
@@ -1174,13 +1360,13 @@ export function registerDeploySortieModule(rt) {
     }
     if (targetCat === 'all') {
       transportAirdrop?.clearAllFlights?.();
-      for (const id of beforeIds) getSpecialUnitPool()?.removeUnit?.(id);
+      for (const id of beforeIds) removeSpecialPoolByHeroId(id);
     } else {
       const afterSet = new Set(combatSystem.heroUnits.map(u => u.id));
       for (const id of beforeIds) {
         if (!afterSet.has(id)) {
           transportAirdrop?.cancelUnitAirdrop?.(id);
-          getSpecialUnitPool()?.removeUnit?.(id);
+          removeSpecialPoolByHeroId(id);
         }
       }
     }
@@ -1201,6 +1387,7 @@ export function registerDeploySortieModule(rt) {
     if (specialPool) {
       for (const u of (specialPool.getActiveUnits?.() || [])) specialPool.removeUnit?.(u.id);
     }
+    heroToSpecialPoolId.clear();
     const res = await combatSystem.resetDefaultRoster(!fastColdStartOnly);
     pushHudToast('已恢复默认编队', 'M1A2 · AH-64D · A-10C', 'var(--ui-ch-ground)');
     return res;
@@ -1235,7 +1422,7 @@ export function registerDeploySortieModule(rt) {
       replacing = false;
     }
   };
-  rt.fn.notifySpecialUnitLanded = (unitId, pos = null, yaw = null) => getSpecialUnitPool()?.notifyLanded?.(unitId, {
+  rt.fn.notifySpecialUnitLanded = (unitId, pos = null, yaw = null) => getSpecialUnitPool()?.notifyLanded?.(resolveSpecialPoolId(unitId), {
     x: pos?.x,
     y: pos?.y,
     z: pos?.z,
@@ -1246,7 +1433,7 @@ export function registerDeploySortieModule(rt) {
 
   return {
     mount() {
-      ensureSpecialTouchdownHook();
+      ensureSpecialAirdropHooks();
     },
   };
 }
