@@ -5,14 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>前线资产库 · 战术资产检验台</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ui/令牌.css">
+<link rel="stylesheet" href="/ui/组件.css">
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/build/three.module.js","three/addons/":"/vendor/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
 </head>
-<body>
+<body data-sheet="assets">
 <a class="skip" href="#workspace">跳到当前资产</a>
 <div class="app">
   <header class="toprail">
-    <a class="back-home-btn" href="/" title="返回 Scavenger 作战大厅 (/)"><span class="back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span></a>
+    <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)"><span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span></a><button class="ui-sheet-index ui-field-trigger" type="button" title="机械导航 (T)" aria-label="机械导航" aria-keyshortcuts="T" aria-haspopup="dialog">04</button>
     <div class="brand">
       <span class="sigil" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="4.2"/><path d="M12 7.8v8.4M7.8 12h8.4"/></svg></span>
       <div class="brand-copy"><h1>前线资产库</h1><p>Frontline Asset Command</p></div>
@@ -118,9 +123,9 @@
         <p class="eyebrow">Sound Index / 01</p>
         <div class="index-title"><h2>声音索引</h2><span id="audio-count">0</span></div>
         <div class="audio-filter-grid">
-          <label>用途<select id="audio-category"><option value="all">全部用途</option></select></label>
-          <label>关联<select id="audio-association"><option value="all">全部声音</option><option value="linked">已关联模型</option><option value="unassigned">尚未关联</option></select></label>
-          <label>状态<select id="audio-quality"><option value="all">全部状态</option><option value="ready">技术通过</option><option value="review">待复核</option></select></label>
+          <div class="sheet-label">用途<span id="audio-category" aria-label="用途"></span></div>
+          <div class="sheet-label">关联<span id="audio-association" aria-label="关联"></span></div>
+          <div class="sheet-label">状态<span id="audio-quality" aria-label="状态"></span></div>
         </div>
         <button class="focus-chip" id="audio-focus-chip" type="button" hidden></button>
       </div>

@@ -1,9 +1,12 @@
+import { setSheetFilter } from '/ui/交互控件.mjs';
 import * as THREE from 'three';
 import {AudioCatalog} from './音效查询.mjs';
 import {VehicleAudioRuntime} from './音频运行时.mjs';
 import {SampleStage} from './三维样例.mjs';
 
 const $ = selector => document.querySelector(selector);
+setSheetFilter($('#category'), [["all", "全部分类"], ["air", "空中"], ["ground", "地面"]]);
+setSheetFilter($('#status'), [["all", "全部状态"], ["confirmed", "引用完整"], ["partial", "部分映射"], ["unresolved", "无配置引用"]]);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const labels = {confirmed: '引用完整', partial: '部分映射', unresolved: '无配置引用', empty_field: '源字段为空', event_not_indexed: '事件未解析'};
 const roles = {MoveEvent: '发动机 / 运动', DeathEvent: '载具毁伤', Shot: '射击 / 发射', Impact: '命中 / 爆炸', MissileInterception: '拦截爆炸', InfantryPeopleDeathEvent: '乘员死亡', InfantryPeopleZombieEvent: '特殊乘员事件', InfantryHitEvent: '乘员命中'};
@@ -88,7 +91,7 @@ function renderResults() {
 
 function configureWeapons() {
   const weapons = currentVehicle.bindings.filter(b => b.domain === 'weapon' && b.role_field === 'Shot');
-  $('#weapon').innerHTML = weapons.map(b => `<option value="${b.origin.id}">${esc(b.origin.name || b.origin.id)}</option>`).join('') || '<option value="">没有武器引用</option>';
+  setSheetFilter($('#weapon'), weapons.length ? weapons.map(b => [b.origin.id, b.origin.name || b.origin.id]) : [['','没有武器引用']]);
   const preferred = weapons.find(b => /GAU.?8|M230|M256/i.test(b.origin.name));
   if (preferred) $('#weapon').value = String(preferred.origin.id);
   configureAmmunition();
@@ -97,7 +100,7 @@ function configureWeapons() {
 function configureAmmunition() {
   const weapon = Number($('#weapon').value);
   const ammunition = currentVehicle.bindings.filter(b => b.domain === 'ammunition' && b.role_field === 'Impact' && b.origin.weapon_id === weapon);
-  $('#ammunition').innerHTML = ammunition.map(b => `<option value="${b.origin.id}">${esc(b.origin.name || b.origin.id)}</option>`).join('') || '<option value="">没有弹药引用</option>';
+  setSheetFilter($('#ammunition'), ammunition.length ? ammunition.map(b => [b.origin.id, b.origin.name || b.origin.id]) : [['','没有弹药引用']]);
   updateActions();
 }
 

@@ -1,5 +1,7 @@
 # 程序化丧尸
 
+09 检视台采用亮色表头和深色读数区，保留 540p 画布与检视热键。 见[工作台与调试面板](../../docs/全局UI-UX规范.md#工作台与调试面板)。
+
 本模块消费 [`zombies-v1` 冻结契约](../../docs/尸群研究/程序化丧尸规格契约.md)，负责归档读取、LOD 租约、GPU 实例蒙皮和开发检视页。正式入口由主服务挂载为 `/dev/zombies-lab`，资产从 `/zombies-v1/` 读取。检视页从 `/healthz` 的 `effective_assets.zombies` 读取实际归档来源 `local` 或 `public`。
 
 | 文件 | 职责 |

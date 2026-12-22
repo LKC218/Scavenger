@@ -1,9 +1,10 @@
 /**
  * Scavenger 技术资料库与 Shader 活体可视化预览台（/dev/tech-vault）
- * 严格遵循单 WebGL Context 复用、Code SSOT V2.2 烟炭双金与 680p 渲染基线对照。
+ * 严格遵循单 WebGL Context 复用、Code SSOT V2.3 烟炭双金与 540p 渲染基线对照。
  */
 
 import * as THREE from 'three';
+import { RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
 import {
   enhanceSegmentedFlip,
   loadUiPrefs,
@@ -48,7 +49,7 @@ const state = {
   category: '全部',
   status: '全部',
   query: '',
-  resolutionMode: 'hd', // 'hd' | '680p'
+  resolutionMode: 'hd', // 'hd' | '540p'
   paletteKey: 'scavenger',
   bgMode: 'dark',
   bloomEnabled: true,
@@ -293,19 +294,19 @@ function resizeSharedRenderer() {
   const cssW = Math.max(240, Math.round(rect.width));
   const cssH = Math.max(240, Math.round(rect.height));
 
-  if (state.resolutionMode === '680p') {
+  if (state.resolutionMode === '540p') {
     const aspect = cssW / cssH;
-    const renderH = 680;
+    const renderH = RENDER_STYLE_BASELINE.verticalHeight;
     const renderW = Math.max(320, Math.round(renderH * aspect));
     sharedRenderer.setPixelRatio(1);
     sharedRenderer.setSize(renderW, renderH, false);
-    els.canvas.classList.add('is-680p');
-    state.lastCanvasSize = `${renderW}×${renderH} (680p)`;
+    els.canvas.classList.add('is-540p');
+    state.lastCanvasSize = `${renderW}×${renderH} (540p)`;
   } else {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     sharedRenderer.setPixelRatio(dpr);
     sharedRenderer.setSize(cssW, cssH, false);
-    els.canvas.classList.remove('is-680p');
+    els.canvas.classList.remove('is-540p');
     state.lastCanvasSize = `${Math.round(cssW * dpr)}×${Math.round(cssH * dpr)} (HD)`;
   }
   els.size.textContent = state.lastCanvasSize;

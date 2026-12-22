@@ -1,5 +1,5 @@
 /**
- * 工作任务看板前端主控 V003（全面对齐 /ui-spec Code SSOT V2.2：A3 烟炭双金 × B2 微描边 × C4 外柔内锐）
+ * 工作任务看板前端主控 V003（全面对齐 /ui-spec Code SSOT V2.3：A3 烟炭双金 × B2 微描边 × C4 外柔内锐）
  */
 
 import {
@@ -310,7 +310,7 @@ const ITEM_SPEC_TEMPLATES = [
       "- <外部可见的界面、交互或规则变化 2>",
       "",
       "### 架构约束",
-      "- <按需填写：如严格遵循 680p 基线 / ba-source-ssot-v1 / Code SSOT V2.2 / 8800 单端口>",
+      "- <按需填写：如严格遵循 540p 基线 / ba-source-ssot-v1 / Code SSOT V2.3 / 8800 单端口>",
       "",
       "### 验收标准",
       "- [ ] <可客观验证的检查项 1>",
@@ -326,7 +326,7 @@ const ITEM_SPEC_TEMPLATES = [
     titleHint: "[缺陷] 触发条件 + 异常现象（≤ 32 字）",
     body: [
       "### 触发场景",
-      "- 路由 / 模式：<如 /play 9km 实战 · 21:9 680p>",
+      "- 路由 / 模式：<如 /play 9km 实战 · 21:9 540p>",
       "- 前置条件：<如 编组 3 辆 M1A2 + 1 架 A-10C>",
       "",
       "### 复现步骤",
@@ -421,7 +421,7 @@ function buildAgentPrompt(item) {
   ].join("\n");
 }
 
-// ---------- Code SSOT V2.2 定制战术下拉工厂（全面取代浏览器原生下拉控件） ----------
+// ---------- Code SSOT V2.3 定制战术下拉工厂（全面取代浏览器原生下拉控件） ----------
 
 const UI_SELECT_CHEV_SVG = `<svg class="ui-select-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><polyline points="4 6 8 10 12 6"/></svg>`;
 const UI_SELECT_CHECK_SVG = `<svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3.5 8.5 6.8 11.6 12.6 4.8"/></svg>`;
@@ -3412,7 +3412,7 @@ function bindStaticEvents() {
     }
   });
 
-  // 快捷键：/ 或 Ctrl+K 搜索，C 新建，B 折叠侧栏，Esc 按 Code SSOT V2.2 LIFO 栈逐层退出，Ctrl+Enter 发评论
+  // 快捷键：/ 或 Ctrl+K 搜索，C 新建，B 折叠侧栏，Esc 按 Code SSOT V2.3 LIFO 栈逐层退出，Ctrl+Enter 发评论
   document.addEventListener("keydown", (e) => {
     const inField = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
     if (e.key === "Escape") {

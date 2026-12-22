@@ -16,10 +16,13 @@
       }
     }
   </script>
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
 </head>
-<body class="tv-body">
+<body data-sheet="vault" class="tv-body">
   <header class="tv-topbar">
-    <div class="tv-brand">
+    <div class="tv-brand"><button class="ui-sheet-index ui-field-trigger" type="button" title="机械导航 (T)" aria-label="机械导航" aria-keyshortcuts="T" aria-haspopup="dialog">01</button>
       <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
         <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span>
       </a>
@@ -59,7 +62,7 @@
         <div class="tv-toolbar-left">
           <div class="tv-seg" id="tv-res-seg" role="group" aria-label="分辨率基线对照">
             <button type="button" class="tv-seg-btn is-active" data-res="hd">原生 HD</button>
-            <button type="button" class="tv-seg-btn" data-res="680p">680p 沙盘</button>
+            <button type="button" class="tv-seg-btn" data-res="540p">540p 沙盘</button>
           </div>
           <div class="tv-seg" id="tv-palette-seg" role="group" aria-label="配色方案对照">
             <button type="button" class="tv-seg-btn is-active" data-palette="scavenger">烟炭双金</button>

@@ -381,7 +381,7 @@ body {
   height: 100%;
 }
 
-.tv-webgl-canvas.is-680p {
+.tv-webgl-canvas.is-540p {
   image-rendering: pixelated;
 }
 

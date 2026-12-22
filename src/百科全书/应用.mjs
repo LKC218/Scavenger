@@ -1,7 +1,7 @@
 /**
  * Scavenger 百科全书（/codex）前台入口（方案 B · 杂志长卷双主题）。
  *
- * - 首页：杂志导览刊头 + 已阅进度 + 分类筛选 + 首卡特写流；
+ * - 首页：制图取景器 + 已阅进度 + 分类筛选 + 封面胶片；
  * - 条目页：电影杂志卷首、6 格首部规格带、严格三栏（左目录 + 底部兜底 Scrollspy /
  *   中正文 + 实拍↔3D滑杆 + 动态横评台 / 右双标签粘性栏：边缘旁注 Marginalia ↔ 完整要点速览）、
  *   双主题无缝切换（暗夜军刊 / 暖纸印本）、Ctrl+K 全库检索与灯箱蓝图反相。
@@ -30,6 +30,7 @@ const state = {
   index: null,
   theme: 'dark',
   homeCategory: '全部',
+  homeSlug: '',
   articleCache: new Map(),
   compareSlugs: new Set(),
   figures: [],
@@ -72,6 +73,8 @@ const dom = {
 
 let escStack = null;
 let commandPalette = null;
+let fieldTerminal;
+let sheetEase = 'cubic-bezier(.18,.76,.19,1.1)';
 
 /* ------------------------------ 数据源 ------------------------------ */
 
@@ -104,6 +107,7 @@ function dirOf(repoPath) {
   return repoPath.slice(0, repoPath.lastIndexOf('/'));
 }
 
+let indexReady;
 function codexEntries() {
   return (state.index?.entries || []).filter((e) => e.codexPath && e.codexSlug);
 }
@@ -159,10 +163,10 @@ function navigate(slug, anchor = '') {
 
 /* ------------------------------ 首页 ------------------------------ */
 
-function renderEntryCard(entry, { featured = false, readSet = new Set() } = {}) {
+function renderEntryCard(entry, { readSet = new Set() } = {}) {
   const ch = channelForCategory(entry.category);
   const read = readSet.has(entry.codexSlug);
-  const cls = featured ? 'cx-entry-card cx-entry-card--featured' : 'cx-entry-card';
+  const cls = 'cx-entry-card';
   return `
     <a class="${cls}" href="${hrefFor(entry.codexSlug)}" data-cx-link="${escHtml(entry.codexSlug)}" data-ch="${ch}">
       <span class="cx-entry-media">
@@ -184,8 +188,6 @@ function renderHome() {
   const cats = state.index?.categories || [];
   const readSet = loadReadSlugs();
   const readCount = entries.filter((e) => readSet.has(e.codexSlug)).length;
-  const readPct = entries.length ? Math.round((readCount / entries.length) * 100) : 0;
-
   const visible = state.homeCategory === '全部' ? entries : entries.filter((e) => e.category === state.homeCategory);
   const chips = ['全部', ...cats].map((cat) => {
     const count = cat === '全部' ? entries.length : entries.filter((e) => e.category === cat).length;
@@ -196,32 +198,109 @@ function renderHome() {
 
   document.title = 'Scavenger 百科全书';
   dom.progress.classList.remove('is-active');
+  // 取景器沿用 YHMX 的胶片齿孔、双侧刻度与帧号，封面复用项目图集。
+  const number = n => String(n).padStart(2, '0');
   dom.main.innerHTML = `
-    <div class="cx-container">
-      <section class="cx-home-hero">
-        <div class="cx-home-hero-copy">
-          <span class="cx-eyebrow">FIELD ILLUSTRATED CODEX // 真实装备图文百科</span>
-          <h1>百科全书</h1>
-          <p>用图片、线图与战史认识战场上的每一件装备：它从哪里来、长什么样、擅长做什么，以及在 Scavenger 中扮演什么角色。</p>
+    <section class="cx-finder" aria-label="百科封面">
+      <div class="cx-exposure"></div>
+      <div class="cx-finder-head">
+        <div><span>SCV / CODEX</span><h1>百科全书</h1></div>
+        <div class="cx-chip-row" role="group" aria-label="按类别筛选">${chips}</div>
+      </div>
+      <div class="cx-registration" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="cx-shot" aria-live="polite" aria-atomic="true"></div>
+      <div class="cx-tray">
+        <span class="cx-tally">已阅 <b>${number(readCount)} / ${number(entries.length)}</b></span>
+        <div class="cx-film" role="group" aria-label="选择封面，方向键切换" ${visible.length ? '' : 'hidden'}>
+          ${visible.map((e,i) => `<button type="button" aria-label="${escHtml(e.shortTitle || e.title)}">
+            <img src="${escHtml(imageUrl(e.coverImage))}" alt=""><small>${number(i+1)}</small>
+          </button>`).join('')}
         </div>
-        <aside class="cx-home-progress-box" aria-label="阅读进度">
-          <div class="cx-home-stat"><span>已收录档案 <strong>${entries.length}</strong> 卷</span><span>已阅 <strong>${readCount} / ${entries.length}</strong></span></div>
-          <div class="cx-read-track" aria-hidden="true"><span style="width:${readPct}%"></span></div>
-        </aside>
-      </section>
-      <section class="cx-home-block" aria-labelledby="cx-home-list-h">
-        <div class="cx-home-block-head">
-          <h2 id="cx-home-list-h">按类别浏览</h2>
-          <div class="cx-chip-row" role="group" aria-label="按类别筛选">${chips}</div>
-        </div>
-        <div class="cx-entry-grid">
-          ${visible.length
-            ? visible.map((e, idx) => renderEntryCard(e, { featured: idx === 0 && visible.length > 1, readSet })).join('')
-            : '<p class="cx-empty">这个类别的条目正在编写中。</p>'}
-        </div>
-      </section>
-    </div>`;
+        <a class="cx-shutter" ${visible.length ? '' : 'hidden'}>阅读</a>
+      </div>
+    </section>`;
   window.scrollTo(0, 0);
+  const shot = dom.main.querySelector('.cx-shot');
+  if (!visible.length) {
+    shot.textContent = '这个类别的条目正在编写中。';
+    return;
+  }
+  const exposure = dom.main.querySelector('.cx-exposure');
+  const shutter = dom.main.querySelector('.cx-shutter');
+  const film = dom.main.querySelector('.cx-film');
+  const buttons = [...film.querySelectorAll('button')];
+  let current = -1;
+  function showFrame(index, focus = false) {
+    const next = (index + visible.length) % visible.length;
+    if (current === next) return;
+    const first = current < 0;
+    const direction = next < current ? -1 : 1;
+    current = next;
+    const entry = visible[current];
+    state.homeSlug = entry.codexSlug;
+    shutter.href = hrefFor(entry.codexSlug);
+    shutter.dataset.cxLink = entry.codexSlug;
+    const title = entry.shortTitle || entry.title;
+    shutter.setAttribute('aria-label', '阅读 ' + title);
+    const photo = buttons[current].querySelector('img').cloneNode();
+    photo.style.objectPosition = entry.codexSlug === 'ch-53' ? '34% 32%' : '50% 42%';
+    exposure.replaceChildren(photo);
+    shot.innerHTML = `<span>${number(current+1)} / ${number(visible.length)}　${escHtml(entry.category)}　${readSet.has(entry.codexSlug) ? '已阅' : '未阅'}</span>
+      <h2><a href="${shutter.getAttribute('href')}" data-cx-link="${escHtml(entry.codexSlug)}">${escHtml(title)}</a></h2>
+      <p>${escHtml(entry.englishTitle)}</p>`;
+    buttons.forEach((button,i) => {
+      button.setAttribute('aria-pressed', String(i === current));
+      button.tabIndex = i === current ? 0 : -1;
+    });
+    if (focus) buttons[current].focus({preventScroll:true});
+    film.scrollLeft = buttons[current].offsetLeft - (film.clientWidth - buttons[current].offsetWidth)/2;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        ['reduced','esports'].includes(document.documentElement.dataset.uiMotion)) return;
+    shot.getAnimations().forEach(job => job.cancel());
+    const easing = 'cubic-bezier(.17,.77,.17,1)';
+    if (first) {
+      // 对应原站 chapters.js 里胶片、挡位、编号与快门的四拍入场。
+      [film,dom.main.querySelector('.cx-tally'),shot,shutter].forEach((node,i) => {
+        node.animate([{opacity:0,translate:'54px 16px'},{opacity:1,translate:'0 0'}],
+          {duration:500,delay:188+32*i,easing:sheetEase,fill:'backwards'});
+      });
+      return;
+    }
+    photo.animate([{translate: direction*32+'px 0',opacity:.35},{translate:'0 0',opacity:1}],{duration:395,easing});
+    shot.animate([{translate:'-14px 0',opacity:0},{translate:'0 0',opacity:1}],{duration:300,easing});
+  }
+  buttons.forEach((button,i) => button.onclick = () => showFrame(i));
+  // 在触屏取景区横划过片，纵向手势仍交给浏览器。
+  const finder = dom.main.querySelector('.cx-registration');
+  let startX = null;
+  finder.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    startX = e.clientX;
+    finder.setPointerCapture(e.pointerId);
+  };
+  finder.onpointercancel = () => { startX = null; };
+  finder.onpointerup = e => {
+    if (startX === null || !e.isPrimary) return;
+    const dx = e.clientX - startX;
+    startX = null;
+    if (Math.abs(dx) > 36) showFrame(current - Math.sign(dx));
+  };
+  film.onkeydown = e => {
+    const index = {ArrowLeft:current-1,ArrowRight:current+1,Home:0,End:visible.length-1}[e.key];
+    if (index === undefined) return;
+    e.preventDefault();
+    showFrame(index,true);
+  };
+  let lastWheel = -Infinity;
+  film.addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey || visible.length < 2) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - lastWheel < 240) return;
+    lastWheel = now;
+    showFrame(current + Math.sign(Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX));
+  }, {passive:false});
+  showFrame(Math.max(0,visible.findIndex(e => e.codexSlug === state.homeSlug)));
 }
 
 /* ------------------------------ 条目加载与侧栏 ------------------------------ */
@@ -287,7 +366,7 @@ function renderSideRail(entry, doc, body) {
   return `
     <aside class="cx-side-card" aria-label="阅读伴侣与核心参数">
       <div class="cx-side-tabs" role="tablist">
-        <button type="button" class="cx-side-tab${defaultTab === 'marginalia' ? ' is-active' : ''}" role="tab" aria-selected="${defaultTab === 'marginalia'}" data-cx-tab="marginalia">边缘旁注 (${hasTerms ? doc.glossary.length : 0})</button>
+        <button type="button" class="cx-side-tab${defaultTab === 'marginalia' ? ' is-active' : ''}" role="tab" aria-selected="${defaultTab === 'marginalia'}" data-cx-tab="marginalia">术语注释 (${hasTerms ? doc.glossary.length : 0})</button>
         <button type="button" class="cx-side-tab${defaultTab === 'facts' ? ' is-active' : ''}" role="tab" aria-selected="${defaultTab === 'facts'}" data-cx-tab="facts">要点速览 (${doc.facts.length})</button>
       </div>
       <div class="cx-facts-body-wrap">
@@ -388,7 +467,7 @@ function renderArticle(bundle) {
 
   const glossary = doc.glossary.length ? `
     <section class="cx-glossary" aria-labelledby="cx-glossary-h">
-      <h2 id="cx-glossary-h" class="cx-minor-h">术语全览词典</h2>
+      <h2 id="cx-glossary-h" class="cx-minor-h">术语表</h2>
       <dl>${doc.glossary.map((g) => `<div><dt>${escHtml(g.term)}</dt><dd>${escHtml(g.desc)}</dd></div>`).join('')}</dl>
     </section>` : '';
 
@@ -399,7 +478,7 @@ function renderArticle(bundle) {
         <li id="cx-fn-${escHtml(f.id)}">${escHtml(f.text)}${f.url ? ` <a href="${escHtml(f.url)}" target="_blank" rel="noopener">链接</a>` : ''}</li>`).join('')}</ol>` : ''}
       <h3>图片版权</h3>
       <ol class="cx-credit-list">${usedImages.map((f) => `<li>${escHtml(f.caption)}<span>${escHtml(f.credit || '项目自制')}</span>${f.sourcePageUrl ? ` <a href="${escHtml(f.sourcePageUrl)}" target="_blank" rel="noopener">出处</a>` : ''}</li>`).join('')}</ol>
-      ${OFFLINE ? '' : `<p class="cx-refs-dev">完整参数、公开手册 PDF 与考据资料见 <a href="/dev/weapon-vault?id=${encodeURIComponent(entry.id)}">研究档案</a>（开发与 Agent 使用）。</p>`}
+      ${OFFLINE ? '' : `<p class="cx-refs-dev">完整参数、公开手册 PDF 与考据资料见 <a href="/dev/weapon-vault?id=${encodeURIComponent(entry.id)}">研究档案</a>（研发资料）。</p>`}
     </details>`;
 
   const pager = (prevEntry || nextEntry) ? `
@@ -799,8 +878,10 @@ async function renderRoute() {
   }
   dom.main.innerHTML = '<div class="cx-loading">正在加载条目…</div>';
   try {
-    renderArticle(await loadArticle(entry));
+    const bundle = await loadArticle(entry);
+    if (currentSlug() === slug) renderArticle(bundle);
   } catch (err) {
+    if (currentSlug() !== slug) return;
     dom.main.innerHTML = `<div class="cx-loading">条目加载失败：${escHtml(err.message)}</div>`;
   }
 }
@@ -818,6 +899,7 @@ function bindGlobal() {
     if (chip) {
       state.homeCategory = chip.dataset.cat;
       renderHome();
+      dom.main.querySelector('.cx-chip.is-active')?.focus({preventScroll:true});
       return;
     }
     const fig = ev.target.closest('[data-figure-index]');
@@ -868,8 +950,7 @@ function bindGlobal() {
   const openCmd = () => {
     closeSearch();
     closeLightbox();
-    preloadRemainingArticles('');
-    commandPalette?.open(dom.searchInput.value || '');
+    commandPalette?.open(dom.searchInput.value || '', indexReady.then(() => preloadRemainingArticles('')));
   };
   dom.cmdTrigger?.addEventListener('click', openCmd);
   dom.mobileCmd?.addEventListener('click', openCmd);
@@ -882,6 +963,7 @@ function bindGlobal() {
   };
 
   window.addEventListener('keydown', (ev) => {
+    if (fieldTerminal?.isOpen()) return;
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
       ev.preventDefault();
       if (commandPalette?.isOpen?.()) commandPalette.close();
@@ -902,28 +984,70 @@ function bindGlobal() {
   window.addEventListener(OFFLINE ? 'hashchange' : 'popstate', renderRoute);
 }
 
+// 离线图鉴不请求站内样式，也不创建跨页入口。
+async function mountOnlineNavigation() {
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = '/ui/制图终端/表盘.css';
+  const ready = new Promise((resolve,reject) => { css.onload = resolve; css.onerror = reject; });
+  document.head.append(css);
+  const [{installFieldTerminal}] = await Promise.all([import('/ui/制图终端/入口.mjs'),ready]);
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'ui-field-trigger';
+  trigger.setAttribute('aria-haspopup','dialog');
+  trigger.setAttribute('aria-label','机械导航');
+  trigger.setAttribute('aria-keyshortcuts','T N');
+  trigger.title = '单击打开转盘 (T) · 长按或拖动快速导航 (N)';
+  trigger.innerHTML = '<span aria-hidden="true"></span>';
+  document.querySelector('.cx-topbar-right').prepend(trigger);
+  fieldTerminal = installFieldTerminal({
+    blocked: () => !dom.lightbox.hidden || !dom.cmdModal.hidden || !dom.searchResults.hidden || !!document.querySelector('.devp-root'),
+  });
+}
+
 async function init() {
   state.theme = applyCodexTheme(loadCodexTheme());
   syncThemeUi();
 
   if (!OFFLINE) {
+    mountOnlineNavigation().catch(err => console.warn('[百科全书] 机械导航不可用',err));
     try {
       const ui = await import('/ui/交互控件.mjs');
       const prefs = ui.loadUiPrefs();
-      ui.createUiMotionController(document.documentElement, { defaultLevel: prefs.uiMotion || 'spring' });
+      ui.createUiMotionController(document.documentElement, { defaultLevel: prefs.motionLevel || 'spring' });
       ui.createUiGlassController(document.documentElement, { defaultMode: prefs.uiGlass || 'glass' });
       escStack = ui.createEscStack();
+      const [{ mountDevPanelEntry }, { settle }] = await Promise.all([
+        import('/src/调试面板/引导入口.mjs'), import('/ui/制图终端/kinetics.mjs'),
+      ]);
+      sheetEase = settle;
+      const panel = mountDevPanelEntry({route:'codex',routeKind:'shell',escStack,topbarHost:document.querySelector('.cx-topbar-right')});
+      panel.registerTab({
+        id:'codex-film', title:'百科取景器', routes:['codex'], lifecycle:'persistent', order:13,
+        render() {
+          const el = document.createElement('pre');
+          el.textContent = [
+            '百科取景器  /  V005', '', '分类  ' + state.homeCategory, '主题  ' + state.theme,
+            '当前档案  ' + (currentSlug() || dom.main.querySelector('.cx-shutter')?.dataset.cxLink || '无'),
+            '封面数  ' + dom.main.querySelectorAll('.cx-film button').length,
+            '', '胶片上滚轮或方向键切换', '点击阅读打开条目，Ctrl + K 搜索',
+          ].join('\n');
+          return {el};
+        },
+      });
     } catch (err) {
       console.warn('[百科全书] 共享交互控件加载失败，使用基础 ESC 处理', err);
     }
   } else {
     document.documentElement.classList.add('cx-offline');
   }
+  indexReady = OFFLINE ? Promise.resolve(OFFLINE.index) : loadJson(`${DOCS_PREFIX}索引.json`);
   bindGlobal();
   try {
-    state.index = OFFLINE ? OFFLINE.index : await loadJson(`${DOCS_PREFIX}索引.json`);
+    state.index = await indexReady;
   } catch (err) {
-    dom.main.innerHTML = `<div class="cx-loading">百科索引加载失败：${escHtml(err.message)}</div>`;
+    dom.main.innerHTML = `<div class="cx-loading">百科目录加载失败，请刷新页面重试。</div>`;
     return;
   }
   await renderRoute();

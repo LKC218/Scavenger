@@ -1,6 +1,9 @@
+import { setSheetFilter } from '/ui/交互控件.mjs';
 import {matches,modelSounds} from './search.mjs';
 
 const $=id=>document.getElementById(id);
+setSheetFilter($('audio-association'), [["all", "全部声音"], ["linked", "已关联模型"], ["unassigned", "尚未关联"]]);
+setSheetFilter($('audio-quality'), [["all", "全部状态"], ["ready", "技术通过"], ["review", "待复核"]]);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const QUALITY={
   passed:{label:'模型通过',tone:'ok'},
@@ -394,7 +397,7 @@ function renderAudioFilters(){
   for(const sound of state.catalog?.audio||[])counts.set(sound.category,(counts.get(sound.category)||0)+1);
   const categories=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'zh-CN'));
   if(state.audioCategory!=='all'&&!counts.has(state.audioCategory))state.audioCategory='all';
-  $('audio-category').innerHTML='<option value="all">全部用途</option>'+categories.map(([category,count])=>`<option value="${esc(category)}">${esc(category)}（${count}）</option>`).join('');
+  setSheetFilter($('audio-category'), [['all','全部用途'], ...categories.map(([name,count])=>[name, name+'（'+count+'）'])]);
   $('audio-category').value=state.audioCategory;
   $('audio-association').value=state.audioAssociation;
   $('audio-quality').value=state.audioQuality;
@@ -743,7 +746,22 @@ function renderDrawerFilters(){
     $('drawer-filters').innerHTML=MODEL_FILTERS.filter(key=>['all','air','ground','other'].includes(key)||count(key)).map(key=>`<button type="button" data-drawer-category="${key}" aria-pressed="${state.category===key}">${key==='all'?'全部':CATEGORY_SHORT[key]} ${count(key)}</button>`).join('');
   }else{
     const categories=[...new Set(state.catalog.audio.map(sound=>sound.category))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
-    $('drawer-filters').innerHTML=`<div class="drawer-selects"><label>用途<select id="drawer-audio-category"><option value="all">全部用途</option>${categories.map(category=>`<option value="${esc(category)}">${esc(category)}</option>`).join('')}</select></label><label>关联<select id="drawer-audio-association"><option value="all">全部声音</option><option value="linked">已关联</option><option value="unassigned">未关联</option></select></label><label>状态<select id="drawer-audio-quality"><option value="all">全部状态</option><option value="ready">技术通过</option><option value="review">待复核</option></select></label></div>`;
+    $('drawer-filters').innerHTML='<div class="drawer-selects"></div>';
+    for (const [id, label, rows] of [
+      ['category','用途',[['all','全部用途'], ...categories.map(name=>[name,name])]],
+      ['association','关联',[['all','全部声音'],['linked','已关联'],['unassigned','未关联']]],
+      ['quality','状态',[['all','全部状态'],['ready','技术通过'],['review','待复核']]],
+    ]) {
+      const field=document.createElement('div');
+      field.className='sheet-label';
+      field.textContent=label;
+      const slot=document.createElement('span');
+      slot.id='drawer-audio-'+id;
+      slot.setAttribute('aria-label',label);
+      field.append(slot);
+      $('drawer-filters').firstElementChild.append(field);
+      setSheetFilter(slot, rows);
+    }
     $('drawer-audio-category').value=state.audioCategory;
     $('drawer-audio-association').value=state.audioAssociation;
     $('drawer-audio-quality').value=state.audioQuality;
@@ -1031,7 +1049,7 @@ document.addEventListener('keydown',event=>{
   if(!$('asset-drawer').hidden){
     if(event.key==='Escape'){event.preventDefault();closeDrawer();return;}
     if(event.key==='Tab'){
-      const focusable=[...$('asset-drawer').querySelectorAll('button,input,select,a[href]')].filter(node=>!node.disabled&&node.offsetParent!==null);
+      const focusable=[...$('asset-drawer').querySelectorAll('button:not([tabindex="-1"]),input,a[href]')].filter(node=>!node.disabled&&node.offsetParent!==null);
       if(!focusable.length)return;
       const first=focusable[0],last=focusable[focusable.length-1];
       if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
@@ -1040,7 +1058,7 @@ document.addEventListener('keydown',event=>{
     return;
   }
   const target=event.target;
-  const typing=target.closest('input,select,textarea');
+  const typing=target.closest('input,.ui-select,textarea');
   if(event.key==='/'&&!typing){
     event.preventDefault();
     $('global-search').focus();

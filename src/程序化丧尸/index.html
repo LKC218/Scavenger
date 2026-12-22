@@ -17,10 +17,12 @@
       "@ui/icons": "/ui/图标与标绘.mjs"
     }}
   </script>
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
 </head>
-<body class="zombie-lab" data-ui-size="compact">
+<body data-sheet="scene" class="zombie-lab" data-ui-size="compact">
   <header class="lab-header">
-    <h1><span id="lab-icon" aria-hidden="true"></span>程序化丧尸检视台</h1>
+    <h1><span class="ui-sheet-index" aria-hidden="true">09</span><span id="lab-icon" aria-hidden="true"></span>程序化丧尸检视台</h1>
     <div class="lab-status" id="lab-status" role="status">正在加载核心归档…</div>
   </header>
   <main class="lab-main">

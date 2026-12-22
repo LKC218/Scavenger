@@ -63,7 +63,7 @@ vec2 opticalMicroPacket(float coord, float headPos, float tailLen) {
 }
 
 void main() {
-  // 横向柔边，避免 680p 下细线锯齿闪烁
+  // 横向柔边，避免 540p 下细线锯齿闪烁
   float crossEdge = 1.0 - smoothstep(0.35, 1.0, abs(vSide));
   float endFade = smoothstep(0.0, 0.04, vProgress) * (1.0 - smoothstep(0.96, 1.0, vProgress));
   vec3 baseCol = mix(uPrimary, uSecondary, vKind * 0.55);
@@ -283,7 +283,7 @@ export default {
     { key: 'routeCount', label: '合批航线总数（恒定 1 DC）', min: 24, max: 240, step: 12, defaultValue: 72, precision: 0, unit: ' 条' },
     { key: 'uSpeed', label: '光脉冲推进速度', min: 0.08, max: 0.9, step: 0.02, defaultValue: 0.34, precision: 2 },
     { key: 'uTailLen', label: '光脉冲指数曳尾长度', min: 0.03, max: 0.24, step: 0.01, defaultValue: 0.09, precision: 2 },
-    { key: 'ribbonWidth', label: '航线薄带宽度（680p 防断线）', min: 0.012, max: 0.055, step: 0.002, defaultValue: 0.026, precision: 3 },
+    { key: 'ribbonWidth', label: '航线薄带宽度（540p 防断线）', min: 0.012, max: 0.055, step: 0.002, defaultValue: 0.026, precision: 3 },
     { key: 'autoSpin', label: '沙盘慢速自转', min: 0, max: 0.45, step: 0.02, defaultValue: 0.12, precision: 2 },
   ],
   mount({ THREE, renderer, canvas, palettes, getState, testCompileFragmentShader }) {

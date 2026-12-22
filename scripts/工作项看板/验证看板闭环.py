@@ -272,7 +272,7 @@ def verify_local_single_mode(tmp_dir: Path) -> None:
         spec_body_file.write_text(
             "\n".join([
                 "### 触发场景",
-                "- 路由 / 模式：/play 9km 实战 · 21:9 680p 双画幅",
+                "- 路由 / 模式：/play 9km 实战 · 21:9 540p 双画幅",
                 "- 前置条件：编组 3 辆 M1A2 与 1 架 A-10C 固定翼协同",
                 "",
                 "### 复现步骤",
@@ -601,7 +601,7 @@ def verify_parent_child_and_migration(tmp_dir: Path) -> None:
                 "- 所有子模块验收后在 8800/play 与 /air-lab 完成整机联调。",
                 "",
                 "### 验收标准",
-                "- [ ] 全部子工作项完成验收，F-22 在 16:9 与 21:9 680p 基线下运行稳定。",
+                "- [ ] 全部子工作项完成验收，F-22 在 16:9 与 21:9 540p 基线下运行稳定。",
             ]),
             encoding="utf-8",
         )

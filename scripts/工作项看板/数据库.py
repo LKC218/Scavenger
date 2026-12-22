@@ -45,7 +45,7 @@ VALID_PRIORITY_KEYS = {p["key"] for p in PRIORITIES}
 
 DEFAULT_MODULE_CATEGORIES: list[dict[str, str]] = [
     {"name": "核心玩法与战斗", "color": "#f97316", "desc": "G02–G08 主线玩法、载具数值基底、尸群行为与三区占领经济"},
-    {"name": "交互与界面", "color": "#3b82f6", "desc": "G01 RTS 操控、战术标绘层、Code SSOT V2.2 规范与主入口大厅"},
+    {"name": "交互与界面", "color": "#3b82f6", "desc": "G01 RTS 操控、战术标绘层、Code SSOT V2.3 规范与主入口大厅"},
     {"name": "地图、载具与视听表现", "color": "#a855f7", "desc": "9km 大地图与编辑器、129 车流式动效、写实爆炸 V3 与空间声学"},
     {"name": "资产管线与主服务", "color": "#14b8a6", "desc": "断箭资源提取、前线资产库、8800 单端口主服与工程清理门禁"},
     {"name": "团队协作与研发工具", "color": "#22c55e", "desc": "专属 18800 本地工作项看板、多 Agent 协作与每日开发日志"},
@@ -110,8 +110,8 @@ SCAVENGER_PRESET_MODULES: list[dict[str, Any]] = [
     {
         "category": "交互与界面",
         "name": "全局UI规范与主入口",
-        "summary": "Code SSOT V2.2 令牌/剪影/组件、/ui-spec 活体台与 4A/4B/设置页",
-        "scope_desc": "维护 src/界面规范/ 共享单源与 src/主入口/ 的 4A 主菜单大厅、4B 129 车 680p 武器库整备台及系统设置。",
+        "summary": "Code SSOT V2.3 令牌/剪影/组件、/ui-spec 活体台与 4A/4B/设置页",
+        "scope_desc": "维护 src/界面规范/ 共享单源与 src/主入口/ 的 4A 主菜单大厅、4B 129 型载具 540p 武器库整备台及系统设置。",
         "capabilities": "已收口唯一设计令牌、品牌三楔盾、35+ 军事剪影、6 槽编队持久化与防滞后门禁。",
         "redlines": "增改设计源必须同轮三向同步（核心源 ↔ /ui-spec ↔ docs/全局UI-UX规范.md）；严禁原生 <select> 或容器 transform: scale()。",
         "entry_paths": ["src/界面规范/", "src/主入口/", "scripts/界面规范/"],
@@ -121,10 +121,10 @@ SCAVENGER_PRESET_MODULES: list[dict[str, Any]] = [
     {
         "category": "地图、载具与视听表现",
         "name": "9km程序化大地图与编辑器",
-        "summary": "stylized-680p-v1 渲染基线、9km 地形建筑植被、LOD 过渡与 /editor",
+        "summary": "stylized-540p-v1 渲染基线、9km 地形建筑植被、LOD 过渡与 /editor",
         "scope_desc": "维护 9km 程序化地形、道路、模块化建筑、立体植被、远中近 LOD 过渡管线、4m A* 导路及地图编辑器实时物理派生。",
-        "capabilities": "已锁定 680p 复古微缩双画幅（16:9 1208×680 / 21:9 1588×680 Hor+）与 .scvmap Range 206 流式归档。",
-        "redlines": "严禁改动 stylized-680p-v1 渲染基线参数；非授权不得篡改并行会话维护的 过渡动画管线.mjs 与 地图编辑器.mjs。",
+        "capabilities": "已锁定 540p 冷硬微缩沙盘双画幅（16:9 960×540 / 21:9 1280×540 Hor+）与 .scvmap Range 206 流式归档。",
+        "redlines": "严禁改动 stylized-540p-v1 渲染基线参数；非授权不得篡改并行会话维护的 过渡动画管线.mjs 与 地图编辑器.mjs。",
         "entry_paths": ["src/程序化地图/", "scripts/程序化地图/"],
         "verify_cmd": "python -X utf8 -B scripts/程序化地图/验证实战HUD.py --port 8800 --path /play",
         "color": "#8b5cf6",

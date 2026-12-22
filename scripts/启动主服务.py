@@ -2,16 +2,16 @@
 
 收口原分散端口并按同源 URL 路由分发全部正式模块与开发工具：
 - /            : 4A 主菜单大厅（src/主入口/index.html）
-- /armory      : 4B 129 车武器库 680p 3D 整备台（支持 ?unit=<slug>）
+- /armory      : 4B 129 车武器库 540p 3D 整备台（支持 ?unit=<slug>）
 - /settings    : 系统与渲染偏好设置
 - /play        : 4C 9km 程序化大地图实战 HUD
 - /editor      : 9km 地图编辑器与实时物理派生抽屉
 - /air-lab     : 固定翼单机试飞台快捷路由（重定向至 /play?mode=air-lab&unit=US_A10，透传 unit/aspect）
 - /horde-lab   : 9km 尸群模拟实验室快捷路由（重定向至 /play?mode=horde-lab，默认 0 载具，透传 pop/aspect/fog/dev）
-- /ui-spec     : Code SSOT V2.2 全局 UI/UX 活体规范台
+- /ui-spec     : Code SSOT V3.0 全局 UI/UX 活体规范台
 - /ui/*        : 全局唯一 UI/UX 样式、标绘与交互控件单源
 - /dev/*       : 载具混编演训(/dev/battlefield)、前线资产库(/dev/library/)、音效索引(/dev/audio/)、空战音效试听(/dev/air-audio)
-- /dev/zombies-lab : 程序化丧尸 680p 检视台（src/程序化丧尸/index.html）
+- /dev/zombies-lab : 程序化丧尸 540p 检视台（src/程序化丧尸/index.html）
 - /b0..b4/* /v0..v3/* /portraits/* /portraits/atlas/* /portraits/posters/* /vendor/* /vehicles/* /media/* : 底层资产 HTTP 206 Range / Gzip / ETag 只读分发
 - /zombies-v1/* : zombies-v1 丧尸索引与 .scvzom 双包归档（三文件齐全的 local-data 优先，不齐回退 public/assets/zombies-v1/）
 """
@@ -67,6 +67,9 @@ TECH_VAULT_DOCS_DIR = ROOT / "docs" / "技术资料库"
 WEAPON_VAULT_APP_DIR = ROOT / "src" / "武器资料库"
 WEAPON_VAULT_DOCS_DIR = ROOT / "docs" / "武器资料库"
 WEAPON_VAULT_LOCAL_DIR = ROOT / "local-data" / "武器资料库"
+RADIO_VAULT_APP_DIR = ROOT / "src" / "无线电音频库"
+RADIO_VAULT_DOCS_DIR = ROOT / "docs" / "无线电音频库"
+RADIO_VAULT_LOCAL_DIR = ROOT / "local-data" / "无线电音频库"
 CODEX_APP_DIR = ROOT / "src" / "百科全书"
 
 MAP_DATA_DIR = ROOT / "local-data" / "程序化地图" / "V001-fcf46de3"
@@ -166,10 +169,11 @@ ROUTE_ALIASES: dict[str, str] = {
     "zombies-lab": "/dev/zombies-lab",
     "tech-vault": "/dev/tech-vault",
     "weapon-vault": "/dev/weapon-vault",
+    "radio-vault": "/dev/radio-vault",
     "airdrop-lab": "/dev/airdrop-lab",
     "airdroplab": "/dev/airdrop-lab",
 }
-QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "airdrop-lab", "horde-lab", "armory", "settings", "codex", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab", "tech-vault", "weapon-vault")
+QUICK_ROUTE_ACTIONS = ("play", "editor", "air-lab", "airdrop-lab", "horde-lab", "armory", "settings", "codex", "ui-spec", "spec", "battlefield", "library", "audio", "air-audio", "dualsense-lab", "zombies-lab", "tech-vault", "weapon-vault", "radio-vault")
 CONTROL_ACTIONS = ("open", "start", "stop", "restart", "status", "menu", "logs", "serve", "help")
 ALL_ACTIONS = CONTROL_ACTIONS + QUICK_ROUTE_ACTIONS
 
@@ -194,6 +198,11 @@ UI_SPEC_ALLOW = {
     "规范页.mjs": "规范页.mjs",
     "favicon.svg": "favicon.svg",
 }
+# 制图终端的原生模块与 Worker 共用 /ui/，不开放源码目录之外的文件。
+for _field_file in (UI_SPEC_DIR / "制图终端").rglob("*"):
+    if _field_file.suffix in (".mjs", ".css"):
+        _key = _field_file.relative_to(UI_SPEC_DIR).as_posix()
+        UI_SPEC_ALLOW[_key] = _key
 UI_FAVICON_FILE = UI_SPEC_DIR / "favicon.svg"
 UI_FAVICON_FALLBACK_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
@@ -298,6 +307,7 @@ def compute_ui_spec_sha() -> str:
         "规范页.css",
         "规范页.mjs",
     ])
+    names.extend(p.relative_to(UI_SPEC_DIR).as_posix() for p in (UI_SPEC_DIR / '制图终端').rglob('*') if p.suffix in ('.css', '.mjs'))
     files = {}
     for name in names:
         fp = UI_SPEC_DIR / name
@@ -832,7 +842,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         if raw_path in ("/play", "/play/", "/editor", "/editor/", "/预览入口.html"):
             return MAP_APP_DIR / "预览入口.html"
 
-        # 3. Code SSOT V2.2 全局 UI/UX 活体规范台与共享模块
+        # 3. Code SSOT V3.0 全局 UI/UX 活体规范台与共享模块
         if raw_path in ("/ui-spec", "/ui-spec/"):
             return UI_SPEC_DIR / "index.html"
         if raw_path.startswith("/ui/"):
@@ -852,6 +862,8 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return TECH_VAULT_APP_DIR / "index.html"
         if raw_path in ("/dev/weapon-vault", "/dev/weapon-vault/"):
             return WEAPON_VAULT_APP_DIR / "index.html"
+        if raw_path in ("/dev/radio-vault", "/dev/radio-vault/"):
+            return RADIO_VAULT_APP_DIR / "index.html"
         if raw_path in ("/codex", "/codex/") or raw_path.startswith("/codex/"):
             return CODEX_APP_DIR / "index.html"
         if raw_path in ("/dev/airdrop-lab", "/dev/airdrop-lab/"):
@@ -862,6 +874,12 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
             return safe_under(WEAPON_VAULT_DOCS_DIR, raw_path[len("/weapon-vault-docs/") :])
         if raw_path.startswith("/weapon-vault-local/"):
             return safe_under(WEAPON_VAULT_LOCAL_DIR, raw_path[len("/weapon-vault-local/") :])
+        if raw_path.startswith("/radio-vault-docs/"):
+            return safe_under(RADIO_VAULT_DOCS_DIR, raw_path[len("/radio-vault-docs/") :])
+        if raw_path.startswith("/radio-vault-local/"):
+            if self.server.assets_source == "public":
+                return None
+            return safe_under(RADIO_VAULT_LOCAL_DIR, raw_path[len("/radio-vault-local/") :])
 
         # 5. 开发工具保留视图：前线资产库 & 音效索引
         if raw_path == "/dev/library/":
@@ -1059,10 +1077,36 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
                 "uptime_seconds": round(max(0.0, time.monotonic() - self.server.started_monotonic), 3),
                 "script_sha256": self.server.script_sha256,
                 "root_sha256": self.server.root_sha256,
-                "ui_spec_version": "V2.3",
-                "render_baseline": "stylized-680p-v1",
+                "ui_spec_version": "V3.0",
+                "render_baseline": "stylized-540p-v1",
                 "source_sha256": compute_ui_spec_sha(),
-                "routes": ["/", "/armory", "/settings", "/codex", "/play", "/editor", "/air-lab", "/airdrop-lab", "/horde-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab", "/dev/tech-vault", "/dev/weapon-vault", "/dev/airdrop-lab"],
+                "routes": ["/", "/armory", "/settings", "/codex", "/play", "/editor", "/air-lab", "/airdrop-lab", "/horde-lab", "/ui-spec", "/dev/battlefield", "/dev/library/", "/dev/audio/", "/dev/air-audio", "/dev/dualsense-lab", "/dev/zombies-lab", "/dev/tech-vault", "/dev/weapon-vault", "/dev/radio-vault", "/dev/airdrop-lab"],
+            }, send_body=send_body)
+            return
+
+        if raw_path == "/api/radio-vault/status":
+            local_ok = self.server.assets_source != "public" and RADIO_VAULT_LOCAL_DIR.is_dir()
+            dry_dir = RADIO_VAULT_LOCAL_DIR / "人声" / "报话"
+            effects_dir = RADIO_VAULT_LOCAL_DIR / "电台音效"
+            dry_count = len(list(dry_dir.glob("*.wav"))) if local_ok and dry_dir.is_dir() else 0
+            eff_count = len(list(effects_dir.glob("*.wav"))) if local_ok and effects_dir.is_dir() else 0
+            effects_source = "scavenger-synth-v2"
+            vault_version = "1.1.0"
+            idx_file = RADIO_VAULT_DOCS_DIR / "索引.json"
+            if idx_file.is_file():
+                try:
+                    idx_meta = json.loads(idx_file.read_text(encoding="utf-8"))
+                    effects_source = str(idx_meta.get("effectsSource") or effects_source)
+                    vault_version = str(idx_meta.get("vaultVersion") or vault_version)
+                except (OSError, json.JSONDecodeError):
+                    pass
+            self._send_json({
+                "ok": True,
+                "available": local_ok and dry_count > 0,
+                "dryCount": dry_count,
+                "effectCount": eff_count,
+                "effectsSource": effects_source,
+                "vaultVersion": vault_version,
             }, send_body=send_body)
             return
 
@@ -1115,7 +1159,7 @@ class UnifiedHandler(SimpleHTTPRequestHandler):
         if raw_path in ("/api/status", "/api/ui-spec/status"):
             self._send_json({
                 "app": "scavenger-ui-ux-live-spec",
-                "version": "V2.3",
+                "version": "V3.0",
                 "unified_server": True,
                 "port": self.server.server_port,
                 "source_sha256": compute_ui_spec_sha(),

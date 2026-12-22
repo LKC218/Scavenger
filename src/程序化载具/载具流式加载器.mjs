@@ -41,11 +41,14 @@ export class ProceduralVehicleLoader {
     };
     this._activeStyleHandles = new Map();
     this._disposed = false;
+    this.skipTextures = Boolean(options.skipTextures || !renderer);
 
-    this.ktx2Loader = new KTX2Loader()
-      .setTranscoderPath(options.basisPath || '/vendor/examples/jsm/libs/basis/')
-      .setWorkerLimit(2)
-      .detectSupport(renderer);
+    this.ktx2Loader = this.skipTextures
+      ? null
+      : new KTX2Loader()
+          .setTranscoderPath(options.basisPath || '/vendor/examples/jsm/libs/basis/')
+          .setWorkerLimit(2)
+          .detectSupport(renderer);
 
     this.texPromiseCache = new Map();
     this.texResolved = new Map();
@@ -549,6 +552,22 @@ export class ProceduralVehicleLoader {
     return p;
   }
 
+  /**
+   * 仅拉取并解码纯净无贴图载具三维几何体（跳过一切 KTX2 贴图下载与风格化描边包装），
+   * 专供作战大厅微缩沙盘等需要原厂高精度气动曲面「素模白模」的场景按需复用。
+   */
+  async loadUntexturedScene(slug, lodLevel = 0) {
+    const entryKey = `models/${slug}/lod${lodLevel}.glb`;
+    const glbBuf = await this._fetchEntryBytes(entryKey, `${this.baseUrl}/models/${slug}/lod${lodLevel}.glb`);
+    const {cleanBuffer} = this._extractAndStripExternalTextures(glbBuf);
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const gltf = await new Promise((resolve, reject) => {
+      loader.parse(cleanBuffer, '', resolve, reject);
+    });
+    gltf.scene.updateMatrixWorld(true);
+    return gltf.scene;
+  }
+
   _extractAndStripExternalTextures(glbBuf) {
     const u8 = new Uint8Array(glbBuf);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -718,7 +737,7 @@ export class ProceduralVehicleLoader {
     }
     this.texResolved.clear();
     this.texPromiseCache.clear();
-    this.ktx2Loader.dispose();
+    this.ktx2Loader?.dispose();
     this.envMap = null;
     this.farArchiveBuffer = null;
   }

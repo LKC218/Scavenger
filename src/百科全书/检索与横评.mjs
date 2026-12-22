@@ -78,16 +78,16 @@ export function renderCompareSlider(pair) {
   return `
     <div class="cx-compare-card" data-cx-compare style="--cx-split: 52%;">
       <div class="cx-compare-head">
-        <span class="cx-compare-eyebrow">REALITY VS IN-GAME · 实拍 ↔ 本仓 3D 对照</span>
+        <span class="cx-compare-eyebrow">REALITY VS IN-GAME · 实拍 ↔ 游戏模型 对照</span>
         <span class="cx-compare-hint">拖动或按 ← / → 对比还原度</span>
       </div>
       <div class="cx-compare-stage" data-cx-stage>
         <img class="cx-compare-img cx-compare-img--model" src="${escHtml(pair.model.url)}" alt="Scavenger 3D：${escHtml(pair.model.variant || pair.model.caption)}" decoding="async" />
         <img class="cx-compare-img cx-compare-img--real" src="${escHtml(pair.real.url)}" alt="真实装备：${escHtml(pair.real.variant || pair.real.caption)}" decoding="async" />
-        <span class="cx-compare-tag cx-compare-tag--real">真实实拍 · ${escHtml(pair.real.variant || '')}</span>
-        <span class="cx-compare-tag cx-compare-tag--model">本仓 3D · ${escHtml(pair.model.variant || '')}</span>
+        <span class="cx-compare-tag cx-compare-tag--real">实拍 · ${escHtml(pair.real.variant || '')}</span>
+        <span class="cx-compare-tag cx-compare-tag--model">游戏模型 · ${escHtml(pair.model.variant || '')}</span>
         <div class="cx-compare-divider" aria-hidden="true"></div>
-        <button type="button" class="cx-compare-knob" role="slider" aria-label="实拍与本仓 3D 对比滑杆" aria-valuemin="8" aria-valuemax="92" aria-valuenow="52" data-cx-knob>
+        <button type="button" class="cx-compare-knob" role="slider" aria-label="实拍与游戏模型 对比滑杆" aria-valuemin="8" aria-valuemax="92" aria-valuenow="52" data-cx-knob>
           <span aria-hidden="true">◀ ▶</span>
         </button>
       </div>
@@ -195,7 +195,7 @@ export function renderCompareLab(entries, articleMap, selectedSlugs, currentSlug
     <section class="cx-lab" id="cx-sec-lab" data-cx-spy="cx-sec-lab" aria-labelledby="cx-lab-h">
       <div class="cx-lab-head">
         <div>
-          <span class="cx-lab-eyebrow">CROSS-CRAFT COMPARISON · 动态装备横评台</span>
+          <span class="cx-lab-eyebrow">CROSS-CRAFT COMPARISON · 装备对比</span>
           <h2 id="cx-lab-h">多装备核心规格对照</h2>
         </div>
         <span class="cx-lab-sub">数据实时抽取自各条目档案 · 已勾选 ${selected.length} 项</span>
@@ -216,6 +216,9 @@ export function createCommandPalette({ modal, backdrop, input, list, closeBtn, g
   if (!modal || !input || !list) return null;
 
   let activeIdx = 0;
+  let revision = 0;
+  let loading = false;
+  let incomplete = false;
   let hits = [];
   let lastFocus = null;
 
@@ -262,6 +265,8 @@ export function createCommandPalette({ modal, backdrop, input, list, closeBtn, g
     const pool = buildSearchPool();
     hits = (q ? pool.filter((item) => item.keywords.includes(q)) : pool.filter((item) => item.kind === '条目')).slice(0, 12);
     if (activeIdx >= hits.length) activeIdx = 0;
+    list.setAttribute('aria-busy', String(loading));
+    const status = loading ? '正在加载术语…' : incomplete ? '部分术语未能加载，请重新打开搜索重试。' : '';
     list.innerHTML = hits.length
       ? hits.map((item, idx) => `
           <li role="option" aria-selected="${idx === activeIdx}">
@@ -273,14 +278,26 @@ export function createCommandPalette({ modal, backdrop, input, list, closeBtn, g
               </span>
               <kbd aria-hidden="true">↵</kbd>
             </button>
-          </li>`).join('')
-      : '<li class="cx-cmd-empty">没有找到匹配的装备或术语，请换个关键词试试。</li>';
+          </li>`).join('') + (status ? `<li class="cx-cmd-empty" role="status">${status}</li>` : '')
+      : `<li class="cx-cmd-empty" role="status">${status || '未找到匹配的装备或术语，请换个关键词。'}</li>`;
   }
 
-  function open(initialQuery = '') {
+  function open(initialQuery = '', pending = null) {
     if (!modal.hidden) { input.focus(); return; }
     lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.hidden = false;
+    const current = ++revision;
+    loading = Boolean(pending);
+    incomplete = false;
+    if (pending) {
+      const finish = (failed) => {
+        if (current !== revision || modal.hidden) return;
+        loading = false;
+        incomplete = failed || getEntries().some(entry => !getArticleCache().has(entry.id));
+        renderHits();
+      };
+      Promise.resolve(pending).then(() => finish(false), () => finish(true));
+    }
     input.value = initialQuery;
     activeIdx = 0;
     renderHits();
@@ -290,6 +307,7 @@ export function createCommandPalette({ modal, backdrop, input, list, closeBtn, g
   function close() {
     if (modal.hidden) return;
     modal.hidden = true;
+    revision++;
     if (lastFocus && document.contains(lastFocus)) {
       lastFocus.focus({ preventScroll: true });
     }

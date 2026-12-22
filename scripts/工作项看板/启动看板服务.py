@@ -97,7 +97,7 @@ STATIC_ALLOW = {
     "/app.mjs": ("应用.mjs", "text/javascript; charset=utf-8"),
 }
 
-# 只读复用项目 Code SSOT V2.2 共享界面规范源（18800 仍保持完全独立进程，不依赖 8800）
+# 只读复用项目 Code SSOT V2.3 共享界面规范源（18800 仍保持完全独立进程，不依赖 8800）
 UI_STATIC_ALLOW = {
     "/ui/令牌.css": ("令牌.css", "text/css; charset=utf-8"),
     "/ui/组件.css": ("组件.css", "text/css; charset=utf-8"),

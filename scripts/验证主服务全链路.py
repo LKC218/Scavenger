@@ -42,6 +42,8 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             ui_codes[rt] = resp.status
     ok_health = (
         health.get("status") == "ok"
+        and health.get("ui_spec_version") == api_st.get("version") == "V3.0"
+        and health.get("render_baseline") == "stylized-540p-v1"
         and health.get("source_sha256") == api_st.get("source_sha256")
         and api_st.get("app") == "scavenger-ui-ux-live-spec"
         and all(v == 200 for v in ui_codes.values())
@@ -52,7 +54,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
         "--enable-webgl",
         "--ignore-gpu-blocklist",
         "--use-gl=angle",
-        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
     ]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=channel, headless=not headed, args=launch_args)
@@ -65,6 +67,13 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.goto(f"{base_url}/", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("() => window.__SCV_APP__?.ready === true", timeout=20000)
             report["browser_version"] = browser.version
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().ready", timeout=30000)
+            air = page.evaluate("window.__SCV_APP__.getAirHomeState()")
+            no_video = page.evaluate("""() => !document.querySelector('#view-lobby video,#shell-optical-backdrop')
+                && !performance.getEntriesByType('resource').some(e =>
+                  /主菜单光学背景|[.]mp4|[.]webm/i.test(decodeURI(e.name)))""")
+            record("机场大厅加载地图与展件且无旧视频请求", no_video and air["active"] and air["buildings"] > 0
+                   and air["samples"] > 0 and air["triangles"] > 0 and air["canvas"][1] == 540, air)
             lobby_info = page.evaluate(
                 """() => ({
                     view: window.__SCV_APP__.getView(),
@@ -72,12 +81,55 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                     selectCount: document.querySelectorAll('select').length,
                 })"""
             )
+            page.evaluate("document.fonts.ready")
+            page.wait_for_function("""() => !document.querySelector('.air-hero').getAnimations({subtree:true})
+                .some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)""")
             page.screenshot(path=str(out_dir / "01-4A主菜单大厅.png"))
+            ruler = page.locator("#air-ruler")
+            bounds = ruler.bounding_box()
+            x, y = bounds["x"], bounds["y"] + bounds["height"] / 2
+            page.mouse.move(x + 8, y)
+            page.mouse.down()
+            page.mouse.move(x + bounds["width"] - 2, y, steps=5)
+            preview = ruler.get_attribute("data-preview")
+            stayed = page.evaluate("window.__SCV_APP__.getAirHomeState().slug") == air["slug"]
+            page.mouse.up()
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'lakeside_skyline'")
+            ruler.press("Home")
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'airbase_hub'")
+            page.mouse.wheel(0, 100)
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'industrial_furnace'")
+            record("标尺拖动预选、松手切换、键盘和滚轮换站", stayed and "东南湖岸天际" in (preview or "")
+                   and ruler.get_attribute("aria-valuenow") == "2")
+            for slug in ("industrial_furnace", "lakeside_skyline", "airbase_hub"):
+                page.locator(f'[data-landmark="{slug}"]').click()
+                page.wait_for_function("slug => window.__SCV_APP__.getAirHomeState().slug === slug", arg=slug)
+            page.locator("#air-map").click()
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().overviewSettled")
+            overview = page.evaluate("window.__SCV_APP__.getAirHomeState().overview")
+            page.keyboard.press("Escape")
+            record("切换三个展件与总览返回", overview and not page.evaluate("window.__SCV_APP__.getAirHomeState().overview")
+                   and page.evaluate("window.__SCV_APP__.getArmoryState().rosterSlugs") == lobby_info["armory"]["rosterSlugs"])
+            page.keyboard.press("p")
+            page.keyboard.press("l")
+            page.keyboard.press("x")
+            clean = page.evaluate("window.__SCV_APP__.getAirHomeState()")
+            page.keyboard.press("Escape")
+            page.keyboard.press("l")
+            page.keyboard.press("p")
+            restored = page.evaluate("window.__SCV_APP__.getAirHomeState()")
+            record("暂停、线稿与隐藏界面可以独立恢复", all(clean[k] and not restored[k] for k in ("paused", "line", "clean")))
 
             # 切到系统设置调整物理尺码、HUD 材质与音效再切回默认以确认持久化
             page.locator('#lobby-sweep-menu button[data-goto="/settings"]').click()
             page.wait_for_timeout(120)
-            page.locator('#set-cat-nav button[data-cat="hud"]').click()
+            page.locator('#set-cat-nav button[data-cat="video"]').focus()
+            page.keyboard.press("End")
+            page.wait_for_function("document.querySelector('.sheet-number').textContent === '04'")
+            page.keyboard.press("Home")
+            page.keyboard.press("ArrowDown")
+            page.wait_for_function("document.querySelector('.sheet-number').textContent === '02'")
+            record("设置分类键盘切换与预览页码同步", page.locator('.set-cat-pane[data-pane="hud"]').is_visible())
             page.locator('.set-row[data-preview="hudGlass"]').hover()
             page.locator('.set-row[data-preview="hudGlass"]').focus()
             page.wait_for_timeout(150)
@@ -86,7 +138,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.locator('#set-hud-glass-seg button[data-glass="solid"]').click()
             glass_dom_solid = page.evaluate("document.documentElement.dataset.uiGlass")
             page.locator('#set-cat-nav button[data-cat="audio"]').click()
-            page.locator("#set-sfx-toggle").click()
+            page.locator("#set-veh-audio-toggle").click()
             prefs_after = page.evaluate("window.__SCV_APP__.getPrefs()")
             page.locator("#set-reset-prefs").click()
             glass_dom_reset = page.evaluate("document.documentElement.dataset.uiGlass")
@@ -104,6 +156,24 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             )
             record("4A主菜单大厅加载与系统设置持久化闭环", ok_lobby, {"lobby": lobby_info, "prefs_after": prefs_after, "glass_dom_solid": glass_dom_solid, "glass_dom_reset": glass_dom_reset})
 
+            # 用真实焦点与转盘切回大厅，验证机场恢复、过渡清理和前后页交接。
+            page.keyboard.press("t")
+            page.locator('#terminal[open] [data-place="5"]').click()
+            page.wait_for_function("location.pathname === '/' && window.__SCV_APP__.getAirHomeState().ready")
+            page.locator(".ui-field-wipe").wait_for(state="detached")
+            record("机械导航返回大厅与机场展台恢复", page.evaluate("window.__SCV_APP__.getAirHomeState().active"))
+
+            # 同一转盘再次打开时应读取刚选中的模式，中心标签和最终路由都要跟随。
+            page.locator('#lobby-mode-strip [data-mode="sandbox"]').click()
+            page.keyboard.press("t")
+            play_item = page.locator('#terminal[open] [data-place="1"]')
+            play_item.focus()
+            label = page.locator('#terminal .dial-label strong').inner_text()
+            play_item.click()
+            # 确认主服务已响应此次跳转，完整地图在后续实战步骤加载。
+            page.wait_for_url(f"{base_url}/play?mode=sandbox", wait_until="commit")
+            record("转盘沿用大厅自由演训模式", label == "进入演训", {"label": label, "url": page.url})
+
             # 3. 4B 129车武器库 (/armory) 真3D流式渲染、搜索空态与编队持久化
             page.goto(f"{base_url}/armory", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("() => window.__SCV_APP__?.ready === true && window.__SCV_APP__.getArmoryState().total === 129", timeout=20000)
@@ -111,12 +181,29 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             m1a2_state = page.evaluate("window.__SCV_APP__.getArmoryState()")
             page.screenshot(path=str(out_dir / "02-4B武器库129载具3D整备.png"))
 
-            # 切换空中载具 US_AH64D 并加入第4辆进编队
+            selected = page.locator('#archive-strip [aria-current="true"]')
+            page.wait_for_function("document.querySelectorAll('#archive-strip .ui-veh-sprite.is-ready').length === 5")
+            selected.focus()
+            page.keyboard.press("ArrowRight")
+            switched = page.evaluate("window.__SCV_APP__.getArmoryState().selectedSlug")
+            page.keyboard.press("ArrowLeft")
+            page.locator("#archive-more").click()
+            page.locator("#armory-dossier").wait_for(state="visible")
+            page.keyboard.press("Escape")
+            record("五张档案缩略图、方向键往返与详情独立退出",
+                   switched != m1a2_state["selectedSlug"] and page.locator("#armory-dossier").is_hidden()
+                   and page.evaluate("window.__SCV_APP__.getArmoryState().selectedSlug") == m1a2_state["selectedSlug"]
+                   and page.evaluate("location.pathname") == "/armory")
+
+            # 从档案展开目录，验证搜索空态、选择后自动收起和编队联动。
+            page.locator("#armory-catalog-open").click()
             page.locator("#armory-search").fill("NOT_EXISTS_KEYWORD_999")
             page.wait_for_timeout(80)
             empty_shown = page.evaluate("document.getElementById('armory-empty').hidden === false")
             page.locator("#armory-reset-filter").click()
-            page.evaluate("window.__SCV_APP__.selectVehicle('US_LAV25')")
+            page.locator("#armory-search").fill("US_LAV25")
+            page.locator('#armory-list [data-slug="US_LAV25"]').first.click()
+            page.locator("#armory-catalog-open").wait_for(state="visible")
             page.wait_for_function("() => window.__SCV_APP__.getArmoryState().selectedSlug === 'US_LAV25' && window.__SCV_APP__.getArmoryState().stage.meshCount > 0", timeout=30000)
             page.locator("#armory-toggle-roster").click()
             roster_after = page.evaluate("window.__SCV_APP__.getArmoryState().rosterSlugs")
@@ -129,10 +216,58 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             )
             record("4B 129车武器库真3D Range流式展台、空态与编队选配", ok_armory, {"m1a2": m1a2_state, "empty": empty_shown, "roster": roster_after})
 
+            # 跨过紧凑与常规布局的分界，逐个验证六槽中心没有被出击按钮遮住。
+            for width, height in [(960, 540), (1199, 674), (1200, 675), (1201, 675), (1280, 540)]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_function("""() => {
+                    const slots = document.querySelectorAll('.armory-squad-slot');
+                    return slots.length === 6 && [...slots, document.querySelector('.armory-deploy-btn')].every(el => {
+                        const r = el.getBoundingClientRect();
+                        return r.width > 0 && r.height > 0 && r.left >= 0 && r.top >= 0 &&
+                            r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 &&
+                            el.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+                    });
+                }""", timeout=5000)
+            page.set_viewport_size({"width": 1600, "height": 960})
+            record("五种画幅下六个编队槽与出击按钮均可点击", True)
+
+            page.locator('#view-armory [data-goto="/settings"]').first.click()
+            page.locator('#view-settings .set-cat-nav').wait_for(state="visible")
+            page.goto(f"{base_url}/codex", wait_until="domcontentloaded")
+            film = page.locator('.cx-film button')
+            finder = page.locator(".cx-registration").bounding_box()
+            x, y = finder["x"] + finder["width"] / 2, finder["y"] + finder["height"] / 2
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x - 90, y, steps=6)
+            page.mouse.up()
+            swiped = film.nth(1).get_attribute("aria-pressed") == "true"
+            film.nth(1).focus()
+            page.keyboard.press("ArrowLeft")
+            rewound = film.first.get_attribute("aria-pressed") == "true"
+            page.keyboard.press("ArrowRight")
+            target = page.locator(".cx-shutter").get_attribute("href")
+            page.locator(".cx-shutter").click()
+            page.locator(".cx-hero h1").wait_for()
+            opened = page.evaluate("location.pathname")
+            page.locator('.cx-crumbs [data-cx-link]').first.click()
+            page.locator('.cx-film [aria-pressed="true"]').wait_for()
+            record("百科胶片切换、阅读、返回定位与进度",
+                   swiped and rewound and opened == target and film.nth(1).get_attribute("aria-pressed") == "true"
+                   and "已阅" in page.locator(".cx-shot").inner_text())
+
             # 4. 4C 9km大地图实战 (/play) + 过渡管线保留 + 暂停与LIFO ESC
             page.goto(f"{base_url}/play?aspect=16:9", wait_until="domcontentloaded", timeout=45000)
             page.wait_for_function("() => window.__SCV_MAP__ && window.__SCV_MAP__.isCoreReady() === true", timeout=60000)
-            page.wait_for_timeout(500)
+            page.wait_for_function("window.__SCV_MAP__.getBootCurtainState().dismissed", timeout=45000)
+            page.wait_for_selector('#hud-cards-grid [data-field-slot="1"]')
+            record("入场后光圈释放，名牌快捷键与实战槽位同源",
+                   page.locator('.ui-field-iris').count() == 0 and
+                   page.evaluate('''() => {
+                     const unit = window.__SCV_INTERACTION__.adapter.getUnits()[0];
+                     return document.querySelector('.ground-mark[data-field-slot="1"]')?.dataset.unitId === unit.id &&
+                       document.querySelector('#hud-cards-grid [data-field-slot="1"]').dataset.slug === unit.slug;
+                   }'''))
             play_state = page.evaluate(
                 """() => {
                     const cv = document.querySelector('#canvas-host > canvas');
@@ -152,8 +287,23 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                     hasArmoryLink: Boolean(document.querySelector('#pause-overlay a[href="/armory"]')),
                 })"""
             )
+            dial = page.locator("#pause-stage-center .field-knob")
+            dial.focus()
+            dial.press("ArrowRight")
+            dial.press("Enter")
+            page.wait_for_function("window.__SCV_MAP__.isPauseSettingsOpen()")
             page.keyboard.press("Escape")
-            page.wait_for_timeout(100)
+            dial.wait_for(state="visible")
+            dial.press("Home")
+            dial.press("ArrowRight")
+            dial.press("ArrowRight")
+            dial.press("Enter")
+            page.wait_for_function("window.__SCV_MAP__.isPauseControlsOpen()")
+            page.keyboard.press("Escape")
+            dial.wait_for(state="visible")
+            record("暂停转盘依次进入设置与操作指南，Esc 逐层返回", page.evaluate("window.__SCV_MAP__.getUiHudState().paused"))
+            page.keyboard.press("Escape")
+            page.locator("#pause-overlay").wait_for(state="hidden")
             page.screenshot(path=str(out_dir / "03-4C实战9km大地图.png"))
             ok_play = (
                 play_state["canvasAttr"] == [960, 540]
@@ -165,6 +315,29 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             )
             record("4C 9km大地图540p实战、过渡管线完整保留与暂停主入口闭环", ok_play, {"play": play_state, "pause": pause_links})
 
+            page.evaluate("window.__SCV_ECONOMY__.openDefeatOverlay()")
+            page.locator("#hud-defeat-overlay").wait_for(state="visible")
+            page.keyboard.press("Escape")
+            record("战报读取当前快照并可关闭", not page.evaluate("window.__SCV_ECONOMY__.isDefeatOverlayOpen()"))
+
+            # 特大 UI 也要保留详情入口，检查实际点击位置而非只看是否在视口内。
+            page.evaluate("window.__SCV_MAP__.setAspectProfile('full')")
+            page.evaluate("window.__SCV_MAP__.setUiSize('xl')")
+            for width, height in [(960, 540), (1120, 630), (1280, 540), (1280, 720), (1440, 810)]:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_function("""() => {
+                    const box = id => document.getElementById(id).getBoundingClientRect();
+                    const detail = document.getElementById('btn-unit-detail-toggle');
+                    const r = detail.getBoundingClientRect();
+                    return box('hud-top-center-notch').right <= box('hud-top-right-notch').left + 1 &&
+                        box('hud-fw-support-dock').bottom <= box('hud-inspector').top + 1 &&
+                        detail.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+                }""", timeout=5000)
+            page.evaluate("size => window.__SCV_MAP__.setUiSize(size)", play_state["hud"]["uiSize"])
+            page.evaluate("aspect => window.__SCV_MAP__.setAspectProfile(aspect)", play_state["hud"]["aspectKey"])
+            page.set_viewport_size({"width": 1600, "height": 960})
+            record("五种特大界面尺寸下顶栏与右栏互不遮挡", True)
+
             # 5. /editor 自动展开地图编辑器抽屉并实时放置高楼验证物理派生
             page.goto(f"{base_url}/editor?aspect=16:9", wait_until="domcontentloaded", timeout=45000)
             page.wait_for_function("() => window.__SCV_MAP__ && window.__SCV_MAP__.isCoreReady() === true", timeout=60000)
@@ -175,7 +348,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             nav_txt = page.locator("#ui-ed-nav").inner_text()
             record("/editor自动展开地图编辑抽屉并实时物理派生阻断", editor_open and ("1 个动态" in obb_txt) and ("阻断" in nav_txt), {"editor_open": editor_open, "obb": obb_txt, "nav": nav_txt})
 
-            # 6. /ui-spec V2.2 活体规范台全面检视
+            # 6. /ui-spec V3.0 活体规范台全面检视
             page.goto(f"{base_url}/ui-spec", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("() => window.uiSpec?.ready === true", timeout=20000)
             spec_check = page.evaluate(
@@ -193,9 +366,9 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             page.keyboard.press("Escape")
             page.wait_for_function("() => document.getElementById('v22-modal-backdrop')?.hidden === true", timeout=2500)
             modal_closed = page.evaluate("document.getElementById('v22-modal-backdrop').hidden === true")
-            page.screenshot(path=str(out_dir / "04-UI规范台V2_3.png"))
+            page.screenshot(path=str(out_dir / "04-UI规范台V3_0.png"))
             ok_spec = (
-                spec_check["version"] == "V2.3"
+                spec_check["version"] == "V3.0"
                 and spec_check["v22Ready"] is True
                 and spec_check["v23Ready"] is True
                 and spec_check["has640Text"] is False
@@ -203,7 +376,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 and modal_open
                 and modal_closed
             )
-            record("/ui-spec V2.3无640px/死类名残留且全组件与动效实验室可用", ok_spec, spec_check)
+            record("/ui-spec V3.0无640px/死类名残留且全组件与动效实验室可用", ok_spec, spec_check)
 
             # 7. 并入的开发与工具子路由 HTTP 200 与零报错加载核验
             dev_states = {}

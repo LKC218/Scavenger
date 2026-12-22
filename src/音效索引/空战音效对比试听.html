@@ -567,14 +567,17 @@
       gap: 8px;
     }
   </style>
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
 </head>
-<body>
+<body data-sheet="sound">
   <header class="topbar">
     <div class="topbar-inner">
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
         <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
           <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span>
-        </a>
+        </a><button class="ui-sheet-index ui-field-trigger" type="button" title="机械导航 (T)" aria-label="机械导航" aria-keyshortcuts="T" aria-haspopup="dialog">06</button>
         <div class="brand">
           <h1>A-10C 空战音效快速 A/B 对比试听台</h1>
           <p>直连本机统一资料库 /media/*.ogg（零外部依赖）｜点击即切自动防叠音｜空格键一键停止</p>
