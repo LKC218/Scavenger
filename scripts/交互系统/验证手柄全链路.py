@@ -421,13 +421,13 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
     st_bt = page.evaluate("window.__SCV_APP__.refreshGamepadDiagnostics()")
     page.screenshot(path=str(out_dir / "scav21-settings-tier2-bt.png"), full_page=True)
 
-    # 6 项偏好修改 + 刷新持久化验证 + 零原生 <select>
+    # 5 项已开放偏好修改 + 刷新持久化验证 + 未开放扬声器禁用态 + 零原生 <select>
     page.locator("#set-input-prompt-select .ui-select-trigger").click()
     page.locator('#set-input-prompt-select .ui-select-option[data-val="ps5"]').click()
     page.locator("#set-ps-swap-toggle").click()
     page.locator("#set-ds-gyro-toggle").click()
     page.locator("#set-exp-fold summary").click()
-    page.locator("#set-ds-speaker-toggle").click()
+    spk_disabled_before = page.locator("#set-ds-speaker-toggle").is_disabled()
     page.evaluate(
         """() => {
             const setRange = (id, val) => {
@@ -449,6 +449,7 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
             swapChecked: document.getElementById('set-ps-swap-toggle')?.getAttribute('aria-checked'),
             gyroChecked: document.getElementById('set-ds-gyro-toggle')?.getAttribute('aria-checked'),
             spkChecked: document.getElementById('set-ds-speaker-toggle')?.getAttribute('aria-checked'),
+            spkDisabled: document.getElementById('set-ds-speaker-toggle')?.disabled === true,
             trigTxt: document.getElementById('set-ds-trigger-txt')?.textContent,
             hapTxt: document.getElementById('set-ds-haptic-txt')?.textContent,
         })"""
@@ -472,7 +473,9 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
         and abs(persisted["prefs"]["dualsenseTriggerIntensity"] - 0.65) < 0.02
         and abs(persisted["prefs"]["dualsenseHapticIntensity"] - 0.55) < 0.02
         and persisted["prefs"]["dualsenseGyroEnabled"] is False
-        and persisted["prefs"]["dualsenseSpeakerEnabled"] is True
+        and spk_disabled_before is True
+        and persisted["spkDisabled"] is True
+        and persisted["spkChecked"] == "false"
         and persisted["swapChecked"] == "true"
         and persisted["gyroChecked"] == "false"
         and persisted["trigTxt"] == "65%"
@@ -481,7 +484,7 @@ def verify_wave2(page, base_url: str, out_dir: Path, record) -> None:
         and reset_prefs["psConfirmSwap"] is False
         and reset_prefs["dualsenseGyroEnabled"] is True
     )
-    record("SCAV-21: /settings 五态诊断切换、Steam冲突指引与 6 项冻结偏好持久化", ok_s21, {
+    record("SCAV-21: /settings 五态诊断切换、Steam冲突指引与偏好持久化（含未开放扬声器禁用态）", ok_s21, {
         "states": [st_none, st_t1, st_steam, st_bt["state"]],
         "steam_guide_visible": steam_guide_visible,
         "persisted": persisted,
