@@ -1,0 +1,23 @@
+{
+  "schema": "scavenger-special-units-v1",
+  "version": "1.0.0",
+  "units": [
+    {
+      "slug": "SP_ZHONGYA_04_FLAME",
+      "id": "special:SP_ZHONGYA_04_FLAME",
+      "name": "ZHONGYA-04 喷火型",
+      "category": "special",
+      "kind": "special_bot",
+      "channel": "special",
+      "armoryOnly": true,
+      "modelUrl": "/public/assets/special-units/ZHONGYA-04-flame.glb",
+      "portraitUrl": "/public/assets/special-units/portraits/SP_ZHONGYA_04_FLAME.webp",
+      "defaultClip": "待机",
+      "demoClip": "四足巡逻",
+      "clips": ["待机", "四足巡逻", "警备展开", "双侧脉冲", "休眠唤醒", "天线扫描", "弹跳自检", "分解展示"],
+      "flameNozzleHint": "火焰外饰",
+      "dimensions": { "wid": 1.15, "hei": 1.6, "len": 1.16 },
+      "meshopt": true
+    }
+  ]
+}

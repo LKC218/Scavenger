@@ -919,9 +919,19 @@ export function createArmoryLiveryController({ button = null, THREE: THREEInst =
   let activeSlug = '';
   let activeRoot = null;
   let activeLiveryId = 'original';
+  let customAdapter = null;
 
   function syncButton() {
     if (!button) return;
+    if (customAdapter) {
+      button.hidden = false;
+      const isSpecial = activeLiveryId !== 'original';
+      button.textContent = isSpecial ? '涂装 · 隔离护卫' : '涂装 · 原版白甲';
+      button.classList.toggle('is-active', isSpecial);
+      button.setAttribute('aria-pressed', String(isSpecial));
+      button.title = isSpecial ? '当前：方案 A 隔离护卫生化涂装（点击切换原版白甲对照）' : '当前：原版白甲（点击切换方案 A 隔离护卫生化涂装）';
+      return;
+    }
     const supported = hasVehicleLiverySupport(activeSlug);
     button.hidden = !supported;
     if (!supported) return;
@@ -934,6 +944,11 @@ export function createArmoryLiveryController({ button = null, THREE: THREEInst =
   }
 
   function applyMode(nextId) {
+    if (customAdapter) {
+      activeLiveryId = customAdapter.setMode(nextId);
+      syncButton();
+      return activeLiveryId;
+    }
     const supported = hasVehicleLiverySupport(activeSlug);
     const resolved = supported && Object.hasOwn(VEHICLE_LIVERY_PRESETS, nextId) ? nextId : 'original';
     activeLiveryId = resolved;
@@ -945,7 +960,7 @@ export function createArmoryLiveryController({ button = null, THREE: THREEInst =
   }
 
   button?.addEventListener?.('click', () => {
-    if (!hasVehicleLiverySupport(activeSlug)) return;
+    if (!customAdapter && !hasVehicleLiverySupport(activeSlug)) return;
     const idx = ARMORY_PREVIEW_CYCLE.indexOf(activeLiveryId);
     const nextId = ARMORY_PREVIEW_CYCLE[(idx + 1) % ARMORY_PREVIEW_CYCLE.length];
     applyMode(nextId);
@@ -956,8 +971,15 @@ export function createArmoryLiveryController({ button = null, THREE: THREEInst =
 
   return Object.freeze({
     bindVehicle(slug, root, initialLiveryId = 'original') {
+      customAdapter = null;
       activeSlug = normalizeVehicleSlug(slug);
       activeRoot = root || null;
+      return applyMode(initialLiveryId);
+    },
+    bindCustom(adapter, initialLiveryId = 'airlift_bio_escort') {
+      customAdapter = adapter || null;
+      activeSlug = '';
+      activeRoot = null;
       return applyMode(initialLiveryId);
     },
     setMode(liveryId) {
@@ -966,6 +988,7 @@ export function createArmoryLiveryController({ button = null, THREE: THREEInst =
     getMode: () => activeLiveryId,
     syncEnvMap: envMap => syncVehicleLiveryEnvMap(envMap),
     clear() {
+      customAdapter = null;
       activeRoot = null;
     },
   });

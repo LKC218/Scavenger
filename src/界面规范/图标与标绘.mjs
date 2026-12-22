@@ -50,15 +50,13 @@ export const VEHICLE_SILHOUETTES = Object.freeze({
   cas: PATH_CAS,
   fighter: 'M12.0 1.6 L13.8 7.4 L21.8 14.2 L21.8 16.4 L14.2 14.6 L14.0 17.6 L17.4 20.0 L17.4 21.6 L12.8 20.4 L12.0 22.2 L11.2 20.4 L6.6 21.6 L6.6 20.0 L10.0 17.6 L9.8 14.6 L2.2 16.4 L2.2 14.2 L10.2 7.4 Z M11.4 6.0 H12.6 V9.4 H11.4 Z',
   uav: 'M12.0 2.0 C13.2 2.0 13.8 3.2 13.5 5.4 L13.1 10.6 L23.0 11.4 V12.8 L13.0 12.6 L12.8 18.0 L16.2 20.8 L15.4 22.0 L12.0 19.8 L8.6 22.0 L7.8 20.8 L11.2 18.0 L11.0 12.6 L1.0 12.8 V11.4 L10.9 10.6 L10.5 5.4 C10.2 3.2 10.8 2.0 12.0 2.0 Z',
+  special_bot: 'M7.2 4.6 H16.8 L18.4 6.6 V11.4 L21.6 10.6 V13.2 L18.4 13.6 L17.6 15.0 H15.4 L17.8 19.8 H15.4 L13.4 15.6 H10.6 L8.6 19.8 H6.2 L8.6 15.0 H6.4 L5.6 13.6 L2.4 13.2 V10.6 L5.6 11.4 V6.6 Z M10.6 7.4 H13.4 V9.4 H10.6 Z M4.0 11.2 H5.2 V12.4 H4.0 Z M18.8 11.2 H20.0 V12.4 H18.8 Z',
   tank: PATH_MBT,
   heli: PATH_ATTACK_HELI,
   plane: PATH_CAS,
 });
 
-export const VEHICLE_PRIMARY_CLASSES = Object.freeze([
-  'mbt', 'ifv', 'recon', 'arty', 'aa', 'atgm', 'supply',
-  'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav',
-]);
+export const VEHICLE_PRIMARY_CLASSES = Object.freeze(['mbt', 'ifv', 'recon', 'arty', 'aa', 'atgm', 'supply', 'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav', 'special_bot']);
 
 /** 兵种元数据与标准贴地底盘环半径（米）。 */
 export const VEHICLE_META = Object.freeze({
@@ -74,6 +72,7 @@ export const VEHICLE_META = Object.freeze({
   cas: Object.freeze({ label: '对地攻击 / 炮艇', models: 'A-10C / AC-130 / AV-8B Harrier', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),
   fighter: Object.freeze({ label: '制空战斗 / 轰炸', models: 'F-22 / F-35 / F-15EX / F-16 / B-2', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),
   uav: Object.freeze({ label: '侦察 / 察打无人机', models: 'MQ-9 Reaper / MQ-1C / RQ-4 / RQ-7', layer: 'air', channel: 'plane', ringRadius: 4.8, routeOffset: 5.4 }),
+  special_bot: Object.freeze({ label: '特种无人战备', models: 'ZHONGYA-04 喷火型', layer: 'ground', channel: 'special', ringRadius: 2.2, routeOffset: 2.5 }),
   tank: Object.freeze({ label: '主战坦克', models: 'M1A2 / M1A1 / M10 / M60', layer: 'ground', channel: 'ground', ringRadius: 4.8, routeOffset: 5.1 }),
   heli: Object.freeze({ label: '武装直升机', models: 'AH-64D/E / AH-1Z / RAH-66 / OH-58', layer: 'air', channel: 'heli', ringRadius: 5.2, routeOffset: 5.5 }),
   plane: Object.freeze({ label: '固定翼攻击机', models: 'A-10C / AC-130 / AV-8B Harrier', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),
@@ -236,7 +235,7 @@ const TOKEN_FALLBACK = Object.freeze({
   heliFill: 'rgba(104, 200, 255, 0.15)',
   plane: '#b197fc',
   planeInner: '#dcd0ff',
-  planeFill: 'rgba(177, 151, 252, 0.15)',
+  planeFill: 'rgba(177, 151, 252, 0.15)', special: '#ff8c38', specialInner: '#ffd0a6', specialFill: 'rgba(255, 140, 56, 0.16)',
   select: '#ffef00',
   selectInner: '#fff78f',
   selectFill: 'rgba(255, 239, 0, 0.16)',
@@ -648,7 +647,7 @@ export function readSemanticPalette(root = typeof document !== 'undefined' ? doc
     heliFill: pick('--ui-ch-heli-fill', TOKEN_FALLBACK.heliFill),
     plane: pick('--ui-ch-plane', TOKEN_FALLBACK.plane),
     planeInner: pick('--ui-ch-plane-inner', TOKEN_FALLBACK.planeInner),
-    planeFill: pick('--ui-ch-plane-fill', TOKEN_FALLBACK.planeFill),
+    planeFill: pick('--ui-ch-plane-fill', TOKEN_FALLBACK.planeFill), special: pick('--ui-ch-special', TOKEN_FALLBACK.special), specialInner: pick('--ui-ch-special-inner', TOKEN_FALLBACK.specialInner), specialFill: pick('--ui-ch-special-fill', TOKEN_FALLBACK.specialFill),
     select: pick('--ui-state-select', TOKEN_FALLBACK.select),
     selectInner: pick('--ui-state-select-inner', TOKEN_FALLBACK.selectInner),
     selectFill: pick('--ui-state-select-fill', TOKEN_FALLBACK.selectFill),

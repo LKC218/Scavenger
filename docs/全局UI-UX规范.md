@@ -84,6 +84,7 @@
 | **地面载具通道** | `--ui-ch-ground`、`--ui-ch-ground-inner`、`--ui-ch-ground-fill` | `#38e5c0` / `#9bf5e0` | 坦克/步战/侦察/火炮/防空/反坦克/补给车贴地双环、名牌、地面航路与卡片左标 |
 | **旋翼直升机通道（30m）** | `--ui-ch-heli`、`--ui-ch-heli-inner`、`--ui-ch-heli-fill` | `#68c8ff` / `#bae4ff` | 武装与运输直升机贴地双环、30m 垂直虚线、空中幽灵与名牌 |
 | **固定翼攻击机通道（234m）** | `--ui-ch-plane`、`--ui-ch-plane-inner`、`--ui-ch-plane-fill` | `#b197fc` / `#dcd0ff` | 攻击机/战机/无人机**贴地主范围圈**（起伏高程采样 + 中心 100% 透空 + 贴轮廓深紫内缘柔光带 + 双层虚线描边与像素自适应切线箭头）、地面圆心十字、垂足同步滑动跟踪点、机头 `35°` 空中转向导引虚弧、高空航路与名牌 |
+| **特殊战备通道** | `--ui-ch-special`、`--ui-ch-special-inner`、`--ui-ch-special-fill` | `#ff8c38` / `#ffd0a6` | 特种无人战备（如 `ZHONGYA-04 喷火型`）武器库分类高亮、卡片左标与档案徽章 |
 | **选中焦点与主激活** | `--ui-state-select`、`--ui-state-select-inner`、`--ui-state-select-fill` | `#ffef00` / `#fff78f` | 信号黄主 CTA、选中外环、高空机身四角锁定框与键盘焦点环 |
 | **警戒 / 队列 / 待定** | `--ui-state-warn`、`--ui-state-warn-fill` | `#ffb800` | 工业琥珀黄：生化警戒灯、分区寻路准备路径与低弹药预警 |
 | **敌对 / 拒收 / 高危** | `--ui-state-danger`、`--ui-state-danger-fill` | `#ff5266` | 尸潮红区、障碍拒收红色幽灵、危急脉冲与不可逆危险确认按钮 |
@@ -122,6 +123,7 @@
 2. **`VEHICLE_SILHOUETTES`（12 大武器库兵种 ＋ 3 个兼容别名，`viewBox="0 0 24 24"`，`fill-rule="evenodd"`）**：
    - **地面 7 类（覆盖 77 款在库地面车型）**：`mbt`（主战坦克）、`ifv`（步战/装甲车）、`recon`（侦察/轻型突击）、`arty`（自行火炮/火箭）、`aa`（野战防空/导弹）、`atgm`（反坦克导弹车）、`supply`（后勤补给/工程）；
    - **空中 5 类（覆盖 52 款在库空中机型）**：`attack_heli`（武装直升机）、`trans_heli`（运输/倾转机）、`cas`（对地攻击/炮艇）、`fighter`（制空战斗/轰炸）、`uav`（侦察/察打无人机）；
+   - **特殊战备 1 类**：`special_bot`（特种无人战备，如 `ZHONGYA-04 喷火型` 四足喷火战犬）；
    - **向下兼容别名**：`tank`（映射 `mbt`）、`heli`（映射 `attack_heli`）、`plane`（映射 `cas`）。
 3. **`WEAPON_ICONS`（固定 4 大类通用武器剪影，`viewBox="0 0 24 24"`，`fill-rule="evenodd"`，由 `createWeaponIconSvg` / `resolveWeaponIconKind` 渲染）**：
    - `cannon`（机炮 / 火炮：三联弹链/膛口轮廓，覆盖 GAU-8/A、30mm 链炮、步战机炮、坦克主炮）；

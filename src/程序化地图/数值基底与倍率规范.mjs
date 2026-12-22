@@ -946,12 +946,44 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
       { id: 'uav_agm', kind: 'missile', name: 'AGM-114 察打导弹', ammo: 4, maxAmmo: 4, groundRangeM: 1400, minRangeM: 180, splashInnerM: 3.5, splashOuterM: 9, damage: 24, roleTag: '点选精打', inputMode: 'point_target' },
     ]),
   }),
+  special_bot: Object.freeze({
+    channel: 'special',
+    channelLabel: '特殊战备',
+    roleLabel: '特种无人战备',
+    subTitle: '四足突击喷火战犬 · 仅武器库展示',
+    cost: 160,
+    hp: 12,
+    armorText: '85 / 60',
+    speedKmh: 48,
+    opticsM: 1200,
+    caps: Object.freeze([
+      { k: '近距清障', score: 10, tone: 'special' },
+      { k: '四足越野', score: 9, tone: 'ground' },
+      { k: '低矮隐蔽', score: 8, tone: 'select' },
+    ]),
+    weapons: Object.freeze([
+      { id: 'sp_flamethrower', kind: 'cannon', name: '双联高压喷火器', ammo: 240, maxAmmo: 240, groundRangeM: 120, minRangeM: 0, splashInnerM: 6, splashOuterM: 14, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
+    ]),
+  }),
 });
 
 /**
  * 核心标杆车型精校覆写表（按 slug 对齐 brokenarrowstats.com 与 SCAV-6 实装口径）。
  */
 export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
+  SP_ZHONGYA_04_FLAME: Object.freeze({
+    shortName: 'ZHONGYA-04 喷火型',
+    subTitle: '四足无人喷火战犬 · 特殊战备',
+    cost: 160,
+    hp: 12,
+    armorText: '85 / 60',
+    speedKmh: 48,
+    opticsM: 1200,
+    sourceBadge: '特殊战备',
+    weapons: Object.freeze([
+      { id: 'zy04_twin_flamer', kind: 'cannon', name: '双侧火焰外饰喷射器', ammo: 240, maxAmmo: 240, groundRangeM: 120, minRangeM: 0, splashInnerM: 6, splashOuterM: 14, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
+    ]),
+  }),
   US_M1A2: Object.freeze({
     shortName: 'M1A2 SEP v3',
     subTitle: '重型主战坦克 · 反应甲强化',
@@ -1061,9 +1093,11 @@ const AIR_SLUG_RE = /(?:ah64|ah-?1|ah6|oh58|rah66|uh60|uh-?1|ch47|ch53|mh47|mh60
  */
 export function resolveVehicleKindFromRecord(recOrSlug = {}) {
   const rec = typeof recOrSlug === 'string' ? { slug: recOrSlug } : (recOrSlug || {});
-  const existing = String(rec?.iconKind || '').trim();
+  const existing = String(rec?.iconKind || rec?.kind || '').trim();
   if (existing && VEHICLE_ARCHETYPE_PROFILES[existing]) return existing;
+  if (rec?.category === 'special' || rec?.channel === 'special' || rec?.isSpecialUnit) return 'special_bot';
   const slug = String(rec?.slug || rec?.id || '').replace(/^model:/i, '').trim().toLowerCase();
+  if (slug.startsWith('sp_')) return 'special_bot';
   const isExplicitGround = rec?.category === 'ground' || rec?.role === 'ground';
   const isAir = !isExplicitGround && (
     rec?.category === 'air'
@@ -1195,10 +1229,11 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
   const merged = ov ? { ...proto, ...ov } : proto;
 
   const channel = recOrUnit?.channel || merged.channel || 'ground';
-  const isPlane = channel === 'plane' || recOrUnit?.role === 'fixed_wing' || iconKind === 'cas' || iconKind === 'fighter' || iconKind === 'uav';
-  const isHeli = !isPlane && (channel === 'heli' || recOrUnit?.role === 'helicopter' || iconKind === 'attack_heli' || iconKind === 'trans_heli');
-  const resolvedChannel = isPlane ? 'plane' : (isHeli ? 'heli' : 'ground');
-  const channelLabel = isPlane ? '固定翼' : (isHeli ? '旋翼' : '地面');
+  const isSpecial = channel === 'special' || iconKind === 'special_bot' || Boolean(recOrUnit?.isSpecialUnit);
+  const isPlane = !isSpecial && (channel === 'plane' || recOrUnit?.role === 'fixed_wing' || iconKind === 'cas' || iconKind === 'fighter' || iconKind === 'uav');
+  const isHeli = !isSpecial && !isPlane && (channel === 'heli' || recOrUnit?.role === 'helicopter' || iconKind === 'attack_heli' || iconKind === 'trans_heli');
+  const resolvedChannel = isSpecial ? 'special' : (isPlane ? 'plane' : (isHeli ? 'heli' : 'ground'));
+  const channelLabel = isSpecial ? '特殊战备' : (isPlane ? '固定翼' : (isHeli ? '旋翼' : '地面'));
 
   const shortName = resolveVehicleDisplayName(
     { slug },
