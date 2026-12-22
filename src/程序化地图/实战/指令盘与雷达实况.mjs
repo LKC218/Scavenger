@@ -1,3 +1,4 @@
+import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 底部战术指令格、战略小地图与 PiP 实况渲染（SCAV-119 拆解自 预览入口.html）
 import {
   createHudIconSvg,
@@ -40,7 +41,6 @@ export function registerCmdRadarModule(rt) {
   const renderDeployRail = (...args) => rt.fn.renderDeployRail(...args);
   const renderInspector = (...args) => rt.fn.renderInspector(...args);
   const renderUnitDetailCard = (...args) => rt.fn.renderUnitDetailCard(...args);
-  const resetDefaultRosterFlow = (...args) => rt.fn.resetDefaultRosterFlow(...args);
   const setDeployDrawerOpen = (...args) => rt.fn.setDeployDrawerOpen(...args);
   const setPaused = (...args) => rt.fn.setPaused(...args);
   const setUnitDetailOpen = (...args) => rt.fn.setUnitDetailOpen(...args);
@@ -352,35 +352,35 @@ export function registerCmdRadarModule(rt) {
             key: 'B',
             iconType: 'hud',
             iconName: 'layers',
-            txt: '增援部署',
+            txt: '增援面板',
             charge: state.deployOpen ? '已展开' : '待命',
             chargeTone: state.deployOpen ? 'on' : 'muted',
             subTxt: '呼出 129 车部署抽屉',
             modeTag: '抽屉',
             tone: 'neutral',
             activeMode: Boolean(state.deployOpen),
-            tip: 'B：打开左上 129 车增援部署抽屉呼叫新单位',
+            tip: 'B：打开左上 129 车增援面板呼叫新单位',
             act: () => setDeployDrawerOpen(!state.deployOpen),
           },
           {
-            key: 'F9',
+            key: COMMAND_KEYS.replace,
             iconType: 'hud',
             iconName: 'reset',
-            txt: '默认编队',
+            txt: '替换编队',
             charge: '',
-            subTxt: '重召三型默认编队',
-            modeTag: '召唤',
+            subTxt: '恢复默认编队',
+            modeTag: '替换',
             tone: 'neutral',
-            tip: '一键重新召唤 M1A2 · AH-64D · A-10C 默认编队',
-            act: () => resetDefaultRosterFlow(),
+            tip: '移除当前单位并恢复默认编队，取消在途增援',
+            act: () => rt.fn.requestRosterReset(),
           },
           {
             key: trLock ? 'G' : '',
             iconType: 'hud',
             iconName: trLock ? 'focus' : 'shield',
             txt: trLock ? `${trLock.label || '运输机'}` : '无选中载具',
-            subTxt: trLock ? (trLock.mode === 'delivery' ? '投送锁机 · 着陆自动移交' : '空中锁机 · 出界自动解除') : '点击卡片或框选单位',
-            modeTag: trLock ? '锁机' : '空置',
+            subTxt: trLock ? (trLock.mode === 'delivery' ? '投送跟随 · 着陆自动移交' : '空中跟随 · 出界自动解除') : '点击卡片或框选单位',
+            modeTag: trLock ? '跟随' : '空置',
             tone: trLock ? (trLock.aircraftClass === 'fixed_wing' ? 'plane' : 'heli') : 'neutral',
             activeMode: Boolean(trLock),
             standbySlot: !trLock,
@@ -391,7 +391,7 @@ export function registerCmdRadarModule(rt) {
             iconType: 'hud',
             iconName: 'lock',
             txt: '编组快捷调用',
-            subTxt: '按 1–6 调用既有编组',
+            subTxt: `${COMMAND_KEYS.recall}+1–${COMMAND_KEYS.groups} 选中编组`,
             modeTag: '待命',
             tone: 'neutral',
             standbySlot: true,
@@ -404,7 +404,7 @@ export function registerCmdRadarModule(rt) {
               {
                 key: 'G',
                 icon: 'focus',
-                txt: '解除锁机',
+                txt: '解除跟随',
                 activeMode: true,
                 tip: 'G：退出当前运输机镜头锁定',
                 act: () => rt.fn.unlockTransportFollow?.({ toastTitle: '已解除运输机镜头锁定' }),
@@ -594,7 +594,7 @@ export function registerCmdRadarModule(rt) {
           charge: isRtb ? '撤离中' : (isEvac ? '已离场' : '返航'),
           chargeTone: 'danger',
           subTxt: isRtb ? '召回至空域盘旋' : '抛焰爬升离场',
-          modeTag: 'RTB',
+          modeTag: '返航',
           tone: 'danger',
           activeMode: isRtb || isEvac,
           tip: isRtb
@@ -672,7 +672,7 @@ export function registerCmdRadarModule(rt) {
         key: 'SPC',
         iconType: 'hud',
         iconName: 'wheel',
-        txt: '战术轮盘',
+        txt: '指令轮盘',
         charge: wheelOn ? '已开' : '',
         chargeTone: wheelOn ? 'on' : '',
         subTxt: '8 槽快捷指令',
@@ -827,7 +827,7 @@ export function registerCmdRadarModule(rt) {
     requestAnimationFrame(() => drawMinimap());
   }
 
-  function renderPipWindow(nowMs = performance.now(), { force = false } = {}) {
+  function renderPipWindow(nowMs = performance.now(), { force = false, warmupUnit = null } = {}) {
     if (!pipCanvas || state.hudHidden || state.paused) return false;
     // SCAV-15：后台全精度升级期间暂停非强制 Live PiP 的 gl.readPixels 同步回读，保留首帧已绘画面避免阻塞 GPU 管线编译上传
     if (state.upgradeInProgress && !force) return false;
@@ -836,7 +836,7 @@ export function registerCmdRadarModule(rt) {
       const curMode = rt.v.interaction?.getState?.()?.mode || 'play';
       if (curMode === 'targeting' || curMode === 'deploy' || state.deployOpen) return false;
     }
-    const primary = getPrimaryActiveUnit();
+    const primary = warmupUnit ?? getPrimaryActiveUnit();
     if (!primary) {
       if (!rt.v.pipStandbyRendered || force) {
         const ctx2d = pipCanvas.getContext('2d');

@@ -8,7 +8,7 @@
  * - 当 WebHID (SCAV-22) 接管时静默标准 vibrationActuator 震动通道，避免双通道覆写。
  */
 
-import { INTERACTION_MODES } from './契约与仲裁.mjs';
+import { COMMAND_KEYS, INTERACTION_MODES } from './契约与仲裁.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
 import {
   loadUiPrefs,
@@ -605,7 +605,7 @@ export function createGamepadCombatController({
     // 读取常用摇杆与扳机
     const ls = applyStickDeadzone(pad.axes?.[0] || 0, pad.axes?.[1] || 0, GAMEPAD_DEADZONE);
     const rs = applyStickDeadzone(pad.axes?.[2] || 0, pad.axes?.[3] || 0, GAMEPAD_DEADZONE);
-    const l2Val = readButtonValue(pad, GAMEPAD_BUTTON.L2);
+    const l2Val = readButtonValue(pad, GAMEPAD_BUTTON[COMMAND_KEYS.support]);
     const r2Val = readButtonValue(pad, GAMEPAD_BUTTON.R2);
     const l2Held = l2Val >= L2_QUEUE_THRESHOLD;
     syncShiftHeld?.(l2Held);
@@ -851,6 +851,8 @@ export function createGamepadCombatController({
         if (!isJustPressed(bi)) continue;
         const act = resolveR2PhysicalSlotAction(bi);
         if (!act) continue;
+        // 切换指令页或执行指令后，松开 R2 也不再触发同一按键的短按或长按动作。
+        btnLongConsumed[bi] = true;
         if (act.kind === 'cmd') {
           const ok = hudBridge.invokeCmdSlot?.(act.index);
           notifyHaptic(ok === false ? 'command_reject' : 'command_commit');
@@ -863,8 +865,8 @@ export function createGamepadCombatController({
       }
     } else {
       // 8. 常规 PLAY 态：L1 / R1 兵牌切换 + L1+R1 频道循环/长按轮盘
-      const l1Held = isHeld(GAMEPAD_BUTTON.L1);
-      const r1Held = isHeld(GAMEPAD_BUTTON.R1);
+      const l1Held = isHeld(GAMEPAD_BUTTON[COMMAND_KEYS.wheel[0]]);
+      const r1Held = isHeld(GAMEPAD_BUTTON[COMMAND_KEYS.wheel[1]]);
       if (l1Held && r1Held) {
         if (!shoulderCombo.active) {
           shoulderCombo = { active: true, startedAt: nowMs, wheelOpened: false, consumedSingle: true };
@@ -885,16 +887,16 @@ export function createGamepadCombatController({
           shoulderCombo = { active: false, startedAt: 0, wheelOpened: false, consumedSingle: false };
         }
       } else {
-        if (isJustReleased(GAMEPAD_BUTTON.L1) && (nowMs - btnDownAt[GAMEPAD_BUTTON.L1]) < 450) {
+        if (isJustReleased(GAMEPAD_BUTTON.L1) && !btnLongConsumed[GAMEPAD_BUTTON.L1] && (nowMs - btnDownAt[GAMEPAD_BUTTON.L1]) < 450) {
           selectionCtrl?.cycleDeckUnit?.(-1);
         }
-        if (isJustReleased(GAMEPAD_BUTTON.R1) && (nowMs - btnDownAt[GAMEPAD_BUTTON.R1]) < 450) {
+        if (isJustReleased(GAMEPAD_BUTTON.R1) && !btnLongConsumed[GAMEPAD_BUTTON.R1] && (nowMs - btnDownAt[GAMEPAD_BUTTON.R1]) < 450) {
           selectionCtrl?.cycleDeckUnit?.(1);
         }
-        // V004 固定翼独立特种支援手柄适配：方向键 ◀/▶ 呼出 C-17/C-130，瞄准态右摇杆旋角、确认键投送、取消键退出
+        // V004 固定翼独立特种支援手柄适配：按住 L2 再按 ◀/▶ 呼出 C-17/C-130，瞄准态右摇杆旋角、确认键投送、取消键退出
         if (hudBridge.isFixedWingSupportTargeting?.()) {
-          if (Math.abs(rsX) > 0.16) {
-            hudBridge.rotateFixedWingSupportHeading?.(rsX * dtSec * 1.9);
+          if (Math.abs(rs.x) > 0.16) {
+            hudBridge.rotateFixedWingSupportHeading?.(rs.x * dtSec * 1.9);
           }
           if ((r2Val >= R2_TRIGGER_EDGE_THRESHOLD && !r2PrevPressed) || isJustPressed(confirmIndex)) {
             if (reticleWorld) {
@@ -905,11 +907,13 @@ export function createGamepadCombatController({
             hudBridge.cancelFixedWingSupport?.();
             notifyHaptic('tick');
           }
-        } else {
+        } else if (l2Held) {
           if (isJustPressed(GAMEPAD_BUTTON.DPAD_LEFT)) {
+            btnLongConsumed[GAMEPAD_BUTTON.DPAD_LEFT] = true;
             hudBridge.toggleFixedWingSupport?.('c17');
             notifyHaptic('tick');
           } else if (isJustPressed(GAMEPAD_BUTTON.DPAD_RIGHT)) {
+            btnLongConsumed[GAMEPAD_BUTTON.DPAD_RIGHT] = true;
             hudBridge.toggleFixedWingSupport?.('c130');
             notifyHaptic('tick');
           }
@@ -948,14 +952,14 @@ export function createGamepadCombatController({
       // 10. 语义确认键（× / 互换时 ○）：短按点选/双击同类/簇整选；长按 >= 260ms 扩张金色声呐圈
       if (isJustPressed(confirmIndex)) {
         sonarState = { active: false, startedAt: nowMs, radiusPx: 0, hitIds: [], cancelled: false };
-      } else if (isHeld(confirmIndex) && !sonarState.cancelled) {
+      } else if (isHeld(confirmIndex) && !btnLongConsumed[confirmIndex] && !sonarState.cancelled) {
         const heldMs = nowMs - btnDownAt[confirmIndex];
         if (heldMs >= 260) {
           sonarState.active = true;
           sonarState.radiusPx = computeSonarRadiusPx(heldMs - 260);
           sonarState.hitIds = selectionCtrl?.queryUnitsInCircle?.(reticlePt, sonarState.radiusPx) || [];
         }
-      } else if (isJustReleased(confirmIndex)) {
+      } else if (isJustReleased(confirmIndex) && !btnLongConsumed[confirmIndex]) {
         if (!sonarState.cancelled) {
           if (sonarState.active) {
             const ids = selectionCtrl?.queryUnitsInCircle?.(reticlePt, sonarState.radiusPx) || [];
@@ -1003,11 +1007,11 @@ export function createGamepadCombatController({
       }
 
       // 12. 物理 △ (NORTH)：短按重叠/簇内循环；长按 >= 360ms 急停清空队列
-      if (isHeld(GAMEPAD_BUTTON.NORTH) && !btnLongConsumed[GAMEPAD_BUTTON.NORTH] && (nowMs - btnDownAt[GAMEPAD_BUTTON.NORTH]) >= 360) {
-        btnLongConsumed[GAMEPAD_BUTTON.NORTH] = true;
+      if (isHeld(GAMEPAD_BUTTON[COMMAND_KEYS.cycle]) && !btnLongConsumed[GAMEPAD_BUTTON[COMMAND_KEYS.cycle]] && (nowMs - btnDownAt[GAMEPAD_BUTTON[COMMAND_KEYS.cycle]]) >= 360) {
+        btnLongConsumed[GAMEPAD_BUTTON[COMMAND_KEYS.cycle]] = true;
         cancelSelectedUnits?.();
         notifyHaptic('command_commit');
-      } else if (isJustReleased(GAMEPAD_BUTTON.NORTH) && !btnLongConsumed[GAMEPAD_BUTTON.NORTH]) {
+      } else if (isJustReleased(GAMEPAD_BUTTON[COMMAND_KEYS.cycle]) && !btnLongConsumed[GAMEPAD_BUTTON[COMMAND_KEYS.cycle]]) {
         selectionCtrl?.cycleClusterOrOverlap?.(reticlePt, 36, false);
       }
 
@@ -1021,6 +1025,8 @@ export function createGamepadCombatController({
         if (res?.changed) notifyHaptic('zoom_tier_step', { tierIndex: res.tierIndex, span: res.toSpan });
       }
       for (const dirBtn of [GAMEPAD_BUTTON.DPAD_LEFT, GAMEPAD_BUTTON.DPAD_RIGHT]) {
+        // 修饰键即使先松开，也不能把同一次按压再解释为编组操作。
+        if (hudBridge.isFixedWingSupportTargeting?.() || l2Held) btnLongConsumed[dirBtn] = true;
         const stepDir = dirBtn === GAMEPAD_BUTTON.DPAD_RIGHT ? 1 : -1;
         if (isHeld(dirBtn) && !btnLongConsumed[dirBtn] && (nowMs - btnDownAt[dirBtn]) >= 450) {
           btnLongConsumed[dirBtn] = true;

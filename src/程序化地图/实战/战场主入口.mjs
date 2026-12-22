@@ -303,15 +303,6 @@ function registerMainLoopController(rt) {
           }
         }
         if (shouldRender3DFrame) {
-          rt.outskirtsSkirt?.userData?.outskirtsController?.updateFrame?.({
-            camera,
-            center: state.center,
-            span: state.span,
-            internalHeight: state.internalHeight,
-            nowSec,
-            heroUnits: combatSystem?.heroUnits,
-            transportAirdrop: rt.v.activeTransportAirdropRef,
-          });
           const applyShake = Boolean(microShake && microShake.magnitude > 0.001 && Number.isFinite(microShake.x));
           const savedCamX = camera.position.x;
           const savedCamY = camera.position.y;

@@ -107,7 +107,7 @@ export function registerDeployDragModule(rt) {
     const effCatCount = (catInfo?.count || 0) + catInFlight;
     if (effTotal >= (quotaSummary.maxTotal || MAX_HERO_UNITS) || (catInfo && effCatCount >= catInfo.quota)) {
       pushHudToast(
-        '当前兵种已达配额上限',
+        '当前兵种名额已满',
         `${catInfo?.label || '战区'} ${Math.min(effCatCount, catInfo?.quota ?? quotaSummary.maxTotal)}/${catInfo?.quota ?? quotaSummary.maxTotal}`,
         'var(--ui-state-warn)',
       );
@@ -178,7 +178,7 @@ export function registerDeployDragModule(rt) {
       // 2. 精确计算底部手牌落点矩形（绝不从 0px 过渡中的 .ui-deal-placeholder 读坐标）
       const targetRect = computeNextBottomCardTargetRect(rec.slug, extraSlotOffset);
 
-      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
       const cardInfo = {
         slug: rec.slug,
         name: rec.name,
@@ -296,7 +296,7 @@ export function registerDeployDragModule(rt) {
       }
     }
 
-    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
     const cardInfo = {
       slug: rec.slug,
       name: rec.name,
@@ -779,7 +779,7 @@ export function registerDeployDragModule(rt) {
       transportAirdrop.recordBusyRejection?.();
       pushHudToast(
         batchGate.reason || `空运走廊繁忙（${MAX_CONCURRENT_AIRDROP_FLIGHTS}/${MAX_CONCURRENT_AIRDROP_FLIGHTS} 架投送中）`,
-        '待在途运输机完成投送进入离场折返后即刻释放名额',
+        '运输机完成投送并离场后会释放名额',
         'var(--ui-state-warn)',
       );
       return { ok: false, blocked: true, reason: batchGate.reason, reasonCode: batchGate.reasonCode };
@@ -930,8 +930,8 @@ export function registerDeployDragModule(rt) {
     const posTxt = `(${Math.round(baseX)}, ${Math.round(baseZ)})`;
     const actionVerb = resolveDeliveryActionVerb(spec);
     pushHudToast(
-      `已呼叫 ${batchJob?.aircraftLabel || manifest.label}${manifest.isMixed ? ' 混编' : ''} ×${spawnedResults.length} ${actionVerb}`,
-      `${cargoSummary} · ${batchJob?.edgeLabel || corridorInbound.edgeLabel}航线 ~${Math.max(1, Math.round(batchJob?.etaSec ?? corridorInbound.etaSec ?? 20))}s ${posTxt}`,
+      `已呼叫 ${batchJob?.aircraftLabel || manifest.label} ${actionVerb} · 共 ${spawnedResults.length} 个单位`,
+      `${cargoSummary} · ${batchJob?.edgeLabel || corridorInbound.edgeLabel}航线 · 约 ${Math.max(1, Math.round(batchJob?.etaSec ?? corridorInbound.etaSec ?? 20))} 秒送达 ${posTxt}`,
       'var(--ui-ch-ground)',
     );
 

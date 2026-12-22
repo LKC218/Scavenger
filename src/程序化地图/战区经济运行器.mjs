@@ -488,7 +488,7 @@ export class BattlefieldEconomyRunner {
         refund: 0,
         freightRefund: 0,
         balance: this.state.balance,
-        reason: '单位已战损毁伤，无法获得撤离退费',
+        reason: '单位已损毁，无法撤回退款',
       });
     }
     const unitCost = Number.isFinite(Number(unit.deployCost)) && Number(unit.deployCost) > 0

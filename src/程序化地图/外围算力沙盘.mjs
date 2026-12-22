@@ -7,20 +7,20 @@
  *    - `isOutskirtsVisibleForFrustum`：正交俯视视锥与 9km 战区边界快速裁剪判断（全图内自动 0 DC 休眠）。
  * 2. 运行时 3D 沙盘渲染组（`MapOutskirtsTacticalSandtable`，最多 3 DC，关闭投影 `castShadow = false`）：
  *    - Mesh 1 (`OutskirtsCutawayBezel`)：保留 16-bit RG 边沿高程无缝咬合 + 哑光深枪灰精工包框与三层深玄武岩剖面；
- *    - Mesh 2 (`OutskirtsHolographicTerrain`)：1 DC 视距自适应 `2×2` 六边形密排黑曜石珠粒底海 + 硬件导数零额外噪声伪邻域 GI + 2 槽飞机越界尾波；
- *    - Mesh 3 (`OutskirtsFloatingBeads`)：1 DC `InstancedBufferGeometry`（96×96 Toroidal 滑动网格，~90% 休眠顶点退化剔除，仅激活簇沿 Y 轴物理浮起，禁写深度彻底免疫 540p 深度描边黑圈）。
+ *    - Mesh 2 (`OutskirtsHolographicTerrain`)：1 DC 视距自适应 `2×2` 六边形密排黑曜石珠粒底海 + 解析山脊与六邻珠定向反光 + 2 槽飞机越界尾波；
+ *    - Mesh 3 (`OutskirtsFloatingBeads`)：1 DC，96×96 世界坐标六角格，逐级淡出非共用格点，禁写深度。
  */
 
 export const OUTSKIRTS_PALETTE_PRESETS = Object.freeze({
   cobalt: Object.freeze({
     key: 'cobalt',
     label: '冷钴电算',
-    albedo: Object.freeze([0.006, 0.008, 0.013]),
-    skyRim: Object.freeze([0.16, 0.21, 0.32]),
-    sssDeep: Object.freeze([0.015, 0.12, 0.92]),
-    sssShallow: Object.freeze([0.06, 0.48, 1.35]),
-    emissive: Object.freeze([0.42, 0.98, 1.95]),
-    giColor: Object.freeze([0.06, 0.36, 1.05]),
+    albedo: Object.freeze([0.012, 0.015, 0.022]),
+    skyRim: Object.freeze([0.13, 0.16, 0.21]),
+    sssDeep: Object.freeze([0.006, 0.041, 0.58]),
+    sssShallow: Object.freeze([0.022, 0.36, 1.15]),
+    emissive: Object.freeze([1.14, 1.70, 2.28]),
+    giColor: Object.freeze([0.016, 0.17, 0.86]),
   }),
   gold: Object.freeze({
     key: 'gold',
@@ -64,6 +64,9 @@ const DEFAULT_BOUNDS = Object.freeze({
 
 const DEFAULT_TILT_RAD = (48 * Math.PI) / 180;
 const FLOATING_GRID_N = 96;
+const RIDGE_HEIGHT_M = 196;
+const ROW_HEIGHT = Math.sqrt(3) / 2;
+const DEMO_DURATION = 6.5;
 
 /**
  * 判断给定正交视锥是否可能露出 9km 作战区外围；完全落在战区内部时返回 `false` 以便整组休眠（0 DC）。
@@ -74,6 +77,7 @@ export function isOutskirtsVisibleForFrustum({
   halfH,
   bounds = DEFAULT_BOUNDS,
   tiltRad = DEFAULT_TILT_RAD,
+  yawRad,
   marginM = 160,
 } = {}) {
   const b = bounds || DEFAULT_BOUNDS;
@@ -93,14 +97,20 @@ export function isOutskirtsVisibleForFrustum({
   const sinTilt = Math.max(0.25, Math.abs(Math.sin(Number.isFinite(tiltRad) ? tiltRad : DEFAULT_TILT_RAD)));
   const groundHalfH = hh / sinTilt;
   const pad = Math.max(0, Number.isFinite(marginM) ? marginM : 160);
-  const maxHalfExtent = Math.hypot(Math.max(0, hw), Math.max(0, groundHalfH)) + pad;
+  const { extentX, extentZ } = groundExtents(hw, groundHalfH, yawRad);
+  return cx - extentX - pad <= minX || cx + extentX + pad >= maxX
+    || cz - extentZ - pad <= minZ || cz + extentZ + pad >= maxZ;
+}
 
-  return (
-    (cx - maxHalfExtent) < minX
-    || (cx + maxHalfExtent) > maxX
-    || (cz - maxHalfExtent) < minZ
-    || (cz + maxHalfExtent) > maxZ
-  );
+// 正交矩形投影到地面后的两轴包围范围。缺少方位时仅用外接圆保守放行。
+function groundExtents(hw, groundHalfH, yawRad) {
+  if (!Number.isFinite(yawRad)) {
+    const radius = Math.hypot(hw, groundHalfH);
+    return { extentX: radius, extentZ: radius };
+  }
+  const c = Math.abs(Math.cos(yawRad));
+  const s = Math.abs(Math.sin(yawRad));
+  return { extentX: c * hw + s * groundHalfH, extentZ: s * hw + c * groundHalfH };
 }
 
 const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
@@ -108,9 +118,11 @@ const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
   uniform float uTableY;
   uniform float uWindTime;
   uniform float uWaveSpeed;
+  uniform float uPhaseOffset;
   uniform float uActiveRatio;
   uniform vec4 uWake0;
   uniform vec4 uWake1;
+  uniform float uWake0Weight;
 
   float scvOutHash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -124,29 +136,18 @@ const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
     return fract((p3.xx + p3.yz) * p3.zy);
   }
 
-  float scvOutHash13(vec3 p) {
-    p = fract(p * 0.1031);
-    p += dot(p, p.zyx + 31.32);
-    return fract((p.x + p.y) * p.z);
-  }
+  // 形变和光带共用两道长波与一道次级褶皱的相位，光带可沿坡越过山脊。
+  const vec2 ridgeA = vec2(0.0063, 0.0042);
+  const vec2 ridgeB = vec2(-0.0052, 0.0096);
+  const vec2 ridgeC = vec2(0.0127, -0.0076);
+  const vec2 bend = vec2(0.0034, -0.0048);
+  const float ridgeHeight = ${RIDGE_HEIGHT_M}.0;
 
-  float scvOutNoise3(vec3 p) {
-    vec3 i = floor(p);
-    vec3 f = fract(p);
-    vec3 u = f * f * (3.0 - 2.0 * f);
-    float n000 = scvOutHash13(i);
-    float n100 = scvOutHash13(i + vec3(1.0, 0.0, 0.0));
-    float n010 = scvOutHash13(i + vec3(0.0, 1.0, 0.0));
-    float n110 = scvOutHash13(i + vec3(1.0, 1.0, 0.0));
-    float n001 = scvOutHash13(i + vec3(0.0, 0.0, 1.0));
-    float n101 = scvOutHash13(i + vec3(1.0, 0.0, 1.0));
-    float n011 = scvOutHash13(i + vec3(0.0, 1.0, 1.0));
-    float n111 = scvOutHash13(i + vec3(1.0, 1.0, 1.0));
-    float nx00 = mix(n000, n100, u.x);
-    float nx10 = mix(n010, n110, u.x);
-    float nx01 = mix(n001, n101, u.x);
-    float nx11 = mix(n011, n111, u.x);
-    return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z) * 2.0 - 1.0;
+  vec3 ridgePhases(vec2 p, float t, out float arc) {
+    arc = dot(p, bend) + t * 0.084;
+    return vec3(dot(p, ridgeA), dot(p, ridgeB), dot(p, ridgeC))
+      + vec3(1.32, 0.83, -0.92) * sin(arc)
+      + vec3(-0.154, 0.103, -0.175) * t;
   }
 
   float scvOutDist(vec2 xz) {
@@ -155,16 +156,25 @@ const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
     return length(ov);
   }
 
-  float sampleOutskirtsHeight(vec2 xz) {
-    float distOut = scvOutDist(xz);
-    float riseMask = smoothstep(20.0, 380.0, distOut) * (1.0 - smoothstep(3200.0, 5000.0, distOut));
-    float t = uWindTime * uWaveSpeed;
-    vec2 p = xz * 0.00105;
-    float w1 = scvOutNoise3(vec3(p * 1.15 + vec2(t * 0.045, -t * 0.028), t * 0.075));
-    float w2 = scvOutNoise3(vec3(p * 2.35 - vec2(t * 0.06, t * 0.04), t * 0.11 + 5.3));
-    float ridge = (0.56 + 0.44 * sin(xz.x * 0.00085 + cos(xz.y * 0.00095) * 0.9) * cos(xz.y * 0.00105)) * 28.0;
-    float wave = (w1 * 0.72 + w2 * 0.28) * 32.0 + 18.0;
-    return uTableY + riseMask * max(0.0, ridge * 0.55 + wave);
+  float sampleOutskirtsHeight(vec2 xz, out vec2 slope) {
+    vec2 edge = xz - clamp(xz, uMapBounds.xy, uMapBounds.xy + uMapBounds.zw);
+    float d = length(edge);
+    float arc;
+    vec3 phase = ridgePhases(xz, uWindTime * uWaveSpeed + uPhaseOffset, arc);
+    const vec3 weight = vec3(0.24, 0.16, 0.10);
+    float h = 0.50 + dot(weight, sin(phase));
+    vec3 grad = weight * cos(phase);
+    vec2 dh = ridgeA * grad.x + ridgeB * grad.y + ridgeC * grad.z
+      + bend * (cos(arc) * dot(grad, vec3(1.32, 0.83, -0.92)));
+
+    // 限制包框处的升高速度。解析求导含内外包络，避免差分法线沿网格跳动。
+    float rise = 1.0 - exp(-max(0.0, d - 10.0) / 225.0);
+    float farT = clamp((d - 3200.0) / 1800.0, 0.0, 1.0);
+    float fade = 1.0 - farT * farT * (3.0 - 2.0 * farT);
+    float envelope = rise * fade;
+    float dr = (1.0 - rise) * fade / 225.0 - rise * farT * (1.0 - farT) / 300.0;
+    slope = ridgeHeight * (dh * envelope + h * dr * edge / max(d, 1.0));
+    return uTableY + ridgeHeight * h * envelope;
   }
 
   float evalWakeEnergy(vec2 xz, vec4 wakePosDir) {
@@ -174,37 +184,30 @@ const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
     vec2 rel = xz - wakePosDir.xy;
     float along = dot(rel, dir);
     float perp = abs(rel.x * dir.y - rel.y * dir.x);
-    float trailMask = smoothstep(90.0, -40.0, along) * exp(max(-3600.0, along) * 0.00095);
+    float trailMask = (1.0 - smoothstep(-40.0, 90.0, along)) * exp(clamp(along, -3600.0, 0.0) * 0.00095);
     float widthMask = exp(-(perp * perp) / (155.0 * 155.0));
     return trailMask * widthMask * 0.92;
   }
 
+  // 在每颗珠的中心求值。邻珠也取同一个函数，避免亮带切过珠面。
   float evalOutskirtsEnergy(vec2 xz) {
-    float t = uWindTime * uWaveSpeed * 0.22;
-    vec2 p = xz * 0.00086;
-    vec2 warp = vec2(
-      scvOutNoise3(vec3(p * 1.22 + vec2(-1.4, 2.2), t * 0.62)),
-      scvOutNoise3(vec3(p * 1.22 + vec2(4.7, -3.1), t * 0.62))
-    );
-    vec2 q = p + warp * 0.56;
-    float n1 = scvOutNoise3(vec3(q * 1.12 + vec2(t * 0.55, -t * 0.35), t));
-    float n2 = scvOutNoise3(vec3(q * 2.20 - vec2(t * 0.65, t * 0.42), t * 1.25 + 4.7));
-    float raw = (n1 * 0.80 + n2 * 0.20) * 0.5 + 0.5;
-    float field = pow(smoothstep(0.24, 0.86, raw), 1.35);
-
-    float distOut = scvOutDist(xz);
-    float zoneWeight = smoothstep(12.0, 80.0, distOut) * (1.0 - smoothstep(3200.0, 5000.0, distOut));
-    field *= mix(0.74, 1.0, zoneWeight);
-
-    float w0 = evalWakeEnergy(xz, uWake0);
+    float t = uWindTime * uWaveSpeed + uPhaseOffset;
+    float arc;
+    vec3 phase = ridgePhases(xz, t, arc);
+    vec3 light = sin(phase + vec3(0.92 * sin(0.31 * t + arc), -0.32 * t, 0.39 * t));
+    float signal = dot(light, vec3(0.48, 0.31, 0.21))
+      + 0.075 * sin(phase.x + phase.z * 1.65 + t * 0.36);
+    float field = 0.18 + 0.80 * smoothstep(-0.18, 0.99, signal);
+    field *= mix(0.78, 1.0, smoothstep(10.0, 82.0, scvOutDist(xz)));
+    float w0 = evalWakeEnergy(xz, uWake0) * uWake0Weight;
     float w1 = evalWakeEnergy(xz, uWake1);
-    field = max(field, max(w0, w1));
-    return clamp(field, 0.0, 1.35);
+    return max(field, max(w0, w1));
   }
+
 
   float evalBeadActivation(float energy, float beadRand) {
     float thresh = mix(0.82, 0.47, clamp((uActiveRatio - 0.04) / 0.30, 0.0, 1.0));
-    float e = energy + (beadRand - 0.5) * 0.19;
+    float e = energy + (beadRand - 0.5) * 0.36;
     return smoothstep(thresh, thresh + 0.18, e);
   }
 
@@ -224,6 +227,22 @@ const SHARED_OUTSKIRTS_GLSL = /* glsl */ `
     vec3 srgb = sqrt(max(mapped * 1.34, vec3(0.0)));
     return vec4(srgb, alpha);
   }
+`;
+
+// 顶点和片元阶段共用各层的插值声明，两层共用同一套配色。
+const SEA_GLSL = /* glsl */ `
+  varying vec3 vSkirtWorldPos, vSurfNormal;
+  varying float vSkyVisibility, vDistOut;
+  ${SHARED_OUTSKIRTS_GLSL}
+`;
+const FLOATING_GLSL = /* glsl */ `
+  varying vec2 vQuad;
+  varying float vAct, vEnergy, vDistFade;
+  varying vec3 vKeyView, vRimView, vGiView;
+  ${SHARED_OUTSKIRTS_GLSL}
+`;
+const PALETTE_GLSL = /* glsl */ `
+  uniform vec3 uAlbedo, uSkyRim, uSssDeep, uSssShallow, uEmissive, uGiColor;
 `;
 
 function createFallbackHeightTexture(THREE) {
@@ -362,7 +381,7 @@ function buildCutawayBezelMesh(THREE, { bounds, minH, tableY, effHeightTex, effH
         vec2 maxB = uMapBounds.xy + uMapBounds.zw;
         vec2 clampedXZ = clamp(position.xz, uMapBounds.xy, maxB);
         float edgeY = decodeSkirtEdgeHeight(clampedXZ) + aTopBias;
-        float targetY = mix(edgeY, uTableY - 1.5, smoothstep(0.015, 1.0, aRimPart));
+        float targetY = mix(edgeY, uTableY - 1.5, smoothstep(0.02, 1.0, aRimPart));
         vec4 wp = modelMatrix * vec4(position.x, targetY, position.z, 1.0);
         vRimPart = aRimPart;
         vBezelNorm = normal;
@@ -382,17 +401,25 @@ function buildCutawayBezelMesh(THREE, { bounds, minH, tableY, effHeightTex, effH
         float ndl = max(0.0, dot(normalize(vBezelNorm), sunDir));
         vec2 maxB = uMapBounds.xy + uMapBounds.zw;
         float dOut = length(max(vec2(0.0), max(uMapBounds.xy - vBezelWorldPos.xz, vBezelWorldPos.xz - maxB)));
-        float alongPos = abs(vBezelNorm.z) > 0.5 ? vBezelWorldPos.x : vBezelWorldPos.z;
+        vec2 edgeDist = min(vBezelWorldPos.xz - uMapBounds.xy, maxB - vBezelWorldPos.xz);
+        float alongPos = edgeDist.y < edgeDist.x ? vBezelWorldPos.x : vBezelWorldPos.z;
 
+        float px = max(0.05, fwidth(dOut));
         vec3 col;
         if (vRimPart < 0.015) {
-          float innerEdge = 1.0 - smoothstep(0.0, 2.0, dOut);
-          float bevelRim = smoothstep(0.0, 2.6, dOut) * (1.0 - smoothstep(8.2, 11.5, dOut));
-          float subtleTick = smoothstep(1.8, 0.35, abs(mod(alongPos + 500.0, 1000.0) - 500.0)) * 0.09;
-          col = vec3(0.014, 0.018, 0.024) * (0.76 + 0.44 * ndl)
-            + vec3(0.032, 0.040, 0.054) * bevelRim
-            + vec3(0.064, 0.080, 0.106) * innerEdge * 0.42
-            + vec3(0.11, 0.15, 0.20) * subtleTick;
+          // 石墨台座的双倒角和内嵌刻度。远景低于一个像素时平滑退去。
+          float detail = 1.0 - smoothstep(2.0, 7.0, px);
+          float band = smoothstep(0.8, 3.0, dOut) * (1.0 - smoothstep(8.5, 11.9, dOut));
+          float lip = 1.0 - smoothstep(0.1, 0.7 + px, abs(dOut - 10.4));
+          float groove = 1.0 - smoothstep(0.18, 0.58 + px, abs(dOut - 3.1));
+          float lineDist = abs(mod(alongPos + 25.0, 50.0) - 25.0);
+          float major = 1.0 - step(3.0, abs(mod(alongPos + 125.0, 250.0) - 125.0));
+          float tick = (1.0 - smoothstep(0.2, 0.78 + px, lineDist))
+            * smoothstep(7.1 - major * 2.2, 8.0 - major * 2.2, dOut) * band;
+          col = vec3(0.011, 0.015, 0.021) + vec3(0.024, 0.030, 0.039) * band;
+          col += vec3(0.065, 0.090, 0.118) * lip * (0.28 + detail * 0.72);
+          col *= 1.0 - 0.78 * groove * detail;
+          col += mix(vec3(0.068, 0.092, 0.13), vec3(0.25, 0.195, 0.103), major) * tick * detail;
         } else {
           vec3 topLayer = vec3(0.032, 0.036, 0.044);
           vec3 midLayer = vec3(0.016, 0.019, 0.026);
@@ -423,12 +450,18 @@ function buildCutawayBezelMesh(THREE, { bounds, minH, tableY, effHeightTex, effH
 
 function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
   const { minX, maxX, minZ, maxZ } = bounds;
-  const segPerSide = 128;
+  const segPerSide = 224;
   const perimeterCount = segPerSide * 4;
-  const ringDists = [10.0, 32.0, 78.0, 165.0, 310.0, 540.0, 880.0, 1360.0, 2000.0, 2820.0, 3860.0, skirtWidth];
+  // 沿包框加密近场，远景逐步放宽环距，保留 16 位索引。
+  const ringDists = [10];
+  for (let d = 30; d < Math.min(5500, skirtWidth); d += d < 500 ? 30 : d < 1500 ? 55 : d < 3200 ? 90 : 180) {
+    ringDists.push(d);
+  }
+  ringDists.push(skirtWidth);
   const ringCount = ringDists.length;
   const positions = new Float32Array(ringCount * perimeterCount * 3);
-  const indices = [];
+  const indices = new Uint16Array((ringCount - 1) * perimeterCount * 6);
+  let cursor = 0;
 
   for (let r = 0; r < ringCount; r += 1) {
     const d = ringDists[r];
@@ -450,13 +483,18 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
       const b = r0 + sNext;
       const c = r1 + s;
       const d = r1 + sNext;
-      indices.push(a, b, d, a, d, c);
+      indices[cursor++] = a;
+      indices[cursor++] = b;
+      indices[cursor++] = d;
+      indices[cursor++] = a;
+      indices[cursor++] = d;
+      indices[cursor++] = c;
     }
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(indices);
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
 
   const mat = new THREE.ShaderMaterial({
     name: 'OutskirtsObsidianSeaMat',
@@ -465,20 +503,19 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
     depthWrite: true,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
-      varying vec3 vSkirtWorldPos;
-      varying vec3 vSurfNormal;
-      varying float vDistOut;
-
-      ${SHARED_OUTSKIRTS_GLSL}
+      ${SEA_GLSL}
 
       void main() {
         vec2 xz = position.xz;
-        float y = sampleOutskirtsHeight(xz);
-        float hL = sampleOutskirtsHeight(xz + vec2(-18.0, 0.0));
-        float hR = sampleOutskirtsHeight(xz + vec2(18.0, 0.0));
-        float hD = sampleOutskirtsHeight(xz + vec2(0.0, -18.0));
-        float hU = sampleOutskirtsHeight(xz + vec2(0.0, 18.0));
-        vSurfNormal = normalize(vec3(hL - hR, 36.0, hD - hU));
+        vec2 slope;
+        float y = sampleOutskirtsHeight(xz, slope);
+        // 朝低角度天光探两次地平线。近脊压暗背坡，远脊给谷底投下软阴影。
+        vec2 sun = normalize(vec2(0.62, -0.86));
+        vec2 unused;
+        float nearSlope = (sampleOutskirtsHeight(xz + sun * 108.0, unused) - y) / 108.0;
+        float farSlope = (sampleOutskirtsHeight(xz + sun * 276.0, unused) - y) / 276.0;
+        vSkyVisibility = 1.0 - smoothstep(0.045, 0.36, max(nearSlope, farSlope));
+        vSurfNormal = vec3(-slope.x, 1.0, -slope.y);
         vec4 wp = modelMatrix * vec4(xz.x, y, xz.y, 1.0);
         vSkirtWorldPos = wp.xyz;
         vDistOut = scvOutDist(xz);
@@ -487,34 +524,67 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uSkirtWidth;
-      uniform float uBeadScale;
-      uniform float uWorldPerPx;
+      uniform float uCellSize;
       uniform float uLinearOutput;
       uniform vec3 uCamViewDir;
-      uniform vec3 uAlbedo;
-      uniform vec3 uSkyRim;
-      uniform vec3 uSssDeep;
-      uniform vec3 uSssShallow;
-      uniform vec3 uEmissive;
-      uniform vec3 uGiColor;
+      ${PALETTE_GLSL}
+      ${SEA_GLSL}
 
-      varying vec3 vSkirtWorldPos;
-      varying vec3 vSurfNormal;
-      varying float vDistOut;
+      // 两步可逆剪切让暗区珠列也呈弧线，求能量时反算到同一世界点。
+      vec2 worldToLattice(vec2 p) {
+        p.x += 34.0 * sin(p.y * 0.0081);
+        p.y += 29.0 * sin(p.x * 0.0103);
+        return p;
+      }
 
-      ${SHARED_OUTSKIRTS_GLSL}
+      vec2 latticeToWorld(vec2 p) {
+        p.y -= 29.0 * sin(p.x * 0.0103);
+        p.x -= 34.0 * sin(p.y * 0.0081);
+        return p;
+      }
 
-      // 数学无裁切 2×2 最近 4 格交错六边形密排黑曜石微球求解
-      vec3 evalObsidianBeadLayer2x2(
-        vec2 worldXZ,
-        float cellSize,
-        vec3 surfN,
-        vec2 giDir,
-        float energySmooth,
-        float distFade
-      ) {
-        vec2 uv = worldXZ / cellSize;
-        const float rowH = 0.8660254;
+      const float rowH = 0.8660254;
+      vec2 beadCenter(vec2 id) {
+        vec2 lattice = vec2(id.x + 0.5 * mod(id.y, 2.0), id.y * rowH);
+        return lattice + (scvOutHash22(id) - 0.5) * 0.40;
+      }
+
+      float beadCore(float act, float seed, float e) {
+        return smoothstep(0.82, 1.0, act) * smoothstep(0.87, 0.995, seed) * smoothstep(0.68, 0.98, e);
+      }
+
+      // 每条边独立传光。向量在珠面切平面内表示，斜坡拉开的间距和缝隙遮蔽都会削弱反射。
+      vec2 neighborLight(vec2 id, vec2 center, vec3 normal, vec2 slope, float cellSize) {
+        const vec2 ring[6] = vec2[6](vec2(-1, 0), vec2(1, 0), vec2(-1, -1),
+          vec2(0, -1), vec2(-1, 1), vec2(0, 1));
+        float odd = mod(id.y, 2.0);
+        vec2 incoming = vec2(0.0);
+        for (int i = 0; i < 6; i++) {
+          vec2 offset = ring[i];
+          vec2 other = id + offset + vec2(odd * abs(offset.y), 0.0);
+          vec2 point = latticeToWorld(beadCenter(other) * cellSize);
+          vec2 delta = (point - center) / cellSize;
+          float dy = dot(slope, delta);
+          float d2 = dot(delta, delta) + dy * dy;
+          vec3 ray = vec3(delta.x, dy, delta.y) * inversesqrt(max(d2, 0.001));
+          float side = max(0.0, dot(normal, ray) + 0.12);
+          float e = evalOutskirtsEnergy(point);
+          float seed = scvOutHash12(other + vec2(37.1, 91.7));
+          float source = evalBeadActivation(e, seed);
+          float core = beadCore(source, seed, e);
+          // 近邻直接反光外，以连续能量包络近似外围数排的弱散射。
+          float scatter = 0.24 * smoothstep(0.24, 0.80, e);
+          incoming += vec2(source + scatter, core) * (0.026 + side * side) / (0.42 + d2);
+        }
+        return incoming;
+      }
+
+      // 在交错的两行中选取最上层的球冠。
+      vec3 evalObsidianBeadLayer2x2(vec2 latticeXZ, float cellSize, vec3 surfN, float distFade) {
+        vec2 uv = latticeXZ / cellSize;
+        float aaWidth = max(0.04, max(length(dFdx(uv)), length(dFdy(uv))));
+        vec2 bestId = vec2(0.0);
+        vec2 bestCenter = vec2(0.0);
         float iy0 = floor(uv.y / rowH);
 
         float bestTop = -1e5;
@@ -533,8 +603,8 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
             vec2 r2 = scvOutHash22(cid);
             float r3 = scvOutHash12(cid + vec2(37.1, 91.7));
 
-            vec2 centerUV = vec2(ix + odd * 0.5, iy * rowH) + (r2 - 0.5) * 0.32;
-            float rad = mix(0.45, 0.54, r3);
+            vec2 centerUV = beadCenter(cid);
+            float rad = mix(0.43, 0.56, r3);
             float baseZ = (r2.x - 0.5) * 0.16;
 
             vec2 dUV = uv - centerUV;
@@ -548,8 +618,9 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
                 bestTop = topZ;
                 bestLocal = vec3(dUV / rad, zCap / rad);
                 bestRand = r3;
+                bestId = cid;
+                bestCenter = centerUV;
                 float edgeDist = sqrt(rSq) - sqrt(distSq);
-                float aaWidth = max(0.04, fwidth(length(uv)) * 1.15);
                 bestEdgeMask = smoothstep(-aaWidth * 0.35, aaWidth, edgeDist);
               } else if (topZ > secondTop) {
                 secondTop = topZ;
@@ -576,60 +647,45 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
         vec3 keyLight = normalize(vec3(-0.55, 0.85, 0.35));
         vec3 rimLight = normalize(vec3(0.25, 0.42, -0.87));
 
-        float specKey = pow(max(0.0, dot(beadN, normalize(keyLight + viewDir))), 38.0) * 0.28;
-        float specRim = pow(max(0.0, dot(beadN, normalize(rimLight + viewDir))), 22.0) * 0.20;
-        float fresnel = pow(1.0 - max(0.0, dot(beadN, viewDir)), 3.0);
-        float hillShade = 0.52 + 0.78 * max(0.0, dot(nBase, keyLight));
-        float diffuse = max(0.0, dot(beadN, keyLight)) * 0.58 + 0.20 * max(0.0, beadN.y);
-        vec3 darkBead = (uAlbedo * (0.40 + 1.35 * diffuse) + uSkyRim * (specKey + specRim + fresnel * 0.036)) * hillShade * ao;
+        // 掠射天光沿山脊连成窄缘，背坡压暗。自发光与反射分开，暗面仍受邻珠照亮。
+        float cap = clamp(bestLocal.z, 0.0, 1.0);
+        float specKey = pow(max(0.0, dot(beadN, normalize(keyLight + viewDir))), 28.0);
+        float specRim = pow(max(0.0, dot(beadN, normalize(rimLight + viewDir))), 16.0);
+        float diffuse = max(0.0, dot(beadN, keyLight));
+        float sky = smoothstep(-0.28, 0.54, dot(nBase, normalize(vec3(0.62, 0.18, -0.86))));
+        float edge = 1.0 - smoothstep(0.36, 0.84, cap);
+        float reflection = specKey * 0.24 + specRim * 0.34 + edge * 0.80 * max(0.0, dot(beadN, rimLight));
+        vec3 glass = uAlbedo * (0.28 + diffuse * 0.84) + uSkyRim * reflection;
+        glass *= (0.50 + 0.60 * bestRand) * mix(0.34, 1.39, sky * sky);
+        glass *= mix(0.39, 1.0, vSkyVisibility);
 
-        float act = evalBeadActivation(energySmooth, bestRand);
-        float sssZone = smoothstep(0.04, 0.58, act);
-        float coreZone = smoothstep(0.54, 0.96, act);
-        float domeDepth = pow(max(0.0, bestLocal.z), 0.75);
-        vec3 sssCol = mix(uSssDeep, uSssShallow, smoothstep(0.18, 0.88, domeDepth) * (0.45 + 0.55 * act));
-        vec3 activeGlow = sssCol * (sssZone * 1.15) + uEmissive * (coreZone * 0.95 * (0.66 + 0.34 * domeDepth));
-        vec3 activeBead = darkBead * (1.0 - 0.68 * sssZone) + activeGlow * mix(0.26, 1.0, gapCrevice) * bestEdgeMask;
-
-        float giMask = smoothstep(0.54, 0.82, energySmooth) * (1.0 - coreZone * 0.85);
-        vec3 giLightDir = normalize(vec3(giDir.x, 0.36, giDir.y));
-        float giNdotL = max(0.0, dot(beadN, giLightDir));
-        float giSpec = pow(max(0.0, dot(beadN, normalize(giLightDir + viewDir))), 18.0);
-        vec3 giBounce = (uSssDeep * 0.64 + uGiColor * 0.48) * (giNdotL * 0.46 + giSpec * 0.68) * giMask * ao * 0.85;
-
-        return (activeBead + giBounce) * distFade;
+        vec2 center = latticeToWorld(bestCenter * cellSize);
+        float e = evalOutskirtsEnergy(center);
+        float act = evalBeadActivation(e, bestRand);
+        vec2 incoming = neighborLight(bestId, center, beadN, -surfN.xz, cellSize);
+        float haze = smoothstep(0.34, 0.88, e) * (0.13 + 0.87 * cap * cap);
+        vec3 spill = (uSssDeep * 0.47 + uGiColor * 0.085) * incoming.x + uSssDeep * haze * 0.08;
+        spill += uSssShallow * (0.54 * incoming.y);
+        vec3 tint = mix(uSssDeep, uSssShallow, cap * act * 0.23);
+        vec3 glow = tint * act * (0.12 + 0.60 * cap * cap + 0.28 * diffuse);
+        float core = beadCore(act, bestRand, e);
+        glow += uEmissive * core * (0.09 + 1.2 * specKey + 0.52 * cap * cap);
+        vec3 indirect = uGiColor * (0.024 * incoming.x + 0.075 * incoming.y + 0.009 * haze);
+        return ((glass + spill + glow) * ao + indirect) * distFade;
       }
 
       void main() {
         float distFade = 1.0 - smoothstep(uSkirtWidth * 0.56, uSkirtWidth * 0.98, vDistOut);
         float bezelAo = mix(0.28, 1.0, smoothstep(8.0, 96.0, vDistOut));
-
-        float desiredCell = clamp(uWorldPerPx * 7.2 * uBeadScale, 4.5, 240.0);
-        float logCell = log2(desiredCell);
-        float octFloor = floor(logCell);
-        float octFrac = logCell - octFloor;
-        float cell0 = pow(2.0, octFloor);
+        float logCell = log2(uCellSize);
+        float cell0 = exp2(floor(logCell));
         float cell1 = cell0 * 2.0;
-
-        // 仅 1 次脉冲场采样 + WebGL2 硬件屏幕导数雅可比逆矩阵反解世界空间 GI 梯度（省掉 80% 噪声算力）
-        float eC = evalOutskirtsEnergy(vSkirtWorldPos.xz);
-        vec2 pX = dFdx(vSkirtWorldPos.xz);
-        vec2 pY = dFdy(vSkirtWorldPos.xz);
-        float deX = dFdx(eC);
-        float deY = dFdy(eC);
-        float det = pX.x * pY.y - pX.y * pY.x;
-        vec2 giDir = abs(det) > 1e-6
-          ? vec2(pY.y * deX - pX.y * deY, -pY.x * deX + pX.x * deY) / det
-          : vec2(0.0, 1.0);
-        float giLenSq = dot(giDir, giDir);
-        giDir = giLenSq > 1e-10 ? giDir * inversesqrt(giLenSq) : vec2(0.0, 1.0);
-
-        float blendW = smoothstep(0.22, 0.78, octFrac);
-        vec3 col0 = evalObsidianBeadLayer2x2(vSkirtWorldPos.xz, cell0, vSurfNormal, giDir, eC, distFade);
-        vec3 colOut = col0;
-        if (blendW > 0.01) {
-          vec3 col1 = evalObsidianBeadLayer2x2(vSkirtWorldPos.xz, cell1, vSurfNormal, giDir, eC, distFade);
-          colOut = mix(col0, col1, blendW);
+        float blendW = smoothstep(0.21, 0.64, fract(logCell));
+        vec2 p = worldToLattice(vSkirtWorldPos.xz);
+        vec3 colOut = evalObsidianBeadLayer2x2(p, blendW == 1.0 ? cell1 : cell0, vSurfNormal, distFade);
+        if (blendW > 0.0 && blendW < 1.0) {
+          vec3 col1 = evalObsidianBeadLayer2x2(p, cell1, vSurfNormal, distFade);
+          colOut = mix(colOut, col1, blendW);
         }
         gl_FragColor = finalizeOutskirtsColor(colOut * bezelAo, distFade, uLinearOutput);
       }
@@ -648,10 +704,11 @@ function buildObsidianSeaMesh(THREE, { bounds, skirtWidth, sharedUniforms }) {
 function buildFloatingBeadsMesh(THREE, { sharedUniforms }) {
   const quadVerts = new Float32Array([
     -1, -1, 0,  1, -1, 0, -1,  1, 0,
-     1, -1, 0,  1,  1, 0, -1,  1, 0,
+     1,  1, 0,
   ]);
   const geo = new THREE.InstancedBufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(quadVerts, 3));
+  geo.setIndex([0, 1, 2, 1, 3, 2]);
 
   const instanceCount = FLOATING_GRID_N * FLOATING_GRID_N;
   const cells = new Float32Array(instanceCount * 2);
@@ -674,46 +731,43 @@ function buildFloatingBeadsMesh(THREE, { sharedUniforms }) {
     vertexShader: /* glsl */ `
       uniform vec2 uFocusXZ;
       uniform float uStepM;
+      uniform float uLodFade;
       uniform float uRadiusBase;
       uniform float uSkirtWidth;
 
       attribute vec2 aCellIndex;
-
-      varying vec2 vQuad;
-      varying float vAct;
-      varying float vEnergy;
-      varying float vDistFade;
-      varying vec3 vKeyView;
-      varying vec3 vRimView;
-      varying vec3 vGiView;
-
-      ${SHARED_OUTSKIRTS_GLSL}
+      ${FLOATING_GLSL}
 
       void main() {
         float N = ${FLOATING_GRID_N}.0;
         float ix = aCellIndex.x;
         float iz = aCellIndex.y;
 
-        float originX = floor(uFocusXZ.x / uStepM) - N * 0.5;
-        float originZ = floor(uFocusXZ.y / uStepM) - N * 0.5;
-        float gx = ix + ceil((originX - ix) / N) * N;
-        float gz = iz + ceil((originZ - iz) / N) * N;
-
-        float odd = mod(abs(gz), 2.0);
-        vec2 r2 = scvOutHash22(vec2(gx, gz));
-        float rRand = scvOutHash12(vec2(gx, gz) + vec2(37.1, 91.7));
-
-        vec2 wxz = vec2(
-          (gx + odd * 0.5 + (r2.x - 0.5) * 0.42) * uStepM,
-          (gz * 0.8660254 + (r2.y - 0.5) * 0.42) * uStepM
-        );
+        // 六角格轴坐标。步距翻倍后偶行偶列仍是同一世界点，其他点提前淡出。
+        const float rowH = ${ROW_HEIGHT};
+        float gz = floor(uFocusXZ.y / (uStepM * rowH)) + iz - N * 0.5;
+        float gx = floor(uFocusXZ.x / uStepM - gz * 0.5) + ix - N * 0.5;
+        float keep = 1.0 - uLodFade * max(mod(gx, 2.0), mod(gz, 2.0));
+        vec2 anchor = vec2(gx + gz * 0.5, gz * rowH) * uStepM;
+        vec2 seed = vec2(gx, gz) * uStepM;
+        vec2 r2 = scvOutHash22(seed);
+        float rRand = scvOutHash12(seed + vec2(37.1, 91.7));
+        vec2 wxz = anchor + (r2 - 0.5) * uRadiusBase * 0.85;
 
         float distOut = scvOutDist(wxz);
-        if (distOut < 14.0 || distOut > uSkirtWidth * 0.94) {
+        if (distOut < 12.0 + 1.95 * uRadiusBase || distOut > uSkirtWidth * 0.94 || keep < 0.01) {
           gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           return;
         }
 
+        // 正交视口先裁剪，给波峰、升起和漂移都留边，再对可见候选求能量。
+        vec4 probe = projectionMatrix * (viewMatrix * vec4(wxz.x, uTableY + ridgeHeight * 0.5, wxz.y, 1.0));
+        vec2 extent = vec2(projectionMatrix[0][0], projectionMatrix[1][1])
+          * vec2(2.0 * uRadiusBase, ridgeHeight * 0.5 + 6.0 * uRadiusBase);
+        if (any(greaterThan(abs(probe.xy), vec2(1.0) + extent))) {
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
         float eC = evalOutskirtsEnergy(wxz);
         float act = evalBeadActivation(eC, rRand);
         if (act < 0.06) {
@@ -721,53 +775,41 @@ function buildFloatingBeadsMesh(THREE, { sharedUniforms }) {
           return;
         }
 
-        float baseY = sampleOutskirtsHeight(wxz);
-        float curlX = sin(uWindTime * uWaveSpeed * 1.4 + r2.x * 6.28318) * act * uStepM * 0.24;
-        float curlZ = cos(uWindTime * uWaveSpeed * 1.3 + r2.y * 6.28318) * act * uStepM * 0.24;
-        float liftY = act * max(14.0, uRadiusBase * 2.1) + (rRand - 0.5) * uRadiusBase * 0.30;
+        vec2 slope;
+        float baseY = sampleOutskirtsHeight(wxz, slope);
+        float phase = uWindTime * uWaveSpeed + uPhaseOffset;
+        float curlX = sin(phase * 1.4 + r2.x * 6.28318) * act * uRadiusBase * 0.42;
+        float curlZ = cos(phase * 1.3 + r2.y * 6.28318) * act * uRadiusBase * 0.42;
+        float liftY = act * (1.05 + 2.25 * r2.y + 0.45 * sin(phase * 1.7 + rRand * 6.28)) * uRadiusBase;
 
         vec3 worldCenter = vec3(wxz.x + curlX, baseY + liftY, wxz.y + curlZ);
-        float rad = uRadiusBase * mix(0.84, 1.14, rRand) * smoothstep(0.05, 0.28, act) * mix(0.92, 1.15, act);
+        float rad = uRadiusBase * mix(0.54, 1.06, r2.x) * smoothstep(0.05, 0.32, act);
 
         vec4 viewCenter = viewMatrix * vec4(worldCenter, 1.0);
         vec3 cornerView = viewCenter.xyz + vec3(position.xy * rad * 1.12, 0.0);
 
-        float gStep = max(55.0, uStepM * 2.2);
-        float eX1 = evalOutskirtsEnergy(wxz + vec2(gStep, 0.0));
-        float eZ1 = evalOutskirtsEnergy(wxz + vec2(0.0, gStep));
-        vec2 gi = vec2(eX1 - eC, eZ1 - eC);
-        float giLenSq = dot(gi, gi);
-        gi = giLenSq > 1e-10 ? gi * inversesqrt(giLenSq) : vec2(0.0, 1.0);
+        // 浮球朝向附近强光，沿坡面修正入射方向，光源位于球心下方。
+        float stepM = max(uRadiusBase, 2.0);
+        vec2 dx = vec2(stepM, 0.0);
+        vec2 gi = vec2(evalOutskirtsEnergy(wxz + dx) - evalOutskirtsEnergy(wxz - dx),
+                       evalOutskirtsEnergy(wxz + dx.yx) - evalOutskirtsEnergy(wxz - dx.yx));
+        gi *= inversesqrt(max(dot(gi, gi), 1e-6));
 
         vQuad = position.xy * 1.12;
         vAct = act;
         vEnergy = eC;
-        vDistFade = 1.0 - smoothstep(uSkirtWidth * 0.56, uSkirtWidth * 0.94, distOut);
+        vDistFade = keep * (1.0 - smoothstep(uSkirtWidth * 0.56, uSkirtWidth * 0.94, distOut));
         vKeyView = normalize((viewMatrix * vec4(-0.55, 0.85, 0.35, 0.0)).xyz);
         vRimView = normalize((viewMatrix * vec4(0.25, 0.42, -0.87, 0.0)).xyz);
-        vGiView = normalize((viewMatrix * vec4(gi.x, 0.36, gi.y, 0.0)).xyz);
+        vGiView = normalize((viewMatrix * vec4(gi.x, dot(gi, slope) - 0.72, gi.y, 0.0)).xyz);
 
         gl_Position = projectionMatrix * vec4(cornerView, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uLinearOutput;
-      uniform vec3 uAlbedo;
-      uniform vec3 uSkyRim;
-      uniform vec3 uSssDeep;
-      uniform vec3 uSssShallow;
-      uniform vec3 uEmissive;
-      uniform vec3 uGiColor;
-
-      varying vec2 vQuad;
-      varying float vAct;
-      varying float vEnergy;
-      varying float vDistFade;
-      varying vec3 vKeyView;
-      varying vec3 vRimView;
-      varying vec3 vGiView;
-
-      ${SHARED_OUTSKIRTS_GLSL}
+      ${PALETTE_GLSL}
+      ${FLOATING_GLSL}
 
       void main() {
         float r2 = dot(vQuad, vQuad);
@@ -784,19 +826,16 @@ function buildFloatingBeadsMesh(THREE, { sharedUniforms }) {
         float rimAo = smoothstep(0.0, 0.34, qz);
         vec3 darkBead = (uAlbedo * (0.40 + 1.35 * diffuse) + uSkyRim * (specKey + specRim + fresnel * 0.042)) * mix(0.24, 1.0, rimAo);
 
-        float sssZone = smoothstep(0.04, 0.58, vAct);
-        float coreZone = smoothstep(0.54, 0.96, vAct);
-        float dome = pow(qz, 0.72);
-        vec3 sssCol = mix(uSssDeep, uSssShallow, smoothstep(0.15, 0.85, dome) * (0.42 + 0.58 * vAct));
-        vec3 glow = sssCol * (sssZone * 1.25) + uEmissive * (coreZone * 1.10 * (0.64 + 0.36 * dome));
-        vec3 beadCol = darkBead * (1.0 - 0.74 * sssZone) + glow;
+        float key = max(0.0, dot(viewN, vKeyView));
+        float side = max(0.0, dot(viewN, vGiView));
+        float core = smoothstep(0.62, 1.0, vAct);
+        vec3 tint = mix(uSssDeep, uSssShallow, qz * (0.13 + 0.45 * vAct));
+        vec3 beadCol = darkBead + tint * (0.08 + qz * qz * (0.22 + key * 0.65)) * vAct;
+        beadCol += uGiColor * side * side * 0.35 * vEnergy;
+        beadCol += uEmissive * (0.04 + 0.96 * core * smoothstep(0.85, 0.98, vEnergy)) * (specKey * 5.2 + 0.31 * qz * qz * qz);
+        beadCol *= mix(0.25, 1.0, rimAo);
 
-        float giMask = smoothstep(0.54, 0.82, vEnergy) * (1.0 - coreZone * 0.85);
-        float giNdotL = max(0.0, dot(viewN, vGiView));
-        float giSpec = pow(max(0.0, dot(viewN, normalize(vGiView + viewDir))), 18.0);
-        beadCol += (uSssDeep * 0.64 + uGiColor * 0.48) * (giNdotL * 0.48 + giSpec * 0.68) * giMask * mix(0.32, 1.0, rimAo) * 0.90;
-
-        float edgeAa = smoothstep(1.0, 0.74, r2);
+        float edgeAa = 1.0 - smoothstep(0.74, 1.0, r2);
         float alpha = edgeAa * vDistFade * smoothstep(0.06, 0.18, vAct);
         if (alpha <= 0.01) discard;
         gl_FragColor = finalizeOutskirtsColor(beadCol * vDistFade, alpha, uLinearOutput);
@@ -857,8 +896,9 @@ export function createObsidianOutskirtsSandtableGroup({
     uWindTime: animUniforms.uWindTime || { value: 0.0 },
     uWaveSpeed: { value: cfg.waveSpeed },
     uActiveRatio: { value: cfg.activeRatio },
-    uBeadScale: { value: cfg.beadScale },
-    uWorldPerPx: { value: 1.5 },
+    uPhaseOffset: { value: 0 },
+    uCellSize: { value: 13.8 },
+    uLodFade: { value: 0 },
     uLinearOutput: { value: 1.0 },
     uCamViewDir: { value: new THREE.Vector3(0, 0.74, 0.67) },
     uFocusXZ: { value: new THREE.Vector2(0, 85) },
@@ -866,6 +906,7 @@ export function createObsidianOutskirtsSandtableGroup({
     uRadiusBase: { value: 14.0 },
     uWake0: { value: new THREE.Vector4(0, 0, 0, 0) },
     uWake1: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uWake0Weight: { value: 1 },
     uAlbedo: { value: new THREE.Vector3(...initPal.albedo) },
     uSkyRim: { value: new THREE.Vector3(...initPal.skyRim) },
     uSssDeep: { value: new THREE.Vector3(...initPal.sssDeep) },
@@ -897,8 +938,8 @@ export function createObsidianOutskirtsSandtableGroup({
   const viewDirTmp = new THREE.Vector3();
   const wakeVecs = [uniforms.uWake0.value, uniforms.uWake1.value];
   let wakeDemoActive = false;
-  let wakeDemoAge = 0;
-  let lastWakeSec = -1;
+  let wakeDemoStart = null;
+  const demo = { x: 0, z: 0, dx: 0, dz: 0, distance: 0 };
   let autoSleeping = false;
   let linearOutput = true;
 
@@ -913,18 +954,40 @@ export function createObsidianOutskirtsSandtableGroup({
     uniforms.uGiColor.value.set(...pal.giColor);
   }
 
+  function startDemo(cx, cz, halfW, groundHalfH, yaw) {
+    // 在沙盘平面上采样视口四角和四边中点，优先选能看见较多外围的边。
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    let best = -Infinity;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const x = cx + i * halfW * c + j * groundHalfH * s;
+        const z = cz - i * halfW * s + j * groundHalfH * c;
+        const dx = Math.max(minX - x, x - maxX);
+        const dz = Math.max(minZ - z, z - maxZ);
+        const score = Math.max(dx, dz) * (i && j ? 0.85 : 1);
+        if (score <= best) continue;
+        best = score;
+        demo.x = x;
+        demo.z = z;
+      }
+    }
+    if (best <= 12) return false;
+    const length = Math.hypot(cx - demo.x, cz - demo.z) || 1;
+    demo.dx = (cx - demo.x) / length;
+    demo.dz = (cz - demo.z) / length;
+    const reach = Math.max(0, minX - demo.x, demo.x - maxX, minZ - demo.z, demo.z - maxZ);
+    demo.distance = Math.min(length, reach * 1.6 + 120);
+    return true;
+  }
+
   function syncWakes(nowSec, heroUnits, transportAirdrop) {
     let slot = 0;
-    const dt = lastWakeSec >= 0 ? Math.max(0, Math.min(0.1, nowSec - lastWakeSec)) : 0;
-    lastWakeSec = nowSec;
-
-    if (wakeDemoActive) {
-      wakeDemoAge += dt;
-      const dirX = 0.92388;
-      const dirZ = 0.38268;
-      const travel = wakeDemoAge * 960.0;
-      wakeVecs[slot++].set(-6150 + dirX * travel, -950 + dirZ * travel, dirX, dirZ);
-      if (wakeDemoAge > 7.8) wakeDemoActive = false;
+    uniforms.uWake0Weight.value = 1;
+    if (wakeDemoActive && wakeDemoStart !== null) {
+      const travel = demo.distance * (nowSec - wakeDemoStart) / DEMO_DURATION;
+      uniforms.uWake0Weight.value = Math.min(1, (DEMO_DURATION - (nowSec - wakeDemoStart)) / 1.5);
+      wakeVecs[slot++].set(demo.x + demo.dx * travel, demo.z + demo.dz * travel, demo.dx, demo.dz);
     }
 
     const flights = transportAirdrop?._activeFlights;
@@ -973,7 +1036,7 @@ export function createObsidianOutskirtsSandtableGroup({
     },
     setConfig(patch = {}) {
       if (!patch || typeof patch !== 'object') return controller.getState();
-      if (typeof patch.palette === 'string' && OUTSKIRTS_PALETTE_PRESETS[patch.palette]) {
+      if (typeof patch.palette === 'string' && Object.hasOwn(OUTSKIRTS_PALETTE_PRESETS, patch.palette)) {
         applyPalette(patch.palette);
       }
       if (Number.isFinite(Number(patch.activeRatio))) {
@@ -981,12 +1044,13 @@ export function createObsidianOutskirtsSandtableGroup({
         uniforms.uActiveRatio.value = cfg.activeRatio;
       }
       if (Number.isFinite(Number(patch.waveSpeed))) {
-        cfg.waveSpeed = Math.max(0.1, Math.min(2.0, Number(patch.waveSpeed)));
+        const speed = Math.max(0.1, Math.min(2.0, Number(patch.waveSpeed)));
+        uniforms.uPhaseOffset.value += uniforms.uWindTime.value * (cfg.waveSpeed - speed);
+        cfg.waveSpeed = speed;
         uniforms.uWaveSpeed.value = cfg.waveSpeed;
       }
       if (Number.isFinite(Number(patch.beadScale))) {
         cfg.beadScale = Math.max(0.65, Math.min(1.6, Number(patch.beadScale)));
-        uniforms.uBeadScale.value = cfg.beadScale;
       }
       if (patch.floatingBeads !== undefined) {
         cfg.floatingBeads = Boolean(patch.floatingBeads);
@@ -1003,7 +1067,7 @@ export function createObsidianOutskirtsSandtableGroup({
     },
     triggerWakeDemo() {
       wakeDemoActive = true;
-      wakeDemoAge = 0;
+      wakeDemoStart = null;
       return true;
     },
     getState() {
@@ -1018,7 +1082,8 @@ export function createObsidianOutskirtsSandtableGroup({
         autoSleeping,
         visible: group.visible,
         activeDrawCalls: getActiveDrawCalls(),
-        wakeDemoActive,
+        wakeDemoActive: wakeDemoActive && wakeDemoStart !== null,
+        wakeDemoPending: wakeDemoActive && wakeDemoStart === null,
         linearOutput,
       };
     },
@@ -1033,7 +1098,7 @@ export function createObsidianOutskirtsSandtableGroup({
       transportAirdrop = null,
     } = {}) {
       if (nextLinear !== undefined) controller.setLinearOutput(nextLinear);
-      if (!sharedUniforms && Number.isFinite(nowSec)) {
+      if (!sharedUniforms?.uWindTime && Number.isFinite(nowSec)) {
         uniforms.uWindTime.value = nowSec;
       }
 
@@ -1047,10 +1112,28 @@ export function createObsidianOutskirtsSandtableGroup({
         ? Math.abs(camera.top - camera.bottom) * 0.5
         : Math.max(35, span / (16 / 9) * 0.5);
 
+      let yawRad;
+      let tiltRad = DEFAULT_TILT_RAD;
+      if (camera?.position) {
+        viewDirTmp.set(camera.position.x - cx, camera.position.y - cy, camera.position.z - cz);
+        if (viewDirTmp.lengthSq() > 1e-6) {
+          viewDirTmp.normalize();
+          uniforms.uCamViewDir.value.copy(viewDirTmp);
+          yawRad = Math.atan2(viewDirTmp.x, viewDirTmp.z);
+          tiltRad = Math.asin(Math.min(1, Math.abs(viewDirTmp.y)));
+        }
+      }
+      const clock = Number.isFinite(nowSec) ? nowSec : uniforms.uWindTime.value;
+      if (wakeDemoActive && wakeDemoStart !== null && (clock < wakeDemoStart || clock - wakeDemoStart >= DEMO_DURATION)) {
+        wakeDemoActive = false;
+      }
+      const sinTilt = Math.max(0.25, Math.sin(tiltRad));
+      const cotTilt = Math.cos(tiltRad) / sinTilt;
       const needVisible = !cfg.autoSleepInsideMap || isOutskirtsVisibleForFrustum({
         center: { x: cx, z: cz },
-        halfW,
-        halfH,
+        halfW, halfH, yawRad, tiltRad,
+        marginM: 16 + Math.max(Math.abs(cy - tableY), Math.abs(cy - (safeBounds.maxH ?? 120)),
+          Math.abs(cy - tableY - RIDGE_HEIGHT_M)) * cotTilt,
         bounds: safeBounds,
       });
       autoSleeping = !needVisible;
@@ -1058,28 +1141,37 @@ export function createObsidianOutskirtsSandtableGroup({
       if (!needVisible) return 0;
 
       const worldPerPx = (halfH * 2.0) / Math.max(1, Number(internalHeight) || 540);
-      uniforms.uWorldPerPx.value = worldPerPx;
-      uniforms.uFocusXZ.value.set(cx, cz);
-
-      if (camera?.position) {
-        viewDirTmp.set(camera.position.x - cx, camera.position.y - cy, camera.position.z - cz);
-        if (viewDirTmp.lengthSq() > 1e-6) {
-          viewDirTmp.normalize();
-          uniforms.uCamViewDir.value.copy(viewDirTmp);
-        }
+      const cell = Math.max(0.25, Math.min(240, worldPerPx * 9.2 * cfg.beadScale));
+      uniforms.uCellSize.value = cell;
+      const groundHalfH = halfH / sinTilt;
+      const yaw = yawRad ?? 0;
+      const offset = (tableY - cy) * cotTilt;
+      const fx = cx + Math.sin(yaw) * offset;
+      const fz = cz + Math.cos(yaw) * offset;
+      if (wakeDemoActive && wakeDemoStart === null && startDemo(fx, fz, halfW, groundHalfH, yaw)) {
+        wakeDemoStart = clock;
       }
 
       floating.mesh.visible = cfg.floatingBeads;
       if (cfg.floatingBeads) {
-        const desiredCell = Math.max(4.5, Math.min(240.0, worldPerPx * 7.2 * cfg.beadScale));
-        const basePow2 = Math.pow(2.0, Math.round(Math.log2(desiredCell)));
-        const coverSpan = Math.max(halfW * 2.25, halfH * 3.1, span * 1.15);
-        const stepM = Math.max(basePow2, coverSpan / FLOATING_GRID_N);
+        // 用固定世界步距覆盖旋转后的视口。将候选窗口置于高度包络中线，保留升起与边缘格余量。
+        const { extentX, extentZ } = groundExtents(halfW, groundHalfH, yawRad);
+        const radius = cell * 0.45;
+        const offsetY = RIDGE_HEIGHT_M * 0.5;
+        const extra = (offsetY + radius * 5) * cotTilt;
+        const cover = Math.max(extentX + Math.abs(Math.sin(yaw)) * extra,
+          (extentZ + Math.abs(Math.cos(yaw)) * extra) / ROW_HEIGHT);
+        const required = Math.max(cell, 2 * cover / (FLOATING_GRID_N - 6));
+        const stepM = 2 ** Math.ceil(Math.log2(required));
+        const blend = Math.max(0, (required / stepM - 0.76) / 0.24);
+        uniforms.uLodFade.value = blend * blend * (3 - 2 * blend);
+        uniforms.uFocusXZ.value.set(fx + Math.sin(yaw) * offsetY * cotTilt,
+          fz + Math.cos(yaw) * offsetY * cotTilt);
         uniforms.uStepM.value = stepM;
-        uniforms.uRadiusBase.value = Math.min(stepM * 0.48, desiredCell * 0.58);
+        uniforms.uRadiusBase.value = radius;
       }
 
-      syncWakes(Number.isFinite(nowSec) ? nowSec : uniforms.uWindTime.value, heroUnits, transportAirdrop);
+      syncWakes(clock, heroUnits, transportAirdrop);
       return getActiveDrawCalls();
     },
     dispose() {

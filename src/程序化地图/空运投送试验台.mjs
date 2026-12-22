@@ -1730,6 +1730,8 @@ const CAM_MOVE_KEY_CODES = new Set([
 ]);
 
 window.addEventListener('keydown', e => {
+  // 滑杆获得焦点时也允许逐层退出。下拉菜单已处理的按键不再转发。
+  if (e.defaultPrevented || (!e.repeat && escStack.handleKeydown(e))) return;
   const tag = String(e.target?.tagName || '').toUpperCase();
   if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
   if (CAM_MOVE_KEY_CODES.has(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) {

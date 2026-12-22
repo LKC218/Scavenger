@@ -1,5 +1,5 @@
 /**
- * 首批核心分页 4：渲染与性能（680p A1 微缩沙盘 / Bloom / DoF / 热浪 / GPU 计数）。
+ * 首批核心分页 4：渲染与性能（A1 微缩沙盘 / Bloom / DoF / 热浪 / GPU 计数）。
  * 仅调用公开句柄 window.__SCV_MAP__（或在主入口页优雅读取基础环境指标）。
  */
 
@@ -39,7 +39,7 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
   id: 'render-perf',
   title: '渲染与性能',
   shortTitle: '渲染性能',
-  description: '680p A1 渲染基线画幅、Bloom/DoF/热浪开关、FPS/P95 与 GPU 计数',
+  description: 'A1 渲染基线画幅、外围沙盘、Bloom/DoF/热浪开关、FPS/P95 与 GPU 计数',
   order: 40,
   routes: ['*'],
   lifecycle: 'persistent',
@@ -79,36 +79,24 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
 
     const pp0 = map.getPostprocessState?.() || {};
 
-    // 1. 680p 双画幅与帧统计场景卡
-    const secScen = createSection('680p 双画幅与统计复位', 'stylized-680p-v1', 'select');
+    // 1. 画幅与帧统计场景卡直接读取运行中的渲染基线。
+    const baseline = map.getRenderBaseline?.();
+    const secScen = createSection('双画幅与统计复位', baseline?.id, 'select');
     secScen.appendChild(createScenarioGrid([
-      {
-        id: 'perf-aspect-169',
-        label: '16:9 (1208×680)',
-        hint: '标准宽屏基线',
-        run: () => {
-          map.setAspectProfile?.('16:9');
-          return '画幅已锁定 16:9 (1208×680)';
-        },
-      },
-      {
-        id: 'perf-aspect-219',
-        label: '21:9 (1588×680)',
-        hint: '超宽屏 Hor+ 基线',
-        run: () => {
-          map.setAspectProfile?.('21:9');
-          return '画幅已锁定 21:9 (1588×680)';
-        },
-      },
-      {
-        id: 'perf-aspect-full',
-        label: '自适应全屏 680p',
-        hint: '按窗口纵横比延展',
-        run: () => {
-          map.setAspectProfile?.('full');
-          return '画幅已切至全屏自适应 680p';
-        },
-      },
+      ...[
+        ['16:9', '169', '标准宽屏基线'],
+        ['21:9', '219', '超宽屏 Hor+ 基线'],
+        ['full', 'full', '按窗口纵横比延展'],
+      ].map(([key, id, hint]) => {
+        const label = baseline?.aspects?.[key]?.label ?? key;
+        return {
+          id: `perf-aspect-${id}`, label, hint,
+          run: () => {
+            map.setAspectProfile?.(key);
+            return `画幅已切至 ${label}`;
+          },
+        };
+      }),
       {
         id: 'perf-reset-frames',
         label: '清零 FPS/P95 统计',
@@ -175,7 +163,7 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
 
     // 2.5 外围黑曜石算力沙盘（方案 A）
     const ok0 = getMap()?.getOutskirtsState?.() || {};
-    const secOutskirts = createSection('外围黑曜石算力沙盘（方案 A）', ok0.palette || 'cobalt');
+    const secOutskirts = createSection('外围黑曜石算力沙盘', 'A / C');
     const outPaletteRow = createSelectRow({
       id: 'outskirts-palette',
       label: '外围算力配色预设',
@@ -197,14 +185,14 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
     secOutskirts.appendChild(outFloatingToggle.el);
     const outSleepToggle = createToggleRow({
       id: 'outskirts-auto-sleep',
-      label: '地图中央视图自动零算力休眠',
+      label: '视野在地图内时跳过外围绘制',
       checked: ok0.autoSleepInsideMap !== false,
       onChange: (checked) => getMap()?.setOutskirtsConfig?.({ autoSleepInsideMap: checked }),
     }, ctx);
     secOutskirts.appendChild(outSleepToggle.el);
     secOutskirts.appendChild(createRangeRow({
       id: 'outskirts-active-ratio',
-      label: '粒子激活脉冲比例',
+      label: '脉冲激活强度',
       min: 0.04,
       max: 0.34,
       step: 0.01,
@@ -226,7 +214,7 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
       {
         id: 'outskirts-wake-demo',
         label: '触发外围激活脉冲演示',
-        hint: '边界方向释放 6.5s 单向扫描波纹（不驻留定时器）',
+        hint: '从可见边缘向内扫过 6.5 秒。镜头在图内时，移至边缘后开始。',
         run: () => getMap()?.triggerOutskirtsWakeDemo?.(),
       },
     ], ctx));
@@ -266,7 +254,7 @@ export const RENDER_PERF_DEV_TAB = Object.freeze({
         outSleepToggle.setChecked(ok.autoSleepInsideMap !== false);
         teleOutskirts.update({
           scheme: `${ok.scheme || 'A'} · ${ok.autoSleeping ? '休眠(0)' : (ok.visible ? '激活' : '裁剪')}`,
-          drawCalls: `${ok.activeDrawCalls ?? 0} DC · ${ok.wakeDemoActive ? '脉冲中' : '常驻'}`,
+          drawCalls: `${ok.activeDrawCalls ?? 0} DC · ${ok.wakeDemoPending ? '等待移至边缘' : ok.wakeDemoActive ? '脉冲中' : '常驻'}`,
         });
         tele.update({
           fps: `${met.average_fps ?? 0} FPS · ${met.p95_ms ?? 0}ms`,

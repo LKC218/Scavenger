@@ -6,7 +6,7 @@
  * - 接入 `空投信标渲染.mjs`（`AirdropBeaconVfxSystem`），彻底替代旧青环与战损黑烟，实现 DZ/LZ 彩色信号烟柱、
  *   ETA 进度弧、旋翼下洗吹散联动与触地平滑消隐；
  * - 接入 `载具动效控制.mjs`（`mountTransportRotorRig`），驱动 CH-53K/E、CH-47/MH-47G 纵列反桨及
- *   MV-22B/CV-22B 5 槽位倾转短舱（0° 平飞 → 90° 悬停 → 0° 脱离）+ 防频闪模糊圆盘；
+ *   MV-22B/CV-22B 5 槽位倾转短舱（半倾转带载 → 后倾制动 → 悬停 → 平飞脱离）+ 防频闪模糊圆盘；
  * - 接入 `旋翼吊运渲染.mjs`（`RotorSlingDeliveryVfxSystem`），实装 CH-53 长索钟摆外挂与收索、
  *   CH-47 双钩紧凑外挂、MH-47G 贴地 1.75m 尾舱快卸与 V-22 倾转短索投放及贴地下洗尘环；
  * - 全部机型投送完成即刻释放并发名额，并执行固定翼压坡爬升左右分流折返与旋翼/鱼鹰拉起甩尾折返。
@@ -79,6 +79,7 @@ import {
 } from './旋翼吊运渲染.mjs';
 import { SLING_LANDING_SLACK_SEC } from './吊具几何与柔性绳索.mjs';
 import {
+  writeRotorHookWorldPosition,
   resolveRotorKinematicsProfile,
   computeRotorInitialSpeed,
   computeRotorApproachKinematics,
@@ -843,7 +844,7 @@ export class TransportAirdropController {
         const slot = this.rotorSlingVfx?._slingById?.get?.(d.slingId);
         if (slot) {
           slot.retractDurationSec = pt.retractSec;
-          if (!d.released && d.phase !== 'hover_deliver' && pt.slingLengthM > 0) {
+          if (!d.released && !fl.tandemRole && d.phase !== 'hover_deliver' && pt.slingLengthM > 0) {
             slot.cableLengthM = pt.slingLengthM;
           }
         }
@@ -915,16 +916,19 @@ export class TransportAirdropController {
   }
 
   clearAllFlights() {
+    for (const d of this._activeDrops) this.onAirdropEvent?.('cancelled', d.spec, d.targetPos, { flightId: d.flightId, dropId: d.dropId });
     for (const fl of this._activeFlights) {
+      // 已交付的载荷不再出现在活动列表中，信标可能仍在淡出。
+      for (const d of fl.drops) if (d.phase === 'done') this._disposeDropVisuals(d);
       this._disposeFlight(fl);
     }
     this._activeFlights.length = 0;
-    for (const d of this._activeDrops) {
-      this._disposeDropVisuals(d);
-    }
+    for (const d of this._activeDrops) this._disposeDropVisuals(d);
     this._activeDrops.length = 0;
     this._downwashSourcesScratch.length = 0;
     this._fogUnitsScratch.length = 0;
+    this.rotorSlingVfx?.clear();
+    this.beaconVfx?.update(0);
     return true;
   }
 
@@ -935,7 +939,8 @@ export class TransportAirdropController {
       if (!fl || fl.disposed) continue;
       const gy = this._groundYAt(fl.pos.x, fl.pos.z);
       const aglM = Math.max(0, fl.pos.y - gy);
-      const activeDrop = fl.drops[fl.deliverDropIndex] || fl.drops.find(d => d && !d.released) || fl.drops[0] || null;
+      const host = fl.tandemRole === 'right' && fl.tandemPartnerRef ? fl.tandemPartnerRef : fl;
+      const activeDrop = host.drops[host.deliverDropIndex] || host.drops.find(d => d && !d.released) || host.drops[0] || null;
       const slot = activeDrop?.slingId ? this.rotorSlingVfx?._slingById?.get?.(activeDrop.slingId) : null;
       out.push({
         flightId: fl.flightId,
@@ -1298,26 +1303,7 @@ export class TransportAirdropController {
     } else if (prof.bellyHookOffset) {
       lx = prof.bellyHookOffset[0]; ly = prof.bellyHookOffset[1]; lz = prof.bellyHookOffset[2];
     }
-    const rx = -fl.pitchDeg * DEG2RAD;
-    const rz = -fl.rollDeg * DEG2RAD;
-    const cz = Math.cos(rz);
-    const sz = Math.sin(rz);
-    const cx = Math.cos(rx);
-    const sx = Math.sin(rx);
-    const cy = Math.cos(fl.yaw);
-    const sy = Math.sin(fl.yaw);
-
-    const x1 = lx * cz - ly * sz;
-    const y1 = lx * sz + ly * cz;
-    const z1 = lz;
-    const x2 = x1;
-    const y2 = y1 * cx - z1 * sx;
-    const z2 = y1 * sx + z1 * cx;
-
-    out[0] = fl.pos.x + x2 * cy + z2 * sy;
-    out[1] = fl.pos.y + y2;
-    out[2] = fl.pos.z - x2 * sy + z2 * cy;
-    return out;
+    return writeRotorHookWorldPosition(out, fl, lx, ly, lz);
   }
 
   _getDropPendulumAnchor(fl, d) {
@@ -1581,8 +1567,6 @@ export class TransportAirdropController {
     wing.pos.z = wz;
     wing.pos.y = Math.max(wingGy + 5.5, leadFlight.pos.y);
     wing.yaw = leadFlight.yaw;
-    wing.node?.position.set(wing.pos.x, wing.pos.y, wing.pos.z);
-    if (wing.node) wing.node.rotation.y = wing.yaw;
     wing.dirX = leadFlight.dirX;
     wing.dirZ = leadFlight.dirZ;
     wing.speedMps = leadFlight.speedMps;
@@ -1595,6 +1579,7 @@ export class TransportAirdropController {
     wing.tiltConvertedToHover = leadFlight.tiltConvertedToHover;
     wing.downwashIntensity = leadFlight.downwashIntensity;
     wing.flightPhase = leadFlight.flightPhase;
+    wing.hoverSubPhase = leadFlight.hoverSubPhase;
     wing.stage = leadFlight.stage;
     wing.traveledM = leadFlight.traveledM;
   }
@@ -1790,30 +1775,31 @@ export class TransportAirdropController {
 
     flight.rotorRig = rig;
     flight.visualChild = rig.root;
+    rig.root.rotation.set(-flight.pitchDeg * DEG2RAD, 0, -flight.rollDeg * DEG2RAD, 'YXZ');
     flight.node.add(rig.root);
     flight.realModelLoaded = true;
   }
 
-  _ensureFlightModelAsync(flight) {
+  async _ensureFlightModelAsync(flight) {
     if (!this.loadVehicleTemplate || !this.THREE || !flight?.node) return;
     const slug = flight.modelSlug;
     let cached = this._templateCache.get(slug);
-    if (!cached) {
-      try {
-        const ret = this.loadVehicleTemplate(slug, 0);
-        if (ret && typeof ret.then === 'function') {
-          cached = ret.catch(() => null);
-        } else {
-          this._templateCache.set(slug, Promise.resolve(ret || null));
-          this._attachFlightRigAsset(flight, ret);
-          return;
-        }
-      } catch {
-        cached = Promise.resolve(null);
+    // 同机型复用在途请求。只缓存有效模板，暂停重播时可同步挂接。
+    try {
+      if (!cached) {
+        cached = this.loadVehicleTemplate(slug, 0);
+        if (cached) this._templateCache.set(slug, cached);
       }
-      this._templateCache.set(slug, cached);
+      const asset = cached?.then ? await cached : cached;
+      if (asset?.parsed?.scene) {
+        if (this._templateCache.get(slug) === cached) this._templateCache.set(slug, asset);
+        this._attachFlightRigAsset(flight, asset);
+        return;
+      }
+    } catch {
+      // 资源不可用时保留占位机，下次派机可重试。
     }
-    cached.then(asset => this._attachFlightRigAsset(flight, asset)).catch(() => {});
+    if (this._templateCache.get(slug) === cached) this._templateCache.delete(slug);
   }
 
   _createDropRecord({
@@ -1840,7 +1826,8 @@ export class TransportAirdropController {
 
     let slingId = null;
     const pt = this._getProfileTuning(hostFlight.profileKey || resolveProfileKeyForFlight(spec));
-    const slingLen = pt.slingLengthM > 0 ? pt.slingLengthM : (spec.slingLengthM || slingProf?.cableLengthM);
+    const slingLen = mode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING
+      ? (spec.slingLengthM || 24) : (pt.slingLengthM || spec.slingLengthM || slingProf?.cableLengthM);
     if (SLING_AIRDROP_MODES.has(mode)) {
       slingId = this.rotorSlingVfx.createSlingSlot({
         id: `sling_${dropId}`,
@@ -1931,19 +1918,30 @@ export class TransportAirdropController {
   }
 
   _tryAttachSlingPayload(drop) {
-    if (!drop || drop.payloadAttached || !drop.slingId) return;
-    const payload = this.onPayloadRelease?.(drop.unitId) || null;
-    if (payload?.node) {
-      drop.payloadNode = payload.node;
-      this.rotorSlingVfx?.attachPayloadNode?.(
-        drop.slingId,
-        payload.node,
-        drop.spec?.payloadClass || 'medium',
-        payload.unit?.meta || null,
-        drop.slug || payload.unit?.meta?.slug || '',
-      );
-    }
-    drop.payloadAttached = true;
+    if (drop.payloadAttached || drop.released || !drop.slingId || !this.onPayloadRelease) return;
+    const payload = this.onPayloadRelease(drop.unitId);
+    if (!payload?.node) return;
+    drop.payloadAttached = this.rotorSlingVfx.attachPayloadNode(
+      drop.slingId, payload.node, drop.spec.payloadClass, payload.unit?.meta, drop.slug || payload.unit?.meta?.slug,
+    );
+    if (drop.payloadAttached) drop.payloadNode = payload.node;
+  }
+
+  // 暂停时派机也要立即定位车辆，避免在下一次 update 前显示在原点或落点。
+  _placeInitialSling(drop) {
+    const fl = drop.flightRef;
+    const slot = this.rotorSlingVfx._slingById.get(drop.slingId);
+    if (!slot) return;
+    this._tryAttachSlingPayload(drop);
+    const anchor = this._getDropPendulumAnchor(fl, drop);
+    const trim = drop.dropIndex > 0 ? (drop.deliveryMode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN ? 2 : 1.5) : 0;
+    drop.pos.x = anchor[0];
+    drop.pos.y = Math.max(this._groundYAt(anchor[0], anchor[2]) + 0.45, anchor[1] - slot.cableLengthM + trim);
+    drop.pos.z = anchor[2];
+    this._syncDropSlingSlot(fl, drop, fl.prevVelX, fl.prevVelZ, {
+      cargoX: drop.pos.x, cargoY: drop.pos.y, cargoZ: drop.pos.z, cargoYaw: fl.yaw,
+      cargoPitchRad: 0, cargoRollRad: 0, tension01: 1, windX: 0, windZ: 0,
+    });
   }
 
   _applyForcedVariantToSpec(spec, forceModelSlug = null) {
@@ -2146,17 +2144,14 @@ export class TransportAirdropController {
     });
 
     // CH-53 / CH-47 / V-22 / 双车轻载 / 双机协同外挂起飞即刻显形载具（选型 V1 零凭空刷车）
-    if (SLING_AIRDROP_MODES.has(spec.deliveryMode)) {
-      for (const d of hostFlight.drops) {
-        this._tryAttachSlingPayload(d);
-      }
-    }
+    for (const d of createdDrops) if (d.slingId) this._placeInitialSling(d);
+    if (createdDrops[0]?.slingId) this.rotorSlingVfx.stepAndRender(0, simNow, { downwashSources: this._downwashSourcesScratch });
 
     if (createdDrops.length > 1) {
       this._stats.totalMerged += (createdDrops.length - 1);
     }
     this.onAirdropEvent?.('scheduled', spec, createdDrops[0]?.targetPos || null, {
-      flightId: hostFlight.flightId,
+      flightId: hostFlight.flightId, dropIds: createdDrops.map(d => d.dropId),
       wingmanFlightId: wingFlight?.flightId || null,
       tier: spec.tier,
       deliveryMode: spec.deliveryMode,
@@ -2316,12 +2311,13 @@ export class TransportAirdropController {
     this._stats.totalScheduled += 1;
     drop.etaBaselineSec = Math.max(1.0, this._computeDropRemainSec(drop));
 
-    if (SLING_AIRDROP_MODES.has(spec.deliveryMode)) {
-      this._tryAttachSlingPayload(drop);
+    if (drop.slingId) {
+      this._placeInitialSling(drop);
+      this.rotorSlingVfx.stepAndRender(0, simNow, { downwashSources: this._downwashSourcesScratch });
     }
 
     this.onAirdropEvent?.('scheduled', spec, drop.targetPos, {
-      flightId: hostFlight.flightId,
+      flightId: hostFlight.flightId, dropIds: [drop.dropId],
       wingmanFlightId: wingFlight?.flightId || null,
       tier: spec.tier,
       deliveryMode: spec.deliveryMode,
@@ -2348,9 +2344,7 @@ export class TransportAirdropController {
     };
   }
 
-  /**
-   * 取消并清理指定单位的在途空投任务；若所属运输机已无剩余载荷则立刻切离场折返。
-   */
+  /** 取消并清理指定单位的在途空投任务；若所属运输机已无剩余载荷则立刻切离场折返。 */
   cancelUnitAirdrop(unitId) {
     if (!unitId) return false;
     let cancelled = false;
@@ -2360,6 +2354,7 @@ export class TransportAirdropController {
       this._disposeDropVisuals(d);
       d.phase = 'done';
       this._activeDrops.splice(i, 1);
+      this.onAirdropEvent?.('cancelled', d.spec, d.targetPos, { flightId: d.flightId, dropId: d.dropId });
       cancelled = true;
     }
     for (let i = this._activeFlights.length - 1; i >= 0; i -= 1) {
@@ -2374,6 +2369,10 @@ export class TransportAirdropController {
           this._beginFlightEgress(fl);
         }
       }
+    }
+    if (cancelled) {
+      this.rotorSlingVfx?.stepAndRender(0, undefined, { downwashSources: this._downwashSourcesScratch });
+      this.beaconVfx?.update(0);
     }
     return cancelled;
   }
@@ -2729,6 +2728,7 @@ export class TransportAirdropController {
         const corr = computeTiltrotorConversionCorridor({
           distXZ, decelDistM: convertTriggerDist, speedMps: fl.speedMps,
           hasExternalSling: Boolean(activeDrop?.slingId), currentTiltDeg: fl.tiltDeg, dt,
+          rateScale: pt.v22InboundTiltRate / defPt.v22InboundTiltRate,
         });
         fl.tiltDeg = corr.tiltDeg;
         fl.targetPitchDeg = corr.targetPitchDeg;
@@ -2757,8 +2757,8 @@ export class TransportAirdropController {
         activeDrop.deliverStartZ = activeDrop.pos.z;
         activeDrop.deliverStartYaw = activeDrop.facingYaw;
         activeDrop.deliverStartCableSet = false;
-        if (isTiltrotor) fl.tiltDeg = stepSlewLimitedValue(fl.tiltDeg, 90, 28, 5.5, dt);
       }
+      if (fl.tandemRole === 'left') this._syncTandemWingman(fl);
     } else {
       // hover_deliver 五段式悬停精准投送阶段（settle -> lower -> slack -> clear）
       fl.deliverPhaseAgeSec += dt;
@@ -2850,6 +2850,7 @@ export class TransportAirdropController {
           groundY: groundHere, propwashStrength: ej.propwashGain * ((pt.rampPropwashGain ?? 1.15) / 1.15),
         });
       } else {
+        if (!activeDrop.payloadAttached) this._tryAttachSlingPayload(activeDrop);
         if (!activeDrop.deliverStartCableSet) {
           activeDrop.deliverStartCableSet = true;
           activeDrop.deliverStartX = activeDrop.pos.x; activeDrop.deliverStartY = activeDrop.pos.y; activeDrop.deliverStartZ = activeDrop.pos.z;
@@ -2877,6 +2878,7 @@ export class TransportAirdropController {
         fl.targetPitchDeg = pt.hoverPitchDeg + bob.dPitchDeg + bounce.pitchDeltaDeg;
         fl.pitchDeg = stepSlewLimitedValue(fl.pitchDeg, fl.targetPitchDeg, kinProf.maxPitchRateDeg, pt.pitchDampRate || 4.5, dt);
         fl.rollDeg = stepSlewLimitedValue(fl.rollDeg, bob.dRollDeg, kinProf.maxRollRateDeg, 4.5, dt);
+        if (isTandemDrop) this._syncTandemWingman(fl);
 
         const hw = sampleAirdropWind(activeDrop.pos.x, Math.max(0, fl.pos.y - groundHere), activeDrop.pos.z, simClock, this._windConfig);
         const hvx = Math.sin(fl.yaw) * fl.speedMps; const hvz = Math.cos(fl.yaw) * fl.speedMps;
@@ -3100,22 +3102,20 @@ export class TransportAirdropController {
           }
         } else {
           this._stepRotorcraftInbound(fl, dt, simClock);
-          if (fl.tandemRole === 'left' && !fl.isEgressing) {
-            this._syncTandemWingman(fl);
-          }
         }
       } else {
         const egressCompleted = this._stepFlightEgress(fl, dt);
         if (egressCompleted) {
           this._disposeFlight(fl);
           this._activeFlights.splice(i, 1);
-          continue;
         }
       }
+    }
 
+    // 全部编队姿态就绪后再更新模型与下洗，避免倒序推进让僚机读取上一帧。
+    for (let i = 0; i < this._activeFlights.length; i++) {
+      const fl = this._activeFlights[i];
       const pt = this._getProfileTuning(fl.profileKey || resolveProfileKeyForFlight(fl.spec));
-
-      // 推进 6 款旋翼/鱼鹰可动部件（主尾桨/纵列双桨 + 短舱倾转 + 防频闪模糊圆盘）与固定翼航灯时钟
       if (fl.rotorRig) {
         if (fl.aircraftClass === 'tiltrotor') fl.rotorRig.setTiltDeg(fl.tiltDeg);
         if (fl.rotorRig.hasRotors) {
@@ -3150,7 +3150,7 @@ export class TransportAirdropController {
       }
 
       if (fl.aircraftClass !== 'fixed_wing' && fl.downwashIntensity > 0.02) {
-        const prof = resolveSlingProfileSpec(fl.deliveryMode);
+        const prof = resolveSlingProfileSpec(fl.tandemRole ? fl.tier : fl.deliveryMode);
         dwSources.push({
           id: fl.flightId,
           x: fl.pos.x,
@@ -3633,8 +3633,11 @@ export class TransportAirdropController {
 
   getDiagStats() {
     const fleet = this.getFleetAvailability();
+    let realModelCount = 0;
+    for (const fl of this._activeFlights) if (fl.realModelLoaded) realModelCount++;
     return {
       activeFlightCount: fleet.totalInAirCount,
+      realModelCount,
       approachFlightCount: fleet.globalDeliveringCount,
       egressFlightCount: fleet.egressingCount,
       maxConcurrentFlights: MAX_CONCURRENT_AIRDROP_FLIGHTS,
@@ -3651,6 +3654,7 @@ export class TransportAirdropController {
   dispose() {
     for (const fl of this._activeFlights) this._disposeFlight(fl);
     this._activeFlights.length = 0;
+    this._templateCache.clear();
     for (const d of this._activeDrops) this._disposeDropVisuals(d);
     this._activeDrops.length = 0;
     this._downwashSourcesScratch.length = 0;

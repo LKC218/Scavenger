@@ -1,4 +1,5 @@
 // 顶栏/系统事件监听与 __SCV_MAP__/__SCV_HORDE__/__SCV_ECONOMY__ 句柄（SCAV-119 拆解自 预览入口.html）
+import { fieldHudTab } from './暂停转盘.mjs';
 import * as THREE from 'three';
 import { RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
 import { MAX_HERO_UNITS } from '/src/程序化地图/场景运行.mjs';
@@ -192,7 +193,7 @@ export function registerUiEventsAndDebugModule(rt) {
         rt.v.activePrefs = saveUiPrefs({ vehicleAudioEnabled: next });
         syncPauseAudioUI();
         spatialAudio?.setEnabled(next, { fromGesture: true });
-        pushHudToast(`载具引擎环境音已${next ? '开启' : '静音'}`, next ? '最多 8 声部空间混音 · 拉远自动淡出' : '已停止全部引擎声部', next ? 'var(--ui-ch-ground)' : 'var(--ui-state-warn)');
+        pushHudToast(`引擎与无线电已${next ? '开启' : '静音'}`, next ? '拉远镜头时无线电音量保持不变' : '已关闭引擎声和无线电报话', next ? 'var(--ui-ch-ground)' : 'var(--ui-state-warn)');
       };
       if (topAudioBtn) topAudioBtn.onclick = () => toggleVehicleAudioEnabled();
       const topMutedPipTrigger = document.getElementById('btn-top-muted-pip');
@@ -225,7 +226,7 @@ export function registerUiEventsAndDebugModule(rt) {
               await document.exitFullscreen();
             }
           } catch (err) {
-            pushHudToast('浏览器全屏受限', '当前环境限制 API 全屏，已将舞台切换至全屏自适应比例', 'var(--ui-state-warn)');
+            pushHudToast('浏览器全屏受限', '无法进入全屏，已将画面比例设为自适应', 'var(--ui-state-warn)');
             if (state.aspectKey !== 'full') setAspectProfile('full');
           }
           syncNativeFullscreenBtn();
@@ -509,12 +510,12 @@ export function registerUiEventsAndDebugModule(rt) {
           const selIds = [...combatSystem.selectedIds];
           if (!selIds.length && combatSystem.selectedUnitId) selIds.push(combatSystem.selectedUnitId);
           if (!selIds.length) {
-            pushHudToast('未选中载具', '请先选择至少 1 辆载具后再存入编组', 'var(--ui-state-warn)');
+            pushHudToast('未选中载具', '请先选择至少 1 个单位后再存入编组', 'var(--ui-state-warn)');
             return;
           }
           rt.v.interaction?.selectionCtrl?.saveControlGroup?.(slotKey, selIds);
           syncCombatHud();
-          pushHudToast(`已存入战术编组 #${slotKey}`, `共 ${selIds.length} 辆载具`, 'var(--ui-state-select)');
+          pushHudToast(`已存入战术编组 #${slotKey}`, `共 ${selIds.length} 个单位`, 'var(--ui-state-select)');
         }
       });
       document.getElementById('hud-pip-frame')?.addEventListener('click', e => {
@@ -599,7 +600,7 @@ export function registerUiEventsAndDebugModule(rt) {
         e.stopPropagation();
         setMinimapExpanded(!state.minimapExpanded);
         pushHudToast(
-          state.minimapExpanded ? '大号战术地图已展开' : '已收起还原右上战术雷达',
+          state.minimapExpanded ? '战术地图已展开' : '已收起还原右上战术雷达',
           state.minimapExpanded ? '按 M 或 Esc 收回，滚轮无级缩放' : '',
           'var(--ui-state-select)',
         );
@@ -614,7 +615,7 @@ export function registerUiEventsAndDebugModule(rt) {
         const on = minimapEngine.toggleLayer('grid');
         syncRadarToolbarButtons();
         drawMinimap();
-        pushHudToast(`雷达 MGRS 坐标网已${on ? '开启' : '关闭'}`, '', 'var(--ui-state-select)');
+        pushHudToast(`军用坐标网（MGRS）已${on ? '开启' : '关闭'}`, '', 'var(--ui-state-select)');
       });
       document.getElementById('btn-mm-north')?.addEventListener('click', e => {
         e.stopPropagation();
@@ -663,7 +664,7 @@ export function registerUiEventsAndDebugModule(rt) {
         document.getElementById('btn-load-100').classList.remove('active');
         syncCombatHud();
         rt.v.interaction.renderOverlay();
-        pushHudToast('编制切换：G01 编队载具', '已接入武器库编队与多车指挥闭环', 'var(--ui-ch-ground)');
+        pushHudToast('已载入出击编队', '可选择多个单位一起指挥', 'var(--ui-ch-ground)');
       };
       document.getElementById('btn-load-100').onclick = () => {
         combatSystem.setLoadMode('100_mixed_combat', state.center);
@@ -671,7 +672,7 @@ export function registerUiEventsAndDebugModule(rt) {
         document.getElementById('btn-load-g01').classList.remove('active');
         syncCombatHud();
         rt.v.interaction.renderOverlay();
-        pushHudToast('编制切换：100 混编交战', '地面装甲＋低空直升机＋高空编队合批运行', 'var(--ui-state-warn)');
+        pushHudToast('已切换到 100 个单位混合演训', '地面和空中单位共同参演', 'var(--ui-state-warn)');
       };
       document.getElementById('btn-zoom-near').onclick = () => flyCameraTo(-2612.5, -1837.5, 115, 0);
       document.getElementById('btn-zoom-mid').onclick = () => flyCameraTo(-362.5, -462.5, 460, 0.2);
@@ -687,7 +688,7 @@ export function registerUiEventsAndDebugModule(rt) {
           yaw_rad: 0.38,
         });
         syncEditorDrawer(editor.lastNavResult);
-        pushHudToast('已放置测试高楼', `(${state.center.x.toFixed(0)}, ${state.center.z.toFixed(0)}) 物理包络实时更新`, 'var(--ui-state-safe)');
+        pushHudToast('已放置测试高楼', `(${state.center.x.toFixed(0)}, ${state.center.z.toFixed(0)}) 碰撞范围已更新`, 'var(--ui-state-safe)');
       };
       document.getElementById('btn-ed-brush-hill').onclick = () => {
         editor.applyTerrainHeightBrush({x: state.center.x - 18, z: state.center.z - 15, radius: 22, deltaH: 4.5, mode: 'raise'});
@@ -1242,6 +1243,7 @@ export function registerUiEventsAndDebugModule(rt) {
           nearGroupVisible: Boolean(buildingSystem.nearGroup.visible),
           macroVisible: Boolean(buildingSystem.macroMesh?.visible),
         }),
+        getRadioState: () => rt.radio?.channel.snapshot() || null,
         getAudioState: () => (
           spatialAudio
             ? spatialAudio.getDebugState()
@@ -1394,7 +1396,7 @@ export function registerUiEventsAndDebugModule(rt) {
           followUnitId: rt.v.interaction?.getState?.()?.followUnitId || null,
           vehicleStyle: 'miniature_sand',
           hasVehicleEnvMap: Boolean(vehicleEnvMaps?.sandboxEnv),
-          topbarLayout: 'scheme-a-tri-island',
+          topbarLayout: document.documentElement.dataset.fieldHud ? 'field-hud-v006' : 'scheme-a-tri-island',
           matchElapsedS: Math.floor(state.matchElapsedS),
         }),
         setZonesTelemetry,
@@ -1460,6 +1462,7 @@ export function registerUiEventsAndDebugModule(rt) {
         topbarHost: document.querySelector('#top-bar .scv-top-right'),
         autoOpenTabId: (isHordeLabMode && params.get('dev') !== '0') ? 'horde-combat' : null,
       });
+      if (document.documentElement.dataset.fieldHud) devPanelEntry.registerTab(fieldHudTab());
       window.addEventListener('pagehide', () => {
         rt.v.hordeLabCanvasClickCleanup?.();
         rt.v.hordeLabController?.dispose?.();

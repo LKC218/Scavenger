@@ -1744,10 +1744,11 @@ export class RotorSlingDeliveryVfxSystem {
     sb.count = i + 1;
   }
 
-  stepAndRender(dtSec = 0.016, simClock = 0, { downwashSources = [], camera = null, windConfig = null } = {}) {
+  stepAndRender(dtSec = 0.016, simClock = this._lastSimClock ?? 0, { downwashSources = [], camera = null, windConfig = null } = {}) {
     if (this._disposed) return;
     const dt = clamp(Number.isFinite(dtSec) ? dtSec : 0.016, 0.0, 0.1);
     const nowSec = Number.isFinite(simClock) ? simClock : 0;
+    this._lastSimClock = nowSec;
 
     if (windConfig && typeof windConfig === 'object') {
       this.setWindConfig(windConfig);
@@ -1783,7 +1784,7 @@ export class RotorSlingDeliveryVfxSystem {
       const r = this._ramps[i];
       if (!r.active || r.rampOpen01 <= 0.25 || r.propwashStrength <= 0.1) continue;
       r.emitAccSec += dt;
-      if (r.emitAccSec >= 0.055) {
+      if (dt > 0 && r.emitAccSec >= 0.055) {
         r.emitAccSec -= 0.055;
         this._spawnRampPropwashPuff(r);
       }
@@ -1989,22 +1990,24 @@ export class RotorSlingDeliveryVfxSystem {
     };
   }
 
-  dispose() {
-    if (this._disposed) return;
-    this._disposed = true;
+  /** 暂停清场时也要撤掉上一帧的吊索、尘环和粒子，保留 GPU 缓冲供下一次投放复用。 */
+  clear() {
     this._slingById.clear();
     this._rampByFlightId.clear();
-    for (let i = 0; i < this.maxSlings; i += 1) {
-      this._slings[i].active = false;
-      this._slings[i].payloadNode = null;
+    for (const slot of this._slings) {
+      slot.active = false;
+      slot.payloadNode = null;
     }
-    for (let i = 0; i < this.maxRamps; i += 1) {
-      this._ramps[i].active = false;
-    }
-    for (let i = 0; i < this.maxDustParticles; i += 1) {
-      this._dustPool[i].active = false;
-    }
-    this._lastDrawCalls = 0;
+    for (const ramp of this._ramps) ramp.active = false;
+    for (const dust of this._dustPool) dust.active = false;
+    this._dwEmitAcc = 0;
+    this.stepAndRender(0, 0);
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this.clear();
+    this._disposed = true;
     if (this._vfxGroup) {
       this._vfxGroup.removeFromParent?.();
       this._vfxGroup = null;

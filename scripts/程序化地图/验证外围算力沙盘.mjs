@@ -189,6 +189,35 @@ check('沙盘组结构满足 <=3 DC、禁投阴影且悬浮珠粒禁写深度防
   assert.equal(floating.geometry.instanceCount, 96 * 96);
 });
 
+check('山脊环网无退化、翻面或越界，近场加密且保持 16 位索引', () => {
+  const group = createObsidianOutskirtsSandtableGroup({ THREE: createMockThree() });
+  const { attributes, index: attr } = group.children.find(c => c.name === 'OutskirtsHolographicTerrain').geometry;
+  const index = attr.array;
+  assert.ok(index instanceof Uint16Array);
+  const p = attributes.position.array;
+  const n = p.length / 3;
+  assert.ok(n < 65535 && index.length / 3 < 125000);
+  assert.ok(p.every(Number.isFinite));
+  const rings = new Set();
+  for (let i = 0; i < p.length; i += 3) {
+    const d = Math.max(Math.abs(p[i] - 75), Math.abs(p[i + 2] - 350)) - 4500;
+    assert.ok(d >= 10 && d <= 5500);
+    rings.add(d);
+  }
+  const distances = [...rings].sort((a, b) => a - b);
+  assert.equal(distances[0], 10);
+  assert.equal(distances.at(-1), 5500);
+  for (let i = 1; distances[i - 1] < 500; i += 1) {
+    assert.ok(distances[i] - distances[i - 1] <= 32);
+  }
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i] * 3, b = index[i + 1] * 3, c = index[i + 2] * 3;
+    const area = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2]);
+    assert.ok(area < 0, `山脊三角形 ${i / 3} 退化、翻面或索引越界`);
+  }
+  group.userData.outskirtsController.dispose();
+});
+
 check('控制器支持中央自动休眠 0 DC、边界 3 DC、A/C 降级与参数上下限限幅', () => {
   const mockTHREE = createMockThree();
   const group = createObsidianOutskirtsSandtableGroup({
@@ -273,21 +302,80 @@ check('越界飞机尾波（空运编队 / 固定翼英雄单位）与演示脉�
   assert.notEqual(u.uWake0.value.z, 0, '槽 0 应分配给演示波纹');
   assert.equal(u.uWake1.value.x, -4900, '槽 1 应分配给越界运输机');
 
-  // 演示波按单帧 <=0.1s 步进并在 >7.8s 后自动收尾
-  for (let i = 1; i <= 82; i += 1) {
-    ctrl.updateFrame({
-      center: { x: -4160, y: 0, z: -420 },
-      span: 2650,
-      nowSec: 10.0 + i * 0.1,
-    });
-  }
+  // 跳帧后按绝对时间完成衰减，空出的槽位应立即交给真实单位。
+  const frame = { center: { x: -4160, z: -420 }, span: 2650 };
+  ctrl.updateFrame({ ...frame, nowSec: 16 });
+  assert.ok(u.uWake0Weight.value > 0 && u.uWake0Weight.value < 1);
+  ctrl.updateFrame({ ...frame, nowSec: 16.5, heroUnits: [
+    { role: 'fixed_wing', alive: true, position: { x: -4600, z: 200 }, yaw: 0 },
+  ] });
   assert.equal(ctrl.getState().wakeDemoActive, false);
+  assert.equal(u.uWake0.value.x, -4600);
+  assert.equal(u.uWake0Weight.value, 1);
 
   // dispose 释放全部几何、材质与后备纹理
   ctrl.dispose();
   for (const child of group.children) {
     assert.equal(child.geometry.disposed, true);
     assert.equal(child.material.disposed, true);
+  }
+});
+
+check('7400m 中央视图随镜头旋转和 Hor+ 宽度正确休眠与唤醒', () => {
+  const view = { center: { x: 75, z: 350 }, halfW: 3700, halfH: 2081.25 };
+  assert.equal(isOutskirtsVisibleForFrustum({ ...view, yawRad: 0 }), false);
+  assert.equal(isOutskirtsVisibleForFrustum({ ...view, yawRad: Math.PI / 4 }), true);
+  assert.equal(isOutskirtsVisibleForFrustum({ ...view, yawRad: Math.PI / 2 }), false);
+  assert.equal(isOutskirtsVisibleForFrustum({ ...view, halfW: 4933, yawRad: 0 }), true);
+  assert.equal(isOutskirtsVisibleForFrustum(view), true, '方位未知时保守放行');
+});
+
+check('近景不再被 4.5m 下限放大，变焦跨档前淡出非共用格点，调速保持相位', () => {
+  const group = createObsidianOutskirtsSandtableGroup({ THREE: createMockThree() });
+  const { outskirtsController: ctrl, proceduralSkirtUniforms: u } = group.userData;
+  function frame(span) {
+    const camera = {
+      left: -span / 2, right: span / 2, top: span * 9 / 32, bottom: -span * 9 / 32,
+      position: { x: -4400, y: 1000, z: 900 },
+    };
+    ctrl.updateFrame({ center: { x: -4400, z: 0 }, camera, span, nowSec: 80 });
+  }
+  frame(300);
+  assert.ok(Math.abs(u.uCellSize.value - 2.875) < 1e-6);
+  const phase = u.uWindTime.value * u.uWaveSpeed.value + u.uPhaseOffset.value;
+  assert.equal(ctrl.setConfig({ waveSpeed: 1.5, palette: 'constructor' }).palette, 'cobalt');
+  assert.equal(u.uWindTime.value * u.uWaveSpeed.value + u.uPhaseOffset.value, phase);
+  // 覆盖余量会随浮起高度调整，在区间内定位真实跨档点。
+  let lo = 1200;
+  let hi = 1600;
+  for (let i = 0; i < 18; i += 1) {
+    const mid = (lo + hi) / 2;
+    frame(mid);
+    if (u.uStepM.value === 16) lo = mid;
+    else hi = mid;
+  }
+  frame(lo);
+  assert.equal(u.uStepM.value, 16);
+  assert.ok(u.uLodFade.value > 0.999);
+  frame(hi);
+  assert.equal(u.uStepM.value, 32);
+  assert.equal(u.uLodFade.value, 0);
+});
+
+check('演示等待边缘出现，从当前四边向内移动，移回图内也能按时结束', () => {
+  const group = createObsidianOutskirtsSandtableGroup({ THREE: createMockThree() });
+  const { outskirtsController: ctrl, proceduralSkirtUniforms: u } = group.userData;
+  const center = { x: 75, z: 350 };
+  for (const [x, z, dx, dz] of [[-4300, 350, 1, 0], [4450, 350, -1, 0], [75, -4050, 0, 1], [75, 4750, 0, -1]]) {
+    ctrl.triggerWakeDemo();
+    ctrl.updateFrame({ center, span: 140, nowSec: 1 });
+    assert.equal(ctrl.getState().wakeDemoPending, true);
+    assert.equal(ctrl.getState().wakeDemoActive, false);
+    ctrl.updateFrame({ center: { x, z }, span: 1600, nowSec: 20 });
+    assert.equal(ctrl.getState().wakeDemoActive, true);
+    assert.ok(u.uWake0.value.z * dx + u.uWake0.value.w * dz > 0.99);
+    ctrl.updateFrame({ center, span: 140, nowSec: 27 });
+    assert.equal(ctrl.getState().wakeDemoActive, false);
   }
 });
 

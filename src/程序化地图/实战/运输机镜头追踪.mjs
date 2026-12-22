@@ -134,7 +134,7 @@ export function registerTransportCameraModule(rt) {
       }
       rt.v.interaction.cameraCtrl.resetFollowOffset?.();
       if (!silent) {
-        pushHudToast(`已归中追踪：${labelBase}`, 'Q/E 旋转 · 滚轮缩放 · 按 G 解除锁机', 'var(--ui-state-select)');
+        pushHudToast(`镜头正在跟随${labelBase}`, 'Q/E 旋转 · 滚轮缩放 · 按 G 停止跟随', 'var(--ui-state-select)');
       }
       syncCombatHud();
       return followKey;
@@ -237,7 +237,7 @@ export function registerTransportCameraModule(rt) {
     const inter = rt.v.interaction;
     if (!inter) return;
     inter.cameraCtrl?.stopFollowing?.({ notify: false });
-    inter.setSelection?.([unit.id]);
+    inter.setSelection?.([unit.id], { silent: true });
     inter.toggleFollow?.();
     syncCombatHud();
   }
@@ -379,8 +379,8 @@ export function registerTransportCameraModule(rt) {
     const baseName = fl.label || fl.tier || '运输机';
     const etaSuffix = (!fl.isEgressing && Number(fl.remainSec) > 0) ? ` ${Math.max(1, Math.ceil(fl.remainSec))}s` : '';
     const label = isLocked
-      ? `${baseName}${fl.tandemPartnerId ? ' 联吊' : ''} · 锁机${etaSuffix}`
-      : `${baseName} · 点击锁机`;
+      ? `${baseName}${fl.tandemPartnerId ? ' 联吊' : ''} · 跟随${etaSuffix}`
+      : `${baseName} · 点击跟随`;
     return {
       flightId: fl.flightId,
       locked: isLocked,
@@ -457,8 +457,8 @@ export function registerTransportCameraModule(rt) {
     btn.classList.toggle('is-active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.title = on
-      ? '自动追踪已开启：呼叫空投后自动锁定运输机（点击关闭）'
-      : '自动追踪：开启后每次呼叫空投自动锁定运输机（默认关闭）';
+      ? '已开启自动跟随运输机，点击关闭'
+      : '点击开启，之后每次呼叫空投时镜头会跟随运输机';
   }
 
   function setAutoFollowTransport(enabled, { quiet = false } = {}) {
@@ -466,8 +466,8 @@ export function registerTransportCameraModule(rt) {
     syncAutoFollowButtonUi();
     if (!quiet) {
       pushHudToast(
-        rt.v.autoFollowTransport ? '已开启呼叫后自动锁机' : '已关闭呼叫后自动锁机',
-        rt.v.autoFollowTransport ? '新呼叫空投将自动锁定运输机追踪' : '可点击在途兵牌 👁 或运输机手动锁定',
+        rt.v.autoFollowTransport ? '已开启自动跟随运输机' : '已关闭自动跟随运输机',
+        rt.v.autoFollowTransport ? '呼叫空投后，镜头会跟随运输机' : '点击在途单位的跟随按钮或运输机可手动跟随',
         'var(--ui-state-select)',
       );
     }

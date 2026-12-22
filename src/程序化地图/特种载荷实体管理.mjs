@@ -522,6 +522,7 @@ export class SpecialPayloadManager {
         ttlRemainingSec: Math.max(0, Math.round(p.ttlRemainingSec)),
       })),
       activeDecoyCount: this.getActiveDecoyCount(),
+      activeShockwaveCount: this._fxRings.length,
       maxActiveDecoys: FIXED_WING_SUPPORT_BASE_PROFILES.c130.decoyPod.maxActiveCount,
     });
   }

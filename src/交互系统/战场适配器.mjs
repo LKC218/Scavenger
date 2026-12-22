@@ -320,16 +320,32 @@ export function createBattlefieldAdapter({
     return { status: 'unsupported', point: null };
   }
 
-  /** 已下单、锁定在途的地面投送落点（供 2D 层绘制落点引导组临时视野圈；与迷雾 lz_beacon 源同口径）。 */
+  /**
+   * 已下单、锁定在途的地面投送落点（供 2D 层绘制落点引导组临时视野圈与落地倒计时；与迷雾 lz_beacon 源同口径）。
+   * 条目对象按序复用，热路径零分配。
+   */
+  const inboundDropPool = [];
   function getInboundDropPoints(out = []) {
     out.length = 0;
     const list = combatSystem?.heroUnits || [];
     for (let i = 0; i < list.length; i += 1) {
-      const inb = list[i]?.deployInbound;
-      if (!inb?.locked || inb.kind !== 'airdrop' || list[i].evacuated) continue;
+      const u = list[i];
+      const inb = u?.deployInbound;
+      if (!inb?.locked || inb.kind !== 'airdrop' || u.evacuated) continue;
       const x = Number(inb.targetX);
       const z = Number(inb.targetZ);
-      if (Number.isFinite(x) && Number.isFinite(z)) out.push({ id: list[i].id, x, z });
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+      let item = inboundDropPool[out.length];
+      if (!item) {
+        item = { id: null, x: 0, z: 0, remainSec: 0, phase: '' };
+        inboundDropPool.push(item);
+      }
+      item.id = u.id;
+      item.x = x;
+      item.z = z;
+      item.remainSec = Math.max(0, Number(inb.remainSec) || 0);
+      item.phase = String(inb.phase || '');
+      out.push(item);
     }
     return out;
   }

@@ -74,6 +74,11 @@ export function registerStageViewportModule(rt) {
       stageW = Math.max(480, Math.round(box.width) || host.clientWidth || stageW);
       stageH = Math.max(320, Math.round(box.height) || host.clientHeight || stageH);
     }
+    if (document.documentElement.dataset.fieldHud) {
+      host.toggleAttribute('data-field-short', stageH < 720);
+      host.toggleAttribute('data-field-low', stageH < 840);
+      host.toggleAttribute('data-field-narrow', stageW < 1130);
+    }
     host.style.setProperty('--scv-stage-h', `${stageH}px`);
     const maxExp = Math.max(256, Math.min(468, stageH - 244, stageW - 460));
     host.style.setProperty('--scv-mm-expanded-size', `${Math.round(maxExp)}px`);
@@ -122,7 +127,7 @@ export function registerStageViewportModule(rt) {
     document.getElementById('btn-aspect-16x9')?.classList.toggle('active', spec.key === '16:9');
     document.getElementById('btn-aspect-21x9')?.classList.toggle('active', spec.key === '21:9');
     document.getElementById('btn-aspect-full')?.classList.toggle('active', spec.key === 'full');
-    const shortLbl = spec.shortLabel || (spec.key === 'full' ? '全屏' : spec.key);
+    const shortLbl = spec.shortLabel || (spec.key === 'full' ? '自适应' : spec.key);
     const quickLbl = document.getElementById('quick-aspect-lbl');
     if (quickLbl) quickLbl.textContent = shortLbl;
     const pauseAspect = document.getElementById('pause-aspect-val');
@@ -161,7 +166,18 @@ export function registerStageViewportModule(rt) {
     minimapEngine?.refreshBuildings?.(physicsEngine);
   }
 
+  const bearing = document.documentElement.dataset.fieldHud ? document.getElementById('field-bearing') : null;
+  let heading = -1;
   function updateHudText() {
+    if (bearing && !state.hudHidden) {
+      const degree = ((Math.round(-state.angle * 180 / Math.PI) % 360) + 360) % 360;
+      if (degree !== heading) {
+        heading = degree;
+        bearing.hidden = false;
+        bearing.querySelector('b').textContent = String(degree).padStart(3, '0') + '°';
+        bearing.style.setProperty('--tick-shift', -(degree % 15) + 'px');
+      }
+    }
     const fStats = foliageSystem.stats;
     const bStats = buildingSystem.stats;
     const grassDesc = fStats.grassShellLayers === 0
@@ -281,8 +297,8 @@ export function registerStageViewportModule(rt) {
 
     const exhausted = !isInf && Number(data.stagePoolRemaining) <= 1e-3;
     const rateStr = isInf
-      ? '沙盒免扣'
-      : (exhausted ? '池空待赏' : `+${Number(data.netIncomePerSec || 0).toFixed(1)}/s`);
+      ? '免扣点数'
+      : (exhausted ? '自动收入暂停' : `+${Number(data.netIncomePerSec || 0).toFixed(1)}/s`);
     if (rateEl) {
       if (rateEl.textContent !== rateStr) rateEl.textContent = rateStr;
       rateEl.classList.toggle('is-exhausted', exhausted);
@@ -290,7 +306,7 @@ export function registerStageViewportModule(rt) {
     }
     if (wrap) {
       const zonesTxt = Array.isArray(data.capturedZones) && data.capturedZones.length ? data.capturedZones.join('/') : '无';
-      wrap.title = `增援点数 ${balStr} · 净流速 ${rateStr}\n维持税率 -${Number(data.taxPenaltyPct || 0).toFixed(1)}%（在场估值 ${Math.round(data.activeFieldValue || 0)} / ${data.upkeepTaxCap || 2400}）\n阶段流水池余量 ${Math.round(data.stagePoolRemaining || 0)} / ${data.stagePoolUnlockedTotal || 600} · 赏金池余量 ${Math.round(data.killBountyPoolRemaining || 0)} / ${data.killBountyPoolCap || 1000}\n已占区 ${zonesTxt} · C-17 战略券 ${data.c17Tickets ?? 0} 张 · 机库固定翼 ${data.readyFixedWingCount || 0} 架`;
+      wrap.title = `增援点数 ${balStr} · 每秒净收入 ${rateStr}\n维护费使收入减少${Number(data.taxPenaltyPct || 0).toFixed(1)}%（在场单位价值 ${Math.round(data.activeFieldValue || 0)} / ${data.upkeepTaxCap || 2400}）\n本阶段剩余自动收入 ${Math.round(data.stagePoolRemaining || 0)} / ${data.stagePoolUnlockedTotal || 600} · 剩余击杀奖励 ${Math.round(data.killBountyPoolRemaining || 0)} / ${data.killBountyPoolCap || 1000}\n已占区 ${zonesTxt} · C-17 战略券 ${data.c17Tickets ?? 0} 张 · 机库固定翼 ${data.readyFixedWingCount || 0} 架`;
     }
 
     // V004 全局 8 槽分色旋翼空域实时同步
@@ -443,11 +459,11 @@ export function registerStageViewportModule(rt) {
     syncMinimapDockTheme();
     drawMinimap();
     if (notify) {
-      const labels = { auto: '双态联动', military_glow: '军图微光', phosphor_radar: '暗绿雷达' };
+      const labels = { auto: '自动', military_glow: '地形', phosphor_radar: '暗绿' };
       const desc = next === 'auto'
-        ? '小窗军图微光（B+） · 按 M 展开大地图自动切换暗 P31 磷光绿雷达'
-        : (next === 'phosphor_radar' ? '小窗与大地图均锁定暗 P31 磷光绿雷达屏' : '小窗与大地图均锁定军图微光（B+）');
-      pushHudToast(`战术雷达风格：${labels[next]}`, desc, 'var(--ui-state-select)');
+        ? '小地图显示地形，按 M 展开战术地图时切换为暗绿'
+        : (next === 'phosphor_radar' ? '小地图和战术地图均使用暗绿样式' : '小地图和战术地图均显示地形');
+      pushHudToast(`地图样式已设为${labels[next]}`, desc, 'var(--ui-state-select)');
     }
     return { themeMode: state.minimapThemeMode, activeTheme: minimapEngine.activeTheme };
   };
@@ -509,10 +525,10 @@ export function registerStageViewportModule(rt) {
   function resolveHudToastToneMeta(title, desc, toneColor) {
     const colorStr = String(toneColor || '').toLowerCase();
     const text = `${title} ${desc}`;
-    if (colorStr.includes('danger') || colorStr.includes('#ff5266') || /损毁|BINGO|无法|受阻|未执行|失败|尸潮/.test(text)) {
+    if (colorStr.includes('danger') || colorStr.includes('#ff5266') || /损毁|低油|燃油不足|无法|受阻|未执行|失败|尸潮/.test(text)) {
       return {
         tone: 'danger',
-        kicker: /尸|损毁/.test(text) ? '预警' : '拒收',
+        kicker: /尸|损毁/.test(text) ? '预警' : '操作未完成',
         icon: /尸|损毁/.test(text) ? createHazardIconSvg('horde', { size: 15 }) : createHudIconSvg('alert', { size: 15 }),
       };
     }
@@ -523,8 +539,8 @@ export function registerStageViewportModule(rt) {
         icon: createHudIconSvg('shield', { size: 15 }),
       };
     }
-    if (/空投|增援|部署|发牌桌|C-17|C-130|混编|编组/.test(text) || colorStr.includes('select') || colorStr.includes('warn')) {
-      const isAirdrop = /空投|增援|部署|发牌桌|C-17|C-130|混编/.test(text);
+    if (/空投|增援|部署|增援面板|C-17|C-130|混编|编组/.test(text) || colorStr.includes('select') || colorStr.includes('warn')) {
+      const isAirdrop = /空投|增援|部署|增援面板|C-17|C-130|混编/.test(text);
       return {
         tone: 'airdrop',
         kicker: isAirdrop ? '增援' : (colorStr.includes('warn') ? '提示' : '战术'),

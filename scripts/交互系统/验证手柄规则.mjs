@@ -188,15 +188,18 @@ test('7. 声呐圆形刷选、簇内单机循环与编组槽位双击聚焦', ()
     stopFollowing: () => {},
     flyTo: () => { flyCount += 1; },
   };
+  const primaryChanges = [];
   const selCtrl = createSelectionAndGroupController({
     host: null,
     adapter: mockAdapter,
     cameraCtrl: mockCam,
+    onPrimarySelection: id => primaryChanges.push(id),
   });
 
   // 声呐半径 60px 命中地面两车，不命中远处的 A-10C
   const sonarPicked = selCtrl.selectInCircle({ x: 604, y: 340 }, 60);
   assert.deepEqual(sonarPicked, ['u_m1a2', 'u_bradley']);
+  assert.deepEqual(primaryChanges, ['u_m1a2']);
 
   // △ 簇内单机循环
   const cyc1 = selCtrl.cycleClusterOrOverlap({ x: 604, y: 340 }, 60);
@@ -215,6 +218,10 @@ test('7. 声呐圆形刷选、簇内单机循环与编组槽位双击聚焦', ()
   const r2 = selCtrl.recallOrFocusGroupSlot('1', { nowMs: 1180 });
   assert.equal(r2.focused, true);
   assert.equal(flyCount, 1);
+  // 编组保存、同主选的二次聚焦和静默恢复不重复发点选回执。
+  selCtrl.setSelection(['u_bradley'], { silent: true });
+  selCtrl.setSelection(['u_bradley']);
+  assert.deepEqual(primaryChanges, ['u_m1a2', 'u_bradley', 'u_m1a2', 'u_a10', 'u_m1a2']);
 });
 
 test('8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与底部动态情景提示条规则', () => {
@@ -226,12 +233,12 @@ test('8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与�
 
   // 底部情景提示条覆盖全部关键子状态
   const playHints = resolveGamepadContextHints({ mode: 'play', selectedCount: 1, channel: 'plane', style: 'ps5', psConfirmSwap: false });
-  assert.equal(playHints.modeTag, '单车指挥');
+  assert.equal(playHints.modeTag, '单个单位');
   assert.equal(playHints.tone, 'plane');
   assert.ok(playHints.items.some(it => it.keys.includes('r2')));
 
   const r2Hints = resolveGamepadContextHints({ mode: 'play', selectedCount: 1, r2LayerHeld: true, style: 'ps5', psConfirmSwap: true });
-  assert.equal(r2Hints.modeTag, 'R2 武器层');
+  assert.equal(r2Hints.modeTag, 'R2 指令菜单');
   assert.equal(r2Hints.psConfirmSwap, true);
   assert.deepEqual(r2Hints.items[0].keys, ['face_north', 'face_east', 'face_west', 'face_south']);
 

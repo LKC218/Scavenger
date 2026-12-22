@@ -1,3 +1,5 @@
+import { createPauseDial } from './暂停转盘.mjs';
+import { renderCommandGuide } from '../../交互系统/操作指南.mjs';
 // 暂停菜单、系统设置与战败结算覆盖层（SCAV-119 拆解自 预览入口.html）
 import {
   createBrandLogoSvg,
@@ -39,7 +41,6 @@ export function registerPauseAndSettingsModule(rt) {
   const renderCardDeck = (...args) => rt.fn.renderCardDeck(...args);
   const renderDeckPopover = (...args) => rt.fn.renderDeckPopover(...args);
   const renderMainScene = (...args) => rt.fn.renderMainScene(...args);
-  const resetDefaultRosterFlow = (...args) => rt.fn.resetDefaultRosterFlow(...args);
   const setAspectProfile = (...args) => rt.fn.setAspectProfile(...args);
   const setDeckExpanded = (...args) => rt.fn.setDeckExpanded(...args);
   const setDeployDrawerOpen = (...args) => rt.fn.setDeployDrawerOpen(...args);
@@ -66,7 +67,7 @@ export function registerPauseAndSettingsModule(rt) {
       topAudioBtn.replaceChildren(createHudIconSvg(enabled ? 'soundOn' : 'soundOff', { size: 17 }));
       topAudioBtn.classList.toggle('is-muted', !enabled);
       topAudioBtn.setAttribute('aria-pressed', String(enabled));
-      topAudioBtn.title = enabled ? '点击静音载具环境音' : '已静音 · 点击恢复载具环境音';
+      topAudioBtn.title = enabled ? '点击静音引擎与无线电' : '已静音 · 点击恢复引擎与无线电';
     }
     const mutedPipBtn = document.getElementById('btn-top-muted-pip');
     if (mutedPipBtn) {
@@ -87,11 +88,11 @@ export function registerPauseAndSettingsModule(rt) {
     if (state.manualLoop) renderMainScene();
     if (notify) {
       const offDesc = stillInComposer
-        ? '已关闭 HDR 阈值泛光（喷口热浪折射与远景景深仍保持开启）'
-        : '已切换至纯直渲输出模式';
+        ? '不再增强亮部，保留其他画面效果'
+        : '不再增强亮部';
       pushHudToast(
-        `自发光后期 (Bloom) 已${state.bloomEnabled ? '开启' : '关闭'}`,
-        state.bloomEnabled ? '540p HDR 后期管线已启用（热浪折射 + 阈值泛光 + 远景自然景深）' : offDesc,
+        `辉光 已${state.bloomEnabled ? '开启' : '关闭'}`,
+        state.bloomEnabled ? '增强发光物体周围的光晕' : offDesc,
         state.bloomEnabled ? 'var(--ui-ch-ground)' : 'var(--ui-state-warn)',
       );
     }
@@ -118,7 +119,7 @@ export function registerPauseAndSettingsModule(rt) {
       const labels = { off: '关闭', soft: '柔和', standard: '标准' };
       pushHudToast(
         `远景自然景深已设为：${labels[next]}`,
-        next === 'off' ? '已关闭景深后处理，全视角锐利呈现' : '仅柔化焦平面之后远景，前景与高空固定翼 100% 锐利',
+        next === 'off' ? '远景不再虚化' : '仅柔化远景，前景单位保持清晰',
         next === 'off' ? 'var(--ui-state-warn)' : 'var(--ui-state-select)',
       );
     }
@@ -133,12 +134,12 @@ export function registerPauseAndSettingsModule(rt) {
     if (defeatOverlayEl) defeatOverlayEl.hidden = !next;
     if (next) {
       const d = snap || combatSystem?.getEconomySnapshot?.() || {};
-      if (defeatReasonEl && d.defeatReason) defeatReasonEl.textContent = d.defeatReason;
+      if (defeatReasonEl) defeatReasonEl.textContent = d.defeatReason || '没有可用或在途的单位，剩余点数不足以部署增援。';
       const killsEl = document.getElementById('defeat-stat-kills');
       const zonesEl = document.getElementById('defeat-stat-zones');
       const spentEl = document.getElementById('defeat-stat-spent');
       const refundEl = document.getElementById('defeat-stat-refund');
-      if (killsEl) killsEl.textContent = String(Math.round(d.killBountyEarnedTotal || 0));
+      if (killsEl) killsEl.textContent = String(Math.round(d.killsRecorded || 0));
       if (zonesEl) zonesEl.textContent = (Array.isArray(d.capturedZones) && d.capturedZones.length) ? d.capturedZones.join(' / ') : '无';
       if (spentEl) spentEl.textContent = String(Math.round(d.totalSpent || 0));
       if (refundEl) refundEl.textContent = String(Math.round(d.totalRetreatRefunded || 0));
@@ -147,6 +148,7 @@ export function registerPauseAndSettingsModule(rt) {
   }
   let pauseDevModalOpen = false;
   let pauseSigilMounted = false;
+  let pauseDial;
 
   function resolvePauseModeSummaryText() {
     if (isAirLabMode) return 'AIR LAB · 靶场演训';
@@ -200,6 +202,7 @@ export function registerPauseAndSettingsModule(rt) {
   }
 
   function setPauseCtrlMode(mode) {
+    renderCommandGuide(pauseOverlayEl, rt.v.activePrefs);
     const m = mode === 'gamepad' ? 'gamepad' : 'kbm';
     const seg = document.getElementById('pause-ctrl-mode-seg');
     if (seg) {
@@ -232,7 +235,7 @@ export function registerPauseAndSettingsModule(rt) {
     if (modeEyebrow) {
       modeEyebrow.textContent = isAirLabMode
         ? 'AIR LAB // PAUSED'
-        : (isHordeLabMode ? 'HORDE LAB // PAUSED' : (state.editorMode ? 'MAP WORKSHOP // PAUSED' : 'AIRBASE 9KM · PAUSED'));
+        : (isHordeLabMode ? 'HORDE LAB // PAUSED' : (state.editorMode ? 'MAP WORKSHOP // PAUSED' : resolvePauseModeSummaryText()));
     }
 
     const units = Array.isArray(combatSystem?.heroUnits) ? combatSystem.heroUnits : [];
@@ -315,6 +318,10 @@ export function registerPauseAndSettingsModule(rt) {
   function setPaused(flag) {
     state.paused = Boolean(flag);
     spatialAudio?.setPaused(state.paused);
+    if (document.documentElement.dataset.fieldHud && state.paused) {
+      pauseDial ??= createPauseDial();
+      pauseDial.show();
+    } else pauseDial?.hide();
     const layoutEl = pauseOverlayEl?.querySelector('.scv-pause-layout') || null;
     const pauseBladeEl = document.getElementById('pause-blade') || pauseOverlayEl?.querySelector('.ui-pause-blade') || null;
     if (pauseOverlayEl) {
@@ -366,9 +373,9 @@ export function registerPauseAndSettingsModule(rt) {
     const inGp = document.body.dataset.inputMode === 'gamepad';
     const style = document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5';
     if (inGp) {
-      restoreBtn.innerHTML = `${buildGamepadGlyphMarkup('cancel', { style, size: 14 })}<span>恢复 HUD（或 Options / 长按 Create）</span>`;
+      restoreBtn.innerHTML = `${buildGamepadGlyphMarkup('cancel', { style, size: 14 })}<span>恢复界面（或 Options / 长按 Create）</span>`;
     } else {
-      restoreBtn.innerHTML = `<span class="ui-keycap">F5</span><span>恢复战术 HUD</span>`;
+      restoreBtn.innerHTML = `<span class="ui-keycap">F5</span><span>恢复界面</span>`;
     }
   }
 
@@ -414,19 +421,13 @@ export function registerPauseAndSettingsModule(rt) {
     },
     mountLate() {
       const btnDefeatRestartEl = document.getElementById('btn-defeat-restart');
-      const btnDefeatSandboxEl = document.getElementById('btn-defeat-sandbox');
-
-      btnDefeatRestartEl?.addEventListener('click', async () => {
-        setDefeatOverlayOpen(false);
-        combatSystem?.applyEconomySandbox?.('reset', { sandboxInfinitePoints: false });
-        await resetDefaultRosterFlow();
+      if (params.get('mode') === 'sandbox' && !state.editorMode) {
+        combatSystem.applyEconomySandbox('set_infinite', { enabled: true });
         syncTopbarEconomyUi();
-      });
-      btnDefeatSandboxEl?.addEventListener('click', () => {
-        setDefeatOverlayOpen(false);
-        window.__SCV_DEV_PANEL__?.open?.('economy-sandbox');
-      });
+      }
 
+      // 重新走冷启动，清空时钟、尸群、在途任务与本局编组，保留战前编队及偏好。
+      btnDefeatRestartEl?.addEventListener('click', () => window.location.reload());
       if (combatSystem?.getEconomyRunner?.()) {
         combatSystem.getEconomyRunner().onDefeat = (snap) => {
           if (shouldEnforceEconomy()) {
@@ -493,7 +494,7 @@ export function registerPauseAndSettingsModule(rt) {
           vehVolTxt: 'pause-veh-vol-txt',
         },
         backLabel: '返回暂停',
-        backTitle: '返回战局暂停菜单 (ESC)',
+        backTitle: '返回暂停菜单 (ESC)',
         headerNavHtml: '<span class="ui-settings-context-tag ui-mono">战局已暂停 · 实时生效</span>',
         escStack,
         sizeCtrl,
@@ -513,7 +514,7 @@ export function registerPauseAndSettingsModule(rt) {
         onPrefsApplied: (changedKeys, nextPrefs) => {
           const next = nextPrefs || loadUiPrefs();
           const keySet = new Set(Array.isArray(changedKeys) ? changedKeys : Object.keys(next));
-          rt.v.activePrefs = { ...activePrefs, ...next };
+          rt.v.activePrefs = { ...rt.v.activePrefs, ...next };
           if (keySet.has('aspect') && next.aspect && next.aspect !== state.aspectKey) {
             setAspectProfile(next.aspect);
           }
@@ -559,7 +560,7 @@ export function registerPauseAndSettingsModule(rt) {
         const targets = combatSystem.heroUnits.filter(it => selIds.includes(it.id) && it.role !== 'fixed_wing');
         for (const u of targets) u.roe = e.detail.value;
         if (targets.length) {
-          pushHudToast(`${targets.length > 1 ? `${targets.length} 辆载具` : targets[0].shortName} 交战规则`, e.detail.label);
+          pushHudToast(`${targets.length > 1 ? `${targets.length} 个单位` : targets[0].shortName} 交战规则`, e.detail.label);
         }
       });
     },

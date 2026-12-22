@@ -1,4 +1,4 @@
-"""在独立端口上用 Chrome 与 Edge 串行实机验证程序化大地图 V2.1 实战 HUD 与 680p 渲染基线。"""
+"""在统一主服务上用 Chrome 与 Edge 串行实机验证程序化大地图 V3.0 实战 HUD 与 540p 渲染基线。"""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT_ROOT = ROOT / "local-data/程序化地图/V001-fcf46de3/HUD实装验证-c7c1e6f7"
 
 
-def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False, entry_path: str = "/") -> dict:
+def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False, entry_path: str = "/play") -> dict:
     out_dir.mkdir(parents=True, exist_ok=False)
     report: dict = {
         "channel": channel,
@@ -51,7 +51,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
         "--enable-webgl",
         "--ignore-gpu-blocklist",
         "--use-gl=angle",
-        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
     ]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=channel, headless=not headed, args=launch_args)
@@ -79,15 +79,16 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                     const snapGlass = () => {
                         const pods = [...document.querySelectorAll('.ui-pod')];
                         const notch = document.getElementById('hud-top-center-notch');
-                        const filletPath = document.querySelector('#hud-top-center-notch .ui-topbar-fillet path.ui-fillet-fill');
+                        const rail = notch?.matches('.ui-topbar-rail') && getComputedStyle(notch, '::before');
                         const trigger = document.querySelector('.ui-deploy-trigger');
                         const toast = document.getElementById('hud-top-toast') || document.querySelector('.ui-hud-toast');
                         return {
                             dataUiGlass: document.documentElement.dataset.uiGlass || 'glass',
                             podCount: pods.length,
                             podsBlurs: pods.map(p => getComputedStyle(p).backdropFilter),
+                            fieldPods: pods.map(p => p.matches('.scv-radar-frame,#hud-cg-shoulder,#hud-card-deck,#hud-inspector')),
                             notchBeforeBlur: notch ? getComputedStyle(notch, '::before').backdropFilter : 'none',
-                            filletFill: filletPath ? getComputedStyle(filletPath).fill : '',
+                            railStraight: !!rail && rail.maskImage === 'none' && rail.borderRadius === '0px',
                             triggerBlur: trigger ? getComputedStyle(trigger).backdropFilter : 'none',
                             toastBlur: toast ? getComputedStyle(toast).backdropFilter : 'none',
                         };
@@ -114,9 +115,11 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             ok_glass = (
                 base_state["hud"].get("hudGlassMode") == "glass"
                 and g["podCount"] >= 3
-                and all("blur(10px)" in bf for bf in g["podsBlurs"])
+                and sum(g["fieldPods"]) == 4
+                and all((bf == "none" if field else "blur(10px)" in bf)
+                        for field, bf in zip(g["fieldPods"], g["podsBlurs"]))
                 and "blur(10px)" in g["notchBeforeBlur"]
-                and g["filletFill"] == "none"
+                and g["railStraight"] and s["railStraight"]
                 and "blur(10px)" in g["triggerBlur"]
                 and "blur(10px)" in g["toastBlur"]
                 and all(bf == "none" for bf in s["podsBlurs"])
@@ -134,7 +137,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 and base_state["hud"]["uiSize"] == "lg"
                 and base_state["hud"]["heroCount"] == 3
             )
-            record("16:9 540p基线与V2.3 HUD L1轻烟炭毛玻璃/实底切换及零原生select校验", ok_base, base_state)
+            record("16:9 540p基线与V3.0 制图面板与玻璃/实底切换及零原生select校验", ok_base, base_state)
             page.screenshot(path=str(out_dir / "01-16x9-lg首屏.png"))
 
             # 3. 按 P 展开右抽屉，测试三档原生物理尺码递增、100混编负载及添加高楼物理派生
@@ -228,13 +231,13 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                     };
                 }"""
             )
-            # 第一次 ESC 仅收起下拉，第二次 ESC 呼出 4A 二分暂停菜单
+            # 第一次 ESC 仅收起下拉，第二次 ESC 呼出 机械暂停菜单
             page.keyboard.press("Escape")
             after_esc1 = page.evaluate("({ roeOpen: document.getElementById('hud-roe-select').classList.contains('is-open'), paused: window.__SCV_MAP__.getUiHudState().paused })")
             page.keyboard.press("Escape")
             after_esc2 = page.evaluate("window.__SCV_MAP__.getUiHudState().paused")
             page.wait_for_timeout(180)
-            page.screenshot(path=str(out_dir / "03-4A二分暂停菜单.png"))
+            page.screenshot(path=str(out_dir / "03-机械暂停菜单.png"))
             page.keyboard.press("Escape")
             after_esc3 = page.evaluate("window.__SCV_MAP__.getUiHudState().paused")
 
@@ -359,8 +362,8 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 and abs(wide_metrics["deckLeft"] - wide_metrics["deployRailLeft"]) <= 2
                 and abs(wide_metrics["rightDockRightGap"] - wide_metrics["radarRightGap"]) <= 2
                 and abs(wide_metrics["deckLeft"] - wide_metrics["rightDockRightGap"]) <= 2
-                and wide_metrics["deckRadius"] == "12px"
-                and wide_metrics["rightDockRadius"] == "12px"
+                and wide_metrics["deckRadius"] == "0px"
+                and wide_metrics["rightDockRadius"] == "0px"
                 and 168 <= wide_metrics["deckHeight"] <= 184
                 and wide_metrics["mmWidth"] >= 248
                 and abs(wide_metrics["mmWidth"] - wide_metrics["mmHeight"]) <= 1.5

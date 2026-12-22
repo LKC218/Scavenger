@@ -432,31 +432,117 @@ function drawDeliveryCorridor(ctx, projectFn, c, baseY, dirX, dirZ, halfLenM, ha
 }
 
 /**
- * 落点引导组临时视野圈（中性淡白，只表达「能看到的范围」，不占用类型色）：
+ * 落点引导组临时视野轮廓：单落点为圆，批量沿进场线排布的多落点为「胶囊」（= 各 80m 圆的并集外缘），
+ * 中性淡白只表达「能看到的范围」，不占用类型色：
  * - committed = false：选点 / 拖牌预览，稀疏点线，提示下单后揭示的范围（此时不揭示真实迷雾）；
- * - committed = true：已下单在途，细实线 + 四向内刻度，表示落点视野已开启（落地 / 撤单随数据消失）。
+ * - committed = true：已下单在途，细实线；可附落地倒计时（最后 3s 闪烁，下降段显示「着陆」）。
+ * 半径与迷雾 lz_beacon 侦察档同源（deriveLzBeaconVisionRadiusM）。
  */
-export function drawLzVisionRing(ctx, { x, z, gy = 0, projectFn, groundHeightFn, committed = false }) {
-  const h = groundHeightFn ? groundHeightFn(x, z) : gy;
-  const e = groundEllipse(projectFn, x, (Number.isFinite(h) ? h : gy) + 0.18, z, LZ_VISION_RADIUS_M);
-  if (!e) return false;
+const CAPSULE_SEGMENTS = 18;
+const capsuleScratch = [];
+export function drawLzVisionRing(ctx, {
+  x, z, toX = x, toZ = z, gy = 0, projectFn, groundHeightFn, committed = false,
+  remainSec = null, landing = false, nowSec = 0,
+}) {
+  const cx = (x + toX) * 0.5;
+  const cz = (z + toZ) * 0.5;
+  const h = groundHeightFn ? groundHeightFn(cx, cz) : gy;
+  const y = (Number.isFinite(h) ? h : gy) + 0.18;
+  const R = LZ_VISION_RADIUS_M;
+  let dx = toX - x;
+  let dz = toZ - z;
+  const len = Math.hypot(dx, dz);
+  if (len > 1e-3) { dx /= len; dz /= len; } else { dx = 0; dz = 1; }
+  const baseAng = Math.atan2(dz, dx);
+  const pts = capsuleScratch;
+  pts.length = 0;
+  // 远端半圆（toX,toZ）→ 近端半圆（x,z），len≈0 时退化为整圆
+  for (let half = 0; half < 2; half += 1) {
+    const ox = half === 0 ? toX : x;
+    const oz = half === 0 ? toZ : z;
+    const a0 = baseAng - Math.PI / 2 + half * Math.PI;
+    for (let k = 0; k <= CAPSULE_SEGMENTS; k += 1) {
+      const a = a0 + (k / CAPSULE_SEGMENTS) * Math.PI;
+      const p = projectFn(ox + Math.cos(a) * R, y, oz + Math.sin(a) * R);
+      if (!p.visible) return false;
+      pts.push(p);
+    }
+  }
   ctx.save();
   if (committed) {
     ctx.globalAlpha = 0.72;
-    dualStroke(ctx, () => ellipsePath(ctx, e), LZ_VISION_COLOR, 1.3, 3.2);
-    const tick = Math.max(4, Math.min(9, e.rx * 0.06));
-    dualStroke(ctx, () => {
-      ctx.moveTo(e.x + e.rx, e.y); ctx.lineTo(e.x + e.rx - tick, e.y);
-      ctx.moveTo(e.x - e.rx, e.y); ctx.lineTo(e.x - e.rx + tick, e.y);
-      ctx.moveTo(e.x, e.y + e.ry); ctx.lineTo(e.x, e.y + e.ry - tick * (e.ry / e.rx));
-      ctx.moveTo(e.x, e.y - e.ry); ctx.lineTo(e.x, e.y - e.ry + tick * (e.ry / e.rx));
-    }, LZ_VISION_COLOR, 1.3, 3.2);
+    dualStroke(ctx, () => polyPath(ctx, pts), LZ_VISION_COLOR, 1.3, 3.2);
   } else {
     ctx.globalAlpha = 0.42;
-    dualStroke(ctx, () => ellipsePath(ctx, e), LZ_VISION_COLOR, 1.1, 2.8, [2, 7]);
+    dualStroke(ctx, () => polyPath(ctx, pts), LZ_VISION_COLOR, 1.1, 2.8, [2, 7]);
   }
   ctx.restore();
+  if (committed && (landing || Number.isFinite(remainSec))) {
+    // 倒计时挂在落点中心正上方（轮廓顶端近视距下常被顶栏 / 战况浮窗压住）
+    const c = projectFn(cx, y, cz);
+    if (!c.visible) return true;
+    const sec = Math.max(0, Math.ceil(Number(remainSec) || 0));
+    const isLanding = landing || sec <= 0;
+    const text = isLanding ? '着陆' : `${sec}s`;
+    const blink = !isLanding && sec <= 3 ? (0.45 + 0.55 * (0.5 + 0.5 * Math.sin(nowSec * 9))) : 1;
+    ctx.save();
+    ctx.globalAlpha = blink;
+    ctx.font = isLanding ? `800 11px ${CJK_FONT}` : `900 12px ${NUM_FONT}`;
+    const w = ctx.measureText(text).width;
+    outlinedText(ctx, text, c.x - w / 2, c.y - 24, ctx.font, isLanding ? '#fde68a' : '#f4f7fc');
+    ctx.restore();
+  }
   return true;
+}
+
+/**
+ * 已下单在途落点分组绘制：同一批（相距 ≤ 60m 链式相连）合并为一条胶囊轮廓，组内取最短剩余秒数。
+ * @param {Array<{x:number,z:number,remainSec:number,phase:string}>} points
+ */
+const groupScratch = [];
+const usedScratch = [];
+export function drawInboundLzVisionGroups(ctx, points, { projectFn, groundHeightFn, nowSec = 0 }) {
+  const n = points.length;
+  if (!n) return 0;
+  usedScratch.length = n;
+  usedScratch.fill(false);
+  let drawn = 0;
+  for (let i = 0; i < n; i += 1) {
+    if (usedScratch[i]) continue;
+    groupScratch.length = 0;
+    groupScratch.push(points[i]);
+    usedScratch[i] = true;
+    for (let g = 0; g < groupScratch.length; g += 1) {
+      const a = groupScratch[g];
+      for (let j = 0; j < n; j += 1) {
+        if (usedScratch[j]) continue;
+        if (Math.hypot(points[j].x - a.x, points[j].z - a.z) <= 60) {
+          usedScratch[j] = true;
+          groupScratch.push(points[j]);
+        }
+      }
+    }
+    let ea = groupScratch[0];
+    let eb = groupScratch[0];
+    let best = 0;
+    let remain = Infinity;
+    let landing = false;
+    for (let p = 0; p < groupScratch.length; p += 1) {
+      const P = groupScratch[p];
+      remain = Math.min(remain, Number(P.remainSec) || 0);
+      if (P.phase === 'descending') landing = true;
+      for (let q = p + 1; q < groupScratch.length; q += 1) {
+        const Q = groupScratch[q];
+        const d = Math.hypot(P.x - Q.x, P.z - Q.z);
+        if (d > best) { best = d; ea = P; eb = Q; }
+      }
+    }
+    if (drawLzVisionRing(ctx, {
+      x: ea.x, z: ea.z, toX: eb.x, toZ: eb.z, projectFn, groundHeightFn, committed: true,
+      remainSec: Number.isFinite(remain) ? remain : null, landing, nowSec,
+    })) drawn += 1;
+  }
+  return drawn;
 }
 
 /**
@@ -497,7 +583,9 @@ export function drawGroundDeployHoloPreview(ctx, {
 
   // 1) 功能层：视野预告圈 + 走廊与下洗（铺在最底，避免压住虚影）
   if (model.isValid) {
-    drawLzVisionRing(ctx, { x: cPt.x, z: cPt.z, gy, projectFn, groundHeightFn, committed: false });
+    const lzA = dropPts[0];
+    const lzB = dropPts[dropPts.length - 1];
+    drawLzVisionRing(ctx, { x: lzA.x, z: lzA.z, toX: lzB.x, toZ: lzB.z, gy, projectFn, groundHeightFn, committed: false });
   }
   if (isParachute || isLapes) {
     const halfLenM = isLapes ? 60 : 110;
@@ -547,7 +635,7 @@ export function drawGroundDeployHoloPreview(ctx, {
   });
   let risk = null;
   if (!model.isValid) risk = { text: '禁投', col: pal.danger };
-  else if (isV22) risk = { text: '下洗', col: pal.warn };
+  else if (isV22) risk = { text: '击退尸群', col: pal.warn };
   const info = {
     col,
     unitClass,

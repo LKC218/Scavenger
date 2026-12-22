@@ -15,13 +15,13 @@ import {
   resolveWeaponIconKind,
 } from '/ui/图标与标绘.mjs';
 import { resolveAirdropPayloadQuota } from '/src/程序化地图/运输机空投.mjs';
-import { resolveUnitDeployCost } from '/src/程序化地图/经济与增援规则.mjs';
+import { computeDeploymentQuote, resolveUnitDeployCost } from '/src/程序化地图/经济与增援规则.mjs';
 import {
   V004_ROTOR_TIER_ORDER,
   V004_ROTOR_AIRSPACE_CAP,
   normalizeRotorTier,
   getRotorTierProfile,
-  computeRotorEtaSec,
+  estimateRotorTierArrivalSec,
   computeRotorPercentageFreight,
 } from '/src/程序化地图/空运三档与特种支援规则.mjs';
 
@@ -36,9 +36,7 @@ const TIER_META_UI = Object.freeze({
     id: 'ch47',
     name: 'CH-47 支奴干',
     shortName: 'CH-47',
-    tag: '经济免运',
-    rateLabel: '免运',
-    spdBars: 2,
+    tag: '经济投送',
     cssClass: 'tier-ch47',
     badgeClass: 'is-tier-ch47',
     hex: '#38e5c0',
@@ -47,9 +45,7 @@ const TIER_META_UI = Object.freeze({
     id: 'ch53',
     name: 'CH-53K 种马王',
     shortName: 'CH-53K',
-    tag: '单机重吊',
-    rateLabel: '+15%',
-    spdBars: 3,
+    tag: '标准投送',
     cssClass: 'tier-ch53',
     badgeClass: 'is-tier-ch53',
     hex: '#f0d372',
@@ -58,14 +54,22 @@ const TIER_META_UI = Object.freeze({
     id: 'v22',
     name: 'V-22 鱼鹰',
     shortName: 'V-22',
-    tag: '极速·28m下洗',
-    rateLabel: '+35%',
-    spdBars: 4,
+    tag: '落地击退尸群',
     cssClass: 'tier-v22',
     badgeClass: 'is-tier-v22',
     hex: '#ff8c3a',
   },
 });
+
+export function describeRotorLanding(tier) {
+  const effect = getRotorTierProfile(tier).downwashImpulse;
+  return effect ? `载荷落地时，旋翼气流会推开落点周围 ${effect.radiusM} 米内的丧尸，并使其减速 ${effect.slowSec} 秒。` : '';
+}
+
+export function rotorFreightRateText(tier) {
+  const rate = getRotorTierProfile(tier).freightRate;
+  return rate ? `运费 ${Math.round(rate * 100)}%` : '免运费';
+}
 
 export function getCostBadgeIconSvg(channel = 'ground', iconKind = '') {
   if (channel === 'ground') {
@@ -199,15 +203,13 @@ export function registerDeployFlyoutAndDragModule(rt) {
     return !isGamepadMode() && Boolean(state.deployOpen) && Boolean(hudGridEl?.classList.contains('is-deploy-table'));
   }
 
-  function estimateCurrentDistM(worldPt = null) {
+  /** 三档实飞到达秒数（口径与落点标绘、运输机实际航迹同源 estimateGroundAirliftArrival）。 */
+  function estimateTierEtaSec(tier, rec, worldPt = null) {
     const bounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds;
     const x = Number.isFinite(worldPt?.x) ? worldPt.x : (Number.isFinite(state.center?.x) ? state.center.x : 0);
     const z = Number.isFinite(worldPt?.z) ? worldPt.z : (Number.isFinite(state.center?.z) ? state.center.z : 85);
-    const dLeft = Math.abs(x - bounds.minX);
-    const dRight = Math.abs(bounds.maxX - x);
-    const dTop = Math.abs(z - bounds.minZ);
-    const dBot = Math.abs(bounds.maxZ - z);
-    return Math.max(400, Math.min(dLeft, dRight, dTop, dBot));
+    const info = { slug: rec?.slug, iconKind: rec?.iconKind || 'ifv', deployCategory: rec?.deployCategory || resolveDeployCategory(rec) };
+    return estimateRotorTierArrivalSec(tier, x, z, info, { bounds });
   }
 
   function getEconomyStatus() {
@@ -236,7 +238,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     }
     if (notify && prev !== normalized) {
       const meta = TIER_META_UI[normalized];
-      pushHudToast(`默认旋翼运力：${meta.name}`, `${meta.tag} · ${meta.rateLabel}（全栏地面价格已同步）`, meta.hex);
+      pushHudToast(`默认运输机已切换为 ${meta.name}`, `${rotorFreightRateText(normalized)} · 地面单位已按此方案报价`, meta.hex);
     }
     return normalized;
   }
@@ -327,12 +329,12 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const live = getCardLiveDeployState(rec);
     const eco = resolveCardEconomyDisplay(rec);
     const name = resolveDeployCardDisplayName(rec);
-    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
     const hpVal = Number(spec?.maxHp) || Number(spec?.hp) || Number(rec.hp) || 0;
     const moveVal = pickSpecKpi(spec, ['机动', '航速'])
       || (Number(spec?.speedKmh || rec.speedKmh) > 0 ? `${Math.round(Number(spec?.speedKmh || rec.speedKmh))} km/h` : '--');
     const armorVal = pickSpecKpi(spec, ['装甲']) || rec.armorText || '--';
-    const fuelVal = pickSpecKpi(spec, ['留空', '余油']) || '--';
+    const fuelVal = pickSpecKpi(spec, ['续航', '余油']) || '--';
     const burnVal = pickSpecKpi(spec, ['油耗']) || '--';
     const weps = (spec?.weapons || []).slice(0, 3);
     const caps = Array.isArray(spec?.caps) ? spec.caps.slice(0, 3) : [];
@@ -360,7 +362,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
         <strong>${name}</strong>
         <span class="dhp-role ui-mono">${roleTag}</span>
       </div>
-      <div class="dhp-sub">${spec?.subTitle || spec?.channelLabel || roleTag} · 底价 ${eco.unitCost} 点</div>
+      <div class="dhp-sub">${eco.tooltipCost}</div>
     `;
     head.append(titleWrap);
     hoverPopEl.append(head);
@@ -370,22 +372,22 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const quotaTxt = live.catQuotaInfo ? `${live.catQuotaInfo.count}/${live.catQuotaInfo.quota}` : '--';
     if (isPlane) {
       stats.innerHTML = `
-        <div><span>满油留空</span><b>${fuelVal}</b></div>
-        <div><span>工况油耗</span><b>${burnVal}</b></div>
-        <div><span>配额</span><b>${quotaTxt}</b></div>
+        <div><span>满油续航</span><b>${fuelVal}</b></div>
+        <div><span>油耗倍率</span><b>${burnVal}</b></div>
+        <div><span>兵种名额</span><b>${quotaTxt}</b></div>
       `;
     } else if (isHeli) {
       stats.innerHTML = `
-        <div><span>生命</span><b>${hpVal > 0 ? hpVal : '--'}</b></div>
+        <div><span>耐久</span><b>${hpVal > 0 ? hpVal : '--'}</b></div>
         <div><span>航速</span><b>${moveVal}</b></div>
-        <div><span>配额</span><b>${quotaTxt}</b></div>
+        <div><span>兵种名额</span><b>${quotaTxt}</b></div>
       `;
     } else {
       stats.innerHTML = `
-        <div><span>装甲 KE/CE</span><b>${armorVal}</b></div>
-        <div><span>公路机动</span><b>${moveVal}</b></div>
-        <div><span>生命</span><b>${hpVal > 0 ? hpVal : '--'}</b></div>
-        <div><span>配额</span><b>${quotaTxt}</b></div>
+        <div><span title="动能防护 / 化学能防护">装甲（动能/化学能）</span><b>${armorVal}</b></div>
+        <div><span>公路速度</span><b>${moveVal}</b></div>
+        <div><span>耐久</span><b>${hpVal > 0 ? hpVal : '--'}</b></div>
+        <div><span>兵种名额</span><b>${quotaTxt}</b></div>
       `;
     }
     hoverPopEl.append(stats);
@@ -445,8 +447,8 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const foot = document.createElement('div');
     foot.className = 'dhp-foot';
     foot.textContent = rec.channel === 'ground'
-      ? '左键展开 3 机选运力 · 按住直拖至战场立即呼叫'
-      : '左键进入地图选点 · 按住直拖至战场立即呼叫';
+      ? '点击选择运输方案，或拖到地图按默认方案部署'
+      : '点击后在地图上选点，或拖到战场呼叫';
     hoverPopEl.append(foot);
 
     hoverPopState = { slug: rec.slug, pinned: Boolean(pinned), anchorEl };
@@ -509,7 +511,6 @@ export function registerDeployFlyoutAndDragModule(rt) {
   function collectFlyoutSnapshot(rec) {
     const unitCost = resolveUnitDeployCost(rec);
     const activeDefault = normalizeRotorTier(rt.v.deployDefaultRotorTier || 'ch53');
-    const distM = estimateCurrentDistM();
     const eco = getEconomyStatus();
     const fleet = transportAirdrop?.getFleetAvailability?.() || null;
     const ra = fleet?.rotorAirspace || {
@@ -528,30 +529,36 @@ export function registerDeployFlyoutAndDragModule(rt) {
       }, tierId);
       const freight = computeRotorPercentageFreight(unitCost, tierId);
       const total = unitCost + freight;
-      const etaSec = Math.max(1, Math.round(computeRotorEtaSec(tierId, distM)));
+      const etaSec = estimateTierEtaSec(tierId, rec);
       const isLastUsed = tierId === activeDefault;
       const isTandem = Number(spec?.aircraftPerVehicle) >= 2;
       const neededSlots = isTandem ? 2 : 1;
       const isShort = !eco.isInfinite && total > eco.balance;
       const isAirspaceFull = ra.remaining < neededSlots;
-      const freightTxt = freight > 0 ? `+${freight}` : '免运';
-      const subTagText = (tierId === 'ch53' && isTandem) ? '双机重吊' : meta.tag;
+      const freightText = freight > 0 ? `${eco.isInfinite ? '参考运费' : '运费'} ${freight} 点` : '免运费';
+      const priceText = eco.isInfinite ? '免扣点数' : `合计 ${total} 点`;
+      const etaText = `约 ${etaSec} 秒送达`;
+      const statusText = [
+        isShort ? `还差 ${total - eco.balance} 点` : '',
+        isAirspaceFull ? `空位不足，需 ${neededSlots} 个` : '',
+      ].filter(Boolean).join(' · ');
+      const description = [
+        `${meta.name}${isLastUsed ? '（默认）' : ''}`,
+        isTandem ? '两架运输机合吊一个单位' : '单机运输',
+        priceText, freightText, `按当前画面中心估算，${etaText}，选点后随位置更新`, statusText, describeRotorLanding(tierId),
+      ].filter(Boolean).join('。');
       return {
         tierId,
         meta,
-        total,
-        etaSec,
         isLastUsed,
         isTandem,
         isShort,
         isAirspaceFull,
-        priceText: isShort ? `缺${total - eco.balance}` : String(total),
-        etaText: `${freightTxt} · ~${etaSec}s`,
-        subTagText,
+        priceText, freightText, etaText, statusText, description,
       };
     });
     const pipSig = Array.from({ length: ra.cap || 8 }, (_, i) => ra.slots?.[i]?.colorHex || '').join(',');
-    const sig = `${rec.slug}|${activeDefault}|${eco.isInfinite ? 'inf' : eco.balance}|${ra.used}/${ra.cap}|${pipSig}|${rows.map(u => `${u.isLastUsed ? 1 : 0}:${u.isTandem ? 1 : 0}:${u.isShort ? 1 : 0}:${u.isAirspaceFull ? 1 : 0}:${u.priceText}:${u.etaSec}`).join('|')}`;
+    const sig = `${rec.slug}|${ra.used}/${ra.cap}|${pipSig}|${rows.map(u => u.description).join('|')}`;
     return { unitCost, ra, rows, sig };
   }
 
@@ -575,9 +582,9 @@ export function registerDeployFlyoutAndDragModule(rt) {
     head.innerHTML = `
       <div class="af-head-main">
         <strong class="af-unit-name">${name}</strong>
-        <span class="af-unit-base ui-mono">底价 ${unitCost}</span>
+        <span class="af-unit-base ui-mono">基础费用 ${unitCost} 点</span>
       </div>
-      <button type="button" class="af-close-btn" id="btn-airlift-flyout-close" title="关闭选机浮盘 [ESC]" aria-label="关闭选机浮盘">✕</button>
+      <button type="button" class="af-close-btn" id="btn-airlift-flyout-close" title="关闭运输方案（Esc）" aria-label="关闭运输方案">✕</button>
     `;
     head.querySelector('#btn-airlift-flyout-close')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -601,7 +608,8 @@ export function registerDeployFlyoutAndDragModule(rt) {
       row.dataset.flyoutSlug = rec.slug;
       row.style.setProperty('--af-stagger-i', String(idx));
 
-      const spdBarsHtml = Array.from({ length: 4 }, (_, bi) => `<i class="${bi < meta.spdBars ? 'on' : ''}"></i>`).join('');
+      row.title = u.description;
+      row.setAttribute('aria-label', `按 ${idx + 1} 选择 ${u.description}`);
 
       const kbdEl = document.createElement('span');
       kbdEl.className = 'af-kbd ui-mono';
@@ -620,7 +628,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
       applyClayPortraitToContainer(craftStageEl, craftSlug);
       const x2Badge = document.createElement('span');
       x2Badge.className = 'af-craft-x2 ui-mono';
-      x2Badge.textContent = '×2';
+      x2Badge.textContent = '双机吊运';
       x2Badge.hidden = !u.isTandem;
       craftBoxEl.append(x2Badge);
 
@@ -632,34 +640,31 @@ export function registerDeployFlyoutAndDragModule(rt) {
       nameStrongEl.textContent = meta.shortName;
       const lastTagEl = document.createElement('span');
       lastTagEl.className = 'af-last-tag';
-      lastTagEl.textContent = '上次';
+      lastTagEl.textContent = '默认';
       lastTagEl.hidden = !u.isLastUsed;
-      const tandemTagEl = document.createElement('span');
-      tandemTagEl.className = 'af-tandem-tag';
-      tandemTagEl.textContent = '×2 联吊';
-      tandemTagEl.hidden = !u.isTandem;
-      nameLineEl.append(nameStrongEl, lastTagEl, tandemTagEl);
+      nameLineEl.append(nameStrongEl, lastTagEl);
 
       const subLineEl = document.createElement('span');
       subLineEl.className = 'af-sub-line';
-      const spdBarsEl = document.createElement('span');
-      spdBarsEl.className = 'af-spd-bars';
-      spdBarsEl.setAttribute('aria-hidden', 'true');
-      spdBarsEl.innerHTML = spdBarsHtml;
-      const subTextEl = document.createElement('span');
-      subTextEl.textContent = u.subTagText;
-      subLineEl.append(spdBarsEl, subTextEl);
-      infoEl.append(nameLineEl, subLineEl);
+      subLineEl.textContent = meta.tag;
+      const statusEl = document.createElement('small');
+      statusEl.className = 'af-status';
+      statusEl.textContent = u.statusText;
+      statusEl.hidden = !u.statusText;
+      infoEl.append(nameLineEl, subLineEl, statusEl);
 
       const metricsEl = document.createElement('span');
       metricsEl.className = 'af-metrics ui-mono';
       const priceEl = document.createElement('strong');
       priceEl.className = 'af-price';
       priceEl.textContent = u.priceText;
+      const freightEl = document.createElement('small');
+      freightEl.className = 'af-eta';
+      freightEl.textContent = u.freightText;
       const etaEl = document.createElement('small');
       etaEl.className = 'af-eta';
       etaEl.textContent = u.etaText;
-      metricsEl.append(priceEl, etaEl);
+      metricsEl.append(priceEl, freightEl, etaEl);
 
       row.append(kbdEl, craftBoxEl, infoEl, metricsEl);
       bindFlyoutRowInteraction(row, rec, tierId);
@@ -668,9 +673,9 @@ export function registerDeployFlyoutAndDragModule(rt) {
       rowsByTier.set(tierId, {
         rowEl: row,
         lastTagEl,
-        tandemTagEl,
         x2Badge,
-        subTextEl,
+        statusEl,
+        freightEl,
         priceEl,
         etaEl,
       });
@@ -684,7 +689,8 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const airspaceWrap = document.createElement('span');
     airspaceWrap.className = 'af-airspace ui-mono';
     const airspaceTextEl = document.createElement('span');
-    airspaceTextEl.textContent = `空域 ${ra.used}/${ra.cap}`;
+    airspaceTextEl.textContent = `运输机占用 ${ra.used}/${ra.cap}`;
+    airspaceWrap.title = '执行投送的旋翼运输机各占一个名额，双机吊运占两个名额。';
     const pipsWrap = document.createElement('span');
     pipsWrap.className = 'af-pips';
     pipsWrap.setAttribute('aria-hidden', 'true');
@@ -702,7 +708,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     airspaceWrap.append(airspaceTextEl, pipsWrap);
     const hintEl = document.createElement('span');
     hintEl.className = 'af-hint';
-    hintEl.textContent = '[1-3]选机 · 拖行直投';
+    hintEl.textContent = '1–3 选运输机 · 拖到地图部署';
     foot.append(airspaceWrap, hintEl);
     flyoutEl.append(foot);
 
@@ -740,14 +746,21 @@ export function registerDeployFlyoutAndDragModule(rt) {
       refs.rowEl.classList.toggle('is-shortage', u.isShort);
       refs.rowEl.classList.toggle('is-airspace-full', u.isAirspaceFull);
       if (refs.lastTagEl.hidden === u.isLastUsed) refs.lastTagEl.hidden = !u.isLastUsed;
-      if (refs.tandemTagEl.hidden === u.isTandem) refs.tandemTagEl.hidden = !u.isTandem;
       if (refs.x2Badge.hidden === u.isTandem) refs.x2Badge.hidden = !u.isTandem;
-      if (refs.subTextEl.textContent !== u.subTagText) refs.subTextEl.textContent = u.subTagText;
+      if (refs.rowEl.title !== u.description) {
+        refs.rowEl.title = u.description;
+        refs.rowEl.setAttribute('aria-label', `按 ${V004_ROTOR_TIER_ORDER.indexOf(u.tierId) + 1} 选择 ${u.description}`);
+      }
+      if (refs.statusEl.textContent !== u.statusText) {
+        refs.statusEl.textContent = u.statusText;
+        refs.statusEl.hidden = !u.statusText;
+      }
+      if (refs.freightEl.textContent !== u.freightText) refs.freightEl.textContent = u.freightText;
       if (refs.priceEl.textContent !== u.priceText) refs.priceEl.textContent = u.priceText;
       if (refs.etaEl.textContent !== u.etaText) refs.etaEl.textContent = u.etaText;
     }
 
-    const airTxt = `空域 ${ra.used}/${ra.cap}`;
+    const airTxt = `运输机占用 ${ra.used}/${ra.cap}`;
     if (dom.airspaceTextEl && dom.airspaceTextEl.textContent !== airTxt) {
       dom.airspaceTextEl.textContent = airTxt;
     }
@@ -770,7 +783,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
     const live = getCardLiveDeployState(rec);
     if (live.deployDisabled) {
-      pushHudToast('该兵种当前不可部署', live.isCatFull ? '分类编制已达上限' : '当前处于冷却或不可用状态', 'var(--ui-state-warn)');
+      pushHudToast('该兵种当前不可部署', live.blockedReason, 'var(--ui-state-warn)');
       return false;
     }
 
@@ -837,7 +850,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
   function checkWorldDeployPoint(slug, worldPt) {
     if (!worldPt || !Number.isFinite(worldPt.x) || !Number.isFinite(worldPt.z)) {
-      return { valid: false, reason: '请移至 9km 有效地形内部' };
+      return { valid: false, reason: '请将单位拖到战区内' };
     }
     const bounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds;
     const margin = 20.0;
@@ -850,7 +863,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const rec = rt.v.deployCatalogCache.find(it => it.slug === slug);
     const isAir = rec?.channel === 'heli' || rec?.channel === 'plane';
     if (!isAir && physicsEngine?.isPointBlocked?.(worldPt.x, worldPt.z, 5.5)) {
-      return { valid: false, reason: '落点存在建筑/障碍占用' };
+      return { valid: false, reason: '落点有障碍，请换个位置' };
     }
     return { valid: true, reason: '' };
   }
@@ -931,45 +944,44 @@ export function registerDeployFlyoutAndDragModule(rt) {
     renderDragCursorTag(d, maxQty, isTandem);
   }
 
+  // 整单运费只取整一次，拖动预览和松手时的余额检查必须与结算一致。
+  function dragOrderTotal(d) {
+    return d.rec.channel === 'ground'
+      ? computeDeploymentQuote({ vehicle: d.rec, tier: d.tier, dispatchGroups: d.qty }).totalCost
+      : resolveCardEconomyDisplay(d.rec).effectiveCost;
+  }
+
   function renderDragCursorTag(d, maxQty, isTandem) {
     if (!cursorTagEl) return;
     const rec = d.rec;
     const isGround = rec.channel === 'ground';
     const name = resolveDeployCardDisplayName(rec);
     const eco = getEconomyStatus();
-    const unitCost = resolveUnitDeployCost(rec);
-    const distM = estimateCurrentDistM(d.worldPt);
-
-    let totalCost = unitCost * d.qty;
-    let etaSec = 18;
+    const totalCost = dragOrderTotal(d);
+    let etaSec;
     let tierStripHtml = '';
 
     if (isGround) {
-      const freightEach = computeRotorPercentageFreight(unitCost, d.tier);
-      totalCost = (unitCost + freightEach) * d.qty;
-      etaSec = Math.max(1, Math.round(computeRotorEtaSec(d.tier, distM)));
+      etaSec = estimateTierEtaSec(d.tier, rec, d.worldPt);
       tierStripHtml = `<div class="dct-tier-strip">${V004_ROTOR_TIER_ORDER.map((tid) => {
         const m = TIER_META_UI[tid];
-        return `<span class="dct-t-chip ${m.cssClass}${tid === d.tier ? ' active' : ''}">${m.shortName} ${m.rateLabel}</span>`;
+        return `<span class="dct-t-chip ${m.cssClass}${tid === d.tier ? ' active' : ''}">${m.shortName} ${rotorFreightRateText(tid)}</span>`;
       }).join('')}</div>`;
     } else {
-      const ecoInfo = resolveCardEconomyDisplay(rec);
-      totalCost = ecoInfo.effectiveCost;
-      etaSec = rec.channel === 'plane' ? 14 : 22;
       tierStripHtml = `<div class="dct-tier-strip"><span class="dct-t-chip active is-air-self">${rec.channel === 'plane' ? '✈ 固定翼自飞' : '✈ 旋翼自飞'} · 免运费</span></div>`;
     }
 
     const shortage = eco.isInfinite ? 0 : Math.max(0, totalCost - eco.balance);
     const qtyBadge = d.qty > 1 ? ` ×${d.qty}` : '';
-    const tandemNote = isTandem ? ' · 双机联吊' : '';
+    const tandemNote = isTandem ? ' · 双机吊运' : '';
     const statusLine = !d.valid
       ? `<span class="dct-warn">✕ ${d.invalidReason || '不可部署'}</span>`
       : (shortage > 0
-        ? `<span class="dct-warn">点数不足 (缺 ${shortage})</span>`
-        : `<span class="dct-ok">总计 <b>${totalCost}</b> 点 · ~${etaSec}s${tandemNote}</span>`);
+        ? `<span class="dct-warn">还差 ${shortage} 点</span>`
+        : `<span class="dct-ok">${eco.isInfinite ? '免扣点数' : `合计 <b>${totalCost}</b> 点`}${isGround ? ` · 约 ${etaSec} 秒送达${tandemNote}` : ''}</span>`);
     const hintLine = isGround
-      ? `[滚轮/Tab]切档${maxQty > 1 ? ` · [1-${maxQty}]数量` : ''} · 右键取消`
-      : '松手立即呼叫 · 右键/拖回侧栏取消';
+      ? `松开部署 · 滚轮或 Tab 换运输机${maxQty > 1 ? ` · 1–${maxQty} 选数量` : ''} · 右键取消`
+      : '松手立即呼叫 · 右键或拖回增援面板取消';
 
     cursorTagEl.className = `scv-drag-cursor-tag ${isGround ? TIER_META_UI[d.tier].cssClass : 'is-air-self'}${(!d.valid || shortage > 0) ? ' is-invalid' : ''}`;
     cursorTagEl.innerHTML = `
@@ -1048,10 +1060,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
     const isGround = d.rec.channel === 'ground';
     const eco = getEconomyStatus();
-    const unitCost = resolveUnitDeployCost(d.rec);
-    const totalCost = isGround
-      ? (unitCost + computeRotorPercentageFreight(unitCost, d.tier)) * d.qty
-      : resolveCardEconomyDisplay(d.rec).effectiveCost;
+    const totalCost = dragOrderTotal(d);
     if (!eco.isInfinite && totalCost > eco.balance) {
       pulseTopbarEconomyShortage();
       pushHudToast('增援点数不足', `${resolveDeployCardDisplayName(d.rec)} 需 ${totalCost} 点，仍缺 ${totalCost - eco.balance} 点`, 'var(--ui-state-danger)');
@@ -1085,7 +1094,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
     if (dragGhostEl) {
       const name = resolveDeployCardDisplayName(rec);
-      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
       dragGhostEl.dataset.channel = rec.channel || 'ground';
       dragGhostEl.innerHTML = '';
       dragGhostEl.append(createVehiclePortraitEl(rec.slug, {
@@ -1248,11 +1257,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const live = getCardLiveDeployState(rec);
     const name = resolveDeployCardDisplayName(rec);
     if (live.deployDisabled) {
-      if (live.isRearming) {
-        pushHudToast(`${name} 正在机场整备`, `剩余 ${Math.ceil(live.rearmCd.remainSec)}s`, 'var(--ui-state-warn)');
-      } else if (live.isCatFull) {
-        pushHudToast('当前兵种已达配额上限', `${live.catQuotaInfo?.label || '该分类'} ${live.catQuotaInfo?.count}/${live.catQuotaInfo?.quota}`, 'var(--ui-state-warn)');
-      }
+      pushHudToast(`${name} 暂时无法部署`, live.blockedReason, 'var(--ui-state-warn)');
       return;
     }
     if (rec.channel === 'ground') {

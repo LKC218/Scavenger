@@ -36,7 +36,7 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
       {
         id: 'eco-infinite-points',
         label: '无限增援点数（沙盒免扣模式）',
-        desc: '开启后部署扣费免扣放行，并免疫增援枯竭死局战败判定',
+        desc: '开启后部署免扣点数，增援点数不足不会触发战败',
         checked: Boolean(getEconomyApi()?.getSnapshot?.()?.sandboxInfinitePoints),
         onChange: (next) => {
           const eco = getEconomyApi();
@@ -77,19 +77,19 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
       },
       {
         id: 'eco-sim-kills',
-        label: '模拟 +250 击杀赏金',
-        hint: '按总尸数归一化入账',
+        label: '模拟击杀 250 个目标',
+        hint: '击杀数加 250，奖励受剩余额度限制',
         run: () => {
           const eco = getEconomyApi();
           if (!eco) throw new Error('未挂载 __SCV_ECONOMY__');
           const snap = eco.applySandbox('simulate_kills', { count: 250 });
-          return `已入账清尸赏金，当前余额 ${snap?.balance ?? '--'}`;
+          return `累计击杀 ${snap?.killsRecorded ?? '--'}，当前余额 ${snap?.balance ?? '--'}`;
         },
       },
       {
         id: 'eco-retreat-selected',
-        label: '安全撤离当前选中载具',
-        hint: '按现余血弹折旧 ≤85% 退费（运费不退）',
+        label: '撤回选中单位',
+        hint: '按剩余耐久和弹药折旧，最多退还 85%，运费不退',
         run: () => {
           const eco = getEconomyApi();
           if (!eco) throw new Error('未挂载 __SCV_ECONOMY__');
@@ -100,8 +100,8 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
       },
       {
         id: 'eco-trigger-defeat',
-        label: '触发增援枯竭死局测试',
-        hint: '清零兵力/余额/流水池并弹出复盘层',
+        label: '模拟增援不足导致战败',
+        hint: '清空单位、余额和剩余自动收入，显示战败结算',
         tone: 'danger',
         run: () => {
           const eco = getEconomyApi();
@@ -113,7 +113,7 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
           eco.applySandbox('adjust_stage_pool', { remaining: 0 });
           const snap = eco.getSnapshot();
           eco.openDefeatOverlay(snap);
-          return '已触发死局复盘弹层（点击弹层或重置可恢复）';
+          return '已显示战败结算，请关闭测试面板后重新开始战局';
         },
       },
       {
@@ -213,7 +213,7 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
           eco.applySandbox('reset', { sandboxInfinitePoints: false });
           eco.closeDefeatOverlay?.();
           if (mapApi?.resetDefaultRoster) await mapApi.resetDefaultRoster();
-          return '经济状态与默认 3 车编队已重置';
+          return '经济状态与默认编队已重置';
         },
       },
     ];
@@ -225,8 +225,8 @@ export const ECONOMY_SANDBOX_DEV_TAB = Object.freeze({
       { key: 'balance', label: '当前余额 / 模式' },
       { key: 'rate', label: '净流速 / 维持税率' },
       { key: 'fieldVal', label: '计税在场估值 / 上限' },
-      { key: 'stagePool', label: '阶段被动流水池' },
-      { key: 'killBounty', label: '清尸赏金池余量' },
+      { key: 'stagePool', label: '本阶段剩余自动收入' },
+      { key: 'killBounty', label: '剩余击杀奖励' },
       { key: 'zonesAir', label: '占区 / 待命固定翼 / 补给车' },
       { key: 'airspace', label: '8 槽旋翼空域 / C-17 战略券' },
       { key: 'supportState', label: '固定翼冷却 / 补给箱 / 诱饵舱' },

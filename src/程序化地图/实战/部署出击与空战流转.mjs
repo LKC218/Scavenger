@@ -36,6 +36,7 @@ export function registerDeploySortieModule(rt) {
     fixedWingBase,
     heavyCardAnim,
     isAirLabMode,
+    isHordeLabMode,
     minimapEngine,
     physicsEngine,
     spatialAudio,
@@ -172,7 +173,7 @@ export function registerDeploySortieModule(rt) {
           const rGate = evaluateRotorAirspaceGate(transportAirdrop._activeFlights || [], neededSlots, activeTier);
           if (!rGate.allowed) {
             transportAirdrop.recordBusyRejection?.();
-            pushHudToast(rGate.reason || '旋翼空域不足', '待在途旋翼脱钩离场后释放空域槽', 'var(--ui-state-warn)');
+            pushHudToast(rGate.reason || '旋翼空域不足', '运输机卸货离场后会释放名额', 'var(--ui-state-warn)');
             return { ok: false, blocked: true, reason: rGate.reason, reasonCode: 'ROTOR_AIRSPACE_FULL' };
           }
         } else {
@@ -188,7 +189,7 @@ export function registerDeploySortieModule(rt) {
             transportAirdrop.recordBusyRejection?.();
             pushHudToast(
               batchGate.reason || '空运走廊繁忙',
-              '待在途运输机完成投送进入离场折返后即刻释放名额',
+              '运输机完成投送并离场后会释放名额',
               'var(--ui-state-warn)',
             );
             return { ok: false, blocked: true, reason: batchGate.reason, reasonCode: batchGate.reasonCode };
@@ -236,7 +237,7 @@ export function registerDeploySortieModule(rt) {
         const quotaCheck = combatSystem.getDeployQuotaSummary();
         const catCheck = quotaCheck?.categories?.[limits.deployCategory];
         if (quotaCheck?.isTotalFull || (quotaCheck && (quotaCheck.total + plannedPts.length) > quotaCheck.maxTotal) || (catCheck && (catCheck.count + plannedPts.length) > catCheck.max)) {
-          pushHudToast('当前编制或分类配额不足', `${catCheck?.label || ''} 剩余名额不足 ${plannedPts.length} 辆`, 'var(--ui-state-warn)');
+          pushHudToast('在场编制或兵种名额不足', `${catCheck?.label || ''} 剩余名额不足 ${plannedPts.length} 辆`, 'var(--ui-state-warn)');
           return { ok: false, reason: '当前编制配额不足' };
         }
 
@@ -441,8 +442,8 @@ export function registerDeploySortieModule(rt) {
         const firstRes = spawnedResults[0];
         const posTxt = `(${Math.round(baseX)}, ${Math.round(baseZ)})`;
         pushHudToast(
-          `已呼叫 ${batchJob?.aircraftLabel || spec.label} ×${spawnedResults.length} ${actionVerb}：${firstRes.shortName || firstRes.name}`,
-          `${batchJob?.edgeLabel || corridorInbound.edgeLabel}航线 · 预计 ${Math.max(1, Math.round(batchJob?.etaSec ?? corridorInbound.etaSec ?? 20))}s 抵达 ${posTxt}`,
+          `已呼叫 ${batchJob?.aircraftLabel || spec.label} ${actionVerb} · ${firstRes.shortName || firstRes.name} ×${spawnedResults.length}`,
+          `${batchJob?.edgeLabel || corridorInbound.edgeLabel}航线 · 约 ${Math.max(1, Math.round(batchJob?.etaSec ?? corridorInbound.etaSec ?? 20))} 秒送达 ${posTxt}`,
           'var(--ui-ch-ground)',
         );
 
@@ -523,7 +524,7 @@ export function registerDeploySortieModule(rt) {
         transportAirdrop.recordBusyRejection?.();
         pushHudToast(
           singleGate.reason || `空运走廊繁忙（${MAX_CONCURRENT_AIRDROP_FLIGHTS}/${MAX_CONCURRENT_AIRDROP_FLIGHTS} 架投送中）`,
-          '待在途运输机完成投送进入离场折返后即刻释放名额',
+          '运输机完成投送并离场后会释放名额',
           'var(--ui-state-warn)',
         );
         return { ok: false, blocked: true, reason: singleGate.reason, reasonCode: singleGate.reasonCode };
@@ -557,7 +558,7 @@ export function registerDeploySortieModule(rt) {
       const singleQuota = combatSystem.getDeployQuotaSummary();
       const singleCatQuota = singleQuota?.categories?.[limits.deployCategory];
       if (singleQuota?.isTotalFull || singleCatQuota?.isFull) {
-        pushHudToast('当前编制或分类配额已满', `${singleCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
+        pushHudToast('在场编制或兵种名额已满', `${singleCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
         return { ok: false, reason: '当前编制配额已满' };
       }
 
@@ -651,7 +652,7 @@ export function registerDeploySortieModule(rt) {
       const mergeNote = job?.merged ? ' · 已并入同机一字连投' : '';
       pushHudToast(
         `已呼叫 ${job?.aircraftLabel || spec.label} ${actionVerb}：${res.shortName || res.name}`,
-        `${job?.edgeLabel || res.inbound?.edgeLabel || ''}航线 · 预计 ${Math.max(1, Math.round(job?.etaSec ?? res.inbound?.etaSec ?? 20))}s 着陆 ${posTxt}${mergeNote}${slideNote}`,
+        `${job?.edgeLabel || res.inbound?.edgeLabel || ''}航线 · 约 ${Math.max(1, Math.round(job?.etaSec ?? res.inbound?.etaSec ?? 20))} 秒送达 ${posTxt}${mergeNote}${slideNote}`,
         `var(--ui-ch-${res.channel || 'ground'})`,
       );
 
@@ -706,7 +707,7 @@ export function registerDeploySortieModule(rt) {
     const airQuota = combatSystem.getDeployQuotaSummary();
     const airCatQuota = airQuota?.categories?.[airDeployCat];
     if (airQuota?.isTotalFull || airCatQuota?.isFull) {
-      pushHudToast('当前编制或分类配额已满', `${airCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
+      pushHudToast('在场编制或兵种名额已满', `${airCatQuota?.label || '该兵种'}已达上限`, 'var(--ui-state-warn)');
       return { ok: false, reason: '当前编制配额已满' };
     }
 
@@ -752,8 +753,8 @@ export function registerDeploySortieModule(rt) {
       const pingZ = res.inbound.targetZ ?? res.position?.[2] ?? 0;
       minimapEngine.triggerDropZonePing([{ x: pingX, z: pingZ }], res.channel === 'plane' ? '#b197fc' : '#68c8ff', 2500);
       pushHudToast(
-        `已呼叫${res.inbound.edgeLabel || ''}进场：${res.shortName || res.name}`,
-        `预计 ${Math.max(1, Math.round(res.inbound.etaSec || 25))}s 抵达战区 · 编制 ${res.heroCount}/${MAX_HERO_UNITS}`,
+        `已呼叫 ${res.shortName || res.name} 进场`,
+        `${res.inbound.edgeLabel || ''}航线 · 约 ${Math.max(1, Math.round(res.inbound.etaSec || 25))} 秒抵达战区 · 在场编制 ${res.heroCount}/${MAX_HERO_UNITS}`,
         `var(--ui-ch-${res.channel || 'heli'})`,
       );
     } else {
@@ -869,7 +870,7 @@ export function registerDeploySortieModule(rt) {
     syncDeployLayoutMode();
     if (!fromShiftRapid && (!deployPickBannerEl || deployPickBannerEl.hidden)) {
       const matched = rt.v.deployCatalogCache.find(it => it.slug === slug);
-      pushHudToast(`地图落点：${matched?.name || slug}`, '左键单拍即退 · 按住 Shift 连拍（松开结束）· Tab 切档', 'var(--ui-state-select)');
+      pushHudToast(`选择部署位置 · ${matched?.name || slug}`, '左键部署 · 按住 Shift 连续部署' + (info.channel === 'ground' ? ' · Tab 切换运输方案' : ''), 'var(--ui-state-select)');
     }
     return 'deploy';
   }
@@ -897,11 +898,11 @@ export function registerDeploySortieModule(rt) {
       ? combatSystem.retreatUnitWithRefund(targetId)
       : combatSystem.removeVehicle(targetId);
     if (!res?.ok) {
-      pushHudToast('无法撤离载具', res?.reason || '请先选择在场存活载具', 'var(--ui-state-warn)');
+      pushHudToast('无法撤回单位', res?.reason || '请先选择在场存活载具', 'var(--ui-state-warn)');
       return res;
     }
     const refundNote = Number.isFinite(res.refund) && res.refund > 0
-      ? `折旧退还 +${res.refund} 点（运费不退）· 编制 ${res.heroCount}/${MAX_HERO_UNITS}`
+      ? `撤回退还${res.refund} 点（运费不退）· 编制 ${res.heroCount}/${MAX_HERO_UNITS}`
       : `当前编制 ${res.heroCount} / ${MAX_HERO_UNITS}`;
     pushHudToast(`已安全撤离：${res.removedName}`, refundNote, Number(res.refund) > 0 ? 'var(--ui-state-safe)' : 'var(--ui-state-warn)');
     return res;
@@ -917,7 +918,7 @@ export function registerDeploySortieModule(rt) {
         pushHudToast(`${unit.shortName} 已取消撤离`, '已召回并恢复当前空域盘旋', 'var(--ui-ch-plane)');
         syncCombatHud();
       } else if (res?.bingoLocked) {
-        pushHudToast(`${unit.shortName} 燃油触底（BINGO FUEL）`, res.reason || '强制返航整备中，无法召回', 'var(--ui-state-danger)');
+        pushHudToast(`${unit.shortName} 燃油不足，正在返航`, res.reason || '强制返航整备中，无法召回', 'var(--ui-state-danger)');
       }
       return res;
     }
@@ -958,11 +959,12 @@ export function registerDeploySortieModule(rt) {
     if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
       rt.v.interaction.exitToPlay?.();
     }
+    rt.radio?.bingo(unit, st);
     const pct = Math.round(st?.fuelPct ?? unit.fuelTelemetry?.fuelPct ?? 18);
     rt.v.interaction?.emitHapticEvent?.({ type: 'bingo_alert', unitId: unit.id, fuelPct: pct });
     pushHudToast(
-      `${unit.shortName || unit.name} 低油红线告警（BINGO ${pct}%）`,
-      '已强制中止任务并自动返航离场整备补油',
+      `${unit.shortName || unit.name} 燃油不足（剩余 ${pct}%）`,
+      '已中止任务，自动返航补油',
       'var(--ui-state-danger)',
     );
     syncCombatHud();
@@ -972,7 +974,7 @@ export function registerDeploySortieModule(rt) {
     if (!unit) return;
     const autoRtb = Boolean(fixedWingBase?.isAutoRtbOnWinchester?.() && !st?.winchesterRecalled);
     pushHudToast(
-      `${unit.shortName || unit.name} 弹药耗尽（WINCHESTER）`,
+      `${unit.shortName || unit.name} 弹药耗尽`,
       autoRtb
         ? '对地武器已打空 · 自动返航整备（按 T/右键可召回留场侦察）'
         : '对地武器已全部打空 · 可按 T 返航整备或继续盘旋侦察',
@@ -1036,7 +1038,7 @@ export function registerDeploySortieModule(rt) {
       const cdTxt = rearmEntry ? ` · 机场整备 ${rearmEntry.totalSec}s · 下次复飞仅收 22% 挂弹费` : '';
       pushHudToast(
         `${unit.shortName || unit.name} 已安全返航离场`,
-        `配额已返还 (${res.heroCount}/${MAX_HERO_UNITS})${cdTxt}`,
+        `已释放在场名额 (${res.heroCount}/${MAX_HERO_UNITS})${cdTxt}`,
         'var(--ui-state-safe)',
       );
     }
@@ -1065,19 +1067,20 @@ export function registerDeploySortieModule(rt) {
       }
     }
     const catLabel = targetCat === 'all' ? '全部在场载具' : (DEPLOY_CATEGORY_LABELS[normalizeDeployCategoryKey(targetCat)] || targetCat);
-    pushHudToast(`已清空：${catLabel}`, `移除 ${res.removedCount} 辆 · 剩余编制 ${res.heroCount} / ${MAX_HERO_UNITS}`, 'var(--ui-state-warn)');
+    pushHudToast(`已清空：${catLabel}`, `移除 ${res.removedCount} 个单位 · 剩余编制 ${res.heroCount} / ${MAX_HERO_UNITS}`, 'var(--ui-state-warn)');
     if (state.deployOpen) patchDeployCardsQuotaInPlace();
     else syncDeployQuotaBadge();
     return res;
   }
 
   async function resetDefaultRosterFlow() {
+    rt.radio?.reset();
     if (rt.v.interaction?.getState?.()?.mode === 'deploy') {
       rt.v.interaction.exitToPlay();
     }
     transportAirdrop?.clearAllFlights?.();
     const res = await combatSystem.resetDefaultRoster(!fastColdStartOnly);
-    pushHudToast('已重置默认 3 车编队', 'M1A2 · AH-64D · A-10C', 'var(--ui-ch-ground)');
+    pushHudToast('已恢复默认编队', 'M1A2 · AH-64D · A-10C', 'var(--ui-ch-ground)');
     return res;
   }
 
@@ -1091,6 +1094,25 @@ export function registerDeploySortieModule(rt) {
   rt.fn.handleFixedWingLockLost = handleFixedWingLockLost;
   rt.fn.handleFixedWingWinchester = handleFixedWingWinchester;
   rt.fn.removeSelectedVehicleFlow = removeSelectedVehicleFlow;
+  // 所有玩家入口共用二次确认，调试句柄仍可直接恢复编队。
+  let pendingResetUntil = 0;
+  let replacing = false;
+  rt.fn.requestRosterReset = async () => {
+    if (replacing || state.paused || state.editorMode || isAirLabMode || isHordeLabMode || state.deployOpen) return;
+    const now = performance.now();
+    if (now >= pendingResetUntil) {
+      pendingResetUntil = now + 4000;
+      pushHudToast('将替换全部单位并取消在途增援', '4 秒内再次执行以恢复默认编队，超时自动取消', 'var(--ui-state-warn)');
+      return;
+    }
+    pendingResetUntil = 0;
+    replacing = true;
+    try {
+      await resetDefaultRosterFlow();
+    } finally {
+      replacing = false;
+    }
+  };
   rt.fn.resetDefaultRosterFlow = resetDefaultRosterFlow;
   rt.fn.triggerFixedWingEvacuate = triggerFixedWingEvacuate;
 

@@ -784,37 +784,54 @@ export class ModularBuildingSystem {
 
   /**
    * 实时重建编辑器新增与修改实例的 3D 模型节点。
+   * 支持 nonBlocking 模式：原型未就绪时先挂占位包围盒避免阻塞物理/UI 刷新，后台加载完成后自动无缝换为精模。
    */
-  async rebuildEditorDynamicMeshes() {
-    while (this.dynamicGroup.children.length > 0) {
-      this.dynamicGroup.remove(this.dynamicGroup.children[0]);
-    }
-
+  async rebuildEditorDynamicMeshes({ nonBlocking = false } = {}) {
+    const seq = (this._dynamicMeshRebuildSeq = (this._dynamicMeshRebuildSeq || 0) + 1);
     const allDynamic = [
       ...Array.from(this.physics.addedInstances.values()),
       ...Array.from(this.physics.modifiedInstances.values()),
     ];
 
+    const pendingProtoIndices = new Set();
+    const resolvedItems = [];
     for (const item of allDynamic) {
       const protoMeta = this.physics.protoById.get(item.prototype_id);
       if (!protoMeta) continue;
-      let node = null;
+      let subMeshes = null;
       if (protoMeta.prototype_index !== undefined && protoMeta.prototype_index < 125) {
-        const subMeshes = await this.ensurePrototypeLoaded(protoMeta.prototype_index);
-        if (subMeshes && subMeshes.length > 0) {
-          node = new THREE.Group();
-          for (const sm of subMeshes) {
-            const m = new THREE.Mesh(sm.geometry, sm.material);
-            m.matrixAutoUpdate = false;
-            m.matrix.copy(sm.localMatrix);
-            m.castShadow = true;
-            m.receiveShadow = true;
-            node.add(m);
-          }
+        if (this._resolvedNearProtos.has(protoMeta.prototype_index)) {
+          subMeshes = this._resolvedNearProtos.get(protoMeta.prototype_index);
+        } else if (nonBlocking) {
+          pendingProtoIndices.add(protoMeta.prototype_index);
+        } else {
+          subMeshes = await this.ensurePrototypeLoaded(protoMeta.prototype_index);
+          if (seq !== this._dynamicMeshRebuildSeq) return;
+        }
+      }
+      resolvedItems.push({ item, subMeshes });
+    }
+
+    if (seq !== this._dynamicMeshRebuildSeq) return;
+    while (this.dynamicGroup.children.length > 0) {
+      this.dynamicGroup.remove(this.dynamicGroup.children[0]);
+    }
+
+    for (const { item, subMeshes } of resolvedItems) {
+      let node = null;
+      if (subMeshes && subMeshes.length > 0) {
+        node = new THREE.Group();
+        for (const sm of subMeshes) {
+          const m = new THREE.Mesh(sm.geometry, sm.material);
+          m.matrixAutoUpdate = false;
+          m.matrix.copy(sm.localMatrix);
+          m.castShadow = true;
+          m.receiveShadow = true;
+          node.add(m);
         }
       }
       if (!node) {
-        // 回退立体包围盒模型
+        // 回退立体包围盒模型（含非阻塞加载期间的即时占位）
         const he = item.obb.halfExtents;
         const g = new THREE.BoxGeometry(he[0] * 2, he[1] * 2, he[2] * 2);
         g.translate(0, he[1], 0);
@@ -832,6 +849,16 @@ export class ModularBuildingSystem {
     }
 
     this.stats.editorDynamicInstances = allDynamic.length;
+
+    if (nonBlocking && pendingProtoIndices.size > 0) {
+      for (const protoIdx of pendingProtoIndices) {
+        this.ensurePrototypeLoaded(protoIdx).then((subMeshes) => {
+          if (!subMeshes || subMeshes.length === 0) return;
+          if (this.physics.addedInstances.size + this.physics.modifiedInstances.size === 0) return;
+          this.rebuildEditorDynamicMeshes({ nonBlocking: true });
+        });
+      }
+    }
   }
 }
 
@@ -897,8 +924,8 @@ export class LightweightMapEditor {
       scale,
     });
     this.selectedInstanceId = rec.id;
-    await this.buildingSystem.rebuildEditorDynamicMeshes();
     this.refreshPhysicsAndNavOverlay();
+    await this.buildingSystem.rebuildEditorDynamicMeshes({ nonBlocking: true });
     return rec;
   }
 

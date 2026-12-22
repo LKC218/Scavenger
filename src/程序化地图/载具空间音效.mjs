@@ -512,11 +512,13 @@ function createVehicleMixBus(context, destinationGainNode, boostDb = 6) {
   drive.connect(compressor);
   compressor.connect(makeup);
   makeup.connect(limiter);
-  limiter.connect(destinationGainNode);
+  const radioDuck = context.createGain();
+  limiter.connect(radioDuck);
+  radioDuck.connect(destinationGainNode);
   destinationGainNode.connect(context.destination);
   destinationGainNode.connect(analyser);
 
-  return { mixInput, engineDuckBus, compressor, drive, makeup, limiter, analyser };
+  return { mixInput, engineDuckBus, compressor, drive, makeup, limiter, radioDuck, analyser };
 }
 
 /**
@@ -820,10 +822,12 @@ export class VehicleSpatialAudioController {
       this.unlockPromise = (async () => {
         try {
           this._ensureContextAndRuntime();
+          this.radioChannel?.connect(this.listener.context);
           const [,] = await Promise.all([
             this.runtime.unlock(),
             this._ensureAudioMap(),
           ]);
+          this.radioChannel?.sync();
           return Boolean(this.runtime?.unlocked);
         } catch (err) {
           this.lastError = err?.message || String(err);
@@ -865,6 +869,7 @@ export class VehicleSpatialAudioController {
   }
 
   _syncMasterGainImmediate(span) {
+    this.radioChannel?.sync();
     this.currentSpan = Number.isFinite(span) ? span : this.currentSpan;
     this.spanGain = computeSpanAudioGain(this.currentSpan);
     this.effectiveMasterGain = (this.enabled && !this.paused) ? (this.volume * this.spanGain) : 0;
@@ -1380,6 +1385,7 @@ export class VehicleSpatialAudioController {
   dispose() {
     this.disposed = true;
     this._stopAllEngines();
+    this.radioChannel?.dispose();
     this.runtime?.dispose?.();
     if (this.battlefieldBus) {
       const b = this.battlefieldBus;
@@ -1415,6 +1421,7 @@ export class VehicleSpatialAudioController {
         this.mix.compressor.disconnect();
         this.mix.makeup.disconnect();
         this.mix.limiter.disconnect();
+        this.mix.radioDuck.disconnect();
         this.mix.analyser.disconnect();
       } catch {}
     }

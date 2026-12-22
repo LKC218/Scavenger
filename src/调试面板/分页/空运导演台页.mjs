@@ -148,7 +148,7 @@ export const AIRDROP_DIRECTOR_DEV_TAB = Object.freeze({
       {
         id: 'lab-launch-v22',
         label: 'V-22 鱼鹰倾转',
-        hint: '0°→90°→0° 短舱倾转',
+        hint: '带载 52° → 制动 96° → 悬停 90°',
         run: async () => {
           await lab.launchScenario('v22');
           return `已派出 ${lab.getState().selectedVariantByProfile?.v22 || 'US_MV-22_b'}`;
@@ -318,7 +318,7 @@ export const AIRDROP_DIRECTOR_DEV_TAB = Object.freeze({
       {
         id: 'lab-ff-transition',
         label: '跳至：减速倾转',
-        hint: 'Flare / V-22 90°',
+        hint: '拉起减速 / V-22 开始倾转',
         run: async () => {
           const ok = await lab.fastForwardToStage('transition');
           return ok ? '已快进至减速拉起 / 倾转过渡阶段' : '未命中过渡阶段';

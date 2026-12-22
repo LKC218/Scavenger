@@ -4851,9 +4851,7 @@ export class TacticalVehicleAndCombatSystem {
     this.channelFilter = filter || 'all';
   }
 
-  /**
-   * 纯只读指令预览计划（CQS Query）。
-   */
+  /** 纯只读指令预览计划（CQS Query）。 */
   planCommand(ids, command, append = false) {
     return planFleetCommand({
       units: this.heroUnits,
@@ -4864,9 +4862,7 @@ export class TacticalVehicleAndCombatSystem {
     });
   }
 
-  /**
-   * 执行调度指令（支持覆盖/追加多段队列、朝向设置与不可达拒收保原任务）。
-   */
+  /** 执行调度指令（支持覆盖/追加多段队列、朝向设置与不可达拒收保原任务）。 */
   dispatchCommand(ids, command, append = false, plannedRows = null) {
     // 若旋翼在四向边缘进场中途收到新指挥命令，平滑解除进场加速模式并按正常巡航转向新目标
     if (Array.isArray(ids) && command?.type !== 'stop') {
@@ -4997,8 +4993,12 @@ export class TacticalVehicleAndCombatSystem {
       waypoints: wp,
     };
   }
-
   _advanceNextQueuedJob(unit) {
+    const completed = unit.job;
+    this._activateQueuedJob(unit);
+    this.onRouteAdvanced?.(unit, completed);
+  }
+  _activateQueuedJob(unit) {
     if (unit.queue && unit.queue.length > 0) {
       const nextJob = unit.queue.shift();
       unit.job = nextJob;

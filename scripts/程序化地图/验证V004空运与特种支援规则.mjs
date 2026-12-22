@@ -18,7 +18,12 @@ import {
   evaluateC130SupportOrder,
   evaluateInFlightCancelEligibility,
   evaluateLapesCorridorWithSnap,
+  estimateGroundAirliftArrival,
+  ROTOR_ARRIVAL_PROFILE_TUNING,
+  resolveRotorArrivalProfileKey,
+  estimateRotorTierArrivalSec,
 } from '../../src/程序化地图/空运三档与特种支援规则.mjs';
+import { resolveAirdropPayloadQuota } from '../../src/程序化地图/空投编组规则.mjs';
 import {
   createEconomyState,
   stepEconomyTick,
@@ -263,6 +268,36 @@ runCase('6. LAPES 120m 直线净空走廊：建筑 OBB 拦截 + 地形坡度 <12
   assert.equal(slopeBlocked.valid, false);
   assert.equal(slopeBlocked.blockedBySlope, true);
   assert.ok(slopeBlocked.maxSlopeDeg > 12);
+});
+
+runCase('7. 地面投送实飞到达秒数唯一源：三档胶囊 / 拖牌浮标 / 落点标绘同口径，越快档越早到，越贴边越早到', () => {
+  const ifv = { slug: 'US_AMPV', iconKind: 'ifv', deployCategory: 'ifv' };
+  const center = { x: 0, z: 85 };
+  const etas = V004_ROTOR_TIER_ORDER.map(t => estimateRotorTierArrivalSec(t, center.x, center.z, ifv));
+  etas.forEach(v => assert.ok(Number.isInteger(v) && v >= 1, `ETA 应为正整数秒：${v}`));
+  assert.ok(etas[2] < etas[1] && etas[1] < etas[0], `应满足 V-22 < CH-53K < CH-47：${etas.join('/')}`);
+  const spec = resolveAirdropPayloadQuota(ifv, 'ch53');
+  const arrival = estimateGroundAirliftArrival(center.x, center.z, spec);
+  assert.equal(arrival.etaSec, estimateRotorTierArrivalSec('ch53', center.x, center.z, ifv), '便捷入口必须与唯一源一致');
+  assert.equal(arrival.extraDeliverSec > 0, true, '旋翼吊运必须计入悬停吊放耗时');
+  assert.ok(arrival.inbound && Number.isFinite(arrival.inbound.entryYaw), '必须同时返回进场航向供标绘复用');
+  const nearEdge = estimateRotorTierArrivalSec('ch53', 4400, 85, ifv);
+  assert.ok(nearEdge < arrival.etaSec, `贴边落点应更早到达：${nearEdge} < ${arrival.etaSec}`);
+});
+
+const ctrlMod = await import('../../src/程序化地图/运输机空投.mjs');
+runCase('8. 旋翼到达估算调参镜像与运输机控制器默认动画调参同值（防预览/实飞秒数漂移）', () => {
+  const ctrl = ctrlMod.DEFAULT_AIRDROP_ANIMATION_TUNING.profiles;
+  for (const [key, mirror] of Object.entries(ROTOR_ARRIVAL_PROFILE_TUNING)) {
+    for (const [field, v] of Object.entries(mirror)) {
+      assert.equal(ctrl[key][field], v, `${key}.${field} 镜像 ${v} ≠ 控制器 ${ctrl[key][field]}`);
+    }
+  }
+  const ifv = { slug: 'US_AMPV', iconKind: 'ifv', deployCategory: 'ifv' };
+  for (const tier of V004_ROTOR_TIER_ORDER) {
+    const spec = resolveAirdropPayloadQuota(ifv, tier);
+    assert.equal(resolveRotorArrivalProfileKey(spec), ctrlMod.resolveProfileKeyForFlight(spec), `${tier} 档调参键必须与控制器一致`);
+  }
 });
 
 const failed = results.filter(r => !r.ok);

@@ -655,6 +655,8 @@ export function recordZoneCapture(state, zoneId, { scales = GLOBAL_BALANCE_SCALE
 export function recordZombieKills(state, killCount = 1, { scales = GLOBAL_BALANCE_SCALES } = {}) {
   if (!state) return null;
   const kills = Math.max(0, Math.floor(Number(killCount) || 0));
+  // 赏金有上限，击杀统计仍需累计。
+  state.killsRecorded += kills;
   if (kills <= 0 || state.killBountyPoolRemaining <= 1e-9) {
     return Object.freeze({
       killsProcessed: kills,
@@ -678,7 +680,6 @@ export function recordZombieKills(state, killCount = 1, { scales = GLOBAL_BALANC
   state.killBountyEarnedTotal = afterEarned;
   state.killBountyPoolRemaining = Math.max(0, roundTo(cfg.killBountyPoolCap - afterEarned, 6));
   if (state.killBountyPoolRemaining <= 1e-6) state.killBountyPoolRemaining = 0;
-  state.killsRecorded += kills;
   state.balance = Math.max(0, state.balance + addedWhole);
 
   return Object.freeze({
@@ -799,7 +800,7 @@ export function evaluateDefeatSoftLock(
   const defeated = combatZero && airdropZero && readyAirZero && noFunds;
 
   const reason = defeated
-    ? `增援枯竭：在场与就绪作战单元为 0，且可用资金及阶段流水池余量（${Math.floor(recoverableFunds)} 点）低于最低出动成本（${minCost} 点）`
+    ? `没有可用或在途的单位。余额加上剩余自动收入共 ${Math.floor(recoverableFunds)} 点，部署至少需要 ${minCost} 点。`
     : '';
   if (state) {
     state.defeated = defeated;
@@ -899,6 +900,7 @@ export function getEconomySnapshot(
     stagePoolUnlockedTotal: s.stagePoolUnlockedTotal,
     stagePoolEarnedTotal: roundTo(s.stagePoolEarnedTotal, 2),
     killBountyPoolRemaining: roundTo(s.killBountyPoolRemaining, 2),
+    killsRecorded: s.killsRecorded,
     killBountyEarnedTotal: roundTo(s.killBountyEarnedTotal, 2),
     killBountyPoolCap: s.killBountyPoolCap,
     capturedZones: Object.freeze([...s.capturedZones]),

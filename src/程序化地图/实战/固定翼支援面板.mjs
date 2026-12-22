@@ -1,3 +1,4 @@
+import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 /**
  * Scavenger V004 固定翼独立特种支援面板（SCAV-127）：
  * - 红队修补 #1：挂接于右上角小地图正下方右缘（#hud-fw-support-dock），严防与战术小地图及左耳条碰撞；
@@ -232,7 +233,7 @@ export function registerFixedWingSupportModule(rt) {
       c17: ['C-17A 战略整排空降瞄准', '单点直投 / 按住拖线定航向 / R 键转角 · 附 2000m 扫雾走廊 · 右键取消'],
       c130_supply: ['C-130J 野战补给箱瞄准', '左键点选落点（700 物资池 · 60m 停稳修补 · 90s）· 右键取消'],
       c130_decoy: ['C-130J 重型声光诱饵舱瞄准', '左键投向迷雾或跑道（3s 启动 · 450m 强聚怪）· 右键取消'],
-      c130_lapes: ['C-130J LAPES 5m 强投走廊', '绿灯放行 / 红灯拦截 · 遇障自动 ±30° 磁吸（按住 Alt 解除）· R 键转角'],
+      c130_lapes: ['C-130J 低空投送区域', '绿灯放行 / 红灯拦截 · 遇障自动 ±30° 磁吸（按住 Alt 解除）· R 键转角'],
     };
     const [t, s] = tips[mode] || ['特种支援瞄准', '左键确认 · 右键取消'];
     pushHudToast(t, s, 'var(--ui-ch-plane)');
@@ -331,7 +332,7 @@ export function registerFixedWingSupportModule(rt) {
           <small>3s 启动 · 450m 强声源聚怪 28s · 320 装甲耐久（可被尸潮拆毁）</small>
         </button>
         <div class="scv-fw-payload-card${c130Payload === 'lapes' ? ' is-active' : ''}" data-c130-payload="lapes" role="button" tabindex="0">
-          <span class="scv-fw-payload-top"><b>③ LAPES 5m 贴地强投</b><span class="ui-mono is-express">${ordLapes.totalCost} 点 (+45%)</span></span>
+          <span class="scv-fw-payload-top"><b>③ 低空投送（LAPES）</b><span class="ui-mono is-express">${ordLapes.totalCost} 点 (+45%)</span></span>
           <small>高于 V-22(${ordLapes.v22CompareTotal}) 防倒挂 · 120m 净空自动磁吸 + 滑行清扫</small>
           <div class="scv-fw-lapes-row">${lapesChips}</div>
         </div>
@@ -374,8 +375,8 @@ export function registerFixedWingSupportModule(rt) {
     const isGp = document.body.dataset.inputMode === 'gamepad';
     const kbd17 = dockEl.querySelector('[data-fw-kbd="c17"]');
     const kbd130 = dockEl.querySelector('[data-fw-kbd="c130"]');
-    if (kbd17) kbd17.textContent = isGp ? '◀' : 'F1';
-    if (kbd130) kbd130.textContent = isGp ? '▶' : 'F2';
+    if (kbd17) kbd17.textContent = isGp ? `${COMMAND_KEYS.support}+←` : 'F1';
+    if (kbd130) kbd130.textContent = isGp ? `${COMMAND_KEYS.support}+→` : 'F2';
 
     const snap = getEcoRunner()?.getSnapshot?.() || { c17Tickets: 1, c17CooldownSec: 0, c130CooldownSec: 0 };
     const tks = Math.max(0, Number(snap.c17Tickets) || 0);
@@ -402,7 +403,7 @@ export function registerFixedWingSupportModule(rt) {
     }
     if (c130SubEl) {
       const decCnt = specialPayloads?.getActiveDecoyCount?.() || 0;
-      c130SubEl.textContent = decCnt > 0 ? `诱饵 ${decCnt}/2 · 补给/LAPES` : '补给 / 诱饵 / LAPES';
+      c130SubEl.textContent = decCnt > 0 ? `诱饵 ${decCnt}/2 · 补给/低空投送` : '补给 / 诱饵 / 低空投送';
     }
     if (c130CdBarEl) {
       c130CdBarEl.style.width = cd130 > 0.1 ? `${Math.min(100, (cd130 / c130Max) * 100).toFixed(1)}%` : '0%';
@@ -546,7 +547,7 @@ export function registerFixedWingSupportModule(rt) {
     // C-130 LAPES 5m 强投
     const check = evaluateCurrentLapesAt(worldPt);
     if (!check?.valid) {
-      pushHudToast('LAPES 净空走廊受阻', check?.reason || '120m 直线跑道撞击建筑或地形过陡', 'var(--ui-state-danger)');
+      pushHudToast('低空投送区域有障碍', check?.reason || '120m 直线跑道撞击建筑或地形过陡', 'var(--ui-state-danger)');
       return { ok: false, reason: check?.reason || '净空走廊受阻' };
     }
     const veh = getLapesVehicleObj();
@@ -554,7 +555,7 @@ export function registerFixedWingSupportModule(rt) {
       const sp = runner.trySpendForC130Support({ payloadType: C130_PAYLOAD_TYPES.LAPES, vehicle: veh });
       if (!sp.ok) {
         pulseTopbarEconomyShortage();
-        pushHudToast('无法呼叫 LAPES 强投', sp.reason || '点数不足或冷却中', 'var(--ui-state-danger)');
+        pushHudToast('无法呼叫 低空投送', sp.reason || '点数不足或冷却中', 'var(--ui-state-danger)');
         return { ok: false, reason: sp.reason };
       }
     }
@@ -590,7 +591,7 @@ export function registerFixedWingSupportModule(rt) {
       });
       minimapEngine?.triggerDropZonePing?.([worldPt], '#c4b5fd', 2600);
       const snapTxt = check.snapped ? ` · 已磁吸 ${check.snapDeltaDeg > 0 ? '+' : ''}${check.snapDeltaDeg}° 避障` : '';
-      pushHudToast(`C-130J LAPES 贴地强投：${veh.name}`, `5m AGL 极速拉投 + 滑行清扫${snapTxt}`, 'var(--ui-ch-plane)');
+      pushHudToast(`C-130J 低空投送：${veh.name}`, `低空投送后滑行${snapTxt}`, 'var(--ui-ch-plane)');
     }
     exitTargeting(true);
     syncDockUi();

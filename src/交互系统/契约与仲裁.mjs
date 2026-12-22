@@ -6,6 +6,23 @@
 import { VEHICLE_META } from '../界面规范/图标与标绘.mjs';
 import { resolveVehicleKindFromRecord } from '../程序化地图/数值基底与倍率规范.mjs';
 
+// 快捷键与操作指南共享同一份输入约定。普通数字键始终选择出击槽位。
+export const COMMAND_KEYS = Object.freeze({
+  slots: 6, groups: 9, save: 'Shift', recall: 'Alt', replace: 'F9',
+  wheel: Object.freeze(['L1', 'R1']), support: 'L2', cycle: 'NORTH',
+});
+
+export function resolveRosterKey(event) {
+  if (event.ctrlKey || event.metaKey || (event.shiftKey && event.altKey)) return null;
+  if (event.code === COMMAND_KEYS.replace && !event.shiftKey && !event.altKey) return { action: 'replace' };
+  const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
+  if (!digit || Number(digit) > COMMAND_KEYS.groups) return null;
+  for (const action of ['save', 'recall']) {
+    if (event[`${COMMAND_KEYS[action].toLowerCase()}Key`]) return { action, digit };
+  }
+  return Number(digit) <= COMMAND_KEYS.slots ? { action: 'slot', digit } : null;
+}
+
 export const INTERACTION_MODES = Object.freeze({
   PLAY: 'play',
   EDITOR: 'editor',

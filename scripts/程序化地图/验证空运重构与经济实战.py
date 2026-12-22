@@ -5,7 +5,7 @@
    - 顶栏严格经济胶囊 `#hud-top-supply-wrap` 与全局 8 槽旋翼空域点阵 `#hud-top-airspace-wrap`（0/8 + 8 pips）可见；
    - 部署桌面 `#deploy-drawer` 展示 129 车费用角标、纯三档旋翼胶囊（CH-47 0% / CH-53K +15% / V-22 +35%，无 AUTO/C-17/C-130）与零旧版 `格` 字样；
      切换至固定翼/直升机页签时自动隐藏旋翼胶囊并显示 `#deploy-air-exempt-bar`；
-   - 540p 瘦身选点条 `#deploy-pick-banner`（`<= 604px`）与 3 枚选点档位胶囊、`Tab` 临时覆写 `1×` 角标、`总价 (车价+运费)` 预览；
+   - 540p 选点条 `#deploy-pick-banner`（`<= 604px`）内的运输方案、`Tab` 切换后的“本次”标记、总价与返回按钮；
    - 4×V-22 吊运 2×M1A2 原子占用 4/8 旋翼空域槽，以及在途落点撤单退还 100% 车价、运费沉没不退；
    - 右上小地图下方 `#hud-fw-support-dock`（`[F1] C-17A` / `[F2] C-130J`）在 16:9（960×540 & 1280×720）与 21:9（1280×540）双画幅下与雷达/命令盘/兵牌坞零重叠；
    - C-17A 浮层 3 套预设 + 12 权重单架限 1 重甲按钮拦截 + 战略券免运整排空降（不占旋翼 8 槽）；
@@ -13,7 +13,7 @@
    - 原子余额不足拒单（余额严格不变）、F8 经济与增援分页 6 页签无溢出 + V004 新情景按钮与 6 项遥测 + ESC 关闭零 DOM / 零定时器；
    - 安全撤离折旧退费与死局复盘弹层 `#hud-defeat-overlay` 重开恢复。
 2. /dev/airdrop-lab?aspect=16:9（1280×720）：
-   - `c130_lapes`、`ch53_tandem`、`v22_tandem`、`ch47_twin` 全流程回归且零帧报错、全局零 `pageerror` 与零 `console.error`。
+   - `c130_lapes`、`ch53_tandem`、`v22_tandem`、`ch47_twin` 全流程回归、暂停撤单与清场、Esc 逐层退出且全局零 `pageerror` 与零 `console.error`。
 """
 from __future__ import annotations
 
@@ -255,18 +255,18 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             }""")
             # 验证 Tab / rememberRotorTier 实时更新全栏地面卡价格（跳字动画完成后回切 ch53）
             page.evaluate("() => window.__SCV_ECONOMY__.applySandbox('add_points', { amount: 2000 })")
-            base_cost_ch53 = page.evaluate("""() => {
-                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"] .scv-cost-val');
-                return parseInt((c?.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
-            }""")
+            # 等到首张地面卡的跳字追上当前档位目标价，避免低帧率下读取上一档的数字。
+            settled_cost = """tier => {
+                const badge = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"] .scv-card-cost-badge');
+                if (!badge?.classList.contains('is-tier-' + tier)) return false;
+                const price = Number(badge.querySelector('.scv-cost-val')?.textContent.replace(/[^0-9]/g, ''));
+                return price === Number(badge.dataset.ecoPrevCost) && price;
+            }"""
+            base_cost_ch53 = page.wait_for_function(settled_cost, arg="ch53", timeout=6000).json_value()
             page.evaluate("() => window.__SCV_MAP__.rememberRotorTier('v22')")
-            page.wait_for_timeout(300)
-            v22_cost = page.evaluate("""() => {
-                const c = document.querySelector('#deploy-vehicle-list .ui-portrait-card[data-channel="ground"] .scv-cost-val');
-                return parseInt((c?.textContent || '').replace(/[^0-9]/g, ''), 10) || 0;
-            }""")
+            v22_cost = page.wait_for_function(settled_cost, arg="v22", timeout=6000).json_value()
             page.evaluate("() => window.__SCV_MAP__.rememberRotorTier('ch53')")
-            page.wait_for_timeout(300)
+            page.wait_for_function(settled_cost, arg="ch53", timeout=6000)
             snap(page, "01_play_deploy_route_a_rail.png")
             record(
                 "A2a. 路线A左上窄侧栏(<=320px)、单源徽标+色点价标+FLIP滑块、移除快捷投运条、Tab记忆档联动全栏价格、默认★5×2零滚动与零重叠",
@@ -330,6 +330,9 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                     return {
                         tier: r.dataset.flyoutTier || '',
                         text: r.textContent?.trim() || '',
+                        price: r.querySelector('.af-price')?.textContent,
+                        costs: [...r.querySelectorAll('.af-metrics small')].map(e => e.textContent),
+                        label: r.getAttribute('aria-label'),
                         craftW: boxRect ? Math.round(boxRect.width) : 0,
                         craftH: boxRect ? Math.round(boxRect.height) : 0,
                         hasClaySprite: Boolean(sprite),
@@ -373,6 +376,10 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 "A2b. 点击地面卡展开3机选运力浮盘、650ms悬停零DOM重建闪烁、720p重甲加高同屏>=10卡且不遮挡底坞",
                 flyout_res["flyoutVisible"]
                 and flyout_res["tiers"] == ["ch47", "ch53", "v22"]
+                and all(re.fullmatch(r"合计 \d+ 点", row["price"]) for row in flyout_res["rowInfo"])
+                and all(re.fullmatch(r"约 \d+ 秒送达", row["costs"][1]) for row in flyout_res["rowInfo"])
+                and flyout_res["rowInfo"][0]["costs"][0] == "免运费"
+                and "丧尸" in flyout_res["rowInfo"][2]["label"]
                 and flyout_res["allCraftSpritesReady"]
                 and flyout_res["flyoutRightOfRail"]
                 and (not flyout_res["flyoutHasGeDigit"])
@@ -416,7 +423,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                         thumbH: tr ? Math.round(tr.height) : 0,
                         hasClayThumb: Boolean(pop?.querySelector('.dhp-thumb .ui-veh-sprite.is-ready:not(.is-poster)')),
                         hasKmh: statsText.includes('km/h'),
-                        hasMissingMoveDash: statsText.includes('机动--') || statsText.includes('机动 --'),
+                        hasMissingMoveDash: statsText.replaceAll(' ', '').includes('公路速度--'),
                         pipsCount: pop ? pop.querySelectorAll('.ui-rating-pips').length : 0,
                         wepIconCount: pop ? pop.querySelectorAll('.dhp-wep-ico').length : 0,
                     };
@@ -579,7 +586,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             record(
                 "A2b2. 跨分类全量检索(装甲页搜出F-16) + 侧栏直拖出栏半透明淡出/跟随胶囊/Tab切档/松手直投且保持侧栏打开",
                 search_and_drag["matchedPlane"] >= 1
-                and ("命中" in search_and_drag["hitCountText"])
+                and re.fullmatch(r"找到 [1-9]\d* 型", search_and_drag["hitCountText"])
                 and bool(drag_mid)
                 and drag_mid["railFaded"]
                 and drag_mid["railOpacity"] <= 0.35
@@ -615,11 +622,32 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 ag_clear_res,
             )
 
-            # A3. 540p 瘦身选点条（960×540 紧屏校验）、Tab 切档 1× 临时覆写角标、总价预览
+            # A3. 960×540 选点条应完整显示操作提示、临时方案、总价与返回按钮。
             page.set_viewport_size({"width": 960, "height": 540})
             page.wait_for_timeout(200)
-            page.evaluate("() => window.__SCV_MAP__.enterDeployPickMode('US_M1A2SEP2')")
-            page.wait_for_timeout(260)
+            # 同一事件内读取退场首帧，低帧率下等到下一帧可能已经隐藏。
+            rail_exit = page.evaluate("""() => {
+                const drawer = document.getElementById('deploy-drawer');
+                const card = drawer.querySelector('.ui-portrait-card');
+                const foot = document.getElementById('deploy-tray-foot');
+                const sample = () => ({
+                    width: drawer.offsetWidth,
+                    cardHeight: card.offsetHeight,
+                    footHidden: getComputedStyle(foot).display === 'none',
+                });
+                const before = sample();
+                window.__SCV_MAP__.enterDeployPickMode('US_M1A2SEP2');
+                return { before, exiting: sample() };
+            }""")
+            record(
+                "A2d. 进入地图选点时侧栏保持窄栏宽度和卡片高度，旧版底栏不闪现",
+                0 < rail_exit["before"]["width"] < 480
+                and rail_exit["before"]["cardHeight"] > 0
+                and rail_exit["before"]["footHidden"]
+                and rail_exit["before"] == rail_exit["exiting"],
+                rail_exit,
+            )
+            page.wait_for_function("() => document.getElementById('deploy-drawer').hidden", timeout=6000)
             page.keyboard.press("Tab")
             page.wait_for_timeout(180)
             pick_res = page.evaluate("""() => {
@@ -629,20 +657,31 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 const activeBtn = pills.find(b => b.classList.contains('is-active'));
                 const onceEl = activeBtn?.querySelector('.scv-pick-tier-once');
                 const r = banner ? banner.getBoundingClientRect() : null;
+                const visibleInside = el => {
+                    const b = el?.getBoundingClientRect();
+                    return Boolean(b && r && b.width && b.height && b.left >= r.left && b.right <= r.right
+                        && b.top >= r.top && b.bottom <= r.bottom && el.scrollWidth <= el.clientWidth + 1);
+                };
+                const back = document.getElementById('btn-deploy-pick-back');
+                const hint = document.getElementById('deploy-pick-hint');
                 return {
                     visible: Boolean(banner && !banner.hidden),
                     width: r ? Math.round(r.width) : 0,
+                    controlsVisible: [back, hint, costEl, ...pills].every(visibleInside),
+                    backText: back?.textContent?.trim(),
                     pillTiers: pills.map(b => b.dataset.pickTier),
                     activeTier: activeBtn?.dataset?.pickTier || '',
-                    onceVisible: Boolean(onceEl && !onceEl.hidden),
+                    onceVisible: visibleInside(onceEl) && onceEl.textContent === '本次',
                     costText: costEl?.textContent?.trim() || '',
                 };
             }""")
             snap(page, "02_play_pick_slim_banner_540p.png")
             record(
-                "A3a. 960×540 瘦身选点条(<=604px)、三档胶囊、Tab 1×临时覆写角标与车价+运费总价预览",
+                "A3a. 960×540 选点条完整显示三种运输方案、本次标记、总价、操作提示和返回按钮",
                 pick_res["visible"]
                 and 0 < pick_res["width"] <= 604
+                and pick_res["controlsVisible"]
+                and pick_res["backText"] == "返回增援面板"
                 and pick_res["pillTiers"] == ["ch47", "ch53", "v22"]
                 and pick_res["onceVisible"]
                 and pick_res["costText"].startswith("总价 "),
@@ -720,7 +759,7 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 "A3d. 按住 Shift 连续左键多点投送保持选点态并高亮波次，松开 Shift 自动退出回常规指挥",
                 shift_held_pre["hasRapidCls"]
                 and shift_held_pre["hintVisible"]
-                and "Shift 连拍" in shift_held_pre["hintText"]
+                and "Shift 连续部署" in shift_held_pre["hintText"]
                 and shift_rapid_mid["bannerVisible"]
                 and shift_rapid_mid["mode"] == "deploy"
                 and shift_rapid_mid["pickState"].get("shiftRapidDropCount", 0) >= 2
@@ -1004,8 +1043,9 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             snap(page, "06_play_defeat_overlay.png")
             record("A9b. 触发增援枯竭死局后复盘弹层可见", defeat_shown["open"] and defeat_shown["visible"], defeat_shown)
 
-            page.click("#btn-defeat-restart")
-            page.wait_for_timeout(650)
+            with page.expect_navigation(wait_until="domcontentloaded"):
+                page.click("#btn-defeat-restart")
+            page.wait_for_function("() => !!window.__SCV_ECONOMY__", timeout=90000)
             after_restart = page.evaluate("""() => {
                 const ov = document.getElementById('hud-defeat-overlay');
                 return {
@@ -1032,6 +1072,34 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
             wide_page.wait_for_timeout(320)
             check_fw_dock_geometry(wide_page, "A10. 21:9 超宽紧屏(1280×540)")
             snap(wide_page, "07_play_21x9_1280x540_hud.png")
+            # 在没有补给箱和诱饵舱的独立页面计数，避免把其他冲击环算进下洗。
+            wash = wide_page.evaluate("""async () => {
+                const map = window.__SCV_MAP__, economy = window.__SCV_ECONOMY__;
+                map.setManualLoop(true);
+                economy.applySandbox('add_points', {delta: 1000});
+                const result = await map.deployVehicle('US_IFAV', {x: -100, z: 40}, {preferredTier: 'v22'});
+                const job = result?.airdropJob;
+                if (!job?.ok || job.tier !== 'v22') return {error: result?.reason || '未派出 V-22'};
+                // 手动快进会跳过异步加载的时间窗口。等待真实机体，避免用占位模型通过测试。
+                const deadline = performance.now() + 25000;
+                while (map.getTransportAirdropState().diag.realModelCount !== 1) {
+                    if (performance.now() >= deadline) return {error: 'V-22 模型未就绪'};
+                    await new Promise(requestAnimationFrame);
+                }
+                const rings = () => economy.getSpecialPayloads().activeShockwaveCount;
+                const before = rings();
+                for (let i = 1; i <= 1000; i++) {
+                    map.stepSimAndRender(0.1, i * 0.1, false);
+                    if (!map.getTransportAirdropState().activeDrops.length) {
+                        const landed = rings();
+                        for (let j = 1; j <= 25; j++) map.stepSimAndRender(0.1, (i+j)*0.1, false);
+                        return {before, landed, after: rings(), slots: economy.getRotorAirspace().used};
+                    }
+                }
+                return {error: '超过 100 秒仍未交付'};
+            }""")
+            record("A11. V-22 每车只结算一次下洗，离场释放名额",
+                   wash == {"before": 0, "landed": 1, "after": 0, "slots": 0}, wash)
             wide_page.close()
 
             # ==================== 场景 B：/dev/airdrop-lab?aspect=16:9 ====================
@@ -1093,6 +1161,54 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 and extra_res["cHitDeliver"] and extra_res["cHitEgress"] and extra_res["cErrs"] == 0,
                 extra_res,
             )
+
+            replay = lab_page.evaluate("""async () => {
+                const lab = window.__SCV_AIRDROP_LAB__;
+                const stats = () => lab.getDiagStats().rotorSlingStats;
+                lab.setPaused(true);
+                await lab.launchScenario('v22');
+                const first = {...stats(), realModelCount: lab.getDiagStats().realModelCount};
+                const ctrl = lab.getTransportController();
+                const cancelled = ctrl.cancelUnitAirdrop(ctrl.getActiveAirdrops()[0].unitId);
+                const paused = stats();
+                await lab.launchScenario('v22');
+                await lab.fastForwardToStage('deliver', {pauseAfter: true});
+                lab.stepFrames(30);
+                const hover = stats();
+                lab.clearAll();
+                return {first, cancelled, paused, hover, cleared: stats(), errors: lab.getState().runtimeFrameErrors};
+            }""")
+            record("B3. V-22 暂停派机即绘制吊索与吊具，清场无残留",
+                   replay["first"]["realModelCount"] == 1
+                   and replay["first"]["activeSlings"] == 1 and replay["first"]["drawCalls"] == 2
+                   and replay["cancelled"] and replay["paused"]["drawCalls"] == 0
+                   and replay["hover"]["activeDustParticles"] > 0 and replay["errors"] == 0
+                   and all(replay["cleared"][k] == 0 for k in ("activeDustParticles", "activeSlings", "drawCalls")),
+                   replay)
+
+            # 在选点模式打开下拉菜单，每次 Esc 只能退出最上层，滑杆焦点也不能拦截面板退出。
+            lab_page.keyboard.press("F8")
+            lab_page.locator('[data-action-id="lab-pick-drop-point"]').click()
+            site = lab_page.get_by_role("combobox", name="真实测试地点")
+            site.click()
+            opened = site.get_attribute("aria-expanded") == "true"
+            lab_page.keyboard.press("Escape")
+            menu_closed = site.get_attribute("aria-expanded") == "false"
+            panel_kept = lab_page.evaluate("() => __SCV_DEV_PANEL__.isOpen()")
+            lab_page.locator('[data-tab-id="airdrop-flight-tuning"]').click()
+            lab_page.get_by_role("slider", name="V-22 进场倾转速率").press("Escape")
+            lab_page.locator("#scv-dev-panel").wait_for(state="detached", timeout=5000)
+            after_panel = lab_page.evaluate("""() => ({
+                open: __SCV_DEV_PANEL__.isOpen(), timers: __SCV_DEV_PANEL__.getActiveTimerCount(),
+                picking: __SCV_AIRDROP_LAB__.getState().pickDropPointMode,
+            })""")
+            lab_page.keyboard.press("Escape")
+            after_pick = lab_page.evaluate("() => __SCV_AIRDROP_LAB__.getState().pickDropPointMode")
+            record("B4. Esc 依次关闭试验台下拉菜单、F8 面板和地图选点，面板定时器归零",
+                   opened and menu_closed and panel_kept
+                   and after_panel == {"open": False, "timers": 0, "picking": True} and not after_pick,
+                   {"opened": opened, "menuClosed": menu_closed, "panelKept": panel_kept,
+                    "afterPanel": after_panel, "afterPick": after_pick})
 
             record("全局 Playwright 零 console.error 与零 pageerror", len(report["errors"]) == 0, report["errors"])
             lab_page.close()

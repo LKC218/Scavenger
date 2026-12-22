@@ -1,5 +1,7 @@
 // 实战冷启动场景核心与资源预载（SCAV-119 拆解自 预览入口.html）
+import { playFieldIris } from '/ui/制图终端/光圈.mjs';
 import * as THREE from 'three';
+import { BattlefieldRadio } from '../战场无线电.mjs';
 import { createModelLoader } from '/compressed-loader.mjs';
 import {
   RENDER_STYLE_BASELINE,
@@ -96,13 +98,14 @@ export function initSceneCore(rt) {
     let targetPct = 6;
     let shownPct = 6;
     let stageCode = '01/05';
-    let stageDesc = '正在初始化战区与 9km 宏观地形…';
+    let stageDesc = '正在准备战场…';
     let dismissed = bypassBootCurtain || !el;
     let exiting = false;
     let failed = false;
     let phase = dismissed ? 'bypassed' : 'loading';
     let revealedAtMs = 0;
     let animRaf = 0;
+    let stopIris;
     const exitTimers = [];
     let resolveDone;
     const donePromise = new Promise(res => { resolveDone = res; });
@@ -169,6 +172,8 @@ export function initSceneCore(rt) {
         failed = true;
         exiting = false;
         phase = 'loading';
+        stopIris?.();
+        el?.classList.remove('is-iris-open');
         clearExitTimers();
         if (animRaf) {
           cancelAnimationFrame(animRaf);
@@ -239,6 +244,14 @@ export function initSceneCore(rt) {
         phase = 'locking';
         el.classList.add('is-locking');
         if (typeof playSfx === 'function') playSfx();
+        if (document.documentElement.dataset.fieldHud) {
+          stopIris = playFieldIris(() => {
+            phase = 'opening';
+            el.classList.add('is-iris-open');
+            document.body.classList.add('is-boot-hud-revealing');
+          }, finishHide);
+          return;
+        }
         scheduleExitTimer(() => {
           if (failed || dismissed) return;
           phase = 'opening';
@@ -507,9 +520,9 @@ export async function runColdStartBoot(rt) {
   }
 
   // --- 第一阶段 A：<= 1.5s 极速总览首帧 (单次 Range 拉取前 ~190 KB 清单与宏观底色纹理) ---
-  bootCurtainCtrl.setStage('01/05', '拉取 9km 战区清单与宏观地形底色…', 12);
+  bootCurtainCtrl.setStage('01/05', '正在读取战场地图…', 12);
   await rangeClient.preloadOverviewSegment();
-  bootCurtainCtrl.setStage('01/05', '加载 9km 基础高程与生态图层…', 20);
+  bootCurtainCtrl.setStage('01/05', '正在加载地形…', 20);
   const [b1Manifest, b2Manifest, b3Manifest, macroTint] = await Promise.all([
     rangeClient.fetchJSON('b1/地形与道路清单.json'),
     rangeClient.fetchJSON('b2/植被与草丛清单.json'),
@@ -531,9 +544,9 @@ export async function runColdStartBoot(rt) {
   state.overviewReadyMs = Number((performance.now() - tStartBoot).toFixed(1));
 
   // --- 第一阶段 B：<= 6.0s 完整首屏冷启动 (拉取剩余 ~5.37 MiB 粗层高度、12层地表、林冠壳、草丛、水面、碰撞与16棵3D树/中景代理) ---
-  bootCurtainCtrl.setStage('01/05', '下载 9km 地形高程、林冠与水域底座…', 26);
+  bootCurtainCtrl.setStage('01/05', '正在加载森林和水域…', 26);
   await rangeClient.preloadCoreStartupSegment();
-  bootCurtainCtrl.setStage('01/05', '解析地形高度场与立体植被模型…', 34);
+  bootCurtainCtrl.setStage('01/05', '正在加载地形和植被…', 34);
   const [
     coarseBuf,
     terrainArrayTex,
@@ -747,12 +760,12 @@ export async function runColdStartBoot(rt) {
   if (isHordeLabMode && !hordeLabInitSimFog) {
     combatSystem.setFogRevealAllDebug?.(true);
   }
-  bootCurtainCtrl.setStage('02/05', '流式装配出击编队载具模型（.scvveh LOD0）…', 40);
+  bootCurtainCtrl.setStage('02/05', '正在加载出击编队模型…', 40);
   await combatSystem.initHeroVehicles(
     !fastColdStartOnly,
     isAirLabMode ? [airLabUnit] : (isHordeLabMode ? [] : null),
   );
-  bootCurtainCtrl.setStage('02/05', '出击编队载具装配就位，准备全精度战场升级…', 48);
+  bootCurtainCtrl.setStage('02/05', '出击编队已就绪，正在加载战场…', 48);
   combatSystem.fogOfWar?.update({ units: combatSystem._getActiveFogUnits ? combatSystem._getActiveFogUnits() : combatSystem.heroUnits, nowSec: 0, force: true });
   if (isAirLabMode) {
     const drEl = document.getElementById('hud-deploy-rail');
@@ -779,6 +792,11 @@ export async function runColdStartBoot(rt) {
     enabled: savedPrefs.vehicleAudioEnabled,
     volume: savedPrefs.vehicleAudioVolume,
   });
+  if (!initialEditorMode && !isAirLabMode && !isHordeLabMode) {
+    rt.radio = new BattlefieldRadio(spatialAudio, combatSystem);
+    spatialAudio.radioChannel = rt.radio.channel;
+    combatSystem.onRouteAdvanced = (unit, completed) => rt.radio.advance(unit, completed);
+  }
   combatSystem.attachSpatialAudio?.(spatialAudio); // [SCAV-5 audio mount]
 
   // 6A：固定翼通用底座 V2 + 写实爆炸特效 + 空战音效全局挂载至正式 /play（与 air-lab 靶场严格解耦）
@@ -851,12 +869,8 @@ export async function runColdStartBoot(rt) {
         } else if (evtType === 'cargo_touchdown') {
           airAudio?.triggerCargoTouchdown?.(pos, spec, meta);
         } else if (evtType === 'sling_unhook') {
+          // 解钩和触地在同一帧发出。此处只播解钩声，下洗震退由 touchdown 统一结算。
           airAudio?.triggerSlingUnhook?.(pos, spec, meta);
-          specialPayloads.handleAirdropTouchdown({
-            tier: spec?.tier,
-            deliveryMode: meta?.deliveryMode || spec?.deliveryMode,
-            pos,
-          });
         } else if (evtType === 'heli_ramp_deploy') {
           airAudio?.triggerHeliRampDeploy?.(pos, spec, meta);
         } else if (evtType === 'tiltrotor_convert') {
@@ -867,6 +881,7 @@ export async function runColdStartBoot(rt) {
       } catch {
         // 空投音效不阻断伞降物理闭环
       }
+      rt.radio?.flight(evtType, meta);
     },
   });
   rt.v.activeTransportAirdropRef = transportAirdrop;
@@ -917,11 +932,12 @@ export async function runColdStartBoot(rt) {
         const nearbyZ = specialPayloads.countZombiesNearPoint(jobState.targetPos.x, jobState.targetPos.z, 45);
         const isDanger = nearbyZ >= 12;
         u.deployInbound.dangerAlert = isDanger;
+        rt.radio?.flight(isDanger ? 'danger' : 'safe', jobState);
         if (isDanger && !u.deployInbound._dangerToastSent) {
           u.deployInbound._dangerToastSent = true;
           rt.fn.pushHudToast?.(
             `落点高危：${u.shortName || u.slug}`,
-            `落点周边 45m 尸群逼近（${nearbyZ} 只）· 右键落点信标可紧急撤单退车价`,
+            `落点周边 45m 尸群逼近（${nearbyZ} 只）· 右键落点信标可取消增援并退还基础费用`,
             'var(--ui-state-danger)',
           );
         }

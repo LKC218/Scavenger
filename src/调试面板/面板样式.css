@@ -1,4 +1,4 @@
-/* Scavenger 多页响应式开发者测试面板样式（严格消费 /ui/令牌.css 与 /ui/组件.css，Code SSOT V2.3 · M2 物理弹力流体）
+/* Scavenger 多页响应式开发者测试面板样式（严格消费 /ui/令牌.css 与 /ui/组件.css，Code SSOT V3.0 · 制图终端）
  * 约束：严禁重定义 --ui-ch-* / --ui-state-*，严禁 backdrop-filter，严禁容器 transform: scale()，锁定 --ui-z-drawer (300)。
  */
 
@@ -56,7 +56,7 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
   overflow: hidden;
   pointer-events: auto;
-  animation: devpDrawerEnter var(--ui-dur-panel) var(--ui-ease-mech) both;
+  animation: devpDrawerEnter var(--ui-dur-panel) var(--ui-ease-lift) both;
 }
 
 .devp-root.is-leaving {
@@ -80,7 +80,7 @@
 .devp-root[data-layout="wide"] {
   left: 12px;
   top: 60px;
-  width: 418px;
+  width: 472px;
   max-height: calc(100vh - 344px);
 }
 
@@ -208,7 +208,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   overflow-x: auto;
   overflow-y: hidden;
   border-bottom: 1px solid var(--ui-line-subtle);
@@ -223,7 +223,7 @@
   align-items: center;
   gap: 4px;
   min-height: 28px;
-  padding: 0 7px;
+  padding: 0 6px;
   border-radius: var(--ui-r-sm, 4px);
   border: 1px solid transparent;
   background: transparent;
@@ -676,4 +676,33 @@
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* F8 面板按需加载。页签移动继续使用公共滑块，拖动手柄始终位于标题栏。 */
+.devp-root {
+  background:var(--ui-ink);border:1px solid var(--ui-ink);border-radius:0;box-shadow:5px 5px 0 #0004;
+  counter-reset:devSection
+}
+.devp-root .devp-head {background:var(--ui-paper);color:var(--ui-ink);border-bottom:2px solid var(--ui-signal)}
+.devp-root .devp-head-title {color:var(--ui-ink);font-weight:900;letter-spacing:-.025em}
+.devp-root .devp-drag-grip {width:20px;height:14px;color:var(--ui-ink);background:var(--ui-registration)}
+.devp-root .devp-head-left>.ui-badge {background:var(--ui-signal);color:var(--ui-ink);border:0;border-radius:0}
+.devp-root .devp-head-btn {background:var(--ui-ink);color:var(--ui-paper);border:0}
+.devp-root .devp-head-btn:hover {color:var(--ui-ink);background:var(--ui-signal)}
+.devp-root :is(.devp-tab,.devp-sec,.devp-note,.devp-scenario-btn,.devp-tele-card,.ui-select-trigger,.ui-flip-ink,.ui-btn) {border-radius:0;box-shadow:none}
+.devp-root .devp-tabs {background:var(--ui-ink);border-bottom:1px solid var(--ui-line-base)}
+.devp-root .devp-tabs.is-flip-enhanced>.ui-flip-ink {background:var(--ui-signal);border:0}
+.devp-root .devp-tabs.is-flip-enhanced>.devp-tab.is-active {color:var(--ui-ink)}
+.devp-root .devp-sec {background:transparent;border:0;border-top:1px solid var(--ui-line-base)}
+.devp-root .devp-sec-head {counter-increment:devSection}
+.devp-root .devp-sec-title::before {
+  content:counter(devSection,decimal-leading-zero);display:inline-block;margin-right:8px;
+  color:var(--ui-ink);background:var(--ui-signal);padding:3px 7px 3px 4px;clip-path:var(--ui-cut-end);
+  font:800 11px/1 var(--ui-font-mono)
+}
+.devp-root .devp-foot {border-top:1px solid var(--ui-line-base);background:var(--ui-ink)}
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-ui-motion=reduced],[data-ui-motion=esports]) .devp-sec {animation:devpDrawerEnter 320ms var(--ui-ease-glide) backwards}
+  .devp-body .devp-sec:nth-child(2) {animation-delay:32ms}
+  .devp-body .devp-sec:nth-child(3) {animation-delay:64ms}
 }

@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <title>Scavenger · 9km 680p 复古微缩战场与实战战术 HUD</title>
+  <title>Scavenger · 9 公里战场</title>
   <link rel="stylesheet" href="/ui/令牌.css?v=v55-deploy-poster-polish" />
   <link rel="stylesheet" href="/ui/组件.css?v=v55-deploy-poster-polish" />
   <link rel="stylesheet" href="/ui/场内视觉.css?v=v55-deploy-poster-polish" />
   <link rel="stylesheet" href="/src/程序化地图/实战HUD.css?v=v57-scav106-deploy" />
+  <link rel="stylesheet" href="/src/程序化地图/实战/制图界面.css" />
   <style id="scv-boot-curtain-style">
     /* 0ms 同步内联过渡加载帷幕（方案 1 · 品牌三楔盾呼吸幕 + 方案 A 双叶战术快门对称开闸，纯 CSS/SVG 零 WebGL 抢占） */
     html, body { background: #0d0e13; }
@@ -404,13 +405,13 @@
         </svg>
       </div>
       <h1 class="scv-boot-title" id="scv-boot-title">AIRBASE 9KM</h1>
-      <div class="scv-boot-sub" id="scv-boot-sub">THREE-ZONE PURGE // TACTICAL DEPLOYMENT</div>
+      <div class="scv-boot-sub" id="scv-boot-sub">三区肃清</div>
     </div>
     <div class="scv-boot-foot">
       <div class="scv-boot-row">
         <div class="scv-boot-stage">
           <b id="scv-boot-code">01/05</b>
-          <span id="scv-boot-desc">正在初始化战区与 9km 宏观地形…</span>
+          <span id="scv-boot-desc">正在准备战场…</span>
         </div>
         <span class="scv-boot-pct" id="scv-boot-pct">6%</span>
       </div>
@@ -422,6 +423,10 @@
       var el = document.getElementById('scv-boot-curtain');
       if (!el) return;
       var sp = new URLSearchParams(location.search);
+      if (location.pathname === '/play' && sp.get('editor') !== '1' &&
+          !['editor','air-lab','horde-lab','airdrop-lab'].includes(sp.get('mode'))) {
+        document.documentElement.dataset.fieldHud = 'v006';
+      }
       if (sp.get('fastboot') === '1' || sp.get('noboot') === '1') {
         el.hidden = true;
         return;
@@ -440,15 +445,15 @@
       } catch (e) {}
       if (sub) {
         if (path === '/editor' || sp.get('editor') === '1' || handoffMode === 'editor') {
-          sub.textContent = 'TERRAIN & FACILITY EDITOR // WORKBENCH';
+          sub.textContent = '地图工坊';
         } else if (path === '/air-lab' || modeParam === 'air-lab') {
-          sub.textContent = 'FIXED-WING WEAPONS LAB // LIVE RANGE';
+          sub.textContent = '固定翼演训';
         } else if (path === '/horde-lab' || modeParam === 'horde-lab') {
-          sub.textContent = 'HORDE COMBAT LAB // STRESS TEST';
+          sub.textContent = '尸群实验';
         } else if (modeParam === 'sandbox' || handoffMode === 'sandbox') {
-          sub.textContent = 'FREE SKIRMISH // 9KM TACTICAL RANGE';
+          sub.textContent = '自由演训';
         } else {
-          sub.textContent = 'THREE-ZONE PURGE // TACTICAL DEPLOYMENT';
+          sub.textContent = '三区肃清';
         }
       }
     })();
@@ -458,18 +463,18 @@
     <div id="transition-haze-veil" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;background:radial-gradient(ellipse at center,rgba(214,222,202,0.52) 0%,rgba(196,208,186,0.92) 100%);transition:none;"></div>
     <!-- 纯净视野唤醒键 (L1 硬描边) -->
     <button type="button" class="ui-prompt-btn" id="hud-restore-chip" hidden>
-      <span class="ui-outlined-text">恢复 HUD</span><span class="ui-keycap">F5</span>
+      <span class="ui-outlined-text">恢复界面</span><span class="ui-keycap">F5</span>
     </button>
 
     <!-- Z-200 三行安全区实战 HUD -->
     <div class="ui-hud-grid scv-hud-grid" id="hud-grid">
-      <!-- ROW 1：方案 3 居中超级灵动刘海顶栏（零顶缝 SVG G1 反圆角 · 微环遥测 · 右侧弧线拉手卫星圆钮抽屉，同源消费 /ui/组件.css .ui-topbar-* 基元） -->
+      <!-- ROW 1：居中制图仪表条（直边底板 · 微环遥测 · 右侧弧线拉手卫星圆钮抽屉，同源消费 /ui/组件.css .ui-topbar-* 基元） -->
       <header class="ui-topbar-tri scv-hud-top" id="top-bar">
         <div class="scv-top-left">
           <a class="ui-back-home ui-back-home--hud ui-topbar-sat" id="hud-back-lobby-btn" href="/" title="返回作战大厅 (/)" aria-label="返回作战大厅">
             <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 3.5L5.2 8l4.6 4.5"/></svg></span>
           </a>
-          <div class="scv-gp-top-pill scv-gp-only" id="gp-top-left-pill" aria-label="主机编制与增援提示">
+          <div class="scv-gp-top-pill scv-gp-only" id="gp-top-left-pill" aria-label="手柄模式下的在场编制和增援">
             <span class="ui-mono" id="gp-top-quota">编制 3/50</span>
             <span class="scv-gp-sep"></span>
             <span class="scv-gp-chip-act"><span class="scv-gp-glyph-slot" data-gp-key="create" data-kbm-key="B">Create</span><span>增援</span></span>
@@ -477,11 +482,8 @@
         </div>
 
         <div class="scv-top-center">
-          <div class="ui-topbar-notch is-center" id="hud-top-center-notch">
-            <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-              <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
-              <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
-            </svg>
+          <div id="field-bearing" hidden aria-hidden="true"><i></i><b>000°</b><i></i></div>
+          <div class="ui-topbar-rail ui-topbar-notch is-center" id="hud-top-center-notch">
             <div class="ui-topbar-center scv-center-island" aria-label="战区代号、在场编制、战局时钟、三占领区态势、尸群与实时帧率">
               <div class="ui-topbar-ops scv-top-ops-pod" id="hud-top-ops-pod" aria-label="战区代号与在场编制">
                 <span class="ui-topbar-sigil scv-top-brand-sigil" id="hud-top-brand-sigil" aria-hidden="true"></span>
@@ -498,7 +500,7 @@
                   <b class="ui-mono ui-topbar-metric-val scv-top-metric-val" id="hud-top-roster-val"><span id="hud-top-roster-cur">3</span><span class="ui-topbar-metric-sub" id="hud-top-roster-max">/50</span></b>
                 </span>
                 <span class="ui-topbar-sep scv-top-sep" id="hud-top-supply-sep" hidden></span>
-                <span class="ui-topbar-metric scv-top-metric scv-top-economy" id="hud-top-supply-wrap" hidden title="增援点数余额与实时净流速">
+                <span class="ui-topbar-metric scv-top-metric scv-top-economy" id="hud-top-supply-wrap" hidden title="增援点数余额与实时每秒净收入">
                   <span class="ui-topbar-metric-lbl scv-top-metric-lbl">增援点数</span>
                   <b class="ui-mono ui-topbar-metric-val scv-top-metric-val is-gold" id="hud-top-supply-val">1,000</b>
                   <span class="ui-mono scv-top-rate" id="hud-top-supply-rate">+4.0/s</span>
@@ -546,12 +548,8 @@
               <span class="ui-topbar-sep scv-top-sep" id="hud-fps-sep"></span>
               <span class="ui-mono ui-fps-whisper scv-fps-whisper is-good" id="tele-fps-val" data-fps-tier="is-good" title="实时帧率监控（≥55 极简降噪 / 35–54 琥珀黄 / <35 警戒红；按 F8 打开开发者面板查看完整渲染遥测）"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num" id="tele-fps-num">60</b><span class="ui-fps-unit">FPS</span></span>
             </div>
-            <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-              <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
-              <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
-            </svg>
           </div>
-          <div class="scv-gp-top-pill scv-gp-top-status scv-gp-only" id="gp-top-center-pill" aria-label="主机战局状态与视距">
+          <div class="scv-gp-top-pill scv-gp-top-status scv-gp-only" id="gp-top-center-pill" aria-label="手柄模式下的战局状态和视距">
             <i class="scv-run-dot"></i>
             <strong id="gp-top-mode-lbl">实战中</strong>
             <span class="scv-gp-sep"></span>
@@ -563,35 +561,27 @@
         <nav class="scv-top-right" aria-label="系统快捷操作">
           <button type="button" class="ui-btn ui-btn--sm scv-accent-btn scv-editor-pill-btn" id="btn-toggle-editor" hidden title="P：切换演训配置与地图编辑抽屉">编辑 [P]</button>
           <div class="ui-topbar-drawer-cluster" id="hud-top-drawer-cluster">
-            <div class="ui-topbar-drawer" role="group" aria-label="音量、全屏与隐界面卫星快捷钮">
-              <button type="button" class="ui-topbar-sat scv-sys-btn" id="btn-top-audio" title="一键静音 / 开启载具环境音" aria-label="开关载具环境音" aria-pressed="true"></button>
-              <button type="button" class="ui-topbar-sat scv-sys-btn" id="btn-native-fullscreen" title="切换浏览器原生真全屏" aria-label="切换浏览器原生真全屏" aria-pressed="false">
+            <div class="ui-topbar-drawer" role="group" aria-label="音量、全屏和界面显示">
+              <button type="button" class="ui-topbar-sat scv-sys-btn" id="btn-top-audio" title="一键静音 / 开启引擎与无线电" aria-label="开关引擎与无线电" aria-pressed="true"></button>
+              <button type="button" class="ui-topbar-sat scv-sys-btn" id="btn-native-fullscreen" title="切换浏览器全屏" aria-label="切换浏览器全屏" aria-pressed="false">
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
               </button>
               <button type="button" class="ui-topbar-sat scv-sys-btn" id="btn-hide-hud" title="F5：隐界面纯净观战" aria-label="隐藏战斗界面"></button>
             </div>
-            <div class="ui-topbar-notch" id="hud-top-right-notch">
-              <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
-                <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
-              </svg>
-              <button type="button" class="ui-topbar-arc-handle" id="btn-top-drawer-toggle" title="展开系统工具卫星钮（静音 / 全屏 / F5 隐界面）" aria-label="展开系统工具卫星抽屉" aria-expanded="false">
+            <div class="ui-topbar-rail ui-topbar-notch" id="hud-top-right-notch">
+              <button type="button" class="ui-topbar-arc-handle" id="btn-top-drawer-toggle" title="展开快捷工具（静音 / 全屏 / F5 隐界面）" aria-label="展开快捷工具" aria-expanded="false">
                 <svg viewBox="0 0 30 30" aria-hidden="true">
                   <path class="ui-arc-halo" d="M 5.72 9.13 A 22.5 22.5 0 0 0 23.32 28.01"/>
                   <path class="ui-arc-core" d="M 5.72 9.13 A 22.5 22.5 0 0 0 23.32 28.01"/>
                 </svg>
               </button>
               <div class="ui-topbar-sys scv-sys-group" role="group" aria-label="静音提醒与战局菜单">
-                <button type="button" class="ui-topbar-muted-pip" id="btn-top-muted-pip" hidden title="载具环境音已静音 · 点击恢复音量" aria-label="当前已静音，点击恢复音量"></button>
+                <button type="button" class="ui-topbar-muted-pip" id="btn-top-muted-pip" hidden title="引擎与无线电已静音 · 点击恢复音量" aria-label="当前已静音，点击恢复音量"></button>
                 <button type="button" class="ui-topbar-sys-btn ui-topbar-menu-btn scv-sys-menu-btn" id="btn-quick-pause" title="ESC：战局暂停与设置菜单" aria-label="打开战局暂停与设置菜单">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                   <span class="ui-mono scv-sys-esc-lbl">ESC</span>
                 </button>
               </div>
-              <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
-                <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
-              </svg>
             </div>
           </div>
           <div class="scv-gp-top-pill scv-gp-only" id="gp-top-right-pill" aria-label="主机暂停菜单提示">
@@ -602,7 +592,7 @@
       </header>
 
       <!-- ROW 2：中间安全走廊（左上 4A 5兵种配额增援轨 + 向右滑出部署舱；右侧编辑抽屉） -->
-      <section class="scv-hud-middle" aria-label="兵种部署与演训编辑走廊">
+      <section class="scv-hud-middle" aria-label="增援与地图编辑">
         <div class="scv-mid-left">
           <div class="scv-airlab-top-pill" id="airlab-top-pill" hidden title="点击展开或折叠右侧独立【AIR LAB 调试控制台】">
             <span class="scv-airlab-tag">AIR LAB</span>
@@ -611,32 +601,32 @@
             <span>· <b id="airlab-top-tgt">6靶</b></span>
             <span id="airlab-top-scale">1.00×</span>
           </div>
-          <aside class="scv-deploy-rail" id="hud-deploy-rail" aria-label="方案 B 战区增援呼出入口"></aside>
-          <aside class="ui-deploy-tray scv-deploy-drawer is-collapsed" id="deploy-drawer" hidden aria-label="路线 A 左上极简增援发牌侧栏">
-            <div class="ui-deploy-recall-veil" id="deploy-recall-veil" aria-hidden="true">↑ 松手收牌撤编（-1 退回战区牌库）</div>
-            <div class="scv-rail-cancel-veil" id="deploy-cancel-veil" aria-hidden="true">↩ 松手取消本轮呼叫</div>
+          <aside class="scv-deploy-rail" id="hud-deploy-rail" aria-label="呼叫增援"></aside>
+          <aside class="ui-deploy-tray scv-deploy-drawer is-collapsed" id="deploy-drawer" hidden aria-label="增援面板">
+            <div class="ui-deploy-recall-veil" id="deploy-recall-veil" aria-hidden="true">↑ 松开撤回 1 个单位</div>
+            <div class="scv-rail-cancel-veil" id="deploy-cancel-veil" aria-hidden="true">松开取消本次部署</div>
             <div class="ui-deploy-tray-head scv-rail-chrome">
               <div class="scv-rail-head">
                 <div class="scv-rail-head-l">
                   <span class="scv-rail-emblem" id="deploy-rail-emblem" aria-hidden="true"></span>
-                  <span class="scv-rail-title">战区增援</span>
+                  <span class="scv-rail-title">呼叫增援</span>
                   <span class="scv-rail-search-count ui-mono" id="deploy-search-count" hidden></span>
                 </div>
                 <div class="scv-rail-head-r">
-                  <button type="button" class="ui-btn ui-btn--sm scv-rail-autofollow-btn" id="btn-deploy-autofollow" aria-pressed="false" title="自动追踪：开启后每次呼叫空投自动锁定运输机（默认关闭）"></button>
-                  <span class="scv-deploy-quota ui-mono" id="deploy-quota-badge" title="当前在场编制 / 战区上限">3 / 50</span>
-                  <button type="button" class="ui-btn ui-btn--sm scv-rail-close-btn" id="btn-close-deploy" title="收起战区增援侧栏 [B]">✕ B</button>
+                  <button type="button" class="ui-btn ui-btn--sm scv-rail-autofollow-btn" id="btn-deploy-autofollow" aria-pressed="false" aria-label="自动跟随运输机" title="呼叫空投后自动跟随运输机"></button>
+                  <span class="scv-deploy-quota ui-mono" id="deploy-quota-badge" title="在场编制：已用名额 / 总名额">在场编制 —</span>
+                  <button type="button" class="ui-btn ui-btn--sm scv-rail-close-btn" id="btn-close-deploy" aria-label="收起增援面板" title="收起增援面板（B）">✕ B</button>
                 </div>
               </div>
-              <div class="ui-deploy-tray-cats scv-rail-cats" id="deploy-cat-pills" role="group" aria-label="部署兵种分类过滤">
-                <button type="button" class="ui-deploy-cat-pill is-deck-pill active" data-cat="deck" title="常用出击编队">★</button>
-                <button type="button" class="ui-deploy-cat-pill scv-gp-only-pill" data-cat="all" title="全量 129 车">全部</button>
+              <div class="ui-deploy-tray-cats scv-rail-cats" id="deploy-cat-pills" role="group" aria-label="按兵种筛选增援单位">
+                <button type="button" class="ui-deploy-cat-pill is-deck-pill active" data-cat="deck" title="常用单位">常用</button>
+                <button type="button" class="ui-deploy-cat-pill scv-gp-only-pill" data-cat="all" title="全部 129 型载具">全部</button>
                 <button type="button" class="ui-deploy-cat-pill" data-cat="armor" title="重甲单位">重甲</button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="recon_ifv" title="步战与侦察车">战车</button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="support" title="炮兵/防空/后勤支援">支援</button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="heli" title="旋翼航空兵">旋翼</button>
-                <button type="button" class="ui-deploy-cat-pill" data-cat="plane" title="固定翼航空兵">固定翼</button>
-                <button type="button" class="scv-rail-search-toggle" id="btn-deploy-search-toggle" aria-expanded="false" aria-label="搜索全量 129 车" title="搜索全量 129 车（跨分类检索）">
+                <button type="button" class="ui-deploy-cat-pill" data-cat="recon_ifv" title="步兵战车与侦察车">战车</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="support" title="炮兵、防空与后勤支援">支援</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="heli" title="直升机">直升机</button>
+                <button type="button" class="ui-deploy-cat-pill" data-cat="plane" title="固定翼飞机">固定翼</button>
+                <button type="button" class="scv-rail-search-toggle" id="btn-deploy-search-toggle" aria-expanded="false" aria-label="搜索全部载具" title="搜索所有分类的载具">
                   <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
                     <circle cx="7" cy="7" r="4.5" />
                     <path d="M10.4 10.4L13.8 13.8" />
@@ -644,7 +634,7 @@
                 </button>
               </div>
               <div class="scv-rail-search-row" id="deploy-search-row" hidden>
-                <input type="search" class="ui-input scv-deploy-search" id="deploy-search" placeholder="搜全量 129 车 · 型号 / 武器..." autocomplete="off" />
+                <input type="search" class="ui-input scv-deploy-search" id="deploy-search" aria-label="搜索载具型号或武器" placeholder="输入载具型号或武器名称" autocomplete="off" />
                 <button type="button" class="scv-rail-search-clear" id="btn-deploy-search-clear" hidden aria-label="清空搜索">✕</button>
               </div>
             </div>
@@ -655,7 +645,7 @@
             </div>
 
             <div class="ui-deploy-tray-body">
-              <div class="ui-deploy-tray-grid ui-scroll scv-deploy-list" id="deploy-vehicle-list" role="list" aria-label="129 车可部署肖像兵牌矩阵"></div>
+              <div class="ui-deploy-tray-grid ui-scroll scv-deploy-list" id="deploy-vehicle-list" role="list" aria-label="可部署的载具列表"></div>
               <aside class="ui-deploy-inspect-pane" id="deploy-inspect-pane" hidden aria-label="载具参数速览">
                 <div class="ui-deploy-inspect-hero" id="deploy-inspect-hero"></div>
                 <div class="ui-deploy-inspect-body ui-scroll" id="deploy-inspect-body"></div>
@@ -667,9 +657,9 @@
 
             <div class="ui-deploy-tray-foot scv-tray-foot" id="deploy-tray-foot">
               <div class="scv-tray-foot-main" id="deploy-tray-foot-main">
-                <div class="scv-transport-dock is-v004-rotor-3" id="deploy-transport-dock" role="group" aria-label="V004 旋翼三档比例理财投送选机">
+                <div class="scv-transport-dock is-v004-rotor-3" id="deploy-transport-dock" role="group" aria-label="选择运输方案，比较运费和抵达时间">
                   <div class="scv-transport-dock-ctrl">
-                    <span class="scv-deploy-fleet-chip" id="deploy-dock-fleet-chip" title="全局 8 槽旋翼空域实时并发（固定翼不占槽）">空域 0/8</span>
+                    <span class="scv-deploy-fleet-chip" id="deploy-dock-fleet-chip" title="执行投送的旋翼运输机所占名额">运输机占用 —</span>
                     <span class="scv-airspace-pips is-dock" id="deploy-dock-airspace-pips" aria-hidden="true">
                       <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
                     </span>
@@ -678,9 +668,9 @@
                 </div>
                 <div class="scv-air-exempt-bar" id="deploy-air-exempt-bar" hidden role="status">
                   <span class="scv-air-exempt-dot" aria-hidden="true"></span>
-                  <span>空中作战单位自行飞入战区 · 免空运运费（RTB 再出动 22% 挂弹费）</span>
+                  <span>空中单位免运费。固定翼飞机返航整备后，再次出动收取基础费用的 22%</span>
                 </div>
-                <span id="deploy-foot-default-hint" hidden>左键点卡 → 地图选点呼叫 · 滚轮缩放镜头 · Tab 临时加急</span>
+                <span id="deploy-foot-default-hint" hidden>选择单位后在地图上部署 · 滚轮缩放 · Tab 切换运输方案</span>
                 <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" id="btn-deploy-clear-cat" title="一键清空当前分类或全部已部署单位">清空全部</button>
               </div>
             </div>
@@ -689,11 +679,11 @@
             <div class="scv-deploy-pick-row">
               <div class="ui-deploy-pick-left">
                 <span class="ui-deploy-pick-dot" id="deploy-pick-dot" aria-hidden="true"></span>
-                <span class="ui-deploy-pick-title" id="deploy-pick-title">落点部署</span>
-                <span class="ui-deploy-pick-hint" id="deploy-pick-hint">左键单拍即退 · Shift连拍 · Tab切档</span>
+                <span class="ui-deploy-pick-title" id="deploy-pick-title">选择部署位置</span>
+                <span class="ui-deploy-pick-hint" id="deploy-pick-hint">单击部署后退出选点 · Shift 连续部署 · Tab 切换运输方案</span>
               </div>
               <div class="scv-deploy-pick-actions">
-                <div class="scv-pick-tier-pills" id="deploy-pick-tier-pills" role="group" aria-label="落点三档旋翼切换"></div>
+                <div class="scv-pick-tier-pills" id="deploy-pick-tier-pills" role="group" aria-label="选择本次运输方案"></div>
                 <div class="scv-pick-carrier-chip" id="deploy-pick-carrier-chip" hidden title="当前承运运输机 · 按 Tab / Alt+滚轮 切换">
                   <span class="scv-pick-carrier-art" id="deploy-pick-carrier-art"></span>
                   <span class="scv-pick-carrier-name" id="deploy-pick-carrier-name">CH-53K</span>
@@ -701,15 +691,15 @@
                   <span class="scv-pick-carrier-eta" id="deploy-pick-carrier-eta">~33s</span>
                 </div>
                 <div class="ui-deploy-qty-seg" id="deploy-pick-qty-seg" hidden role="group" aria-label="投送数量">
-                  <span class="ui-deploy-qty-aircraft" id="deploy-pick-aircraft-lbl">单机</span>
+                  <span class="ui-deploy-qty-aircraft" id="deploy-pick-aircraft-lbl">数量</span>
                   <button type="button" class="ui-deploy-qty-btn active" data-deploy-qty="1">×1</button>
                   <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="2">×2</button>
                   <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="3">×3</button>
                   <button type="button" class="ui-deploy-qty-btn" data-deploy-qty="4">×4</button>
                 </div>
                 <span class="scv-pick-cost-preview" id="deploy-pick-cost-preview" hidden>0 点</span>
-                <button type="button" class="ui-btn ui-btn--sm" id="btn-deploy-pick-back">返桌</button>
               </div>
+              <button type="button" class="ui-btn ui-btn--sm" id="btn-deploy-pick-back">返回增援面板</button>
             </div>
           </div>
         </div>
@@ -717,9 +707,9 @@
         <div class="scv-mid-right">
           <!-- 右上角方案 A：无顶栏 1:1 真实 9km 战术雷达 + 左侧 26px 微耳条（避让右侧编辑抽屉） -->
           <div class="scv-tr-radar-wing" id="hud-radar-wing">
-            <section class="scv-radar-dock" id="hud-radar-dock" data-motion-tier="productive" aria-label="1:1 9km 右上战术雷达">
-              <div class="scv-radar-ear-rail" id="hud-radar-ear-rail" aria-label="地图左侧微控耳条">
-                <button type="button" class="scv-ear-btn" id="btn-mm-expand" aria-pressed="false" title="M：展开/收起大号战术地图 (Esc 收回)" aria-label="展开大号战术地图">
+            <section class="scv-radar-dock" id="hud-radar-dock" data-motion-tier="productive" aria-label="战场小地图">
+              <div class="scv-radar-ear-rail" id="hud-radar-ear-rail" aria-label="地图工具">
+                <button type="button" class="scv-ear-btn" id="btn-mm-expand" aria-pressed="false" title="M：展开/收起战术地图 (Esc 收回)" aria-label="展开战术地图">
                   <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5V2.5h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/></svg>
                 </button>
                 <button type="button" class="scv-ear-btn is-layer-on" id="btn-mm-zoom" title="切换 9KM 全域 / 3KM 局部（放大态一键回全图）">9K</button>
@@ -727,7 +717,7 @@
                 <button type="button" class="scv-ear-btn is-on" id="btn-mm-routes" title="开关雷达航线与盘旋圈层" aria-label="开关雷达航线与盘旋圈层">
                   <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="12.5" r="1.6" fill="currentColor"/><circle cx="12.5" cy="3.5" r="1.6" fill="currentColor"/><path stroke-dasharray="2.4 2" d="M4.8 11.2C7 9 9 7 11.2 4.8"/></svg>
                 </button>
-                <button type="button" class="scv-ear-btn is-on" id="btn-mm-grid" title="开关 MGRS 坐标网" aria-label="开关 MGRS 坐标网">
+                <button type="button" class="scv-ear-btn is-on" id="btn-mm-grid" title="开关军用坐标网（MGRS）" aria-label="开关军用坐标网（MGRS）">
                   <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5.5 2v12M10.5 2v12M2 5.5h12M2 10.5h12"/></svg>
                 </button>
               </div>
@@ -757,7 +747,7 @@
             <!-- V004 固定翼特种支援紧凑双胶囊（红队修补 #1：挂载于右上小地图正下方右缘，严防遮挡雷达与左耳条） -->
             <section class="scv-fw-support-dock" id="hud-fw-support-dock" aria-label="固定翼独立特种支援双胶囊">
               <div class="scv-fw-support-pills">
-                <button type="button" class="scv-fw-pill is-c17" id="btn-fw-c17" aria-expanded="false" title="F1（手柄 ◀）：C-17A 战略整排空降（单架限 1 重甲 · 2000m 走廊扫雾 · 不占旋翼槽）">
+                <button type="button" class="scv-fw-pill is-c17" id="btn-fw-c17" aria-expanded="false" title="F1（手柄 L2+←）：C-17A 战略整排空降（单架限 1 重甲 · 2000m 走廊扫雾 · 不占旋翼槽）">
                   <span class="scv-fw-kbd" data-fw-kbd="c17">F1</span>
                   <span class="scv-fw-pill-main">
                     <span class="scv-fw-pill-top">
@@ -768,14 +758,14 @@
                   </span>
                   <span class="scv-fw-cd-bar" id="fw-c17-cd-bar"></span>
                 </button>
-                <button type="button" class="scv-fw-pill is-c130" id="btn-fw-c130" aria-expanded="false" title="F2（手柄 ▶）：C-130J 前线特种支援（共享 45s 冷却 · 补给箱 / 诱饵舱 / LAPES）">
+                <button type="button" class="scv-fw-pill is-c130" id="btn-fw-c130" aria-expanded="false" title="F2（手柄 L2+→）：C-130J 前线特种支援（共享 45s 冷却 · 补给箱 / 诱饵舱 / 低空投送）">
                   <span class="scv-fw-kbd" data-fw-kbd="c130">F2</span>
                   <span class="scv-fw-pill-main">
                     <span class="scv-fw-pill-top">
                       <strong>C-130 特种支援</strong>
                       <span class="scv-fw-badge" id="fw-c130-badge">就绪</span>
                     </span>
-                    <span class="scv-fw-pill-sub ui-mono" id="fw-c130-sub">补给 / 诱饵 / LAPES</span>
+                    <span class="scv-fw-pill-sub ui-mono" id="fw-c130-sub">补给 / 诱饵 / 低空投送</span>
                   </span>
                   <span class="scv-fw-cd-bar" id="fw-c130-cd-bar"></span>
                 </button>
@@ -784,7 +774,7 @@
             </section>
           </div>
 
-          <aside class="scv-editor-drawer" id="editor-drawer" hidden aria-label="演训配置与地图编辑器抽屉">
+          <aside class="scv-editor-drawer" id="editor-drawer" hidden aria-label="演训配置与地图编辑">
             <div class="scv-drawer-head">
               <div>
                 <span class="ui-eyebrow">LIVE HUD &amp; MAP EDITOR</span>
@@ -795,22 +785,22 @@
 
             <div class="scv-drawer-group" style="border-top:0;padding-top:0">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <span class="scv-drawer-lbl">界面物理尺码（无缩放失真）</span>
+                <span class="scv-drawer-lbl">界面大小（无缩放失真）</span>
                 <a class="ui-btn ui-btn--sm ui-btn--ghost" href="/ui-spec" target="_blank" rel="noopener">规范台 ↗</a>
               </div>
-              <div class="ui-size-seg" id="hud-size-seg" role="group" aria-label="界面物理尺码三档切换">
-                <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑 680p</button>
-                <button type="button" class="ui-size-seg-btn active" data-size="lg">标准大号</button>
-                <button type="button" class="ui-size-seg-btn" data-size="xl">超大高分</button>
+              <div class="ui-size-seg" id="hud-size-seg" role="group" aria-label="界面大小">
+                <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑</button>
+                <button type="button" class="ui-size-seg-btn active" data-size="lg">标准</button>
+                <button type="button" class="ui-size-seg-btn" data-size="xl">超大</button>
               </div>
             </div>
 
             <div class="scv-drawer-group">
-              <span class="scv-drawer-lbl">540p 渲染画幅与植被生态负载</span>
+              <span class="scv-drawer-lbl">画面比例与草地细节</span>
               <div class="scv-drawer-row">
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-aspect-16x9">16:9 (960×540)</button>
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-aspect-21x9">21:9 (1280×540)</button>
-                <button type="button" class="ui-btn ui-btn--sm active" id="btn-aspect-full">全屏自适应 (540p)</button>
+                <button type="button" class="ui-btn ui-btn--sm active" id="btn-aspect-full">自适应</button>
               </div>
               <div class="scv-drawer-row">
                 <button type="button" class="ui-btn ui-btn--sm active" id="btn-grass-high">草地:微缩草团</button>
@@ -820,9 +810,9 @@
             </div>
 
             <div class="scv-drawer-group">
-              <span class="scv-drawer-lbl">作战编制负载</span>
+              <span class="scv-drawer-lbl">演训编队</span>
               <div class="scv-drawer-row">
-                <button type="button" class="ui-btn ui-btn--sm active" id="btn-load-g01">G01 三型载具</button>
+                <button type="button" class="ui-btn ui-btn--sm active" id="btn-load-g01">出击编队</button>
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-load-100">100 混编交战</button>
               </div>
             </div>
@@ -837,13 +827,13 @@
             </div>
 
             <div class="scv-drawer-group">
-              <span class="scv-drawer-lbl">地图编辑器与实时物理派生 (?mode=editor)</span>
+              <span class="scv-drawer-lbl">地图编辑与碰撞范围</span>
               <div class="scv-stat-grid">
-                <div class="scv-stat-cell"><span>插槽策略</span><b id="ui-ed-slot">original_refactored</b></div>
-                <div class="scv-stat-cell"><span>派生耗时</span><b id="ui-ed-ms">0.0 ms</b></div>
+                <div class="scv-stat-cell"><span>场景布局</span><b id="ui-ed-slot">默认布局</b></div>
+                <div class="scv-stat-cell"><span>重算耗时</span><b id="ui-ed-ms">0.0 ms</b></div>
                 <div class="scv-stat-cell"><span>动态碰撞盒</span><b id="ui-ed-obb">0 个</b></div>
                 <div class="scv-stat-cell"><span>M1A2 4m 寻路</span><b id="ui-ed-nav">就绪</b></div>
-                <div class="scv-stat-cell" style="grid-column:span 2"><span>AH-64D 30m 越障包络</span><b id="ui-ed-heli">22.0 m</b></div>
+                <div class="scv-stat-cell" style="grid-column:span 2"><span>AH-64D 30m 越障高度</span><b id="ui-ed-heli">22.0 m</b></div>
               </div>
               <div class="scv-drawer-row">
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-ed-add-bldg">+放置测试高楼</button>
@@ -851,7 +841,7 @@
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-ed-tool-bldg">建楼笔刷(左键落点)</button>
                 <button type="button" class="ui-btn ui-btn--sm" id="btn-ed-tool-hill">抬升笔刷(左键拖拽)</button>
                 <button type="button" class="ui-btn ui-btn--sm ui-btn--danger" id="btn-ed-clear">清除动态建筑</button>
-                <button type="button" class="ui-btn ui-btn--sm" id="btn-ed-export">导出 scene-source.json</button>
+                <button type="button" class="ui-btn ui-btn--sm" id="btn-ed-export" title="保存为 scene-source.json">导出场景数据</button>
               </div>
             </div>
           </aside>
@@ -863,14 +853,14 @@
         <!-- 左/中舱：上置悬浮编组胶囊 + 方案 B 显式像素宽度平滑插值卡片指挥台 + 向上展开单车全展矩阵 + 共享悬停精简浮卡 -->
         <div class="scv-deck-slot" id="hud-deck-slot">
           <!-- 左下上置按需编组悬浮胶囊（无已建编组时自动 hidden 零占屏，齐轨对齐手牌坞左缘并保留 6px 悬浮缝隙） -->
-          <aside class="ui-pod scv-cg-shoulder" id="hud-cg-shoulder" hidden aria-label="已建战术编组快捷胶囊">
+          <aside class="ui-pod scv-cg-shoulder" id="hud-cg-shoulder" hidden aria-label="已保存的快捷编组">
             <span class="scv-cg-shoulder-lbl">编组</span>
-            <div class="scv-cg-strip" id="hud-cg-strip" aria-label="已建战术编组快捷槽"></div>
+            <div class="scv-cg-strip" id="hud-cg-strip" aria-label="快捷编组列表"></div>
           </aside>
 
-          <section class="pod ui-pod scv-card-deck" id="hud-card-deck" data-motion-tier="productive" aria-label="方案B载具卡片指挥台">
-            <div class="ui-vd-card ui-vd-hover scv-deck-hover-card" id="hud-deck-hover-card" hidden role="tooltip" aria-label="兵牌悬停精简参数浮卡"></div>
-            <div class="scv-deck-popover" id="hud-deck-popover" hidden role="dialog" aria-label="同型载具单机选择浮卡"></div>
+          <section class="pod ui-pod scv-card-deck" id="hud-card-deck" data-motion-tier="productive" aria-label="在场单位与指令">
+            <div class="ui-vd-card ui-vd-hover scv-deck-hover-card" id="hud-deck-hover-card" hidden role="tooltip" aria-label="单位参数速览"></div>
+            <div class="scv-deck-popover" id="hud-deck-popover" hidden role="dialog" aria-label="选择同型号单位"></div>
             <div class="scv-deck-tabs">
               <div class="scv-deck-tab-grp" id="deck-filter-tabs" role="tablist" aria-label="兵种页签过滤">
                 <button type="button" class="scv-deck-tab active" data-deck-tab="all">全军 (3)</button>
@@ -879,14 +869,14 @@
                 <button type="button" class="scv-deck-tab" data-deck-tab="plane">固定翼</button>
               </div>
               <div class="scv-deck-tab-grp">
-                <span class="scv-deck-deal-hint" id="deck-deal-hint">拖卡入槽选点 · 上拖或点 × 撤编</span>
-                <button type="button" class="scv-deck-expand-btn" id="btn-deck-expand" title="~：向上展开/收起全景单车矩阵面板">展开 ▴</button>
+                <span class="scv-deck-deal-hint" id="deck-deal-hint">拖入选点 · 上拖或点 × 撤回</span>
+                <button type="button" class="scv-deck-expand-btn" id="btn-deck-expand" title="~：展开或收起在场单位列表">展开 ▴</button>
               </div>
             </div>
             <div class="scv-deck-expand-bar" id="deck-expand-bar" hidden>
               <div class="scv-view-seg" role="group" aria-label="展开视图切换">
-                <button type="button" class="scv-view-seg-btn" data-expand-view="group">同型聚合</button>
-                <button type="button" class="scv-view-seg-btn active" data-expand-view="single">单车全展</button>
+                <button type="button" class="scv-view-seg-btn" data-expand-view="group">合并同型号</button>
+                <button type="button" class="scv-view-seg-btn active" data-expand-view="single">逐个显示</button>
               </div>
               <div class="scv-assign-cg-strip" id="assign-cg-strip" aria-label="选中载具存为编组">
                 <span class="scv-assign-cg-lbl">存编组:</span>
@@ -896,6 +886,9 @@
                 <button type="button" class="scv-assign-cg-btn" data-assign-cg="4" title="将选中载具存入编组 4">4</button>
                 <button type="button" class="scv-assign-cg-btn" data-assign-cg="5" title="将选中载具存入编组 5">5</button>
                 <button type="button" class="scv-assign-cg-btn" data-assign-cg="6" title="将选中载具存入编组 6">6</button>
+                <button type="button" class="scv-assign-cg-btn" data-assign-cg="7" title="将选中载具存入编组 7">7</button>
+                <button type="button" class="scv-assign-cg-btn" data-assign-cg="8" title="将选中载具存入编组 8">8</button>
+                <button type="button" class="scv-assign-cg-btn" data-assign-cg="9" title="将选中载具存入编组 9">9</button>
               </div>
             </div>
             <div class="scv-gp-deck-row">
@@ -910,13 +903,13 @@
         <!-- 右舱：方案 A 上浮共享载具参数详情卡 + 3A Live PiP 实况窗 + 紧凑遥测与ROE + 方案 B 命令盘 -->
         <div class="scv-br-wing">
           <aside class="ui-vd-card scv-unit-detail-card" id="unit-detail-card" hidden aria-label="选中兵种详细参数与武器数据面板"></aside>
-          <section class="ui-pod scv-right-dock scv-cmd-shell" id="hud-inspector" data-motion-tier="productive" aria-label="主选载具实况窗与3×2实战命令盘">
+          <section class="ui-pod scv-right-dock scv-cmd-shell" id="hud-inspector" data-motion-tier="productive" aria-label="所选单位状态与指令">
             <div class="scv-pip-hero" id="hud-pip-hero">
-              <div class="scv-pip-frame" id="hud-pip-frame" title="主战场实时跟拍实况窗 · 单击居中聚焦 (F) · 左上角切换 LIVE/静态省电 · 右下角切换斜前/追尾">
+              <div class="scv-pip-frame" id="hud-pip-frame" title="点击或按 F 定位单位，左上角切换实时或静态画面，右下角切换视角">
                 <div class="scv-pip-viewport">
                   <canvas id="hud-pip-canvas" width="224" height="176"></canvas>
-                  <button type="button" class="scv-pip-mode-btn is-live" id="btn-pip-static" aria-pressed="false" title="点击切换：LIVE 实时实况跟拍 ↔ 静态冻结省电 (0 FPS)">
-                    <i class="scv-pip-live-dot" aria-hidden="true"></i><span id="pip-mode-txt">LIVE</span>
+                  <button type="button" class="scv-pip-mode-btn is-live" id="btn-pip-static" aria-pressed="false" title="切换实时跟随或静态画面">
+                    <i class="scv-pip-live-dot" aria-hidden="true"></i><span id="pip-mode-txt">实时</span>
                   </button>
                   <span class="scv-pip-badge-tr" id="pip-multi-badge" hidden>+2</span>
                   <button type="button" class="scv-pip-angle-btn" id="btn-pip-angle" title="切换实况跟随镜头：斜前 3/4 ↔ 追尾跟拍">斜前</button>
@@ -939,7 +932,7 @@
                     <strong id="insp-name">M1A2 SEP v3</strong>
                     <small id="insp-sub">主战坦克 · 地面通道</small>
                   </div>
-                  <span class="scv-ch-pill" id="insp-ch-badge">GROUND</span>
+                  <span class="scv-ch-pill" id="insp-ch-badge">地面</span>
                   <button type="button" class="scv-insp-detail-btn" id="btn-unit-detail-toggle" aria-expanded="false" title="I：展开或收起选中单位详细参数面板">
                     <span>详情</span>
                     <span class="scv-detail-kbd">I</span>
@@ -952,7 +945,7 @@
                   <div class="scv-tele-kv"><span>高程</span><b id="insp-alt">0m</b></div>
                 </div>
                 <div class="scv-tele-roe-row">
-                  <div class="scv-tele-manual-badge" id="hud-fw-manual-badge" hidden aria-label="固定翼纯手操模式" title="固定翼已取消自动开火模式选择，默认且仅支持手操精准打击">
+                  <div class="scv-tele-manual-badge" id="hud-fw-manual-badge" hidden aria-label="固定翼手动控制" title="固定翼仅支持手动指挥">
                     <span class="scv-fw-manual-dot" aria-hidden="true"></span>
                     <span>手动精确打击 · 禁止自动开火</span>
                   </div>
@@ -999,7 +992,7 @@
             <div class="scv-gp-pad-head scv-gp-only" id="hud-gp-pad-head">
               <span class="scv-gp-pad-head-l">
                 <span class="scv-gp-glyph-slot" data-gp-key="r2" data-kbm-key="R2">R2</span>
-                <strong id="gp-pad-title">武器菱盘</strong>
+                <strong id="gp-pad-title">指令菜单</strong>
               </span>
               <span class="scv-gp-pad-head-r">
                 <span class="scv-gp-pad-page" id="gp-pad-page-lbl">攻击</span>
@@ -1025,7 +1018,7 @@
       </div>
 
       <!-- 路线 A 浮动交互层：3 机选运力浮盘 / 悬停与右键详情卡 / 直拖跟手卡影与运力胶囊 -->
-      <aside class="ui-pod scv-airlift-flyout" id="airlift-flyout" hidden role="dialog" aria-label="3 机选运力浮盘"></aside>
+      <aside class="ui-pod scv-airlift-flyout" id="airlift-flyout" hidden role="dialog" aria-label="选择运输方案"></aside>
       <div class="ui-pod scv-deploy-hover-pop" id="deploy-hover-pop" hidden aria-hidden="true"></div>
       <div class="scv-drag-ghost-card" id="deploy-drag-ghost" hidden aria-hidden="true"></div>
       <div class="scv-drag-cursor-tag" id="deploy-drag-cursor-tag" hidden aria-hidden="true"></div>
@@ -1096,8 +1089,8 @@
                   <button type="button" class="scv-pause-nav-row ui-spotlight" id="pause-reset-cam">
                     <span class="ui-slot-roll">
                       <span class="ui-slot-roll-track">
-                        <span>复位核心视角</span>
-                        <span class="ui-slot-roll-clone" aria-hidden="true">复位核心视角</span>
+                        <span>重置视角</span>
+                        <span class="ui-slot-roll-clone" aria-hidden="true">重置视角</span>
                       </span>
                     </span>
                     <kbd class="ui-kbd scv-pause-row-kbd">R</kbd>
@@ -1128,7 +1121,7 @@
               <span aria-hidden="true">⚙</span>
               <span>研发 / 地图编辑</span>
             </button>
-            <span class="ui-mono scv-pause-baseline-tag">540P · V2.3</span>
+            <span class="ui-mono scv-pause-baseline-tag">540P · V3.0</span>
           </div>
         </aside>
 
@@ -1144,73 +1137,14 @@
                 <div class="scv-pause-pane-actions">
                   <div class="ui-size-seg" id="pause-ctrl-mode-seg" role="group" aria-label="切换操作指南设备类型">
                     <button type="button" class="ui-size-seg-btn active" data-ctrl-mode="kbm" aria-pressed="true">键鼠操作</button>
-                    <button type="button" class="ui-size-seg-btn" data-ctrl-mode="gamepad" aria-pressed="false">PS5 / 手柄</button>
+                    <button type="button" class="ui-size-seg-btn" data-ctrl-mode="gamepad" aria-pressed="false">手柄</button>
                   </div>
                   <button type="button" class="ui-btn ui-btn--sm" id="pause-controls-close">收起 <kbd class="ui-kbd">ESC</kbd></button>
                 </div>
               </div>
 
-              <div class="ui-ctrl-grid" id="pause-ctrl-kbm">
-                <div class="ui-ctrl-box">
-                  <h4>镜头操控 · CAMERA</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">WASD / 中键</kbd><span>平移地图</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">滚轮</kbd><span>锚点连续缩放</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Q / E / Alt+拖</kbd><span>旋转镜头视角</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">F / G / R</kbd><span>聚焦 · 跟随 · 复位</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>选中与编组 · SQUAD</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">左键点 / 框选</kbd><span>单选 / 框选单位</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">双击单位</kbd><span>选中屏幕同类</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">1 ~ 6</kbd><span>槽位快速选中</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Shift+1~9</kbd><span>编组存储与召回</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>战术指令 · ORDERS</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">右键 / 按住拖</kbd><span>移动与预览朝向</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Shift+右键</kbd><span>多段路径队列</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Space / K / X</kbd><span>轮盘 · 攻地 · 急停</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Tab</kbd><span>重叠单位循环</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>增援与系统 · SYSTEM</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">B</kbd><span>展开增援发牌桌</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">U / P</kbd><span>切画幅 · 地图编辑</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">F5</kbd><span>纯净观战显隐</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">ESC</kbd><span>逐层撤退 / 暂停</span></div>
-                </div>
-              </div>
-
-              <div class="ui-ctrl-grid" id="pause-ctrl-gamepad" hidden>
-                <div class="ui-ctrl-box">
-                  <h4>摇杆与镜头 · STICK</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">L 摇杆</kbd><span>平滑平移战区</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">R 摇杆</kbd><span>环绕与俯仰视角</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">十字键 上 / 下</kbd><span>连续拉近与拉远</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">R3 按下</kbd><span>快速聚焦核心区</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>选中与切换 · SELECT</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">L1 / R1</kbd><span>切换在场作战槽</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">× (A)</kbd><span>准星确认选中</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">L2 按住</kbd><span>展开战术轮盘</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">○ (B)</kbd><span>取消指令 / 返回</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>打击与下令 · STRIKE</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">□ (X)</kbd><span>移动 / 攻击目标</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">△ (Y)</kbd><span>空袭 / 技能标定</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">R2 扳机</kbd><span>阻尼确认释放</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">十字键 左 / 右</kbd><span>切换武器与弹药</span></div>
-                </div>
-                <div class="ui-ctrl-box">
-                  <h4>增援与菜单 · MENU</h4>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Create / View</kbd><span>呼出增援托盘</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">Options</kbd><span>打开战术暂停</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">长按 Create</kbd><span>切换纯净观战</span></div>
-                  <div class="ui-ctrl-line"><kbd class="ui-kbd">触控板</kbd><span>微距光标与雷达</span></div>
-                </div>
-              </div>
+              <div class="ui-ctrl-grid" id="pause-ctrl-kbm"></div>
+              <div class="ui-ctrl-grid" id="pause-ctrl-gamepad" hidden></div>
             </div>
           </section>
         </div>
@@ -1287,7 +1221,7 @@
               <span>演训配置与地图编辑</span><span class="ui-keycap">P</span>
             </button>
             <a class="ui-btn scv-pause-btn" href="/armory">
-              <span>前往 129 车武器库</span><span class="ui-mono">/armory →</span>
+              <span>前往武器库</span><span class="ui-mono">/armory →</span>
             </a>
             <a class="ui-btn scv-pause-btn" id="pause-play-mode-btn" href="/play" hidden>
               <span>切换至正式 9km 实战</span><span class="ui-mono">/play →</span>
@@ -1305,17 +1239,17 @@
       <div class="scv-defeat-card" role="dialog" aria-modal="true" aria-label="增援枯竭战败复盘">
         <div class="scv-defeat-head">
           <span class="ui-eyebrow">OPERATION TERMINATED // 增援枯竭</span>
-          <h3 class="scv-defeat-title">战线溃败 · 增援点数耗尽</h3>
-          <p class="scv-defeat-reason" id="hud-defeat-reason">在场与就绪作战单元为 0，且可用资金及阶段流水池余量低于最低出动成本。</p>
+          <h3 class="scv-defeat-title">战局失败 · 增援点数不足</h3>
+          <p class="scv-defeat-reason" id="hud-defeat-reason">没有可用或在途的单位，剩余点数不足以部署增援。</p>
         </div>
         <div class="scv-defeat-stats" id="hud-defeat-stats">
           <div class="scv-defeat-stat"><span>累计击杀</span><b id="defeat-stat-kills">0</b></div>
           <div class="scv-defeat-stat"><span>已占战略区</span><b id="defeat-stat-zones">无</b></div>
-          <div class="scv-defeat-stat"><span>累计投入</span><b id="defeat-stat-spent">0</b></div>
-          <div class="scv-defeat-stat"><span>安全撤离退费</span><b id="defeat-stat-refund">0</b></div>
+          <div class="scv-defeat-stat"><span>累计支出（点）</span><b id="defeat-stat-spent">0</b></div>
+          <div class="scv-defeat-stat"><span>撤回退款（点）</span><b id="defeat-stat-refund">0</b></div>
         </div>
         <div class="scv-defeat-actions">
-          <button type="button" class="ui-btn ui-btn--ghost" id="btn-defeat-sandbox">打开 F8 沙盒调试</button>
+          <a class="ui-btn ui-btn--ghost" href="/">返回大厅</a>
           <button type="button" class="ui-btn ui-btn--primary" id="btn-defeat-restart">重新开始战局</button>
         </div>
       </div>

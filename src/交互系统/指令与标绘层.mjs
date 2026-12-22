@@ -22,8 +22,9 @@ import {
 } from '../界面规范/图标与标绘.mjs';
 import { INTERACTION_MODES } from './契约与仲裁.mjs';
 import { CAMERA_TILT_RAD } from './镜头控制.mjs';
-import { drawGroundDeployHoloPreview, drawLzVisionRing } from './空运吊运标绘.mjs';
+import { drawGroundDeployHoloPreview, drawInboundLzVisionGroups } from './空运吊运标绘.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
+import { estimateGroundAirliftArrival } from '../程序化地图/空运三档与特种支援规则.mjs';
 import {
   DEFAULT_BATTLEFIELD_BOUNDS,
   computeNearestEdgeInbound,
@@ -37,8 +38,6 @@ import {
   computeCorridorDropOffsets,
   AIRDROP_DELIVERY_MODES,
   normalizeDeliveryTier,
-  AIRDROP_DROGUE_SEC,
-  AIRDROP_DESCENT_SPEED_MPS,
 } from '../程序化地图/运输机空投.mjs';
 import {
   TACTICAL_WHEEL_CONFIG,
@@ -203,25 +202,10 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
     deliveryMode = transportSpec.deliveryMode || AIRDROP_DELIVERY_MODES.PARACHUTE;
     aircraftClass = transportSpec.aircraftClass || 'fixed_wing';
     deliveryModeLabel = DEPLOY_DELIVERY_MODE_LABELS[deliveryMode] || '空投';
-    const isFixedWingDrop = deliveryMode === AIRDROP_DELIVERY_MODES.PARACHUTE;
-    const dropInboundKind = isFixedWingDrop
-      ? 'airdrop'
-      : (aircraftClass === 'tiltrotor' ? 'fixed_wing' : 'helicopter');
-    inbound = computeNearestEdgeInbound(gx, gz, bounds, {
-      kind: dropInboundKind,
-      customYaw,
-      cruiseSpeedMps: transportSpec.cruiseSpeedMps,
-      dropSpeedMps: transportSpec.dropSpeedMps,
-      decelDistM: transportSpec.decelDistM,
-      leadDistM: transportSpec.leadDistM,
-      dropAltM: transportSpec.dropAltM,
-      drogueSec: AIRDROP_DROGUE_SEC,
-      descentSpeedMps: transportSpec.descentSpeedMps || AIRDROP_DESCENT_SPEED_MPS,
-    });
-    const extraDeliverSec = isFixedWingDrop
-      ? 0
-      : (deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP ? 3.8 : 3.2);
-    const displayEtaSec = Math.max(1, Math.round((Number(inbound.etaSec) || 12) + extraDeliverSec));
+    // 实飞进场与到达秒数唯一源（与选点三档胶囊 / 发牌坐 / 拖牌浮标同口径）
+    const arrival = estimateGroundAirliftArrival(gx, gz, transportSpec, { bounds, customYaw });
+    inbound = arrival.inbound;
+    const displayEtaSec = arrival.etaSec;
     etaSec = displayEtaSec;
     const qtyLabel = isMixedBatch
       ? ` 混编 ×${count}`
@@ -1139,7 +1123,7 @@ export function createCommandAndOverlayLayer({
       if (m && Array.isArray(m.slots)) return m;
     }
     return {
-      eyebrow: '战术轮盘',
+      eyebrow: '指令轮盘',
       eyebrowTone: 'select',
       slots: [
         { id: 'attackGround', label: '强制攻地', key: 'K', modeTag: '瞄准', iconType: 'hud', iconName: 'attack', tone: 'ground', status: 'ready' },
@@ -1727,12 +1711,10 @@ export function createCommandAndOverlayLayer({
     let approachCurveCount = 0;
     const tierItems = [];
 
-    // 0.5 已下单在途地面投送：落点引导组临时视野圈（与迷雾 lz_beacon 源同口径，落地 / 撤单自动消失）
-    if (tier !== 'overview') {
-      for (let i = 0; i < inboundDrops.length; i += 1) {
-        const d = inboundDrops[i];
-        drawLzVisionRing(ctx, { x: d.x, z: d.z, gy: 0, projectFn, groundHeightFn, committed: true });
-      }
+    // 0.5 已下单在途地面投送：落点引导组临时视野轮廓（同批合并为胶囊）+ 落地倒计时
+    // 与迷雾 lz_beacon 源同口径，落地 / 撤单自动消失
+    if (tier !== 'overview' && inboundDrops.length > 0) {
+      drawInboundLzVisionGroups(ctx, inboundDrops, { projectFn, groundHeightFn, nowSec: nowMs * 0.001 });
     }
 
     // 1. 主体贴地环、空中垂直投影虚线、固定翼贴地主范围圈与空中极简导引
@@ -2664,7 +2646,7 @@ export function createCommandAndOverlayLayer({
           if (badgePt.visible) {
             const altLbl = em.altitudeMode === 'low' ? '低空穿透' : '高空广域';
             const txt = isWarn
-              ? `BINGO 返航 · 视野收拢 (${Math.round(em.liveRadiusM)}m)`
+              ? `低油返航 · 视野收拢 (${Math.round(em.liveRadiusM)}m)`
               : `光电侦察 · ${altLbl} ${Math.round(em.liveRadiusM)}m`;
             drawStrikeBadge(
               ctx,
@@ -2981,7 +2963,7 @@ export function createCommandAndOverlayLayer({
         drawStrikeBadge(
           ctx,
           { x: rx, y: ry - sr },
-          `声呐刷选 · ${hitIds.length} 单位`,
+          `范围多选 · ${hitIds.length} 单位`,
           pal.select || '#f0d372',
           '#eef4fa',
           'rgba(13, 14, 19, 0.92)',

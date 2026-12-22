@@ -34,8 +34,8 @@ export const RENDER_STYLE_BASELINE = Object.freeze({
       width: 960,
       height: 540,
       ratio: 16 / 9,
-      label: '全屏自适应 (540p)',
-      shortLabel: '全屏',
+      label: '自适应 (540p)',
+      shortLabel: '自适应',
     }),
   }),
   webgl: Object.freeze({
@@ -152,8 +152,8 @@ export function getStandardAspectSpec(aspectKey, viewportW = null, viewportH = n
       width,
       height: baseH,
       ratio: width / baseH,
-      label: `全屏 (${width}×${baseH})`,
-      shortLabel: '全屏',
+      label: `自适应 (${width}×${baseH})`,
+      shortLabel: '自适应',
     });
   }
   return aspectKey === '21:9'

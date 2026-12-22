@@ -24,7 +24,7 @@ export const GLOBAL_BALANCE_SCALES = Object.freeze({
   airSpeedScale: 1.0,       // 固定翼突击攻击航速倍率（A-10C 450 km/h = 125 m/s）
   orbitSpeedFactor: 0.78,   // 常规盘旋相对突击航速观感倍率（A-10C ~351 km/h = 97.5 m/s）
   opticsScale: 1.0,         // 光学/侦察视野倍率（A-10C = 2500m）
-  costScale: 1.0,           // 单位部署造价倍率
+  costScale: 1.0,           // 单位部署部署费用倍率
   fuelDurationScale: 1.0,   // 固定翼基准留空燃油续航倍率（默认 1.0×）
   rearmCooldownScale: 1.0,  // 固定翼返航整备冷却倍率（默认 1.0×，约 30–45s）
   zombieMeleeDpsScale: 1.0,
@@ -939,7 +939,7 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
     ecmPct: 10,
     caps: Object.freeze([
       { k: '广域侦察', score: 10, tone: 'plane' },
-      { k: '超长留空', score: 10, tone: 'ground' },
+      { k: '超长续航', score: 10, tone: 'ground' },
       { k: '精确补刀', score: 7, tone: 'select' },
     ]),
     weapons: Object.freeze([
@@ -1020,7 +1020,7 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
     caps: Object.freeze([
       { k: '战略轰炸', score: 10, tone: 'danger' },
       { k: '高速突防', score: 9, tone: 'plane' },
-      { k: '留空续航', score: 9, tone: 'ground' },
+      { k: '续航', score: 9, tone: 'ground' },
     ]),
     weapons: Object.freeze([
       { id: 'b1b_jdam', kind: 'bomb', name: 'GBU-31 重型航弹舱', ammo: 24, maxAmmo: 24, groundRangeM: 1200, minRangeM: 240, splashInnerM: 14, splashOuterM: 34, damage: 56, roleTag: '地毯轰炸', inputMode: 'multi_point', actionCmd: 'bomb' },
@@ -1306,8 +1306,8 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     };
 
     kpis = [
-      { k: mode === 'armory' ? '满油留空' : '当前余油', v: formatClockSec(mode === 'armory' ? fuelMaxSec : fuelRemainSec) },
-      { k: '工况油耗', v: mode === 'armory' ? `1.0–${derivedAir.fuelBurnRates.sprint}×` : `${fuelModeLabel} ${fuelBurnRate.toFixed(2).replace(/\.00$/, '.0')}×` },
+      { k: mode === 'armory' ? '满油续航' : '剩余续航', v: formatClockSec(mode === 'armory' ? fuelMaxSec : fuelRemainSec) },
+      { k: '油耗倍率', v: mode === 'armory' ? `1.0–${derivedAir.fuelBurnRates.sprint}×` : `${fuelModeLabel} ${fuelBurnRate.toFixed(2).replace(/\.00$/, '.0')}×` },
       { k: '整备冷却', v: `${rearmCooldownSec}s` },
       { k: '侦察视野', v: `${visionM}m` },
     ];
@@ -1328,7 +1328,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     const orbitR0 = rt?.orbitRadiusRange?.[0] || derivedAir.orbitRadiusRange[0];
     const orbitR1 = rt?.orbitRadiusRange?.[1] || derivedAir.orbitRadiusRange[1];
     foldMeta.push(
-      ['型号代号', slug],
+      ['型号', fullModelName || shortName],
       ['巡航/突击', `${cruiseKmh} / ${attackKmh} km/h`],
       ['作战高度', `${lowAlt}–${highAlt}m`],
       ['盘旋半径', `${orbitR0}–${orbitR1}m`],
@@ -1347,7 +1347,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
       { k: '侦察视野', v: `${visionM}m` },
     ];
     foldMeta.push(
-      ['型号代号', slug],
+      ['型号', fullModelName || shortName],
       ['兵种定位', merged.roleLabel],
       ['越障机制', '30m 前瞻平滑抬升'],
     );
@@ -1372,7 +1372,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
           { k: '主炮弹药', v: primaryAmmo },
         ];
     foldMeta.push(
-      ['型号代号', slug],
+      ['型号', fullModelName || shortName],
       ['兵种定位', merged.roleLabel],
     );
   }
@@ -1391,8 +1391,8 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     foldMeta.push(['出击状态', stageInfo.rosterText]);
   }
   foldMeta.push(
-    ['数值口径', `${ov?.sourceBadge || '原型基底派生'} · 1.0×`],
-    ['基底来源', 'brokenarrowstats.com'],
+    ['游戏数值', ov?.sourceBadge ? '根据型号资料调整' : '按同类单位估算'],
+    ['数据来源', 'brokenarrowstats.com'],
   );
 
   return {

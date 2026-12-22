@@ -16,8 +16,10 @@ import {
 import {
   AIRDROP_DELIVERY_MODES,
   classifyGroundVehicleForAirdrop,
+  resolveAirdropPayloadQuota,
   resolveSortieLoadSpec,
 } from './空投编组规则.mjs';
+import { DEFAULT_BATTLEFIELD_BOUNDS, computeNearestEdgeInbound } from './固定翼底座.mjs';
 
 export const V004_ROTOR_TIER_ORDER = Object.freeze(['ch47', 'ch53', 'v22']);
 export const V004_ROTOR_AIRSPACE_CAP = FIXED_WING_SUPPORT_BASE_PROFILES.rotorAirspaceCap;
@@ -133,6 +135,91 @@ export function computeRotorEtaSec(tier = 'ch53', distanceM = 2800, scales = GLO
   const dist = Math.max(120, Number(distanceM) || 2800);
   const sec = dist / prof.dispatchSpeedMps + prof.hoverSec;
   return Math.max(3, Math.round(sec * 10) / 10);
+}
+
+/**
+ * 旋翼到达估算所需的控制器默认动画调参镜像（不能反向 import 运输机空投.mjs）。
+ * 与 DEFAULT_AIRDROP_ANIMATION_TUNING.profiles 同值，由 验证V004空运与特种支援规则.mjs 断言防漂移。
+ */
+export const ROTOR_ARRIVAL_PROFILE_TUNING = Object.freeze({
+  v22: Object.freeze({ cruiseSpeedMps: 120, dropSpeedMps: 18, decelDistM: 480, hoverDeliverSec: 1.95, rampUnloadSec: 1.65, rampAnchorLeadM: 0 }),
+  ch53: Object.freeze({ cruiseSpeedMps: 75, dropSpeedMps: 12, decelDistM: 400, hoverDeliverSec: 2.40, rampUnloadSec: 1.65, rampAnchorLeadM: 0 }),
+  ch47: Object.freeze({ cruiseSpeedMps: 70, dropSpeedMps: 11, decelDistM: 340, hoverDeliverSec: 2.15, rampUnloadSec: 1.65, rampAnchorLeadM: 0 }),
+  mh47: Object.freeze({ cruiseSpeedMps: 70, dropSpeedMps: 10, decelDistM: 320, hoverDeliverSec: 1.65, rampUnloadSec: 1.65, rampAnchorLeadM: 9.0 }),
+});
+
+/** 与控制器 resolveProfileKeyForFlight 同口径（旋翼子集）。 */
+export function resolveRotorArrivalProfileKey(spec = {}) {
+  const slug = String(spec.modelSlug || spec.slug || '').toUpperCase();
+  if (slug === 'US_MH47' || spec.deliveryMode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP) return 'mh47';
+  const t = String(spec.tier || spec.tierId || slug).toLowerCase();
+  if (t.includes('v22')) return 'v22';
+  if (t.includes('ch47') || t.includes('ch-47')) return 'ch47';
+  return 'ch53';
+}
+
+/**
+ * 地面投送「实飞」进场与到达耗时唯一源：与运输机实际航迹同一分段模型（边界外 280m 出生 → 巡航 → 减速 → 投放），
+ * 旋翼 / 倾转旋翼补悬停吊放（3.2s）或特种尾舱快卸（3.8s），固定翼伞降含开伞下降。
+ * 落点标绘、选点三档胶囊、发牌坐与拖牌浮标统一调用，避免同一落点出现不同秒数。
+ * @returns {{ inbound: object, etaSec: number, extraDeliverSec: number }}
+ */
+export function estimateGroundAirliftArrival(targetX, targetZ, transportSpec, { bounds = DEFAULT_BATTLEFIELD_BOUNDS, customYaw = null } = {}) {
+  const spec = transportSpec || {};
+  const mode = spec.deliveryMode || AIRDROP_DELIVERY_MODES.PARACHUTE;
+  const isFixedWingDrop = mode === AIRDROP_DELIVERY_MODES.PARACHUTE;
+  const kind = isFixedWingDrop
+    ? 'airdrop'
+    : (spec.aircraftClass === 'tiltrotor' ? 'fixed_wing' : 'helicopter');
+  // 与运输机实飞一致：特种尾舱快卸按「车头朝向」反向进场（尾门朝向落车方向）
+  const hasYaw = Number.isFinite(customYaw);
+  const effectiveYaw = hasYaw && mode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP ? customYaw + Math.PI : customYaw;
+  const inbound = computeNearestEdgeInbound(targetX, targetZ, bounds, {
+    kind,
+    customYaw: hasYaw ? effectiveYaw : null,
+    cruiseSpeedMps: spec.cruiseSpeedMps,
+    dropSpeedMps: spec.dropSpeedMps,
+    decelDistM: spec.decelDistM,
+    leadDistM: spec.leadDistM,
+    dropAltM: spec.dropAltM,
+    ...(Number(spec.descentSpeedMps) > 0 ? { descentSpeedMps: spec.descentSpeedMps } : {}),
+  });
+  if (isFixedWingDrop) {
+    const etaSec = Math.max(1, Math.round(Number(inbound.etaSec) || 12));
+    return { inbound, etaSec, extraDeliverSec: 0 };
+  }
+  // 旋翼 / 鱼鹰：逐项对齐运输机控制器 _computeDropRemainSec 下单瞬间口径
+  // （出生点 → 尾舱前导锚点距离、分档减速段、(巡航+投放)×0.48 均速、分档悬停/快卸耗时）
+  const prof = ROTOR_ARRIVAL_PROFILE_TUNING[resolveRotorArrivalProfileKey(spec)] || ROTOR_ARRIVAL_PROFILE_TUNING.ch53;
+  const isRamp = mode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP;
+  const extraDeliverSec = isRamp ? prof.rampUnloadSec : prof.hoverDeliverSec;
+  const anchorLead = isRamp ? prof.rampAnchorLeadM : 0;
+  const aimX = targetX + inbound.dirX * anchorLead;
+  const aimZ = targetZ + inbound.dirZ * anchorLead;
+  const distM = Math.hypot(aimX - inbound.spawnX, aimZ - inbound.spawnZ);
+  const cruise = Number(spec.cruiseSpeedMps) || prof.cruiseSpeedMps;
+  const drop = Number(spec.dropSpeedMps) || prof.dropSpeedMps;
+  const decelDist = prof.decelDistM;
+  let flightSec;
+  if (distM > decelDist) {
+    flightSec = (distM - decelDist) / Math.max(20, cruise) + decelDist / Math.max(12, (cruise + drop) * 0.48);
+  } else {
+    flightSec = distM / Math.max(10, (cruise + 8) * 0.52);
+  }
+  const etaSec = Math.max(1, Math.round(flightSec + extraDeliverSec));
+  return { inbound, etaSec, extraDeliverSec };
+}
+
+/**
+ * 按载具与旋翼档估算指定落点的实飞到达秒数（UI 便捷入口，口径同 estimateGroundAirliftArrival）。
+ */
+export function estimateRotorTierArrivalSec(tier, targetX, targetZ, vehicleInfo = {}, opts = {}) {
+  const spec = resolveAirdropPayloadQuota({
+    slug: vehicleInfo?.slug,
+    iconKind: vehicleInfo?.iconKind || 'ifv',
+    deployCategory: vehicleInfo?.deployCategory,
+  }, normalizeRotorTier(tier));
+  return estimateGroundAirliftArrival(targetX, targetZ, spec, opts).etaSec;
 }
 
 /**

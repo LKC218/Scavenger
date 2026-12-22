@@ -398,9 +398,9 @@ export function initPostPipeline(rt) {
             vec3 worldPos = worldH.xyz / max(1e-5, worldH.w);
 
             vec2 mapUV = (worldPos.xz - uMapBounds.xy) / max(uMapBounds.zw, vec2(1.0));
-            // 9km 作战区外围全息沙盘自动豁免（边界 18m 柔和过渡）
+            // 只在外框内侧 4m 过渡。战区内保持完整雾色，避免沿地图泄出黄绿地表。
             vec2 edgeDist = min(mapUV, 1.0 - mapUV) * uMapBounds.zw;
-            float insideMap = smoothstep(-2.0, 18.0, min(edgeDist.x, edgeDist.y));
+            float insideMap = smoothstep(-4.0, 0.0, min(edgeDist.x, edgeDist.y));
             if (insideMap <= 0.002) {
               gl_FragColor = sceneColor;
               return;
@@ -1079,6 +1079,13 @@ export function initPostPipeline(rt) {
 
   function renderMainScene() {
     if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
+    // 正常帧、手动单步及画幅切换都按本次主相机与共享动画时钟更新外围。
+    rt.outskirtsSkirt?.userData?.outskirtsController?.updateFrame({
+      camera, center: state.center, span: state.span, internalHeight: state.internalHeight,
+      nowSec: rt.sharedTransitionUniforms?.uWindTime.value ?? 0,
+      heroUnits: rt.v.activeCombatSystemRef?.heroUnits,
+      transportAirdrop: rt.v.activeTransportAirdropRef,
+    });
     syncVfxSunDirection();
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);

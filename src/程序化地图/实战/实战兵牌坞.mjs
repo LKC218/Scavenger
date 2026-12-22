@@ -1,3 +1,4 @@
+import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 底部兵牌卡坞分组、发牌滑轨与布局适应（SCAV-119 拆解自 预览入口.html）
 import { createHudIconSvg } from '/ui/图标与标绘.mjs';
 import { createVehiclePortraitEl } from '/ui/交互控件.mjs';
@@ -90,7 +91,7 @@ export function registerBattleDeckModule(rt) {
     }
     const lbl = document.createElement('span');
     lbl.className = 'ui-deploy-trigger-label';
-    lbl.textContent = isOpen ? '收起增援托盘' : '呼叫增援';
+    lbl.textContent = isOpen ? '收起增援面板' : '呼叫增援';
     const kbd = document.createElement('span');
     kbd.className = 'ui-deploy-trigger-kbd';
     kbd.textContent = 'B';
@@ -117,8 +118,8 @@ export function registerBattleDeckModule(rt) {
     btn.classList.toggle('is-open', isOpen);
     btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     btn.title = isOpen
-      ? '收起战区增援部署托盘 [B]'
-      : `展开 129 车战区增援部署托盘 [B]（当前在场 ${quota.totalCount}/${quota.maxTotal}）`;
+      ? '收起增援面板 [B]'
+      : `展开增援面板 [B]（当前在场 ${quota.totalCount}/${quota.maxTotal}）`;
     if (!prevOpen || !btn.querySelector('.ui-deploy-trigger-dot')) {
       btn.dataset.triggerOpen = isOpen ? '1' : '0';
       renderDeployTriggerContent(btn, isOpen);
@@ -323,6 +324,27 @@ export function registerBattleDeckModule(rt) {
     syncDeckOverflowHints();
   }
 
+  // 编号对应交互适配器的实际数字槽。过滤目录不会改变快捷键，合并卡片不冒充单一槽位。
+  let slotSignature = null;
+  function syncFieldSlots(grid, reconciled) {
+    if (!document.documentElement.dataset.fieldHud || !rt.v.interaction?.adapter) return;
+    const units = rt.v.interaction.adapter.getUnits().slice(0,6);
+    const signature = units.map(unit => unit.id).join('|');
+    if (!reconciled && signature === slotSignature) return;
+    slotSignature = signature;
+    const keys = new Map(units.map((unit,i) => [unit.id,String(i+1)]));
+    for (const unit of combatSystem.heroUnits) {
+      if (!unit.labelEl) continue;
+      const key = keys.get(unit.id);
+      if (key) unit.labelEl.dataset.fieldSlot = key;
+      else delete unit.labelEl.dataset.fieldSlot;
+    }
+    for (const card of grid.querySelectorAll('.scv-unit-card')) {
+      const key = keys.get(card.dataset.unitId || card.dataset.primaryUnitId);
+      if (key && card.dataset.groupCount === '1') card.dataset.fieldSlot = key;
+      else delete card.dataset.fieldSlot;
+    }
+  }
   function renderCardDeck({ metricsOnly = false } = {}) {
     const deckEl = document.getElementById('hud-card-deck');
     const gridEl = document.getElementById('hud-cards-grid');
@@ -376,7 +398,7 @@ export function registerBattleDeckModule(rt) {
 
     const cgMap = getControlGroupsSnapshot();
     const unitCgSlotMap = new Map();
-    for (let slot = 1; slot <= 6; slot += 1) {
+    for (let slot = 1; slot <= COMMAND_KEYS.groups; slot += 1) {
       const slotKey = String(slot);
       const ids = cgMap?.[slotKey] || [];
       for (const uid of ids) {
@@ -482,11 +504,11 @@ export function registerBattleDeckModule(rt) {
       const empty = document.createElement('div');
       empty.className = 'scv-deck-empty';
       if (state.deckTab.startsWith('cg')) {
-        empty.textContent = '该编组暂无单位（选中单位后按 Shift+1~6 保存）';
+        empty.textContent = `该编组为空。选中单位后按 ${COMMAND_KEYS.save}+1–${COMMAND_KEYS.groups} 保存`;
       } else if (isAirLabMode) {
         empty.textContent = '战机已撤离战区（点击右下【重新进场】或调试台【进场】呼回）';
       } else {
-        empty.textContent = '当前分类暂无在场载具（按 B 从左上增援部署）';
+        empty.textContent = '当前分类暂无在场载具（按 B 打开增援面板）';
       }
       return empty;
     };
@@ -505,7 +527,7 @@ export function registerBattleDeckModule(rt) {
         const isRetroPhase = ib.phase === 'retro';
         const isDropPhase = ib.phase === 'descending' || ib.phase === 'drogue' || ib.phase === 'inflate' || ib.phase === 'descent' || ib.phase === 'canopy' || ib.phase === 'chute' || isRetroPhase;
         const rawText = isRetroPhase ? '反推着陆' : (isDropPhase ? (sec > 0 ? `伞降 ${sec}s` : '即将着陆') : `${ac} ${Math.max(1, sec)}s`);
-        const lockPrefix = rt.fn.isUnitTransportLocked?.(u.id) ? '锁机·' : '';
+        const lockPrefix = rt.fn.isUnitTransportLocked?.(u.id) ? '跟随·' : '';
         return {
           inbound: true,
           locked: Boolean(ib.locked),
@@ -549,7 +571,7 @@ export function registerBattleDeckModule(rt) {
       const justArrived = !ibInfo && (recentlyArrivedUntilMs.get(u.id) || 0) > nowInboundCheckMs;
       const trLocked = Boolean(rt.fn.isUnitTransportLocked?.(u.id));
       const stateTxt = ibInfo
-        ? (trLocked ? '锁机' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
+        ? (trLocked ? '跟随' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
         : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
       const stateCls = trLocked ? 'follow' : (ibInfo ? 'moving' : (isFollow ? 'follow' : (remWp > 0 ? 'moving' : '')));
       const barM = computeUnitBarMetric(u);
@@ -619,8 +641,8 @@ export function registerBattleDeckModule(rt) {
       singleRecallBtn.type = 'button';
       singleRecallBtn.className = 'ui-card-recall-btn';
       singleRecallBtn.textContent = '×';
-      singleRecallBtn.title = `收牌撤编 1 辆 ${dispName}（退回战区牌库）`;
-      singleRecallBtn.setAttribute('aria-label', `撤编 ${dispName}`);
+      singleRecallBtn.title = `撤回 1 个 ${dispName}（按折旧退款，运费不退）`;
+      singleRecallBtn.setAttribute('aria-label', `撤回 ${dispName}`);
       singleRecallBtn.addEventListener('pointerdown', e => e.stopPropagation());
       singleRecallBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -694,8 +716,7 @@ export function registerBattleDeckModule(rt) {
             }
             const arr = [...nextSet];
             if (rt.v.interaction) {
-              rt.v.interaction.setSelection(arr);
-              combatSystem.setSelection(arr, u.id);
+              rt.v.interaction.setSelection(arr, { primaryId: u.id });
             } else {
               combatSystem.setSelection(arr, u.id);
             }
@@ -785,7 +806,7 @@ export function registerBattleDeckModule(rt) {
       cntBtn.className = 'scv-card-count';
       cntBtn.dataset.popToggle = g.key;
       cntBtn.textContent = `×${g.count}`;
-      cntBtn.title = `展开 ${gDispName} 全部 ${g.count} 辆单机列表`;
+      cntBtn.title = `展开 ${gDispName} 全部 ${g.count} 个单位`;
       cntBtn.addEventListener('click', e => {
         e.stopPropagation();
         if (state.openPopoverKey === g.key) {
@@ -818,8 +839,8 @@ export function registerBattleDeckModule(rt) {
       groupRecallBtn.type = 'button';
       groupRecallBtn.className = 'ui-card-recall-btn';
       groupRecallBtn.textContent = '×';
-      groupRecallBtn.title = `收牌撤编 1 辆 ${gDispName}（退回战区牌库）`;
-      groupRecallBtn.setAttribute('aria-label', `撤编 1 辆 ${gDispName}`);
+      groupRecallBtn.title = `撤回 1 个 ${gDispName}（按折旧退款，运费不退）`;
+      groupRecallBtn.setAttribute('aria-label', `撤回 1 个 ${gDispName}`);
       groupRecallBtn.addEventListener('pointerdown', e => e.stopPropagation());
       groupRecallBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -906,7 +927,7 @@ export function registerBattleDeckModule(rt) {
           combatSystem.setSelection(ids, ids[0]);
         }
         syncCombatHud();
-        pushHudToast(`已全选同型：${gDispName}`, `共 ${ids.length} 辆载具`, `var(--ui-ch-${liveGroup.channel})`);
+        pushHudToast(`已全选同型：${gDispName}`, `共 ${ids.length} 个单位`, `var(--ui-ch-${liveGroup.channel})`);
       });
 
       card.append(top, artWrap, footer, createGamepadFocalPanelEl());
@@ -1019,7 +1040,7 @@ export function registerBattleDeckModule(rt) {
         const remWp = Math.max(0, (u.waypoints?.length || 0) - (u.wpIndex || 0));
         const fwSt = u.role === 'fixed_wing' ? (FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
         const txt = ibInfo
-          ? (trLocked ? '锁机' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
+          ? (trLocked ? '跟随' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
           : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
         stTag.textContent = txt.slice(0, 2);
         stTag.className = `scv-card-state-tag${trLocked ? ' follow' : (ibInfo ? ' moving' : (isFollow ? ' follow' : (remWp > 0 ? ' moving' : '')))}`;
@@ -1231,6 +1252,7 @@ export function registerBattleDeckModule(rt) {
       }
     }
 
+    syncFieldSlots(gridEl, !metricsOnly || needReconcile);
     rt.v.lastDeckGroupCounts = new Map(groups.map(g => [g.key, g.count]));
     syncGamepadFocalPipDock();
     if (!metricsOnly || needReconcile) {

@@ -1,6 +1,5 @@
 // 全屏部署发牌桌目录、网格度量与详情侧栏（SCAV-119 拆解自 预览入口.html）
 import {
-  MAX_HERO_UNITS,
   normalizeDeployCategoryKey,
   resolveDeployCategory,
   readStoredRosterSlugs,
@@ -64,7 +63,7 @@ export function registerDeployTableModule(rt) {
     armor: '重甲',
     recon_ifv: '战车',
     support: '支援',
-    heli: '旋翼',
+    heli: '直升机',
     plane: '固定翼',
   });
 
@@ -194,12 +193,9 @@ export function registerDeployTableModule(rt) {
     if (qEl && live.catQuotaInfo) {
       qEl.textContent = `${live.catQuotaInfo.label} ${live.catQuotaInfo.count}/${live.catQuotaInfo.quota}`;
     }
-    const disabledTip = live.isRearming
-      ? `整备冷却中（剩余 ${Math.ceil(live.rearmCd.remainSec)}s）`
-      : (live.isCatFull ? `${live.catQuotaInfo?.label || '该分类'}已达部署上限` : '');
     if (btnInspectPickEl) {
       btnInspectPickEl.disabled = live.deployDisabled;
-      btnInspectPickEl.title = disabledTip || `左键地图选点部署 ${rec.name}`;
+      btnInspectPickEl.title = live.blockedReason || `在地图上选择 ${rec.name} 的部署位置`;
     }
   }
 
@@ -236,7 +232,7 @@ export function registerDeployTableModule(rt) {
     rt.v.deployInspectSlug = next;
     const live = getCardLiveDeployState(rec);
     const cardDisplayName = resolveDeployCardDisplayName(rec);
-    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+    const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
 
     const populateInspectContent = () => {
       deployInspectHeroEl.dataset.channel = rec.channel || 'ground';
@@ -332,7 +328,7 @@ export function registerDeployTableModule(rt) {
   function syncDeployQuotaBadge() {
     const summary = combatSystem.getDeployQuotaSummary();
     const badge = document.getElementById('deploy-quota-badge');
-    if (badge) badge.textContent = `${summary.totalCount} / ${summary.maxTotal}`;
+    if (badge) badge.textContent = `在场编制 ${summary.totalCount}/${summary.maxTotal}`;
     const topRosterEl = document.getElementById('hud-top-roster-val');
     if (topRosterEl) topRosterEl.textContent = `${summary.totalCount}/${summary.maxTotal}`;
     const clearCatBtn = document.getElementById('btn-deploy-clear-cat');
@@ -355,10 +351,10 @@ export function registerDeployTableModule(rt) {
       const rawCat = btn.dataset.cat || 'all';
       if (rawCat === 'deck') {
         if (isGamepad) {
-          btn.innerHTML = `★ 出击编队 <span class="ui-cat-quota">${deckCount}</span>`;
+          btn.innerHTML = `常用单位 <span class="ui-cat-quota">${deckCount}</span>`;
         } else {
-          btn.textContent = '★';
-          btn.title = `常用出击编队 (${deckCount})`;
+          btn.textContent = '常用';
+          btn.title = `常用单位，共 ${deckCount} 型`;
         }
         btn.classList.remove('is-cat-full');
       } else if (rawCat === 'all') {
@@ -366,7 +362,7 @@ export function registerDeployTableModule(rt) {
           btn.innerHTML = `全部 ${totalCatalog} <span class="ui-cat-quota">${summary.totalCount}/${summary.maxTotal}</span>`;
         } else {
           btn.textContent = '全部';
-          btn.title = `全量 ${totalCatalog} 车 (${summary.totalCount}/${summary.maxTotal})`;
+          btn.title = `全部 ${totalCatalog} 型载具 · 在场编制 ${summary.totalCount}/${summary.maxTotal}`;
         }
         btn.classList.toggle('is-cat-full', summary.isTotalFull);
       } else {
@@ -397,6 +393,10 @@ export function registerDeployTableModule(rt) {
       ? fixedWingBase.getRearmCooldown(rec.slug, rt.v.globalSimNowSec)
       : null;
     const isRearming = Boolean(rearmCd);
+    let blockedReason = '';
+    if (isRearming) blockedReason = `机场整备中，还需 ${Math.ceil(rearmCd.remainSec)} 秒`;
+    else if (summary.isTotalFull) blockedReason = `在场编制已满（${summary.totalCount}/${summary.maxTotal}）`;
+    else if (catQuotaInfo?.isFull) blockedReason = `${catQuotaInfo.label}名额已满（${catQuotaInfo.count}/${catQuotaInfo.quota}）`;
     return {
       catKey,
       catQuotaInfo,
@@ -404,7 +404,16 @@ export function registerDeployTableModule(rt) {
       rearmCd,
       isRearming,
       deployDisabled: isCatFull || isRearming,
+      blockedReason,
     };
+  }
+
+  function deployCardHint(rec, live) {
+    if (live.blockedReason) return live.blockedReason;
+    if (document.body.dataset.inputMode === 'gamepad') return '选择单位后在地图上部署，打开详情可查看单位参数';
+    return rec.channel === 'ground'
+      ? '点击选择运输方案，或拖到地图按默认方案部署。右键固定单位详情。'
+      : '点击选择部署位置，或拖到地图呼叫。右键固定单位详情。';
   }
 
   function applyDeployCardQuotaState(card, rec, liveState, activePickSlug) {
@@ -414,19 +423,7 @@ export function registerDeployTableModule(rt) {
     card.classList.toggle('is-rearming', isRearming);
     card.tabIndex = deployDisabled ? -1 : 0;
     card.dataset.deployDisabled = deployDisabled ? '1' : '0';
-    const cardDisplayName = resolveDeployCardDisplayName(rec);
-    const isDesktopRail = document.body.dataset.inputMode !== 'gamepad';
-    const nextTitle = isRearming
-      ? `机场补油补弹整备中（剩余 ${Math.ceil(rearmCd.remainSec)}s）`
-      : (isCatFull
-        ? `${catQuotaInfo?.label || '该分类'}已达部署上限 (${catQuotaInfo?.quota || MAX_HERO_UNITS})`
-        : (isDesktopRail
-          ? (rec.channel === 'ground'
-            ? `单击展开 3 机选运力浮盘 · 按住直拖至战场立即呼叫 ${cardDisplayName}（滚轮/Tab 切档）· 右键固定速览`
-            : `单击进入地图选点 · 按住直拖至战场立即呼叫 ${cardDisplayName} · 右键固定速览`)
-          : (rec.channel === 'ground'
-            ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 速览`
-            : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 查看详细数值`)));
+    const nextTitle = deployCardHint(rec, liveState);
     if (card.title !== nextTitle) card.title = nextTitle;
 
     const quotaEl = card.querySelector('.ui-portrait-quota');
@@ -569,7 +566,7 @@ export function registerDeployTableModule(rt) {
     if (searchCountEl) {
       if (q) {
         searchCountEl.hidden = false;
-        searchCountEl.textContent = `命中 ${rt.v.lastFilteredDeployCatalog.length}/${rt.v.deployCatalogCache.length || 129}`;
+        searchCountEl.textContent = `找到 ${rt.v.lastFilteredDeployCatalog.length} 型`;
       } else {
         searchCountEl.hidden = true;
         searchCountEl.textContent = '';
@@ -602,7 +599,7 @@ export function registerDeployTableModule(rt) {
     if (!rt.v.lastFilteredDeployCatalog.length) {
       const empty = document.createElement('div');
       empty.className = 'scv-deploy-empty';
-      empty.textContent = rt.v.deployCatalogCache.length ? '无匹配的载具型号' : '正在读取 129 车战区编队目录...';
+      empty.textContent = rt.v.deployCatalogCache.length ? (q ? '未找到匹配的单位，试试其他型号或武器名称' : '当前分类没有可选单位') : '正在加载载具列表…';
       listEl.append(empty);
       return;
     }
@@ -675,7 +672,7 @@ export function registerDeployTableModule(rt) {
       const { catKey, catQuotaInfo, isCatFull, rearmCd, isRearming, deployDisabled } = liveInit;
       const spec = getCachedDeploySpec(rec);
       const cardDisplayName = resolveDeployCardDisplayName(rec);
-      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? 'AIR' : (rec.channel === 'heli' ? 'HELI' : 'UNIT'));
+      const roleTag = DEPLOY_ROLE_TAG_MAP[rec.iconKind] || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '单位'));
       const wepSummary = (() => {
         const weps = spec?.weapons || [];
         const firstRole = weps.map(w => w.roleTag).find(Boolean);
@@ -692,17 +689,7 @@ export function registerDeployTableModule(rt) {
       card.dataset.deployDisabled = deployDisabled ? '1' : '0';
       card.setAttribute('role', 'listitem');
       card.tabIndex = deployDisabled ? -1 : 0;
-      card.title = isRearming
-        ? `机场补油补弹整备中（剩余 ${Math.ceil(rearmCd.remainSec)}s）`
-        : (isCatFull
-          ? `${catQuotaInfo?.label || '该分类'}已达部署上限 (${catQuotaInfo?.quota || MAX_HERO_UNITS})`
-          : (!isGamepad
-            ? (rec.channel === 'ground'
-              ? `单击展开 3 机选运力浮盘 · 按住直拖至战场立即呼叫 ${cardDisplayName}（滚轮/Tab 切档）· 右键固定速览`
-              : `单击进入地图选点 · 按住直拖至战场立即呼叫 ${cardDisplayName} · 右键固定速览`)
-            : (rec.channel === 'ground'
-              ? `左键或拖入底槽进入地图落点部署 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 速览`
-              : `左键或拖入底槽进入地图落点呼叫 ${cardDisplayName} · 按住 Shift 可连拍 · 右键或点 i 查看详细数值`)));
+      card.title = deployCardHint(rec, liveInit);
 
       // 1. 2:3 军事职能兵牌海报单图集（兼容 3/4 银白微浮雕与自动剪影降级）
       const portraitWrap = document.createElement('div');
@@ -712,9 +699,6 @@ export function registerDeployTableModule(rt) {
         iconSize: 42,
         alt: cardDisplayName,
       }));
-      if (!isGamepad) {
-        rt.fn.applyClayPortraitToContainer?.(portraitWrap, rec.slug);
-      }
 
       // 2. 顶部条：左军标角色 + 费用角标，右仅保留 i 速览微钮（彻底移除旧混装 +/步进器防遮挡）
       const topRow = document.createElement('div');
@@ -817,11 +801,7 @@ export function registerDeployTableModule(rt) {
           }
           const live = getCardLiveDeployState(rec);
           if (live.deployDisabled) {
-            if (live.isRearming) {
-              pushHudToast(`${cardDisplayName} 正在机场整备`, `补油补弹冷却中，剩余 ${Math.ceil(live.rearmCd.remainSec)}s`, 'var(--ui-state-warn)');
-            } else if (live.isCatFull) {
-              pushHudToast('当前兵种已达配额上限', `${live.catQuotaInfo?.label || '该分类'} ${live.catQuotaInfo?.count}/${live.catQuotaInfo?.quota}`, 'var(--ui-state-warn)');
-            }
+            pushHudToast(`${cardDisplayName} 暂时无法部署`, live.blockedReason, 'var(--ui-state-warn)');
             return;
           }
           const ecoCheck = applyCardEconomyState(card, rec);
@@ -889,6 +869,8 @@ export function registerDeployTableModule(rt) {
     if (!deployDrawerEl || !hudGridEl) return null;
     const isTable = hudGridEl.classList.contains('is-deploy-table');
     if (!isTable) {
+      // 桌面侧栏淡出期间保留实测行高和间距，避免退场首帧跳回默认尺寸。
+      if (!deployDrawerEl.hidden && document.body.dataset.inputMode !== 'gamepad') return null;
       deployDrawerEl.style.removeProperty('--scv-tray-card-h');
       deployDrawerEl.style.removeProperty('--scv-tray-rows');
       deployDrawerEl.style.removeProperty('--scv-tray-grid-h');
@@ -899,9 +881,10 @@ export function registerDeployTableModule(rt) {
     const midEl = deployDrawerEl.closest('.scv-hud-middle');
     const midRect = midEl?.getBoundingClientRect();
     const midH = Math.floor(midRect?.height || 0);
-    if (midH < 200) return null;
-
     const isGamepad = document.body.dataset.inputMode === 'gamepad';
+    // 540p 下中间行可能不足 200px，桌面侧栏仍需按左下兵牌坞的位置计算可用高度。
+    if (midH <= 0 || (isGamepad && midH < 200)) return null;
+
     const trayCs = getComputedStyle(deployDrawerEl);
     const trayPadY = (parseFloat(trayCs.paddingTop) || 8) + (parseFloat(trayCs.paddingBottom) || 8);
     const trayBorderY = (parseFloat(trayCs.borderTopWidth) || 1) + (parseFloat(trayCs.borderBottomWidth) || 1);
@@ -1020,7 +1003,7 @@ export function registerDeployTableModule(rt) {
 
   function createHeavyFlyCardEl(rec, { width = 112, height = 116, isRecall = false } = {}) {
     const profile = resolveCardWeightProfile(rec);
-    const roleTag = DEPLOY_ROLE_TAG_MAP[rec?.iconKind] || (rec?.channel === 'plane' ? 'AIR' : (rec?.channel === 'heli' ? 'HELI' : 'UNIT'));
+    const roleTag = DEPLOY_ROLE_TAG_MAP[rec?.iconKind] || (rec?.channel === 'plane' ? '固定翼' : (rec?.channel === 'heli' ? '旋翼' : '单位'));
     const el = document.createElement('div');
     el.className = `ui-fly-card${isRecall ? ' is-recall' : ''}`;
     el.dataset.channel = rec?.channel || 'ground';
@@ -1033,7 +1016,7 @@ export function registerDeployTableModule(rt) {
     top.className = 'ui-fly-card-top';
     const actTag = document.createElement('span');
     actTag.className = 'ui-fly-card-tag';
-    actTag.textContent = isRecall ? '↑ 回锁' : `↓ ${profile.label}`;
+    actTag.textContent = isRecall ? '↑ 撤回' : `↓ ${profile.label}`;
     const rTag = document.createElement('span');
     rTag.className = 'ui-fly-card-tag';
     rTag.textContent = roleTag;
@@ -1086,8 +1069,9 @@ export function registerDeployTableModule(rt) {
             const names = [...new Set(rt.v.activePickCargoItems.map(it => it.name || it.slug))];
             titleEl.textContent = `混编空投：${names.join(' + ')}`;
           } else {
-            titleEl.textContent = `地图落点：${pickName}`;
+            titleEl.textContent = `部署 ${pickName}`;
           }
+          titleEl.title = titleEl.textContent;
         }
         syncDeployPickQtyUi(pickSlug);
         deployPickBannerEl.hidden = false;

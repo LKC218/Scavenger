@@ -366,6 +366,8 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
       { key: 'selected', label: '当前主选单位' },
       { key: 'vfx', label: 'VFX 活跃 / 爆炸' },
       { key: 'audio', label: '空间引擎声 / 音量' },
+      { key: 'radio', label: '无线电 / 队列 / 增益' },
+      { key: 'lastCall', label: '最近报话' },
     ]);
     secTele.appendChild(tele.el);
     frag.appendChild(secTele);
@@ -403,7 +405,11 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
           airdropVfx: `${av.activeSmoke ?? 0} 烟 · ${av.activeDome ?? 0} 穹顶`,
           inboundCards: `${inbounds.length} 张`,
         });
+        const radio = m.getRadioState?.();
+        const last = radio?.recent.at(-1);
         tele.update({
+          radio: radio ? (radio.playing || '空闲') + ' / ' + radio.queued.length + ' / ' + radio.gain.toFixed(2) : '未连接',
+          lastCall: last ? last.name + ' · ' + last.action : '暂无',
           heroes: `${hud.heroCount ?? 0} / ${quota.maxTotal ?? 50}`,
           selected: hud.selectedUnitId || '无选中',
           vfx: `${vfx.activeEffects ?? vfx.activeCount ?? 0} / DC ${vfx.drawCalls ?? '-'}`,

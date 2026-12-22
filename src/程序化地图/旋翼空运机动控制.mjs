@@ -20,6 +20,22 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
+/** 将机身局部吊点按渲染所用的 YXZ 姿态写入世界坐标，复用调用方缓冲。 */
+export function writeRotorHookWorldPosition(out, flight, x, y, z) {
+  const pitch = -flight.pitchDeg * Math.PI / 180;
+  const roll = -flight.rollDeg * Math.PI / 180;
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cy = Math.cos(flight.yaw), sy = Math.sin(flight.yaw);
+  const rolledX = x * cr - y * sr;
+  const rolledY = x * sr + y * cr;
+  const pitchedZ = rolledY * sp + z * cp;
+  out[0] = flight.pos.x + rolledX * cy + pitchedZ * sy;
+  out[1] = flight.pos.y + rolledY * cp - z * sp;
+  out[2] = flight.pos.z - rolledX * sy + pitchedZ * cy;
+  return out;
+}
+
 /**
  * 4 类旋翼/倾转空运机体机动与五段式节奏档案
  */
@@ -470,6 +486,7 @@ export function computeTiltrotorConversionCorridor({
   currentTiltDeg = null,
   dt = 0.016,
   maxTiltRateDegPerSec = 42,
+  rateScale = 1,
 } = {}) {
   const d = Math.max(0, Number(distXZ) || 0);
   const decelM = Math.max(180, Number(decelDistM) || 480);
@@ -512,8 +529,10 @@ export function computeTiltrotorConversionCorridor({
     brakeIntensity01 = 0.1 * (1 - uHover);
   }
 
+  // 进场调速同时影响追踪和限速段，默认倍率保留原有制动曲线。
+  const rate = Number.isFinite(rateScale) && rateScale > 0 ? rateScale : 1;
   const tiltDeg = typeof currentTiltDeg === 'number' && Number.isFinite(currentTiltDeg)
-    ? clamp(stepSlewLimitedValue(currentTiltDeg, targetTiltDeg, maxTiltRateDegPerSec, 5.5, dt), 0, 97)
+    ? clamp(stepSlewLimitedValue(currentTiltDeg, targetTiltDeg, maxTiltRateDegPerSec * rate, 5.5 * rate, dt), 0, 97)
     : clamp(targetTiltDeg, 0, 97);
 
   return {
@@ -554,7 +573,9 @@ export function computeTiltrotorEgressTilt({
     egressTiltPhase = targetTiltDeg <= 0.5 ? 'airplane_egress' : 'converting_to_airplane';
   }
 
-  const tiltDeg = typeof currentTiltDeg === 'number' && Number.isFinite(currentTiltDeg)
+  // 巡航撤单可能从半倾转角直接返航，避免为了追赶悬停离场曲线先反向抬舱。
+  if (Number.isFinite(currentTiltDeg)) targetTiltDeg = Math.min(targetTiltDeg, clamp(currentTiltDeg, 0, 97));
+  const tiltDeg = Number.isFinite(currentTiltDeg)
     ? clamp(stepSlewLimitedValue(currentTiltDeg, targetTiltDeg, 45, 6.0, dt), 0, 97)
     : clamp(targetTiltDeg, 0, 97);
 

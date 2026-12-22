@@ -244,10 +244,11 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
             page_a.goto(f"{base_url}/armory", wait_until="domcontentloaded", timeout=30000)
             page_a.wait_for_function("() => window.__SCV_APP__?.ready === true", timeout=25000)
-            page_a.wait_for_selector('#armory-list .ui-unit-card[data-slug="US_LAV25"]', timeout=15000)
             initial_count = int(page_a.locator("#armory-roster-count").inner_text().strip())
             must(initial_count == 3, f"/armory 默认编队计数应为 3，实际 {initial_count}")
 
+            page_a.click("#armory-catalog-open")
+            page_a.wait_for_selector('#armory-list .ui-unit-card[data-slug="US_LAV25"]', timeout=15000)
             page_a.fill("#armory-search", "US_LAV25")
             page_a.click('#armory-list .ui-unit-card[data-slug="US_LAV25"]')
             page_a.click("#armory-toggle-roster")

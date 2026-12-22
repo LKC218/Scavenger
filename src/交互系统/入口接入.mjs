@@ -6,6 +6,7 @@
 import {
   INTERACTION_MODES,
   createModeAndEscArbiter,
+  resolveRosterKey,
 } from './契约与仲裁.mjs';
 import { createCameraController, shortestAngleDiff } from './镜头控制.mjs';
 import { createSelectionAndGroupController } from './选区与编组.mjs';
@@ -118,6 +119,7 @@ export function createTacticalInteraction({
     onRequestEmptyPointClick: (pt, meta) => hudBridge.tryClickTransportFlight?.(pt, meta),
     onRequestFallbackFollow: () => hudBridge.tryFallbackFollowTransport?.(),
     onSampleEmptyHover: (lx, ly) => hudBridge.sampleHoverTransportFlight?.(lx, ly),
+    onPrimarySelection: hudBridge.onPrimarySelection,
     onChange: () => {
       hudBridge.syncCombatHud?.();
     },
@@ -580,14 +582,8 @@ export function createTacticalInteraction({
       return null;
     }
     const selUnits = adapter.getUnits().filter(u => ids.includes(u.id));
-    const hasFixedWing = selUnits.some(u => u.role === 'fixed_wing');
     const onlyFixedWing = selUnits.length > 0 && selUnits.every(u => u.role === 'fixed_wing');
-    const res = adapter.dispatchCommand(ids, command, append, plannedRows);
-    let fwRes = null;
-    if (hasFixedWing && command?.point) {
-      fwRes = hudBridge.setFixedWingOrbitZone?.(ids, command.point, Number.isFinite(command?.orbitRadius) ? command.orbitRadius : null);
-    }
-    hudBridge.syncCombatHud?.();
+    const { res, fwRes } = executeMovement(ids, command, append, plannedRows);
     if (!res) return null;
     if (onlyFixedWing && fwRes?.toasted) {
       return res;
@@ -614,6 +610,7 @@ export function createTacticalInteraction({
     }
     const stopped = adapter.cancelUnits(ids);
     hudBridge.cancelFixedWingStrike?.(ids);
+    hudBridge.onUnitsStopped?.(stopped);
     hudBridge.syncCombatHud?.();
     toast(`已停止 ${stopped.length} 辆载具并清空队列`, '地面停车 · 旋翼悬停 · 固定翼继续盘旋', 'warn');
     return stopped;
@@ -1598,14 +1595,15 @@ export function createTacticalInteraction({
       }
     }
 
-    // Shift+1~9 保存自定义编组；Alt+1~9 召回自定义编组（避开 Ctrl+数字）
-    const digitMatch = /^Digit([1-9])$/.exec(e.code);
-    if (digitMatch && (e.shiftKey || e.altKey)) {
+    const binding = resolveRosterKey(e);
+    if (binding && arbiter.getMode() === INTERACTION_MODES.PLAY) {
       e.preventDefault();
       if (e.repeat) return;
-      const slot = digitMatch[1];
-      if (e.shiftKey) selectionCtrl.saveControlGroup(slot);
-      else selectionCtrl.recallControlGroup(slot);
+      const { action, digit } = binding;
+      if (action === 'save') selectionCtrl.saveControlGroup(digit);
+      else if (action === 'recall') selectionCtrl.recallControlGroup(digit);
+      else if (action === 'slot') selectionCtrl.selectRosterSlot(Number(digit));
+      else if (action === 'replace') hudBridge.requestRosterReset?.();
       return;
     }
 
@@ -1614,12 +1612,6 @@ export function createTacticalInteraction({
       if (e.repeat) return;
     }
     if (e.repeat && e.code !== 'Tab') return;
-
-    // 数字 1~6 快选当前出击编队槽位（兼容 1/2/3 默认回归）
-    if (/^Digit([1-6])$/.test(e.code) && !e.shiftKey && !e.altKey) {
-      selectionCtrl.selectRosterSlot(Number(e.code.slice(5)));
-      return;
-    }
 
     if (e.code === 'Tab') {
       e.preventDefault();
@@ -1922,12 +1914,13 @@ export function createTacticalInteraction({
       renderOverlay();
       return res;
     },
-    setSelection: ids => selectionCtrl.setSelection(ids),
+    setSelection: (ids, options) => selectionCtrl.setSelection(ids, options),
     setChannelFilter: filter => selectionCtrl.setChannelFilter(filter),
     planCommand: (ids, command, append = false) => adapter.planCommand(ids, command, append),
-    dispatchCommand: (ids, command, append = false) => commitMoveCommandByIds(ids, command, append),
+    dispatchCommand: (ids, command, append = false) => executeMovement(ids, command, append).res,
     cancelUnits: ids => {
       const stopped = adapter.cancelUnits(ids);
+      hudBridge.onUnitsStopped?.(stopped);
       hudBridge.syncCombatHud?.();
       return stopped;
     },
@@ -1958,10 +1951,15 @@ export function createTacticalInteraction({
     dispose,
   });
 
-  function commitMoveCommandByIds(ids, command, append = false) {
-    const res = adapter.dispatchCommand(ids, command, append);
+  function executeMovement(ids, command, append, plannedRows = null) {
+    const res = adapter.dispatchCommand(ids, command, append, plannedRows);
+    const ready = new Set(res?.rows?.filter(row => row.valid && row.status === 'ready').map(row => row.unitId));
+    const planes = adapter.getUnits().filter(u => ready.has(u.id) && u.role === 'fixed_wing').map(u => u.id);
+    const fwRes = planes?.length && command?.point
+      ? hudBridge.setFixedWingOrbitZone?.(planes, command.point, command.orbitRadius) : null;
+    hudBridge.onMovement?.(res, fwRes?.accepted);
     hudBridge.syncCombatHud?.();
-    return res;
+    return { res, fwRes };
   }
 
   // Wave 3 (SCAV-22) 自动挂载订阅器：无需反向修改本文件即可无侵入接入 DualSense WebHID 联动

@@ -37,13 +37,15 @@ import {
   V004_ROTOR_AIRSPACE_CAP,
   normalizeRotorTier,
   getRotorTierProfile,
-  computeRotorEtaSec,
+  estimateRotorTierArrivalSec,
   computeRotorPercentageFreight,
   evaluateInFlightCancelEligibility,
 } from '/src/程序化地图/空运三档与特种支援规则.mjs';
 import {
+  describeRotorLanding,
   getCostBadgeIconSvg,
   getTierBadgeCssClass,
+  rotorFreightRateText,
 } from './部署选机浮盘与拖放.mjs';
 export function registerDeployCargoModule(rt) {
   const {
@@ -98,7 +100,7 @@ export function registerDeployCargoModule(rt) {
 
   const TIER_SHORT_MODES = Object.freeze({
     parachute: '重型伞降',
-    lapes_extract: 'LAPES 拉投',
+    lapes_extract: '低空投送',
     tiltrotor_hover: '倾转短索',
     long_sling: '长索重吊',
     dual_hook_sling: '双钩吊运',
@@ -117,6 +119,7 @@ export function registerDeployCargoModule(rt) {
     const snap = runner?.getSnapshot?.() || null;
     const enforce = shouldEnforceEconomy() && Boolean(snap);
     const isSandbox = Boolean(snap?.sandboxInfinitePoints);
+    const isFree = !enforce || isSandbox;
     const balance = Number(snap?.balance) || 0;
     const unitCost = resolveUnitDeployCost(rec || { slug: '', iconKind: 'ifv' });
     const channel = rec?.channel || 'ground';
@@ -127,7 +130,6 @@ export function registerDeployCargoModule(rt) {
       const minTotalCheck = unitCost + effectiveFreight;
       const shortage = (enforce && !isSandbox) ? Math.max(0, minTotalCheck - balance) : 0;
       const prof = getRotorTierProfile(activeRotor);
-      const ratePct = Math.round(prof.freightRate * 100);
       const isGamepad = document.body.dataset.inputMode === 'gamepad';
       return {
         channel: 'ground',
@@ -137,8 +139,9 @@ export function registerDeployCargoModule(rt) {
         freightCost: effectiveFreight,
         shortage,
         isRearmDiscount: false,
-        badgeText: shortage > 0 ? `缺 ${shortage}` : String(isGamepad ? unitCost : minTotalCheck),
-        tooltipCost: `底价 ${unitCost} · ${prof.label}${ratePct > 0 ? ` +${ratePct}%` : ' 免运'} = 总计 ${minTotalCheck} 点`,
+        isFree,
+        badgeText: isFree ? '免扣点数' : (shortage > 0 ? `差 ${shortage} 点` : `${isGamepad ? unitCost : minTotalCheck} 点`),
+        tooltipCost: `默认运输机 ${prof.label} · 基础费用 ${unitCost} 点 + 运费 ${effectiveFreight} 点，合计 ${minTotalCheck} 点${isFree ? '（本局免扣点数）' : ''}`,
       };
     }
 
@@ -154,8 +157,9 @@ export function registerDeployCargoModule(rt) {
       freightCost: 0,
       shortage,
       isRearmDiscount: isRearmReady,
-      badgeText: shortage > 0 ? `缺 ${shortage}` : (isRearmReady ? `整备 ${effectiveCost}` : String(effectiveCost)),
-      tooltipCost: isRearmReady ? `机库复飞整备 22% = ${effectiveCost} 点（原价 ${unitCost}）` : `自飞出动造价 ${effectiveCost} 点（免运费）`,
+      isFree,
+      badgeText: isFree ? '免扣点数' : (shortage > 0 ? `差 ${shortage} 点` : `${isRearmReady ? '再出动 ' : ''}${effectiveCost} 点`),
+      tooltipCost: (isRearmReady ? `再次出动 ${effectiveCost} 点（基础费用 ${unitCost} 点的 22%）` : `部署费用 ${effectiveCost} 点（免运费）`) + (isFree ? '，本局免扣点数' : ''),
     };
   }
 
@@ -181,19 +185,19 @@ export function registerDeployCargoModule(rt) {
           delete badge.dataset.ecoPrevCost;
           badge.textContent = eco.badgeText;
         } else {
-          const structureKey = `${eco.channel}|${rec.iconKind || ''}`;
+          const numericBadge = !eco.isFree && eco.shortage <= 0 && !eco.isRearmDiscount;
+          const structureKey = `${eco.channel}|${rec.iconKind || ''}|${numericBadge}`;
           const prevCost = Number(badge.dataset.ecoPrevCost || 0);
           let valEl = badge.querySelector('.scv-cost-val');
           if (!valEl || badge.dataset.ecoStructureKey !== structureKey) {
             badge.dataset.ecoStructureKey = structureKey;
             badge.innerHTML = `${getCostBadgeIconSvg(eco.channel, rec.iconKind)}<span class="scv-cost-val">${eco.badgeText}</span>`;
           } else if (
-            eco.shortage <= 0
-            && !eco.isRearmDiscount
+            numericBadge
             && prevCost > 0
             && prevCost !== eco.effectiveCost
           ) {
-            animateNumberDelta(valEl, prevCost, eco.effectiveCost, { durationMs: 240 });
+            animateNumberDelta(valEl, prevCost, eco.effectiveCost, { durationMs: 240, suffix: ' 点' });
           } else {
             valEl.textContent = eco.badgeText;
           }
@@ -269,11 +273,11 @@ export function registerDeployCargoModule(rt) {
 
   function resolveDeliveryActionVerb(spec) {
     const mode = spec?.deliveryMode || AIRDROP_DELIVERY_MODES.PARACHUTE;
-    if (mode === AIRDROP_DELIVERY_MODES.LAPES_EXTRACT) return 'LAPES拉投';
-    if (mode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING) return '双机重吊';
+    if (mode === AIRDROP_DELIVERY_MODES.LAPES_EXTRACT) return '低空投送';
+    if (mode === AIRDROP_DELIVERY_MODES.TANDEM_HEAVY_SLING) return '双机吊运';
     if (mode === AIRDROP_DELIVERY_MODES.LONG_SLING_TWIN) return '长索双车';
     if (mode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_TWIN_SLING) return '双钩双车';
-    if (mode === AIRDROP_DELIVERY_MODES.TILTROTOR_HOVER) return '倾转投放';
+    if (mode === AIRDROP_DELIVERY_MODES.TILTROTOR_HOVER) return '投送';
     if (mode === AIRDROP_DELIVERY_MODES.LONG_SLING) return '长索吊运';
     if (mode === AIRDROP_DELIVERY_MODES.DUAL_HOOK_SLING) return '双钩吊运';
     if (mode === AIRDROP_DELIVERY_MODES.SPECOPS_RAMP) return '特战机降';
@@ -294,7 +298,7 @@ export function registerDeployCargoModule(rt) {
     }
     const live = getCardLiveDeployState(rec);
     if (live.deployDisabled) {
-      return { ok: false, reason: live.isCatFull ? '该兵种已达配额上限' : '当前不可部署' };
+      return { ok: false, reason: live.isCatFull ? '该兵种名额已满' : '当前不可部署' };
     }
     const summary = combatSystem.getDeployQuotaSummary();
     const catKey = live.catKey || rec.deployCategory || resolveDeployCategory(rec);
@@ -419,22 +423,20 @@ export function registerDeployCargoModule(rt) {
     return deployFilterState.cat === 'heli' || deployFilterState.cat === 'plane';
   }
 
-  function estimateRotorDistanceM(anchorPos = null) {
-    const mapBounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds || { minX: -4425, maxX: 4575, minZ: -4150, maxZ: 4850 };
+  /**
+   * 三档旋翼实飞到达秒数：锚点取选点预览点 → 镜头中心，口径与落点标绘、运输机实际航迹同源（estimateGroundAirliftArrival）。
+   */
+  function recBySlugForEta(slug) {
+    if (!slug) return null;
+    return (rt.v.deployCatalogCache || []).find(it => it.slug === slug) || { slug };
+  }
+
+  function estimateRotorTierEtaSecAtAnchor(tier, vehicleInfo = null) {
+    const mapBounds = physicsEngine?.b3Manifest?.bounds || b1Manifest.bounds || undefined;
     const previewPt = rt.v.interaction?.getState?.()?.deployPreview?.point || null;
-    const ax = Number.isFinite(anchorPos?.x)
-      ? anchorPos.x
-      : (Number.isFinite(previewPt?.x) ? previewPt.x : (Number.isFinite(state.center?.x) ? state.center.x : 0));
-    const az = Number.isFinite(anchorPos?.z)
-      ? anchorPos.z
-      : (Number.isFinite(previewPt?.z) ? previewPt.z : (Number.isFinite(state.center?.z) ? state.center.z : 85));
-    const dEdge = Math.min(
-      Math.abs(ax - mapBounds.minX),
-      Math.abs(mapBounds.maxX - ax),
-      Math.abs(az - mapBounds.minZ),
-      Math.abs(mapBounds.maxZ - az),
-    );
-    return Math.max(900, Math.min(4800, dEdge));
+    const ax = Number.isFinite(previewPt?.x) ? previewPt.x : (Number.isFinite(state.center?.x) ? state.center.x : 0);
+    const az = Number.isFinite(previewPt?.z) ? previewPt.z : (Number.isFinite(state.center?.z) ? state.center.z : 85);
+    return estimateRotorTierArrivalSec(tier, ax, az, vehicleInfo || {}, { bounds: mapBounds });
   }
 
   function ensureDeployTransportDockBuilt() {
@@ -473,17 +475,16 @@ export function registerDeployCargoModule(rt) {
       nameEl.textContent = prof.label;
       const freightEl = document.createElement('span');
       freightEl.className = 'scv-transport-freight';
-      freightEl.textContent = prof.freightRate > 0 ? `+${Math.round(prof.freightRate * 100)}%` : '免运';
+      freightEl.textContent = rotorFreightRateText(tier);
       topRow.append(dotEl, nameEl, freightEl);
 
       const subRow = document.createElement('span');
       subRow.className = 'scv-transport-card-sub';
       const modeEl = document.createElement('span');
       modeEl.className = 'scv-transport-mode';
-      modeEl.textContent = `${prof.speedLabel} ${prof.dispatchSpeedMps}m/s · ${prof.perkLabel}`;
+      modeEl.textContent = tier === 'v22' ? '落地击退尸群' : `${prof.shortLabel}投送`;
       const etaEl = document.createElement('span');
       etaEl.className = 'scv-transport-eta';
-      etaEl.textContent = '~35s';
       subRow.append(modeEl, etaEl);
 
       infoWrap.append(topRow, subRow);
@@ -503,6 +504,7 @@ export function registerDeployCargoModule(rt) {
       btn.type = 'button';
       btn.className = `scv-pick-tier-btn is-tier-${tier}`;
       btn.dataset.pickTier = tier;
+      btn.title = [`本次使用 ${prof.label}，送达时间随落点更新。`, describeRotorLanding(tier)].join('');
       btn.setAttribute('aria-pressed', 'false');
       const dot = document.createElement('i');
       dot.className = 'scv-rotor-dot';
@@ -512,10 +514,9 @@ export function registerDeployCargoModule(rt) {
       nm.textContent = prof.label;
       const eta = document.createElement('span');
       eta.className = 'scv-pick-tier-eta ui-mono';
-      eta.textContent = '30s';
       const badge1x = document.createElement('span');
       badge1x.className = 'scv-pick-tier-once';
-      badge1x.textContent = '1×';
+      badge1x.textContent = '本次';
       badge1x.hidden = true;
       btn.append(dot, nm, eta, badge1x);
       frag.append(btn);
@@ -538,9 +539,9 @@ export function registerDeployCargoModule(rt) {
     const fleet = transportAirdrop.getFleetAvailability();
     const ra = fleet?.rotorAirspace || { used: fleet.globalDeliveringCount || 0, cap: V004_ROTOR_AIRSPACE_CAP, remaining: fleet.globalRemaining ?? 8, slots: [] };
     if (deployDockFleetChipEl) {
-      deployDockFleetChipEl.textContent = `空域 ${ra.used}/${ra.cap}`;
+      deployDockFleetChipEl.textContent = `运输机占用 ${ra.used}/${ra.cap}`;
       deployDockFleetChipEl.classList.toggle('is-full', ra.remaining <= 0);
-      deployDockFleetChipEl.title = `全局 8 槽旋翼空域实时并发 ${ra.used}/${ra.cap}（固定翼 C-17 / C-130 不占旋翼槽）`;
+      deployDockFleetChipEl.title = `旋翼运输机已占用 ${ra.used} 个名额，共 ${ra.cap} 个。双机吊运占两个名额。`;
     }
     if (deployDockAirspacePipsEl) {
       const nodes = deployDockAirspacePipsEl.children;
@@ -552,7 +553,6 @@ export function registerDeployCargoModule(rt) {
     }
 
     const activeDefault = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
-    const distM = estimateRotorDistanceM();
     const hoverCost = (hoverInfo && hoverInfo.channel === 'ground')
       ? resolveUnitDeployCost(hoverInfo.rec || { slug: hoverInfo.slug, iconKind: hoverInfo.iconKind })
       : 0;
@@ -562,20 +562,19 @@ export function registerDeployCargoModule(rt) {
       if (!refs) continue;
       const prof = getRotorTierProfile(tier);
       const isSelected = tier === activeDefault;
-      const etaSec = Math.round(computeRotorEtaSec(tier, distM));
-      const ratePct = Math.round(prof.freightRate * 100);
+      const etaSec = estimateRotorTierEtaSecAtAnchor(tier, hoverInfo?.channel === 'ground' ? (hoverInfo.rec || hoverInfo) : null);
       const hoverFreight = hoverCost > 0 ? computeRotorPercentageFreight(hoverCost, tier) : 0;
 
       refs.freightEl.textContent = hoverCost > 0
-        ? (hoverFreight > 0 ? `+${hoverFreight}` : '免运')
-        : (ratePct > 0 ? `+${ratePct}%` : '免运');
-      refs.etaEl.textContent = `~${etaSec}s`;
+        ? (hoverFreight > 0 ? `运费 ${hoverFreight} 点` : '免运费')
+        : rotorFreightRateText(tier);
+      refs.etaEl.textContent = `约 ${etaSec} 秒`;
       refs.btn.classList.toggle('is-locked', isSelected);
       refs.btn.classList.toggle('is-compat', true);
       refs.btn.classList.toggle('is-incompat', false);
       refs.btn.classList.toggle('is-busy', ra.remaining <= 0);
       refs.btn.setAttribute('aria-pressed', String(isSelected));
-      refs.btn.title = `${prof.label}（${prof.shortLabel} · ${prof.dispatchSpeedMps}m/s · ${ratePct > 0 ? `运费 +${ratePct}%` : '0% 免运费'} · 预计 ~${etaSec}s${tier === 'v22' ? ' · 落地 2.2s 强下洗震退' : ''}）· 点击设为默认投送档`;
+      refs.btn.title = `将 ${prof.label} 设为默认运输机。约 ${etaSec} 秒送达，${rotorFreightRateText(tier)}。${describeRotorLanding(tier)}`;
     }
     return { showDock: !showExempt, fleet };
   }
@@ -617,15 +616,14 @@ export function registerDeployCargoModule(rt) {
     }
 
     const activeTier = normalizeRotorTier(lim.preferredTier || rt.v.deployPreferredTier || rt.v.deployDefaultRotorTier || 'ch53');
-    const distM = estimateRotorDistanceM();
     if (deployPickTierPillsEl) {
       deployPickTierPillsEl.hidden = false;
       for (const tier of V004_ROTOR_TIER_ORDER) {
         const ref = deployPickTierBtnRefs.get(tier);
         if (!ref) continue;
         const isAct = tier === activeTier;
-        const eta = Math.round(computeRotorEtaSec(tier, distM));
-        ref.eta.textContent = `${eta}s`;
+        const eta = estimateRotorTierEtaSecAtAnchor(tier, (cargoManifest && cargoManifest[0]) || recBySlugForEta(activeSlug));
+        ref.eta.textContent = `约${eta}秒`;
         ref.btn.classList.toggle('is-active', isAct);
         ref.btn.setAttribute('aria-pressed', String(isAct));
         ref.badge1x.hidden = !(isAct && rt.v.deployPickTempOverride);
@@ -698,7 +696,7 @@ export function registerDeployCargoModule(rt) {
     if ((fleet?.rotorAirspace?.remaining ?? fleet.globalRemaining) <= 0) {
       pushHudToast(
         `旋翼空域已满（${fleet.globalDeliveringCount}/${fleet.globalLimit}）`,
-        '待在途旋翼机脱钩离场后即刻释放名额',
+        '运输机卸货离场后会释放名额',
         'var(--ui-state-warn)',
       );
     }
@@ -717,6 +715,15 @@ export function registerDeployCargoModule(rt) {
     const balance = Number(snap?.balance) || 0;
     const isInf = !shouldEnforceEconomy() || Boolean(snap?.sandboxInfinitePoints);
 
+    function showGroundQuote(quote) {
+      if (!pickCostEl) return;
+      const shortage = isInf ? 0 : Math.max(0, quote.totalCost - balance);
+      pickCostEl.hidden = false;
+      pickCostEl.textContent = isInf ? '免扣点数' : `总价 ${quote.totalCost} 点${shortage ? `\n还差 ${shortage} 点` : ''}`;
+      pickCostEl.title = `基础费用 ${quote.unitCostTotal} 点 + 运费 ${quote.freightCost} 点${isInf ? '（本局免扣点数）' : ''}`;
+      pickCostEl.classList.toggle('is-cant-afford', shortage > 0);
+    }
+
     if (cargoManifest && cargoManifest.isMixed && cargoManifest.spec) {
       const chipRes = syncDeployPickCarrierChip(activeSlug, cargoManifest, null);
       const mixedQuote = computeDeploymentQuote({
@@ -727,24 +734,17 @@ export function registerDeployCargoModule(rt) {
       if (deployPickQtySegEl) {
         deployPickQtySegEl.hidden = false;
         if (deployPickAircraftLblEl) {
-          deployPickAircraftLblEl.textContent = `混编 ${mixedQuote.sortieCount || 1}架 · ${cargoManifest.count}辆`;
+          deployPickAircraftLblEl.textContent = `${mixedQuote.sortieCount || 1} 架次 · 共 ${cargoManifest.count} 辆`;
         }
         deployPickQtySegEl.querySelectorAll('.ui-deploy-qty-btn').forEach(btn => {
           btn.hidden = true;
         });
       }
-      if (pickCostEl) {
-        pickCostEl.hidden = false;
-        const short = isInf ? 0 : Math.max(0, mixedQuote.totalCost - balance);
-        pickCostEl.textContent = short > 0
-          ? `总价 ${mixedQuote.totalCost} (缺${short})`
-          : `总价 ${mixedQuote.totalCost} (${mixedQuote.unitCostTotal}+${mixedQuote.freightCost})`;
-        pickCostEl.classList.toggle('is-cant-afford', short > 0);
-      }
+      showGroundQuote(mixedQuote);
       if (deployPickHintEl) {
         deployPickHintEl.textContent = chipRes.compatCount > 1
-          ? '左键呼叫混编空投 · 按住拖定方向 · Tab 切机 · 右键返桌'
-          : '左键呼叫混编空投 · 按住拖定方向 · 右键返桌';
+          ? '左键呼叫混编空投 · 按住拖定方向 · Tab 切换运输机 · 右键返回增援面板'
+          : '左键呼叫混编空投 · 按住拖定方向 · 右键返回增援面板';
       }
       return { isGround: true, isMixedCargo: true, maxCount: cargoManifest.count, spec: cargoManifest.spec };
     }
@@ -755,8 +755,8 @@ export function registerDeployCargoModule(rt) {
     const isShiftRapid = Boolean(rt.v.shiftKeyHeld || rapidWaves > 0);
     deployPickBannerEl?.classList.toggle('is-shift-rapid', isShiftRapid);
     const shiftHintText = rapidWaves > 0
-      ? `Shift 连拍 · 已派 ${rapidWaves} 波 · 松开完成`
-      : 'Shift 连拍 · 连续左键投送 · 松开完成';
+      ? `Shift 连续部署 · 已派 ${rapidWaves} 波 · 松开完成`
+      : 'Shift 连续部署 · 左键选择落点 · 松开 Shift 结束';
 
     if (!limits.isGround) {
       rt.v.deployBatchCount = 1;
@@ -765,13 +765,12 @@ export function registerDeployCargoModule(rt) {
       if (pickCostEl) {
         const eco = resolveCardEconomyDisplay(info.rec || { slug: activeSlug, channel: info.channel, iconKind: info.iconKind });
         pickCostEl.hidden = false;
-        pickCostEl.textContent = eco.shortage > 0
-          ? `${eco.isRearmDiscount ? '复飞整备' : '造价'} ${eco.effectiveCost} (缺${eco.shortage})`
-          : `${eco.isRearmDiscount ? '复飞整备 22% · ' : '出动 '}${eco.effectiveCost} 点`;
+        pickCostEl.textContent = isInf ? '免扣点数' : `${eco.isRearmDiscount ? '再次出动' : '出动'} ${eco.effectiveCost} 点${eco.shortage ? ` · 还差 ${eco.shortage} 点` : ''}`;
+        pickCostEl.title = eco.tooltipCost;
         pickCostEl.classList.toggle('is-cant-afford', eco.shortage > 0);
       }
       if (deployPickHintEl) {
-        deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键单拍 · 按住 Shift 连拍 · 右键返桌';
+        deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键部署 · 按住 Shift 连续部署 · 右键返回增援面板';
       }
       return limits;
     }
@@ -789,18 +788,11 @@ export function registerDeployCargoModule(rt) {
       tier: limits.preferredTier,
       deliveryMode: limits.spec?.deliveryMode,
     });
-    if (pickCostEl) {
-      pickCostEl.hidden = false;
-      const short = isInf ? 0 : Math.max(0, pickQuote.totalCost - balance);
-      pickCostEl.textContent = short > 0
-        ? `总价 ${pickQuote.totalCost} (缺${short})`
-        : `总价 ${pickQuote.totalCost} (${pickQuote.unitCostTotal}+${pickQuote.freightCost})`;
-      pickCostEl.classList.toggle('is-cant-afford', short > 0);
-    }
+    showGroundQuote(pickQuote);
     if (deployPickQtySegEl) {
       deployPickQtySegEl.hidden = false;
       if (deployPickAircraftLblEl) {
-        deployPickAircraftLblEl.textContent = limits.spec?.aircraftPerVehicle === 2 ? '双机' : '单机';
+        deployPickAircraftLblEl.textContent = '数量';
       }
       deployPickQtySegEl.querySelectorAll('.ui-deploy-qty-btn').forEach(btn => {
         const q = Number(btn.dataset.deployQty) || 1;
@@ -810,12 +802,12 @@ export function registerDeployCargoModule(rt) {
         btn.classList.toggle('active', q === rt.v.deployBatchCount);
         btn.setAttribute('aria-pressed', String(q === rt.v.deployBatchCount));
         btn.title = overLimit
-          ? `${limits.spec.label} 承运此车型单机上限 ${limits.maxCount} 辆`
-          : `点击切换为单机空投 ${q} 辆`;
+          ? `本次最多投送 ${limits.maxCount} 辆`
+          : `本次投送 ${q} 辆`;
       });
     }
     if (deployPickHintEl) {
-      deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键单拍 · 按住 Shift 连拍 · 滚轮缩放 · Tab 切档';
+      deployPickHintEl.textContent = isShiftRapid ? shiftHintText : '左键部署 · 按住 Shift 连续部署 · Tab 切换运输方案';
     }
     return limits;
   }
@@ -854,7 +846,7 @@ export function registerDeployCargoModule(rt) {
       usedTicket,
     });
     if (!evalRes.allowed) {
-      pushHudToast('无法撤单', evalRes.reason || '已进入进近锁定窗口', 'var(--ui-state-warn)');
+      pushHudToast('无法取消增援', evalRes.reason || '运输机已接近落点', 'var(--ui-state-warn)');
       return { handled: true, cancelled: false, reason: evalRes.reason };
     }
 
@@ -870,8 +862,8 @@ export function registerDeployCargoModule(rt) {
       usedTicket,
     }) || { refund: unitCostTotal, sunkFreight: freightCost };
     pushHudToast(
-      `已紧急撤单：${unit?.shortName || bestDrop.slug}`,
-      `退还车价 +${credit.refund} 点（沉没运费 ${credit.sunkFreight} 点不退）`,
+      `已取消增援 · ${unit?.shortName || bestDrop.slug}`,
+      `退还基础费用 ${credit.refund} 点（运费 ${credit.sunkFreight} 点不退）`,
       'var(--ui-state-safe)',
     );
     syncDeployLiveTransportAvailability();

@@ -1,3 +1,4 @@
+import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 战术交互器装配、AirLab/HordeLab 实验控制器与视角控制（SCAV-119 拆解自 预览入口.html）
 import * as THREE from 'three';
 import { computeHorPlusCameraFrustum } from '/src/程序化地图/渲染基线.mjs';
@@ -60,7 +61,6 @@ export function registerInteractionLabsModule(rt) {
   const renderInspector = (...args) => rt.fn.renderInspector(...args);
   const renderPipWindow = (...args) => rt.fn.renderPipWindow(...args);
   const renderUnitDetailCard = (...args) => rt.fn.renderUnitDetailCard(...args);
-  const resetDefaultRosterFlow = (...args) => rt.fn.resetDefaultRosterFlow(...args);
   const resolveDeployBatchLimits = (...args) => rt.fn.resolveDeployBatchLimits(...args);
   const setAspectProfile = (...args) => rt.fn.setAspectProfile(...args);
   const setDeckExpanded = (...args) => rt.fn.setDeckExpanded(...args);
@@ -121,7 +121,11 @@ export function registerInteractionLabsModule(rt) {
         minimapBox: document.getElementById('hud-minimap-box'),
         minimapScreenToWorld: (e, boxEl) => minimapEngine.screenEventToWorld(e, boxEl, state),
         hudBridge: {
+          onPrimarySelection: id => rt.radio?.select(id),
+          onMovement: (result, planes) => rt.radio?.command(result, planes),
+          onUnitsStopped: ids => rt.radio?.stop(ids),
           syncCombatHud,
+          requestRosterReset: () => rt.fn.requestRosterReset(),
           pushToast: pushHudToast,
           updateHudText,
           syncEditorDrawer,
@@ -238,7 +242,7 @@ export function registerInteractionLabsModule(rt) {
             if (reason === 'right_click' && state.deployPickReturnTable) {
               state.deployPickReturnTable = false;
               setDeployDrawerOpen(true);
-              pushHudToast('已返回增援发牌桌', '继续挑选单位或调整旋翼运力档位', 'var(--ui-state-select)');
+              pushHudToast('已返回增援面板', '可继续选择单位或更换运输方案', 'var(--ui-state-select)');
               return true;
             }
             state.deployPickReturnTable = false;
@@ -320,6 +324,7 @@ export function registerInteractionLabsModule(rt) {
           },
           setFixedWingOrbitZone: (ids, point, orbitRadius = null) => {
             if (!Array.isArray(ids) || !point) return { handled: false, toasted: false };
+            const accepted = [];
             let anySprint = false;
             let firstPlane = null;
             for (const id of ids) {
@@ -332,6 +337,7 @@ export function registerInteractionLabsModule(rt) {
                 u.queue = [];
                 u.commandStatus = null;
                 const res = fixedWingBase.setOrbitZone(u, point, orbitRadius, { sprint: 'auto', audioBridge: airAudio });
+                if (res?.ok) accepted.push(id);
                 if (res?.sprinting) anySprint = true;
               }
             }
@@ -346,6 +352,7 @@ export function registerInteractionLabsModule(rt) {
               toasted = true;
             }
             return {
+              accepted,
               handled: Boolean(firstPlane),
               sprinting: anySprint,
               customRadius: Number.isFinite(orbitRadius),
@@ -449,7 +456,7 @@ export function registerInteractionLabsModule(rt) {
                 slots: [
                   {
                     id: 'deployDrawer',
-                    label: '增援部署',
+                    label: '增援面板',
                     key: 'B',
                     modeTag: '抽屉',
                     iconType: 'hud',
@@ -461,9 +468,9 @@ export function registerInteractionLabsModule(rt) {
                   null,
                   {
                     id: 'defaultRoster',
-                    label: '默认编队',
-                    key: 'F9',
-                    modeTag: '召唤',
+                    label: '替换为默认编队',
+                    key: COMMAND_KEYS.replace,
+                    modeTag: '替换',
                     iconType: 'hud',
                     iconName: 'reset',
                     tone: 'neutral',
@@ -573,7 +580,7 @@ export function registerInteractionLabsModule(rt) {
                     id: 'fw_evacuate',
                     label: isRtb ? '取消撤离' : (isEvac ? '重新进场' : '撤离战区'),
                     key: 'T',
-                    modeTag: 'RTB',
+                    modeTag: '返航',
                     iconType: 'hud',
                     iconName: 'evacuate',
                     tone: 'danger',
@@ -745,7 +752,7 @@ export function registerInteractionLabsModule(rt) {
               return true;
             }
             if (slot.id === 'defaultRoster') {
-              resetDefaultRosterFlow();
+              rt.fn.requestRosterReset();
               return true;
             }
             if (slot.id === 'resetView') {

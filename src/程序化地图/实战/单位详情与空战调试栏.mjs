@@ -1,3 +1,4 @@
+import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 编组浮窗、手柄焦点栏、画中画模式与空战实验面板（SCAV-119 拆解自 预览入口.html）
 import { MAX_HERO_UNITS } from '/src/程序化地图/场景运行.mjs';
 import {
@@ -77,7 +78,7 @@ export function registerUnitDetailModule(rt) {
 
   function getControlGroupsSnapshot() {
     const map = {};
-    for (let k = 1; k <= 6; k++) {
+    for (let k = 1; k <= COMMAND_KEYS.groups; k++) {
       const key = String(k);
       map[key] = rt.v.interaction?.selectionCtrl?.getControlGroupAliveIds?.(key) || [];
     }
@@ -310,7 +311,7 @@ export function registerUnitDetailModule(rt) {
       const isLow = bingoSt === 'low';
       if (lblEl) lblEl.textContent = '战术燃油';
       if (valEl) {
-        valEl.textContent = isBingo ? `BINGO ${fuelPct}%` : `${fuelPct}%`;
+        valEl.textContent = isBingo ? `低油 ${fuelPct}%` : `${fuelPct}%`;
         valEl.style.color = isBingo ? 'var(--ui-state-danger)' : (isLow ? 'var(--ui-state-warn)' : 'var(--ui-text-primary)');
       }
       if (fillEl) {
@@ -396,7 +397,7 @@ export function registerUnitDetailModule(rt) {
     }
     if (spanLbl) spanLbl.textContent = `${Math.round(state.span || 135)}m`;
     if (padPageLbl) padPageLbl.textContent = state.cmdPage === 'move' ? '机动' : '攻击';
-    if (padTitle) padTitle.textContent = state.r2CmdLayer ? '菱盘就绪' : '武器菱盘';
+    if (padTitle) padTitle.textContent = state.r2CmdLayer ? '指令就绪' : '指令菜单';
 
     if (!isGp) return;
     const ctxBar = document.getElementById('hud-gp-context-bar');
@@ -427,7 +428,7 @@ export function registerUnitDetailModule(rt) {
     const prevHidden = shoulderEl ? shoulderEl.hidden : true;
     hostCg.replaceChildren();
     const activeSlots = [];
-    for (let slot = 1; slot <= 6; slot++) {
+    for (let slot = 1; slot <= COMMAND_KEYS.groups; slot++) {
       const slotKey = String(slot);
       const savedIds = rt.v.interaction?.selectionCtrl?.getControlGroupAliveIds?.(slotKey) || [];
       if (savedIds.length > 0) {
@@ -445,7 +446,7 @@ export function registerUnitDetailModule(rt) {
         const allSelected = savedIds.every(id => combatSystem.selectedIds.has(id));
         btn.className = `scv-cg-btn has-group${allSelected ? ' active' : ''}`;
         btn.innerHTML = `<span class="scv-cg-num">${slotKey}</span><em class="scv-cg-badge">×${savedIds.length}</em>`;
-        btn.title = `战术编组 #${slotKey} (${savedIds.length} 单位 · 点击召回 / 双击聚焦 / Shift+${slotKey} 覆盖)`;
+        btn.title = `快捷编组 ${slotKey}（${savedIds.length} 个单位 · 单击选中，双击定位，${COMMAND_KEYS.save}+${slotKey} 覆盖）`;
         btn.addEventListener('click', () => {
           rt.v.interaction?.selectionCtrl?.recallControlGroup?.(slotKey);
           syncCombatHud();
@@ -478,7 +479,7 @@ export function registerUnitDetailModule(rt) {
       staticBtn.setAttribute('aria-pressed', isStatic ? 'true' : 'false');
     }
     if (modeTxt) {
-      modeTxt.textContent = isStatic ? '静态' : 'LIVE';
+      modeTxt.textContent = isStatic ? '静态' : '实时';
     }
     const angleBtn = document.getElementById('btn-pip-angle');
     if (angleBtn) {
@@ -626,7 +627,7 @@ export function registerUnitDetailModule(rt) {
       const nameEl = document.getElementById('insp-name');
       if (nameEl) nameEl.textContent = '无在场单位';
       const subEl = document.getElementById('insp-sub');
-      if (subEl) subEl.textContent = isAirLabMode ? '战机已撤离战区 · 可点击重新进场' : '按 B 从左上增援部署新载具';
+      if (subEl) subEl.textContent = isAirLabMode ? '战机已撤离战区 · 可点击重新进场' : '按 B 打开增援面板新载具';
       const chBadgeEl = document.getElementById('insp-ch-badge');
       if (chBadgeEl) {
         chBadgeEl.textContent = 'STANDBY';
@@ -676,7 +677,7 @@ export function registerUnitDetailModule(rt) {
 
     const chBadgeEl = document.getElementById('insp-ch-badge');
     if (chBadgeEl) {
-      chBadgeEl.textContent = u.channel === 'heli' ? 'HELI' : (u.channel === 'plane' ? 'AIR' : 'GROUND');
+      chBadgeEl.textContent = u.channel === 'heli' ? '旋翼' : (u.channel === 'plane' ? '固定翼' : '地面');
       chBadgeEl.style.color = `var(--ui-ch-${u.channel})`;
     }
 
@@ -715,7 +716,7 @@ export function registerUnitDetailModule(rt) {
           : `${lbl}${qStr}`;
       } else {
         cmdTxt = u.commandStatus?.status === 'rejected'
-          ? `拒收:${u.commandStatus.reason}`
+          ? `操作未完成:${u.commandStatus.reason}`
           : u.commandStatus?.status === 'pending'
             ? '规划路径'
             : followOn
@@ -742,7 +743,7 @@ export function registerUnitDetailModule(rt) {
       const isLow = bingoState === 'low';
       const barCol = isBingo ? 'var(--ui-state-danger)' : (isLow ? 'var(--ui-state-warn)' : 'var(--ui-ch-plane)');
       if (hpTxt) {
-        hpTxt.textContent = isBingo ? `BINGO ${fuelPct}%` : `油${fuelPct}%`;
+        hpTxt.textContent = isBingo ? `低油 ${fuelPct}%` : `油${fuelPct}%`;
         hpTxt.style.color = isBingo ? 'var(--ui-state-danger)' : (isLow ? 'var(--ui-state-warn)' : 'var(--ui-text-primary)');
       }
       hpTrackEl?.classList.toggle('is-critical', isBingo);
@@ -959,7 +960,7 @@ export function registerUnitDetailModule(rt) {
         { txt: '模拟低油', tip: '将余油设为当前动态 Bingo 红线 +5%，验证低油预警', action: 'fuel-low', active: d.bingoState === 'low' },
         { txt: '触发Bingo', tip: '将余油压低至动态 Bingo 红线下方，触发自动强制返航整备', action: 'fuel-bingo', danger: true, active: d.bingoState === 'bingo' || d.bingoState === 'rtb_bingo' },
         { txt: d.fuelPaused ? '已冻结✓' : '冻结耗油', tip: '暂停或恢复固定翼燃油消耗（便于长时调特效）', action: 'fuel-freeze', active: d.fuelPaused },
-        { txt: d.autoRtbOnWinchester ? '弹罄自返✓' : '弹罄自返关', tip: '切换全对地弹药耗尽（WINCHESTER）后是否自动返航（可按 T/右键召回）', action: 'toggle-auto-rtb-winchester', active: Boolean(d.autoRtbOnWinchester) },
+        { txt: d.autoRtbOnWinchester ? '弹罄自返✓' : '弹罄自返关', tip: '切换全对地弹药耗尽后是否自动返航（可按 T/右键召回）', action: 'toggle-auto-rtb-winchester', active: Boolean(d.autoRtbOnWinchester) },
         { txt: '清空弹药', tip: '一键打空全部对地弹药，验证 Winchester 弹罄提示与自动返航', action: 'deplete-ammo', danger: true, active: d.winchesterState !== 'nominal' },
       ],
     };

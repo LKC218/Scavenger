@@ -3,7 +3,7 @@
  */
 
 import { cycleOverlappingUnits } from '../界面规范/图标与标绘.mjs';
-import { isUnitAllowedByChannel } from './契约与仲裁.mjs';
+import { COMMAND_KEYS, isUnitAllowedByChannel } from './契约与仲裁.mjs';
 import { projectAirAnchorToGroundFocus } from './镜头控制.mjs';
 
 const VALID_CHANNELS = new Set(['all', 'ground', 'heli', 'plane', 'air']);
@@ -29,6 +29,7 @@ export function createSelectionAndGroupController({
   onRequestFallbackFollow = null,
   onSampleEmptyHover = null,
   onChange = null,
+  onPrimarySelection = null,
   onHoverChange = null,
   onToast = null,
 } = {}) {
@@ -99,7 +100,8 @@ export function createSelectionAndGroupController({
     }
   }
 
-  function syncPrimaryAndAdapter() {
+  function syncPrimaryAndAdapter(player = false) {
+    const previous = primaryUnitId;
     const allowedSet = new Set(getAllowedUnits().map(u => u.id));
     for (const id of [...selectedIds]) {
       if (!allowedSet.has(id)) selectedIds.delete(id);
@@ -109,6 +111,7 @@ export function createSelectionAndGroupController({
     }
     adapter?.setSelection?.([...selectedIds], primaryUnitId);
     syncFollowRelay();
+    if (player && previous !== primaryUnitId) onPrimarySelection?.(primaryUnitId);
     onChange?.({
       selectedIds: [...selectedIds],
       primaryUnitId,
@@ -117,16 +120,18 @@ export function createSelectionAndGroupController({
     });
   }
 
-  function setSelection(ids, { silent = false } = {}) {
+  function setSelection(ids, { silent = false, primaryId = null } = {}) {
+    const previous = primaryUnitId;
     const allowedSet = new Set(getAllowedUnits().map(u => u.id));
     selectedIds.clear();
     for (const id of ids || []) {
       if (allowedSet.has(id)) selectedIds.add(id);
     }
-    primaryUnitId = selectedIds.values().next().value || null;
+    primaryUnitId = selectedIds.has(primaryId) ? primaryId : selectedIds.values().next().value || null;
     adapter?.setSelection?.([...selectedIds], primaryUnitId);
     syncFollowRelay();
     if (!silent) {
+      if (previous !== primaryUnitId) onPrimarySelection?.(primaryUnitId);
       onChange?.({
         selectedIds: [...selectedIds],
         primaryUnitId,
@@ -179,7 +184,7 @@ export function createSelectionAndGroupController({
     } else {
       selectedIds.add(unitId);
     }
-    syncPrimaryAndAdapter();
+    syncPrimaryAndAdapter(true);
     return [...selectedIds];
   }
 
@@ -240,7 +245,7 @@ export function createSelectionAndGroupController({
   }
 
   /**
-   * 圆形声呐笔刷查询：返回距屏幕中心点 radiusPx 像素内的全部频道允许单位 ID。
+   * 圆形声呐笔刷查询：返回距屏幕中心点 radiusPx 像素内的全部单位允许单位 ID。
    */
   function queryUnitsInCircle(centerLocalPt, radiusPx) {
     if (!centerLocalPt || !Number.isFinite(radiusPx) || radiusPx <= 0) return [];
@@ -286,7 +291,7 @@ export function createSelectionAndGroupController({
     const next = append ? [...new Set([...selectedIds, ...picked])] : picked;
     setSelection(next, { silent });
     if (!silent && picked.length > 0) {
-      onToast?.(`声呐已刷选 ${next.length} 辆载具`, '按 □ 下令或长按设定朝向', 'select');
+      onToast?.(`已选中 ${next.length} 个单位`, '按 □ 下令或长按设定朝向', 'select');
     }
     return next;
   }
@@ -422,8 +427,8 @@ export function createSelectionAndGroupController({
     const curIdx = Math.max(0, order.indexOf(channelFilter));
     const next = order[(curIdx + (dir >= 0 ? 1 : -1) + order.length) % order.length];
     setChannelFilter(next);
-    const labels = { all: '全部频道', ground: '地面频道', heli: '旋翼频道', plane: '固定翼频道' };
-    onToast?.(`频道筛选：${labels[next] || next}`, '', next === 'all' ? 'select' : next);
+    const labels = { all: '全部单位', ground: '地面单位', heli: '旋翼机', plane: '固定翼飞机' };
+    onToast?.(`单位筛选 · ${labels[next] || next}`, '', next === 'all' ? 'select' : next);
     return next;
   }
 
@@ -554,6 +559,10 @@ export function createSelectionAndGroupController({
   function saveControlGroup(slotKey) {
     const key = String(slotKey);
     const ids = [...selectedIds];
+    if (!ids.length) {
+      onToast?.('未保存快捷编组', '请先选择单位，原编组已保留', 'warn');
+      return [];
+    }
     controlGroups.set(key, ids);
     onChange?.({
       selectedIds: [...selectedIds],
@@ -561,7 +570,7 @@ export function createSelectionAndGroupController({
       channelFilter,
       followModeActive,
     });
-    onToast?.(`已保存编组 ${key}`, `${ids.length} 辆载具 · 点击底栏槽位或 Alt+${key} 召回`, 'select');
+    onToast?.(`已保存快捷编组 ${key}`, `${ids.length} 个单位 · 按 ${COMMAND_KEYS.recall}+${key} 选中`, 'select');
     return ids;
   }
 
@@ -569,7 +578,7 @@ export function createSelectionAndGroupController({
     const key = String(slotKey);
     const saved = controlGroups.get(key);
     if (!saved || !saved.length) {
-      onToast?.(`编组 ${key} 尚未保存`, `选中单位后按 Shift+${key} 保存`, 'warn');
+      onToast?.(`编组 ${key} 尚未保存`, `选中单位后按 ${COMMAND_KEYS.save}+${key} 保存`, 'warn');
       return [];
     }
     const aliveMap = new Map(getAliveUnits().map(u => [u.id, u]));
@@ -582,7 +591,7 @@ export function createSelectionAndGroupController({
     channelFilter = autoChannel;
     adapter?.setChannelFilter?.(channelFilter);
     setSelection(validUnits.map(u => u.id));
-    onToast?.(`已召回编组 ${key}`, `${validUnits.length} 辆载具 · 频道 ${autoChannel}`, 'select');
+    onToast?.(`已选中快捷编组 ${key}`, `共 ${validUnits.length} 个单位`, 'select');
     return validUnits.map(u => u.id);
   }
 
@@ -590,7 +599,7 @@ export function createSelectionAndGroupController({
     const curFollow = cameraCtrl?.getFollowUnitId?.();
     if (curFollow && isExternalFollowTarget?.(curFollow)) {
       cameraCtrl?.resetFollowOffset?.();
-      onToast?.('已归中追踪中的运输机', 'Q/E 旋转 · 滚轮缩放 · 按 G 退出锁机', 'select');
+      onToast?.('已归中追踪中的运输机', 'Q/E 旋转 · 滚轮缩放 · 按 G 退出跟随', 'select');
       return { recenteredExternal: true };
     }
     const chosen = getAllowedUnits().filter(u => selectedIds.has(u.id));

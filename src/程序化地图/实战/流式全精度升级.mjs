@@ -310,7 +310,7 @@ export function registerFullPrecisionModule(rt) {
         support.compactForRuntime();
         markStage('packedHeightApplyMs');
       }
-      bootCurtainCtrl.setStage('03/05', '正在升级 2m 精高程与 1152×1152 地表纹理…', 56);
+      bootCurtainCtrl.setStage('03/05', '正在加载地形细节…', 56);
       await yieldToMain();
       if (shouldAbort()) return;
 
@@ -352,7 +352,7 @@ export function registerFullPrecisionModule(rt) {
       buildingSystem.buildingIndex = fullBldgIdx;
       combatSystem.fogOfWar?.invalidateOcclusionCache?.();
       markStage('scvbFetchDecodeMs');
-      bootCurtainCtrl.setStage('03/05', '正在装填 9.3 万建筑空间索引与远景包络…', 64);
+      bootCurtainCtrl.setStage('03/05', '正在加载建筑和远景…', 64);
       await yieldToMain();
       if (shouldAbort()) return;
 
@@ -587,7 +587,7 @@ export function registerFullPrecisionModule(rt) {
         }
       }
       markStage('roadsCompileMountMs');
-      bootCurtainCtrl.setStage('03/05', '正在同步 GPU 纹理缓冲与战场基准面…', 82);
+      bootCurtainCtrl.setStage('03/05', '正在加载地表…', 82);
 
       state.upgradeStageTimings = stageTimings;
       state.perfDiag.upgradeEndMs = Number(performance.now().toFixed(1));
@@ -639,7 +639,7 @@ export function registerFullPrecisionModule(rt) {
 
       state.upgradeInProgress = false;
       state.fullPrecisionReady = true;
-      bootCurtainCtrl.setStage('04/05', state.editorMode ? '正在同步编辑器地形与建筑层…' : '正在装填战区感染集群与战斗态…', 86);
+      bootCurtainCtrl.setStage('04/05', state.editorMode ? '正在同步编辑器地形与建筑层…' : '正在生成尸群…', 86);
       vfxEngine?.setPackedHeightTexture?.(rt.v.activePackedHeightRef, b1Manifest.bounds);
       vfxEngine?.realignCratersToTerrain?.();
       rt.v.airLabController?.realignAllToTerrain?.();
@@ -869,6 +869,16 @@ export function registerFullPrecisionModule(rt) {
           fm0.visible = true;
         }
         scene.add(shadowDummyGroup);
+        // 首次切换不同材质的兵牌会同步编译实况窗着色器。只预热已经随编队载入的模型，
+        // 不改变选区或请求额外资源，最后仍由当前选中单位绘制正式预览。
+        if (document.documentElement.dataset.fieldHud && !bypassBootCurtain && combatSystem.selectedUnitId) {
+          const seen = new Set();
+          for (const unit of combatSystem.heroUnits.slice(0,6)) {
+            if (unit.id === combatSystem.selectedUnitId || !unit.node?.visible || seen.has(unit.slug)) continue;
+            seen.add(unit.slug);
+            renderPipWindow(performance.now(), {force:true, warmupUnit:unit});
+          }
+        }
         renderPipWindow(performance.now(), { force: true });
         renderMainScene();
         scene.remove(shadowDummyGroup);
@@ -944,12 +954,12 @@ export function registerFullPrecisionModule(rt) {
               const remainingBudget = () => Math.max(0, deadlineMs - performance.now());
 
               try {
-                bootCurtainCtrl.setStage('03/05', '正在流式加载 2m 精高程、建筑与跑道…', 48);
+                bootCurtainCtrl.setStage('03/05', '正在加载地形、建筑和跑道…', 48);
                 await Promise.race([upgradeTask, waitMsSingle(remainingBudget())]);
                 if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
 
                 if (!state.editorMode && !isAirLabMode && initialHordePopulation > 0 && remainingBudget() > 200) {
-                  bootCurtainCtrl.setStage('04/05', '正在装填战区感染集群与战斗碰撞体…', 88);
+                  bootCurtainCtrl.setStage('04/05', '正在生成尸群和场景障碍…', 88);
                   await Promise.race([
                     ensureHordeAssetsBooted(),
                     waitMsSingle(Math.min(4000, remainingBudget())),
@@ -957,7 +967,7 @@ export function registerFullPrecisionModule(rt) {
                   if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
                 }
 
-                bootCurtainCtrl.setStage('05/05', '正在静默预热 GPU 首帧着色器与光影…', 95);
+                bootCurtainCtrl.setStage('05/05', '正在准备光影效果…', 95);
                 await waitRafFrames(1);
                 if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
                 try {
@@ -969,7 +979,7 @@ export function registerFullPrecisionModule(rt) {
 
                 const holdLeftMs = Math.max(0, MIN_HOLD_MS - (performance.now() - tStartBoot));
                 if (holdLeftMs > 16) {
-                  bootCurtainCtrl.setStage('05/05', '全精度战区已就绪，校准战术链路…', 99);
+                  bootCurtainCtrl.setStage('05/05', '战场已就绪，即将进入…', 99);
                   await waitMsSingle(holdLeftMs);
                   if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
                 }

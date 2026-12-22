@@ -25,9 +25,9 @@ import {
 import { TransportAirdropController } from '../../src/程序化地图/运输机空投.mjs';
 
 let passed = 0;
-function runCase(name, fn) {
+async function runCase(name, fn) {
   try {
-    fn();
+    await fn();
     passed += 1;
     console.log(`  [PASS] ${name}`);
   } catch (err) {
@@ -38,7 +38,7 @@ function runCase(name, fn) {
 
 console.log('=== SCAV-121 方案 1 · 旋翼五段式拟真机动与平滑过渡单测 ===');
 
-runCase('1. 远快近重入场初速包络：9km 远距保满速、短距 350m 平滑降入减速带', () => {
+await runCase('1. 远快近重入场初速包络：9km 远距保满速、短距 350m 平滑降入减速带', () => {
   const ch53Far = computeRotorInitialSpeed({ spawnDistM: 3200, cruiseSpeedMps: 75, decelDistM: 400, profileKey: 'ch53' });
   assert.equal(ch53Far, 75, '9km 远距生成应保持 75 m/s 满速以保障战场 ETA');
 
@@ -49,7 +49,7 @@ runCase('1. 远快近重入场初速包络：9km 远距保满速、短距 350m �
   assert.ok(v22Near >= 54 && v22Near <= 66, `V-22 350m 近距初速应在减速曲线内，实际=${v22Near}`);
 });
 
-runCase('2. 四型旋翼/倾转进场柔和制动：到达悬停门限前速度压降至 <=2.8 m/s 且零阶跃', () => {
+await runCase('2. 四型旋翼/倾转进场柔和制动：到达悬停门限前速度压降至 <=2.8 m/s 且零阶跃', () => {
   for (const [key, cruise, decel] of [['ch53', 75, 400], ['ch47', 70, 340], ['mh47', 70, 320], ['v22', 120, 480]]) {
     for (const spawnD of [350, 1200]) {
       const prof = resolveRotorKinematicsProfile(key);
@@ -93,7 +93,7 @@ runCase('2. 四型旋翼/倾转进场柔和制动：到达悬停门限前速度�
   }
 });
 
-runCase('3. 五段式悬停交付与尾舱快卸时序：settle -> lower/unload -> slack -> clear 垂直拔升净空', () => {
+await runCase('3. 五段式悬停交付与尾舱快卸时序：settle -> lower/unload -> slack -> clear 垂直拔升净空', () => {
   const ch53 = ROTOR_KINEMATICS_PROFILES.ch53;
   const s0 = resolveSlingHoverChoreography({ progSec: 0.2, ...ch53, lowerSec: ch53.defaultLowerSec });
   assert.equal(s0.subPhase, 'settle');
@@ -131,7 +131,7 @@ runCase('3. 五段式悬停交付与尾舱快卸时序：settle -> lower/unload 
   assert.ok(bounce.offsetY > 0.2 && bounce.offsetY <= 0.75);
 });
 
-runCase('4. C2 连续离场起飞：0.4 m/s 起步零弹射且 S 曲线加速弧线严密闭环', () => {
+await runCase('4. C2 连续离场起飞：0.4 m/s 起步零弹射且 S 曲线加速弧线严密闭环', () => {
   const plan = planRotorEgressTurn({ modelSlug: 'US_CH53K', x: -100, z: 40, y: 33.5, yaw: 0, speedMps: 0.4 }, DEFAULT_BATTLEFIELD_BOUNDS, []);
   assert.equal(plan.startSpeedMps, 0.4);
   assert.equal(plan.turnRadiusM, 138);
@@ -145,7 +145,7 @@ runCase('4. C2 连续离场起飞：0.4 m/s 起步零弹射且 S 曲线加速弧
   assert.ok(Math.abs(pEndClimb.speedMps - plan.turnSpeedMps) < 0.05);
 });
 
-runCase('5. 控制器无头全流程演进：CH-53K 单/双机进场 -> 五段悬停 -> 垂直拔升 -> 零跳变离场', () => {
+await runCase('5. 控制器无头全流程演进：CH-53K 单/双机进场 -> 五段悬停 -> 垂直拔升 -> 零跳变离场', () => {
   for (const mode of ['single', 'tandem']) {
     const ctrl = new TransportAirdropController({ groundYAt: () => 0 });
     const req = mode === 'tandem'
@@ -209,7 +209,7 @@ runCase('5. 控制器无头全流程演进：CH-53K 单/双机进场 -> 五段�
   }
 });
 
-runCase('6. MH-47G Pinnacle 贴地微仰与三段非线性尾舱冲出运动学校验', () => {
+await runCase('6. MH-47G Pinnacle 贴地微仰与三段非线性尾舱冲出运动学校验', () => {
   const kSettle = computeMh47RampEjectionKinematics({ subPhase: 'settle', rampOpen01: 0, rollU: 0 }, { baseHoverPitchDeg: 4.5 });
   assert.ok(kSettle.aircraftPitchDeg >= 3.5 && kSettle.aircraftPitchDeg <= 5.0);
 
@@ -330,7 +330,7 @@ runCase('6. MH-47G Pinnacle 贴地微仰与三段非线性尾舱冲出运动学�
   }
 });
 
-runCase('7. V-22 选型 V1 全程外挂、四段倾转走廊(含 96° 后倾急刹)与两段式离场单测', () => {
+await runCase('7. V-22 选型 V1 全程外挂、四段倾转走廊(含 96° 后倾急刹)与两段式离场单测', () => {
   const cCruiseSling = computeTiltrotorConversionCorridor({ distXZ: 600, decelDistM: 480, speedMps: 90, hasExternalSling: true });
   assert.equal(cCruiseSling.corridorPhase, 'conversion_cruise');
   assert.ok(cCruiseSling.tiltDeg >= 49 && cCruiseSling.tiltDeg <= 54, `带载进场应锁半倾转 49°–54°，实际=${cCruiseSling.tiltDeg}`);
@@ -411,6 +411,183 @@ runCase('7. V-22 选型 V1 全程外挂、四段倾转走廊(含 96° 后倾急�
   assert.equal(sawHover, true);
   assert.equal(sawEgressSurge, true, '离场应先经 ~65° 前冲阶段');
   assert.ok(finalEgressTilt < 1.0, `离场末段应放平至 0° 固定翼，实际=${finalEgressTilt}`);
+});
+
+function launchOsprey(ctrl, { tandem = false, yaw = 0, model = 'US_CV-22_b', distance = 860 } = {}) {
+  const dirX = Math.sin(yaw), dirZ = Math.cos(yaw);
+  const item = {
+    unitId: 'cargo', slug: tandem ? 'US_M1A2SEP2' : 'US_IFAV',
+    payloadClass: tandem ? 'heavy' : 'light', targetPos: { x: -100, y: 0, z: 40 },
+  };
+  const res = ctrl.scheduleAirdropBatch({
+    items: [item], preferredTier: 'v22', forceModelSlug: model, nowSec: 0,
+    inboundInfo: {
+      edge: 'S', edgeLabel: '南', dirX, dirZ, entryYaw: yaw,
+      spawnX: -100 - distance * dirX, spawnZ: 40 - distance * dirZ,
+    },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(ctrl.getFlightTelemetryList().length, tandem ? 2 : 1);
+}
+
+await runCase('8. 暂停首帧即定位外挂，模型延迟到场可重试，重播与撤单不残留绑定', () => {
+  let available = true, calls = 0;
+  const node = { position: { set(x, y, z) { Object.assign(this, { x, y, z }); } } };
+  const ctrl = new TransportAirdropController({
+    onPayloadRelease: () => { calls += 1; return available ? { node } : null; },
+  });
+  for (const tandem of [false, true]) {
+    launchOsprey(ctrl, { tandem });
+    const [flight, wing] = ctrl.getFlightTelemetryList();
+    const [drop] = ctrl.getActiveAirdrops();
+    const centerX = (flight.pos.x + (wing || flight).pos.x) / 2;
+    assert.ok(Math.abs(node.position.x - centerX) < 0.05, '首帧应位于机腹或双机中心');
+    assert.ok(Math.abs(node.position.z - flight.pos.z) < 1 && node.position.y < flight.pos.y - 4);
+    assert.ok(Math.abs(drop.worldPos.y - node.position.y) < 0.06);
+    ctrl.clearAllFlights();
+    assert.equal(ctrl.getDiagStats().rotorSlingStats.activeSlings, 0);
+  }
+  for (const waitForHover of [false, true]) {
+    available = false;
+    node.position.set(0, 0, 0);
+    launchOsprey(ctrl, { distance: 240 });
+    let frame = 0;
+    do {
+      ctrl.update(0.05, ++frame * 0.05);
+      assert.ok(frame < 500);
+    } while (waitForHover && ctrl.getFlightTelemetryList()[0].flightPhase !== 'hover_deliver');
+    const before = calls;
+    available = true;
+    for (let i = 0; i < 4; i++) ctrl.update(0.05, ++frame * 0.05);
+    assert.equal(calls, before + 1, '节点就绪后必须挂接且只挂一次');
+    assert.ok(Math.abs(node.position.y - ctrl.getActiveAirdrops()[0].worldPos.y) < 0.06);
+    assert.equal(ctrl.cancelUnitAirdrop('cargo'), true);
+    assert.equal(ctrl.getDiagStats().rotorSlingStats.activeSlings, 0);
+    ctrl.update(0.05, ++frame * 0.05);
+    assert.equal(calls, before + 1);
+    ctrl.clearAllFlights();
+  }
+  ctrl.dispose();
+});
+
+await runCase('9. V-22 双机重吊跨帧率同帧对齐，双侧旋翼、吊点与下洗共用当前帧姿态', () => {
+  for (const [model, yaw, dt] of [['US_MV-22_b', 0, 0.05], ['US_CV-22_b', 1.25, 0.1], ['US_CV-22_b', -0.7, 1 / 60]]) {
+    let landed = 0, sawLower = false, sawWash = false;
+    const ctrl = new TransportAirdropController({ onPayloadTouchdown: () => { landed++; } });
+    launchOsprey(ctrl, { tandem: true, yaw, model });
+    // 观察传给真实渲染批次的坐标，单看飞行遥测会漏掉上一帧的挂点。
+    const sling = ctrl.rotorSlingVfx;
+    const update = sling.updateSlingSlot.bind(sling);
+    const render = sling.stepAndRender.bind(sling);
+    let washBatch;
+    sling.stepAndRender = (dt, clock, opts) => {
+      washBatch = opts?.downwashSources;
+      return render(dt, clock, opts);
+    };
+    let maxMismatch = 0, samples = 0;
+    sling.updateSlingSlot = (id, p) => {
+      if (landed === 0) {
+        const along = (p.leftHookX - p.rightHookX) * Math.sin(yaw) + (p.leftHookZ - p.rightHookZ) * Math.cos(yaw);
+        maxMismatch = Math.max(maxMismatch, Math.abs(along), Math.abs(p.leftHookY - p.rightHookY));
+        samples++;
+      }
+      return update(id, p);
+    };
+    for (let i = 1; i <= 80 / dt; i++) {
+      ctrl.update(dt, i * dt);
+      const [lead, wing] = ctrl.getFlightTelemetryList();
+      if (!lead || lead.isEgressing) break;
+      assert.equal(wing.hoverSubPhase, lead.hoverSubPhase);
+      assert.equal(wing.remainSec, lead.remainSec);
+      assert.equal(wing.tiltDeg, lead.tiltDeg);
+      if (lead.hoverSubPhase === 'lower') sawLower = true;
+      if (lead.downwashIntensity > 0.05) {
+        sawWash = true;
+        const sources = ctrl.getActiveDownwashSources();
+        assert.equal(sources.length, 2);
+        assert.equal(washBatch.length, 2);
+        for (const source of sources) {
+          const visual = washBatch.find(s => s.id === source.id);
+          assert.equal(visual.shapeType, 1, '双机仍应各自绘制鱼鹰双核下洗');
+          for (const key of ['x', 'y', 'z', 'intensity']) assert.ok(Math.abs(visual[key] - source[key]) < 0.001);
+        }
+      }
+    }
+    assert.ok(samples > 60 && sawLower && sawWash);
+    assert.ok(maxMismatch < 0.001, `双机吊点不同步，最大偏差 ${maxMismatch} m`);
+    assert.equal(landed, 1);
+    assert.equal(ctrl.getFleetAvailability().rotorAirspace.used, 0);
+    assert.ok(ctrl.getFlightTelemetryList().every(f => f.isEgressing && f.egressTimeSec === 0));
+    ctrl.dispose();
+  }
+});
+
+await runCase('10. V-22 巡航撤单后直接收平，不反向抬舱，双机同时释放空域且不触发交付', () => {
+  for (const tandem of [false, true]) {
+    const events = [];
+    const ctrl = new TransportAirdropController({ onAirdropEvent: type => events.push(type) });
+    launchOsprey(ctrl, { tandem });
+    ctrl.update(0.05, 0.05);
+    let angle = ctrl.getFlightTelemetryList()[0].tiltDeg;
+    assert.equal(ctrl.cancelUnitAirdrop('cargo'), true);
+    assert.equal(ctrl.cancelUnitAirdrop('cargo'), false);
+    assert.equal(ctrl.getFleetAvailability().rotorAirspace.used, 0);
+    for (let i = 1; i <= 100; i++) {
+      ctrl.update(0.05, (i + 1) * 0.05);
+      const flights = ctrl.getFlightTelemetryList();
+      assert.equal(flights.length, tandem ? 2 : 1);
+      for (const f of flights) {
+        assert.ok(f.isEgressing && f.tiltDeg <= angle && angle - f.tiltDeg <= 2.36, `撤单倾转异常 ${angle}° → ${f.tiltDeg}°`);
+      }
+      angle = flights[0].tiltDeg;
+    }
+    assert.ok(angle < 1);
+    assert.ok(!events.some(t => ['sling_unhook', 'cargo_touchdown', 'touchdown'].includes(t)));
+    ctrl.dispose();
+  }
+});
+
+await runCase('11. 在途调节 V-22 进场倾转速率立即生效，重置后回到默认曲线', () => {
+  const sample = (rate, reset = false) => {
+    const ctrl = new TransportAirdropController();
+    launchOsprey(ctrl, { distance: 220 });
+    if (rate) ctrl.setAnimationTuning({ profileKey: 'v22', patch: { v22InboundTiltRate: rate } });
+    if (reset) ctrl.resetAnimationTuning('v22');
+    ctrl.update(0.05, 0.05);
+    const tilt = ctrl.getFlightTelemetryList()[0].tiltDeg;
+    ctrl.dispose();
+    return tilt;
+  };
+  const baseline = sample();
+  assert.ok(sample(1.5) < baseline && baseline < sample(10));
+  assert.equal(sample(10, true), baseline);
+});
+
+await runCase('12. 同机型共享加载请求，空结果与异常可恢复，已就绪模型在暂停重播时同步挂接', async () => {
+  const template = { parsed: { scene: {} } };
+  let requests = 0, attached = 0;
+  const ctrl = new TransportAirdropController({
+    loadVehicleTemplate: async () => {
+      requests++;
+      if (requests === 1) throw new Error('模拟首次加载失败');
+      return requests === 2 ? null : template;
+    },
+  });
+  ctrl.THREE = {};
+  ctrl._attachFlightRigAsset = (fl, asset) => { if (asset === template) attached++; };
+  const load = () => ctrl._ensureFlightModelAsync({ node: {}, modelSlug: 'US_MV-22_b' });
+  await Promise.all([load(), load()]);
+  assert.equal(requests, 1);
+  await load();
+  assert.equal(attached, 0);
+  await Promise.all([load(), load()]);
+  assert.equal(requests, 3);
+  assert.equal(attached, 2);
+  const replay = load();
+  assert.equal(attached, 3);
+  await replay;
+  assert.equal(requests, 3);
+  ctrl.dispose();
 });
 
 console.log(`\n全部 ${passed}/${passed} 项旋翼五段式机动节奏单测通过！`);

@@ -98,21 +98,21 @@ export function initUiContextAndWidgets(rt) {
   });
   const deployFilterState = { cat: 'deck', query: '' };
   const DEPLOY_ROLE_TAG_MAP = Object.freeze({
-    mbt: 'MBT',
-    tank: 'MBT',
-    ifv: 'IFV',
-    recon: 'RECON',
-    arty: 'ARTY',
-    aa: 'AA',
-    atgm: 'ATGM',
-    supply: 'SUP',
-    attack_heli: 'HELI',
-    heli: 'HELI',
-    trans_heli: 'TRANS',
-    cas: 'CAS',
-    fighter: 'FTR',
-    plane: 'CAS',
-    uav: 'UAV',
+    mbt: '坦克',
+    tank: '坦克',
+    ifv: '战车',
+    recon: '侦察',
+    arty: '炮兵',
+    aa: '防空',
+    atgm: '反装甲',
+    supply: '补给',
+    attack_heli: '武装直升机',
+    heli: '直升机',
+    trans_heli: '运输直升机',
+    cas: '对地支援',
+    fighter: '战机',
+    plane: '固定翼',
+    uav: '无人机',
   });
   const deployInspectPaneEl = document.getElementById('deploy-inspect-pane');
   const deployPerfDiag = {
