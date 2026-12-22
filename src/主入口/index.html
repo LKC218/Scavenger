@@ -3,12 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Scavenger · 正式战术指挥主入口</title>
+  <title>Scavenger · 作战大厅</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/ui/令牌.css?v=v25-poster-atlas" />
   <link rel="stylesheet" href="/ui/组件.css?v=v25-poster-atlas" />
-  <link rel="stylesheet" href="/ui/场内视觉.css" />
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/门幕.css">
+  <link rel="stylesheet" href="/ui/场内视觉.css"  />
   <link rel="stylesheet" href="/src/主入口/主入口.css?v=v25-poster-atlas" />
+  <link rel="stylesheet" href="/src/主入口/机库档案.css">
   <script type="importmap">
   {
     "imports": {
@@ -17,6 +20,7 @@
     }
   }
   </script>
+  <link rel="stylesheet" href="/src/主入口/机场大厅.css">
 </head>
 <body class="app-body">
   <div id="app-shell" class="app-shell" data-ui-size="lg">
@@ -33,7 +37,7 @@
       <nav class="ui-skew-tabs" id="app-nav-tabs" aria-label="主界面功能切换">
         <span class="app-nav-gp-hint" id="nav-gp-l1" aria-hidden="true"></span>
         <button type="button" class="ui-skew-tab is-active" data-route="/" aria-current="page"><span>作战大厅</span></button>
-        <button type="button" class="ui-skew-tab" data-route="/armory"><span>武器库 129 车</span></button>
+        <button type="button" class="ui-skew-tab" data-route="/armory"><span>武器库 · 129 型</span></button>
         <a class="ui-skew-tab" href="/codex"><span>百科全书</span></a>
         <button type="button" class="ui-skew-tab" data-route="/settings"><span>系统设置</span></button>
         <span class="app-nav-gp-hint" id="nav-gp-r1" aria-hidden="true"></span>
@@ -45,219 +49,231 @@
       </div>
     </header>
 
-    <!-- 共享电影光学底幕（/ 主菜单与 /settings 系统设置同源复用，/armory 隐藏零开销） -->
-    <div class="shell-optical-backdrop" id="shell-optical-backdrop" aria-hidden="true">
-      <canvas class="lobby-optical-canvas" id="lobby-optical-canvas"></canvas>
-      <div class="shell-optical-veil" id="shell-optical-veil"></div>
-    </div>
+    <!-- P3 机场制图大厅。三维画面、图纸和文字使用独立图层。 -->
+    <main class="app-main" id="view-lobby" data-view="/">
+      <div class="air-home" id="lobby-stage-root">
+        <canvas id="air-paper" aria-hidden="true"></canvas>
+        <div class="air-sky" aria-hidden="true">
+          <b id="air-index">01</b><i class="air-sun"></i>
+          <svg viewBox="0 0 840 540" fill="none">
+            <g stroke="currentColor">
+              <circle cx="331" cy="297" r="216" opacity=".38"/>
+              <circle cx="331" cy="297" r="268" opacity=".24" stroke-dasharray="1 5"/>
+              <path opacity=".22" d="M7 297h760M331 22v464M48 425 802 180M26 358 745 139"/>
+              <g transform="rotate(-16 425 230)">
+                <ellipse rx="443" ry="83" cx="425" cy="230" opacity=".28" stroke-width="12"/>
+                <ellipse rx="443" ry="83" cx="425" cy="230" stroke="white" stroke-width="10"/>
+                <ellipse rx="443" ry="83" cx="425" cy="230" stroke-width="5" opacity=".18"/>
+                <ellipse class="air-path" rx="443" ry="83" cx="425" cy="230" stroke="var(--ui-signal)" stroke-dasharray="50 190 20 55 380 1150" stroke-width="4"/>
+              </g>
+            </g>
+            <g fill="currentColor" font-size="9" opacity=".55"><text x="329" y="65">000</text><text x="204" y="91">330</text><text x="447" y="91">030</text><text x="534" y="174">060</text></g>
+          </svg>
+        </div>
+        <canvas id="air-scene" aria-label="程序化建筑地貌景观。拖动旋转，滚轮缩放，C 剖切，R 复位"></canvas>
+        <div class="air-shutter" aria-hidden="true"></div>
+        <div class="air-mist" aria-hidden="true"></div>
 
-    <!-- 视图 1：4A 主菜单大厅 (/) · V3 极净电影方案 B（Dual-Kawase 光学乱码背景 + 无框左侧指挥刃） -->
-    <main class="app-main lobby-s1-main" id="view-lobby" data-view="/">
-      <div class="lobby-s1-stage" id="lobby-stage-root">
-
-        <!-- 左侧无框电影渐隐暗幕指挥刃 -->
-        <aside class="lobby-cmd-blade" aria-label="主菜单作战指挥刃">
-          <div class="lobby-blade-top">
-            <div class="lobby-brand-lockup">
-              <span class="lobby-brand-badge" id="lobby-brand-sigil" aria-hidden="true"></span>
-              <div>
-                <span class="lobby-reveal-mask"><h1 class="ui-display lobby-brand-name">SCAVENGER</h1></span>
-                <span class="lobby-brand-sub" id="lobby-brand-sub">TACTICAL AIRBASE COMMAND</span>
-              </div>
-            </div>
-
-            <div class="lobby-controls-group">
-              <div class="lobby-mode-strip" id="lobby-mode-strip" role="tablist" aria-label="出击模式选择">
-                <div class="lobby-mode-ink-pill" id="lobby-mode-ink-pill" aria-hidden="true"></div>
-                <button type="button" class="lobby-mode-pill is-active" role="tab" aria-selected="true" data-mode="clearance">三区肃清</button>
-                <button type="button" class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="sandbox">自由演训</button>
-                <button type="button" class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="editor">地图工坊</button>
-              </div>
-
-              <nav class="lobby-nav-stack" id="lobby-sweep-menu" aria-label="主菜单导航">
-                <div class="lobby-nav-enter" style="--stagger: 180ms;">
-                  <a class="ui-btn ui-btn--large ui-btn--primary lobby-cta" id="btn-deploy-main" data-gp-default-focus="true" href="/play">
-                    <span class="lobby-slot-roll">
-                      <span class="lobby-slot-roll-track">
-                        <span id="btn-deploy-main-label">开始作战</span>
-                        <span class="lobby-slot-roll-clone" id="btn-deploy-main-label-clone" aria-hidden="true">开始作战</span>
-                      </span>
-                    </span>
-                    <kbd class="ui-kbd lobby-cta-kbd" data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd>
-                  </a>
-                </div>
-
-                <div class="lobby-nav-enter" style="--stagger: 235ms;">
-                  <button type="button" class="lobby-nav-row" data-goto="/armory">
-                    <span class="lobby-slot-roll">
-                      <span class="lobby-slot-roll-track">
-                        <span>武器库与编队整备</span>
-                        <span class="lobby-slot-roll-clone" aria-hidden="true">武器库与编队整备</span>
-                      </span>
-                    </span>
-                  </button>
-                </div>
-
-                <div class="lobby-nav-enter" style="--stagger: 290ms;">
-                  <a class="lobby-nav-row" href="/codex">
-                    <span class="lobby-slot-roll">
-                      <span class="lobby-slot-roll-track">
-                        <span>百科全书</span>
-                        <span class="lobby-slot-roll-clone" aria-hidden="true">百科全书</span>
-                      </span>
-                    </span>
-                  </a>
-                </div>
-
-                <div class="lobby-nav-enter" style="--stagger: 345ms;">
-                  <a class="lobby-nav-row" href="/editor">
-                    <span class="lobby-slot-roll">
-                      <span class="lobby-slot-roll-track">
-                        <span>战场地图工坊</span>
-                        <span class="lobby-slot-roll-clone" aria-hidden="true">战场地图工坊</span>
-                      </span>
-                    </span>
-                  </a>
-                </div>
-
-                <div class="lobby-nav-enter" style="--stagger: 400ms;">
-                  <button type="button" class="lobby-nav-row" data-goto="/settings">
-                    <span class="lobby-slot-roll">
-                      <span class="lobby-slot-roll-track">
-                        <span>系统设置</span>
-                        <span class="lobby-slot-roll-clone" aria-hidden="true">系统设置</span>
-                      </span>
-                    </span>
-                  </button>
-                </div>
-              </nav>
-            </div>
+        <header class="air-head" id="lobby-sweep-menu">
+          <div class="air-mark"><span id="lobby-brand-sigil" aria-hidden="true"></span><div>作战终端<small>SCAVENGER ↗</small></div></div>
+          <nav aria-label="主菜单导航">
+            <button class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="单击打开转盘 (T) · 长按或拖动快速导航 (N)"><span aria-hidden="true"></span>导航<i data-icon="down"></i></button>
+            <button data-goto="/armory"><i data-icon="projects"></i>武器库</button>
+            <a href="/codex"><i data-icon="ideas"></i>百科全书</a>
+            <a href="/editor" class="lobby-nav-row"><i data-icon="edit"></i>地图工坊</a>
+          </nav>
+          <div class="air-actions">
+            <time id="air-clock"></time>
+            <button id="air-hide" title="隐藏界面 (X)" aria-label="隐藏界面" aria-keyshortcuts="X"><i data-icon="hide"></i></button>
+            <button data-goto="/settings" title="系统设置" aria-label="系统设置"><i data-icon="settings"></i></button>
           </div>
-
-          <div class="lobby-blade-foot">
-            <button type="button" class="lobby-dev-trigger" id="lobby-dev-open" aria-haspopup="dialog" aria-controls="lobby-dev-modal-backdrop" title="打开研发与测试工具箱（共 12 项内部台）">
-              <span aria-hidden="true">⚙</span>
-              <span>研发工具箱 (12)</span>
-            </button>
-            <span class="lobby-build-tag ui-mono">540P · V2.3</span>
+        </header>
+        <section class="air-hero" aria-label="出击">
+          <h1 class="lobby-brand-name">SCAVENGER</h1>
+          <div class="air-byline"><i></i>作战大厅<small id="lobby-brand-sub">TACTICAL AIRBASE COMMAND</small></div>
+          <a id="btn-deploy-main" data-gp-default-focus="true" href="/play">
+            <i data-icon="log"></i><span id="btn-deploy-main-label">开始作战</span>
+            <kbd data-input-key="confirm" data-kbm-label="ENTER">ENTER</kbd><b>»</b>
+          </a>
+          <div id="lobby-mode-strip" role="tablist" aria-label="出击模式">
+            <div id="lobby-mode-ink-pill" aria-hidden="true"></div>
+            <button class="lobby-mode-pill is-active" role="tab" aria-selected="true" data-mode="clearance">三区肃清</button>
+            <button class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="sandbox">自由演训</button>
+            <button class="lobby-mode-pill" role="tab" aria-selected="false" data-mode="editor">地图工坊</button>
           </div>
+        </section>
+        <div class="air-section" aria-hidden="true"><canvas id="air-profile"></canvas></div>
+        <aside class="air-map-key" aria-label="战区图例">
+          <strong>AIRBASE</strong><span>机场全图　9 × 9 km</span>
+          <small>左右拖动旋转　R 复位</small>
         </aside>
-
+        <div id="air-status" role="status">正在绘制机场…</div>
+        <footer class="air-foot">
+          <button id="air-map" aria-pressed="false"><i data-icon="orbit"></i><span>战区总览</span> ↗</button>
+          <nav id="air-sites" aria-label="战区地标切换">
+            <div id="air-ruler" role="slider" tabindex="0" aria-label="战区地标标尺" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
+              <div><i></i><i></i><i></i><span></span></div>
+            </div>
+            <button data-landmark="airbase_hub" aria-pressed="true"><b>01</b> 空军基地中枢</button>
+            <button data-landmark="industrial_furnace"><b>02</b> 西南重工高炉</button>
+            <button data-landmark="lakeside_skyline"><b>03</b> 东南湖岸天际</button>
+          </nav>
+          <button id="air-tools" aria-expanded="false" aria-controls="air-menu"><i data-icon="projects"></i>模型工具 <b>⌄</b></button>
+          <div id="air-menu" hidden>
+            <button id="air-cut" aria-pressed="false">剖切模式 <kbd>C</kbd></button>
+            <button id="air-line" aria-pressed="false">线稿模式 <kbd>L</kbd></button>
+            <button id="air-pause" aria-pressed="false">暂停动效 <kbd>P</kbd></button>
+            <button id="air-reset">复位视角 <kbd>R</kbd></button>
+            <button id="lobby-dev-open" aria-haspopup="dialog" aria-controls="lobby-dev-modal-backdrop">研发工具箱 ↗</button>
+          </div>
+        </footer>
+        <button id="air-restore" hidden>显示界面　X</button>
       </div>
 
-      <!-- 研发工具箱弹出抽屉（12 项研发/测试台全量收折，绝不污染玩家主界面） -->
+      <!-- 研发工具箱弹出抽屉（收敛为 10 项精选横版图文卡片，低密度宽松排版） -->
       <div class="ui-dev-modal-backdrop" id="lobby-dev-modal-backdrop" hidden>
         <div class="ui-dev-modal" id="lobby-dev-workbench" role="dialog" aria-modal="true" aria-labelledby="lobby-dev-modal-title">
           <div class="lobby-dev-modal-head">
-            <div>
-              <span class="ui-eyebrow">DEV &amp; QA WORKBENCH // 研发与调试工作台</span>
-              <h2 class="ui-display lobby-dev-modal-title" id="lobby-dev-modal-title">内部测试台与工程工具（12 项全量入口）</h2>
+            <div class="lobby-dev-title-block">
+              <h2 class="ui-display lobby-dev-modal-title" id="lobby-dev-modal-title">研发与调试工作台</h2>
+              <p class="lobby-dev-submeta">
+                <span class="ui-mono" id="brief-sha-badge">SHA 校验中</span>
+                <span aria-hidden="true">·</span>
+                <span>载具总库 <strong class="ui-mono" id="kpi-veh-total">--</strong></span>
+                <span aria-hidden="true">·</span>
+                <span>全局偏好 <strong class="ui-mono" id="kpi-pref-summary">自适应 · 标准</strong></span>
+              </p>
             </div>
             <button type="button" class="ui-btn ui-btn--sm" id="lobby-dev-close">关闭 <kbd class="ui-kbd">ESC</kbd></button>
           </div>
 
-          <div class="lobby-dev-meta-strip">
-            <span class="ui-badge" id="brief-sha-badge" data-tone="select">SHA 校验中</span>
-            <span class="lobby-dev-kpi">载具总库 <strong class="ui-mono" id="kpi-veh-total">--</strong></span>
-            <span class="lobby-dev-kpi">全局偏好 <strong class="ui-mono" id="kpi-pref-summary">全屏 · lg</strong></span>
-          </div>
+          <div class="dev-workbench-sections" id="lobby-dev-grid">
+            <section class="dev-card-section" aria-label="实景试验场">
+              <div class="dev-card-section-head">
+                <span class="dev-section-label">实景试验场</span>
+              </div>
+              <div class="dev-card-grid">
+                <a class="dev-card" data-tone="plane" href="/air-lab" title="/air-lab">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/01-air-lab.webp" alt="固定翼试飞台 (A-10C)" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>固定翼试飞台 (A-10C)</strong>
+                    <small>单机靶场、武器投放与空战声学调参</small>
+                  </div>
+                </a>
 
-          <div class="dev-card-grid" id="lobby-dev-grid">
-            <a class="dev-card" data-tone="plane" href="/air-lab">
-              <div class="dev-card-head">
-                <strong>固定翼试飞台 (A-10C)</strong>
-                <span class="ui-mono">/air-lab</span>
+                <a class="dev-card" data-tone="plane" href="/dev/airdrop-lab" title="/dev/airdrop-lab">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/02-airdrop-lab.webp" alt="6 机型空运审核台" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>6 机型空运审核台</strong>
+                    <small>慢放单帧、吊运走廊与飞行调优</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="warn" href="/horde-lab" title="/horde-lab">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/03-horde-lab.webp" alt="9km 尸群模拟实验室" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>9km 尸群模拟实验室</strong>
+                    <small>流场绕障、诱饵与群声分层测试</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="warn" href="/dev/zombies-lab" title="/dev/zombies-lab">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/04-zombies-lab.webp" alt="14 款丧尸 540p 检视台" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>14 款丧尸 540p 检视台</strong>
+                    <small>zombies-v1 流式姿态与材质检视</small>
+                  </div>
+                </a>
               </div>
-              <small>单机靶场 · 武器投放 / VFX / 空战声学调试</small>
-            </a>
-            <a class="dev-card" data-tone="plane" href="/dev/airdrop-lab">
-              <div class="dev-card-head">
-                <strong>6 机型空运投送动画审核台</strong>
-                <span class="ui-mono">/dev/airdrop-lab</span>
+            </section>
+
+            <section class="dev-card-section" aria-label="资料库、规范与外设">
+              <div class="dev-card-section-head">
+                <span class="dev-section-label">资料库、规范与外设</span>
               </div>
-              <small>短距出生 / 慢放单帧 / 5 档审核镜头 / F8 飞行与吊运调优</small>
-            </a>
-            <a class="dev-card" data-tone="warn" href="/horde-lab">
-              <div class="dev-card-head">
-                <strong>9km 尸群模拟实验室</strong>
-                <span class="ui-mono">/horde-lab</span>
+              <div class="dev-card-grid">
+                <a class="dev-card" data-tone="select" href="/ui-spec" title="/ui-spec">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/05-ui-spec.webp" alt="UI/UX 活体规范台 V3.0" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>UI/UX 活体规范台 V3.0</strong>
+                    <small>设计令牌、负空间剪影与动效单源</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="select" href="/dev/tech-vault" title="/dev/tech-vault">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/06-tech-vault.webp" alt="技术资料库与 Shader 台" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>技术资料库与 Shader 台</strong>
+                    <small>Shader 配方、540p 对照与 GLSL 热编译</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="select" href="/dev/weapon-vault" title="/dev/weapon-vault">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/07-weapon-vault.webp" alt="武器研究档案库" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>武器研究档案库</strong>
+                    <small>九维装备考据、手册文献与资产映射</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="plane" href="/dev/radio-vault" title="/dev/radio-vault">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/08-radio-vault.webp" alt="无线电音频库与试听台" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>无线电音频库与试听台</strong>
+                    <small>50 条英文干声、声线与混音对比</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="ground" href="/dev/library/" title="/dev/library/">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/09-library.webp" alt="前线资产库检索" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>前线资产库检索</strong>
+                    <small>全量模型、贴图与声音只读总索引</small>
+                  </div>
+                </a>
+
+                <a class="dev-card" data-tone="select" href="/dev/dualsense-lab" title="/dev/dualsense-lab">
+                  <div class="dev-card-media">
+                    <img class="dev-card-img" src="/public/assets/lobby/dev-covers/10-dualsense-lab.webp" alt="DualSense 协议试验台" loading="lazy" decoding="async" />
+                  </div>
+                  <div class="dev-card-body">
+                    <strong>DualSense 协议试验台</strong>
+                    <small>WebHID 自适应扳机、触控板与陀螺仪</small>
+                  </div>
+                </a>
               </div>
-              <small>0 载具大地图沙盘 · 流场绕障 / 诱饵 / 群声与分级调优</small>
-            </a>
-            <a class="dev-card" data-tone="warn" href="/dev/zombies-lab">
-              <div class="dev-card-head">
-                <strong>14 款丧尸 540p 检视台</strong>
-                <span class="ui-mono">/dev/zombies-lab</span>
-              </div>
-              <small>zombies-v1 流式归档 · 动作姿态与微缩材质检视</small>
-            </a>
-            <a class="dev-card" data-tone="ground" href="/dev/battlefield">
-              <div class="dev-card-head">
-                <strong>129 车混编演训场</strong>
-                <span class="ui-mono">/dev/battlefield</span>
-              </div>
-              <small>百车同屏压测 · 70m↔9000m 连续缩放</small>
-            </a>
-            <a class="dev-card" data-tone="select" href="/ui-spec">
-              <div class="dev-card-head">
-                <strong>UI/UX 活体规范台 V2.3</strong>
-                <span class="ui-mono">/ui-spec</span>
-              </div>
-              <small>全套共享设计令牌、剪影与标绘单源</small>
-            </a>
-            <a class="dev-card" href="/dev/library/">
-              <div class="dev-card-head">
-                <strong>前线资产库检索</strong>
-                <span class="ui-mono">/dev/library/</span>
-              </div>
-              <small>全量模型 / 贴图 / 声音只读索引检验</small>
-            </a>
-            <a class="dev-card" href="/dev/audio/">
-              <div class="dev-card-head">
-                <strong>载具音效索引验证</strong>
-                <span class="ui-mono">/dev/audio/</span>
-              </div>
-              <small>载具绑定关系与 3D 空间声场样例台</small>
-            </a>
-            <a class="dev-card" data-tone="plane" href="/dev/air-audio">
-              <div class="dev-card-head">
-                <strong>空战音效对比试听</strong>
-                <span class="ui-mono">/dev/air-audio</span>
-              </div>
-              <small>GAU-8 机炮与火箭齐射物理声学 A/B 台</small>
-            </a>
-            <a class="dev-card" data-tone="select" href="/dev/dualsense-lab">
-              <div class="dev-card-head">
-                <strong>DualSense 协议试验台</strong>
-                <span class="ui-mono">/dev/dualsense-lab</span>
-              </div>
-              <small>WebHID 自适应扳机 / 蓝牙 0x31 / 触控板 / 陀螺仪检验</small>
-            </a>
-            <a class="dev-card" data-tone="select" href="/dev/tech-vault">
-              <div class="dev-card-head">
-                <strong>技术资料库与 Shader 预览台</strong>
-                <span class="ui-mono">/dev/tech-vault</span>
-              </div>
-              <small>Shader 配方 / 微交互 / 性能可视化 · 540p 对照与 GLSL 热编译</small>
-            </a>
-            <a class="dev-card" data-tone="select" href="/dev/weapon-vault">
-              <div class="dev-card-head">
-                <strong>武器研究档案 (Agent / 考据)</strong>
-                <span class="ui-mono">/dev/weapon-vault</span>
-              </div>
-              <small>全量参数矩阵、公有领域手册 PDF、来源清单与本仓模型音频映射</small>
-            </a>
+            </section>
           </div>
         </div>
       </div>
     </main>
 
-    <!-- 视图 2：4B 129 车武器库 · 方案 A 电影指挥刃无框沉浸机库 (/armory) -->
+    <!-- 视图 2：4B 129 车武器库 · V005 模型档案 (/armory) -->
     <main class="app-main armory-main" id="view-armory" data-view="/armory" hidden>
       <div class="armory-canvas-wrap" id="armory-canvas-wrap" data-lighting="armory">
         <!-- 底层：100% 全幅零黑边 540p 复古微缩 3D 机库/沙盘展台 -->
         <canvas id="armory-3d-canvas"></canvas>
         <div class="armory-vignette" aria-hidden="true"></div>
+        <div class="archive-ring" aria-hidden="true"><i></i></div>
+        <div class="archive-sheet" aria-hidden="true"></div>
 
         <!-- 顶部无框轻浮层导航（左：大厅返回 + 轻切页；右：展台光效切换） -->
         <header class="armory-topbar-float" aria-label="武器库轻导航">
@@ -267,8 +283,9 @@
               <span>返回大厅</span>
             </button>
             <nav class="armory-float-nav" aria-label="主界面功能切换">
+              <button type="button" class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="单击打开转盘 (T) · 长按或拖动快速导航 (N)"><span aria-hidden="true"></span>导航<kbd>T</kbd></button>
               <span class="app-nav-gp-hint" id="armory-gp-l1" aria-hidden="true"></span>
-              <button type="button" class="armory-float-tab is-active" aria-current="page">武器库 129 车</button>
+              <button type="button" class="armory-float-tab is-active" aria-current="page">武器库 · 129 型</button>
               <a class="armory-float-tab" href="/codex">百科全书</a>
               <button type="button" class="armory-float-tab" data-goto="/settings">系统设置</button>
               <span class="app-nav-gp-hint" id="armory-gp-r1" aria-hidden="true"></span>
@@ -280,12 +297,11 @@
         </header>
 
         <!-- 左上悬浮唤醒按钮（左刃收起后显现） -->
-        <button type="button" class="ui-btn ui-btn--sm armory-catalog-open" id="armory-catalog-open" hidden>
-          <span>展开载具目录</span>
-          <span aria-hidden="true">▸</span>
+        <button type="button" class="ui-btn ui-btn--sm armory-catalog-open" id="armory-catalog-open" aria-controls="armory-drawer-left" aria-keyshortcuts="H" title="展开载具目录 (H)" hidden>
+          <i aria-hidden="true"></i><span>武器库</span><kbd>目录 H</kbd>
         </button>
 
-        <!-- 左侧电影渐隐暗幕目录刃：129 车载具检索 -->
+        <!-- 左侧抽屉：129 车载具检索 -->
         <aside class="armory-blade armory-drawer armory-drawer--left" id="armory-drawer-left" aria-label="载具目录">
           <div class="armory-blade-head">
             <div class="armory-blade-title-row">
@@ -321,20 +337,21 @@
                   <button type="button" class="ui-select-option" role="option" data-val="name" aria-selected="false"><span class="ui-select-option-title">按名称 A-Z</span><svg class="ui-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></button>
                 </div>
               </div>
-              <button type="button" class="ui-btn ui-btn--sm armory-roster-filter-btn" id="armory-roster-only-btn" aria-pressed="false" title="仅显示当前编队内载具">★ 编队</button>
+              <button type="button" class="ui-btn ui-btn--sm armory-roster-filter-btn" id="armory-roster-only-btn" aria-pressed="false" title="仅显示出击编队中的载具">★ 编队</button>
             </div>
           </div>
 
           <div class="armory-list-scroll ui-scroll" id="armory-list"></div>
           <div class="ui-empty" id="armory-empty" hidden>
-            <strong>未检索到匹配载具</strong>
-            <span>请检查关键词拼写或重置分类过滤条件。</span>
-            <button type="button" class="ui-btn ui-btn--sm" id="armory-reset-filter">重置过滤</button>
+            <strong role="status">没有匹配的载具</strong>
+            <span>换个关键词，或重置筛选查看全部载具。</span>
+            <button type="button" class="ui-btn ui-btn--sm" id="armory-reset-filter">重置筛选</button>
           </div>
         </aside>
 
-        <!-- 右侧电影渐隐暗幕战术档案刃（高可读无框档案） -->
+        <!-- 纸白档案与同类展件 -->
         <aside class="armory-blade armory-drawer armory-drawer--right" id="armory-drawer-right" aria-label="战术档案">
+          <div class="archive-index"><span>模型档案</span><b id="archive-number"></b></div>
           <div class="armory-dossier-hero">
             <div class="armory-dossier-accent" id="armory-dossier-accent" aria-hidden="true"></div>
             <div class="armory-dossier-hero-top">
@@ -345,13 +362,15 @@
               </div>
               <div class="armory-hero-cost" id="armory-hero-cost" aria-label="部署造价">
                 <strong class="ui-mono" id="armory-hero-cost-val">--</strong>
-                <span class="ui-mono">pt</span>
+                <span class="ui-mono">点</span>
               </div>
             </div>
-            <button type="button" class="ui-btn ui-btn--sm armory-roster-action" id="armory-toggle-roster">加入作战编队</button>
+            <div class="archive-actions"><button type="button" class="ui-btn ui-btn--sm armory-roster-action" id="armory-toggle-roster">加入出击编队</button>
+              <button type="button" id="archive-more" aria-expanded="false" aria-controls="armory-dossier">详细档案</button>
+            </div>
           </div>
 
-          <div class="armory-dossier ui-scroll" id="armory-dossier"></div>
+          <div class="armory-dossier ui-scroll" id="armory-dossier" hidden></div>
 
           <a class="ui-btn armory-codex-btn" id="armory-codex-btn" href="/codex" hidden>
             <span id="armory-codex-label">装备百科条目</span>
@@ -362,6 +381,7 @@
             <span>固定翼单机试飞</span>
             <span class="ui-mono">/air-lab →</span>
           </a>
+          <nav id="archive-strip" aria-label="相邻型号，滚轮或方向键切换"></nav>
         </aside>
 
         <!-- 底部居中：极细展台微控条 + 横向 6 槽立绘兵牌出击坞 + 唯一主 CTA -->
@@ -381,12 +401,12 @@
             <button type="button" class="ui-btn ui-btn--sm armory-dock-btn" id="armory-livery-toggle" hidden aria-pressed="false" title="切换常规部署涂装 / 空运专机涂装预览">涂装 · 常规</button>
           </div>
 
-          <section class="armory-squad-dock" aria-label="出击编队坞">
+          <section class="armory-squad-dock" aria-label="出击编队">
             <div class="armory-squad-meta">
               <span class="ui-eyebrow armory-squad-eyebrow">出击编队</span>
               <div class="armory-squad-stat">
                 <span class="armory-squad-count ui-mono"><b id="armory-roster-count">0</b>/6</span>
-                <button type="button" class="armory-squad-reset" id="armory-clear-roster" title="恢复默认 3 车核心编队">重置</button>
+                <button type="button" class="armory-squad-reset" id="armory-clear-roster" title="用默认的 3 个单位替换出击编队">重置</button>
               </div>
             </div>
 
@@ -405,7 +425,7 @@
         </div>
 
         <!-- 载具加载提示 -->
-        <div class="ui-skeleton armory-loading-overlay" id="armory-loading" hidden>
+        <div class="ui-skeleton armory-loading-overlay" id="armory-loading" role="status" aria-label="正在加载展件" hidden>
           <div class="ui-skel-line" style="width:68%"></div>
           <div class="ui-skel-line" style="width:92%"></div>
         </div>

@@ -7,7 +7,7 @@
   margin: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(920px 460px at 84% -6%, rgba(240, 211, 114, 0.08), transparent 62%),
+    radial-gradient(920px 460px at 84% -6%, rgba(255, 239, 0, 0.08), transparent 62%),
     radial-gradient(760px 400px at 12% 28%, rgba(56, 229, 192, 0.045), transparent 62%),
     var(--ui-bg-canvas);
   color: var(--ui-text-primary);
@@ -53,7 +53,7 @@
   display: none;
 }
 
-/* 系统设置模式：全视口零黑边铺满，隐藏子页厚顶栏（改用共享光学底幕 + 无框轻导航） */
+/* 系统设置模式：全视口零黑边铺满，隐藏子页厚顶栏（改用静态底色 + 无框轻导航） */
 .app-shell.is-settings {
   max-width: none;
   width: 100%;
@@ -136,291 +136,6 @@
   min-height: 0;
 }
 
-/* ====== 共享电影光学底幕（/ 与 /settings 同源复用，/armory 隐藏零开销） ====== */
-.shell-optical-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background-color: var(--ui-bg-canvas);
-  background-image:
-    linear-gradient(90deg, rgba(7, 9, 14, 0.86) 0%, rgba(7, 9, 14, 0.44) 48%, rgba(7, 9, 14, 0.20) 100%),
-    url('/src/主入口/战区实景底图.jpg?v=cover-v2');
-  background-size: cover;
-  background-position: 56% 46%;
-}
-
-.shell-optical-backdrop[hidden] {
-  display: none !important;
-}
-
-.shell-optical-veil {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-  background:
-    linear-gradient(90deg, rgba(7, 9, 14, 0.90) 0%, rgba(7, 9, 14, 0.72) 56%, rgba(7, 9, 14, 0.48) 100%),
-    linear-gradient(180deg, rgba(7, 9, 14, 0.56) 0%, rgba(7, 9, 14, 0) 22%, rgba(7, 9, 14, 0.42) 100%);
-  transition: opacity var(--ui-dur-panel) ease;
-}
-
-.shell-optical-veil.is-settings-veil {
-  opacity: 1;
-}
-
-.app-main[hidden] {
-  display: none !important;
-}
-
-@keyframes appViewEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes appViewLeave {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(0, -6px, 0);
-  }
-}
-
-.app-main.is-view-entering {
-  animation: appViewEnter var(--ui-dur-standard) var(--ui-ease-enter) both;
-}
-
-.app-main.is-view-leaving {
-  pointer-events: none;
-  animation: appViewLeave 125ms var(--ui-ease-exit) both;
-}
-
-/* ====== 4A 主菜单大厅 · V3 极净无框电影方案 B（Dual-Kawase 光学乱码背景 + V2.3 M2 物理弹力流体） ====== */
-.lobby-s1-main {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
-
-.lobby-s1-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: 420px minmax(0, 1fr);
-  overflow: hidden;
-  background: transparent;
-}
-
-.lobby-optical-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* 左侧无边界电影渐隐暗幕指挥刃 */
-.lobby-cmd-blade {
-  position: relative;
-  z-index: 4;
-  height: 100%;
-  padding: 46px 36px 28px 42px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: linear-gradient(90deg, rgba(7, 9, 14, 0.88) 0%, rgba(7, 9, 14, 0.62) 64%, rgba(7, 9, 14, 0) 100%);
-  transition:
-    transform var(--ui-dur-panel) var(--ui-ease-mech),
-    opacity var(--ui-dur-standard) var(--ui-ease-exit);
-}
-
-.lobby-blade-top {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-bottom: 34px;
-  min-height: 0;
-}
-
-/* Hero 级品牌组合标 + 裁切入场 */
-.lobby-brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 4px;
-}
-
-.lobby-brand-badge {
-  width: 50px;
-  height: 50px;
-  border-radius: var(--ui-r-control);
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  background: rgba(240, 211, 114, 0.12);
-  border: 1px solid rgba(240, 211, 114, 0.52);
-  color: var(--ui-state-select);
-  box-shadow: 0 0 22px rgba(240, 211, 114, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  opacity: 0;
-  transform: translate3d(-10px, 0, 0) rotate(-14deg);
-  transition:
-    opacity var(--ui-dur-panel) var(--ui-ease-enter),
-    transform var(--ui-dur-cinematic) var(--ui-ease-enter);
-}
-
-.lobby-s1-stage.is-stage-ready .lobby-brand-badge {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) rotate(0deg);
-}
-
-.lobby-reveal-mask {
-  display: block;
-  overflow: hidden;
-}
-
-.lobby-brand-name {
-  margin: 0;
-  font-size: 40px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
-  line-height: 0.98;
-  color: var(--ui-text-primary);
-  text-shadow: 0 8px 28px rgba(0, 0, 0, 0.72);
-  transform: translate3d(0, 115%, 0);
-  opacity: 0;
-  transition:
-    transform var(--ui-dur-cinematic) var(--ui-ease-enter) calc(70ms * var(--ui-motion-scale)),
-    opacity var(--ui-dur-panel) ease calc(70ms * var(--ui-motion-scale));
-}
-
-.lobby-s1-stage.is-stage-ready .lobby-brand-name {
-  transform: translate3d(0, 0, 0);
-  opacity: 1;
-}
-
-.lobby-brand-sub {
-  display: block;
-  margin-top: 6px;
-  font-family: var(--ui-font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.22em;
-  color: var(--ui-state-select);
-  opacity: 0.92;
-  min-height: 14px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
-}
-
-/* 中段垂直居中的指挥操作组 */
-.lobby-controls-group {
-  margin-top: auto;
-  margin-bottom: auto;
-  padding-top: 18px;
-}
-
-/* 模式切换器（V2.3 共享 FLIP 弹力滑动底块） */
-.lobby-mode-strip {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 7px;
-  background: rgba(10, 12, 18, 0.44);
-  border: 1px solid var(--ui-line-subtle);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  opacity: 0;
-  transform: translate3d(0, 12px, 0);
-  transition:
-    opacity var(--ui-dur-panel) var(--ui-ease-enter) calc(120ms * var(--ui-motion-scale)),
-    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(120ms * var(--ui-motion-scale));
-}
-
-.lobby-s1-stage.is-stage-ready .lobby-mode-strip {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-.lobby-mode-ink-pill {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  height: calc(100% - 8px);
-  border-radius: var(--ui-r-sm);
-  background: rgba(240, 211, 114, 0.16);
-  border: 1px solid rgba(240, 211, 114, 0.82);
-  box-shadow: 0 0 18px rgba(240, 211, 114, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  pointer-events: none;
-  z-index: 0;
-  will-change: transform, width;
-  transition:
-    transform var(--ui-dur-standard) var(--ui-ease-flip),
-    width var(--ui-dur-standard) var(--ui-ease-flip);
-}
-
-.lobby-mode-pill {
-  position: relative;
-  z-index: 1;
-  padding: 7px 6px;
-  border: none;
-  background: transparent;
-  color: var(--ui-text-secondary);
-  font-family: var(--ui-font-sans);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-align: center;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 180ms ease;
-}
-
-.lobby-mode-pill:hover {
-  color: var(--ui-text-primary);
-}
-
-.lobby-mode-pill.is-active {
-  color: var(--ui-state-select);
-}
-
-/* 主导航栈 + 阶梯入场 + 双轨滚轮文字 */
-.lobby-nav-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 16px;
-}
-
-.lobby-nav-enter {
-  opacity: 0;
-  transform: translate3d(-18px, 0, 0);
-  transition:
-    opacity var(--ui-dur-panel) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale)),
-    transform var(--ui-dur-cinematic) var(--ui-ease-enter) calc(var(--stagger, 0ms) * var(--ui-motion-scale));
-}
-
-.lobby-s1-stage.is-stage-ready .lobby-nav-enter {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
 .lobby-slot-roll {
   position: relative;
   display: inline-block;
@@ -436,186 +151,8 @@
   transition: transform var(--ui-dur-standard) var(--ui-ease-enter);
 }
 
-.lobby-cta:hover .lobby-slot-roll-track,
-.lobby-nav-row:hover .lobby-slot-roll-track {
-  transform: translate3d(0, -50%, 0);
-}
-
-.lobby-slot-roll-clone {
-  color: inherit;
-}
-
-.lobby-nav-row .lobby-slot-roll-clone {
-  color: var(--ui-state-select);
-}
-
-.lobby-cta {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  justify-content: space-between;
-  padding: 13px 16px;
-  font-size: 15.5px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  margin-bottom: 4px;
-  box-shadow: 0 8px 26px rgba(240, 211, 114, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition:
-    box-shadow var(--ui-dur-standard) var(--ui-ease-enter),
-    transform var(--ui-dur-standard) var(--ui-ease-enter),
-    filter var(--ui-dur-micro) ease;
-}
-
-.lobby-cta::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(108deg, transparent 22%, rgba(255, 255, 255, 0.52) 48%, transparent 72%);
-  transform: translate3d(-135%, 0, 0);
-  transition: transform var(--ui-dur-cinematic) var(--ui-ease-mech);
-  pointer-events: none;
-}
-
-.lobby-cta:hover {
-  box-shadow: 0 10px 34px rgba(240, 211, 114, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  transform: translate3d(4px, 0, 0);
-  text-decoration: none;
-}
-
-.lobby-cta:hover::before {
-  transform: translate3d(135%, 0, 0);
-}
-
-.lobby-cta-kbd {
-  background: rgba(13, 14, 19, 0.84);
-  border-color: rgba(13, 14, 19, 0.35);
-  color: var(--ui-state-select);
-  transition: transform var(--ui-dur-standard) var(--ui-ease-flip), background var(--ui-dur-micro) ease;
-}
-
-.lobby-cta:hover .lobby-cta-kbd {
-  transform: translate3d(2px, 0, 0);
-}
-
-/* 次级导航行 + 左侧准星竖条 + 鼠标跟随径向高光 */
-.lobby-nav-row {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 13px 14px 13px 18px;
-  border-radius: var(--ui-r-control);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(90deg, rgba(12, 15, 23, 0.46) 0%, rgba(12, 15, 23, 0.14) 100%);
-  color: var(--ui-text-primary);
-  font-family: var(--ui-font-sans);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  --mx: 50%;
-  --my: 50%;
-  transition:
-    border-color var(--ui-dur-micro) var(--ui-ease-enter),
-    background var(--ui-dur-micro) ease,
-    transform var(--ui-dur-standard) var(--ui-ease-enter);
-}
-
-.lobby-nav-row::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 2.5px;
-  height: 0;
-  border-radius: 2px;
-  background: var(--ui-state-select);
-  box-shadow: 0 0 10px var(--ui-state-select);
-  transform: translateY(-50%);
-  transition: height var(--ui-dur-standard) var(--ui-ease-flip);
-}
-
-.lobby-nav-row::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(160px circle at var(--mx) var(--my), rgba(240, 211, 114, 0.16), transparent 68%);
-  opacity: 0;
-  transition: opacity var(--ui-dur-micro) ease;
-  pointer-events: none;
-}
-
-.lobby-nav-row:hover {
-  background: linear-gradient(90deg, rgba(240, 211, 114, 0.14) 0%, rgba(12, 15, 23, 0.24) 100%);
-  border-color: rgba(240, 211, 114, 0.40);
-  transform: translate3d(var(--ui-motion-nav-shift, 6px), 0, 0);
-  color: var(--ui-text-primary);
-  text-decoration: none;
-}
-
-.lobby-nav-row:hover::before {
-  height: 56%;
-}
-
-.lobby-nav-row:hover::after {
-  opacity: 1;
-}
-
-.lobby-blade-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  opacity: 0;
-  transform: translate3d(0, 10px, 0);
-  transition:
-    opacity var(--ui-dur-panel) ease calc(360ms * var(--ui-motion-scale)),
-    transform var(--ui-dur-panel) var(--ui-ease-enter) calc(360ms * var(--ui-motion-scale));
-}
-
-.lobby-s1-stage.is-stage-ready .lobby-blade-foot {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-.lobby-dev-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border-radius: var(--ui-r-sm);
-  border: 1px solid var(--ui-line-subtle);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--ui-text-secondary);
-  font-family: var(--ui-font-sans);
-  font-size: 11.5px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color var(--ui-dur-micro) var(--ui-ease-out), color var(--ui-dur-micro) var(--ui-ease-out), background var(--ui-dur-micro) var(--ui-ease-out);
-}
-
-.lobby-dev-trigger:hover {
-  border-color: rgba(240, 211, 114, 0.50);
-  color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.08);
-}
-
-.lobby-build-tag {
-  font-size: 11px;
-  color: var(--ui-text-muted);
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* 出击快门转场遮罩 */
-.lobby-s1-stage.is-deploying .lobby-cmd-blade {
+.air-home.is-deploying .air-hero {
   transform: translate3d(-110%, 0, 0);
   opacity: 0;
 }
@@ -637,18 +174,18 @@
   right: 0;
   height: 50%;
   background: var(--ui-bg-canvas);
-  transition: transform var(--ui-dur-standard) var(--ui-ease-mech);
+  transition: transform var(--ui-dur-standard) var(--ui-ease-shutter);
 }
 
 .lobby-shutter-leaf.top {
   top: 0;
-  border-bottom: 1px solid rgba(240, 211, 114, 0.45);
+  border-bottom: 1px solid rgba(255, 239, 0, 0.45);
   transform: translate3d(0, -102%, 0);
 }
 
 .lobby-shutter-leaf.bottom {
   bottom: 0;
-  border-top: 1px solid rgba(240, 211, 114, 0.45);
+  border-top: 1px solid rgba(255, 239, 0, 0.45);
   transform: translate3d(0, 102%, 0);
 }
 
@@ -686,73 +223,89 @@
   color: var(--ui-text-secondary);
 }
 
-@media (max-width: 1280px) {
-  .lobby-s1-stage {
-    grid-template-columns: 356px minmax(0, 1fr);
-  }
-  .lobby-cmd-blade {
-    padding: 36px 26px 24px 30px;
-  }
-  .lobby-brand-name {
-    font-size: 34px;
-  }
+/* 研发工具箱弹窗内部排版（统一双列横版图文卡 · 低密度宽松留白） */
+#lobby-dev-workbench {
+  width: min(940px, 92vw);
+  max-height: 88dvh;
+  padding: 24px 28px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lobby-live-dot {
-    animation: none;
-  }
-}
-
-/* 研发工具箱弹窗内部排版 */
 .lobby-dev-modal-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+}
+
+.lobby-dev-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .lobby-dev-modal-title {
-  margin: 4px 0 0;
-  font-size: 19px;
+  margin: 0;
+  font-size: 20px;
   color: var(--ui-text-primary);
 }
 
-.lobby-dev-meta-strip {
+.lobby-dev-submeta {
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  margin-top: 12px;
-  padding: 8px 12px;
-  border-radius: var(--ui-r-control);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--ui-line-subtle);
+  gap: 8px;
   font-size: var(--ui-fs-xs);
-  color: var(--ui-text-secondary);
+  color: var(--ui-text-muted);
 }
 
-.lobby-dev-kpi strong {
-  color: var(--ui-state-select);
-  margin-left: 4px;
+.lobby-dev-submeta strong {
+  color: var(--ui-text-secondary);
+  font-weight: 600;
+}
+
+.dev-workbench-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.dev-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dev-card-section-head {
+  display: flex;
+  align-items: center;
+}
+
+.dev-section-label {
+  font-size: var(--ui-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ui-text-muted);
 }
 
 .dev-card-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
+  gap: 12px 16px;
 }
 
 .dev-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px 10px 14px;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  align-items: stretch;
+  overflow: hidden;
+  min-height: 76px;
   border-radius: var(--ui-r-control);
   border: 1px solid var(--ui-line-subtle);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(255, 255, 255, 0.03);
   color: var(--ui-text-primary);
   text-decoration: none;
   min-width: 0;
@@ -763,51 +316,81 @@
     box-shadow var(--ui-dur-standard) var(--ui-ease-enter);
 }
 
-.dev-card::before {
+.dev-card-media {
+  position: relative;
+  width: 152px;
+  height: 100%;
+  min-height: 76px;
+  overflow: hidden;
+  border-right: 1px solid var(--ui-line-subtle);
+  background: rgba(10, 13, 20, 0.92);
+}
+
+.dev-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.9;
+  filter: brightness(0.95);
+  transition:
+    opacity var(--ui-dur-micro) var(--ui-ease-enter),
+    filter var(--ui-dur-micro) var(--ui-ease-enter);
+}
+
+.dev-card:hover .dev-card-img {
+  opacity: 1;
+  filter: brightness(1.06);
+}
+
+.dev-card-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.dev-card-body::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
   border-radius: 0 2px 2px 0;
   background: var(--ui-line-strong);
 }
 
-.dev-card[data-tone="plane"]::before {
+.dev-card[data-tone="plane"] .dev-card-body::before {
   background: var(--ui-ch-plane);
 }
 
-.dev-card[data-tone="warn"]::before {
+.dev-card[data-tone="warn"] .dev-card-body::before {
   background: var(--ui-state-warn);
 }
 
-.dev-card[data-tone="ground"]::before {
+.dev-card[data-tone="ground"] .dev-card-body::before {
   background: var(--ui-ch-ground);
 }
 
-.dev-card[data-tone="select"]::before {
+.dev-card[data-tone="select"] .dev-card-body::before {
   background: var(--ui-state-select);
 }
 
 .dev-card:hover {
   border-color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.08);
+  background: rgba(255, 239, 0, 0.06);
   transform: translate3d(0, var(--ui-motion-hover-lift, -4px), 0);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.38);
   text-decoration: none;
 }
 
-.dev-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
-}
-
-.dev-card-head strong {
-  font-size: var(--ui-fs-sm);
+.dev-card-body strong {
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--ui-text-primary);
   white-space: nowrap;
@@ -815,17 +398,28 @@
   text-overflow: ellipsis;
 }
 
-.dev-card-head .ui-mono {
-  font-size: var(--ui-fs-2xs);
-  color: var(--ui-state-select);
+.dev-card-body small {
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
+  line-height: 1.4;
   white-space: nowrap;
-  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.dev-card small {
-  font-size: var(--ui-fs-2xs);
-  color: var(--ui-text-secondary);
-  line-height: 1.35;
+@media (max-width: 780px) {
+  .dev-card-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .dev-card {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+  .dev-card-media {
+    width: 118px;
+  }
 }
 
 .armory-airlab-btn {
@@ -847,14 +441,14 @@
   width: 100%;
   justify-content: space-between;
   flex: 0 0 auto;
-  border-color: rgba(240, 211, 114, 0.45);
+  border-color: rgba(255, 239, 0, 0.45);
   background: var(--ui-state-select-fill);
   color: var(--ui-state-select-inner);
 }
 
 .armory-codex-btn:hover {
   border-color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.24);
+  background: rgba(255, 239, 0, 0.24);
   color: #ffffff;
 }
 
@@ -867,72 +461,6 @@ a.armory-float-tab {
 
 a.ui-skew-tab:hover {
   color: var(--ui-text-primary);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .lobby-squad-dock {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(14, 17, 26, 0.96);
-  }
-}
-
-@media (max-width: 1120px) {
-  .lobby-s1-stage {
-    grid-template-columns: 320px minmax(0, 1fr);
-  }
-  .lobby-cmd-blade {
-    width: 320px;
-    padding: 26px 20px 18px;
-  }
-  .lobby-hero-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-height: 740px) {
-  .lobby-cmd-blade {
-    padding: 24px 22px 16px;
-  }
-  .lobby-mode-strip {
-    margin-top: 14px;
-  }
-  .lobby-nav-stack {
-    margin-top: 14px;
-    gap: 6px;
-  }
-  .lobby-hero-card,
-  .lobby-roster-empty {
-    min-height: 118px;
-  }
-  .lobby-hero-foot {
-    padding-top: 30px;
-  }
-}
-
-@media (max-height: 620px) {
-  .lobby-cmd-blade {
-    padding: 18px 22px 14px 26px;
-  }
-  .lobby-blade-top {
-    padding-bottom: 12px;
-  }
-  .lobby-controls-group {
-    padding-top: 8px;
-  }
-  .lobby-mode-strip {
-    margin-top: 8px;
-  }
-  .lobby-nav-stack {
-    margin-top: 8px;
-    gap: 4px;
-  }
-  .lobby-cta {
-    padding: 10px 14px;
-  }
-  .lobby-nav-row {
-    padding: 9px 14px 9px 16px;
-  }
 }
 
 /* ====== 4B 129 车武器库 · 方案 A 电影指挥刃（无框沉浸机库 + 6 槽立绘出击坞） ====== */
@@ -1037,7 +565,7 @@ a.ui-skew-tab:hover {
   height: 2px;
   border-radius: 2px;
   background: var(--ui-state-select);
-  box-shadow: 0 0 10px rgba(240, 211, 114, 0.55);
+  box-shadow: 0 0 10px rgba(255, 239, 0, 0.55);
   opacity: 0;
   transform: translate3d(0, 3px, 0);
   transition: opacity var(--ui-dur-micro) ease, transform var(--ui-dur-standard) var(--ui-ease-enter);
@@ -1065,7 +593,7 @@ a.ui-skew-tab:hover {
 }
 
 .armory-lighting-btn.is-sandbox {
-  border-color: rgba(240, 211, 114, 0.45);
+  border-color: rgba(255, 239, 0, 0.45);
   color: var(--ui-state-select);
 }
 
@@ -1240,12 +768,12 @@ a.ui-skew-tab:hover {
 }
 
 .armory-subkind-pill:hover {
-  border-color: rgba(240, 211, 114, 0.42);
+  border-color: rgba(255, 239, 0, 0.42);
   color: var(--ui-text-primary);
 }
 
 .armory-subkind-pill.is-active {
-  border-color: rgba(240, 211, 114, 0.74);
+  border-color: rgba(255, 239, 0, 0.74);
   background: var(--ui-state-select-fill);
   color: var(--ui-state-select);
 }
@@ -1290,12 +818,12 @@ a.ui-skew-tab:hover {
 }
 
 .armory-roster-filter-btn:hover {
-  border-color: rgba(240, 211, 114, 0.48);
+  border-color: rgba(255, 239, 0, 0.48);
   color: var(--ui-text-primary);
 }
 
 .armory-roster-filter-btn.is-active {
-  border-color: rgba(240, 211, 114, 0.80);
+  border-color: rgba(255, 239, 0, 0.80);
   background: var(--ui-state-select-fill);
   color: var(--ui-state-select);
 }
@@ -1373,15 +901,15 @@ a.ui-skew-tab:hover {
 }
 
 #armory-list .armory-grid-card:hover {
-  border-color: rgba(240, 211, 114, 0.62);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52), inset 0 0 18px rgba(240, 211, 114, 0.08);
+  border-color: rgba(255, 239, 0, 0.62);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52), inset 0 0 18px rgba(255, 239, 0, 0.08);
   transform: translate3d(0, -2px, 0);
 }
 
 #armory-list .armory-grid-card.active {
   border-color: var(--ui-state-select);
   border-left-color: var(--ui-state-select);
-  box-shadow: 0 0 0 1px var(--ui-state-select), 0 8px 24px rgba(240, 211, 114, 0.22);
+  box-shadow: 0 0 0 1px var(--ui-state-select), 0 8px 24px rgba(255, 239, 0, 0.22);
 }
 
 #armory-list .armory-grid-card.active::before {
@@ -1554,7 +1082,7 @@ a.ui-skew-tab:hover {
 #armory-list .armory-grid-card:hover .armory-grid-roster-btn,
 #armory-list .armory-grid-card:focus-within .armory-grid-roster-btn {
   opacity: 1;
-  border-color: rgba(240, 211, 114, 0.56);
+  border-color: rgba(255, 239, 0, 0.56);
   color: var(--ui-text-primary);
 }
 
@@ -1566,7 +1094,7 @@ a.ui-skew-tab:hover {
 
 .armory-grid-roster-btn.is-in-roster {
   opacity: 1;
-  border-color: rgba(240, 211, 114, 0.68);
+  border-color: rgba(255, 239, 0, 0.68);
   background: var(--ui-state-select-fill);
   color: var(--ui-state-select);
 }
@@ -1640,7 +1168,7 @@ a.ui-skew-tab:hover {
   width: 3px;
   border-radius: 2px;
   background: var(--ui-state-select);
-  box-shadow: 0 0 12px rgba(240, 211, 114, 0.52);
+  box-shadow: 0 0 12px rgba(255, 239, 0, 0.52);
   transition: background var(--ui-dur-micro) ease, box-shadow var(--ui-dur-micro) ease;
 }
 
@@ -1698,8 +1226,8 @@ a.ui-skew-tab:hover {
   flex: 0 0 auto;
   padding: 3px 7px;
   border-radius: var(--ui-r-control);
-  background: rgba(240, 211, 114, 0.10);
-  border: 1px solid rgba(240, 211, 114, 0.34);
+  background: rgba(255, 239, 0, 0.10);
+  border: 1px solid rgba(255, 239, 0, 0.34);
   color: var(--ui-state-select);
   line-height: 1;
 }
@@ -1722,15 +1250,15 @@ a.ui-skew-tab:hover {
 }
 
 .armory-roster-action.is-add-ready {
-  border-color: rgba(240, 211, 114, 0.72);
-  background: rgba(240, 211, 114, 0.14);
+  border-color: rgba(255, 239, 0, 0.72);
+  background: rgba(255, 239, 0, 0.14);
   color: var(--ui-state-select);
   font-weight: 800;
 }
 
 .armory-roster-action.is-add-ready:hover {
   border-color: var(--ui-state-select);
-  background: rgba(240, 211, 114, 0.24);
+  background: rgba(255, 239, 0, 0.24);
   color: var(--ui-text-primary);
 }
 
@@ -1905,8 +1433,8 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 }
 
 .armory-dock-btn.is-active {
-  border-color: rgba(240, 211, 114, 0.65);
-  background: rgba(240, 211, 114, 0.16);
+  border-color: rgba(255, 239, 0, 0.65);
+  background: rgba(255, 239, 0, 0.16);
   color: var(--ui-state-select);
   box-shadow: none;
 }
@@ -1985,6 +1513,7 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 
 .armory-squad-slot {
   position: relative;
+  min-width: 0;
   width: 58px;
   height: 87px;
   border-radius: var(--ui-r-control);
@@ -1998,7 +1527,7 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
   flex-direction: column;
   justify-content: flex-end;
   text-align: left;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   transition:
     transform var(--ui-dur-standard) var(--ui-ease-enter),
     border-color var(--ui-dur-micro) ease,
@@ -2023,12 +1552,12 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 
 .armory-squad-slot:hover {
   transform: translate3d(0, var(--ui-motion-hover-lift, -4px), 0);
-  border-color: rgba(240, 211, 114, 0.56);
+  border-color: rgba(255, 239, 0, 0.56);
 }
 
 .armory-squad-slot.is-active {
   border-color: var(--ui-state-select);
-  box-shadow: 0 0 0 1px var(--ui-state-select), 0 6px 18px rgba(240, 211, 114, 0.24);
+  box-shadow: 0 0 0 1px var(--ui-state-select), 0 6px 18px rgba(255, 239, 0, 0.24);
 }
 
 .armory-squad-thumb {
@@ -2126,8 +1655,8 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 }
 
 .armory-squad-slot.is-empty:hover {
-  border-color: rgba(240, 211, 114, 0.56);
-  background: rgba(240, 211, 114, 0.08);
+  border-color: rgba(255, 239, 0, 0.56);
+  background: rgba(255, 239, 0, 0.08);
   color: var(--ui-state-select);
 }
 
@@ -2154,7 +1683,7 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
   font-weight: 900;
   letter-spacing: 0.05em;
   white-space: nowrap;
-  box-shadow: 0 8px 24px rgba(240, 211, 114, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 8px 24px rgba(255, 239, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transition:
     box-shadow var(--ui-dur-standard) var(--ui-ease-enter),
     transform var(--ui-dur-standard) var(--ui-ease-enter);
@@ -2171,7 +1700,7 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 }
 
 .armory-deploy-btn:hover {
-  box-shadow: 0 10px 32px rgba(240, 211, 114, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  box-shadow: 0 10px 32px rgba(255, 239, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.78);
   transform: translate3d(0, -2px, 0);
   text-decoration: none;
 }
@@ -2195,8 +1724,8 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
   padding: 0 5px;
   height: 22px;
   border-radius: var(--ui-r-sm);
-  background: rgba(240, 211, 114, 0.14);
-  border: 1px solid rgba(240, 211, 114, 0.45);
+  background: rgba(255, 239, 0, 0.14);
+  border: 1px solid rgba(255, 239, 0, 0.45);
   color: var(--ui-state-select);
   font-size: 10px;
   font-weight: 800;
@@ -2219,7 +1748,7 @@ body[data-input-mode="gamepad"] .app-nav-gp-hint {
   backdrop-filter: blur(8px);
 }
 
-/* ====== 系统设置（方案 A · 电影指挥刃与共享光学底幕无框重构 · 复用 /ui/* V2.3 令牌） ====== */
+/* ====== 系统设置（方案 A · 电影指挥刃与静态底色无框重构 · 复用 /ui/* V3.0 令牌） ====== */
 @media (max-width: 780px) {
   .app-shell.is-settings {
     height: auto;
@@ -2297,7 +1826,23 @@ body[data-input-mode="gamepad"] .app-nav-gp-hint {
   }
 }
 
-@media (max-width: 1060px) {
+/* 矮屏保留画布全高。目录和档案各自滚动，底部为编队独占一行。 */
+@media (min-width: 781px) and (max-width: 1199px) {
+  .armory-drawer { bottom: 84px; padding-bottom: 6px }
+  .armory-drawer--left { width: 284px; padding-inline: 10px }
+  .armory-drawer--right { width: 278px; padding-inline: 10px }
+  .armory-bottom-dock,
+  .armory-canvas-wrap.is-catalog-collapsed .armory-bottom-dock {
+    left: 0; right: 0; bottom: 6px;
+  }
+  .armory-dock { max-width: calc(100% - 576px); gap: 3px; padding: 3px }
+  .armory-dock .ui-divider { display: none }
+  .armory-dock .armory-dock-btn, .armory-cam-seg > button { padding-inline: 6px }
+  .armory-squad-slot { height: 60px; width: 48px }
+  .armory-squad-dock { padding: 5px 10px }
+  .armory-gp-hud-hint { white-space: normal; max-width: calc(100% - 576px) }
+}
+@media (max-width: 780px) {
   .lobby-grid,
   .brief-kpi-grid {
     grid-template-columns: 1fr;
@@ -2346,4 +1891,80 @@ body[data-input-mode="gamepad"] .app-nav-gp-hint {
   .armory-catalog-open {
     animation: none;
   }
+}
+
+.armory-float-nav .ui-field-trigger { margin-right:6px }
+.armory-blade-title-row strong { font-size:clamp(13px,1.23vw,18px); letter-spacing:-.02em; font-weight:900 }
+.armory-blade-title-row strong::before { display:inline-block; content:""; width:1.1em; height:.6em; background:var(--ui-registration); color:var(--ui-signal); margin-right:.5em }
+@media(max-width:1024px){.armory-float-nav .ui-field-trigger{padding-inline:6px}}
+
+
+/* 保留设置预览，纸面只承载可阅读的设置项。 */
+#view-settings .settings-workspace {
+  position:relative; isolation:isolate; padding-top:58px;
+  background:linear-gradient(90deg,transparent 66%,#11191e17);
+}
+#view-settings .set-content-col, #view-settings .set-nav-col {
+  --ui-text-primary:var(--ui-ink); --ui-text-secondary:#34383b; --ui-text-muted:#555c5f;
+  --ui-line-base:#17181935; --ui-line-subtle:#17181920;
+  background:var(--ui-dot-grid),linear-gradient(110deg,#f7f7f5fa,#f5f5f3ed);
+  color:var(--ui-ink); padding-top:clamp(18px,3.4vh,46px); padding-inline:clamp(14px,1.6vw,38px);
+  backdrop-filter:none; max-width:none;
+}
+#view-settings .set-nav-col { margin-right:calc(-1 * clamp(20px,2.4vw,44px)); padding-right:clamp(24px,3vw,62px) }
+#view-settings .set-content-col { border-right:3px solid var(--ui-signal) }
+#view-settings .set-cat-btn { background:transparent; color:var(--ui-ink) }
+#view-settings .set-nav-head, #view-settings .set-content-head { border-color:var(--ui-ink) }
+#view-settings .set-cat-btn:not(.is-active):hover, #view-settings .set-row:hover { background:#fff }
+#view-settings .set-nav-head .ui-eyebrow, #view-settings .set-pane-eyebrow,
+#view-settings .set-row-title, #view-settings .set-slider-val,
+#view-settings .set-exp-fold summary { color:var(--ui-ink) }
+#view-settings .set-row { background:#ffffff50; border-color:#17181938; backdrop-filter:none }
+#view-settings .set-row.is-focused { background:#fff; box-shadow:inset 4px 0 var(--ui-signal) }
+#view-settings .ds-diag-card {
+  background:var(--ui-ink); color:var(--ui-paper); backdrop-filter:none;
+}
+#view-settings .ds-diag-kv { background:#ffffff0f }
+#view-settings .ds-diag-card, #view-settings .set-row-ctrl {
+  --ui-text-primary:var(--ui-paper);--ui-text-secondary:#d1d3d5;--ui-text-muted:#c5c7ca;
+  --ui-line-base:#ffffff47;--ui-line-subtle:#ffffff29;
+}
+#view-settings .ui-toggle:not([aria-checked="true"]) { background:#65696a }
+#view-settings :is(.ui-select-trigger,.ui-size-seg) { background:var(--ui-ink) }
+#view-settings .ui-size-seg.is-flip-enhanced > .ui-flip-ink { background:var(--ui-signal); border:0; box-shadow:none }
+#view-settings .ui-size-seg.is-flip-enhanced > .ui-size-seg-btn.active { color:var(--ui-ink) }
+#view-settings .set-preview-col { padding-top:clamp(18px,3.4vh,46px) }
+#view-settings .ui-range { background-color:#17181936 }
+#view-settings .set-row .ui-btn:not(.ui-btn--primary) { background:var(--ui-ink); color:var(--ui-paper) }
+#view-settings .set-preview-stage { background:var(--ui-ink) }
+@media(max-width:1200px){
+  #view-settings .set-content-col,#view-settings .set-nav-col{padding-inline:14px}
+  #view-settings .set-nav-col{margin-right:0}
+  #view-settings .settings-workspace{column-gap:0}
+}
+@media(max-height:650px){
+  #view-settings .settings-workspace{padding-top:50px}
+  #view-settings .set-content-col,#view-settings .set-nav-col{padding-top:12px}
+}
+/* 日光模式下档案抬头采用纸面刻度，保留机库夜景与建筑照明切换。 */
+.armory-canvas-wrap[data-lighting="sandbox"] .armory-dossier-hero {
+  background:var(--ui-dot-grid),var(--ui-paper); color:var(--ui-ink); padding:12px; clip-path:var(--ui-cut-end);
+}
+.armory-canvas-wrap[data-lighting="sandbox"] :is(.armory-stage-title,.armory-stage-sub,.armory-hero-cost,.armory-hero-cost strong,.armory-hero-cost span) {
+  color:var(--ui-ink);text-shadow:none;
+}
+.armory-canvas-wrap[data-lighting="sandbox"] .armory-hero-cost { background:var(--ui-signal) }
+.armory-canvas-wrap[data-lighting="sandbox"] .armory-roster-action { background:var(--ui-ink); color:var(--ui-paper) }
+.lobby-slot-roll-track > span { display:block; height:1.25em; line-height:1.25em; overflow:hidden }
+
+/* 窄档案中允许长名称换行，等宽数字保留完整读数。 */
+.armory-stage-title, .armory-stage-sub { white-space:normal; overflow-wrap:anywhere; text-wrap:balance }
+.armory-dossier .ui-vd-card--dossier .ui-vd-kpi b {
+  white-space:normal; overflow-wrap:anywhere; font-size:clamp(12px,1.02vw,15.5px);
+}
+@media (max-width:1199px) {
+  .armory-dossier-hero-top { gap:6px }
+  .armory-stage-title { font-size:15px; letter-spacing:0 }
+  .armory-stage-sub { font-size:10.5px }
+  .armory-dossier .ui-vd-card--dossier .ui-vd-kpi { padding-inline:6px }
 }

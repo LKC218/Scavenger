@@ -1,0 +1,149 @@
+/* V005，斜切纸页和刻度与取景中心使用同一坐标。 */
+#armory-canvas-wrap { --archive-center:29.5%; --archive-ring:67vh }
+#armory-empty:not([hidden]) {
+  margin-top:.5em; padding:1.5em 1em; gap:.8em; border:0; border-top:1px solid var(--ui-graphite);
+  border-radius:0; background:transparent; text-align:left; align-items:flex-start;
+}
+#armory-empty strong { display:flex; align-items:center; gap:.7em; color:var(--ui-paper) }
+#armory-empty strong::before { content:""; width:1.8em; height:.8em; background:var(--ui-registration) var(--ui-signal) }
+#armory-empty span { color:var(--ui-paper); line-height:1.6; opacity:.8 }
+#armory-reset-filter { border:0; border-radius:0; clip-path:var(--ui-cut-end); background:var(--ui-signal); color:var(--ui-ink) }
+#armory-reset-filter:is(:hover,:focus-visible) { background:var(--ui-paper); outline:2px solid var(--ui-ink); outline-offset:-4px }
+#view-armory .armory-vignette {
+  background:linear-gradient(0deg,#080f17b5,transparent 39%),radial-gradient(ellipse at var(--archive-center) 42%,transparent 23%,#11223677 68%,#10151af5);
+}
+#view-armory .armory-vignette::after {
+  content:""; position:absolute; inset:0; background:radial-gradient(#dbf0ff44 .85px,transparent 1px) 0 0/6px 6px;
+  mask-image:linear-gradient(90deg,black,transparent 23%);
+}
+.archive-sheet,.archive-sheet::before {
+  position:absolute; inset:0 0 0 55.6%; pointer-events:none; z-index:5;
+  clip-path:polygon(21.5% 0,100% 0,100% 100%,0 100%,7% 67%,10% 65%,17% 31%,15% 29%);
+  background:var(--ui-signal);
+}
+.archive-sheet::before {
+  content:""; inset:0 -6px 0 6px;
+  background:radial-gradient(ellipse at 91% 51%,white,transparent 89%),linear-gradient(110deg,transparent,#f5f5f3 39%),var(--ui-dot-grid),#eaebe9;
+}
+.archive-ring {
+  position:absolute; pointer-events:none; z-index:4; left:var(--archive-center); top:41.5%; width:var(--archive-ring); aspect-ratio:1;
+  translate:-50% -50%; border-radius:50%; border:1px solid #eff7ff29;
+  background:linear-gradient(#e8f3ff29,#e8f3ff29) center/1px 100% no-repeat,linear-gradient(#e8f3ff29,#e8f3ff29) center/100% 1px no-repeat;
+  mask-image:radial-gradient(closest-side,transparent 68%,black 85%);
+}
+.archive-ring::before,.archive-ring::after,.archive-ring i { content:""; position:absolute; inset:0; border-radius:50% }
+.archive-ring::before { background:repeating-conic-gradient(#fff6 0 .24deg,transparent .24deg 2.5deg); mask-image:radial-gradient(closest-side,transparent 97%,black 97%) }
+.archive-ring::after { inset:4%; border:1px solid #eaf4ff30 }
+.archive-ring i { inset:1%; background:conic-gradient(transparent 3deg,#fffa 3deg 19deg,transparent 19deg 25deg,#fffa 25deg 48deg,transparent 48deg 96deg,#fffa 96deg 125deg,transparent 125deg 208deg,var(--ui-signal) 208deg 230deg,transparent 230deg 276deg,#fffa 276deg 317deg,transparent 317deg); mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),black calc(100% - 2px)) }
+#armory-catalog-open {
+  top:5vh; left:3.5vw; padding:0; border:0; height:auto; background:none; backdrop-filter:none;
+  font-size:clamp(25px,3.35vw,66px); letter-spacing:-.05em; font-weight:950; color:white; gap:.3em; text-shadow:0 2px 16px #13192188;
+}
+#armory-catalog-open i { width:.86em;height:.86em;display:grid;place-items:center;background:var(--ui-signal);color:var(--ui-ink);clip-path:var(--ui-cut-end) }
+#armory-catalog-open svg { width:69%; height:69% }
+#armory-catalog-open kbd { font:700 12px var(--ui-font-mono);letter-spacing:0;background:#191e23cb;padding:5px 8px;border:1px solid #ffffff6b }
+#armory-catalog-open:hover kbd { background:var(--ui-signal);color:var(--ui-ink);text-shadow:none }
+#view-armory .armory-topbar-float { top:3.6vh; padding:0; left:50%; right:3.6vw; height:auto }
+#view-armory .armory-float-left { position:absolute;left:0;translate:-50% 0;background:#10151bec;clip-path:var(--ui-cut-end);padding:6px 16px 6px 10px }
+#view-armory .armory-float-left .is-active { display:none }
+#view-armory .armory-float-right { margin-left:auto }
+#armory-lighting-toggle { background:var(--ui-ink);color:white;box-shadow:none }
+#armory-drawer-left { top:0; bottom:0;padding-top:2vh; background:#11161cf7; border-right:2px solid var(--ui-signal);z-index:20 }
+#armory-drawer-right {
+  inset:12vh 5vw 4.6vh auto; width:30.3vw; padding:0; background:none; gap:1.45vh; color:var(--ui-ink);
+}
+#armory-drawer-right .armory-dossier-hero { display:contents }
+#armory-drawer-right .armory-dossier-hero-top { display:contents }
+#armory-dossier-accent { display:none }
+#armory-hero-icon { position:absolute; z-index:-1; top:-17vh; right:-4vw; width:23vw; height:30vh; opacity:.06; rotate:-12deg; pointer-events:none }
+#armory-hero-icon svg { width:100%;height:100%;color:var(--ui-ink)!important }
+#armory-drawer-right .armory-hero-meta { flex:none; display:contents }
+#armory-stage-title {
+  flex:none;order:-1; font-size:clamp(22px,min(9vh,29.75vw / var(--archive-span,7)),110px); font-weight:1000;
+  letter-spacing:-.054em; line-height:1.01; color:var(--ui-ink); text-shadow:none; margin:10vh 0 1vh; overflow:visible;
+}
+.archive-index { display:flex; align-items:center; gap:.9em; padding-bottom:2.5vh; border-bottom:2px solid; font-weight:800; font-size:clamp(10px,.91vw,16px) }
+.archive-index::before { content:""; background:var(--ui-registration),var(--ui-signal); width:2em; height:.94em }
+#archive-number { font:750 1em var(--ui-font-mono); border-left:1px solid #2226; padding-left:1em; white-space:pre }
+#armory-stage-sub { color:var(--ui-ink); font-size:clamp(15px,1.63vw,30px); letter-spacing:-.025em; font-weight:900; border-bottom:1px solid #0003; padding:0 6vw 1.55vh 0; margin-bottom:2vh; overflow:visible }
+#armory-hero-cost { position:absolute; right:0; top:0; background:var(--ui-signal); color:var(--ui-ink); border:none; padding:.38em .6em }
+.archive-actions { display:grid;grid-template-columns:1fr 1fr;gap:.62vw }
+.archive-actions button,#armory-drawer-right a.ui-btn {
+  font:800 clamp(12px,1.08vw,19px) var(--ui-font-sans); height:clamp(34px,5.7vh,66px); color:var(--ui-ink); border:1px solid #17181966;
+  background:transparent; cursor:pointer; box-shadow:none; transition:background var(--ui-dur-standard),translate var(--ui-dur-standard);
+}
+#armory-toggle-roster { min-height:100%; border:0; border-bottom:3px solid; background:var(--ui-signal); clip-path:var(--ui-cut-end); color:var(--ui-ink) }
+#archive-more::after { content:"＋"; margin-left:.6em }
+#archive-more[aria-expanded=true]::after { content:"－" }
+#armory-drawer-right :is(.archive-actions button,a.ui-btn):hover { background:var(--ui-ink);color:white;translate:0 -2px }
+#armory-drawer-right a.ui-btn { font-size:clamp(11px,.93vw,16px); height:4.6vh;min-height:28px }
+#armory-drawer-right a.ui-btn .ui-mono { color:inherit }
+#armory-dossier { background:var(--ui-ink);color:var(--ui-paper);padding:12px;overflow:auto;flex:1;min-height:0 }
+#armory-drawer-right:has(#archive-more[aria-expanded=true]) :is(#armory-stage-title,#armory-stage-sub) { margin-block:0;font-size:clamp(15px,1.6vw,24px);padding:0 5vw 0 0;border:0 }
+#armory-drawer-right:has(#archive-more[aria-expanded=true]) .archive-index { display:none }
+#archive-strip[hidden],#armory-dossier[hidden] { display:none }
+#archive-strip { display:grid;grid-template-columns:repeat(5,1fr);gap:.35vw;margin:auto 0 0 -2vw;flex:none }
+#archive-strip button { position:relative;height:clamp(40px,7.35vh,110px);padding:0;border:0;border-bottom:2px solid #131b222d;cursor:pointer; background:#dbdede; transition:translate var(--ui-dur-standard) var(--ui-ease-mech) }
+#archive-strip button:hover { translate:0 -5px }
+#archive-strip button:focus-visible { outline:2px solid var(--ui-ink);outline-offset:2px }
+#archive-strip button[aria-current=true] { background:var(--ui-signal);border-color:var(--ui-ink) }
+#archive-strip b { position:absolute;right:0;bottom:0; background:inherit; color:var(--ui-ink); padding:3px; font:900 clamp(10px,.84vw,15px) var(--ui-font-mono) }
+#archive-strip .ui-veh-sprite-stage { display:grid;position:relative;width:100%;height:100%;overflow:hidden }
+#archive-strip .ui-veh-sprite { display:block }
+#archive-strip .ui-veh-sprite.is-poster { width:auto;height:100%;aspect-ratio:2/3;margin:auto }
+#armory-dock-row { left:0;right:42%;bottom:2vh;gap:.7vh }
+#armory-dock-row .armory-dock { max-width:100%;background:#141a20de;backdrop-filter:none }
+#armory-dock-row .armory-squad-dock { padding:.65vh .7vw; gap:.65vw; max-width:100%; background:#10161def }
+#armory-dock-row .armory-squad-slot { height:clamp(48px,8.6vh,95px);width:clamp(33px,5.75vh,63px) }
+#armory-dock-row .armory-roster-slots { gap:.38vw }
+#armory-dock-row .armory-deploy-btn { padding-inline:.8vw }
+#armory-canvas-wrap:not(.is-catalog-collapsed) #armory-dock-row { visibility:hidden }
+#view-settings .set-nav-head h2 { font-size:clamp(22px,2.48vw,46px);letter-spacing:-.055em }
+#view-settings .set-nav-head h2::before { content:"";display:inline-block;width:.67em;height:.67em;background:var(--ui-registration),var(--ui-signal);margin-right:.3em }
+#view-settings .set-content-head h3 { font-size:clamp(25px,3.05vw,60px); letter-spacing:-.05em }
+#view-settings .set-nav-col { border-right:1px solid #17181933 }
+#view-settings .set-cat-btn { min-height:clamp(46px,7.9vh,90px);font-size:clamp(13px,1.3vw,24px) }
+#view-settings .set-cat-btn.is-active { background:var(--ui-signal);clip-path:var(--ui-cut-end);box-shadow:none }
+#view-settings .set-cat-btn.is-active .set-cat-idx { color:var(--ui-ink) }
+#view-settings .set-cat-btn[aria-selected=true] .set-cat-label { translate:4px 0 }
+#view-settings .set-cat-btn:hover:not(.is-active) { background:#1718190f }
+#view-settings .set-preview-col { background:radial-gradient(ellipse at top,#3b4856,transparent 68%),var(--ui-dot-grid),#10151a;isolation:isolate;overflow:auto }
+#view-settings .sheet-number { position:absolute;bottom:0;right:2vw;font:1000 15vw/.95 var(--ui-font-sans);letter-spacing:-.085em;color:#ffffff12;pointer-events:none;z-index:-1 }
+#view-settings .set-preview-stage { background:radial-gradient(circle at center,transparent 35%,#fff3 35.3%,transparent 35.7%),#0c101784; border:1px solid #fff3 }
+#view-settings .set-preview-body h4 { font-size:clamp(19px,1.75vw,36px);letter-spacing:-.03em }
+@media(max-width:1100px) {
+  #view-armory .armory-float-left { gap:4px; padding:3px 8px }
+  #armory-dock-row .armory-squad-meta { min-width:auto }
+  #armory-dock-row .armory-deploy-btn { font-size:11px;gap:2px }
+  #armory-dock-row .lobby-cta-kbd { display:none }
+}
+@media(max-width:780px) {
+  #armory-drawer-right { position:relative;inset:auto;width:100%;min-height:520px;flex:none;padding:20px;background:var(--ui-paper) }
+  #view-armory .archive-sheet,#view-armory .archive-ring,#armory-hero-icon { display:none }
+  #armory-canvas-wrap { display:flex;flex-direction:column;height:100dvh;overflow:auto;padding:0;min-height:0 }
+  #view-armory #armory-3d-canvas { position:relative;height:48vh;flex:none }
+  #armory-dock-row { position:relative;inset:auto;flex:none;order:0 }
+  #armory-drawer-left { position:absolute;height:85vh;max-height:85vh;width:min(92%,350px) }
+  #armory-drawer-left.is-collapsed { display:none }
+  #armory-stage-title { margin-top:32px;font-size:clamp(22px,80vw / var(--archive-span,7),38px) }
+  #view-armory .armory-topbar-float { position:relative;inset:auto;order:-2;min-height:50px }
+  #view-armory .armory-float-left { left:0;translate:none }
+  #armory-catalog-open { top:80px }
+  #armory-hero-cost { right:18px;top:14px }
+  #archive-strip { margin-left:0 }
+  #armory-drawer-right:has(#archive-more[aria-expanded=true]) #armory-stage-title { padding-right:84px }
+  #view-settings .armory-float-tab,#view-settings .set-sync-badge,#view-armory .armory-float-tab { display:none }
+  #view-settings .ui-settings-topbar { padding:6px 12px;gap:6px }
+  #view-settings .settings-workspace { padding:56px 0 0;gap:0;grid-template-columns:minmax(0,1fr);min-height:100dvh;grid-template-rows:auto 1fr }
+  #view-settings .set-nav-head { margin:0 0 6px;padding-bottom:8px }
+  #view-settings .set-nav-col { padding:12px;border:0 }
+  #view-settings .set-cat-ink { display:none }
+  #view-settings .set-cat-nav { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px }
+  #view-settings .set-cat-btn { padding-inline:6px;gap:4px;min-height:38px }
+  #view-settings .set-content-col { border:0; padding-bottom:36px;min-width:0 }
+  #view-settings .set-row-ctrl { flex-wrap:wrap;min-width:0 }
+  #armory-dock-row .armory-dock { flex-wrap:wrap;justify-content:center }
+  #view-armory .armory-float-right { margin-right:12px }
+  #armory-drawer-right { order:1 }
+  #view-armory .armory-drawer--left { z-index:30 }
+}

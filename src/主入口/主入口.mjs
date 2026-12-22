@@ -1,16 +1,20 @@
 /**
- * Scavenger 正式统一主入口控制器（4A 大厅 + 4B 129 车 680p 全景沙盘武器库 + 系统设置）。
- * 完全遵循 Code SSOT V2.3，所有 UI 样式、M2 物理弹力动效与交互源自 /ui/* 单源，3D 展台复用 /src/程序化载具/载具流式加载器.mjs。
+ * Scavenger 正式统一主入口控制器（4A 大厅 + 4B 129 型 540p 全景沙盘武器库 + 系统设置）。
+ * 完全遵循 Code SSOT V3.0，所有 UI 样式、制图终端动效与交互源自 /ui/* 单源，3D 展台复用 /src/程序化载具/载具流式加载器.mjs。
  */
+import { installFieldTerminal } from '/ui/制图终端/入口.mjs';
+import { p as fieldPrefs, watchFieldMotion } from '/ui/制图终端/适配.mjs';
+import { playFieldGate, revealFieldTitle } from '/ui/制图终端/转场.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { applyStylized680pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
+import { applyStylized540pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
 import { deriveVehicleDetailSpec, resolveVehicleDisplayName, resolveVehicleKindFromRecord } from '/src/程序化地图/数值基底与倍率规范.mjs';
 import { buildVehicleRigHierarchy, setVehicleTiltAngle, stepVehicleRotorRig } from '/src/程序化地图/载具动效控制.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
 import { createArmoryLiveryController } from '/src/程序化载具/载具涂装覆写.mjs';
 import { createArmorySandboxStage } from './武器库沙盘环境.mjs';
-import { createLobbyOpticalStage } from './主菜单光学背景.mjs';
+import { frameArchive, mountArchive, mountSettingsSheet, archiveDevTab } from './机库档案.mjs';
+import { createAirHome, airHomeDevTab } from './机场大厅.mjs';
 import {
   buildGamepadGlyphMarkup,
   createBrandLogoSvg,
@@ -111,49 +115,32 @@ if (lobbySigilEl) lobbySigilEl.append(createBrandLogoSvg({ variant: 'sigil', siz
 const LOBBY_MODES = Object.freeze({
   clearance: {
     eyebrow: 'ACTIVE THEATER // AIRBASE 9KM',
-    title: '三区肃清 · 联合海空打击',
-    desc: 'A/B/C 三区推进清剿感染集群，支持陆空全兵种协同、实时战术暂停与 540p 微缩沙盘直驱。',
+    title: '三区肃清',
+    desc: '肃清三个区域的尸群，合理分配增援点数。',
     ctaLabel: '开始作战',
     href: '/play',
     accentVar: 'var(--ui-state-select)',
   },
   sandbox: {
     eyebrow: 'TACTICAL SANDBOX // FREE DEPLOY',
-    title: '自由演训 · 129 车全兵种测试',
-    desc: '在 9×9 KM 空军基地自由混编陆航固定翼编队、试验火力协同与战术队形。',
+    title: '自由演训 · 129 型载具练习',
+    desc: '练习指挥和部署。增援不扣点数，单位数量仍有上限。',
     ctaLabel: '进入演训',
-    href: '/play',
+    href: '/play?mode=sandbox',
     accentVar: 'var(--ui-ch-ground)',
   },
   editor: {
     eyebrow: 'MAP WORKSHOP // 2M HEIGHTFIELD',
     title: '战场地图工坊 · 9×9 KM 编辑',
-    desc: '实时塑形 2m 高程地形、布置机场建筑群与战术据点，即时派生 `.scvmap` 物理与渲染。',
+    desc: '调整地形、放置建筑并导出场景数据。',
     ctaLabel: '启动工坊',
     href: '/editor',
     accentVar: 'var(--ui-ch-plane)',
   },
 });
 let activeLobbyMode = 'clearance';
-
-/* ====== 主菜单 V3 电影动效：Dual-Kawase WebGL2 光学背景 + V2.3 单源字符解码 ====== */
-const prefersReducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-
-const shellOpticalBackdrop = document.getElementById('shell-optical-backdrop');
-const shellOpticalVeil = document.getElementById('shell-optical-veil');
-const lobbyOptics = createLobbyOpticalStage({
-  canvas: document.getElementById('lobby-optical-canvas'),
-});
-
-function syncSharedOpticalBackdrop(view = currentView) {
-  const showBackdrop = view === '/' || view === '/settings';
-  if (shellOpticalBackdrop) shellOpticalBackdrop.hidden = !showBackdrop;
-  shellOpticalVeil?.classList.toggle('is-settings-veil', view === '/settings');
-  const allowOptics = view === '/' || (view === '/settings' && !prefersReducedMotion && !motionCtrl.isReduced());
-  lobbyOptics.setActive(allowOptics);
-  lobbyOptics.setCtaFocus(view === '/settings');
-}
-
+/* ====== 制图大厅与动效偏好 ====== */
+const airHome = createAirHome(document.getElementById('lobby-stage-root'));
 /* ====== 偏好与全局尺度/动效联动 ====== */
 let prefs = loadUiPrefs();
 let settingsPanel = null;
@@ -171,7 +158,6 @@ const motionCtrl = createUiMotionController(document.documentElement, {
   onChange: () => {
     prefs = loadUiPrefs();
     syncPrefBadges();
-    syncSharedOpticalBackdrop(currentView);
   },
 });
 const glassCtrl = createUiGlassController(document.documentElement, {
@@ -189,8 +175,8 @@ const dualsenseDriver = getSharedDualSenseDriver();
 
 function syncPrefBadges() {
   const sum = document.getElementById('kpi-pref-summary');
-  const aspectLabel = prefs.aspect === 'full' ? '全屏' : prefs.aspect;
-  const prefText = `${aspectLabel} · ${prefs.uiSize}`;
+  const aspectLabel = prefs.aspect === 'full' ? '自适应' : prefs.aspect;
+  const prefText = `${aspectLabel} · ${UI_SIZE_LABELS[prefs.uiSize] || UI_SIZE_LABELS.lg}`;
   if (sum) sum.textContent = prefText;
   if (prefs.uiSize && sizeCtrl.getSize() !== prefs.uiSize) {
     sizeCtrl.setSize(prefs.uiSize, { silent: true, isAuto: false });
@@ -203,7 +189,6 @@ function syncPrefBadges() {
   }
   settingsPanel?.syncFromPrefs?.(prefs);
 }
-
 /* ====== 编队持久化状态 ====== */
 function loadRoster() {
   try {
@@ -215,11 +200,16 @@ function loadRoster() {
   return [...DEFAULT_ROSTER_SLUGS];
 }
 
+let rosterSaved = true;
 function saveRoster(slugs) {
   const next = slugs.slice(0, 6);
   try {
     localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(next));
-  } catch {}
+    rosterSaved = true;
+  } catch {
+    rosterSaved = false;
+    toastCtrl.push('出击编队未保存', '本页仍可编辑。请允许保存网站数据后重新调整编队。', 'warn');
+  }
   return next;
 }
 
@@ -233,7 +223,6 @@ let rosterOnly = false;
 let filterQuery = '';
 let sortMode = 'index';
 let currentView = ROUTES.has(location.pathname) ? location.pathname : '/';
-
 /* ====== 载具兵种分类与元数据单源缓存（复用 数值基底与倍率规范.mjs） ====== */
 function resolveChannel(rec) {
   if (rec?.category !== 'air') return 'ground';
@@ -282,8 +271,7 @@ function getVehicleMeta(rec) {
   const cached = rec?.slug ? vehicleMetaBySlug.get(rec.slug) : null;
   return cached || buildVehicleMeta(rec);
 }
-
-/* ====== 680p full 复古微缩 + 默认 Airbase 沙盘日光 3D 展台 ====== */
+/* ====== 540p full 复古微缩 + 默认 Airbase 沙盘日光 3D 展台 ====== */
 const armoryStage = (() => {
   const canvas = document.getElementById('armory-3d-canvas');
   const wrap = document.getElementById('armory-canvas-wrap');
@@ -294,7 +282,6 @@ const armoryStage = (() => {
   const autoRotateBtn = document.getElementById('armory-autorotate-toggle');
   const liveryCtrl = createArmoryLiveryController({ button: document.getElementById('armory-livery-toggle'), THREE, onToggle: () => playUiSfx('toggle', { resume: true }) });
   const camViewButtons = [...document.querySelectorAll('[data-cam-view]')];
-
   let renderer = null;
   let scene = null;
   let camera = null;
@@ -322,6 +309,7 @@ const armoryStage = (() => {
   let canvasSize = [960, 540];
   let wrapSize = [960, 540];
   let rafId = 0;
+  let covered = false;
   let wrapResizeObserver = null;
   let gyroTargetYaw = 0;
   let gyroTargetPitch = 0;
@@ -329,7 +317,6 @@ const armoryStage = (() => {
   let gyroAppliedPitch = 0;
   const _orbitVec = new THREE.Vector3();
   const _orbitSph = new THREE.Spherical();
-
   function stopLoop() {
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -337,9 +324,8 @@ const armoryStage = (() => {
     }
     if (controls) controls.enabled = false;
   }
-
   function startLoop() {
-    if (!renderer || !scene || !camera || rafId) return;
+    if (covered || document.hidden || currentView !== '/armory' || !renderer || !scene || !camera || rafId) return;
     if (controls) controls.enabled = true;
     lastFrameMs = performance.now();
     const tick = (now) => {
@@ -372,7 +358,6 @@ const armoryStage = (() => {
     };
     rafId = requestAnimationFrame(tick);
   }
-
   function disposePreviewRoot() {
     if (!previewRoot) return;
     previewRoot.traverse(o => {
@@ -386,22 +371,19 @@ const armoryStage = (() => {
     liveryCtrl.clear();
     activeRig = null;
   }
-
   function syncViewportLayout() {
     if (!wrap || !renderer || currentView !== '/armory') return;
     if (!wrap.clientWidth || !wrap.clientHeight) return;
     const w = Math.max(320, wrap.clientWidth);
-    const h = Math.max(240, wrap.clientHeight);
-    const spec = applyStylized680pCanvas(renderer, 'full', w, h);
+    const h = Math.max(1, renderer.domElement.clientHeight);
+    const spec = applyStylized540pCanvas(renderer, 'full', w, h);
     canvasSize = [spec.width, spec.height];
     wrapSize = [w, h];
     if (camera) {
-      camera.aspect = spec.ratio;
-      camera.updateProjectionMatrix();
+      frameArchive(camera, wrap, w, h);
     }
     loader?.setResolution?.(spec.width, spec.height);
   }
-
   function syncToolbarState() {
     camViewButtons.forEach(btn => {
       const active = btn.dataset.camView === camView;
@@ -578,12 +560,11 @@ const armoryStage = (() => {
     scene.add(previewRoot);
 
     const w = Math.max(320, wrap?.clientWidth || 1208);
-    const h = Math.max(240, wrap?.clientHeight || 680);
-    const spec = applyStylized680pCanvas(renderer, 'full', w, h);
+    const h = Math.max(240, renderer.domElement.clientHeight || 680);
+    const spec = applyStylized540pCanvas(renderer, 'full', w, h);
     canvasSize = [spec.width, spec.height];
     wrapSize = [w, h];
-    camera.aspect = spec.ratio;
-    camera.updateProjectionMatrix();
+    frameArchive(camera, wrap, w, h);
 
     loader = new ProceduralVehicleLoader(renderer, {
       mode: 'archive',
@@ -612,7 +593,7 @@ const armoryStage = (() => {
     setCameraView('hero', { preserveAutoRotate: true });
     if (wrap && typeof ResizeObserver !== 'undefined') {
       wrapResizeObserver = new ResizeObserver(syncViewportLayout);
-      wrapResizeObserver.observe(wrap);
+      wrapResizeObserver.observe(renderer.domElement);
     }
     syncToolbarState();
 
@@ -737,9 +718,9 @@ const armoryStage = (() => {
         onLoadedInfo({ dimensions: currentDimensions, slotsPresent: currentSlotsPresent });
       }
     } catch (err) {
-      toastCtrl.push('载具视图加载受阻', String(err?.message || err), 'warn');
+      toastCtrl.push('载具模型加载失败', '请重新选择此载具，或刷新页面重试。', 'warn');
     } finally {
-      if (loadingEl) loadingEl.hidden = true;
+      if (seq === loadSeq && loadingEl) loadingEl.hidden = true;
     }
   }
 
@@ -794,7 +775,7 @@ const armoryStage = (() => {
 
   function toggleDemoWithFeedback() {
     if (!demoEnabled && !hasMovableParts()) {
-      toastCtrl.push('当前一体化机体无可动机械部件', '请选择含炮塔、旋翼或雷达组件的载具演示', 'warn');
+      toastCtrl.push('此载具没有可演示的活动部件', '请选择含炮塔、旋翼或雷达组件的载具演示', 'warn');
       return { ok: false, demoEnabled: false, reason: 'hull_only' };
     }
     setDemoEnabled(!demoEnabled);
@@ -813,11 +794,16 @@ const armoryStage = (() => {
       gyroPitch: Number(gyroAppliedPitch.toFixed(4)),
     };
   }
-
   return Object.freeze({
     showVehicle,
     syncLayout: syncViewportLayout,
     setRouteActive,
+    setCovered(next) {
+      if (covered === next) return;
+      covered = next;
+      if (covered) stopLoop();
+      else startLoop();
+    },
     setLightingMode: applyLightingMode,
     setCameraView,
     setDemoEnabled,
@@ -830,7 +816,7 @@ const armoryStage = (() => {
     resetCamera,
     setLiveryMode: mode => liveryCtrl.setMode(mode),
     getState: () => ({
-      meshCount: currentMeshCount, outlineCount: currentOutlineCount, lightingMode, liveryMode: liveryCtrl.getMode(),
+      rendering: Boolean(rafId), meshCount: currentMeshCount, outlineCount: currentOutlineCount, lightingMode, liveryMode: liveryCtrl.getMode(),
       envReady: Boolean(sandboxStage?.hasBothEnvs?.()), demoEnabled, tiltDeg: currentTiltDeg, autoRotate: autoRotateEnabled, camView,
       canvasSize: [...canvasSize], wrapSize: [...wrapSize],
       dimensions: currentDimensions ? { ...currentDimensions } : null,
@@ -841,15 +827,23 @@ const armoryStage = (() => {
 })();
 
 /* ====== 目录折叠交互 ====== */
-let catalogCollapsed = false;
+const archive = mountArchive({select: selectVehicle, meta: getVehicleMeta});
+let catalogCollapsed = true;
 function setCatalogCollapsed(collapsed) {
   catalogCollapsed = Boolean(collapsed);
   const wrap = document.getElementById('armory-canvas-wrap');
   const drawer = document.getElementById('armory-drawer-left');
   const openBtn = document.getElementById('armory-catalog-open');
   if (wrap) wrap.classList.toggle('is-catalog-collapsed', catalogCollapsed);
-  if (drawer) drawer.classList.toggle('is-collapsed', catalogCollapsed);
-  if (openBtn) toggleOverlayMotion(null, openBtn, catalogCollapsed);
+  drawer.inert = catalogCollapsed;
+  drawer.classList.toggle('is-collapsed', catalogCollapsed);
+  armoryStage.syncLayout();
+  if (!catalogCollapsed) syncArmoryListSelection({scroll:true});
+  if (openBtn) {
+    openBtn.hidden = !catalogCollapsed;
+    openBtn.setAttribute('aria-expanded', String(!catalogCollapsed));
+  }
+  if (currentView === '/armory') (collapsed ? openBtn : drawer.querySelector('input'))?.focus({preventScroll:true});
 }
 
 document.getElementById('armory-catalog-close')?.addEventListener('click', () => {
@@ -892,7 +886,7 @@ function syncArmoryListRosterBadges() {
     const title = card.dataset.name || slug;
     btn.classList.toggle('is-in-roster', inRoster);
     btn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
-    btn.title = inRoster ? `移出编队 (${title})` : `加入作战编队 (${title})`;
+    btn.title = inRoster ? `移出出击编队 (${title})` : `加入出击编队 (${title})`;
     btn.setAttribute('aria-label', btn.title);
     const idleEl = btn.querySelector('.roster-glyph-idle');
     if (idleEl) idleEl.textContent = inRoster ? '★' : '+';
@@ -913,12 +907,12 @@ function refreshArmoryRosterUi({ addedSlug = '' } = {}) {
 function addSlugToRoster(slug) {
   if (!slug) return false;
   if (rosterSlugs.includes(slug)) {
-    toastCtrl.push('当前载具已在编队中', '请在左侧目录点选其他载具后再填入空位', 'select');
+    toastCtrl.push('当前载具已在出击编队中', '请在左侧目录点选其他载具后再填入空位', 'select');
     return false;
   }
   if (rosterSlugs.length >= ARMORY_MAX_ROSTER) {
     playUiSfx('denied', { resume: true });
-    toastCtrl.push('编队已满 6 槽', '请先移出 1 辆载具后再添加', 'warn');
+    toastCtrl.push('出击编队已满（6/6）', '请先移出 1 个单位再添加', 'warn');
     return false;
   }
   rosterSlugs.push(slug);
@@ -932,7 +926,7 @@ function removeSlugFromRoster(slug) {
   if (idx < 0) return false;
   if (rosterSlugs.length <= 1) {
     playUiSfx('denied', { resume: true });
-    toastCtrl.push('至少保留 1 辆主战单位', '作战编队不能为空', 'warn');
+    toastCtrl.push('出击编队至少保留 1 个单位', '请先添加其他单位，再移出此单位', 'warn');
     return false;
   }
   rosterSlugs.splice(idx, 1);
@@ -958,7 +952,6 @@ function renderRosterViews({ addedSlug = '' } = {}) {
     }
   }
   lastRosterCount = rosterSlugs.length;
-
   if (armorySlots) {
     armorySlots.replaceChildren();
     for (const slug of rosterSlugs) {
@@ -989,7 +982,7 @@ function renderRosterViews({ addedSlug = '' } = {}) {
       removeBtn.type = 'button';
       removeBtn.className = 'armory-squad-remove';
       removeBtn.title = `移出 ${rec.name || slug}`;
-      removeBtn.setAttribute('aria-label', `将 ${rec.name || slug} 移出编队`);
+      removeBtn.setAttribute('aria-label', `将 ${rec.name || slug} 移出出击编队`);
       removeBtn.textContent = '×';
       removeBtn.addEventListener('click', e => {
         e.stopPropagation();
@@ -1122,7 +1115,7 @@ function syncArmoryListSelection({ scroll = false } = {}) {
   if (scroll && activeCard && currentView === '/armory' && !catalogCollapsed) {
     activeCard.scrollIntoView({
       block: 'nearest',
-      behavior: (prefersReducedMotion || motionCtrl.isReduced()) ? 'auto' : 'smooth',
+      behavior: fieldPrefs.reduce ? 'auto' : 'smooth',
     });
   }
 }
@@ -1133,15 +1126,15 @@ function renderArmoryList() {
   const badgeEl = document.getElementById('armory-count-badge');
   if (!listEl || !emptyEl) return;
   const rows = getFilteredVehicles();
+  archive.render(rows, selectedSlug, catalogVehicles);
   const rosterSet = new Set(rosterSlugs);
-  if (badgeEl) badgeEl.textContent = `${rows.length} / ${catalogVehicles.length} 辆`;
+  if (badgeEl) badgeEl.textContent = `${rows.length} / ${catalogVehicles.length} 型`;
   emptyEl.hidden = rows.length > 0;
   listEl.hidden = rows.length === 0;
   if (rows.length === 0) {
     listEl.replaceChildren();
     return;
   }
-
   const frag = document.createDocumentFragment();
   for (const rec of rows) {
     const meta = getVehicleMeta(rec);
@@ -1156,7 +1149,7 @@ function renderArmoryList() {
     card.dataset.slug = rec.slug;
     card.dataset.name = displayName;
     card.setAttribute('aria-current', selectedSlug === rec.slug ? 'true' : 'false');
-    card.setAttribute('aria-label', `${displayName} · ${meta.kindLabel} · ${meta.cost} pt`);
+    card.setAttribute('aria-label', `${displayName} · ${meta.kindLabel} · ${meta.cost} 点`);
 
     const reticle = document.createElement('span');
     reticle.className = 'ui-reticle-brackets';
@@ -1176,12 +1169,12 @@ function renderArmoryList() {
 
     const costEl = document.createElement('span');
     costEl.className = 'armory-grid-cost';
-    costEl.textContent = `${meta.cost} pt`;
+    costEl.textContent = `${meta.cost} 点`;
 
     const rosterBtn = document.createElement('button');
     rosterBtn.type = 'button';
     rosterBtn.className = `armory-grid-roster-btn${inRoster ? ' is-in-roster' : ''}`;
-    rosterBtn.title = inRoster ? `移出编队 (${displayName})` : `加入作战编队 (${displayName})`;
+    rosterBtn.title = inRoster ? `移出出击编队 (${displayName})` : `加入出击编队 (${displayName})`;
     rosterBtn.setAttribute('aria-label', rosterBtn.title);
     rosterBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
     const idleGlyph = document.createElement('span');
@@ -1210,12 +1203,12 @@ function renderArmoryList() {
     card.append(reticle, thumbWrap, topRow, foot);
     card.addEventListener('click', e => {
       if (e.target.closest('.armory-grid-roster-btn')) return;
-      selectVehicle(rec.slug);
+      selectVehicle(rec.slug, {syncUrl:true}); setCatalogCollapsed(true);
     });
     card.addEventListener('keydown', e => {
       if (e.target === card && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
-        selectVehicle(rec.slug);
+        selectVehicle(rec.slug, {syncUrl:true}); setCatalogCollapsed(true);
       }
     });
     frag.append(card);
@@ -1262,7 +1255,6 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   const heroIconEl = document.getElementById('armory-hero-icon');
   const costValEl = document.getElementById('armory-hero-cost-val');
   if (!rec || !box) return;
-
   const meta = getVehicleMeta(rec);
   const kind = meta.kind;
   const ch = meta.channel;
@@ -1272,9 +1264,8 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   const chColor = ch === 'ground' ? pal.ground : ch === 'heli' ? pal.heli : pal.plane;
   const shouldAnimate = Boolean(animate && currentView === '/armory' && lastDossierAnimatedSlug !== rec.slug);
   if (shouldAnimate) lastDossierAnimatedSlug = rec.slug;
-
   const rawSlots = (stageInfo?.slotsPresent || []).filter(s => s !== 'hull');
-  const slotText = rawSlots.length ? rawSlots.map(s => SLOT_LABELS[s] || s).join(' · ') : '一体化机体';
+  const slotText = rawSlots.length ? rawSlots.map(s => SLOT_LABELS[s] || s).join(' · ') : '无可动部件';
   const spec = deriveVehicleDetailSpec(
     {
       ...rec,
@@ -1288,19 +1279,13 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
       stageInfo: {
         dimensions: stageInfo?.dimensions || null,
         slotText,
-        rosterText: inRoster ? '已编入出击队列' : '待命在库',
+        rosterText: inRoster ? '已加入出击编队' : '未加入出击编队',
       },
     },
   );
-
   const displayTitle = rec.name || rec.slug;
-  if (titleEl) {
-    if (shouldAnimate && !motionCtrl.isReduced()) {
-      scrambleText(titleEl, displayTitle, 200);
-    } else {
-      titleEl.textContent = displayTitle;
-    }
-  }
+  if (shouldAnimate) archive.reveal(displayTitle);
+  else if (titleEl) titleEl.textContent = displayTitle;
   if (subEl) subEl.textContent = spec.subTitle || kindLabel;
   if (costValEl) costValEl.textContent = String(Math.round(Number(spec.cost) || 0));
   const accentEl = document.getElementById('armory-dossier-accent');
@@ -1313,7 +1298,6 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
     hSvg.style.color = chColor;
     heroIconEl.replaceChildren(hSvg);
   }
-
   const airLabBtn = document.getElementById('armory-airlab-btn');
   if (airLabBtn) {
     const isPlane = ch === 'plane';
@@ -1327,9 +1311,9 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
     toggleBtn.classList.remove('ui-btn--danger', 'ui-btn--primary');
     toggleBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
     if (inRoster) {
-      toggleBtn.innerHTML = '<span class="roster-label-idle">✓ 已在作战编队</span><span class="roster-label-hover">移出作战编队</span>';
+      toggleBtn.innerHTML = '<span class="roster-label-idle">✓ 已在出击编队</span><span class="roster-label-hover">移出出击编队</span>';
     } else {
-      toggleBtn.textContent = '+ 加入作战编队';
+      toggleBtn.textContent = '+ 加入出击编队';
     }
   }
   renderVehicleDetailCard(box, spec, { narrow: true, dossier: true, showClose: false, foldOpen: false });
@@ -1340,6 +1324,7 @@ async function selectVehicle(slug, { syncUrl = false, scroll = false } = {}) {
   const rec = catalogVehicles.find(v => v.slug === slug) || catalogVehicles[0];
   if (!rec) return;
   selectedSlug = rec.slug;
+  archive.render(getFilteredVehicles(), selectedSlug, catalogVehicles);
   syncArmoryListSelection({ scroll });
   renderRosterViews();
   renderDossier(rec, null, { animate: true });
@@ -1356,8 +1341,19 @@ async function selectVehicle(slug, { syncUrl = false, scroll = false } = {}) {
   }
 }
 
-let viewEnterTimer = 0;
-let lastRenderedView = '';
+// 工坊在转盘中有独立入口，作战项沿用大厅选中的对局模式。
+const playMode = () => activeLobbyMode === 'sandbox' ? 'sandbox' : 'clearance';
+const fieldTerminal = installFieldTerminal({
+  getPlayLabel: () => LOBBY_MODES[playMode()].ctaLabel,
+  blocked: () => devModalOpen || lobbyDeploying || !!document.querySelector('.ui-select.is-open, dialog[open]:not(#terminal)'),
+  navigate(route) {
+    if (ROUTES.has(route)) setView(route);
+    else if (route === '/play') navigateDeployWithShutter(LOBBY_MODES[playMode()].href, playMode());
+    else if (route === '/editor') navigateDeployWithShutter(route, 'editor');
+    else location.assign(route);
+  },
+});
+let lastRenderedView = '', viewFrame = 0;
 const navTabsFlip = enhanceSegmentedFlip(document.getElementById('app-nav-tabs'));
 const armoryCatFlip = enhanceSegmentedFlip(document.getElementById('armory-cat-seg'));
 const armoryCamFlip = enhanceSegmentedFlip(document.getElementById('armory-cam-seg'));
@@ -1366,6 +1362,7 @@ function setView(route, push = true, unitSlug = '') {
   const target = ROUTES.has(route) ? route : '/';
   const prevView = lastRenderedView;
   currentView = target;
+  document.title = "Scavenger · " + ({ "/": "作战大厅", "/armory": "武器库", "/settings": "系统设置" })[target];
   lastRenderedView = target;
   appShell?.classList.toggle('is-lobby', target === '/');
   appShell?.classList.toggle('is-armory', target === '/armory');
@@ -1385,82 +1382,41 @@ function setView(route, push = true, unitSlug = '') {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-current', active ? 'page' : 'false');
   });
-  if (viewEnterTimer) {
-    window.clearTimeout(viewEnterTimer);
-    viewEnterTimer = 0;
-  }
-  const shouldAnimateSwitch = Boolean(
-    prevView
-    && prevView !== target
-    && !prefersReducedMotion
-    && motionCtrl.getLevel() === 'spring',
-  );
+  fieldTerminal.cancel();
+  cancelAnimationFrame(viewFrame);
   let enteringEl = null;
   document.querySelectorAll('[data-view]').forEach(el => {
-    el.classList.remove('is-view-entering', 'is-view-leaving');
     const isTarget = el.dataset.view === target;
     el.hidden = !isTarget;
     if (isTarget) enteringEl = el;
   });
-  if (shouldAnimateSwitch && enteringEl) {
-    void enteringEl.offsetWidth;
-    enteringEl.classList.add('is-view-entering');
-    viewEnterTimer = window.setTimeout(() => {
-      viewEnterTimer = 0;
-      enteringEl?.classList.remove('is-view-entering');
-    }, 320);
-  }
-  navTabsFlip?.update();
-  requestAnimationFrame(() => navTabsFlip?.update());
-  if (target === '/armory') {
-    settingsPanel?.close?.();
-    syncSharedOpticalBackdrop('/armory');
-    armoryStage.setRouteActive(true);
-    const armoryWrap = document.getElementById('armory-canvas-wrap');
-    if (armoryWrap) {
-      if (prefersReducedMotion || motionCtrl.isReduced()) {
-        armoryWrap.classList.add('is-armory-ready');
-      } else {
-        armoryWrap.classList.remove('is-armory-ready');
-        void armoryWrap.offsetWidth;
-        requestAnimationFrame(() => armoryWrap.classList.add('is-armory-ready'));
-      }
-    }
-    armoryCatFlip?.update();
-    armoryCamFlip?.update();
-    requestAnimationFrame(() => {
+  playFieldGate(enteringEl, target, Boolean(prevView && prevView !== target));
+  const isArmory = target === '/armory';
+  const armoryWrap = document.getElementById('armory-canvas-wrap');
+  if (target === '/settings') settingsPanel?.open?.({ animate: !fieldPrefs.reduce });
+  else settingsPanel?.close?.();
+  airHome.activate(target === '/');
+  armoryStage.setRouteActive(isArmory);
+  if (!isArmory || fieldPrefs.reduce) armoryWrap.classList.toggle('is-armory-ready', isArmory);
+  if (isArmory && selectedSlug) selectVehicle(selectedSlug, { syncUrl: Boolean(unitSlug), scroll: true });
+
+  // 路由与输入立即生效。合并下一帧的几何读取，只给最后到达的页面播放入场。
+  viewFrame = requestAnimationFrame(() => {
+    navTabsFlip?.update();
+    if (isArmory) {
       armoryCatFlip?.update();
       armoryCamFlip?.update();
-    });
-    if (selectedSlug) {
-      requestAnimationFrame(() => {
+      if (selectedSlug) {
         armoryStage.syncLayout();
         syncArmoryListSelection({ scroll: true });
-      });
-      selectVehicle(selectedSlug, { syncUrl: Boolean(unitSlug), scroll: true });
+      }
+      armoryWrap.classList.add('is-armory-ready');
+    } else if (target === '/') {
+      updateLobbyModeInk();
+      triggerLobbyIntro();
     }
-  } else {
-    document.getElementById('armory-canvas-wrap')?.classList.remove('is-armory-ready');
-    armoryStage.setRouteActive(false);
-    syncSharedOpticalBackdrop(target);
-    if (target === '/') {
-      settingsPanel?.close?.();
-      requestAnimationFrame(() => {
-        updateLobbyModeInk();
-        triggerLobbyIntro();
-      });
-    }
-  }
-  if (target === '/settings') {
-    settingsPanel?.open?.({
-      animate: !prefersReducedMotion && !motionCtrl.isReduced(),
-    });
-  } else {
-    settingsPanel?.close?.();
-  }
-  if (shellFocusNav?.isActive?.()) {
-    requestAnimationFrame(() => shellFocusNav.ensureFocus());
-  }
+    if (shellFocusNav?.isActive?.()) shellFocusNav.ensureFocus();
+  });
 }
 
 /* ====== SCAV-23：/ 大厅、/armory 武器库与 /settings 跨视图手柄导航、展台操控与陀螺仪微视差 ====== */
@@ -1563,6 +1519,11 @@ function pollMainShellGamepad(now) {
       const cancelIdx = swapped ? 0 : 1;
 
       const justPressed = idx => readBtn(idx) && !shellGpPrevBtns[idx];
+      if (fieldTerminal.handlePad(justPressed, confirmIdx, cancelIdx, axes)) {
+        for (let i = 0; i < 18; i += 1) shellGpPrevBtns[i] = readBtn(i);
+        requestAnimationFrame(pollMainShellGamepad);
+        return;
+      }
       // L1 / R1 顶栏三视图顺畅切换
       if (justPressed(4)) {
         const curIdx = Math.max(0, VIEW_ORDER.indexOf(currentView));
@@ -1698,6 +1659,7 @@ document.getElementById('armory-reset-filter')?.addEventListener('click', () => 
   armoryCatFlip?.update();
   renderSubKindBar();
   renderArmoryList();
+  inp?.focus({preventScroll:true});
 });
 
 document.getElementById('armory-sort-select')?.addEventListener('ui-select-change', e => {
@@ -1713,7 +1675,7 @@ document.getElementById('armory-clear-roster')?.addEventListener('click', () => 
   rosterSlugs = [...DEFAULT_ROSTER_SLUGS];
   playUiSfx('toggle', { resume: true });
   refreshArmoryRosterUi();
-  toastCtrl.push('已恢复默认核心编队', 'US_M1A2 / US_AH64D / US_A10', 'ground');
+  toastCtrl.push('已恢复默认出击编队', 'M1A2 · AH-64D · A-10', 'ground');
 });
 
 settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'), {
@@ -1724,8 +1686,9 @@ settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'
   backGoto: '/',
   headerNavHtml: `
     <nav class="armory-float-nav" aria-label="主界面功能切换">
+      <button type="button" class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="单击打开转盘 (T) · 长按或拖动快速导航 (N)"><span aria-hidden="true"></span>导航<kbd>T</kbd></button>
       <span class="app-nav-gp-hint" id="settings-gp-l1" aria-hidden="true"></span>
-      <button type="button" class="armory-float-tab" data-goto="/armory">武器库 129 车</button>
+      <button type="button" class="armory-float-tab" data-goto="/armory">武器库 · 129 型</button>
       <a class="armory-float-tab" href="/codex">百科全书</a>
       <button type="button" class="armory-float-tab is-active" aria-current="page">系统设置</button>
       <span class="app-nav-gp-hint" id="settings-gp-r1" aria-hidden="true"></span>
@@ -1738,30 +1701,37 @@ settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'
   dualsenseDriver,
   isActive: () => currentView === '/settings',
   notify: (title, detail = '', tone = 'select') => toastCtrl.push(title, detail, tone),
-  onPrefsApplied: (changedKeys, nextPrefs) => {
+  onPrefsApplied: (_, nextPrefs) => {
     prefs = { ...nextPrefs };
     syncPrefBadges();
-    if (Array.isArray(changedKeys) && changedKeys.includes('motionLevel')) {
-      syncSharedOpticalBackdrop(currentView);
-    }
   },
 });
+mountSettingsSheet(document.getElementById('view-settings'));
 syncTopbarGpHints();
 
 window.addEventListener('scv-ui-prefs-change', e => {
   prefs = e?.detail ? { ...prefs, ...e.detail } : loadUiPrefs();
   syncPrefBadges();
-  syncSharedOpticalBackdrop(currentView);
 });
 window.addEventListener('storage', e => {
   if (!e || e.key === null || e.key === 'scavenger.ui.prefs.v2') {
     prefs = loadUiPrefs();
     syncPrefBadges();
-    syncSharedOpticalBackdrop(currentView);
   }
 });
 
 const devModalBackdrop = document.getElementById('lobby-dev-modal-backdrop');
+// 仅在页面不可见或模态遮挡时停帧，不切换路由，不中断正在加载的展件。
+function syncSceneVisibility() {
+  const covered = document.hidden || !!document.querySelector('dialog[open]') || devModalBackdrop?.hidden === false;
+  airHome.setCovered(covered);
+  armoryStage.setCovered(covered);
+}
+const sceneOverlays = new MutationObserver(syncSceneVisibility);
+sceneOverlays.observe(document.body, {subtree:true, attributes:true, attributeFilter:['open']});
+if (devModalBackdrop) sceneOverlays.observe(devModalBackdrop, {attributes:true, attributeFilter:['hidden']});
+document.addEventListener('visibilitychange', syncSceneVisibility);
+syncSceneVisibility();
 const devModalPanel = document.getElementById('lobby-dev-workbench');
 const devOpenBtn = document.getElementById('lobby-dev-open');
 const devCloseBtn = document.getElementById('lobby-dev-close');
@@ -1780,6 +1750,14 @@ const lobbyShutter = document.getElementById('lobby-shutter-overlay');
 const lobbyShutterTitle = document.getElementById('lobby-shutter-title');
 let lobbyIntroPlayed = false;
 let lobbyDeploying = false;
+// 从浏览器前进后退缓存回到大厅时，解除离场时闭合的快门。
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !lobbyDeploying) return;
+  lobbyDeploying = false;
+  lobbyStageRoot?.classList.remove('is-deploying');
+  lobbyShutter?.classList.remove('is-closed');
+  airHome.activate(currentView === '/');
+});
 
 const lobbyModeFlipCtrl = attachFlipIndicator(lobbyModeStrip, {
   inkSelector: '#lobby-mode-ink-pill',
@@ -1791,20 +1769,18 @@ function updateLobbyModeInk() {
 }
 
 function triggerLobbyIntro() {
-  if (!lobbyStageRoot) return;
-  if (!lobbyIntroPlayed) {
-    lobbyIntroPlayed = true;
-    lobbyStageRoot.classList.remove('is-stage-ready');
-    void lobbyStageRoot.offsetWidth;
-    requestAnimationFrame(() => {
-      lobbyStageRoot.classList.add('is-stage-ready');
-      updateLobbyModeInk();
-      scrambleText(lobbyBrandSubEl, 'TACTICAL AIRBASE COMMAND', 540);
-    });
-  } else {
-    lobbyStageRoot.classList.add('is-stage-ready');
-    updateLobbyModeInk();
-  }
+  if (lobbyIntroPlayed || !lobbyStageRoot) return;
+  lobbyIntroPlayed = true;
+  if (fieldPrefs.reduce) return;
+  revealFieldTitle(lobbyStageRoot.querySelector('.lobby-brand-name'), document.getElementById('btn-deploy-main'));
+  const text = lobbyBrandSubEl.textContent;
+  const stop = scrambleText(lobbyBrandSubEl, text, 540);
+  const off = watchFieldMotion(() => {
+    stop();
+    lobbyBrandSubEl.textContent = text;
+    off();
+  });
+  setTimeout(off, 600);
 }
 
 function navigateDeployWithShutter(href, modeKey) {
@@ -1815,17 +1791,16 @@ function navigateDeployWithShutter(href, modeKey) {
       at: Date.now(),
     }));
   } catch {}
-  if (prefersReducedMotion || motionCtrl.isReduced() || motionCtrl.isEsports() || !lobbyShutter) {
+  if (fieldPrefs.reduce || !lobbyShutter) {
     location.href = href;
     return;
   }
   lobbyDeploying = true;
   if (currentView === '/') {
-    lobbyOptics.setCtaFocus(true);
     lobbyStageRoot?.classList.add('is-deploying');
   }
   if (lobbyShutterTitle) {
-    lobbyShutterTitle.textContent = `DEPLOYING // ${String(modeKey || 'airbase').toUpperCase()}`;
+    lobbyShutterTitle.textContent = `正在进入${LOBBY_MODES[modeKey]?.title || '战场'}`;
   }
   setTimeout(() => {
     lobbyShutter.classList.add('is-closed');
@@ -1835,11 +1810,8 @@ function navigateDeployWithShutter(href, modeKey) {
   }, currentView === '/' ? 320 : 260);
 }
 
-attachPointerSpotlight('#lobby-sweep-menu .lobby-nav-row', document);
 
 const deployMainBtn = document.getElementById('btn-deploy-main');
-deployMainBtn?.addEventListener('pointerenter', () => lobbyOptics.setCtaFocus(true));
-deployMainBtn?.addEventListener('pointerleave', () => lobbyOptics.setCtaFocus(false));
 deployMainBtn?.addEventListener('click', e => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
   e.preventDefault();
@@ -1882,13 +1854,12 @@ function setLobbyMode(modeKey, { animate = false } = {}) {
   updateLobbyModeInk();
   const ctaLink = document.getElementById('btn-deploy-main');
   const ctaLbl = document.getElementById('btn-deploy-main-label');
-  const ctaLblClone = document.getElementById('btn-deploy-main-label-clone');
-  if (ctaLink) ctaLink.setAttribute('href', spec.href);
-  if (ctaLbl) ctaLbl.textContent = spec.ctaLabel;
-  if (ctaLblClone) ctaLblClone.textContent = spec.ctaLabel;
-  if (animate) {
-    lobbyOptics.triggerSweep();
+  if (ctaLink) {
+    ctaLink.setAttribute('href', spec.href);
+    ctaLink.title = spec.desc;
   }
+  if (ctaLbl) ctaLbl.textContent = spec.ctaLabel;
+  if (animate) airHome.pulse();
 }
 
 document.getElementById('lobby-mode-strip')?.addEventListener('click', e => {
@@ -1918,12 +1889,15 @@ escStack.register('sub-view-to-lobby', () => currentView === '/armory', () => {
   playUiSfx('back', { resume: true });
   setView('/');
 });
+archive.bindEsc(escStack);
+escStack.register('armory-catalog', () => currentView === '/armory' && !catalogCollapsed, () => setCatalogCollapsed(true));
 escStack.register('lobby-dev-modal', () => devModalOpen, () => {
   playUiSfx('back', { resume: true });
   setDevModalOpen(false);
 });
 
 window.addEventListener('keydown', e => {
+  if (fieldTerminal.isOpen() || e.defaultPrevented) return;
   escStack.handleKeydown(e);
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
   const tag = document.activeElement?.tagName;
@@ -1953,7 +1927,7 @@ window.addEventListener('keydown', e => {
       return;
     }
   }
-  if (e.key === 'Enter' && currentView === '/' && !devModalOpen) {
+  if (e.key === 'Enter' && currentView === '/' && !devModalOpen && !airHome.getState().overview && !airHome.getState().clean) {
     if (!tag || tag === 'BODY' || tag === 'HTML') {
       playUiSfx('confirm', { resume: true });
       const spec = LOBBY_MODES[activeLobbyMode] || LOBBY_MODES.clearance;
@@ -1985,16 +1959,16 @@ async function boot() {
       : [];
     rebuildVehicleMetaCache(catalogVehicles);
     const kpi = document.getElementById('kpi-veh-total');
-    if (kpi) kpi.textContent = `${catalogVehicles.length} 辆`;
+    if (kpi) kpi.textContent = `${catalogVehicles.length} 型`;
   } catch {
     catalogVehicles = [];
     vehicleMetaBySlug.clear();
   }
-
   const initUnitParam = new URLSearchParams(location.search).get('unit') || '';
   if (initUnitParam && catalogVehicles.some(v => v.slug === initUnitParam)) {
     selectedSlug = initUnitParam;
   }
+  setCatalogCollapsed(true);
   renderRosterViews();
   renderSubKindBar();
   renderArmoryList();
@@ -2011,7 +1985,7 @@ window.__SCV_APP__ = Object.freeze({
   setView: v => setView(v),
   getLobbyMode: () => activeLobbyMode,
   setLobbyMode,
-  getLobbyOpticsState: () => lobbyOptics.getState(),
+  getAirHomeState: airHome.getState,
   isDevModalOpen: () => devModalOpen,
   setDevModalOpen,
   getArmoryState: () => ({
@@ -2049,9 +2023,11 @@ window.__SCV_APP__ = Object.freeze({
 });
 
 // [SCAV-40 dev-panel mount] 全站 8800 通用零开销开发者测试面板引导入口（F8 / Ctrl+` / ?dev=1）
-mountDevPanelEntry({
+const shellPanel = mountDevPanelEntry({
   getRoute: () => (currentView === '/armory' ? 'armory' : (currentView === '/settings' ? 'settings' : 'lobby')),
   routeKind: 'shell',
   escStack,
   topbarHost: document.querySelector('.app-top-actions'),
 });
+shellPanel.registerTab(airHomeDevTab(airHome));
+shellPanel.registerTab(archiveDevTab(window.__SCV_APP__));
