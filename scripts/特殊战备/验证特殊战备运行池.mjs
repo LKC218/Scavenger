@@ -840,7 +840,74 @@ test('P1-1 / P1-2 / P1-3 回归：部署流转并发原子预留、残骸 ID 隔
       assert.equal(hRetreatOk.pool.getActiveCount(), 0, '撤离确认成功后必须移除池实例');
       hRetreatOk.pool.dispose();
     }
+
+    // 协调者复验回归：异步模板拒绝回滚、无池拒收、调度抛错与运费累计清零
+    {
+      const hNoPool = makeHarness();
+      hNoPool.rt.specialUnitPool = null;
+      hNoPool.rt.v.specialUnitPool = null;
+      const noPoolRes = await hNoPool.rt.fn.deployVehicleFlow(SLUG, { x: 10, z: 10 }, { preferredTier: 'ch53' });
+      assert.equal(noPoolRes.ok, false, '缺少运行池时严禁静默降级白模放行');
+      assert.equal(noPoolRes.reason, 'special_pool_unavailable');
+      assert.equal(hNoPool.combatSystem.heroUnits.length, 0);
+      hNoPool.pool.dispose();
+
+      const hThrow = makeHarness();
+      hThrow.economy.state.totalFreightSpent = 0;
+      const origTrySpend = hThrow.economy.trySpendForDeployment.bind(hThrow.economy);
+      hThrow.economy.trySpendForDeployment = (...a) => {
+        const out = origTrySpend(...a);
+        if (out.ok) {
+          out.freightCost = 24;
+          hThrow.economy.state.totalFreightSpent += 24;
+        }
+        return out;
+      };
+      hThrow.transportAirdrop.scheduleAirdrop = () => { throw new Error('dispatch_boom'); };
+      const balBefore = hThrow.economy.state.balance;
+      const thrRes = await hThrow.rt.fn.deployVehicleFlow(SLUG, { x: 10, z: 10 }, { preferredTier: 'ch53' });
+      assert.equal(thrRes.ok, false);
+      assert.equal(hThrow.combatSystem.heroUnits.length, 0, '调度抛错必须回滚 heroUnit');
+      assert.equal(hThrow.pool.getActiveCount(), 0, '调度抛错必须回滚池实例');
+      assert.equal(hThrow.economy.state.balance, balBefore, '调度抛错必须退还余额');
+      assert.equal(hThrow.economy.state.totalFreightSpent, 0, '调度抛错必须扣回 totalFreightSpent');
+      hThrow.pool.dispose();
+    }
   } finally {
     hook.deregister();
   }
+});
+
+test('10. 异步模板拒绝与 scene.add 抛错零场景节点残留', async () => {
+  const THREE = await import('../../public/assets/vendor/three/0.187.0/build/three.module.js');
+  const scene = new THREE.Scene();
+  const rejPool = createSpecialUnitPool({
+    THREE,
+    scene,
+    templateLoader: async () => { throw new Error('network_404'); },
+  });
+  const s1 = rejPool.spawnUnit({ unitId: 'u_rej', slug: SLUG, x: 0, z: 0 });
+  assert.equal(s1.ok, true);
+  assert.ok(s1.readyPromise);
+  const ready = await s1.readyPromise;
+  assert.equal(ready.ok, false);
+  assert.equal(rejPool.getActiveCount(), 0, '模板加载拒绝必须回滚活跃单位');
+  assert.equal(rejPool.getVisual('u_rej'), null, '模板加载拒绝必须释放视觉记录');
+  assert.equal(rejPool.poolRoot.children.length, 0, '模板加载拒绝不得残留空根节点');
+  rejPool.dispose();
+
+  const boomScene = new THREE.Scene();
+  const boomPool = createSpecialUnitPool({
+    THREE,
+    scene: boomScene,
+    templateLoader: async () => ({ scene: new THREE.Group(), animations: [] }),
+  });
+  boomPool.poolRoot.addEventListener('childadded', () => { throw new Error('childadded_boom'); });
+  for (let i = 0; i < 3; i += 1) {
+    const r = boomPool.spawnUnit({ unitId: `u_boom_${i}`, slug: SLUG, x: i, z: 0 });
+    assert.equal(r.ok, false);
+  }
+  assert.equal(boomPool.getActiveCount(), 0);
+  assert.equal(boomPool.poolRoot.children.length, 0, 'childadded 连续抛错不得残留任何场景根节点');
+  boomPool.dispose();
 });

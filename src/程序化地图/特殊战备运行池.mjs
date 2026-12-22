@@ -1103,20 +1103,39 @@ export function createSpecialUnitPool({
       return;
     }
     // 同步挂出空根容器供旋翼吊具立即绑定同一 rootNode，待模板异步加载完成后原地挂载机体与骨骼
-    poolRoot?.add(vis.rootNode);
-    syncVisualTransform(vis, unit);
-    visualsByUnitId.set(unit.id, vis);
-    preloadTemplate(unit.slug).then(entry => {
-      if (!entry || poolDisposed) return;
+    try {
+      poolRoot?.add(vis.rootNode);
+      syncVisualTransform(vis, unit);
+      visualsByUnitId.set(unit.id, vis);
+    } catch (err) {
+      visualsByUnitId.delete(unit.id);
+      safeDisposeVisualObject(vis);
+      throw err;
+    }
+    vis.readyPromise = preloadTemplate(unit.slug).then(entry => {
+      if (poolDisposed) return { ok: false, reason: 'pool_disposed' };
       const live = controller.getUnit(unit.id);
-      if (!live || visualsByUnitId.get(unit.id) !== vis) return;
+      if (!live || visualsByUnitId.get(unit.id) !== vis) return { ok: false, reason: 'unit_removed' };
+      if (!entry) {
+        disposeVisual(unit.id);
+        controller.removeUnit(unit.id);
+        return { ok: false, reason: 'template_missing' };
+      }
       try {
         populateThreeVisual(vis, live, entry);
-      } catch {
-        visualsByUnitId.delete(unit.id);
+        return { ok: true };
+      } catch (err) {
+        disposeVisual(unit.id);
+        controller.removeUnit(unit.id);
+        return { ok: false, reason: 'visual_create_failed', error: err };
+      }
+    }).catch(err => {
+      if (!poolDisposed && visualsByUnitId.get(unit.id) === vis) {
+        disposeVisual(unit.id);
         controller.removeUnit(unit.id);
       }
-    }).catch(() => {});
+      return { ok: false, reason: 'template_load_failed', error: err };
+    });
   }
 
   const controller = createSpecialUnitController({
@@ -1150,7 +1169,8 @@ export function createSpecialUnitPool({
       controller.removeUnit(res.unitId);
       return { ok: false, reason: 'visual_create_failed', error: err, activeCount: controller.getActiveCount(), cap: res.cap };
     }
-    return { ...res, visual: visualsByUnitId.get(res.unitId) || null };
+    const vis = visualsByUnitId.get(res.unitId) || null;
+    return { ...res, visual: vis, readyPromise: vis?.readyPromise || null };
   }
 
   function step(dt, opts = {}) {
