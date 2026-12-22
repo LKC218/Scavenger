@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scavenger 无线电音频库 · 报话母本与电台试听台</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/favicon.svg" />
+  <link rel="stylesheet" href="/ui/令牌.css" />
+  <link rel="stylesheet" href="/ui/组件.css" />
+  <link rel="stylesheet" href="/src/无线电音频库/样式.css" />
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
+</head>
+<body data-sheet="vault" class="rv-body">
+  <header class="rv-topbar">
+    <div class="rv-brand"><button class="ui-sheet-index ui-field-trigger" type="button" title="机械导航 (T)" aria-label="机械导航" aria-keyshortcuts="T" aria-haspopup="dialog">03</button>
+      <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
+        <span class="ui-back-home-arrow" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.5 3.5L5 8l4.5 4.5" />
+          </svg>
+        </span>
+        <span>返回大厅</span>
+      </a>
+      <div class="rv-brand-text">
+        <span class="ui-eyebrow" id="rv-eyebrow">RADIO AUDIO VAULT · SCAVENGER-SYNTH-V2</span>
+        <h1>无线电音频库 · 母本检视与电台试听台</h1>
+      </div>
+    </div>
+    <div class="rv-topbar-meta">
+      <span class="rv-pill rv-pill--gold" id="rv-vault-ver">加载中…</span>
+      <span class="rv-pill" id="rv-count-badge">0 条报话</span>
+      <span class="rv-pill" id="rv-local-badge">干声检测中…</span>
+      <span class="rv-pill" id="rv-runtime-badge">运行包检测中…</span>
+      <a class="ui-btn ui-btn--sm" href="/dev/audio/">载具音效索引</a>
+      <a class="ui-btn ui-btn--sm" href="/dev/tech-vault">技术资料库</a>
+      <a class="ui-btn ui-btn--sm ui-btn--primary" href="/play">9km 实战试听</a>
+    </div>
+  </header>
+
+  <div class="rv-subbar">
+    <div class="rv-tabs" id="rv-view-tabs" role="tablist" aria-label="无线电音频库视图">
+      <button type="button" class="rv-tab is-active" role="tab" aria-selected="true" data-view="entries">报话台词库 (50)</button>
+      <button type="button" class="rv-tab" role="tab" aria-selected="false" data-view="voices">声线母版 (5)</button>
+      <button type="button" class="rv-tab" role="tab" aria-selected="false" data-view="effects">原创电台效果与配方 (5)</button>
+    </div>
+    <div class="rv-now-bar">
+      <span>当前通道：</span>
+      <span class="rv-now-playing" id="rv-now-playing">频道空闲</span>
+      <button type="button" class="ui-btn ui-btn--sm" id="rv-stop-all-btn">停止播放</button>
+    </div>
+  </div>
+
+  <main class="rv-shell">
+    <aside class="rv-sidebar ui-pod" aria-label="检索与试听控制台">
+      <div id="rv-entry-only-controls">
+        <div class="rv-filter-block">
+          <label class="rv-filter-label" for="rv-search">
+            <span>检索台词 / 事件 / 声线</span>
+            <span>按 / 聚焦</span>
+          </label>
+          <div class="rv-search-wrap">
+            <input id="rv-search" class="rv-search" type="search" placeholder="搜索事件名、英文、中文或触发条件…" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="rv-filter-block">
+          <span class="rv-filter-label">接入批次</span>
+          <div class="rv-chip-list" id="rv-phase-filters"></div>
+        </div>
+
+        <div class="rv-filter-block">
+          <span class="rv-filter-label">报话分类</span>
+          <div class="rv-chip-list" id="rv-category-filters"></div>
+        </div>
+
+        <div class="rv-filter-block">
+          <span class="rv-filter-label">审核状态</span>
+          <div class="rv-chip-list" id="rv-status-filters"></div>
+        </div>
+
+        <div class="rv-filter-block">
+          <span class="rv-filter-label">报话声线</span>
+          <div class="ui-select" id="rv-voice-select" data-value="all">
+            <button type="button" class="ui-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="ui-select-txt">全部声线</span>
+              <span class="ui-select-caret" aria-hidden="true"></span>
+            </button>
+            <div class="ui-select-menu" id="rv-voice-menu" role="listbox" hidden></div>
+          </div>
+        </div>
+
+        <div class="rv-filter-block">
+          <span class="rv-filter-label">排序方式</span>
+          <div class="ui-select" id="rv-sort-select" data-value="library">
+            <button type="button" class="ui-select-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="ui-select-txt">规范库顺序</span>
+              <span class="ui-select-caret" aria-hidden="true"></span>
+            </button>
+            <div class="ui-select-menu" role="listbox" hidden>
+              <button type="button" class="ui-select-option" role="option" data-val="library" aria-selected="true"><span class="ui-select-option-title">规范库顺序</span></button>
+              <button type="button" class="ui-select-option" role="option" data-val="dry-asc" aria-selected="false"><span class="ui-select-option-title">干声时长最短优先</span></button>
+              <button type="button" class="ui-select-option" role="option" data-val="dry-desc" aria-selected="false"><span class="ui-select-option-title">干声时长最长优先</span></button>
+              <button type="button" class="ui-select-option" role="option" data-val="radio-desc" aria-selected="false"><span class="ui-select-option-title">电台总时长最长优先</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rv-filter-block">
+        <span class="rv-filter-label">实时混音变体（A/B 对比）</span>
+        <div class="rv-seg" id="rv-variant-seg" role="group" aria-label="实时混音变体">
+          <button type="button" class="rv-seg-btn is-active" data-variant="default">条目默认</button>
+          <button type="button" class="rv-seg-btn" data-variant="v001">强制 v001</button>
+          <button type="button" class="rv-seg-btn" data-variant="v002">强制 v002</button>
+        </div>
+      </div>
+
+      <div class="rv-filter-block">
+        <label class="rv-filter-label" for="rv-vol-range">
+          <span>试听输出音量</span>
+          <span id="rv-vol-val">45%</span>
+        </label>
+        <div class="rv-range-row">
+          <input id="rv-vol-range" type="range" min="0" max="100" step="1" value="45" />
+        </div>
+      </div>
+
+      <div class="rv-sidebar-actions">
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--primary" id="rv-queue-btn">连续试听当前列表</button>
+        <button type="button" class="ui-btn ui-btn--sm" id="rv-reset-filters">重置筛选</button>
+      </div>
+    </aside>
+
+    <section class="rv-main" aria-label="无线电音频列表">
+      <div class="rv-main-head">
+        <span class="rv-result-summary" id="rv-result-summary">正在加载索引…</span>
+      </div>
+      <div class="rv-grid" id="rv-grid"></div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/无线电音频库/应用.mjs"></script>
+</body>
+</html>
