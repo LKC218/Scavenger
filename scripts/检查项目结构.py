@@ -19,7 +19,7 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".js", ".mjs", ".css", ".html"}
 PRIVATE_PATH = re.compile(r"\b[A-Za-z]:[\\/](?:SteamLibrary|Users)[\\/]", re.IGNORECASE)
 REMOTE_HTML_DEP = re.compile(r"<(?:script|link)\b[^>]+(?:src|href)\s*=\s*['\"]https?://", re.IGNORECASE)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
-UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库", "src/武器资料库", "src/百科全书"]  # 正式全仓防漂移门禁
+UI_SPEC_ADOPTED_MODULES = ["src/界面规范", "src/主入口", "src/程序化地图", "src/程序化载具", "src/交互系统", "src/调试面板", "src/技术资料库", "src/武器资料库", "src/无线电音频库", "src/百科全书", "src/资料库", "src/音效索引", "src/程序化丧尸"]  # 正式全仓防漂移门禁
 UI_SEMANTIC_VAR_DEF = re.compile(r"(--ui-(?:ch|state)-[a-z0-9-]+)\s*:")
 NATIVE_SELECT_TAG = re.compile(r"<select\b", re.IGNORECASE)
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -97,6 +97,156 @@ def check_preview_html(path, relative, text, preview_root, errors):
         errors.append(f"界面预览 HTML 不得引用远程脚本或样式表：{relative}")
 
 
+def check_ui_copy(errors, nav_text):
+    """核对文案规范和高风险误用。只检查当前界面，不扫描归档、注释或资源键。"""
+    required = {
+        "docs/全局UI文案规范.md": ("出击编队", "在场编制", "快捷编组", "浏览器全屏", "累计击杀"),
+        "docs/全局UI-UX规范.md": ("全局UI文案规范.md",),
+        "src/界面规范/index.html": ('id="ui-copy"', "全局UI文案规范.md"),
+        "src/界面规范/规范页.mjs": ("COMMAND_KEYS",),
+        "src/交互系统/操作指南.mjs": ("COMMAND_KEYS", "renderCommandGuide"),
+        "src/程序化地图/实战/暂停与系统设置.mjs": ("renderCommandGuide(", "d.killsRecorded"),
+        "src/技术资料库/应用.mjs": ("RENDER_STYLE_BASELINE.verticalHeight",),
+        "scripts/界面规范/验证全局UI文案.mjs": ("resolveRosterKey", "recordZombieKills", "createCommandPalette"),
+    }
+    for rel, markers in required.items():
+        path = ROOT / rel
+        if not path.is_file():
+            errors.append(f"全局 UI 文案缺少文件 {rel}")
+            continue
+        source = path.read_text(encoding="utf-8-sig")
+        for marker in markers:
+            if marker not in source:
+                errors.append(f"{rel} 缺少文案规范或行为入口 {marker}")
+    for name in ("全局UI文案规范.md", "操作指南.mjs", "验证全局UI文案.mjs"):
+        if name not in nav_text:
+            errors.append(f"docs/apps-code-map.md 缺少 {name}")
+
+    # 只拦截有明确替代口径的旧词。区分玩家标签与研发代码中的协议和渲染标识。
+    checks = {
+        "src/主入口/*": r"至少保留 1 辆主战单位|作战编队|出击队列|129 车|全屏 · lg|主菜单作战指挥刃",
+        "src/界面规范/系统设置面板.mjs": r"界面与界面|全屏 540p|界面尺码|HUD 材质|Tier [12] ·|SCAV-24|P31 磷光|原生 CSS",
+        "src/界面规范/控件/*.mjs": r"紧凑 680p|均油 |均血 |\} pt</span>|>Bingo |菱盘直出|更多原始参数与基底|↑ 回锁",
+        "src/程序化地图/预览入口.html": r"680p|方案 B 战区|发牌侧栏|理财投送|单车全展|返桌|editor\)=",
+        "src/程序化地图/实战/*.mjs": r"增援增援|单拍即退|池空待赏|沉没运费|右键返桌|收牌撤编|低油红线告警|净流速",
+        "src/百科全书/*": r"本仓 3D|真实实拍|术语全览词典|动态装备横评台",
+        "src/技术资料库/*": r"680p|Code SSOT V2\.2",
+        "src/工作项看板/应用.mjs": r"680p|Code SSOT V2\.2",
+        "scripts/工作项看板/数据库.py": r"stylized-680p-v1|129 车 680p|Code SSOT V2\.2",
+        "src/程序化载具/混编演训场.html": r"680p",
+    }
+    for glob, pattern in checks.items():
+        rule = re.compile(pattern)
+        for path in sorted(ROOT.glob(glob)):
+            if path.suffix not in {".mjs", ".html", ".py"}:
+                continue
+            source = path.read_text(encoding="utf-8-sig")
+            source = re.sub(r"<!--.*?-->|/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), source, flags=re.S)
+            for number, line in enumerate(source.splitlines(), 1):
+                if line.lstrip().startswith(("//", "import ")):
+                    continue
+                hit = rule.search(line)
+                if hit:
+                    errors.append(f"{path.relative_to(ROOT)}:{number} 请按全局 UI 文案规范替换「{hit[0]}」")
+
+
+def check_field_terminal(errors, doc_text):
+    """校验制图终端令牌、活体演示、共享原语与机场大厅。"""
+    ui = ROOT / "src/界面规范"
+
+    def read(name):
+        path = ui / name
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+        errors.append(f"V3.0 制图终端缺少文件 {name}")
+        return ""
+
+    tokens = read("令牌.css")
+    manual = read("制图终端/手册.mjs")
+    demo = read("index.html") + read("规范页.mjs") + manual
+    sheet_css = read("制图终端/工作台.css")
+    sheet_js = read("制图终端/工作台.mjs")
+    for marker, source in (("ui-sheet-index", sheet_css), ("ui-sheet-filter", sheet_css),
+                           ("setSheetFilter", read("控件/基础控件与偏好.mjs"))):
+        if any(marker not in text for text in (source, demo + sheet_js, doc_text)):
+            errors.append(f"工作台缺少三向同步 {marker}")
+    for path in (
+        "../技术资料库/index.html",
+        "../武器资料库/index.html",
+        "../无线电音频库/index.html",
+        "../资料库/index.html",
+        "../音效索引/索引验证.html",
+        "../音效索引/空战音效对比试听.html",
+        "../音效索引/旋翼运输音效对比试听.html",
+        "../交互系统/DualSense试验台.html",
+        "../程序化丧尸/index.html",
+        "../程序化载具/混编演训场.html",
+        "../程序化地图/空运投送试验台.html",
+        "../界面规范/index.html",
+    ):
+        page = read(path)
+        for marker in ("data-sheet=", "ui-sheet-index", "/ui/制图终端/工作台.css", "/ui/制图终端/工作台.mjs"):
+            if marker not in page:
+                errors.append(f"{path} 缺少工作台入口 {marker}")
+    for path in ("../资料库/app.mjs", "../音效索引/页面.mjs"):
+        script = read(path)
+        if NATIVE_SELECT_TAG.search(script) or "setSheetFilter" not in script:
+            errors.append(f"{path} 应使用共享工作台筛选器")
+    if "ui-topbar-fillet" in demo + read("../程序化地图/预览入口.html"):
+        errors.append("顶栏不可恢复旧反圆角贴片")
+    for suffix in ("signal", "ink", "paper", "graphite", "registration", "dot-grid",
+                   "cut-end", "ease-glide", "ease-shutter", "ease-blade", "ease-lift", "ease-orbit"):
+        key = "--ui-" + suffix
+        if (key + ":" not in tokens or key not in doc_text
+                or (key not in manual and f"'{suffix}'" not in manual)):
+            errors.append(f"制图令牌须同步令牌.css、手册与总规范 {key}")
+    for module, marker in (
+        ("入口.mjs", "installFieldTerminal"), ("kinetics.mjs", "createFieldNeedles"),
+        ("转场.mjs", "playFieldGate"), ("光圈.mjs", "playFieldIris"), ("手册.mjs", "mountFieldManual"),
+        ("适配.mjs", "dialDay"), ("入口.mjs", "ui-field-trigger"),
+        ("罗盘.mjs", "installFieldCompass"), ("表盘.css", ".ui-field-compass"),
+        ("触感.mjs", "installFieldTactile"),
+        ("适配.mjs", "watchFieldMotion"),
+    ):
+        if any(marker not in src for src in (read("制图终端/" + module), demo, doc_text)):
+            errors.append(f"制图终端未三向同步 {marker}")
+    for css, marker in (("表盘.css", "ui-field-terminal"), ("门幕.css", "ui-field-wipe")):
+        if ("/ui/制图终端/" + css not in demo or marker not in doc_text
+                or marker not in read("制图终端/" + ("表盘.mjs" if css == "表盘.css" else "转场.mjs"))):
+            errors.append(f"制图终端缺少模态或转场引用 {marker}")
+    if "dialDay" not in read("控件/基础控件与偏好.mjs") or "V3.0" not in demo or "V3.0" not in doc_text:
+        errors.append("V3.0 规范版本或转盘偏好未同步")
+    for name in ("anybody.woff2", "martian-mono.woff2", "field-sc.woff2",
+                 "anybody-LICENSE.txt", "martian-mono-LICENSE.txt", "noto-sans-sc-LICENSE.txt"):
+        if not (ROOT / "public/assets/ui/field-terminal" / name).is_file():
+            errors.append(f"制图终端缺少字体或许可 {name}")
+    if "Copyright (c) 2026 YHMX" not in read("制图终端/LICENSE.md"):
+        errors.append("制图终端缺少 YHMX 许可")
+    home = read("../主入口/index.html")
+    entry = read("../主入口/主入口.mjs")
+    for marker in ("机场大厅.css", 'id="air-scene"', 'id="air-map"', 'id="air-sites"', 'id="lobby-shutter-overlay"'):
+        if marker not in home:
+            errors.append(f"机场大厅缺少 {marker}")
+    if home.count("data-landmark=") != 3 or "createAirHome" not in entry:
+        errors.append("机场大厅须挂载共享正式资产的三站地标展台")
+    for marker in ("主菜单光学背景", "shell-optical-backdrop", "getLobbyOpticsState", "<video", ".mp4"):
+        if marker in home + entry + read("../主入口/机场大厅.mjs"):
+            errors.append(f"正式大厅不得重新加载旧视频与光学背景 {marker}")
+    if (ROOT / "src/主入口/大厅地貌引擎.mjs").exists():
+        errors.append("严禁保留旧版外来 YHMX 3D 地貌代码 src/主入口/大厅地貌引擎.mjs")
+    for name, markers in (("机场大厅", ("applyStylized540pCanvas", "createDiorama", "composition", "buildAirbase")),
+                          ("大厅展件引擎", ("applyStylized540pCanvas", "createDiorama", "composition")),
+                          ("机场沙盘", ("SCVMapRangeClient", "机场地形采样.mjs", "LANDMARK_PRESETS")),
+                          ("机场地形采样", ("decodeSCVHHeightfield", "decodeSCVBBuildingInstances"))):
+        text = read(f"../主入口/{name}.mjs")
+        for marker in markers:
+            if marker not in text:
+                errors.append(f"{name} 缺少 {marker}")
+    for mod in ("结构构件库.mjs", "建筑总成与现场白模.mjs", "制图材质与地形.mjs", "场景-空军基地.mjs", "场景-重工高炉.mjs", "场景-城区湖岸.mjs"):
+        if not (ROOT / "src/主入口/地标建模" / mod).is_file():
+            errors.append(f"大厅原创地标建模缺少模块 src/主入口/地标建模/{mod}")
+
+
 def check_ui_spec_sync(errors, nav_text):
     """校验全局 UI/UX 共享设计源、文档注册表与已接入模块的同源一致性。"""
     doc_path = ROOT / "docs/全局UI-UX规范.md"
@@ -115,6 +265,7 @@ def check_ui_spec_sync(errors, nav_text):
             errors.append("docs/README.md 缺少全局 UI/UX 规范文档入口：全局UI-UX规范.md")
 
     doc_text = doc_path.read_text(encoding="utf-8") if doc_path.is_file() else ""
+    check_field_terminal(errors, doc_text)
     if tokens_path.is_file():
         tokens_text = tokens_path.read_text(encoding="utf-8")
         semantic_vars = sorted(set(UI_SEMANTIC_VAR_DEF.findall(tokens_text)))
@@ -220,7 +371,7 @@ def check_ui_spec_sync(errors, nav_text):
         # V2.2 三向同步防滞后门禁：核心源新增的实战基元、视距标绘原语与偏好键必须在 /ui-spec 与总规范文档同步呈现
         spec_combined = (spec_html.read_text(encoding="utf-8") if spec_html.is_file() else "") + "\n" + js_text
         ctrl_text = ctrl_js.read_text(encoding="utf-8") if ctrl_js.is_file() else ""
-        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-veh-sprite", "ui-veh-sprite-stage", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-card--dossier", "ui-vd-hover", "ui-topbar-tri", "ui-topbar-notch", "ui-topbar-fillet", "ui-topbar-ops", "ui-topbar-center", "ui-topbar-ring", "ui-zone-chip", "ui-topbar-sys", "ui-topbar-drawer", "ui-topbar-sat", "ui-topbar-arc-handle", "ui-fps-whisper", "ui-hud-toast", "ui-scroll", "ui-deploy-trigger", "ui-deploy-tray", "ui-deploy-cat-pill", "ui-deploy-section-bar", "ui-portrait-card", "ui-portrait-info-btn", "ui-portrait-add-btn", "ui-portrait-cargo-stepper", "ui-deploy-cargo-bar", "ui-deploy-cargo-chip", "ui-deploy-inspect-pane", "ui-deploy-pick-banner", "ui-deploy-qty-seg", "ui-deploy-recall-veil", "ui-card-recall-btn", "ui-card-inbound-badge", "ui-cmd-blade", "ui-pause-blade", "ui-pause-sitrep-blade", "ui-pause-drawer", "ui-ctrl-grid", "ui-dev-modal", "ui-settings-shell", "ui-flip-strip", "ui-flip-ink", "is-flip-enhanced", "ui-slot-roll", "ui-slot-roll-track", "ui-reticle-brackets", "ui-spotlight", "ui-motion-card", "ui-motion-drawer", "ui-motion-modal"):
+        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-veh-sprite", "ui-veh-sprite-stage", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-card--dossier", "ui-vd-hover", "ui-topbar-tri", "ui-topbar-notch", "ui-topbar-rail", "ui-topbar-ops", "ui-topbar-center", "ui-topbar-ring", "ui-zone-chip", "ui-topbar-sys", "ui-topbar-drawer", "ui-topbar-sat", "ui-topbar-arc-handle", "ui-fps-whisper", "ui-hud-toast", "ui-scroll", "ui-deploy-trigger", "ui-deploy-tray", "ui-deploy-cat-pill", "ui-deploy-section-bar", "ui-portrait-card", "ui-portrait-info-btn", "ui-portrait-add-btn", "ui-portrait-cargo-stepper", "ui-deploy-cargo-bar", "ui-deploy-cargo-chip", "ui-deploy-inspect-pane", "ui-deploy-pick-banner", "ui-deploy-qty-seg", "ui-deploy-recall-veil", "ui-card-recall-btn", "ui-card-inbound-badge", "ui-cmd-blade", "ui-pause-blade", "ui-pause-sitrep-blade", "ui-pause-drawer", "ui-ctrl-grid", "ui-dev-modal", "ui-settings-shell", "ui-flip-strip", "ui-flip-ink", "is-flip-enhanced", "ui-slot-roll", "ui-slot-roll-track", "ui-reticle-brackets", "ui-spotlight", "ui-motion-card", "ui-motion-drawer", "ui-motion-modal"):
             if comp_cls not in spec_combined:
                 errors.append(f"活体规范台缺少 V2.2/V2.3 实战基元演示（防滞后门禁）：{comp_cls}")
             if doc_text and comp_cls not in doc_text:
@@ -674,6 +825,86 @@ def check_weapon_vault_sync(errors, nav_text):
         errors.append("缺少武器资料库规范与模板：docs/武器资料库/规范与模板.md")
 
 
+def check_radio_vault_sync(errors, nav_text):
+    """校验仓内无线电音频库索引、台词规范 SHA256 与文档导航的同源一致性。"""
+    vault_root = ROOT / "docs/无线电音频库"
+    index_path = vault_root / "索引.json"
+    spec_path = ROOT / "docs/音效与渲染/无线电报话规范.md"
+    docs_readme = ROOT / "docs/README.md"
+
+    if not index_path.is_file():
+        errors.append("缺少无线电音频库单一索引：docs/无线电音频库/索引.json")
+        return
+
+    if "无线电音频库/README.md" not in nav_text:
+        errors.append("docs/apps-code-map.md 缺少无线电音频库入口登记：无线电音频库/README.md")
+    if docs_readme.is_file() and "无线电音频库/README.md" not in docs_readme.read_text(encoding="utf-8"):
+        errors.append("docs/README.md 缺少无线电音频库入口登记：无线电音频库/README.md")
+
+    try:
+        raw_text = index_path.read_text(encoding="utf-8")
+        payload = json.loads(raw_text)
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"docs/无线电音频库/索引.json 无法解析：{exc}")
+        return
+
+    abs_leak_re = re.compile(r"[A-Za-z]:[\\/](?:Users|Program Files|项目)[\\/]", re.IGNORECASE)
+    if abs_leak_re.search(raw_text):
+        errors.append("docs/无线电音频库/索引.json 包含疑似本机绝对路径")
+    if payload.get("schemaVersion") != "radio-vault-v1":
+        errors.append(f"docs/无线电音频库/索引.json schemaVersion 必须为 radio-vault-v1：{payload.get('schemaVersion')}")
+    if payload.get("effectsSource") != "scavenger-synth-v2":
+        errors.append(f"docs/无线电音频库/索引.json effectsSource 必须为 scavenger-synth-v2：{payload.get('effectsSource')}")
+
+    if spec_path.is_file():
+        import hashlib
+        spec_bytes = spec_path.read_bytes()
+        spec_sha = hashlib.sha256(spec_bytes).hexdigest()
+        if payload.get("scriptSha256") != spec_sha:
+            errors.append("docs/无线电音频库/索引.json 的 scriptSha256 与 docs/音效与渲染/无线电报话规范.md 不同步")
+        spec_lines = spec_bytes.decode("utf-8").splitlines()
+        entries = payload.get("entries") or []
+        seen_events = set()
+        for entry in entries:
+            ev = str(entry.get("event") or "")
+            if ev in seen_events:
+                errors.append(f"docs/无线电音频库/索引.json 事件重复：{ev}")
+            seen_events.add(ev)
+            row_line = "| " + " | ".join([
+                ev,
+                str(entry.get("speaker") or ""),
+                str(entry.get("trigger") or ""),
+                str(entry.get("english") or ""),
+                str(entry.get("chinese") or ""),
+            ]) + " |"
+            if row_line not in spec_lines:
+                errors.append(f"docs/无线电音频库/索引.json 台词条目与无线电报话规范不同步：{ev}")
+        if len(entries) != 50:
+            errors.append(f"docs/无线电音频库/索引.json 应收录 50 条报话，实际 {len(entries)} 条")
+
+        v2_manifest_path = ROOT / "public/assets/radio/v002/manifest.json"
+        if not v2_manifest_path.is_file():
+            errors.append("缺少战场无线电运行包清单：public/assets/radio/v002/manifest.json")
+        else:
+            try:
+                v2_manifest = json.loads(v2_manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                errors.append(f"public/assets/radio/v002/manifest.json 无法解析：{exc}")
+            else:
+                if v2_manifest.get("version") != "v002":
+                    errors.append(f"public/assets/radio/v002/manifest.json version 必须为 v002：{v2_manifest.get('version')}")
+                if v2_manifest.get("effects") != "scavenger-synth-v2":
+                    errors.append(f"public/assets/radio/v002/manifest.json effects 必须为 scavenger-synth-v2：{v2_manifest.get('effects')}")
+                if v2_manifest.get("scriptSha256") != spec_sha:
+                    errors.append("public/assets/radio/v002/manifest.json 的 scriptSha256 与 无线电报话规范.md 不同步")
+                v2_tracks = v2_manifest.get("tracks") or {}
+                if len(v2_tracks) != 12:
+                    errors.append(f"public/assets/radio/v002/manifest.json 应收录 12 条运行音轨，实际 {len(v2_tracks)} 条")
+                pkg_v2 = (payload.get("runtimePackages") or {}).get("v002") or {}
+                if pkg_v2.get("trackCount") != 12:
+                    errors.append(f"docs/无线电音频库/索引.json runtimePackages.v002.trackCount 应为 12，实际 {pkg_v2.get('trackCount')}")
+
+
 def check_runtime_nan_safety(errors):
     """校验运行代码禁止对 heightAt() 使用 ?? 兜底（防止越界 NaN 漏过）及关键防卡死防线完整。"""
     for base_dir in (ROOT / "src/程序化地图", ROOT / "src/交互系统"):
@@ -737,11 +968,14 @@ def main():
         "docs/开发者测试面板规范.md",
         "docs/技术资料库/README.md", "docs/技术资料库/索引.json", "docs/技术资料库/规范与模板.md",
         "docs/武器资料库/README.md", "docs/武器资料库/索引.json", "docs/武器资料库/规范与模板.md",
+        "docs/无线电音频库/README.md", "docs/无线电音频库/索引.json",
         "docs/前端代码与模块架构规范.md", "docs/代码规范水位基线.json",
         "scripts/检查代码规范.py",
+        "scripts/无线电音频库/整理无线电音频库.py", "scripts/无线电音频库/README.md",
         "scripts/武器资料库/导出离线图鉴.py", "scripts/武器资料库/README.md",
         "src/技术资料库/index.html", "src/技术资料库/样式.css", "src/技术资料库/应用.mjs", "src/技术资料库/README.md",
         "src/武器资料库/index.html", "src/武器资料库/样式.css", "src/武器资料库/应用.mjs", "src/武器资料库/README.md",
+        "src/无线电音频库/index.html", "src/无线电音频库/样式.css", "src/无线电音频库/应用.mjs", "src/无线电音频库/电台混音引擎.mjs", "src/无线电音频库/README.md",
         "src/百科全书/index.html", "src/百科全书/百科.css", "src/百科全书/应用.mjs", "src/百科全书/正文渲染.mjs", "src/百科全书/检索与横评.mjs", "src/百科全书/README.md",
         "src/调试面板/引导入口.mjs", "src/调试面板/注册表与契约.mjs",
         "src/调试面板/标准积木.mjs", "src/调试面板/面板外壳.mjs",
@@ -770,11 +1004,13 @@ def main():
     preview_root = ROOT / "docs/界面预览"
     check_preview_categories(preview_root, errors)
     check_ui_spec_sync(errors, nav_text)
+    check_ui_copy(errors, nav_text)
     check_render_baseline_sync(errors, nav_text)
     check_balance_scales_sync(errors, nav_text)
     check_dev_panel_sync(errors, nav_text)
     check_tech_vault_sync(errors, nav_text)
     check_weapon_vault_sync(errors, nav_text)
+    check_radio_vault_sync(errors, nav_text)
     check_daily_worklog_naming(errors)
     check_runtime_nan_safety(errors)
     lint_mod_path = ROOT / "scripts/检查代码规范.py"
