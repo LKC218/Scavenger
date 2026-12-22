@@ -38,3 +38,7 @@ secrets.local.json
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 历史停用媒体与一次性现场 QA 报告（保留本地供复核，不入 Git 轻仓）
+public/assets/lobby/scavenger-lobby-a10-540p.mp4
+public/assets/vehicles-v3/posters-atlas/qa-live/
