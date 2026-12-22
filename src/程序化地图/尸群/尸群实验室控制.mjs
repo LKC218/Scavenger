@@ -9,6 +9,14 @@
  */
 
 import { HORDE_ENTITY_FLAGS, HORDE_STATES, MAX_CLUSTERS, MAX_ZOMBIES } from './尸群契约.mjs';
+import { getHordeCombatForState } from './攻防与尸体结算.mjs';
+import { createFlamethrowerVfxSystem, createResidualFirePool } from '../喷火特效与残火.mjs';
+import {
+  deriveSpecialUnitCombatProfile, SPECIAL_UNIT_META, SPECIAL_UNIT_RUNTIME_CAPS, SPECIAL_UNIT_SLUGS, stepFlameHeat,
+} from '../特殊战备契约.mjs';
+
+const BOT = deriveSpecialUnitCombatProfile(SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME);
+const BOT_CAP = SPECIAL_UNIT_RUNTIME_CAPS.maxActivePerField;
 
 export const HORDE_LAB_DEFAULT_POPULATION = 800;
 export const HORDE_LAB_DEFAULT_CENTER = Object.freeze({ x: 0, z: 85, radiusM: 74, span: 135 });
@@ -79,6 +87,7 @@ export const HORDE_LAB_TOOLS = Object.freeze([
   { id: 'sound_explosion', label: '点地爆炸引怪 (300m)', hint: '中优先级炮击声源，持续 6s' },
   { id: 'sound_engine', label: '点地引擎低噪 (120m)', hint: '低优先级载具声源，测试声源抢占' },
   { id: 'dummy_target', label: '放置/移除静态诱敌桩', hint: '左键放置虚拟地面目标（点中已有桩附近则移除）' },
+  { id: 'spawn_zy04', label: '投放 ZHONGYA-04 喷火战犬', hint: '在点击位置投放 1 台 ZHONGYA-04 喷火战犬，自动测试扇形喷火、残火与尸潮围攻' },
   { id: 'spawn_patch', label: '定点追加 50 只尸群', hint: '在窄巷/斜楼/坡道等任意合法点局部追加 50 只' },
   { id: 'blast', label: '定点试爆清群 (22m)', hint: '在点击位置触发爆炸、血雾、倒地与尸体池回收' },
 ]);
@@ -112,6 +121,8 @@ export class HordeLabController {
     setCameraView = null,
     getCameraCenter = null,
     onStateChange = null,
+    onSpawnSpecialBot = null,
+    onClearSpecialBots = null,
     initialPopulation = HORDE_LAB_DEFAULT_POPULATION,
     initialSimFog = false,
   }) {
@@ -122,6 +133,13 @@ export class HordeLabController {
     this._setCameraView = typeof setCameraView === 'function' ? setCameraView : null;
     this._getCameraCenter = typeof getCameraCenter === 'function' ? getCameraCenter : null;
     this._onStateChange = typeof onStateChange === 'function' ? onStateChange : null;
+    this._onSpawnSpecialBot = typeof onSpawnSpecialBot === 'function' ? onSpawnSpecialBot : null;
+    this._onClearSpecialBots = typeof onClearSpecialBots === 'function' ? onClearSpecialBots : null;
+    this._bots = [];
+    this._botSeq = this._botGeneration = this._pendingBots = 0;
+    this._botCombat = this._firePool = this._fireFx = null;
+    this._fxDt = 0;
+    this._botStep = this._stepSpecialBots.bind(this);
 
     this.disposed = false;
     this.timeScale = 1.0;
@@ -287,6 +305,7 @@ export class HordeLabController {
   }
 
   async applyScenario(scenarioId = 'airbase_hangar', { population = null } = {}) {
+    this.clearSpecialBots();
     const spec = HORDE_LAB_SCENARIOS[scenarioId] || HORDE_LAB_SCENARIOS.airbase_hangar;
     this.activeScenario = spec.id;
     const horde = this.combatSystem?.getHordeHandle?.();
@@ -365,7 +384,7 @@ export class HordeLabController {
 
   _syncDummiesToEngine() {
     const horde = this.combatSystem?.getHordeHandle?.();
-    horde?.setExternalTargets?.(this.dummies.map(d => ({
+    const targets = this.dummies.map(d => ({
       id: d.id,
       combatUnitId: d.combatUnitId,
       x: d.x,
@@ -374,7 +393,217 @@ export class HordeLabController {
       yaw: 0,
       halfWidthM: 1.2,
       halfLengthM: 1.2,
-    })));
+    }));
+    for (const bot of this._bots) if (!bot.dead && !bot.external) targets.push(bot.target);
+    horde?.setExternalTargets?.(targets);
+  }
+
+  // 精简工作树可能只有资产清单。用单批几何体标明战犬轮廓及双喷口，落点提示明确区分模型来源。
+  _makeBotProxy(reason) {
+    const {THREE} = this;
+    const group = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 18);
+    group.name = 'ZHONGYA-04-实验室简模';
+    let index = 0;
+    const box = (x, y, z, width, height, length, pitch, color) => {
+      const m = this._tmpMat4.makeRotationX(pitch);
+      m.scale(new THREE.Vector3(width, height, length));
+      m.setPosition(x, y, z);
+      group.setMatrixAt(index, m);
+      group.setColorAt(index++, this._tmpColor.setHex(color));
+    };
+    box(0, 0.89, 0, 0.63, 0.38, 1.06, 0, 0x464f50);
+    box(0, 1.22, -0.12, 0.55, 0.32, 0.68, 0, 0xdb8135);
+    box(0, 1.46, 0.19, 0.4, 0.28, 0.34, 0, 0xb9b9a4);
+    box(0, 1.46, 0.37, 0.31, 0.11, 0.04, 0, 0x263339);
+    for (const side of [-1, 1]) {
+      box(side * 0.43, 1.12, 0.14, 0.18, 0.2, 0.88, 0, 0x343b40);
+      for (const end of [-1, 1]) {
+        box(side * 0.44, 0.68, end * 0.32, 0.22, 0.53, 0.19, end * 0.48, 0xc3c2ac);
+        box(side * 0.44, 0.27, end * 0.31, 0.13, 0.48, 0.13, -end * 0.48, 0x394145);
+        box(side * 0.44, 0.05, end * 0.42, 0.18, 0.1, 0.26, 0, 0x242728);
+      }
+    }
+    return {group, fallbackReason: reason, dispose: () => this._disposeObject(group)};
+  }
+
+  // 注入方接收落点描述，可返回 {combatUnitId, group, dispose}。若运行池已独立负责攻防，返回 external: true。
+  async spawnSpecialBotAt(x, z, opts = {}) {
+    if (this.disposed || !Number.isFinite(x) || !Number.isFinite(z)) return {ok: false, reason: '落点不可用'};
+    if (this._bots.length + this._pendingBots >= BOT_CAP) return {ok: false, reason: '战犬已达战场上限'};
+    const generation = this._botGeneration, seq = ++this._botSeq;
+    const y = this._sampleY(x, z), yaw = Number.isFinite(opts.yawRad) ? opts.yawRad : 0;
+    const spec = {x, y, z, yaw, slug: BOT.slug, combatUnitId: 920000 + seq, profile: BOT, opts};
+    this._pendingBots++;
+    let handle;
+    try {
+      if (this._onSpawnSpecialBot) {
+        handle = await this._onSpawnSpecialBot(spec);
+        if (handle === false || handle?.ok === false) return {ok: false, reason: handle?.reason || '运行池拒绝投放'};
+      } else {
+        const {loadSpecialUnitRig} = await import('../../主入口/特殊战备加载器.mjs');
+        if (generation !== this._botGeneration) return {ok: false, reason: '投放已取消'};
+        const rig = await loadSpecialUnitRig(SPECIAL_UNIT_META[BOT.slug]);
+        handle = {
+          group: rig.rigBodyGroup,
+          update: dt => rig.specialCtrl.update(dt, false),
+          dispose: () => {
+            rig.specialCtrl.dispose();
+            this._disposeObject(rig.rigBodyGroup);
+          },
+        };
+      }
+    } catch (error) {
+      if (this._onSpawnSpecialBot) return {ok: false, reason: error.message || '战犬加载失败'};
+      handle = this._makeBotProxy(error.message || '正式模型不可用');
+    } finally {
+      if (generation === this._botGeneration) this._pendingBots--;
+    }
+    if (this.disposed || generation !== this._botGeneration) {
+      handle?.dispose?.();
+      return {ok: false, reason: '投放已取消'};
+    }
+    const horde = this.combatSystem?.getHordeHandle?.();
+    const combat = getHordeCombatForState(horde?.getSoAAndClusters?.()?.state);
+    const external = handle?.external === true || (!combat && Boolean(this._onSpawnSpecialBot));
+    const combatUnitId = handle?.combatUnitId ?? spec.combatUnitId;
+    const target = {id: 'lab_zy04_' + seq, combatUnitId, x, y, z, yaw,
+      halfWidthM: BOT.halfWidthM, halfLengthM: BOT.halfLengthM, heightM: BOT.heightM};
+    if (!external) {
+      if (!combat || (this._botCombat && combat !== this._botCombat) ||
+          combat.registerVehicle({...BOT, ...target, role: 'ground'}) < 0) {
+        handle?.dispose?.();
+        return {ok: false, reason: '尸群结算尚未就绪或注册已满'};
+      }
+      if (!this._botCombat) {
+        this._botCombat = combat;
+        this._firePool = createResidualFirePool();
+        this._fireFx = createFlamethrowerVfxSystem({THREE: this.THREE, scene: this.root, maxStreams: BOT_CAP,
+          residualPool: this._firePool, sampleTerrainY: (px, pz) => this._sampleY(px, pz)});
+        combat.setLabStep(this._botStep);
+      }
+      if (handle?.group) {
+        handle.group.position.set(x, y, z);
+        handle.group.rotation.y = yaw;
+        if (!handle.group.parent) this.root.add(handle.group);
+      }
+    }
+    let slot = 0;
+    while (this._bots.some(b => b.slot === slot)) slot++;
+    this._bots.push({
+      slot, target, handle, external, dead: false, firing: false, hp: BOT.maxHp, damageTier: 0,
+      heat: {heat: 0, overheated: false, lockTimerSec: 0}, firedSec: 0, patchSec: 0,
+      cone: {combatUnitId, originX: x, originZ: z, yawRad: yaw, dt: 0, profile: BOT},
+      patch: {...BOT.residualFire, ownerUnitId: combatUnitId, x, y, z},
+      blast: {combatUnitId, x, y, z, profile: BOT},
+    });
+    if (!external) this._syncDummiesToEngine();
+    if (opts.attract !== false) this.emitSoundAt(x, z, 'sound_gunfire');
+    else this._spawnRippleVisual(x, z, BOT.flamethrower.rangeM, 1.8, SOUND_TOOL_META.sound_gunfire.color);
+    this._notify();
+    return {ok: true, combatUnitId, x, y, z, count: this._bots.length, fallbackReason: handle?.fallbackReason};
+  }
+
+  _placeFire(bot, x, z) {
+    const patch = bot.patch;
+    patch.x = x;
+    patch.z = z;
+    patch.y = this._sampleY(x, z);
+    this._firePool.spawnPatch(patch);
+  }
+
+  _stepSpecialBots(dt, state) {
+    const combat = this._botCombat, f = BOT.flamethrower;
+    this._fxDt += dt;
+    combat.applyResidualFireTick(this._firePool, dt);
+    this._firePool.step(dt);
+    for (let j = 0; j < this._bots.length; j++) {
+      const bot = this._bots[j];
+      if (bot.external || bot.dead) continue;
+      const t = bot.target, vehicle = combat.getVehicleState(t.combatUnitId);
+      if (!vehicle || !vehicle.alive) {
+        bot.dead = true;
+        this._fireFx.stopStream(bot.slot);
+        if (!vehicle || vehicle.hp > 0) continue;
+        const origins = combat.triggerFuelCookOff(bot.blast).residualOrigins;
+        for (let k = 0; k < origins.length; k++) this._placeFire(bot, origins[k].x, origins[k].z);
+        this._fireFx.triggerCookOffFx(t.x, t.y, t.z, BOT.cookOff.splashOuterM);
+        continue;
+      }
+      bot.hp = vehicle.hp;
+      bot.damageTier = vehicle.damageTier;
+      let nearest = -1, best = f.rangeM * f.rangeM;
+      for (let i = 0; i < state.count; i++) {
+        if (!(state.flags[i] & HORDE_ENTITY_FLAGS.ALIVE)) continue;
+        const dx = state.x[i] - t.x, dz = state.z[i] - t.z, d2 = dx * dx + dz * dz;
+        if (d2 < f.minRangeM * f.minRangeM || d2 > best) continue;
+        nearest = i;
+        best = d2;
+      }
+      let aligned = false;
+      if (nearest >= 0) {
+        const delta = Math.atan2(state.x[nearest] - t.x, state.z[nearest] - t.z) - t.yaw;
+        const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+        const limit = BOT.locomotion.turnRateRadPerSec * dt;
+        t.yaw += Math.max(-limit, Math.min(limit, turn));
+        aligned = Math.abs(turn) <= f.coneHalfAngleRad + limit;
+        combat.syncVehiclePose(t.combatUnitId, t);
+      }
+      bot.firing = aligned && !bot.heat.overheated && bot.heat.lockTimerSec <= 0;
+      stepFlameHeat(bot.heat, aligned, dt, f.heat);
+      if (!bot.firing) {
+        this._fireFx.stopStream(bot.slot);
+        bot.firedSec = bot.patchSec = 0;
+        continue;
+      }
+      this._fireFx.setStream(bot.slot, t.x + Math.sin(t.yaw) * BOT.halfLengthM, t.y + BOT.heightM * 0.7,
+        t.z + Math.cos(t.yaw) * BOT.halfLengthM, t.yaw, f.rangeM - BOT.halfLengthM, f.coneHalfAngleRad);
+      bot.firedSec += dt;
+      bot.patchSec += dt;
+      if (bot.firedSec + 1e-9 >= f.tickIntervalSec) {
+        bot.cone.yawRad = t.yaw;
+        bot.cone.dt = bot.firedSec;
+        const result = combat.applyFlameConeTick(bot.cone);
+        bot.firedSec = 0;
+        if (result.hitCount && bot.patchSec + 1e-9 >= BOT.residualFire.spawnIntervalSec) {
+          this._placeFire(bot, state.x[nearest], state.z[nearest]);
+          bot.patchSec -= BOT.residualFire.spawnIntervalSec;
+        }
+      }
+    }
+  }
+
+  _removeBot(bot) {
+    if (!bot.external) this._botCombat?.unregisterVehicle(bot.target.combatUnitId);
+    bot.handle?.dispose?.();
+  }
+
+  clearSpecialBots() {
+    const count = this._bots.length;
+    const pending = this._pendingBots;
+    this._botGeneration++;
+    this._pendingBots = 0;
+    this._botCombat?.setLabStep(null);
+    for (const bot of this._bots) this._removeBot(bot);
+    this._bots.length = 0;
+    this._fireFx?.dispose();
+    this._firePool?.clear();
+    this._fireFx = this._firePool = this._botCombat = null;
+    this._fxDt = 0;
+    if (count || pending) {
+      this._syncDummiesToEngine();
+      this._onClearSpecialBots?.();
+      this._notify();
+    }
+    return {ok: true, cleared: count, count: 0};
+  }
+
+  getSpecialBotState() {
+    return {
+      count: this._bots.length, pending: this._pendingBots, maxActive: BOT_CAP,
+      activePatches: this._firePool?.activeCount ?? 0, burningZombies: this._botCombat?.getBurningZombieCount() ?? 0,
+      bots: this._bots.map(b => ({...b.target, hp: b.hp, damageTier: b.damageTier, firing: b.firing,
+        heat: b.heat.heat, overheated: b.heat.overheated, external: b.external})),
+    };
   }
 
   toggleDummyAt(x, z) {
@@ -448,6 +677,7 @@ export class HordeLabController {
   }
 
   clearVehicles() {
+    this.clearSpecialBots();
     const res = this.combatSystem?.getHordeHandle?.()?.clearAllHeroVehicles?.() || { ok: false, heroCount: 0 };
     this._notify();
     return res;
@@ -471,6 +701,11 @@ export class HordeLabController {
         ? `已放置静态诱敌桩 (${res.x}, ${res.z}) · 共 ${res.count} 个`
         : `已移除静态诱敌桩 · 剩余 ${res.count} 个`;
       return { handled: true, tool: mode, message: msg, data: res };
+    }
+    if (mode === 'spawn_zy04') {
+      const res = await this.spawnSpecialBotAt(x, z);
+      return {handled: true, tool: mode, data: res,
+        message: res.ok ? '已投放 ZHONGYA-04 喷火战犬' + (res.fallbackReason ? '（简模）' : '') + ' · 共 ' + res.count + ' 台' : res.reason};
     }
     if (mode === 'spawn_patch') {
       const res = await this.combatSystem?.getHordeHandle?.()?.spawnPatchAt?.({ x, z, count: 50, radiusM: 18 });
@@ -529,6 +764,25 @@ export class HordeLabController {
     // 3) 统计 AI 行为直方图并按需刷新轻量 3D 叠层
     const data = this.combatSystem?.getHordeHandle?.()?.getSoAAndClusters?.();
     const soa = data?.state || null;
+    if (this._botCombat && this._botCombat !== getHordeCombatForState(soa)) this.clearSpecialBots();
+    if (this._fireFx) {
+      let removed = false;
+      for (let i = this._bots.length - 1; i >= 0; i--) {
+        const bot = this._bots[i];
+        if (bot.external) continue;
+        if (bot.dead) {
+          this._removeBot(bot);
+          this._bots.splice(i, 1);
+          removed = true;
+          continue;
+        }
+        if (bot.handle?.group) bot.handle.group.rotation.y = bot.target.yaw;
+        bot.handle?.update?.(this._fxDt, bot.firing);
+      }
+      if (removed) this._syncDummiesToEngine();
+      this._fireFx.step(this._fxDt);
+      this._fxDt = 0;
+    }
     const clusters = data?.clusters || null;
     const hist = this._stateHistogram;
     hist.roam = hist.investigate = hist.chase = hist.search = hist.returnZone = hist.dead = 0;
@@ -628,6 +882,7 @@ export class HordeLabController {
       showClusterOverlay: this.showClusterOverlay,
       showStateDots: this.showStateDots,
       dummyCount: this.dummies.length,
+      specialBotCount: this._bots.length,
       rippleCount: this._ripples.length,
       heroCount: this.combatSystem?.heroUnits?.length ?? 0,
       stateHistogram: { ...this._stateHistogram },
@@ -646,6 +901,9 @@ export class HordeLabController {
       emitSoundAt: (x, z, toolId) => this.emitSoundAt(x, z, toolId),
       toggleDummyAt: (x, z) => this.toggleDummyAt(x, z),
       clearDummies: () => this.clearDummies(),
+      spawnSpecialBotAt: (x, z, opts) => this.spawnSpecialBotAt(x, z, opts),
+      clearSpecialBots: () => this.clearSpecialBots(),
+      getSpecialBotState: () => this.getSpecialBotState(),
       clearVehicles: () => this.clearVehicles(),
       handleGroundClick: pos => this.handleGroundClick(pos),
       tools: HORDE_LAB_TOOLS,
@@ -666,6 +924,7 @@ export class HordeLabController {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearSpecialBots();
     this.clearDummies();
     for (const rp of this._ripples) this._disposeObject(rp.group);
     this._ripples.length = 0;

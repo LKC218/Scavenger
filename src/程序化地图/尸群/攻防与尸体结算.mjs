@@ -4,17 +4,25 @@ import {
 } from '../数值基底与倍率规范.mjs';
 import {FIXED_DT, HORDE_ROLE_TABLE, HORDE_ENTITY_FLAGS, HORDE_STATES, HORDE_CLIPS} from './尸群契约.mjs';
 import {createHordeImpulseController} from './尸群冲击震退.mjs';
+import {deriveSpecialUnitCombatProfile, isPointInFlameCone} from '../特殊战备契约.mjs';
+
+// 实验室由公开的 SoA 句柄找到已绑定的结算器，避免重装引擎钩子或抢读车损事件。
+const combatByState = new WeakMap();
+export function getHordeCombatForState(state) { return combatByState.get(state) ?? null; }
 
 export const COMBAT_EVENT_TYPES = Object.freeze({
   HIT: 1, KILL: 2, BLOOD_BURST: 3, VEHICLE_STATE_CHANGE: 4, VEHICLE_DESTROYED: 5, WRECK_EXPIRED: 6, CRUSH_KILL: 7,
 });
 export const VEHICLE_DAMAGE_TIERS = Object.freeze({HEALTHY: 0, SMOKE: 1, FIRE: 2, DESTROYED: 3});
-export const DAMAGE_SOURCES = Object.freeze({GROUND: 'ground', HELI: 'heli', FIXED_WING: 'fixed_wing', CRUSH: 'crush', OTHER: 'other'});
+export const DAMAGE_SOURCES = Object.freeze({
+  GROUND: 'ground', HELI: 'heli', FIXED_WING: 'fixed_wing', CRUSH: 'crush', OTHER: 'other',
+  FLAME: 'flame', RESIDUAL_FIRE: 'residual_fire', COOK_OFF: 'cook_off',
+});
 
 const {ALIVE, ACTIVE, AGGRO, IN_COVER, DYING} = HORDE_ENTITY_FLAGS;
 const {HEALTHY, SMOKE, FIRE, DESTROYED} = VEHICLE_DAMAGE_TIERS;
 const {HIT, KILL, BLOOD_BURST, VEHICLE_STATE_CHANGE, VEHICLE_DESTROYED, WRECK_EXPIRED, CRUSH_KILL} = COMBAT_EVENT_TYPES;
-const {GROUND, HELI, FIXED_WING, CRUSH, OTHER} = DAMAGE_SOURCES;
+const {GROUND, HELI, FIXED_WING, CRUSH, OTHER, FLAME, RESIDUAL_FIRE, COOK_OFF} = DAMAGE_SOURCES;
 const ACTIVE_CORPSE = DYING | ACTIVE;
 const ALWAYS_TRUE = () => true;
 const TAU = 2 * Math.PI;
@@ -109,6 +117,7 @@ function nonnegative(value, fallback = 0) {
 function clamp01(value) { return Math.min(1, nonnegative(value)); }
 
 function normalizeSource(kind) {
+  if (kind === FLAME || kind === RESIDUAL_FIRE || kind === COOK_OFF) return kind;
   if (kind === 'helicopter') return HELI;
   if (kind === 'plane' || kind === 'uav') return FIXED_WING;
   return kind === GROUND || kind === HELI || kind === FIXED_WING || kind === CRUSH ? kind : OTHER;
@@ -232,7 +241,21 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   const vehicleEvents = makeRing(EVENT_FIELDS, vehicleCapacity * (DESTROYED + 2) + wrecks.capacity);
   let reservedVehicleEvents = 0;
   const impacts = makeRing(IMPACT_FIELDS, impactQueueCapacity);
-  const killsBySource = {[GROUND]: 0, [HELI]: 0, [FIXED_WING]: 0, [CRUSH]: 0, [OTHER]: 0};
+  const killsBySource = {[GROUND]: 0, [HELI]: 0, [FIXED_WING]: 0, [CRUSH]: 0, [OTHER]: 0,
+    [FLAME]: 0, [RESIDUAL_FIRE]: 0, [COOK_OFF]: 0};
+  const burnRemainingSec = new Float64Array(capacity), burnDps = new Float64Array(capacity);
+  const burnSlowFactor = new Float32Array(capacity), flinchRemainingSec = new Float64Array(capacity);
+  const patchSlowSec = new Float64Array(capacity), patchSlowFactor = new Float32Array(capacity);
+  const burnOwner = new Int32Array(capacity), burnSource = new Array(capacity);
+  const affectedId = new Uint32Array(capacity);
+  const affectedSlots = new Uint32Array(capacity), affectedIndex = new Int32Array(capacity).fill(-1);
+  let affectedCount = 0, burningCount = 0, labStep = null;
+  const defaultProfile = deriveSpecialUnitCombatProfile(undefined, scales);
+  const coneResult = {hitCount: 0, killCount: 0, ignitedCount: 0};
+  const fireResult = {hitCount: 0, killCount: 0};
+  const origins = Array.from({length: defaultProfile.cookOff.residualPatchCount}, () => ({x: 0, y: 0, z: 0}));
+  const originViews = Array.from({length: origins.length + 1}, (_, n) => origins.slice(0, n));
+  const blastResult = {hitCount: 0, killCount: 0, residualOrigins: originViews[0]};
   const impulseController = createHordeImpulseController({state, queries, fixedDt: rules.fixedDt});
   const statsView = {killsBySource: {}};
   const directView = {};
@@ -470,6 +493,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
 
   function killZombie(slot, tick, sourceKind) {
     if (!isAlive(slot)) return false;
+    clearFire(slot);
     hp[slot] = 0;
     flags[slot] &= ~(ALIVE | AGGRO | IN_COVER);
     state.state[slot] = HORDE_STATES.DEAD;
@@ -547,6 +571,154 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     points[index + 2] = pz;
     points[index + 3] = killed ? 1 : 0;
     outFeedback.count++;
+  }
+
+  // 稠密活跃表倒序遍历，死亡时交换删除。普通实战没有火源时不扫描尸群。
+  function clearFire(i) {
+    const index = affectedIndex[i];
+    if (index < 0) return;
+    const last = affectedSlots[--affectedCount];
+    affectedSlots[index] = last;
+    affectedIndex[last] = index;
+    affectedIndex[i] = -1;
+    if (burnRemainingSec[i] > 0) burningCount--;
+    burnRemainingSec[i] = flinchRemainingSec[i] = patchSlowSec[i] = 0;
+  }
+
+  function trackFire(i) {
+    if (affectedIndex[i] >= 0 && affectedId[i] !== id[i]) clearFire(i);
+    if (affectedIndex[i] >= 0) return;
+    affectedId[i] = id[i];
+    affectedIndex[i] = affectedCount;
+    affectedSlots[affectedCount++] = i;
+  }
+
+  function getZombieSpeedFactor(i) {
+    if (!isAlive(i) || affectedIndex[i] < 0 || affectedId[i] !== id[i]) return 1;
+    if (flinchRemainingSec[i] > 0) return 0;
+    return Math.min(burnRemainingSec[i] > 0 ? burnSlowFactor[i] : 1, patchSlowSec[i] > 0 ? patchSlowFactor[i] : 1);
+  }
+
+  // 独立测试可直接 step(dt)。挂接引擎后由 afterStep 推进一次，先缩短自主位移，再叠加外力。
+  function step(dt = rules.fixedDt, tick = state.tick, applyMotion = false) {
+    if (disposed || !Number.isFinite(dt) || dt <= 0) return;
+    for (let j = affectedCount - 1; j >= 0; j--) {
+      const i = affectedSlots[j];
+      if (!isAlive(i) || id[i] !== affectedId[i]) {
+        clearFire(i);
+        continue;
+      }
+      if (applyMotion) {
+        const factor = getZombieSpeedFactor(i);
+        x[i] = state.prevX[i] + (x[i] - state.prevX[i]) * factor;
+        z[i] = state.prevZ[i] + (z[i] - state.prevZ[i]) * factor;
+        state.vx[i] *= factor;
+        state.vz[i] *= factor;
+        state.speed[i] *= factor;
+      }
+      flinchRemainingSec[i] = flinchRemainingSec[i] > dt + 1e-9 ? flinchRemainingSec[i] - dt : 0;
+      patchSlowSec[i] = patchSlowSec[i] > dt + 1e-9 ? patchSlowSec[i] - dt : 0;
+      const remaining = burnRemainingSec[i];
+      if (remaining > 0) {
+        const damage = burnDps[i] * Math.min(dt, remaining);
+        if (damage > 0) damageZombie(i, damage, tick, burnSource[i], null, burnOwner[i]);
+        if (affectedIndex[i] < 0) continue;
+        burnRemainingSec[i] = remaining > dt + 1e-9 ? remaining - dt : 0;
+        if (!burnRemainingSec[i]) burningCount--;
+      }
+      if (!burnRemainingSec[i] && !flinchRemainingSec[i] && !patchSlowSec[i]) clearFire(i);
+    }
+  }
+
+  // 三种火伤只遍历丧尸列，绝不将友军送入伤害路径。返回值复用至下次同类调用。
+  function applyFlameConeTick({combatUnitId, originX, originZ, yawRad, dt, profile = defaultProfile, sourceKind = FLAME}) {
+    coneResult.hitCount = coneResult.killCount = coneResult.ignitedCount = 0;
+    if (disposed || !Number.isFinite(dt) || dt <= 0) return coneResult;
+    const f = profile.flamethrower;
+    const source = normalizeSource(sourceKind);
+    const vehicle = slotOf(combatUnitId);
+    const originY = vehicle >= 0 ? v.y[vehicle] + v.heightM[vehicle] * 0.7 : 0;
+    for (let i = 0; i < state.count; i++) {
+      if (!(flags[i] & ALIVE) || !isPointInFlameCone(originX, originZ, yawRad, x[i], z[i],
+        f.rangeM, f.cosHalfAngle, f.minRangeM)) continue;
+      if (hasLineOfSight(originX, originY, originZ, x[i], y[i] + HORDE_ROLE_TABLE[roleIdx[i]].heightM * scale[i] * 0.5, z[i]) === false) continue;
+      coneResult.hitCount++;
+      if (f.directDps > 0) damageZombie(i, f.directDps * dt, state.tick, source, null, combatUnitId);
+      if (!(flags[i] & ALIVE)) {
+        coneResult.killCount++;
+        continue;
+      }
+      trackFire(i);
+      flinchRemainingSec[i] = Math.max(flinchRemainingSec[i], f.flinchSec);
+      if (f.igniteDurationSec <= 0) continue;
+      if (!burnRemainingSec[i]) {
+        burningCount++;
+        coneResult.ignitedCount++;
+      }
+      burnRemainingSec[i] = f.igniteDurationSec;
+      burnDps[i] = f.burnDps;
+      burnSlowFactor[i] = clamp01(f.slowFactor);
+      burnOwner[i] = combatUnitId;
+      burnSource[i] = source;
+    }
+    return coneResult;
+  }
+
+  function applyResidualFireTick(residualPool, dt) {
+    fireResult.hitCount = fireResult.killCount = 0;
+    const view = residualPool?.view ?? residualPool;
+    if (disposed || !view?.activeCount || !Number.isFinite(dt) || dt <= 0) return fireResult;
+    for (let j = 0; j < view.patches.length; j++) {
+      const p = view.patches[j];
+      if (!p.active) continue;
+      const px = p.x, pz = p.z, radiusSq = p.radiusM * p.radiusM;
+      const duration = Math.min(dt, p.remainingSec), damage = p.dps * duration;
+      for (let i = 0; i < state.count; i++) {
+        if (!(flags[i] & ALIVE)) continue;
+        const dx = x[i] - px, dz = z[i] - pz;
+        if (dx * dx + dz * dz > radiusSq) continue;
+        fireResult.hitCount++;
+        if (damage > 0) damageZombie(i, damage, state.tick, RESIDUAL_FIRE, null, p.ownerUnitId);
+        if (!(flags[i] & ALIVE)) {
+          fireResult.killCount++;
+          continue;
+        }
+        trackFire(i);
+        patchSlowFactor[i] = patchSlowSec[i] > 0 ? Math.min(patchSlowFactor[i], p.slowFactor) : p.slowFactor;
+        patchSlowSec[i] = Math.max(patchSlowSec[i], duration);
+      }
+    }
+    return fireResult;
+  }
+
+  // 燃料殉爆使用契约精确半径，不启用大口径炮弹的随机破片扩圈。
+  function triggerFuelCookOff({combatUnitId, x: px, y: py = 0, z: pz, profile = defaultProfile}) {
+    const b = profile.cookOff, inner = b.splashInnerM, outer = b.splashOuterM;
+    blastResult.hitCount = blastResult.killCount = 0;
+    blastResult.residualOrigins = originViews[0];
+    if (disposed || !b.enabled || !Number.isFinite(px + py + pz) || outer <= 0) return blastResult;
+    for (let i = 0; i < state.count; i++) {
+      if (!(flags[i] & ALIVE)) continue;
+      const dx = x[i] - px, dz = z[i] - pz, d2 = dx * dx + dz * dz;
+      if (d2 > outer * outer) continue;
+      const dist = Math.sqrt(d2);
+      const t = dist <= inner ? 0 : (dist - inner) / (outer - inner);
+      const damage = b.damage * (1 - t * (1 - b.edgeMultiplier));
+      if (damage <= 0 || hasLineOfSight(px, py, pz, x[i], y[i] + HORDE_ROLE_TABLE[roleIdx[i]].heightM * scale[i] * 0.5, z[i]) === false) continue;
+      damageZombie(i, damage, state.tick, COOK_OFF, null, combatUnitId,
+        dist ? dx / dist : 0, 0.38, dist ? dz / dist : 1, 0.55 + (1 - dist / outer) * 1.35, dist <= inner, dist, outer);
+      blastResult.hitCount++;
+      if (!(flags[i] & ALIVE)) blastResult.killCount++;
+    }
+    const count = Math.min(b.residualPatchCount, origins.length);
+    for (let j = 0; j < count; j++) {
+      const p = origins[j], angle = TAU * j / count;
+      p.x = px + Math.sin(angle) * inner * 0.7;
+      p.y = py;
+      p.z = pz + Math.cos(angle) * inner * 0.7;
+    }
+    blastResult.residualOrigins = originViews[count];
+    return blastResult;
   }
 
   function queryDirectSegmentHit(x0, y0, z0, x1, y1, z1, outHit = directView) {
@@ -918,9 +1090,11 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   function afterStep(stepCtx) {
     if (disposed) return;
     const tick = stepCtx.tick;
+    if (affectedCount) step(rules.fixedDt, tick, true);
     impulseController.afterStep(tick);
     for (let j = 0; j < stepCtx.meleeCount; j++) recordMeleeContact(stepCtx.meleeSlots[j], stepCtx.meleeUnitIds[j], tick);
     commitMeleeDamage(tick);
+    labStep?.(rules.fixedDt, state);
     advanceRemains(tick);
   }
 
@@ -933,6 +1107,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     sources[FIXED_WING] = killsBySource[FIXED_WING];
     sources[CRUSH] = killsBySource[CRUSH];
     sources[OTHER] = killsBySource[OTHER];
+    sources[FLAME] = killsBySource[FLAME]; sources[RESIDUAL_FIRE] = killsBySource[RESIDUAL_FIRE]; sources[COOK_OFF] = killsBySource[COOK_OFF];
     out.aliveCount = state.aliveCount;
     out.dyingCount = state.dyingCount;
     out.corpseCount = corpseCount;
@@ -953,6 +1128,8 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
 
   // 新时间线清空载具注册、待处理着弹、事件及冷却，运行配置继续生效。
   function clearState() {
+    while (affectedCount) clearFire(affectedSlots[affectedCount - 1]);
+    killsBySource[FLAME] = killsBySource[RESIDUAL_FIRE] = killsBySource[COOK_OFF] = 0;
     for (let i = 0; i < state.count; i++) if (flags[i] & DYING) {
       flags[i] &= ~ACTIVE_CORPSE;
       stateUntilTick[i] = state.tick;
@@ -986,6 +1163,8 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   function dispose() {
     if (disposed) return;
     disposed = true;
+    labStep = null;
+    if (combatByState.get(state) === api) combatByState.delete(state);
     clearState();
     engine?.setCombatHooks(null);
   }
@@ -1003,7 +1182,10 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   if (engine) engine.setCombatHooks({beforeStep, afterStep, onReset: reset, externalRemainsManaged: true,
     meleeReachM: rules.melee.reachM, meleeMaxHeightDeltaM: rules.melee.maxHeightDeltaM});
 
-  return {
+  const api = {
+    applyFlameConeTick, applyResidualFireTick, triggerFuelCookOff, getZombieSpeedFactor, step,
+    getBurningZombieCount: () => burningCount,
+    setLabStep(callback) { labStep = callback; },
     registerVehicle, syncVehiclePose, unregisterVehicle, getVehicleState, getWrecks, clearWrecks,
     queryDirectSegmentHit, enqueueWeaponImpact, applyWeaponImpact, recordMeleeContact, commitMeleeDamage,
     applyVehicleDamage, evaluateTrackedCrush, applyImpulseZone,
@@ -1013,4 +1195,6 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     drainVehicleEvents: consume => disposed ? 0 : drain(vehicleEvents, consume),
     getCombatStats, reset, dispose,
   };
+  combatByState.set(state, api);
+  return api;
 }
