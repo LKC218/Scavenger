@@ -150,7 +150,7 @@ test('真实行为引擎近战围攻，战损三级权威事件后引爆清场�
   const {engine, combat, state} = fixture([[0, 0.85], [0, -0.85], [0.85, 0], [-0.85, 0]], true);
   assert.ok(combat.registerVehicle(bot) >= 0);
   const v = combat.getVehicleState(1);
-  assert.deepEqual([v.halfWidthM, v.halfLengthM, v.heightM, v.damageTier], [0.58, 0.58, 1.6, TIER.HEALTHY]);
+  assert.deepEqual([v.halfWidthM, v.halfLengthM, v.heightM, v.damageTier], [1.58, 1.59, 4.4, TIER.HEALTHY]);
   engine.submitTargets([bot]);
   while (state.tick < 3000 && combat.getVehicleState(1).alive) engine.stepFixed();
   assert.equal(combat.getVehicleState(1).hp, 0);

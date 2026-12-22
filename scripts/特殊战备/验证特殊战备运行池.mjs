@@ -96,14 +96,14 @@ test('航点寻路移动、坡面贴地防穿地、平滑角速度转向与四�
     if (u.animState.lifecycle === L.MOVING) {
       assert.equal(u.animState.clipName, C.PATROL);
       near(u.animState.timeScale, computeGaitTimeScale(u.speedMps), 1e-9);
-      if (u.speedMps > 0.3 && u.speedMps < 4.0) sawLowGait = true;
-      if (u.speedMps >= 5.5 && u.speedMps <= 7.5) sawMidGait = true;
-      if (u.speedMps >= 10.5) sawHighGait = true;
+      if (u.speedMps > 0.3 && u.speedMps < u.profile.locomotion.gaitNominalSpeedMps * 0.72) sawLowGait = true;
+      if (u.speedMps >= u.profile.locomotion.gaitNominalSpeedMps * 0.82 && u.speedMps <= u.profile.locomotion.gaitNominalSpeedMps * 1.18) sawMidGait = true;
+      if (u.speedMps >= u.profile.locomotion.maxSpeedMps * 0.85) sawHighGait = true;
     }
   }
 
   assert.ok(maxYawRateObserved <= u.profile.locomotion.turnRateRadPerSec + 1e-5);
-  assert.ok(maxObservedSpeed > 9.5 && maxObservedSpeed <= u.profile.locomotion.maxSpeedMps + 1e-6);
+  assert.ok(maxObservedSpeed > u.profile.locomotion.maxSpeedMps * 0.82 && maxObservedSpeed <= u.profile.locomotion.maxSpeedMps + 1e-6);
   assert.ok(sawLowGait && sawMidGait && sawHighGait, '应覆盖低/中/高速四足步频区间');
   assert.ok(Math.hypot(u.x - 14, u.z - 22) <= 0.85, `未到达最终航点: (${u.x.toFixed(2)}, ${u.z.toFixed(2)})`);
   near(u.speedMps, 0, 1e-4);
@@ -207,7 +207,7 @@ test('远景骨骼四档 LOD 降频抽样：520m+ 跳过 mixer 更新但位移�
   assert.equal(mixerDtSum.frozen, 0);
 
   const frozenUnit = ctrl.getUnit('frozen');
-  assert.ok(frozenUnit.z > 3.5 && frozenUnit.flameHeat.heat > 20 && frozenUnit.flameTickCount >= 9);
+  assert.ok(frozenUnit.z > 2.8 && frozenUnit.flameHeat.heat > 20 && frozenUnit.flameTickCount >= 9);
   near(frozenUnit.combatSimSec, 1.0, 1e-6);
 
   // P2-1 回归：非整除步长（50Hz = 0.02s）在 250m（15Hz 档）跑满 1.0s 仍应精确采样 15 次

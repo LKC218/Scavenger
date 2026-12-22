@@ -16,7 +16,7 @@
       "demoClip": "四足巡逻",
       "clips": ["待机", "四足巡逻", "警备展开", "双侧脉冲", "休眠唤醒", "天线扫描", "弹跳自检", "分解展示"],
       "flameNozzleHint": "火焰外饰",
-      "dimensions": { "wid": 1.15, "hei": 1.6, "len": 1.16 },
+      "dimensions": { "wid": 3.16, "hei": 4.4, "len": 3.17 },
       "meshopt": true
     }
   ]

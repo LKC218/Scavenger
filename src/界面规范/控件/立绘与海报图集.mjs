@@ -267,9 +267,9 @@ export function createVehiclePortraitEl(slug, options = {}) {
 
   const slugText = String(slug || '').trim();
   if (slugText.startsWith('SP_')) {
-    stage.classList.add('is-poster');
+    stage.classList.add('is-poster', 'has-sprite');
     const img = document.createElement('img');
-    img.className = ['ui-veh-sprite', spriteClass].filter(Boolean).join(' ');
+    img.className = ['ui-veh-sprite', 'is-ready', 'is-poster', spriteClass].filter(Boolean).join(' ');
     img.src = `/public/assets/special-units/portraits/${encodeURIComponent(slugText)}.webp`;
     img.alt = alt || '';
     img.loading = 'lazy';
@@ -280,7 +280,7 @@ export function createVehiclePortraitEl(slug, options = {}) {
     img.style.objectPosition = 'center';
     img.addEventListener('error', () => {
       img.remove();
-      stage.classList.remove('is-poster');
+      stage.classList.remove('is-poster', 'has-sprite');
     }, { once: true });
     stage.append(img);
     return stage;

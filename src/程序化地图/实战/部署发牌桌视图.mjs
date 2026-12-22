@@ -65,6 +65,7 @@ export function registerDeployTableModule(rt) {
     support: '支援',
     heli: '直升机',
     plane: '固定翼',
+    special: '特殊',
   });
 
   const DEPLOY_CARD_NAME_DISAMBIG = Object.freeze({
@@ -314,12 +315,20 @@ export function registerDeployTableModule(rt) {
     return rt.v.deployInspectSlug;
   }
 
+  function isSpecialCatalogRecord(rec) {
+    return Boolean(rec && (rec.channel === 'special' || rec.iconKind === 'special_bot' || rec.deployCategory === 'special' || rec.isSpecialUnit));
+  }
+
   function matchDeployCategory(rec, catKey) {
     if (!catKey || catKey === 'all') return true;
     if (catKey === 'deck') {
       const deckSet = getDeployDeckSlugSet();
       return deckSet.has(rec.slug);
     }
+    if (catKey === 'special') {
+      return isSpecialCatalogRecord(rec);
+    }
+    if (isSpecialCatalogRecord(rec)) return false;
     const normKey = normalizeDeployCategoryKey(catKey);
     const recCat = rec.deployCategory || resolveDeployCategory(rec);
     return recCat === normKey;
@@ -365,6 +374,16 @@ export function registerDeployTableModule(rt) {
           btn.title = `全部 ${totalCatalog} 型载具 · 在场编制 ${summary.totalCount}/${summary.maxTotal}`;
         }
         btn.classList.toggle('is-cat-full', summary.isTotalFull);
+      } else if (rawCat === 'special') {
+        const spActive = rt.specialUnitPool?.getActiveCount?.() || 0;
+        const spMax = 6;
+        if (isGamepad) {
+          btn.innerHTML = `特殊 <span class="ui-cat-quota">${spActive}/${spMax}</span>`;
+        } else {
+          btn.textContent = '特殊';
+          btn.title = `特殊战备（重型机甲等） · 在场 ${spActive}/${spMax}`;
+        }
+        btn.classList.toggle('is-cat-full', spActive >= spMax);
       } else {
         const normCat = normalizeDeployCategoryKey(rawCat);
         const info = summary.categories[normCat];
@@ -576,12 +595,12 @@ export function registerDeployTableModule(rt) {
     if (searchClearEl) searchClearEl.hidden = !q;
 
     const showChannelSections = deployFilterState.cat === 'all' && !q;
-    const channelCounts = { ground: 0, heli: 0, plane: 0 };
+    const channelCounts = { ground: 0, heli: 0, plane: 0, special: 0 };
     if (showChannelSections && rt.v.lastFilteredDeployCatalog.length) {
-      const chOrder = { ground: 0, heli: 1, plane: 2 };
+      const chOrder = { ground: 0, heli: 1, plane: 2, special: 3 };
       rt.v.lastFilteredDeployCatalog.sort((a, b) => (chOrder[a.channel] ?? 9) - (chOrder[b.channel] ?? 9));
       for (const rec of rt.v.lastFilteredDeployCatalog) {
-        const ch = rec.channel === 'plane' ? 'plane' : (rec.channel === 'heli' ? 'heli' : 'ground');
+        const ch = rec.channel === 'special' ? 'special' : (rec.channel === 'plane' ? 'plane' : (rec.channel === 'heli' ? 'heli' : 'ground'));
         channelCounts[ch] += 1;
       }
     }
@@ -858,13 +877,16 @@ export function registerDeployTableModule(rt) {
     syncDeployCardsTierCompatibility();
   }
 
+  let fullDeployCatalogLoaded = false;
   async function ensureDeployCatalogLoaded() {
-    if (rt.v.deployCatalogCache.length > 0) {
+    if (fullDeployCatalogLoaded && rt.v.deployCatalogCache.length >= 120) {
       rt.fn.injectSpecialUnitsIntoCatalog?.(rt.v.deployCatalogCache);
       return rt.v.deployCatalogCache;
     }
-    rt.v.deployCatalogCache = await combatSystem.getVehicleCatalog();
+    const baseList = await combatSystem.getVehicleCatalog();
+    rt.v.deployCatalogCache = Array.isArray(baseList) ? baseList : [];
     rt.fn.injectSpecialUnitsIntoCatalog?.(rt.v.deployCatalogCache);
+    fullDeployCatalogLoaded = rt.v.deployCatalogCache.length > 0;
     return rt.v.deployCatalogCache;
   }
   let deployTableResizeObserverBound = false;

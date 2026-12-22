@@ -28,8 +28,8 @@ function buildSpecialCatalogRecord(meta) {
     iconKind: 'special_bot',
     channel: 'special',
     cat: 'armor',
-    deployCategory: 'ground',
-    label: '特种无人战备',
+    deployCategory: 'special',
+    label: '重型喷火机甲',
     isSpecialUnit: true,
     portraitUrl: meta.portraitUrl,
     modelUrl: meta.modelUrl,
@@ -82,11 +82,13 @@ export function registerSpecialUnitsBridgeModule(rt) {
     const meta = SPECIAL_UNIT_META[ZY04_SLUG];
     if (!meta) return catalogList;
     const rec = buildSpecialCatalogRecord(meta);
-    if (combatSystem?._catalogBySlug && !combatSystem._catalogBySlug.has(rec.slug)) {
+    if (combatSystem?._catalogBySlug) {
       combatSystem._catalogBySlug.set(rec.slug, rec);
     }
-    if (Array.isArray(catalogList) && !catalogList.some(it => it?.slug === rec.slug)) {
-      catalogList.push(rec);
+    if (Array.isArray(catalogList)) {
+      const idx = catalogList.findIndex(it => it?.slug === rec.slug);
+      if (idx >= 0) catalogList[idx] = rec;
+      else catalogList.push(rec);
     }
     return catalogList;
   }
@@ -202,8 +204,29 @@ export function registerSpecialUnitsBridgeModule(rt) {
     releaseStreamSlot(unit.id);
   }
 
+  let bootAdoptSeq = 0;
+  function adoptUnboundSpecialHeroes() {
+    const heroes = combatSystem?.heroUnits;
+    if (!Array.isArray(heroes) || !pool) return;
+    for (let i = 0; i < heroes.length; i += 1) {
+      const h = heroes[i];
+      if (!h || h.specialPoolId || !isSpecialUnitSlug(h.slug) || h.deployInbound?.locked) continue;
+      if (h.node) h.node.visible = false;
+      const poolId = `${h.id}#boot${++bootAdoptSeq}`;
+      const px = Number(h.node?.position?.x) || 0;
+      const pz = Number(h.node?.position?.z) || 0;
+      const py = sampleTerrainY(px, pz);
+      const yaw = Number(h.node?.rotation?.y) || 0;
+      const spawned = pool.spawnUnit({ unitId: poolId, slug: h.slug, x: px, y: py, z: pz, yaw, slung: false });
+      if (spawned?.ok) {
+        h.specialPoolId = poolId;
+      }
+    }
+  }
+
   function stepSpecialUnits(dtS) {
     if (disposed || !pool) return;
+    adoptUnboundSpecialHeroes();
     const dt = Number.isFinite(dtS) && dtS > 0 ? Math.min(0.1, dtS) : 0;
     const { soa, combat } = resolveHordeRuntime();
 
@@ -356,7 +379,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
 
   return {
     mount() {
-      injectSpecialUnitsIntoCatalog(rt.v.deployCatalogCache);
+      // 仅向 combatSystem._catalogBySlug 注入元信息，严禁提前往空 deployCatalogCache 塞入单条记录导致跳过 129 车全库加载
+      injectSpecialUnitsIntoCatalog(null);
       pool = createSpecialUnitPool({
         THREE,
         scene,

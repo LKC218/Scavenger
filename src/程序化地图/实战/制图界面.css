@@ -84,6 +84,8 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
   #deploy-cat-pills { counter-reset:section;gap:2px }
   #deploy-cat-pills .ui-deploy-cat-pill { counter-increment:section;display:flex;flex-direction:column;gap:1px;height:auto;min-height:36px;line-height:1.15;padding:3px 6px }
   #deploy-cat-pills .ui-deploy-cat-pill::before { content:counter(section,decimal-leading-zero);font:650 9px var(--ui-font-mono);opacity:.8 }
+  #deploy-cat-pills .ui-deploy-cat-pill.is-special-pill { border-color:rgba(255,140,56,.42);color:#ffd0a6 }
+  #deploy-cat-pills .ui-deploy-cat-pill.is-special-pill.active { border-color:var(--ui-ch-special);background:var(--ui-ch-special-fill);color:#fff2e5 }
   body[data-input-mode="gamepad"] #hud-grid #deploy-drawer { background:#12171df7 }
   #deploy-vehicle-list .scv-deploy-item { border-bottom:1px solid #fff5;box-shadow:none;clip-path:var(--ui-cut-end) }
   #deploy-vehicle-list .scv-deploy-item:hover { border-bottom-color:var(--ui-signal) }

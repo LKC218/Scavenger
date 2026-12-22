@@ -83,17 +83,17 @@ def run_browser_suite(channel: str | None = None) -> dict:
         assert "SP_ZHONGYA_04_FLAME" in armory_after, f"点击后未加入出击编队: {armory_after}"
         report["armory"] = {"unlocked": True, "rosterCount": len(armory_after)}
 
-        # 2) /horde-lab 尸群实验室：一键投放 ZHONGYA-04、正式 GLB + 扇形喷火 + 残火 + 灼烧击杀
+        # 2) /horde-lab 尸群实验室：一键投放 4.4m 重型喷火机甲 ZHONGYA-04、正式 GLB + 凝固汽油喷火 + 黑烟 + 残油
         page.goto(f"{BASE_URL}/play?mode=horde-lab&dev=0", wait_until="domcontentloaded", timeout=45000)
         page.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_MAP__?.isFullPrecisionReady?.() && !!window.__SCV_HORDE_LAB__ && !!window.__SCV_SPECIAL_UNITS__ && (window.__SCV_HORDE__?.getSnapshot?.()?.aliveCount || 0) > 0", timeout=45000)
         time.sleep(0.8)
         lab_spawn = page.evaluate("""async () => {
-            await window.__SCV_MAP__.setCameraView?.(24, 86, 56, 0.25);
+            await window.__SCV_MAP__.setCameraView?.(24, 86, 46, 0.25);
             return await window.__SCV_HORDE_LAB__.spawnSpecialBotAt(24, 86);
         }""")
         assert lab_spawn.get("ok"), f"尸群实验室投放战犬失败: {lab_spawn}"
         assert not lab_spawn.get("fallbackReason"), f"实验室未加载正式 GLB: {lab_spawn}"
-        time.sleep(2.4)
+        time.sleep(1.35)
         lab_snap = page.evaluate("""() => ({
             botState: window.__SCV_HORDE_LAB__.getSpecialBotState(),
             combatStats: window.__SCV_HORDE__?.getCombatStats?.() || null,
@@ -118,12 +118,35 @@ def run_browser_suite(channel: str | None = None) -> dict:
             "renderer": lab_snap["renderer"],
         }
 
-        # 3) /play 实战：CH-53K 紧凑单钩空运 + 直接部署选中 + 2D 扇形标绘
+        # 3) /play 实战：验证呼叫增援 130 车目录恢复 + 「07 特殊」大类 + CH-53K 空运 + 2D 扇形标绘
         page.goto(f"{BASE_URL}/play?dev=0", wait_until="domcontentloaded", timeout=45000)
         page.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_MAP__?.isFullPrecisionReady?.() && !!window.__SCV_SPECIAL_UNITS__ && (!document.querySelector('#boot-curtain') || document.querySelector('#boot-curtain').hidden || getComputedStyle(document.querySelector('#boot-curtain')).opacity === '0' || getComputedStyle(document.querySelector('#boot-curtain')).display === 'none')", timeout=45000)
-        time.sleep(1.0)
+        time.sleep(0.8)
+
+        # 3a) 打开呼叫增援面板，确认「常用」「重甲」卡片完整且「07 特殊」可筛选出 ZHONGYA-04
+        page.click("#btn-deploy-trigger")
+        page.wait_for_function("() => document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]').length > 0", timeout=15000)
+        deck_cards = page.evaluate("""() => ({
+            deckCount: document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]').length,
+            hasSpecialTab: !!document.querySelector('#deploy-cat-pills button[data-cat="special"]'),
+        })""")
+        assert deck_cards["deckCount"] >= 4, f"常用分类卡片异常偏少: {deck_cards}"
+        assert deck_cards["hasSpecialTab"], "缺少 07 特殊分类标签"
+        page.click('#deploy-cat-pills button[data-cat="armor"]')
+        time.sleep(0.35)
+        armor_cards = page.evaluate("() => document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]').length")
+        assert armor_cards >= 5, f"重甲分类卡片丢失: {armor_cards}"
+        page.click('#deploy-cat-pills button[data-cat="special"]')
+        time.sleep(0.35)
+        special_cards = page.evaluate("() => Array.from(document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]')).map(el => el.dataset.slug)")
+        assert "SP_ZHONGYA_04_FLAME" in special_cards, f"特殊分类未列出 ZHONGYA-04: {special_cards}"
+        if channel == "chrome":
+            page.screenshot(path=str(SHOTS_DIR / "03-play-deploy-special-cat.png"))
+        page.click("#btn-close-deploy")
+        time.sleep(0.35)
+
         play_res = page.evaluate("""async () => {
-            await window.__SCV_MAP__.setCameraView?.(24, 86, 62, 0.2);
+            await window.__SCV_MAP__.setCameraView?.(24, 86, 56, 0.2);
             const airdrop = await window.__SCV_SPECIAL_UNITS__.airdropAt(14, 84, 'ch53');
             const instant = await window.__SCV_SPECIAL_UNITS__.deployAt(28, 88);
             return {
@@ -144,6 +167,9 @@ def run_browser_suite(channel: str | None = None) -> dict:
             page.screenshot(path=str(SHOTS_DIR / "02-play-zy04-cone.png"))
         assert play_snap["frameErrors"]["count"] == 0, f"/play 帧循环报错: {play_snap['frameErrors']}"
         report["play"] = {
+            "deployDeckCards": deck_cards["deckCount"],
+            "deployArmorCards": armor_cards,
+            "deploySpecialCards": special_cards,
             "airdropOk": play_res["airdropOk"],
             "airdropLabel": play_res["airdropTier"],
             "instantOk": play_res["instantOk"],

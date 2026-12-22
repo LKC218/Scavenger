@@ -696,7 +696,7 @@ export function registerDeployDragModule(rt) {
     syncGamepadHudChrome();
   }
 
-  const DEPLOY_CAT_CYCLE = Object.freeze(['deck', 'all', 'armor', 'recon_ifv', 'support', 'heli', 'plane']);
+  const DEPLOY_CAT_CYCLE = Object.freeze(['deck', 'all', 'armor', 'recon_ifv', 'support', 'heli', 'plane', 'special']);
   function cycleDeployCategory(dir = 1) {
     const curIdx = Math.max(0, DEPLOY_CAT_CYCLE.indexOf(deployFilterState.cat || 'all'));
     const nextCat = DEPLOY_CAT_CYCLE[(curIdx + (dir >= 0 ? 1 : -1) + DEPLOY_CAT_CYCLE.length) % DEPLOY_CAT_CYCLE.length];

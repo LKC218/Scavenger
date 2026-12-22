@@ -18,20 +18,18 @@ test('微吊架使用契约锚点，兼容型号前缀、特殊战备 ID 和模�
   const rig = resolve({ slug });
   assert.equal(rig.harnessType, HARNESS_TYPES.COMPACT_BOT_CRADLE);
   assert.equal(rig.harnessType, profile.harnessType);
-  assert.deepEqual(profile.dimensions, { wid: 1.15, hei: 1.6, len: 1.16 });
+  assert.deepEqual(profile.dimensions, { wid: 3.16, hei: 4.4, len: 3.17 });
   assert.deepEqual(rig, {
-    harnessType: 'COMPACT_BOT_CRADLE', halfW: 0.56, frontZ: 0.52, rearZ: -0.52, chassisAnchorY: 1.12,
-    turretClearY: 1.62, slingAttachY: 1.48, hullTopY: 1.48, bellyY: 0.18, cradleHalfW: 0.64,
-    pendantMinM: 2.1, pendantMaxM: 3.6, unhookBounceClearanceM: 0.12,
+    harnessType: 'COMPACT_BOT_CRADLE', halfW: 1.52, frontZ: 1.42, rearZ: -1.42, chassisAnchorY: 2.95,
+    turretClearY: 4.46, slingAttachY: 4.02, hullTopY: 4.02, bellyY: 0.45, cradleHalfW: 1.66,
+    pendantMinM: 2.0, pendantMaxM: 4.2, unhookBounceClearanceM: 0.22,
   });
   for (const id of ['SP_ZHONGYA_04', 'special:' + slug, 'model:' + slug]) {
     assert.deepEqual(resolve({ unitMeta: { id } }), rig);
   }
   assert.ok(rig.halfW * 2 <= profile.dimensions.wid && rig.frontZ - rig.rearZ <= profile.dimensions.len);
-  for (const vehicle of ['US_M1A2', 'US_HMMWV']) {
-    const other = resolve({ slug: vehicle });
-    assert.ok(rig.halfW < other.halfW * 0.6 && rig.frontZ < other.frontZ * 0.3);
-  }
+  const m1a2 = resolve({ slug: 'US_M1A2' });
+  assert.ok(rig.turretClearY > m1a2.turretClearY && rig.frontZ < m1a2.frontZ);
 });
 
 test('保留 M1A2、M1151、LMTV 的基线吊具和全部几何值', () => {
@@ -72,7 +70,7 @@ function capture(slot) {
     for (const [i, curve] of curves.entries()) {
       for (const [x, y, z] of curve.points) {
         assert.ok(y <= slot.hookY + 1e-5 && y >= slot.cargoY);
-        assert.ok(Math.hypot(x - slot.hookX, z - slot.hookZ) < 3);
+        assert.ok(Math.hypot(x - slot.hookX, z - slot.hookZ) < 4.5);
       }
       if (!i) continue;
       checkPoint(curve.points[0], boxes[3].slice(0, 3));

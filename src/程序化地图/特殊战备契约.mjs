@@ -6,7 +6,7 @@ import {
 export const SPECIAL_UNIT_CONTRACT_VERSION = 'special-unit-contract-v1';
 export const SPECIAL_UNIT_SLUGS = Object.freeze({ ZHONGYA_04_FLAME: 'SP_ZHONGYA_04_FLAME' });
 const ZY04 = SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME;
-const dimensions = Object.freeze({ wid: 1.15, hei: 1.6, len: 1.16 });
+const dimensions = Object.freeze({ wid: 3.16, hei: 4.4, len: 3.17 });
 // 避免多次叠加固定步长后，在理论切换帧仍差一个浮点尾数。
 const TIME_EPS = 1e-9;
 
@@ -47,17 +47,17 @@ export function resolveSpecialAnimUpdateInterval(distM, caps = SPECIAL_UNIT_RUNT
 
 export const SPECIAL_AIRLIFT_SLING_PROFILE = Object.freeze({
   rigKind: 'compact_single_hook', harnessType: 'COMPACT_BOT_CRADLE',
-  dimensions, massTons: 1.4, weightClass: 'ultralight',
-  frontZ: 0.52, rearZ: -0.52, halfWidth: 0.56,
-  chassisAnchorY: 1.12, turretClearY: 1.62, slingAttachY: 1.48,
-  pendantMinM: 2.1, pendantMaxM: 3.6, unhookBounceClearanceM: 0.12,
+  dimensions, massTons: 14.5, weightClass: 'heavy',
+  frontZ: 1.42, rearZ: -1.42, halfWidth: 1.52,
+  chassisAnchorY: 2.95, turretClearY: 4.46, slingAttachY: 4.02,
+  pendantMinM: 2.0, pendantMaxM: 4.2, unhookBounceClearanceM: 0.22,
   wakeupSec: 1.35, selfCheckSec: 1.05,
   allowedRotorTiers: Object.freeze(['ch47', 'ch53', 'v22']),
 });
 
 const locomotion = Object.freeze({
-  maxSpeedMps: 11.5, turnRateRadPerSec: 3.2, accelMps2: 8, decelMps2: 11,
-  gaitNominalSpeedMps: 6.5, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
+  maxSpeedMps: 8.8, turnRateRadPerSec: 2.6, accelMps2: 6.5, decelMps2: 9.5,
+  gaitNominalSpeedMps: 5.2, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
 });
 
 // 保留载具通用生存字段，连续伤害保留浮点精度，由结算端乘以实际作用时长。
@@ -73,7 +73,7 @@ export function deriveSpecialUnitCombatProfile(slug = ZY04, scales = GLOBAL_BALA
   return Object.freeze({
     slug: ZY04,
     ...deriveVehicleCombatStats({}, { slug: ZY04, archetype: 'special_bot' }, scales),
-    collisionRadiusM: 0.85, halfWidthM: 0.58, halfLengthM: 0.58, heightM: dimensions.hei,
+    collisionRadiusM: 2.05, halfWidthM: 1.58, halfLengthM: 1.59, heightM: dimensions.hei,
     locomotion,
     flamethrower: Object.freeze({
       weaponId: 'zy04_flamethrower',

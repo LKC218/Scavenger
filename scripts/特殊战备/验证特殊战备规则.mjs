@@ -49,7 +49,7 @@ test('版本、单位身份、资源路径、尺寸和八段动画与清单一�
   });
   assert.deepEqual(Object.values(C), unit.clips);
   assert.equal(meta.flameNozzleHint, '火焰外饰');
-  assert.deepEqual(meta.dimensions, { wid: 1.15, hei: 1.6, len: 1.16 });
+  assert.deepEqual(meta.dimensions, { wid: 3.16, hei: 4.4, len: 3.17 });
   assert.deepEqual(Object.values(L), [
     'AIRLIFT_SLUNG', 'LANDING_WAKE', 'SELF_CHECK', 'IDLE', 'SCANNING', 'MOVING', 'ENGAGING', 'OVERHEAT_VENT', 'DEAD',
   ]);
@@ -60,9 +60,9 @@ test('版本、单位身份、资源路径、尺寸和八段动画与清单一�
 test('轻型单钩吊具、同场上限和四档骨骼采样边界', () => {
   assert.deepEqual(sling, {
     rigKind: 'compact_single_hook', harnessType: 'COMPACT_BOT_CRADLE', dimensions: SPECIAL_UNIT_META[slug].dimensions,
-    massTons: 1.4, weightClass: 'ultralight', frontZ: 0.52, rearZ: -0.52, halfWidth: 0.56,
-    chassisAnchorY: 1.12, turretClearY: 1.62, slingAttachY: 1.48, pendantMinM: 2.1, pendantMaxM: 3.6,
-    unhookBounceClearanceM: 0.12, wakeupSec: 1.35, selfCheckSec: 1.05, allowedRotorTiers: ['ch47', 'ch53', 'v22'],
+    massTons: 14.5, weightClass: 'heavy', frontZ: 1.42, rearZ: -1.42, halfWidth: 1.52,
+    chassisAnchorY: 2.95, turretClearY: 4.46, slingAttachY: 4.02, pendantMinM: 2.0, pendantMaxM: 4.2,
+    unhookBounceClearanceM: 0.22, wakeupSec: 1.35, selfCheckSec: 1.05, allowedRotorTiers: ['ch47', 'ch53', 'v22'],
   });
   assert.equal(SPECIAL_UNIT_RUNTIME_CAPS.maxActivePerField, 6);
   for (const [distance, interval] of [[0, 0], [179.99, 0], [180, 1 / 15], [349.99, 1 / 15],
@@ -75,10 +75,10 @@ test('轻型单钩吊具、同场上限和四档骨骼采样边界', () => {
 test('生存、机动和双联喷火器基底，三类伤害均关闭友伤', () => {
   assert.deepEqual(base, deriveSpecialUnitCombatProfile(slug, GLOBAL_BALANCE_SCALES));
   assert.deepEqual([base.maxHp, base.smokeHp, base.fireHp], [12, 6.6, 3]);
-  assert.deepEqual([base.collisionRadiusM, base.halfWidthM, base.halfLengthM, base.heightM], [0.85, 0.58, 0.58, 1.6]);
+  assert.deepEqual([base.collisionRadiusM, base.halfWidthM, base.halfLengthM, base.heightM], [2.05, 1.58, 1.59, 4.4]);
   assert.deepEqual(base.locomotion, {
-    maxSpeedMps: 11.5, turnRateRadPerSec: 3.2, accelMps2: 8, decelMps2: 11,
-    gaitNominalSpeedMps: 6.5, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
+    maxSpeedMps: 8.8, turnRateRadPerSec: 2.6, accelMps2: 6.5, decelMps2: 9.5,
+    gaitNominalSpeedMps: 5.2, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
   });
   const rad = 28 * Math.PI / 180;
   assert.deepEqual(base.flamethrower, {
@@ -142,9 +142,9 @@ test('吊运、唤醒、自检、巡逻、点火、泄压与阵亡优先级，�
   step({ hasTarget: true }, 5, L.IDLE, C.IDLE);
   step({ speedMps: 0.26 }, 0.1, L.MOVING, C.PATROL);
   assert.equal(state.timeScale, 0.65);
-  step({ speedMps: 6.5 }, 0.1, L.MOVING, C.PATROL);
+  step({ speedMps: 5.2 }, 0.1, L.MOVING, C.PATROL);
   assert.equal(state.timeScale, 1);
-  step({ speedMps: 11.5 }, 0.1, L.MOVING, C.PATROL);
+  step({ speedMps: 8.8 }, 0.1, L.MOVING, C.PATROL);
   assert.equal(state.timeScale, 1.65);
   assert.equal(computeGaitTimeScale(4, { ...base.locomotion, gaitNominalSpeedMps: 5 }), 0.8);
   step({ firing: true, moving: true }, 0.44, L.ENGAGING, C.DUAL_PULSE);

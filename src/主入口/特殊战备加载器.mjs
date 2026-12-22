@@ -54,12 +54,12 @@ function buildFlameNozzleFx(rootGroup, nozzleHint = '火焰外饰') {
   if (!nozzles.length) return null;
 
   const fxEntries = [];
-  const sharedOuterGeo = new THREE.ConeGeometry(0.088, 0.68, 10, 1, true);
-  sharedOuterGeo.translate(0, 0.34, 0);
+  const sharedOuterGeo = new THREE.ConeGeometry(0.24, 1.85, 10, 1, true);
+  sharedOuterGeo.translate(0, 0.925, 0);
   sharedOuterGeo.rotateX(Math.PI / 2);
 
-  const sharedCoreGeo = new THREE.ConeGeometry(0.045, 0.42, 8, 1, true);
-  sharedCoreGeo.translate(0, 0.21, 0);
+  const sharedCoreGeo = new THREE.ConeGeometry(0.12, 1.15, 8, 1, true);
+  sharedCoreGeo.translate(0, 0.575, 0);
   sharedCoreGeo.rotateX(Math.PI / 2);
 
   const outerMat = new THREE.MeshBasicMaterial({

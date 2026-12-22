@@ -83,7 +83,7 @@ export const VEHICLE_SLING_RIG_OVERRIDES = Object.freeze([
       halfW: bot.halfWidth, frontZ: bot.frontZ, rearZ: bot.rearZ,
       chassisAnchorY: bot.chassisAnchorY, turretClearY: bot.turretClearY,
       slingAttachY: bot.slingAttachY, hullTopY: bot.slingAttachY,
-      bellyY: 0.18, cradleHalfW: 0.64,
+      bellyY: 0.45, cradleHalfW: 1.66,
       pendantMinM: bot.pendantMinM, pendantMaxM: bot.pendantMaxM,
       unhookBounceClearanceM: bot.unhookBounceClearanceM,
     }),
