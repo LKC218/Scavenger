@@ -90,11 +90,20 @@ export function bindUiSelect(rootEl, options = {}) {
   const setFocus = idx => {
     focusIdx = (idx + opts.length) % opts.length;
     opts.forEach((opt, i) => opt.classList.toggle('is-focused', i === focusIdx));
+    if (menu.hasAttribute('popover')) {
+      const opt = opts[focusIdx];
+      opt.id = menu.id + '-' + focusIdx;
+      trig.setAttribute('aria-activedescendant', opt.id);
+      opt.scrollIntoView({block:'nearest'});
+    }
   };
 
   const close = () => {
     rootEl.classList.remove('is-open');
+    if (menu.hidePopover && menu.matches(':popover-open')) menu.hidePopover();
+    options.onClose?.();
     menu.hidden = true;
+    trig.removeAttribute('aria-activedescendant');
     trig.setAttribute('aria-expanded', 'false');
     opts.forEach(opt => opt.classList.remove('is-focused'));
   };
@@ -108,6 +117,7 @@ export function bindUiSelect(rootEl, options = {}) {
     rootEl.classList.toggle('is-dropup', bBottom - tRect.bottom < dropupThreshold);
     rootEl.classList.add('is-open');
     menu.hidden = false;
+    if (menu.hasAttribute('popover')) menu.showPopover?.();
     trig.setAttribute('aria-expanded', 'true');
     setFocus(Math.max(0, opts.findIndex(o => o.getAttribute('aria-selected') === 'true')));
   };
@@ -158,6 +168,7 @@ export function bindUiSelect(rootEl, options = {}) {
       return;
     }
     if (menu.hidden) return;
+    if (e.key === 'Tab') close();
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setFocus(focusIdx + 1);
@@ -210,6 +221,7 @@ export function bindAllUiSelects(root = document, options = {}) {
   };
 
   root.querySelectorAll('.ui-select').forEach((box, idx) => {
+    if (box.classList.contains('ui-sheet-filter')) return;
     const inst = bindUiSelect(box, {
       ...options,
       escId: box.id ? `select:${box.id}` : `select:#${idx}`,
@@ -244,7 +256,7 @@ export function bindAllUiSelects(root = document, options = {}) {
 
 /**
  * 创建三档原生物理尺码控制器（compact / lg / xl）。
- * 在全屏下默认标准大号 `lg`；切入 16:9 / 21:9 680p 框时自动切换 `compact` 防止挤压。
+ * 在自适应比例下默认标准 `lg`；切入 16:9 / 21:9 540p 框时自动切换 `compact` 防止挤压。
  */
 export function createUiSizeController(stageEl, options = {}) {
   const {
@@ -313,6 +325,7 @@ export function createUiSizeController(stageEl, options = {}) {
 export const UI_PREF_STORAGE_KEY = 'scavenger.ui.prefs.v2';
 const UI_PREF_SCHEMA_VERSION = 2;
 export const DEFAULT_UI_PREFS = Object.freeze({
+  dialDay: false,
   uiSize: 'lg',
   motionLevel: 'spring',
   hudGlassMode: 'glass',
@@ -335,6 +348,7 @@ export const DEFAULT_UI_PREFS = Object.freeze({
 export function normalizeUiPrefs(raw = {}) {
   const clampUnit = (v, fb) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : fb);
   return {
+    dialDay: typeof raw.dialDay === 'boolean' ? raw.dialDay : DEFAULT_UI_PREFS.dialDay,
     uiSize: VALID_SIZES.has(raw.uiSize) ? raw.uiSize : DEFAULT_UI_PREFS.uiSize,
     motionLevel: VALID_MOTION_LEVELS.has(raw.motionLevel) ? raw.motionLevel : DEFAULT_UI_PREFS.motionLevel,
     hudGlassMode: VALID_GLASS_MODES.has(raw.hudGlassMode) ? raw.hudGlassMode : DEFAULT_UI_PREFS.hudGlassMode,
@@ -359,7 +373,11 @@ export function normalizeUiPrefs(raw = {}) {
   };
 }
 
+// 存储受限时保留本页已生效的修改，下次写入时合并重试。
+let unsavedPrefs = null;
+
 export function loadUiPrefs() {
+  if (unsavedPrefs) return { ...unsavedPrefs };
   try {
     const raw = localStorage.getItem(UI_PREF_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_UI_PREFS };
@@ -384,13 +402,15 @@ export function loadUiPrefs() {
   }
 }
 
-export function saveUiPrefs(patch = {}) {
+export function saveUiPrefs(patch = {}, { onPersist } = {}) {
   const next = normalizeUiPrefs({ ...loadUiPrefs(), ...patch });
   try {
     localStorage.setItem(UI_PREF_STORAGE_KEY, JSON.stringify({ ...next, prefSchemaVersion: UI_PREF_SCHEMA_VERSION }));
+    unsavedPrefs = null;
   } catch {
-    // 隐私模式或只读上下文静默忽略
+    unsavedPrefs = { ...next };
   }
+  onPersist?.(!unsavedPrefs);
   if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
     window.dispatchEvent(new CustomEvent('scv-ui-prefs-change', { detail: next }));
   }
@@ -438,39 +458,73 @@ export function createToastManager(containerEl, options = {}) {
   return Object.freeze({ push });
 }
 
-const SFX_RECIPES = Object.freeze({
-  hover:   { freq: 620, endFreq: 760, dur: 0.045, type: 'triangle', gain: 0.16 },
-  confirm: { freq: 520, endFreq: 880, dur: 0.11,  type: 'triangle', gain: 0.28 },
-  toggle:  { freq: 440, endFreq: 660, dur: 0.075, type: 'sine',     gain: 0.24 },
-  denied:  { freq: 190, endFreq: 130, dur: 0.14,  type: 'sawtooth', gain: 0.24 },
-  alert:   { freq: 740, endFreq: 520, dur: 0.18,  type: 'square',   gain: 0.20 },
-  back:    { freq: 420, endFreq: 260, dur: 0.085, type: 'sine',     gain: 0.22 },
-});
+// UI 点击与提示音效已按当前阶段统一退役静音，保留无副作用导出签名供后续音频专项接入。
+export function playUiSfx() {
+  return false;
+}
 
-export function playUiSfx(kind = 'confirm', options = {}) {
-  try {
-    const prefs = loadUiPrefs();
-    const enabled = options.enabled ?? prefs.sfxEnabled;
-    const vol = Number.isFinite(Number(options.volume)) ? Number(options.volume) : prefs.volume;
-    if (!enabled || vol <= 0.001) return false;
-    const audioCtx = getSharedUiAudioCtx({ resume: Boolean(options.resume) });
-    if (!audioCtx) return false;
-    if (audioCtx.state !== 'running' && !options.resume) return false;
-    const r = SFX_RECIPES[kind] || SFX_RECIPES.confirm;
-    const t0 = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = r.type;
-    osc.frequency.setValueAtTime(r.freq, t0);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, r.endFreq), t0 + r.dur);
-    gain.gain.setValueAtTime(Math.max(0.0001, r.gain * vol), t0);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + r.dur);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(t0);
-    osc.stop(t0 + r.dur + 0.01);
-    return true;
-  } catch {
-    return false;
+// 资料页在滚动容器中重建筛选项。外层节点保持稳定，选项和事件随内部控件一起释放。
+let openFilter;
+export function setSheetFilter(host, rows) {
+  if (!rows.length) rows = [['', '暂无选项']];
+  const label = host.getAttribute('aria-label');
+  const box = document.createElement('span');
+  box.className = 'ui-select ui-sheet-filter';
+  box.innerHTML = '<button type="button" class="ui-select-trigger" aria-haspopup="listbox" aria-expanded="false"><span class="ui-select-txt"></span><span aria-hidden="true">▾</span></button><span class="ui-select-menu" popover="manual" role="listbox" hidden></span>';
+  const trigger = box.firstElementChild;
+  const menu = box.lastElementChild;
+  menu.id = host.id + '-list';
+  menu.setAttribute('aria-label', label);
+  trigger.setAttribute('aria-controls', menu.id);
+  trigger.setAttribute('aria-label', label);
+  trigger.setAttribute('aria-labelledby', host.id + '-label ' + host.id + '-text');
+  const name = document.createElement('span');
+  name.hidden = true;
+  name.id = host.id + '-label';
+  name.textContent = label;
+  trigger.querySelector('.ui-select-txt').id = host.id + '-text';
+  for (const [value, title] of rows) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'ui-select-option';
+    option.setAttribute('role', 'option');
+    option.tabIndex = -1;
+    option.dataset.val = String(value);
+    option.textContent = title;
+    menu.append(option);
   }
+  if (openFilter && host.contains(openFilter.el)) openFilter.close();
+  const restore = host.contains(document.activeElement);
+  host.replaceChildren(name, box);
+  let listeners;
+  const api = bindUiSelect(box, {
+    onClose: () => {
+      listeners?.abort();
+      if (openFilter === api) openFilter = null;
+    },
+    onChange: () => host.dispatchEvent(new Event('change', { bubbles: true })),
+    onOpen: () => {
+      openFilter?.close();
+      openFilter = api;
+      listeners = new AbortController();
+      const opts = {capture:true, signal:listeners.signal};
+      document.addEventListener('pointerdown', e => { if (!box.contains(e.target)) api.close(); }, opts);
+      document.addEventListener('scroll', e => { if (!menu.contains(e.target)) api.close(); }, opts);
+      window.addEventListener('resize', api.close, opts);
+      const rect = trigger.getBoundingClientRect();
+      const below = innerHeight - rect.bottom;
+      const up = below < 190 && rect.top > below;
+      Object.assign(menu.style, {
+        top: up ? 'auto' : rect.bottom + 4 + 'px',
+        bottom: up ? innerHeight - rect.top + 4 + 'px' : 'auto',
+        minWidth: rect.width + 'px',
+        left: Math.max(4, Math.min(rect.left, innerWidth - Math.max(296,rect.width) - 4)) + 'px',
+        maxHeight: Math.max(40, Math.min(260, (up ? rect.top : below) - 10)) + 'px',
+      });
+    },
+  });
+  api.setValue(rows[0][0]);
+  Object.defineProperty(host, 'value', {configurable:true, get:api.getValue, set:v=>api.setValue(v)});
+  if (restore) trigger.focus({preventScroll:true});
+  return api;
 }

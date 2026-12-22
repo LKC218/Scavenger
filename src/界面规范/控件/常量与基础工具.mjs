@@ -3,28 +3,28 @@
  */
 
 export const UI_SIZE_LABELS = Object.freeze({
-  compact: '紧凑 680p',
-  lg: '标准大号',
-  xl: '超大高分',
+  compact: '紧凑',
+  lg: '标准',
+  xl: '超大',
 });
 
 export const UI_MOTION_LABELS = Object.freeze({
-  spring: '物理弹力 (默认)',
-  esports: '电竞极速',
-  reduced: '极简无障碍',
+  spring: '弹力',
+  esports: '快速',
+  reduced: '减少动效',
 });
 
 export const UI_GLASS_LABELS = Object.freeze({
-  glass: 'L1 轻烟炭毛玻璃',
-  solid: '极速实底',
+  glass: '磨砂',
+  solid: '不透明',
 });
 
 const VALID_GLASS_MODES = new Set(['glass', 'solid']);
 
 export const UI_MOTION_SPEC = Object.freeze({
-  id: 'kinetic-spring-v2.3',
+  id: 'field-terminal-v3.0',
   scheme: 'spring',
-  label: 'M2 物理弹力流体（Kinetic Spring）',
+  label: '制图终端 · 双指针与弹力控件',
   durationsMs: Object.freeze({
     instant: 90,
     micro: 150,
@@ -48,7 +48,7 @@ export const UI_MOTION_SPEC = Object.freeze({
     menuOffset: -12,
   }),
   tiers: Object.freeze({
-    expressive: '主菜单、武器库与发牌桌等低频表达面，启用完整弹力微过冲与 FLIP 过渡',
+    expressive: '主菜单、武器库与增援面板等低频表达面，启用完整弹力微过冲与 FLIP 过渡',
     standard: '弹窗、抽屉、下拉、Toast 与开关等常规控件，入场弹力 + 离场 65% 快撤',
     productive: '9km 实战高频操作 HUD（兵牌/命令格/轮盘），走 instant/micro 零阻滞响应',
   }),

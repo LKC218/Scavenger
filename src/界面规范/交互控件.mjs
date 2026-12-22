@@ -1,5 +1,5 @@
 /**
- * Scavenger 全局共享交互控件库 (Code SSOT V2.3 · 聚合门面)
+ * Scavenger 全局共享交互控件库 (Code SSOT V3.0 · 聚合门面)
  * 按职责域拆分为 src/界面规范/控件/ 下 8 个零循环依赖子模块，本文件保持全站 54 个既有导出 100% 兼容。
  */
 
@@ -13,6 +13,7 @@ export {
 export {
   createEscStack,
   bindUiSelect,
+  setSheetFilter,
   bindAllUiSelects,
   createUiSizeController,
   UI_PREF_STORAGE_KEY,

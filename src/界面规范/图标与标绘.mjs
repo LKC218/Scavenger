@@ -237,9 +237,9 @@ const TOKEN_FALLBACK = Object.freeze({
   plane: '#b197fc',
   planeInner: '#dcd0ff',
   planeFill: 'rgba(177, 151, 252, 0.15)',
-  select: '#f0d372',
-  selectInner: '#f6de86',
-  selectFill: 'rgba(240, 211, 114, 0.16)',
+  select: '#ffef00',
+  selectInner: '#fff78f',
+  selectFill: 'rgba(255, 239, 0, 0.16)',
   warn: '#ffb800',
   warnFill: 'rgba(255, 184, 0, 0.16)',
   danger: '#ff5266',
@@ -568,8 +568,8 @@ export function buildBrandFaviconSvgString({ tone = 'a3' } = {}) {
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
     + '<rect width="24" height="24" rx="4" fill="#0d0e13"/>'
-    + `<path fill="#f0d372" fill-opacity="0.16" stroke="#f0d372" stroke-width="1.6" stroke-linejoin="round" d="${BRAND_LOGO_LAYERS.faviconShield}"/>`
-    + `<path fill="#f0d372" d="${BRAND_LOGO_LAYERS.faviconWedges}"/>`
+    + `<path fill="#ffef00" fill-opacity="0.16" stroke="#ffef00" stroke-width="1.6" stroke-linejoin="round" d="${BRAND_LOGO_LAYERS.faviconShield}"/>`
+    + `<path fill="#ffef00" d="${BRAND_LOGO_LAYERS.faviconWedges}"/>`
     + `<path fill="${coreColor}" d="${BRAND_LOGO_LAYERS.faviconCore}"/>`
     + '</svg>'
   );

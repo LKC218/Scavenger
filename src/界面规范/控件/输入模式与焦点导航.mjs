@@ -482,12 +482,12 @@ export function resolveGamepadContextHints(ctx = {}) {
 
   if (wheelOpen) {
     return {
-      modeTag: '战术轮盘',
+      modeTag: '指令轮盘',
       tone: 'select',
       style,
       psConfirmSwap,
       items: [
-        { keys: ['rs'], label: '甩选扇区' },
+        { keys: ['rs'], label: '选择指令' },
         { keys: ['l1_r1'], label: '松开执行' },
         { keys: ['cancel'], label: '取消' },
       ],
@@ -496,7 +496,7 @@ export function resolveGamepadContextHints(ctx = {}) {
 
   if (sonarActive) {
     return {
-      modeTag: '声呐刷选',
+      modeTag: '范围多选',
       tone: 'select',
       style,
       psConfirmSwap,
@@ -580,14 +580,14 @@ export function resolveGamepadContextHints(ctx = {}) {
 
   if (r2LayerHeld) {
     return {
-      modeTag: 'R2 武器层',
+      modeTag: 'R2 指令菜单',
       tone: 'select',
       style,
       psConfirmSwap,
       items: [
-        { keys: ['face_north', 'face_east', 'face_west', 'face_south'], label: '菱盘直出' },
+        { keys: ['face_north', 'face_east', 'face_west', 'face_south'], label: '执行指令' },
         { keys: ['l1', 'r1'], label: '辅助动作' },
-        { keys: ['dpad_lr'], label: '切换攻/机' },
+        { keys: ['dpad_lr'], label: '切换指令页' },
       ],
     };
   }
@@ -595,16 +595,16 @@ export function resolveGamepadContextHints(ctx = {}) {
   if (selectedCount > 0) {
     const chTone = channel === 'plane' || channel === 'heli' || channel === 'ground' ? channel : 'select';
     return {
-      modeTag: selectedCount > 1 ? `编队 ×${selectedCount}` : '单车指挥',
+      modeTag: selectedCount > 1 ? `编队 ×${selectedCount}` : '单个单位',
       tone: chTone,
       style,
       psConfirmSwap,
       items: [
-        { keys: ['l1', 'r1'], label: '切载具' },
+        { keys: ['l1', 'r1'], label: '切换单位' },
         { keys: ['l1_r1'], label: '轮盘' },
-        { keys: ['confirm'], label: '选/声呐' },
-        { keys: ['face_west'], label: '移/朝向' },
-        { keys: ['r2'], label: '武器菱盘' },
+        { keys: ['confirm'], label: '选 / 长按多选' },
+        { keys: ['face_west'], label: '移动 / 朝向' },
+        { keys: ['r2'], label: '指令菜单' },
         { keys: ['dpad_lr'], label: '编组' },
       ],
     };
@@ -617,10 +617,10 @@ export function resolveGamepadContextHints(ctx = {}) {
     psConfirmSwap,
     items: [
       { keys: ['ls'], label: '移动视野' },
-      { keys: ['confirm'], label: '点选/声呐' },
+      { keys: ['confirm'], label: '点选 / 长按多选' },
       { keys: ['dpad_ud'], label: '三档视距' },
-      { keys: ['create'], label: '增援部署' },
-      { keys: ['dpad_lr'], label: '召回编组' },
+      { keys: ['create'], label: '增援面板' },
+      { keys: ['dpad_lr'], label: '切换编组' },
     ],
   };
 }

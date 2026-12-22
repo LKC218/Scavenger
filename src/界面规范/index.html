@@ -3,26 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Scavenger 全局 UI/UX 活体规范台 · V2.3</title>
+  <title>Scavenger 全局 UI/UX 活体规范台 · V3.0</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/ui/令牌.css">
   <link rel="stylesheet" href="/ui/组件.css">
-  <link rel="stylesheet" href="/ui/场内视觉.css">
+  <link rel="stylesheet" href="/ui/制图终端/表盘.css">
+  <link rel="stylesheet" href="/ui/制图终端/门幕.css">
+  <link rel="stylesheet" href="/ui/场内视觉.css" >
   <link rel="stylesheet" href="/ui/规范页.css">
+  <link rel="stylesheet" href="/ui/制图终端/工作台.css">
+  <script type="module" src="/ui/制图终端/工作台.mjs"></script>
 </head>
-<body>
+<body data-sheet="manual">
   <header class="spec-topbar">
-    <div class="spec-brand">
+    <div class="spec-brand"><span class="ui-sheet-index" aria-hidden="true">00</span>
       <a class="ui-back-home" href="/" title="返回 Scavenger 作战大厅 (/)">
         <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5L5 8l4.5 4.5"/></svg></span><span>返回大厅</span>
       </a>
       <span class="spec-sigil" id="brand-sigil" aria-hidden="true"></span>
       <div>
-        <h1>SCAVENGER 全局 UI/UX 活体规范台 · V2.3</h1>
-        <p>暗夜映画高反差 × 生化警戒黄黑（A3 烟炭双金 · B2 微描边 · C4 外柔内锐 · M2 物理弹力流体 Kinetic Spring · 540p 复古微缩）· 全组件单源同源</p>
+        <h1>SCAVENGER 全局 UI/UX 活体规范台 · V3.0</h1>
+        <p>FIELD MANUAL　/　工业制图与机械终端　·　540p 场景与高清操作层</p>
       </div>
     </div>
 
+    <button type="button" class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="单击打开转盘 (T) · 长按或拖动快速导航 (N)"><span aria-hidden="true"></span>导航<kbd>T</kbd></button>
     <nav class="spec-nav" aria-label="规范章节导航">
       <a href="#sec-colors">01 语义色彩</a>
       <a href="#sec-typography">02 字阶标尺</a>
@@ -41,14 +46,44 @@
   </header>
 
   <main class="spec-main">
+    <section class="ui-field-manual" id="field-manual" aria-label="制图终端设计手册">
+      <div>
+        <small>SCAVENGER　/　FIELD MANUAL　　V3.0</small>
+        <h2>工业制图与机械终端</h2>
+        <p>长按导航或按 N 打开五站罗盘，拖动松手直达，也可用方向键和回车。按 T 打开完整转盘，拖动后松手吸附，点按中心进入。大厅选中自由演训后，作战入口显示「进入演训」。右上角的昼夜开关只影响转盘，偏好保存为 dialDay。</p>
+        <div class="field-samples"></div>
+        <div class="sheet-label">工作台索引<span id="sheet-example" data-component="ui-sheet-filter" aria-label="工作台索引"></span></div>
+        <details class="field-recipes">
+          <summary>制图纹理与机械缓动参数　·　<output id="field-motion-mode"></output></summary>
+          <p><code>installFieldCompass</code> · <code>.ui-field-compass</code>　长按 286 ms 或移动 6 px 展开，拖回原位取消。滚轮逐站切换，数字键 0–4 直达，Esc 收起。</p>
+          <p><code>installFieldTactile</code>　移动指针经过「演示套印转场」可查看倾角，按住再松开可体验 112 ms 下压与 460 ms 回弹。</p>
+          <p><code>watchFieldMotion</code>　播放套印或光圈时切换系统减动，画面直接落到终态。极简和电竞极速同样跳过装饰转场。关闭转盘后，原场景从遮挡前的机位继续。</p>
+          <dl></dl>
+        </details>
+      </div>
+      <div class="field-proof">
+        <svg viewBox="-110 -110 220 220" fill="none" aria-hidden="true">
+          <circle r="104" stroke="currentColor" opacity=".35"/>
+          <circle r="90" stroke="currentColor" stroke-width="10" stroke-dasharray="1 4.655"/>
+          <path id="field-lag" d="M0 16V-83" stroke="currentColor" stroke-width="3"/>
+          <path id="field-hand" d="M-5 14V-78L0 -95L5 -78V14Z" fill="var(--ui-signal)"/>
+          <circle r="6" fill="var(--ui-ink)"/>
+        </svg>
+        <div><small>01　/　KINETICS</small><h3>双指针阻尼</h3>
+          <label>目标角度　<output id="field-angle"></output><input type="range" min="-170" max="170" value="53" aria-label="目标角度"></label>
+          <button type="button" class="ui-btn ui-btn--primary" id="field-replay">演示套印转场</button>
+          <button type="button" class="ui-btn" id="field-iris">实战光圈 · 548 ms</button>
+        </div>
+      </div>
+    </section>
     <!-- 01 色彩语义分层矩阵 -->
     <section id="sec-colors" class="ui-pod spec-section" aria-labelledby="title-colors">
       <div class="spec-section-head">
         <div>
-          <span class="ui-eyebrow">Section 01 / 3-Tier A3 Smoke-Slate &amp; Dual-Gold Palette</span>
+          <span class="ui-eyebrow">Section 01 / Field Palette</span>
           <h2 id="title-colors">01 三层语义色彩矩阵（运行期实时读取）</h2>
         </div>
-        <p class="spec-section-desc">正式运行锁定「A3 烟炭双金」暗色单主题：微冷烟炭底面与 3D 复古微缩暖滤镜拉开层次，7 维零撞色作战通道与主黄严格隔离；点击色卡复制 CSS 变量引用。</p>
+        <p class="spec-section-desc">纸白用于阅读，墨黑用于仪表，信号黄指向当前操作。作战通道独立编码。点击色卡复制变量。</p>
       </div>
       <div id="color-matrix-mount"></div>
     </section>
@@ -60,7 +95,7 @@
           <span class="ui-eyebrow">Section 02 / Type Scale &amp; Telemetry</span>
           <h2 id="title-typo">02 字阶规范与等宽遥测读数标尺</h2>
         </div>
-        <p class="spec-section-desc">主文字使用 Bahnschrift / 微软雅黑 UI；所有坐标、距离、计时与帧耗时强制启用等宽数字 <code>tabular-nums</code>，消除高频刷新抖动。</p>
+        <p class="spec-section-desc">主文字使用 Anybody / FieldSC，读数使用 Martian Mono；所有坐标、距离、计时与帧耗时强制启用等宽数字 <code>tabular-nums</code>，消除高频刷新抖动。</p>
       </div>
       <div class="typo-layout">
         <div class="type-scale-list" id="type-scale-mount"></div>
@@ -77,6 +112,17 @@
           </div>
           <p class="spec-section-desc">左侧字阶与右侧遥测数据均直接绑定 <code>--ui-font-sans</code>、<code>--ui-font-mono</code> 与 <code>--ui-fs-*</code> 令牌。</p>
         </div>
+      </div>
+      <div id="ui-copy" class="telemetry-demo" aria-labelledby="title-copy">
+        <h3 id="title-copy">全局 UI 文案规范</h3>
+        <p class="spec-section-desc">出击编队决定开局单位，在场编制显示已用名额，快捷编组用于选中战场上的单位。</p>
+        <div class="telemetry-grid">
+          <div class="telemetry-cell"><span>设置写入失败</span><b class="ui-badge" data-tone="warn">未保存 · 仅本页有效</b></div>
+          <div class="telemetry-cell"><span>搜索尚未完成</span><b>正在加载术语…</b></div>
+          <div class="telemetry-cell"><span>保存快捷编组</span><b id="copy-save-key"></b></div>
+          <div class="telemetry-cell"><span>选中快捷编组</span><b id="copy-recall-key"></b></div>
+        </div>
+        <p class="spec-section-desc">画面比例决定取景范围，浏览器全屏改变窗口状态，界面大小只调整文字和控件。详见 <code>docs/全局UI文案规范.md</code>。</p>
       </div>
     </section>
 
@@ -109,7 +155,7 @@
           </div>
           <div class="brand-spec-ctrls">
             <div class="ui-seg" id="brand-tone-seg" role="group" aria-label="品牌标识语义色调切换">
-              <button type="button" data-tone="a3" class="active">A3 烟炭双金</button>
+              <button type="button" data-tone="a3" class="active">制图信号黄</button>
               <button type="button" data-tone="tridomain">三域彩蛋（陆/旋/固）</button>
               <button type="button" data-tone="toxic">生化洗消</button>
               <button type="button" data-tone="mono">纯单色</button>
@@ -129,16 +175,16 @@
     <section id="sec-components" class="ui-pod spec-section" aria-labelledby="title-comp">
       <div class="spec-section-head">
         <div>
-          <span class="ui-eyebrow">Section 04 / B2 Crisp-Rim · C4 Outer-Soft Inner-Sharp · Game States</span>
+          <span class="ui-eyebrow">Section 04 / Industrial Controls · Game States</span>
           <h2 id="title-comp">04 战斗 HUD 组件、游戏专属状态机与键鼠光标</h2>
         </div>
-        <p class="spec-section-desc">常驻 HUD 统一采用 L1 轻烟炭毛玻璃（<code>blur(10px)</code> + 1px 顶部微光边，支持 <code>hudGlassMode</code> 切换极速实底），暂停与模态浮层采用 L2 深景深毛玻璃；按钮采用 L1 无底框硬描边 / L2 微描边 / L3 香槟金唯一主 CTA 三档分层。</p>
+        <p class="spec-section-desc">常驻 HUD 统一采用 L1 轻烟炭毛玻璃（<code>blur(10px)</code> + 1px 顶部微光边，支持 <code>hudGlassMode</code> 切换极速实底），暂停与模态浮层采用 L2 深景深毛玻璃；按钮采用 L1 无底框硬描边 / L2 微描边 / L3 信号黄唯一主 CTA 三档分层。</p>
       </div>
       <div class="hud-showcase-grid">
         <div class="ui-pod hud-showcase-card">
           <div class="ui-pod-head">
             <span class="ui-eyebrow">L1 / L2 / L3 按钮与 7 维通道徽章</span>
-            <span class="ui-badge" data-tone="select">B2 微描边</span>
+            <span class="ui-badge" data-tone="select">制图细边框</span>
           </div>
           <div class="hud-row">
             <button type="button" class="ui-btn ui-btn--primary">L3 确认部署</button>
@@ -189,8 +235,8 @@
               </div>
             </div>
             <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--ui-text-secondary)">
-              <span>UI 交互音效</span>
-              <button type="button" class="ui-toggle" id="v22-sfx-toggle" role="switch" aria-checked="true" aria-label="切换 UI 交互音效"></button>
+              <span>UI 交互音效（已退役静音）</span>
+              <button type="button" class="ui-toggle" id="v22-sfx-toggle" role="switch" aria-checked="false" aria-label="UI 交互音效已退役" disabled></button>
             </label>
           </div>
           <div class="v22-form-row">
@@ -216,13 +262,13 @@
             <span class="ui-badge ui-cur-action" data-tone="select">部署/互动</span>
           </div>
           <div class="hud-row">
-            <span class="ui-eyebrow">Web Audio 音效契约试听：</span>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="hover">悬停</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="confirm">确认</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="toggle">切换</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="denied">拒收</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="alert">警报</button>
-            <button type="button" class="ui-btn ui-btn--sm" data-sfx="back">返回</button>
+            <span class="ui-eyebrow">Web Audio 界面音效已暂停退役（待后续音频专项接入）：</span>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="hover" disabled>悬停</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="confirm" disabled>确认</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="toggle" disabled>切换</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="denied" disabled>拒收</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="alert" disabled>警报</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-sfx="back" disabled>返回</button>
           </div>
         </div>
 
@@ -429,11 +475,11 @@
           <div class="scale-ctrl-left">
             <span class="scale-ctrl-lbl">物理尺码档位：</span>
             <div class="ui-size-seg" id="spec-size-seg" role="group" aria-label="HUD 物理尺码三档切换">
-              <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑 540p</button>
-              <button type="button" class="ui-size-seg-btn active" data-size="lg">标准大号</button>
-              <button type="button" class="ui-size-seg-btn" data-size="xl">超大高分</button>
+              <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑</button>
+              <button type="button" class="ui-size-seg-btn active" data-size="lg">标准</button>
+              <button type="button" class="ui-size-seg-btn" data-size="xl">超大</button>
             </div>
-            <button type="button" class="ui-btn ui-btn--sm" id="scale-aspect-btn">画幅：全屏</button>
+            <button type="button" class="ui-btn ui-btn--sm" id="scale-aspect-btn">画面比例 · 自适应</button>
           </div>
           <span class="ui-badge" id="scale-metrics-readout" data-tone="select">--</span>
         </div>
@@ -575,12 +621,12 @@
       </div>
     </section>
 
-    <!-- 08 V2.2 实战扩展基元、4 级视距图标与固定翼贴地标绘 -->
+    <!-- 08 V3.0 实战扩展基元、4 级视距图标与固定翼贴地标绘 -->
     <section id="sec-combat-hud" class="ui-pod spec-section" aria-labelledby="title-combat-hud">
       <div class="spec-section-head">
         <div>
-          <span class="ui-eyebrow">Section 08 / V2.2 Combat HUD Primitives · 4-Tier Zoom Icons · Ground Orbit</span>
-          <h2 id="title-combat-hud">08 V2.2 实战扩展基元、4 级视距图标与固定翼贴地标绘</h2>
+          <span class="ui-eyebrow">Section 08 / V3.0 Combat HUD Primitives · 4-Tier Zoom Icons · Ground Orbit</span>
+          <h2 id="title-combat-hud">08 V3.0 实战扩展基元、4 级视距图标与固定翼贴地标绘</h2>
         </div>
         <p class="spec-section-desc">同步沉淀 <code>/play</code> 实战版新增的全战竖长条兵牌、10 格火力评定条、右下竖向翻页命令栏、4 级视距 <code>span</code> 战术图标簇聚合、固定翼贴地主范围圈/转向虚弧及独立载具空间引擎音偏好。</p>
       </div>
@@ -858,12 +904,12 @@
           </div>
         </div>
 
-        <!-- 8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast -->
+        <!-- 8.7 制图仪表条、微环遥测、系统抽屉与浮动提示 -->
         <div class="spec-card" id="v22-topbar-tri-card" style="grid-column:1 / -1">
           <div class="spec-card-head">
             <div>
-              <h3>8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast（.ui-topbar-tri / .ui-topbar-notch / .ui-topbar-fillet / .ui-topbar-ops / .ui-topbar-center / .ui-topbar-ring / .ui-zone-chip / .ui-topbar-sys / .ui-topbar-drawer / .ui-topbar-sat / .ui-topbar-arc-handle / .ui-fps-whisper / .ui-hud-toast）</h3>
-              <p class="spec-section-desc">零顶缝贴顶 L1 轻烟炭毛玻璃（--ui-bg-hud-glass + 单层 ::before 6 段 mask-image 裁切无缝反圆角，严禁容器 transform: scale()，原生物理高度 compact 36px / lg 44px / xl 52px，支持 hudGlassMode 切换极速实底）：左翼独立圆形返回卫星钮，中岛聚合三楔盾、战区代号、编制坦克剪影微环、可点暂停时钟、A/B/C 三区圆形进度环、尸潮消耗微环与低噪常显 FPS（≥55 极简降噪 / 35–54 琥珀黄 / &lt;35 警戒红）；右翼由贴顶 ESC 菜单半岛与左下同心弧线拉手弹吐 3 枚圆形卫星钮（静音 / 全屏 / F5 隐界面，静音态半岛保留红点提醒）；中岛正下方悬浮子岛高质感 Toast（.ui-hud-toast）内置 34px SVG 倒计时退减弧、悬停暂停与四类单源语义图标。</p>
+              <h3>8.7 制图仪表条、微环遥测、系统抽屉与浮动提示（.ui-topbar-tri / .ui-topbar-notch / .ui-topbar-rail / .ui-topbar-ops / .ui-topbar-center / .ui-topbar-ring / .ui-zone-chip / .ui-topbar-sys / .ui-topbar-drawer / .ui-topbar-sat / .ui-topbar-arc-handle / .ui-fps-whisper / .ui-hud-toast）</h3>
+              <p class="spec-section-desc">直边底板与信号黄基准线标记中央仪表。切换实底后关闭模糊，保留抽屉、时间、帧率与读数位置。</p>
             </div>
             <div class="hud-row">
               <div class="ui-seg" id="v22-topbar-glass-seg" role="group" aria-label="HUD 材质分层切换（hudGlassMode）">
@@ -893,11 +939,7 @@
                     <span class="ui-back-home-arrow" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 3.5L5.2 8l4.6 4.5"/></svg></span>
                   </span>
                 </div>
-                <div class="ui-topbar-notch is-center">
-                  <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
-                    <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
-                  </svg>
+                <div class="ui-topbar-rail ui-topbar-notch is-center">
                   <div class="ui-topbar-center">
                     <div class="ui-topbar-ops">
                       <span class="ui-topbar-sigil" id="v22-tb-sigil" aria-hidden="true"></span>
@@ -950,10 +992,6 @@
                     <span class="ui-topbar-sep"></span>
                     <button type="button" class="ui-mono ui-fps-whisper is-good" id="v22-tb-fps-demo" style="cursor:pointer" title="点击循环切换 FPS 稳定性三档演示（≥55 极简降噪 / 35–54 琥珀黄 / <35 警戒红）"><i class="ui-fps-dot" aria-hidden="true"></i><b class="ui-fps-num" id="v22-tb-fps-num">142</b><span class="ui-fps-unit">FPS</span></button>
                   </div>
-                  <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                    <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
-                    <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
-                  </svg>
                 </div>
                 <div class="ui-topbar-drawer-cluster" id="v22-tb-drawer-cluster">
                   <div class="ui-topbar-drawer" role="group" aria-label="卫星快捷按钮组示例">
@@ -961,11 +999,7 @@
                     <button type="button" class="ui-topbar-sat" title="浏览器真全屏" aria-label="浏览器真全屏"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
                     <button type="button" class="ui-topbar-sat" id="v22-tb-eye-btn" title="隐界面 F5" aria-label="隐界面"></button>
                   </div>
-                  <div class="ui-topbar-notch">
-                    <svg class="ui-topbar-fillet is-left" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                      <path class="ui-fillet-fill" d="M 0 0 L 19 0 L 19 18 L 18.5 18 A 18 18 0 0 0 0.5 0 Z"/>
-                      <path class="ui-fillet-stroke" d="M 0.5 0.4 A 18 18 0 0 1 18.5 18"/>
-                    </svg>
+                  <div class="ui-topbar-rail ui-topbar-notch">
                     <button type="button" class="ui-topbar-arc-handle" id="v22-tb-arc-btn" title="展开 / 收起卫星快捷钮" aria-label="展开卫星快捷钮" aria-expanded="false">
                       <svg viewBox="0 0 30 30" aria-hidden="true">
                         <path class="ui-arc-halo" d="M 5.72 9.13 A 22.5 22.5 0 0 0 23.32 28.01"/>
@@ -976,10 +1010,6 @@
                       <button type="button" class="ui-topbar-muted-pip" id="v22-tb-muted-pip" hidden title="静音提醒 · 点击恢复音量" aria-label="当前已静音，点击恢复音量"></button>
                       <button type="button" class="ui-topbar-sys-btn ui-topbar-menu-btn" title="战局菜单 ESC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="ui-mono" style="font-size:10px;font-weight:800;color:var(--ui-state-select)">ESC</span></button>
                     </div>
-                    <svg class="ui-topbar-fillet is-right" viewBox="0 0 19 18" preserveAspectRatio="none" aria-hidden="true">
-                      <path class="ui-fillet-fill" d="M 19 0 L 0 0 L 0 18 L 0.5 18 A 18 18 0 0 1 18.5 0 Z"/>
-                      <path class="ui-fillet-stroke" d="M 18.5 0.4 A 18 18 0 0 0 0.5 18"/>
-                    </svg>
                   </div>
                 </div>
               </div>
@@ -1022,7 +1052,7 @@
           <div class="spec-card-head">
             <div>
               <h3>8.8 方案 B 发牌桌托盘、180° 卡背波浪入场、右侧速览舱、多选待发空运舱与炉石厚重发收牌（.ui-deploy-trigger / .ui-deploy-tray / .ui-portrait-info-btn / .ui-portrait-add-btn / .ui-portrait-cargo-stepper / .ui-deploy-cargo-bar / .ui-deploy-cargo-chip / .ui-deploy-inspect-pane / .ui-deploy-pick-banner / .ui-deploy-qty-seg / .ui-deploy-recall-veil / .ui-card-recall-btn / .ui-card-inbound-badge / resolveCardWeightProfile / createHeavyCardAnimator / runDeployCardsFlipEntrance）</h3>
-              <p class="spec-section-desc">左上烟炭双金发光空投伞胶囊单钮（.ui-deploy-trigger + 亮金空投伞圆章 .ui-deploy-trigger-dot 复用 createHudIconSvg('airdrop') + 金框立体键帽 .ui-deploy-trigger-kbd）释放左半视野，兼顾暗绿/阴影/机场底色高对比可辨与 L1 轻毛玻璃/实底双态切换；展开发牌桌隐藏重复收起钮、退避双底角并按视口实时高度动态均摊整行满高贴底，纯 GPU 瞬滑入场（零逐帧 height 重排）+ L1 轻毛玻璃（--ui-blur-hud + contain: layout style），展开期间跳过隐藏 PiP/小地图与右下舱轮询，静止态背后 3D 限频 ~30fps，翻牌/飞卡/拖拽短窗 0 FPS 静态冻结让毛玻璃 100% 命中静态缓存，收起或选点瞬回满帧且支持 hudGlassMode 切换极速实底；展开与切分类时仅首屏可见卡单遍建树挂载 180° 三楔盾金属卡背对角波浪翻面（15ms / 460ms，CSS Data-URI 零 SVG DOM + 分帧拆包，屏外 content-visibility: auto），搜索过滤降级 120ms 轻淡入；卡内右上双微钮按「左悬停空投伞 + 右常显紧贴角 i 速览钮」排布，点击 i 在右侧以方案 A 整舱滑轨 + 左侧首屏 FLIP 让位展开 336px 完整参数速览舱（.ui-deploy-inspect-pane，底部直出双钮、LIFO ESC 优先收起）；托盘底栏移除演训管理折叠条改为一键快捷删除钮（清空全部/清空本类），支持三档重量炉石厚重发收牌、底部猩红 × 撤编与左键 34px 选点退避条，搭配三通道极简落点（地面四角框+运输机航线 / 旋翼垂直高度线 / 固定翼紫色切线盘旋环，无坐标黑框）与单手左键拖拽矢量。</p>
+              <p class="spec-section-desc">左上墨黑与信号黄发光空投伞胶囊单钮（.ui-deploy-trigger + 亮金空投伞圆章 .ui-deploy-trigger-dot 复用 createHudIconSvg('airdrop') + 金框立体键帽 .ui-deploy-trigger-kbd）释放左半视野，兼顾暗绿/阴影/机场底色高对比可辨与 L1 轻毛玻璃/实底双态切换；展开发牌桌隐藏重复收起钮、退避双底角并按视口实时高度动态均摊整行满高贴底，纯 GPU 瞬滑入场（零逐帧 height 重排）+ L1 轻毛玻璃（--ui-blur-hud + contain: layout style），展开期间跳过隐藏 PiP/小地图与右下舱轮询，静止态背后 3D 限频 ~30fps，翻牌/飞卡/拖拽短窗 0 FPS 静态冻结让毛玻璃 100% 命中静态缓存，收起或选点瞬回满帧且支持 hudGlassMode 切换极速实底；展开与切分类时仅首屏可见卡单遍建树挂载 180° 三楔盾金属卡背对角波浪翻面（15ms / 460ms，CSS Data-URI 零 SVG DOM + 分帧拆包，屏外 content-visibility: auto），搜索过滤降级 120ms 轻淡入；卡内右上双微钮按「左悬停空投伞 + 右常显紧贴角 i 速览钮」排布，点击 i 在右侧以方案 A 整舱滑轨 + 左侧首屏 FLIP 让位展开 336px 完整参数速览舱（.ui-deploy-inspect-pane，底部直出双钮、LIFO ESC 优先收起）；托盘底栏移除演训管理折叠条改为一键快捷删除钮（清空全部/清空本类），支持三档重量炉石厚重发收牌、底部猩红 × 撤编与左键 34px 选点退避条，搭配三通道极简落点（地面四角框+运输机航线 / 旋翼垂直高度线 / 固定翼紫色切线盘旋环，无坐标黑框）与单手左键拖拽矢量。</p>
             </div>
             <div class="hud-row">
               <button type="button" class="ui-btn ui-btn--sm" id="v22-deploy-flip-enter-btn">▶ 演示 180° 翻牌入场</button>
@@ -1169,7 +1199,7 @@
                     <span class="ui-btn ui-btn--sm" style="justify-content:space-between"><span>操作指南</span></span>
                   </div>
                 </div>
-                <span class="ui-mono" style="font-size:10px;color:var(--ui-text-secondary)">540P · V2.3</span>
+                <span class="ui-mono" style="font-size:10px;color:var(--ui-text-secondary)">540P · V3.0</span>
               </div>
               <div class="ui-pause-drawer" style="width:auto;flex:1;min-width:0;margin:10px 0;padding:10px 12px;animation:none">
                 <span class="ui-eyebrow">CONTROLS OVERLAY (.ui-ctrl-grid)</span>
@@ -1211,15 +1241,15 @@
       </div>
     </section>
 
-    <!-- 09 V2.3 物理弹力流体动效实验室（M2 Kinetic Spring） -->
+    <!-- 09 V3.0 物理弹力流体动效实验室（Field Terminal） -->
     <section id="sec-motion-lab" class="ui-pod spec-section" aria-labelledby="title-motion-lab">
       <div class="spec-section-head">
         <div>
-          <span class="ui-eyebrow">Section 09 / V2.3 M2 Kinetic Spring Motion System · motionLevel</span>
-          <h2 id="title-motion-lab">09 V2.3 物理弹力流体动效规范与活体实验室（Kinetic Spring）</h2>
+          <span class="ui-eyebrow">Section 09 / V3.0 Field Terminal Motion System · motionLevel</span>
+          <h2 id="title-motion-lab">09 机械与弹力动效实验室</h2>
         </div>
         <p class="spec-section-desc">
-          全局唯一动效基因锁定为<strong>方案 2 · M2 物理弹力流体（Kinetic Spring）</strong>：受控物理微过冲入场（<code>--ui-ease-enter</code> / <code>--ui-ease-flip</code> / <code>--ui-ease-mech</code>）叠加 65% 快撤离场（<code>--ui-dur-exit: 185ms</code>），全链路仅驱动 GPU 合成属性（<code>translate3d / opacity</code>，严禁容器 <code>transform: scale()</code>）；支持用户偏好键 <code>motionLevel</code>（<code>spring</code> 物理弹力 / <code>esports</code> 电竞极速 / <code>reduced</code> 极简无障碍）与 9km 实战高频 HUD <code>data-motion-tier="productive"</code> 零阻滞护栏。
+          低频转场与高频控件分别响应。<strong>制图终端 · 机械导航与弹力控件</strong>：受控物理微过冲入场（<code>--ui-ease-enter</code> / <code>--ui-ease-flip</code> / <code>--ui-ease-mech</code>）叠加 65% 快撤离场（<code>--ui-dur-exit: 185ms</code>），全链路仅驱动 GPU 合成属性（<code>translate3d / opacity</code>，严禁容器 <code>transform: scale()</code>）；支持用户偏好键 <code>motionLevel</code>（<code>spring</code> 物理弹力 / <code>esports</code> 电竞极速 / <code>reduced</code> 极简无障碍）与 9km 实战高频 HUD <code>data-motion-tier="productive"</code> 零阻滞护栏。
         </p>
       </div>
 
@@ -1239,7 +1269,7 @@
             <button type="button" data-slow="2.85">0.35× 慢放鉴赏</button>
           </div>
         </div>
-        <span class="ui-badge" id="v23-motion-status-badge" data-tone="select">M2 Kinetic Spring · 1.0×</span>
+        <span class="ui-badge" id="v23-motion-status-badge" data-tone="select">Field Terminal · 1.0×</span>
       </div>
 
       <div class="v23-motion-stage" id="v23-motion-stage" data-ui-motion="spring">
@@ -1258,15 +1288,15 @@
               <line x1="26" y1="110" x2="242" y2="110" stroke="rgba(255,255,255,0.22)" />
               <line x1="26" y1="14" x2="26" y2="110" stroke="rgba(255,255,255,0.22)" />
               <text x="4" y="33" fill="#838896" font-size="9" font-family="monospace">1.0</text>
-              <text x="4" y="16" fill="#f0d372" font-size="9" font-family="monospace">1.1</text>
+              <text x="4" y="16" fill="var(--ui-signal)" font-size="9" font-family="monospace">1.1</text>
               <text x="4" y="113" fill="#838896" font-size="9" font-family="monospace">0.0</text>
               <!-- Enter spring curve (overshoot above y=30) -->
-              <path d="M 26 110 C 73 8, 104 30, 242 30" fill="none" stroke="#f0d372" stroke-width="2.6" stroke-linecap="round" />
+              <path d="M 26 110 C 73 8, 104 30, 242 30" fill="none" stroke="var(--ui-signal)" stroke-width="2.6" stroke-linecap="round" />
               <!-- FLIP spring curve -->
               <path d="M 26 110 C 95 4, 121 30, 242 30" fill="none" stroke="#38e5c0" stroke-width="1.8" stroke-dasharray="5 3" stroke-linecap="round" />
               <!-- Exit crisp curve -->
               <path d="M 26 110 C 116 110, 181 30, 242 30" fill="none" stroke="#ff5266" stroke-width="1.8" stroke-linecap="round" />
-              <text x="148" y="18" fill="#f0d372" font-size="9" font-family="monospace">Enter (0.22,1.28,0.36,1)</text>
+              <text x="148" y="18" fill="var(--ui-signal)" font-size="9" font-family="monospace">Enter (0.22,1.28,0.36,1)</text>
               <text x="150" y="54" fill="#38e5c0" font-size="9" font-family="monospace">FLIP (0.32,1.32,0.44,1)</text>
               <text x="152" y="96" fill="#ff5266" font-size="9" font-family="monospace">Exit (0.42,0,0.72,1)</text>
             </svg>

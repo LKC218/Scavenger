@@ -1,5 +1,21 @@
-/* Scavenger 全局统一 UI/UX 设计令牌 V2.3（唯一数据源 · A3 烟炭双金 × B2 微描边 × C4 外柔内锐 × M2 物理弹力流体 Kinetic Spring） */
+/* Scavenger V3.0 · 工业制图与机械终端。OFL 字体许可随字体存放。 */
+@font-face{font-family:Anybody;font-stretch:50% 150%;font-weight:100 900;src:url(/public/assets/ui/field-terminal/anybody.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Martian;font-weight:100 800;src:url(/public/assets/ui/field-terminal/martian-mono.woff2) format("woff2");font-display:swap}
+@font-face{font-family:FieldSC;font-weight:100 900;src:url(/public/assets/ui/field-terminal/field-sc.woff2) format("woff2");font-display:swap}
 :root {
+  --ui-ease-blade: cubic-bezier(.15,.93,.27,1.25);
+  --ui-ease-lift: cubic-bezier(.16,1,.24,1.12);
+  --ui-ease-orbit: cubic-bezier(.21,.9,.29,1.18);
+  --ui-paper: #f5f5f3;
+  --ui-ink: #171819;
+  --ui-signal: #ffef00;
+  --ui-graphite: #777a7d;
+  --ui-registration: repeating-linear-gradient(115deg,currentColor 0 3px,transparent 3px 5px);
+  --ui-dot-grid: radial-gradient(circle, rgb(23 24 25 / .13) .72px, transparent .9px) 0 0 / 15px 15px;
+  --ui-cut-end: polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
+  --ui-ease-glide: cubic-bezier(.16,.92,.22,1);
+  --ui-ease-shutter: cubic-bezier(.69,.02,.17,1);
+
   color-scheme: dark;
 
   /* ========================================================================
@@ -19,18 +35,18 @@
   --gold-900: #3d3110;
   --gold-700: #8c6d1f;
   --gold-500: #d9aa2b;
-  --gold-400: #f0d372;
-  --gold-300: #f6de86;
+  --gold-400: var(--ui-signal);
+  --gold-300: #fff78f;
   --gold-200: #fbf0be;
   --amber-500: #ffb800;
 
   /* ========================================================================
      Tier 2 · 表面、边框与文字语义层（L1 常驻 HUD 轻烟炭毛玻璃 / L2 浮层深景深毛玻璃，支持 data-ui-glass="solid" 极速实底）
      ======================================================================== */
-  --ui-bg-canvas: #0d0e13;
+  --ui-bg-canvas: #101417;
   --ui-bg-pod: rgba(13, 15, 22, 0.74);
   --ui-bg-pod-solid: rgba(19, 20, 28, 0.94);
-  --ui-bg-pod-elevated: #14151e;
+  --ui-bg-pod-elevated: #1b2125;
   --ui-bg-hud-glass: rgba(13, 15, 22, 0.74);
   --ui-bg-hud-glass-hover: rgba(20, 23, 33, 0.84);
   --ui-bg-hud-glass-solid: rgba(16, 18, 26, 0.95);
@@ -46,16 +62,16 @@
   --ui-line-subtle: rgba(255, 255, 255, 0.09);
   --ui-line-base: rgba(255, 255, 255, 0.19);
   --ui-line-strong: rgba(255, 255, 255, 0.34);
-  --ui-line-accent: rgba(240, 211, 114, 0.52);
+  --ui-line-accent: rgba(255, 239, 0, 0.52);
   --ui-stroke-halo: rgba(9, 10, 15, 0.96);
 
-  --ui-text-primary: #f5f6f9;
-  --ui-text-secondary: #b6bac5;
-  --ui-text-muted: #838896;
-  --ui-text-inverse: #0d0e13;
+  --ui-text-primary: var(--ui-paper);
+  --ui-text-secondary: #c6cace;
+  --ui-text-muted: #999fa4;
+  --ui-text-inverse: var(--ui-ink);
 
-  --ui-accent-grad: linear-gradient(135deg, #f6de86 0%, #e5b73e 100%);
-  --ui-accent-glow: rgba(240, 211, 114, 0.24);
+  --ui-accent-grad: linear-gradient(105deg, var(--ui-signal), var(--ui-signal));
+  --ui-accent-glow: rgba(255, 239, 0, 0.24);
   --ui-select-sweep: linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0.94) 62%, rgba(255, 255, 255, 0.24) 90%, rgba(255, 255, 255, 0) 100%);
   --ui-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 
@@ -74,9 +90,9 @@
   --ui-ch-plane-inner: #dcd0ff;
   --ui-ch-plane-fill: rgba(177, 151, 252, 0.15);
 
-  --ui-state-select: #f0d372;
-  --ui-state-select-inner: #f6de86;
-  --ui-state-select-fill: rgba(240, 211, 114, 0.16);
+  --ui-state-select: var(--ui-signal);
+  --ui-state-select-inner: #fff78f;
+  --ui-state-select-fill: rgba(255, 239, 0, 0.16);
 
   --ui-state-warn: #ffb800;
   --ui-state-warn-fill: rgba(255, 184, 0, 0.16);
@@ -91,11 +107,11 @@
   --ui-state-safe-fill: rgba(60, 214, 159, 0.15);
 
   /* ========================================================================
-     字体栈、字阶、倒角（C4 外柔内锐）、4px 空间栅格、Z-Index 与动效令牌
+     字体栈、字阶、倒角（制图切角）、4px 空间栅格、Z-Index 与动效令牌
      ======================================================================== */
-  --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "Impact", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
-  --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
-  --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+  --ui-font-display: Anybody, FieldSC, "Bahnschrift Condensed", "DIN Condensed", "Impact", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --ui-font-sans: Anybody, FieldSC, "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --ui-font-mono: Martian, "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
 
   --ui-fs-2xs: 10px;
   --ui-fs-xs: 11px;
@@ -105,15 +121,15 @@
   --ui-fs-xl: 20px;
   --ui-fs-2xl: 26px;
 
-  /* C4 外柔内锐倒角体系 */
-  --ui-r-surface: 12px;
-  --ui-r-surface-lg: 16px;
-  --ui-r-control: 5px;
-  --ui-r-sm: 4px;
+  /* 制图切角倒角体系 */
+  --ui-r-surface: 3px;
+  --ui-r-surface-lg: 4px;
+  --ui-r-control: 2px;
+  --ui-r-sm: 2px;
   --ui-r-pill: 9999px;
   /* 向下兼容旧圆角/切角变量名 */
-  --ui-radius-xs: 4px;
-  --ui-radius-sm: 5px;
+  --ui-radius-xs: 2px;
+  --ui-radius-sm: 2px;
   --ui-chamfer-sm: 6px;
   --ui-chamfer-md: 10px;
 
@@ -139,7 +155,7 @@
   --ui-z-overlay: 400;
   --ui-z-system: 500;
 
-  /* 阴影与 V2.3 物理弹力流体（M2 Kinetic Spring）全局动效令牌 */
+  /* 阴影与 V3.0 控件响应全局动效令牌 */
   --ui-shadow-pod: 0 14px 36px rgba(4, 5, 10, 0.52), 0 4px 12px rgba(0, 0, 0, 0.30);
   --ui-motion-scale: 1;
   --ui-dur-instant: calc(90ms * var(--ui-motion-scale));
@@ -152,7 +168,7 @@
   --ui-dur-fast: var(--ui-dur-micro);
   --ui-dur-mid: var(--ui-dur-standard);
 
-  /* 方案 2 物理弹力流体曲线（受控微过冲入场 + 干净快撤离场，严禁容器 transform: scale） */
+  /* 控件弹力曲线（受控微过冲入场 + 干净快撤离场，严禁容器 transform: scale） */
   --ui-ease-enter: cubic-bezier(0.22, 1.28, 0.36, 1);
   --ui-ease-out: var(--ui-ease-enter);
   --ui-ease-exit: cubic-bezier(0.42, 0, 0.72, 1);
@@ -232,7 +248,7 @@
 }
 
 /* ==========================================================================
-   V2.3 全局动效档位作用域（物理弹力 spring / 电竞极速 esports / 无障碍极简 reduced）
+   V3.0 全局动效档位作用域（物理弹力 spring / 电竞极速 esports / 无障碍极简 reduced）
    ========================================================================== */
 [data-ui-motion="spring"] {
   --ui-motion-scale: 1;
@@ -310,7 +326,7 @@
 }
 
 /* ==========================================================================
-   V2.3 全局 HUD 材质分层作用域（L1 轻烟炭毛玻璃 glass / 极速实底 solid）
+   V3.0 全局 HUD 材质分层作用域（L1 轻烟炭毛玻璃 glass / 极速实底 solid）
    ========================================================================== */
 [data-ui-glass="glass"] {
   --ui-bg-pod: rgba(13, 15, 22, 0.74);

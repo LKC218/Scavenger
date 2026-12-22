@@ -11,7 +11,7 @@ body {
   margin: 0;
   min-height: 100dvh;
   background:
-    radial-gradient(960px 440px at 80% -8%, rgba(240, 211, 114, 0.085), transparent 64%),
+    radial-gradient(960px 440px at 80% -8%, rgba(255, 239, 0, 0.085), transparent 64%),
     radial-gradient(720px 380px at 14% 22%, rgba(56, 229, 192, 0.045), transparent 60%),
     var(--ui-bg-canvas);
   color: var(--ui-text-primary);
@@ -376,7 +376,7 @@ body {
 
 .brand-sigil-chip.is-dark {
   background: var(--ui-bg-pod-elevated);
-  border: 1px solid rgba(240, 211, 114, 0.42);
+  border: 1px solid rgba(255, 239, 0, 0.42);
   color: var(--ui-state-select);
 }
 
@@ -1363,7 +1363,7 @@ body {
   background: rgba(14, 16, 24, 0.88);
 }
 
-/* ====== Section 09 · V2.3 物理弹力流体动效实验室 ====== */
+/* ====== Section 09 · V3.0 控件响应实验室 ====== */
 .v23-motion-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1572,3 +1572,36 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* 制图手册使用真实令牌与正式指针求解器。 */
+.ui-field-manual {
+  display:grid; grid-template-columns:1.15fr 1fr; gap:4%; align-items:stretch;
+  padding:clamp(20px,3vw,54px); background:var(--ui-dot-grid),var(--ui-paper); color:var(--ui-ink);
+  border-top:5px solid var(--ui-signal);
+}
+.ui-field-manual small{font:650 11px var(--ui-font-mono);letter-spacing:.08em}
+.ui-field-manual h2{margin:22px 0 12px;font:900 clamp(28px,3.4vw,70px)/1.14 var(--ui-font-display);letter-spacing:-.045em}
+.ui-field-manual p{margin:0;max-width:42em;font-size:15px;line-height:1.7;font-weight:580}
+.field-samples{display:grid;grid-template-columns:repeat(4,1fr);margin-top:26px;border-block:1px solid var(--ui-ink)}
+.field-samples span{display:flex;align-items:end;min-height:72px;padding:9px;font:650 11px var(--ui-font-mono)}
+.field-samples span:nth-child(even){color:white}
+.field-proof{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,1fr);align-items:center;gap:20px;padding:5%;
+ background:var(--ui-bg-pod-elevated);color:var(--ui-paper);clip-path:var(--ui-cut-end)
+}
+.field-proof svg{width:100%;max-height:242px}
+.field-proof h3{font-size:clamp(18px,1.55vw,28px);font-weight:850;margin:10px 0}
+.field-proof input{display:block;width:100%;margin:12px 0 18px;accent-color:var(--ui-signal)}
+.field-proof output{font:600 12px var(--ui-font-mono);color:var(--ui-signal)}
+.spec-topbar{border-bottom:1px solid var(--ui-line-strong);box-shadow:none}
+.spec-brand h1{font-weight:900;letter-spacing:-.025em}
+.spec-section{border-radius:0;box-shadow:none}
+@media(max-width:1060px){.ui-field-manual{grid-template-columns:1fr;gap:22px}.field-proof svg{max-height:160px}.field-proof{padding:20px}}
+@media(max-width:600px){.field-samples{grid-template-columns:1fr 1fr}.field-samples span{min-height:46px}.field-proof{padding:12px;gap:8px}}
+
+
+.field-recipes { margin-top:14px; font:500 12px/1.6 var(--ui-font-mono) }
+.field-recipes summary { cursor:pointer; font-family:var(--ui-font-sans); font-weight:700 }
+.field-recipes dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 16px }
+.field-recipes dd { margin:0; overflow-wrap:anywhere }
+.field-recipes dt { font-weight:700 }

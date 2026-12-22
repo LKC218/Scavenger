@@ -1,6 +1,6 @@
 /**
- * Scavenger 全站共享系统设置双刃模块（Code SSOT V2.3 · 方案 A 电影指挥刃）。
- * 由主入口 `/settings` 与 `/play` 战局暂停层 1:1 共享挂载，保持 4 模块 16 项偏好、右侧实时示意刃与 DualSense 五态诊断完全一致。
+ * Scavenger V3.0 共享系统设置面板。
+ * 主入口 `/settings` 与 `/play` 暂停层共用偏好、实时预览与手柄诊断。
  */
 import {
   DEFAULT_UI_PREFS,
@@ -18,8 +18,8 @@ import { readSemanticPalette } from '/ui/图标与标绘.mjs';
 
 export const SETTINGS_CAT_META = Object.freeze({
   video: { eyebrow: '01 // VIDEO & OPTICS', title: '画面与视效', firstPreview: 'aspect' },
-  hud: { eyebrow: '02 // HUD & SCALE', title: '界面与 HUD', firstPreview: 'radar' },
-  audio: { eyebrow: '03 // AUDIO & MIX', title: '音频与混音', firstPreview: 'sfx' },
+  hud: { eyebrow: '02 // HUD & SCALE', title: '界面与地图', firstPreview: 'radar' },
+  audio: { eyebrow: '03 // AUDIO & MIX', title: '音频与混音', firstPreview: 'vehAudio' },
   gamepad: { eyebrow: '04 // INPUT & DUALSENSE', title: '操控与手柄', firstPreview: 'prompt' },
 });
 
@@ -34,7 +34,7 @@ function fallbackSteamInputHeuristic({ gamepads = [], hidConnected = false } = {
   for (const pad of pads) {
     const id = String(pad.id || '').toLowerCase();
     if (/xinput|xbox 360|virtual|vjoy|steam/i.test(id)) {
-      reasons.push('检测到标准虚拟/Xbox 映射手柄，若实际接入为 PS5 DualSense 且无法授权 WebHID，通常被 Steam Input 拦截');
+      reasons.push('手柄被识别为通用手柄。如果 DualSense 无法授权，请检查 Steam 输入设置。');
     }
   }
   return { suspected: reasons.length > 0, reasons };
@@ -49,10 +49,10 @@ export function resolveDualSenseDiagnosticState({ gamepads = [], driverState = n
   if (dsConnected && transport === 'usb') {
     return {
       state: 'tier2_usb',
-      badgeText: 'Tier 2 · USB WebHID',
+      badgeText: 'USB 增强模式',
       badgeTone: 'safe',
-      title: 'Sony DualSense (USB-C WebHID) 已激活',
-      desc: '已接管原生 USB 0x02 双向通道：自适应扳机、RGB 灯条、5 颗指示灯、触控板与高精度 IMU 均已就绪。',
+      title: 'DualSense 已通过 USB 连接',
+      desc: '可使用自适应扳机、灯光、触控板和体感功能。',
       padName: dsPad?.id || driverState?.productName || 'DualSense USB',
       steamConflict: false,
     };
@@ -60,12 +60,12 @@ export function resolveDualSenseDiagnosticState({ gamepads = [], driverState = n
   if (dsConnected && transport === 'bluetooth') {
     return {
       state: 'tier2_bt',
-      badgeText: 'Tier 2 · 蓝牙 0x31',
+      badgeText: '蓝牙增强模式',
       badgeTone: 'safe',
-      title: 'Sony DualSense (Bluetooth 0x31) 已激活',
+      title: 'DualSense 已通过蓝牙连接',
       desc: driverState?.feature05Unlocked
-        ? '已完成 Feature Report 0x05 蓝牙校准解锁与 0xA2 IEEE CRC-32 全报文握手，无线完整功能就绪。'
-        : '蓝牙 WebHID 已连接，正在同步完整 77B 传感器报告与扳机通道。',
+        ? '蓝牙增强功能已就绪。'
+        : '正在连接体感传感器和自适应扳机。',
       padName: dsPad?.id || driverState?.productName || 'DualSense BT',
       steamConflict: false,
     };
@@ -81,8 +81,8 @@ export function resolveDualSenseDiagnosticState({ gamepads = [], driverState = n
       state: 'steam_conflict',
       badgeText: '疑似 Steam 冲突',
       badgeTone: 'warn',
-      title: '检测到疑似 Steam Input / 虚拟手柄接管冲突',
-      desc: (steamHint.reasons && steamHint.reasons[0]) || '标准手柄已识别，但疑似被 Steam Input 拦截原生 Sony DualSense HID 接口。',
+      title: 'Steam 输入设置可能影响手柄连接',
+      desc: (steamHint.reasons && steamHint.reasons[0]) || '已识别通用手柄。Steam 输入设置可能影响 DualSense 授权。',
       padName: dsPad?.id || '虚拟手柄',
       steamConflict: true,
     };
@@ -90,12 +90,12 @@ export function resolveDualSenseDiagnosticState({ gamepads = [], driverState = n
   if (connectedPads.length > 0) {
     return {
       state: 'tier1_pending_hid',
-      badgeText: 'Tier 1 · 标准手柄',
+      badgeText: '通用模式',
       badgeTone: 'select',
-      title: '已识别标准手柄（Tier 1 通用模式）',
+      title: '已连接通用手柄',
       desc: driverState?.supported === false
-        ? '当前浏览器不支持 WebHID API，已自动平稳降级至 Tier 1 全量通用手柄操控。'
-        : '全量实战与大厅操控立即可用；若使用 PS5 DualSense，可点击下方按钮授权 WebHID 解锁扳机与触控板增强。',
+        ? '浏览器不支持增强功能，仍可使用通用手柄操作。'
+        : '现在可以使用手柄。授权 DualSense 后还可使用自适应扳机和触控板。',
       padName: dsPad?.id || 'Standard Gamepad',
       steamConflict: false,
     };
@@ -106,8 +106,8 @@ export function resolveDualSenseDiagnosticState({ gamepads = [], driverState = n
     badgeTone: 'muted',
     title: '未检测到已连接手柄',
     desc: driverState?.supported === false
-      ? '当前浏览器不支持 WebHID；接入任意标准手柄仍可启用 Tier 1 通用模式。'
-      : '接入任意 Xbox / PlayStation 标准手柄即可启用 Tier 1 通用操作；授权 Sony DualSense WebHID 可解锁自适应扳机、灯条与触控板增强。',
+      ? '浏览器不支持增强功能，请连接手柄使用通用模式。'
+      : '连接手柄即可使用。授权 DualSense 后还可使用自适应扳机、灯光和触控板。',
     padName: '无设备',
     steamConflict: false,
   };
@@ -197,7 +197,7 @@ function buildSettingsMarkup({
         ${headerNavHtml || ''}
       </div>
       <div class="${rightCls}">
-        <div class="set-sync-badge"><span class="set-sync-dot" aria-hidden="true"></span><span>自动保存</span></div>
+        <div class="set-sync-badge" role="status"><span class="set-sync-dot" aria-hidden="true"></span><span>自动保存</span></div>
         <button type="button" class="ui-btn ui-btn--sm set-reset-btn" id="${ids.resetPrefs}" title="恢复全部参数默认 [R]">
           <span>恢复默认</span>
           <kbd class="ui-kbd">R</kbd>
@@ -220,7 +220,7 @@ function buildSettingsMarkup({
             </button>
             <button type="button" class="set-cat-btn ui-spotlight" data-cat="hud" role="tab" aria-selected="false">
               <span class="set-cat-idx ui-mono">02</span>
-              <span class="set-cat-label"><strong>界面与 HUD</strong></span>
+              <span class="set-cat-label"><strong>界面与地图</strong></span>
             </button>
             <button type="button" class="set-cat-btn ui-spotlight" data-cat="audio" role="tab" aria-selected="false">
               <span class="set-cat-idx ui-mono">03</span>
@@ -244,17 +244,17 @@ function buildSettingsMarkup({
           <div class="set-cat-pane" data-pane="video">
             <div class="set-row ui-spotlight is-focused" data-preview="aspect" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">画幅模式</span>
-                <span class="set-row-brief">540p 全屏自适应或 16:9 / 21:9</span>
+                <span class="set-row-title">画面比例</span>
+                <span class="set-row-brief">自适应或固定为 16:9、21:9</span>
               </div>
               <div class="set-row-ctrl">
                 <div class="ui-select set-ctrl-select" id="${ids.aspectSelect}" data-value="full">
-                  <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="画幅模式">
-                    <span class="ui-select-val"><span class="ui-select-txt">全屏 540p</span></span>
+                  <button type="button" class="ui-select-trigger" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-label="画面比例">
+                    <span class="ui-select-val"><span class="ui-select-txt">自适应</span></span>
                     ${SELECT_CHEV_SVG}
                   </button>
                   <div class="ui-select-menu" role="listbox" hidden>
-                    <button type="button" class="ui-select-option" role="option" data-val="full" aria-selected="true"><span class="ui-select-option-title">全屏 540p</span>${SELECT_CHECK_SVG}</button>
+                    <button type="button" class="ui-select-option" role="option" data-val="full" aria-selected="true"><span class="ui-select-option-title">自适应</span>${SELECT_CHECK_SVG}</button>
                     <button type="button" class="ui-select-option" role="option" data-val="16:9" aria-selected="false"><span class="ui-select-option-title">16:9</span>${SELECT_CHECK_SVG}</button>
                     <button type="button" class="ui-select-option" role="option" data-val="21:9" aria-selected="false"><span class="ui-select-option-title">21:9 超宽</span>${SELECT_CHECK_SVG}</button>
                   </div>
@@ -264,18 +264,18 @@ function buildSettingsMarkup({
 
             <div class="set-row ui-spotlight" data-preview="bloom" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">HDR 辉光</span>
+                <span class="set-row-title">辉光</span>
                 <span class="set-row-brief">增强爆炸与曳光弹溢光</span>
               </div>
               <div class="set-row-ctrl">
-                <button type="button" class="ui-toggle" id="${ids.bloomToggle}" role="switch" aria-checked="true" aria-label="HDR 辉光"></button>
+                <button type="button" class="ui-toggle" id="${ids.bloomToggle}" role="switch" aria-checked="true" aria-label="辉光"></button>
               </div>
             </div>
 
             <div class="set-row ui-spotlight" data-preview="dof" tabindex="0">
               <div class="set-row-meta">
                 <span class="set-row-title">远景景深</span>
-                <span class="set-row-brief">仅柔化远景，前景与 HUD 锐利</span>
+                <span class="set-row-brief">仅柔化远景，前景与界面 锐利</span>
               </div>
               <div class="set-row-ctrl">
                 <div class="ui-size-seg set-seg-3" id="${ids.dofSeg}" role="group" aria-label="远景景深">
@@ -290,13 +290,13 @@ function buildSettingsMarkup({
           <div class="set-cat-pane" data-pane="hud" hidden>
             <div class="set-row ui-spotlight" data-preview="radar" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">雷达风格</span>
-                <span class="set-row-brief">小雷达军图，大地图暗绿</span>
+                <span class="set-row-title">地图样式</span>
+                <span class="set-row-brief">设置小地图和战术地图的配色</span>
               </div>
               <div class="set-row-ctrl">
-                <div class="ui-size-seg set-seg-3" id="${ids.minimapThemeSeg}" role="group" aria-label="雷达风格">
-                  <button type="button" class="ui-size-seg-btn active" data-mm-theme="auto">双态</button>
-                  <button type="button" class="ui-size-seg-btn" data-mm-theme="military_glow">军图</button>
+                <div class="ui-size-seg set-seg-3" id="${ids.minimapThemeSeg}" role="group" aria-label="地图样式">
+                  <button type="button" class="ui-size-seg-btn active" data-mm-theme="auto">自动</button>
+                  <button type="button" class="ui-size-seg-btn" data-mm-theme="military_glow">地形</button>
                   <button type="button" class="ui-size-seg-btn" data-mm-theme="phosphor_radar">暗绿</button>
                 </div>
               </div>
@@ -304,11 +304,11 @@ function buildSettingsMarkup({
 
             <div class="set-row ui-spotlight" data-preview="size" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">界面尺码</span>
-                <span class="set-row-brief">原生字号与按钮高度</span>
+                <span class="set-row-title">界面大小</span>
+                <span class="set-row-brief">文字和按钮的大小</span>
               </div>
               <div class="set-row-ctrl">
-                <div class="ui-size-seg set-seg-3" id="${ids.sizeSeg}" role="group" aria-label="界面尺码">
+                <div class="ui-size-seg set-seg-3" id="${ids.sizeSeg}" role="group" aria-label="界面大小">
                   <button type="button" class="ui-size-seg-btn" data-size="compact">紧凑</button>
                   <button type="button" class="ui-size-seg-btn active" data-size="lg">标准</button>
                   <button type="button" class="ui-size-seg-btn" data-size="xl">超大</button>
@@ -319,72 +319,49 @@ function buildSettingsMarkup({
             <div class="set-row ui-spotlight" data-preview="motion" tabindex="0">
               <div class="set-row-meta">
                 <span class="set-row-title">动效档位</span>
-                <span class="set-row-brief">弹力过渡 / 极速 / 关闭</span>
+                <span class="set-row-brief">调整菜单和按钮的过渡效果</span>
               </div>
               <div class="set-row-ctrl">
                 <div class="ui-size-seg set-seg-3" id="${ids.motionSeg}" role="group" aria-label="动效档位">
                   <button type="button" class="ui-size-seg-btn active" data-motion="spring">弹力</button>
-                  <button type="button" class="ui-size-seg-btn" data-motion="esports">极速</button>
-                  <button type="button" class="ui-size-seg-btn" data-motion="reduced">关闭</button>
+                  <button type="button" class="ui-size-seg-btn" data-motion="esports">快速</button>
+                  <button type="button" class="ui-size-seg-btn" data-motion="reduced">减少动效</button>
                 </div>
               </div>
             </div>
 
             <div class="set-row ui-spotlight" data-preview="hudGlass" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">HUD 材质</span>
-                <span class="set-row-brief">L1 轻烟炭毛玻璃 / 极速实底</span>
+                <span class="set-row-title">界面背景</span>
+                <span class="set-row-brief">磨砂 / 不透明</span>
               </div>
               <div class="set-row-ctrl">
-                <div class="ui-size-seg set-seg-2" id="${ids.hudGlassSeg}" role="group" aria-label="HUD 材质">
-                  <button type="button" class="ui-size-seg-btn active" data-glass="glass">毛玻璃</button>
-                  <button type="button" class="ui-size-seg-btn" data-glass="solid">极速实底</button>
+                <div class="ui-size-seg set-seg-2" id="${ids.hudGlassSeg}" role="group" aria-label="界面背景">
+                  <button type="button" class="ui-size-seg-btn active" data-glass="glass">磨砂</button>
+                  <button type="button" class="ui-size-seg-btn" data-glass="solid">不透明</button>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="set-cat-pane" data-pane="audio" hidden>
-            <div class="set-row ui-spotlight" data-preview="sfx" tabindex="0">
-              <div class="set-row-meta">
-                <span class="set-row-title">界面提示音</span>
-                <span class="set-row-brief">菜单与编队确认音效</span>
-              </div>
-              <div class="set-row-ctrl">
-                <button type="button" class="ui-btn ui-btn--sm" id="${ids.testSfx}">试听</button>
-                <button type="button" class="ui-toggle" id="${ids.sfxToggle}" role="switch" aria-checked="true" aria-label="界面提示音"></button>
-              </div>
-            </div>
-
-            <div class="set-row ui-spotlight" data-preview="sfxVol" tabindex="0">
-              <div class="set-row-meta">
-                <span class="set-row-title">提示音量</span>
-              </div>
-              <div class="set-row-ctrl">
-                <div class="set-slider-wrap">
-                  <input type="range" class="ui-range" id="${ids.volRange}" min="0" max="100" value="35" aria-label="提示音量" />
-                  <span class="set-slider-val ui-mono" id="${ids.volTxt}">35%</span>
-                </div>
-              </div>
-            </div>
-
             <div class="set-row ui-spotlight" data-preview="vehAudio" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">载具引擎音</span>
-                <span class="set-row-brief">战场 3D 空间引擎混音</span>
+                <span class="set-row-title">引擎与无线电</span>
+                <span class="set-row-brief">控制战场载具声和无线电报话</span>
               </div>
               <div class="set-row-ctrl">
-                <button type="button" class="ui-toggle" id="${ids.vehAudioToggle}" role="switch" aria-checked="true" aria-label="载具引擎音"></button>
+                <button type="button" class="ui-toggle" id="${ids.vehAudioToggle}" role="switch" aria-checked="true" aria-label="引擎与无线电"></button>
               </div>
             </div>
 
             <div class="set-row ui-spotlight" data-preview="vehVol" tabindex="0">
               <div class="set-row-meta">
-                <span class="set-row-title">引擎音量</span>
+                <span class="set-row-title">引擎与无线电音量</span>
               </div>
               <div class="set-row-ctrl">
                 <div class="set-slider-wrap">
-                  <input type="range" class="ui-range" id="${ids.vehVolRange}" min="0" max="100" value="45" aria-label="引擎音量" />
+                  <input type="range" class="ui-range" id="${ids.vehVolRange}" min="0" max="100" value="45" aria-label="引擎与无线电音量" />
                   <span class="set-slider-val ui-mono" id="${ids.vehVolTxt}">45%</span>
                 </div>
               </div>
@@ -397,27 +374,27 @@ function buildSettingsMarkup({
                 <strong id="${ids.dsDiagTitle}">DualSense 未连接</strong>
                 <span class="ui-badge" id="${ids.dsStateBadge}" data-tone="muted">未连接</span>
               </div>
-              <p class="settings-hint ds-diag-desc" id="${ids.dsDiagDesc}">接入标准手柄即可启用通用操控，授权 WebHID 解锁扳机与触控板。</p>
+              <p class="settings-hint ds-diag-desc" id="${ids.dsDiagDesc}">接入标准手柄即可启用通用操控，授权 DualSense 解锁扳机与触控板。</p>
 
               <div class="ds-diag-kv-row">
-                <div class="ds-diag-kv"><span>协议</span><b class="ui-mono" id="${ids.dsTransport}">未授权</b></div>
+                <div class="ds-diag-kv"><span>连接方式</span><b class="ui-mono" id="${ids.dsTransport}">未授权</b></div>
                 <div class="ds-diag-kv"><span>电量</span><b class="ui-mono" id="${ids.dsBattery}">--</b></div>
                 <div class="ds-diag-kv"><span>设备</span><b class="ui-mono" id="${ids.dsPadName}">无设备</b></div>
-                <div class="ds-diag-kv"><span>蓝牙</span><b class="ui-mono" id="${ids.dsFeat05}">--</b></div>
+                <div class="ds-diag-kv"><span>增强功能</span><b class="ui-mono" id="${ids.dsFeat05}">--</b></div>
               </div>
 
               <div class="ds-steam-guide" id="${ids.dsSteamGuide}" hidden>
                 <strong>检测到疑似 Steam Input 冲突</strong>
                 <ol>
                   <li>在 Steam「设置 → 控制器」关闭 PlayStation 控制器输入支持。</li>
-                  <li>重新插拔数据线，或点击下方重新授权 WebHID。</li>
+                  <li>重新插拔数据线，或点击下方重新授权 DualSense。</li>
                 </ol>
               </div>
 
               <div class="ds-diag-actions">
                 <button type="button" class="ui-btn ui-btn--sm set-ds-auth-btn" id="${ids.dsAuth}">授权 DualSense</button>
                 <button type="button" class="ui-btn ui-btn--sm" id="${ids.dsReconnect}">重连</button>
-                <button type="button" class="ui-btn ui-btn--sm" id="${ids.dsZero}">清零</button>
+                <button type="button" class="ui-btn ui-btn--sm" id="${ids.dsZero}" title="停止扳机阻力、震动和灯光">停止反馈</button>
                 <a class="ui-btn ui-btn--sm ui-btn--ghost" href="${escapeAttr(dualsenseLabUrl)}" target="_blank" rel="noopener">试验台 ↗</a>
               </div>
             </div>
@@ -485,13 +462,13 @@ function buildSettingsMarkup({
             </div>
 
             <details class="set-exp-fold" id="${ids.expFold}">
-              <summary>预留选项</summary>
+              <summary>尚未开放</summary>
               <div class="set-row ui-spotlight" data-preview="speaker" tabindex="0">
                 <div class="set-row-meta">
                   <span class="set-row-title">手柄扬声器</span>
                 </div>
                 <div class="set-row-ctrl">
-                  <button type="button" class="ui-toggle" id="${ids.dsSpeakerToggle}" role="switch" aria-checked="false" aria-label="手柄扬声器"></button>
+                  <button type="button" class="ui-toggle" id="${ids.dsSpeakerToggle}" disabled role="switch" aria-checked="false" aria-label="手柄扬声器"></button>
                 </div>
               </div>
             </details>
@@ -504,7 +481,7 @@ function buildSettingsMarkup({
         <div class="set-preview-stage" id="${ids.previewStage}"></div>
         <div class="set-preview-body">
           <span class="ui-eyebrow">LIVE PREVIEW // 实时示意</span>
-          <h4 id="${ids.previewTitle}">画幅模式</h4>
+          <h4 id="${ids.previewTitle}">画面比例</h4>
           <p class="set-preview-desc" id="${ids.previewDesc}"></p>
         </div>
       </aside>
@@ -626,8 +603,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
         const y = (156 - h) / 2;
         const label = a === '16:9' ? '960×540' : (a === '21:9' ? '1280×540' : 'FULL 540P');
         return {
-          title: '画幅模式',
-          desc: '默认全屏 540p 零黑边，也可切换 16:9 或 21:9 超宽取景。',
+          title: '画面比例',
+          desc: '自适应会填满窗口。固定比例可能出现黑边，浏览器全屏需单独切换。',
           html: `<svg width="280" height="156" viewBox="0 0 280 156">
             <rect x="8" y="8" width="264" height="140" rx="6" fill="var(--ui-bg-canvas)" stroke="var(--ui-line-base)" stroke-dasharray="4 4"/>
             <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="var(--ui-state-select-fill)" stroke="${pal.select}" stroke-width="2"/>
@@ -638,7 +615,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       bloom: () => {
         const on = Boolean(prefs.bloomEnabled);
         return {
-          title: 'HDR 辉光',
+          title: '辉光',
           desc: '增强爆炸火光与曳光弹溢光，保持场景锐利。',
           html: `<svg width="260" height="148" viewBox="0 0 260 148">
             <defs><radialGradient id="${ids.bloomGrad}"><stop offset="0%" stop-color="#fff4c4" stop-opacity="${on ? 0.95 : 0.7}"/><stop offset="45%" stop-color="${pal.plane}" stop-opacity="${on ? 0.55 : 0}"/><stop offset="100%" stop-color="${pal.plane}" stop-opacity="0"/></radialGradient></defs>
@@ -654,12 +631,12 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
         const label = d === 'off' ? '锐利' : (d === 'soft' ? '轻柔虚化' : '明显虚化');
         return {
           title: '远景景深',
-          desc: '仅柔化远方地貌，前景单位与 HUD 始终锐利。',
+          desc: '仅柔化远方地貌，前景单位与界面 始终锐利。',
           html: `<svg width="260" height="148" viewBox="0 0 260 148">
             <rect x="16" y="20" width="228" height="34" rx="5" fill="var(--ui-bg-pod-2)" opacity="${d === 'off' ? 1 : (d === 'soft' ? 0.58 : 0.34)}"/>
             <text x="130" y="41" text-anchor="middle" fill="var(--ui-text-secondary)" font-size="11">远景（${label}）</text>
             <rect x="16" y="64" width="228" height="62" rx="6" fill="var(--ui-bg-pod)" stroke="${pal.ground}" stroke-width="1.5"/>
-            <text x="130" y="99" text-anchor="middle" fill="${pal.ground}" font-size="12" font-weight="700">前景与 HUD · 锐利</text>
+            <text x="130" y="99" text-anchor="middle" fill="${pal.ground}" font-size="12" font-weight="700">前景与界面 · 锐利</text>
           </svg>`,
         };
       },
@@ -670,17 +647,17 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
         const rightCol = m === 'military_glow' ? '#252c26' : '#0b261b';
         const rightGrid = m === 'military_glow' ? pal.select : pal.ground;
         return {
-          title: '雷达风格',
-          desc: '双态模式：小雷达军图微光，按 M 大地图自动切暗绿屏。',
+          title: '地图样式',
+          desc: m === 'auto' ? '小地图显示地形，按 M 展开战术地图时切换为暗绿。' : `小地图和战术地图都使用${m === 'military_glow' ? '地形' : '暗绿'}样式。`,
           html: `<svg width="268" height="146" viewBox="0 0 268 146">
             <rect x="14" y="20" width="110" height="98" rx="7" fill="${leftCol}" stroke="${leftGrid}" stroke-opacity="0.7"/>
             <circle cx="69" cy="69" r="30" fill="none" stroke="${leftGrid}" stroke-opacity="0.35"/>
             <circle cx="62" cy="64" r="3.5" fill="${pal.select}"/>
-            <text x="69" y="134" text-anchor="middle" fill="var(--ui-text-secondary)" font-size="10.5">小雷达</text>
+            <text x="69" y="134" text-anchor="middle" fill="var(--ui-text-secondary)" font-size="10.5">小地图</text>
             <rect x="144" y="20" width="110" height="98" rx="7" fill="${rightCol}" stroke="${rightGrid}" stroke-opacity="0.75"/>
             <circle cx="199" cy="69" r="34" fill="none" stroke="${rightGrid}" stroke-opacity="0.4"/>
             <line x1="199" y1="69" x2="225" y2="48" stroke="${rightGrid}" stroke-width="2"/>
-            <text x="199" y="134" text-anchor="middle" fill="var(--ui-text-secondary)" font-size="10.5">大地图</text>
+            <text x="199" y="134" text-anchor="middle" fill="var(--ui-text-secondary)" font-size="10.5">战术地图</text>
           </svg>`,
         };
       },
@@ -689,23 +666,23 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
         const h = sz === 'compact' ? 24 : (sz === 'xl' ? 40 : 32);
         const fs = sz === 'compact' ? 11 : (sz === 'xl' ? 14 : 12.5);
         return {
-          title: '界面尺码',
-          desc: '原生调整字号与按钮高度，无缩放发虚。',
+          title: '界面大小',
+          desc: '调整文字和按钮的大小，不改变游戏画面的分辨率。',
           html: `<div style="height:${h}px;padding:0 18px;border-radius:var(--ui-r-sm);background:var(--ui-state-select);color:var(--ui-text-inverse);font-weight:800;font-size:${fs}px;display:flex;align-items:center">确认部署</div>`,
         };
       },
       motion: () => ({
         title: '动效档位',
-        desc: '弹力带轻回弹，极速去过冲，关闭则全部瞬切。',
+        desc: '弹力带有回弹，快速缩短过渡时间，减少动效可跳过多数过渡。',
         html: '<div class="set-motion-demo-track"><div class="set-motion-demo-pill"></div></div>',
       }),
       hudGlass: () => {
         const isGlass = (prefs.hudGlassMode || 'glass') === 'glass';
         return {
-          title: 'HUD 材质',
+          title: '界面背景',
           desc: isGlass
-            ? 'L1 轻烟炭毛玻璃（blur 10px + 微光顶边），顶栏与底舱一体通透。'
-            : '极速实底模式：关闭常驻 HUD 模糊滤镜，最大化低配核显帧率余量。',
+            ? '半透明背景，模糊后方场景。'
+            : '使用实色背景，关闭模糊效果以减轻性能负担。',
           html: `<div style="position:relative;width:248px;height:112px;border-radius:10px;overflow:hidden;border:1px solid var(--ui-line-base);background:linear-gradient(135deg,#6f7a58 0%,#9e9b76 46%,#3d5a58 100%)">
             <div style="position:absolute;inset:0;background:radial-gradient(circle at 28% 35%,rgba(240,211,114,0.48),transparent 42%),radial-gradient(circle at 75% 70%,rgba(56,229,192,0.38),transparent 46%)"></div>
             <div style="position:relative;margin:18px auto 0;width:196px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:${isGlass ? 'rgba(13,15,22,0.74)' : 'rgba(19,20,28,0.96)'};${isGlass ? 'backdrop-filter:blur(10px) saturate(1.16);-webkit-backdrop-filter:blur(10px) saturate(1.16);' : ''}box-shadow:inset 0 1px 0 rgba(255,255,255,0.13),0 8px 20px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -733,8 +710,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
           .map(v => `<span style="width:10px;height:${on ? Math.max(8, Math.round(v * (vehVolPct / 100) * 64 + 8)) : 6}px;border-radius:3px;background:${on ? 'var(--ui-ch-ground)' : 'var(--ui-line-strong)'};transition:height 180ms"></span>`)
           .join('');
         return {
-          title: '载具引擎音',
-          desc: '3D 空间引擎混音，镜头拉高自动淡出。',
+          title: '引擎与无线电',
+          desc: '拉远镜头时引擎声逐渐减弱，无线电音量保持不变。',
           html: `<div style="display:flex;align-items:flex-end;gap:6px;height:68px">${bars}</div>`,
         };
       },
@@ -781,8 +758,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       },
       speaker: () => ({
         title: '手柄扬声器',
-        desc: '远期电台声效预留开关。',
-        html: '<div style="font-size:12px;color:var(--ui-text-muted)">预留项</div>',
+        desc: '手柄扬声器尚未开放。',
+        html: '<div style="font-size:12px;color:var(--ui-text-muted)">尚未开放</div>',
       }),
     };
 
@@ -838,8 +815,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     if (descEl) descEl.textContent = diag.desc;
     if (transportEl) {
       transportEl.textContent = drvState.connected
-        ? (drvState.transport === 'bluetooth' ? 'Bluetooth (0x31)' : 'USB-C (0x02)')
-        : (drvState.supported === false ? '不支持 WebHID' : '未授权');
+        ? (drvState.transport === 'bluetooth' ? '蓝牙' : 'USB')
+        : (drvState.supported === false ? '不支持增强功能' : '未授权');
     }
     if (batEl) {
       const bat = drvState.battery;
@@ -855,13 +832,13 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       feat05El.textContent = !drvState.connected
         ? '--'
         : drvState.transport === 'usb'
-          ? 'USB 直通'
-          : (drvState.feature05Unlocked ? '0x05 已解锁' : '基础 9B');
+          ? '已就绪'
+          : (drvState.feature05Unlocked ? '已就绪' : '基础模式');
     }
     if (steamEl) steamEl.hidden = !diag.steamConflict;
     if (authBtn) {
       authBtn.disabled = drvState.supported === false;
-      authBtn.textContent = drvState.connected ? '切换/重新授权 WebHID' : '授权 DualSense (WebHID)';
+      authBtn.textContent = drvState.connected ? '重新授权' : '授权 DualSense';
     }
     if (zeroBtn) zeroBtn.disabled = !drvState.connected;
     return lastDiagSnapshot;
@@ -996,7 +973,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     if (gyroToggle) gyroToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseGyroEnabled)));
 
     const spkToggle = byId(ids.dsSpeakerToggle);
-    if (spkToggle) spkToggle.setAttribute('aria-checked', String(Boolean(prefs.dualsenseSpeakerEnabled)));
+    if (spkToggle) spkToggle.setAttribute('aria-checked', 'false');
 
     if (isActive()) {
       syncFlips();
@@ -1004,12 +981,25 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     }
   }
 
+  let persisted = true;
+  function persist(patch) {
+    return saveUiPrefs(patch, { onPersist(ok) {
+      const badge = containerEl.querySelector('.set-sync-badge');
+      if (badge) {
+        badge.lastElementChild.textContent = ok ? '已保存' : '未保存 · 仅本页有效';
+        badge.classList.toggle('is-unsaved', !ok);
+      }
+      if (!ok && persisted) notify?.('设置已生效，未能保存', '请允许浏览器保存网站数据，再调整一次设置。', 'warn');
+      persisted = ok;
+    } });
+  }
+
   function applyUpdate(patch, changedKeys, toastInfo = null, { sfxKey = 'toggle', sfxOpts = { resume: true } } = {}) {
-    prefs = saveUiPrefs(patch);
+    prefs = persist(patch);
     syncFromPrefs(prefs);
     if (sfxKey) playUiSfx(sfxKey, sfxOpts);
     onPrefsApplied?.(changedKeys, prefs);
-    if (toastInfo && notify) {
+    if (persisted && toastInfo && notify) {
       notify(toastInfo.title, toastInfo.detail || '', toastInfo.tone || 'select');
     }
     return prefs;
@@ -1043,7 +1033,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
   }
 
   function resetDefaults() {
-    prefs = saveUiPrefs({ ...DEFAULT_UI_PREFS });
+    prefs = persist({ ...DEFAULT_UI_PREFS });
     sizeCtrl?.setSize?.(DEFAULT_UI_PREFS.uiSize || 'lg', { silent: true, isAuto: false });
     motionCtrl?.setLevel?.(DEFAULT_UI_PREFS.motionLevel || 'spring', { silent: true });
     glassCtrl?.setMode?.(DEFAULT_UI_PREFS.hudGlassMode || 'glass', { silent: true });
@@ -1051,9 +1041,9 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     onPrefsApplied?.(Object.keys(DEFAULT_UI_PREFS), prefs);
     renderPreview(activePreviewKey, { animateAccent: true });
     playUiSfx('confirm', { resume: true });
-    notify?.(
+    if (persisted) notify?.(
       '系统与手柄设置已恢复默认',
-      `全屏自适应 (540p) · 标准大号 (lg) · ${UI_MOTION_LABELS[DEFAULT_UI_PREFS.motionLevel]} · ${UI_GLASS_LABELS[DEFAULT_UI_PREFS.hudGlassMode]}`,
+      `自适应 · 标准 · ${UI_MOTION_LABELS[DEFAULT_UI_PREFS.motionLevel]} · ${UI_GLASS_LABELS[DEFAULT_UI_PREFS.hudGlassMode]}`,
       'ground',
     );
   }
@@ -1079,11 +1069,11 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
 
   byId(ids.aspectSelect)?.addEventListener('ui-select-change', e => {
     const nextAspect = ['16:9', '21:9', 'full'].includes(e.detail.value) ? e.detail.value : 'full';
-    const aspectLbl = nextAspect === 'full' ? '全屏 540p' : nextAspect;
+    const aspectLbl = nextAspect === 'full' ? '自适应' : nextAspect;
     applyUpdate(
       { aspect: nextAspect },
       ['aspect'],
-      { title: `画幅模式已设为 ${aspectLbl}`, detail: '540p 复古微缩基线即时同步生效', tone: 'select' },
+      { title: `画面比例已设为 ${aspectLbl}`, detail: '画面比例已生效', tone: 'select' },
     );
   }, { signal });
 
@@ -1093,8 +1083,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       { bloomEnabled: next },
       ['bloomEnabled'],
       {
-        title: `HDR 辉光已${next ? '开启' : '关闭'}`,
-        detail: next ? '爆炸、曳光弹与导弹尾焰启用辉光' : '已切换为直渲输出',
+        title: `辉光已${next ? '开启' : '关闭'}`,
+        detail: next ? '爆炸、曳光弹与导弹尾焰启用辉光' : '已关闭辉光',
         tone: next ? 'ground' : 'warn',
       },
     );
@@ -1110,7 +1100,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       ['dofMode'],
       {
         title: `远景自然景深已设为：${labels[modeVal]}`,
-        detail: modeVal === 'off' ? '已旁路景深后处理，全视角纯锐利输出' : '近中景微缩景深生效，拉高至战略视角自动衰减至 0%',
+        detail: modeVal === 'off' ? '远景不再虚化' : '远景柔化，拉高镜头时逐渐恢复清晰',
         tone: modeVal === 'off' ? 'warn' : 'select',
       },
     );
@@ -1120,16 +1110,16 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     const btn = e.target.closest('[data-mm-theme]');
     if (!btn) return;
     const mmVal = ['auto', 'military_glow', 'phosphor_radar'].includes(btn.dataset.mmTheme) ? btn.dataset.mmTheme : 'auto';
-    const labels = { auto: '双态联动', military_glow: '军图微光', phosphor_radar: '暗绿雷达' };
+    const labels = { auto: '自动', military_glow: '地形', phosphor_radar: '暗绿' };
     const hints = {
-      auto: '小窗军图微光 · 按 M 展开大地图自动切换暗 P31 磷光绿雷达',
-      military_glow: '小窗与展开大地图均锁定军图微光',
-      phosphor_radar: '小窗与展开大地图均锁定暗 P31 磷光绿军用雷达屏',
+      auto: '小地图显示地形，按 M 展开战术地图时切换为暗绿',
+      military_glow: '小地图和战术地图均显示地形',
+      phosphor_radar: '小地图和战术地图均使用暗绿样式',
     };
     applyUpdate(
       { minimapThemeMode: mmVal },
       ['minimapThemeMode'],
-      { title: `战术雷达风格已设为：${labels[mmVal]}`, detail: hints[mmVal], tone: 'select' },
+      { title: `地图样式已设为${labels[mmVal]}`, detail: hints[mmVal], tone: 'select' },
     );
   }, { signal });
 
@@ -1142,7 +1132,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     applyUpdate(
       { uiSize: nextSz },
       ['uiSize'],
-      { title: `界面尺码已设为 ${szLabels[nextSz]}`, detail: `原生 CSS [${nextSz}] 已同步至全站`, tone: 'select' },
+      { title: `界面大小已设为 ${szLabels[nextSz]}`, detail: `文字和按钮大小已更新`, tone: 'select' },
     );
   }, { signal });
 
@@ -1156,7 +1146,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       ['motionLevel'],
       {
         title: `界面动效档位已设为 ${UI_MOTION_LABELS[lvl] || lvl}`,
-        detail: `Code SSOT V2.3 [data-ui-motion="${lvl}"] 已全站生效`,
+        detail: `菜单和按钮的过渡效果已更新`,
         tone: 'select',
       },
     );
@@ -1171,10 +1161,10 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       { hudGlassMode: modeVal },
       ['hudGlassMode'],
       {
-        title: `HUD 材质已设为 ${UI_GLASS_LABELS[modeVal] || modeVal}`,
+        title: `界面背景已设为 ${UI_GLASS_LABELS[modeVal] || modeVal}`,
         detail: modeVal === 'glass'
-          ? '顶栏、卫星钮与底部 HUD 已启用 L1 轻烟炭高斯毛玻璃'
-          : '已切换极速实底渲染（零常驻模糊）',
+          ? '界面背景会模糊后方场景'
+          : '已关闭背景模糊',
         tone: 'select',
       },
     );
@@ -1206,8 +1196,8 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       { vehicleAudioEnabled: next },
       ['vehicleAudioEnabled'],
       {
-        title: `载具引擎环境音已${next ? '开启' : '静音'}`,
-        detail: next ? '最多 8 声部空间混音 · 拉远自动淡出' : '已静音全场景载具引擎声部',
+        title: `引擎与无线电已${next ? '开启' : '静音'}`,
+        detail: next ? '拉远镜头时无线电音量保持不变' : '已关闭引擎声和无线电报话',
         tone: next ? 'ground' : 'warn',
       },
     );
@@ -1234,7 +1224,7 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       ['psConfirmSwap'],
       {
         title: next ? '已开启 PS5 确认/取消互换（○ 确认 / × 取消）' : '已恢复默认键位（× 确认 / ○ 取消）',
-        detail: 'R2 右下 2×2 物理固定四键保持不变',
+        detail: '只交换确认和取消操作',
         tone: 'select',
       },
     );
@@ -1263,15 +1253,6 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
     );
   }, { signal });
 
-  byId(ids.dsSpeakerToggle)?.addEventListener('click', e => {
-    const next = e.currentTarget.getAttribute('aria-checked') !== 'true';
-    applyUpdate(
-      { dualsenseSpeakerEnabled: next },
-      ['dualsenseSpeakerEnabled'],
-      { title: '已更新远期扬声器偏好占位', detail: 'Tier 3 音频外放（SCAV-24）当前尚未启用', tone: 'select' },
-    );
-  }, { signal });
-
   byId(ids.dsAuth)?.addEventListener('click', async () => {
     const drv = await ensureDualSenseModule();
     try {
@@ -1280,13 +1261,13 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       refreshDiagnostics();
       if (st?.connected) {
         playUiSfx('confirm', { resume: true });
-        notify?.('DualSense WebHID 授权成功', `传输：${st.transport === 'bluetooth' ? '蓝牙 0x31' : 'USB 0x02'}`, 'ground');
+        notify?.('DualSense 授权成功', `传输：${st.transport === 'bluetooth' ? '蓝牙' : 'USB'}`, 'ground');
       } else {
-        notify?.('未完成 DualSense 授权', st?.lastError || '已取消授权弹窗或未选中设备', 'warn');
+        notify?.('未完成 DualSense 授权', st?.lastError ? '请检查手柄连接和浏览器权限，再重新授权。' : '已取消授权或未选择设备', 'warn');
       }
     } catch (err) {
       refreshDiagnostics();
-      notify?.('未完成 DualSense 授权', String(err?.message || err || ''), 'warn');
+      notify?.('未完成 DualSense 授权', '请检查手柄连接和浏览器权限，再重新授权。', 'warn');
     }
   }, { signal });
 
@@ -1298,19 +1279,19 @@ export function mountSystemSettingsPanel(containerEl, options = {}) {
       playUiSfx('confirm', { resume: true });
       notify?.('已重连已授权 DualSense 手柄', '', 'ground');
     } else {
-      notify?.('未找到已授权在线手柄', '请先插线/配对并点击「授权 DualSense (WebHID)」', 'warn');
+      notify?.('未找到已授权在线手柄', '请先插线/配对并点击「授权 DualSense」', 'warn');
     }
   }, { signal });
 
   byId(ids.dsZero)?.addEventListener('click', async () => {
     const drv = await ensureDualSenseModule();
     if (!drv?.isConnected?.()) {
-      notify?.('清零未发送', '当前无 WebHID 连接', 'warn');
+      notify?.('未能停止反馈', '请先连接并授权 DualSense', 'warn');
       return;
     }
     await drv.clearAllEffects({ immediate: true });
     refreshDiagnostics();
-    notify?.('已发送清零复位指令', 'L2/R2 阻力、震动与灯条已归零', 'ground');
+    notify?.('已发送停止反馈请求', '停止扳机阻力、震动和灯光', 'ground');
   }, { signal });
 
   window.addEventListener('gamepadconnected', () => {

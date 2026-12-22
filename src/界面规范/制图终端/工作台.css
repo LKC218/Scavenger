@@ -1,0 +1,196 @@
+/* 工作台共享表头、索引与选择器。色纸只覆盖资料区，实时画布和着色器编辑器保留暗底。 */
+body[data-sheet] :is(span,button).ui-sheet-index {
+  display:inline-grid;place-items:center;flex:none;width:46px;height:32px;
+  font:940 23px/1 var(--ui-font-display);font-stretch:condensed;letter-spacing:-.055em;
+  color:var(--ui-ink);background:var(--ui-signal);clip-path:var(--ui-cut-end);user-select:none
+}
+body[data-sheet] button.ui-sheet-index {
+  padding:0;border:0;min-height:0;border-radius:0;
+  background:var(--ui-signal);color:var(--ui-ink);
+  transition:color 120ms,background 120ms,rotate 360ms var(--ui-ease-blade)
+}
+body[data-sheet] button.ui-sheet-index:is(:hover,:focus-visible) {color:var(--ui-signal);background:var(--ui-ink);rotate:-5deg}
+body[data-sheet] {font-family:var(--ui-font-sans)}
+body[data-sheet] :is(.tv-topbar,.wv-topbar,.rv-topbar,.spec-topbar,.toprail,.masthead,.topbar,.lab-topbar,.lab-header,.airlab-topbar) {
+  background:var(--ui-paper);color:var(--ui-ink);border:0;border-bottom:2px solid var(--ui-ink);
+  border-radius:0;box-shadow:none;backdrop-filter:none
+}
+body[data-sheet] :is(.tv-topbar,.wv-topbar,.rv-topbar,.spec-topbar,.lab-topbar,.lab-header,.airlab-topbar,.topbar,.masthead,.toprail)
+ :is(h1,.ui-eyebrow,.brand,.brand-copy,.spec-brand,.lab-brand,.lab-status,.airlab-title,.airlab-topbar-center,.airlab-fps-readout,.eyebrow,.subtitle,.volume,.mono,.sync,.brand-copy p) {
+  color:var(--ui-ink);text-shadow:none
+}
+body[data-sheet] header h1 {font-family:var(--ui-font-display);font-weight:900;letter-spacing:-.03em}
+body[data-sheet] :is(.ui-back-home,.tv-pill,.rv-topbar .rv-pill,.wv-topbar .wv-pill,.lab-topbar .ui-badge,.airlab-topbar .ui-badge) {
+  color:var(--ui-ink);background:transparent;border:1px solid currentColor;border-radius:0;box-shadow:none
+}
+body[data-sheet] .ui-back-home:is(:hover,:focus-visible) {
+  background:var(--ui-signal);color:var(--ui-ink);translate:-2px 0
+}
+body[data-sheet] .ui-back-home .ui-back-home-arrow {color:inherit;background:none;border:0;border-radius:0;box-shadow:none}
+body[data-sheet] header :is(.ui-btn:not(.ui-btn--primary,.ui-back-home),.btn:not(.btn-primary),.seg-group,.modes,.icon-btn) {
+  color:var(--ui-paper);background:var(--ui-ink);border-radius:0
+}
+body[data-sheet] :is(.ui-btn,.ui-input,.ui-select-trigger,.ui-select-menu,.ui-select-option) {border-radius:0}
+body[data-sheet] :is(button,a,input):focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+body[data-sheet] :is(.tv-brand,.wv-brand,.rv-brand,.lab-brand,.spec-brand,.brand-row,.airlab-topbar-group,.masthead-left) {gap:clamp(6px,1vw,18px)}
+body[data-sheet] :is(.tv-brand,.wv-brand,.rv-brand,.spec-brand,.lab-brand,.airlab-topbar-group,.brand-row)>.ui-sheet-index {order:-1}
+body[data-sheet] :is(.tv-topbar,.wv-topbar,.rv-topbar,.lab-topbar,.airlab-topbar,.spec-topbar)::after {
+  content:'';width:32px;height:18px;background:var(--ui-registration);flex:none;margin-left:4px
+}
+@media(max-width:1240px) {
+  body[data-sheet] :is(.tv-topbar,.wv-topbar,.rv-topbar,.lab-topbar,.airlab-topbar,.spec-topbar)::after {display:none}
+  :is(span,button).ui-sheet-index {width:34px;height:26px;font-size:18px}
+}
+.sheet-label {min-width:0;font:650 12px/1.5 var(--ui-font-sans)}
+.sheet-label>span,.sheet-label .ui-sheet-filter {display:block;min-width:0;max-width:none;width:100%}
+.sheet-label .ui-sheet-filter {margin-top:4px}
+.sheet-label .ui-select-txt {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-label .ui-select-menu[hidden] {display:none}
+.sheet-label .ui-select-menu[popover] {
+  position:fixed;inset:auto;margin:0;overflow:auto;overscroll-behavior:contain;
+  background:var(--ui-paper);border:1px solid var(--ui-ink);box-shadow:4px 4px 0 var(--ui-ink)
+}
+.sheet-label .ui-select-trigger,.sheet-label .ui-select-option {
+  color:var(--ui-ink);background:var(--ui-paper);border:1px solid var(--ui-ink);font:650 12px/1.3 var(--ui-font-sans);
+  min-height:32px;box-shadow:none;padding:6px 9px;flex:none
+}
+.sheet-label .ui-select-option {border-color:transparent}
+.sheet-label .ui-select-option[aria-selected=true],.sheet-label .ui-select-trigger:hover {background:var(--ui-signal);color:var(--ui-ink)}
+.sheet-label .ui-select-option.is-focused,.sheet-label .is-open .ui-select-trigger {background:var(--ui-ink);color:var(--ui-paper)}
+#field-manual .sheet-label {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;margin-top:12px;max-width:320px}
+
+/* 档案页的目录、编号、页签与制图纸。 */
+body[data-sheet=vault] {
+  color-scheme:light;--ui-bg-canvas:var(--ui-paper);--ui-bg-pod:var(--ui-paper);--ui-bg-pod-solid:var(--ui-paper);
+  --ui-bg-pod-elevated:#fff;--ui-bg-slot:#e4e5e3;--ui-bg-hover:#17181912;
+  --ui-text-primary:var(--ui-ink);--ui-text-secondary:#393c3e;--ui-text-muted:#575c5e;
+  --ui-line-base:#17181955;--ui-line-subtle:#17181926;--ui-line-strong:var(--ui-ink);
+  color:var(--ui-ink);background:var(--ui-dot-grid),var(--ui-paper)
+}
+body[data-sheet=vault] :is(.tv-sidebar,.wv-sidebar,.rv-sidebar,.tv-inspector,.wv-hero,.wv-hero-banner,.wv-card,.rv-card,.tv-entry-item,.wv-entry-card,.wv-kpi-cell,.wv-tabs-bar,.wv-subbox,.rv-subbar,.rv-main-head,.rv-lines,.tv-stage-footer,.tv-stage-toolbar,.tv-stage-caption,.tv-section,.tv-sidebar-head,.wv-sidebar-head,.rv-filter-block) {
+  background:var(--ui-paper);color:var(--ui-ink);box-shadow:none;border-radius:0;backdrop-filter:none
+}
+body[data-sheet=vault] :is(.tv-sidebar,.wv-sidebar,.rv-sidebar) {border-right:1px solid var(--ui-ink)}
+body[data-sheet=vault] .tv-inspector {border-left:1px solid var(--ui-ink)}
+body[data-sheet=vault] :is(.wv-hero,.rv-card,.wv-card) {border:1px solid var(--ui-line-base)}
+body[data-sheet=vault] :is(.wv-main,.rv-main,.tv-stage-col) {background:var(--ui-dot-grid),var(--ui-paper)}
+body[data-sheet=vault] :is(.tv-search,.rv-search,.wv-search,.tv-chip,.wv-chip-btn,.rv-chip,.tv-tab,.wv-tab-btn,.rv-tab,.rv-seg-btn,.tv-seg-btn,.tv-link-btn,.tv-bloom-btn,.rv-tabs,.rv-seg,.tv-seg,.tv-tabs,.wv-seg-tabs,.wv-pill,.rv-pill,.rv-badge,.tv-badge,.rv-id-tag,.wv-entry-id,.tv-entry-id,.rv-trigger,.tv-control-row,.tv-metric,.wv-table th) {
+  background:transparent;color:var(--ui-ink);border-color:var(--ui-line-base);border-radius:0;box-shadow:none
+}
+body[data-sheet=vault] :is(.rv-card-title,.rv-en,.wv-hero-title,.wv-kpi-val,.wv-card-head,.tv-entry-title,.wv-entry-title,.tv-section-head,.rv-filter-label,.tv-control-head,.rv-tab,.wv-tab-btn,.tv-tab,.tv-metric,.wv-table td,.tv-stage-caption,.rv-result-summary,.tv-entry-meta,.rv-warn-text) {color:var(--ui-ink)}
+body[data-sheet=vault] :is(.tv-viewport,.tv-shader-editor,.wv-hero-media-cap,.tv-toast,.wv-toast,.rv-toast,.ui-btn:not(.ui-btn--primary,.ui-back-home),.rv-id-tag,.wv-pill--gold,.rv-pill--gold,.tv-badge--live) {
+  color:var(--ui-paper);background:var(--ui-ink);border-radius:0;--ui-text-primary:var(--ui-paper);--ui-text-muted:#ccd0d3
+}
+body[data-sheet=vault] :is(.tv-entry-item,.wv-entry-card,.rv-card,.tv-chip,.wv-chip-btn,.rv-chip,.tv-tab,.rv-tab,.wv-tab-btn) {
+  transition:background-color 140ms,color 140ms,translate 310ms var(--ui-ease-blade),box-shadow 180ms
+}
+body[data-sheet=vault] :is(.tv-entry-item,.wv-entry-card,.rv-card):hover {translate:2px 0;box-shadow:inset 4px 0 var(--ui-ink)}
+body[data-sheet=vault] :is(.tv-entry-item,.wv-entry-card).is-selected,
+body[data-sheet=vault] :is(.tv-chip,.wv-chip-btn,.rv-chip,.tv-tab,.wv-tab-btn,.rv-tab,.rv-seg-btn,.tv-seg-btn):is(.is-active,:hover),
+body[data-sheet=vault] .rv-card.is-playing .rv-card-head {
+  color:var(--ui-ink);background:var(--ui-signal);border-color:var(--ui-ink);box-shadow:none
+}
+body[data-sheet=vault] :is(.tv-entry-item,.wv-entry-card).is-selected {box-shadow:inset 5px 0 var(--ui-ink)}
+body[data-sheet=vault] .wv-hero-title {font:950 clamp(23px,2.3vw,48px)/1.08 var(--ui-font-display);letter-spacing:-.045em}
+body[data-sheet=vault] :is(.wv-kpi-val,.tv-entry-id,.rv-id-tag) {font-family:var(--ui-font-mono);font-weight:800}
+body[data-sheet=vault] :is(.rv-badge--live,.rv-badge--ok,.wv-pill--safe,.tv-badge--done) {border-left:4px solid var(--ui-ink)}
+body[data-sheet=vault] .rv-sidebar :is(.ui-select-trigger,.ui-select-menu,.ui-select-option) {
+  background:var(--ui-paper);color:var(--ui-ink);border-color:var(--ui-ink);box-shadow:none
+}
+body[data-sheet=vault] .rv-sidebar .ui-select-menu {max-height:min(26vh,220px);overflow-y:auto;box-shadow:3px 3px 0 var(--ui-ink)}
+body[data-sheet=vault] .rv-sidebar .ui-select-option {flex:none;border:0}
+body[data-sheet=vault] .rv-sidebar :is(.ui-select-trigger:hover,.ui-select-option[aria-selected=true]) {background:var(--ui-signal)}
+body[data-sheet=vault] .rv-sidebar .ui-select-option.is-focused {color:var(--ui-paper);background:var(--ui-ink)}
+body[data-sheet=vault] .rv-sidebar .ui-select-caret::before {content:"▾"}
+body[data-sheet=vault] :is(.tv-range,.rv-range-row input) {accent-color:var(--ui-ink)}
+
+body[data-sheet=vault] :is(.tv-control-head output,.tv-tabs.is-flip-enhanced>.tv-tab.is-active,.tv-markdown h3,.tv-markdown code,.wv-subbox h3,.wv-photo-variant,.wv-markdown h2,.wv-markdown a,.tv-bloom-btn[aria-pressed=true]) {color:var(--ui-ink)}
+body[data-sheet=vault] .tv-stage-toolbar .tv-bloom-btn[aria-pressed=true] {color:var(--ui-ink);background:var(--ui-signal)}
+body[data-sheet=vault] :is(.tv-tabs,.wv-seg-tabs,.rv-tabs,.rv-seg,.tv-seg).is-flip-enhanced>.ui-flip-ink {
+  border-radius:0;border:0;background:var(--ui-signal);box-shadow:none
+}
+body[data-sheet=vault] :is(.tv-tabs,.wv-seg-tabs,.rv-tabs,.rv-seg,.tv-seg).is-flip-enhanced>button.is-active {background:transparent;color:var(--ui-ink)}
+body[data-sheet=vault] :is(.ui-btn,.tv-link-btn):not(:disabled,[aria-disabled=true]):hover {background:var(--ui-signal);color:var(--ui-ink)}
+body[data-sheet=vault] :is(.wv-hero,.wv-card,.rv-card,.tv-sidebar,.wv-sidebar,.rv-sidebar,.tv-inspector) {box-shadow:none}
+body[data-sheet=manual] :is(.spec-brand p,.spec-nav a,.spec-topbar-right) {color:var(--ui-ink)}
+body[data-sheet=manual] .spec-nav a:is(:hover,:focus-visible) {background:var(--ui-signal);border-radius:0}
+body[data-sheet=manual] .spec-topbar :is(.ui-field-trigger,#spec-sha-badge) {background:var(--ui-signal);color:var(--ui-ink)}
+body[data-sheet=manual] .spec-topbar {flex-wrap:wrap;gap:8px 14px}
+body[data-sheet=manual] .spec-nav {flex:1 1 420px}
+body[data-sheet=manual] :is(.spec-section,.spec-card,.spec-subcard,.v23-lab-card) {border-radius:0;box-shadow:none}
+
+/* 资产查看器把图纸留给展件，两侧目录沿用深色表盘。 */
+body[data-sheet=assets] {
+  --bg:var(--ui-ink);--text:var(--ui-paper);--muted:#c2c5c8;--dim:#adb2b4;
+  --line:#ffffff26;--line-strong:#ffffff52;--panel:#1d1f21;--panel-2:#232528;--panel-3:#313337;
+  --lime:var(--ui-signal);--lime-soft:var(--ui-signal);--sans:var(--ui-font-sans);--mono:var(--ui-font-mono)
+}
+body[data-sheet=assets] :is(.sigil,.app::before) {display:none}
+body[data-sheet=assets] .toprail {gap:12px;padding-inline:14px}
+body[data-sheet=assets] .brand {min-width:0}
+body[data-sheet=assets] :is(.globalsearch,.index,.audio-index,.context,.transport,.drawer-selects,.drawer-head,.asset-drawer) {background:var(--ui-ink);color:var(--ui-paper)}
+body[data-sheet=assets] .globalsearch input::placeholder {color:var(--muted)}
+body[data-sheet=assets] :is(.inspect,.audio-inspect) {background:linear-gradient(125deg,#27292b,var(--ui-ink))}
+body[data-sheet=assets] :is(button,.globalsearch,.status,.spec,.modes,.model img,.lighttable) {border-radius:0;box-shadow:none}
+body[data-sheet=assets] :is(.model,.sound-index-row,.sound,.drawer-item):hover {background:var(--panel-3)}
+body[data-sheet=assets] :is(.model,.sound-index-row,.drawer-item)[aria-current=true] {
+  background:var(--ui-signal);color:var(--ui-ink);--text:var(--ui-ink);--dim:#444;--muted:#333;--lime:var(--ui-ink)
+}
+body[data-sheet=assets] :is(.primary,.disc,.filters button[aria-pressed=true],.play-button:hover) {background:var(--ui-signal);color:var(--ui-ink);box-shadow:none}
+body[data-sheet=assets] .inspect-head h2 {font-weight:900;letter-spacing:-.045em}
+body[data-sheet=assets] .lighttable {background:var(--ui-dot-grid),var(--ui-paper)}
+body[data-sheet=assets] .sync i {background:var(--ui-ink);box-shadow:none}
+body[data-sheet=assets] .sheet-label {flex:1}
+body[data-sheet=assets] .drawer-selects {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* 音频档案和试听台。电平计、波形和状态仍按各自的数据着色。 */
+body[data-sheet=audio] {
+  --bg:var(--ui-paper);--ink:var(--ui-ink);--deep:#fff;--line:#17181944;--dim:#4b5052;
+  --accent:var(--ui-ink);--panel:#e6e7e6;--green:#305845;--red:#97332e;color-scheme:light;
+  background:var(--ui-dot-grid),var(--ui-paper)
+}
+body[data-sheet=audio] .masthead {padding-block:18px}
+body[data-sheet=audio] h1 span {color:var(--ui-ink);background:linear-gradient(transparent 57%,var(--ui-signal) 57%)}
+body[data-sheet=audio] :is(button,.event-link,.hero img,.badge,.note,.primary) {border-radius:0;box-shadow:none}
+body[data-sheet=audio] .masthead button:not(.primary,.ui-sheet-index) {color:var(--ui-ink)}
+body[data-sheet=audio] :is(.primary,.tabs button[aria-selected=true],.result-item[aria-current=true],button:not(:disabled):hover) {
+  color:var(--ui-ink);background:var(--ui-signal);border-color:var(--ui-ink)
+}
+body[data-sheet=audio] :is(.overview,.evidence pre) {background:var(--ui-ink);--accent:var(--ui-signal);--dim:#ccc;color:var(--ui-paper)}
+body[data-sheet=audio] .note {background:var(--panel);color:var(--ui-ink);border-left:4px solid var(--ui-signal)}
+body[data-sheet=audio] :is(.result-item,.event-link,.tabs button,.catalog input[type=search]):not([aria-selected=true],[aria-current=true],:hover) {background:var(--ui-paper);color:var(--ui-ink)}
+body[data-sheet=audio] input {accent-color:var(--ui-ink)}
+body[data-sheet=audio] .selection {grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-sheet=sound] {
+  --ab-bg:var(--ui-ink);--ra-bg:var(--ui-ink);--ab-accent:var(--ui-signal);--ra-gold:var(--ui-signal);
+  --ra-surface:#222426;--ab-surface:#222426;--ra-surface-2:#292c2e;--ab-surface-2:#292c2e;
+  --ab-border-hi:#ffffff50;--ra-border-hi:#ffffff50;background:var(--ui-ink)
+}
+body[data-sheet=sound] :is(.section,.t-chip,.mission-card,.v2-hero,.v2-panel,.card,.scheme-pill-card,.wb-box,.mix-card,.event-card,.status-strip,.ing-chip,.btn,.sliders-box,.seg-btn,.ctrl-inline,.meter-box,.badge,.decision-bar) {
+  border-radius:0;box-shadow:none
+}
+body[data-sheet=sound] :is(.section,.v2-hero,.mission-card) {background:var(--ab-surface);border-top:2px solid var(--ui-paper)}
+body[data-sheet=sound] :is(.ctrl-inline,.meter-box) {background:var(--ui-ink);color:var(--ui-paper)}
+body[data-sheet=sound] :is(.ctrl-inline,.meter-box) .mono {color:var(--ui-paper)}
+body[data-sheet=sound] .brand :is(h1,small,p,span),body[data-sheet=pad] .lab-brand :is(h1,small,p,span) {color:var(--ui-ink)}
+body[data-sheet=sound] :is(.btn-primary,.seg-btn.active,.btn:not(:disabled):hover) {background:var(--ui-signal);color:var(--ui-ink);border-color:var(--ui-signal)}
+body[data-sheet=sound] :is(.section h2,.section-head h2,.v2-hero h2) {font:850 18px/1.2 var(--ui-font-sans);letter-spacing:-.025em}
+body[data-sheet=sound] input[type=range] {accent-color:var(--ui-signal)}
+
+/* 独立试验台 */
+body[data-sheet=pad] {background:var(--ui-dot-grid),var(--ui-paper);color:var(--ui-ink)}
+body[data-sheet=pad] .lab-card,body[data-sheet=scene] :is(.hud-card,.lab-controls,.lab-metrics,.airlab-hint-bar) {
+  background:var(--ui-ink);color:var(--ui-paper);border:0;border-top:2px solid var(--ui-signal);border-radius:0;
+  box-shadow:none;backdrop-filter:none
+}
+body[data-sheet=pad] :is(.lab-kpi,.lab-hex-box,.lab-hint),body[data-sheet=scene] .hud-btn {border-radius:0;box-shadow:none}
+body[data-sheet=pad] .lab-card h2 {font-weight:850;letter-spacing:-.02em}
+body[data-sheet=scene] :is(.hud-btn.active,.hud-btn:enabled:hover) {background:var(--ui-signal);color:var(--ui-ink)}
+body[data-sheet=scene] .lab-header h1 {display:flex;gap:12px;align-items:center}
+body[data-sheet=scene] #lab-icon {display:none}
+body[data-sheet=scene] .lab-frame {border:0;border-radius:0}
+body[data-sheet] :is(button:disabled,button[aria-disabled=true]) {cursor:not-allowed;opacity:.5;translate:none}
+html:is([data-ui-motion=reduced],[data-ui-motion=esports]) body[data-sheet] :is(.ui-sheet-index,.ui-back-home,.ui-select-trigger,.ui-select-menu) {transition:none}
+@media (prefers-reduced-motion:reduce) {
+  body[data-sheet] * {transition-duration:0s!important;animation-duration:0s!important}
+}

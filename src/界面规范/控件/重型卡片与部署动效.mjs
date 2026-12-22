@@ -214,104 +214,8 @@ export function createHeavyCardAnimator({
   let dockRecoilRaf = 0;
   let activeFlightCount = 0;
 
-  const ensureAudio = () => {
-    if (typeof window === 'undefined' || !isSfxEnabled?.()) return null;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    try {
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      return audioCtx;
-    } catch {
-      return null;
-    }
-  };
-
-  const makeNoise = (ac, sec) => {
-    const len = Math.max(1, Math.floor(ac.sampleRate * sec));
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
-    return buf;
-  };
-
-  const playCardSfx = (kind, weight = CARD_WEIGHT_PROFILES.medium) => {
-    const ac = ensureAudio();
-    if (!ac) return;
-    const now = ac.currentTime;
-    try {
-      if (kind === 'lift') {
-        const src = ac.createBufferSource();
-        src.buffer = makeNoise(ac, 0.06);
-        const bp = ac.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(2100, now);
-        bp.frequency.exponentialRampToValueAtTime(3300, now + 0.055);
-        bp.Q.value = 3.2;
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.08, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        src.connect(bp).connect(g).connect(ac.destination);
-        src.start(now);
-      } else if (kind === 'slam') {
-        const osc = ac.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(weight.thumpStartHz || 88, now);
-        osc.frequency.exponentialRampToValueAtTime(weight.thumpEndHz || 34, now + 0.16);
-        const og = ac.createGain();
-        og.gain.setValueAtTime(weight.thumpGain || 0.25, now);
-        og.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-        osc.connect(og).connect(ac.destination);
-        osc.start(now);
-        osc.stop(now + 0.21);
-
-        const n = ac.createBufferSource();
-        n.buffer = makeNoise(ac, 0.085);
-        const lp = ac.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(420, now);
-        const ng = ac.createGain();
-        ng.gain.setValueAtTime((weight.thumpGain || 0.25) * 0.48, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        n.connect(lp).connect(ng).connect(ac.destination);
-        n.start(now);
-
-        const click = ac.createOscillator();
-        click.type = 'triangle';
-        click.frequency.setValueAtTime(1650, now);
-        click.frequency.exponentialRampToValueAtTime(620, now + 0.022);
-        const cg = ac.createGain();
-        cg.gain.setValueAtTime(0.1, now);
-        cg.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-        click.connect(cg).connect(ac.destination);
-        click.start(now);
-        click.stop(now + 0.027);
-      } else if (kind === 'recallLock' || kind === 'recall') {
-        const osc = ac.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(180, now);
-        osc.frequency.exponentialRampToValueAtTime(75, now + 0.08);
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.2, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-        osc.connect(g).connect(ac.destination);
-        osc.start(now);
-        osc.stop(now + 0.095);
-      } else if (kind === 'tick') {
-        const osc = ac.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1180, now);
-        const g = ac.createGain();
-        g.gain.setValueAtTime(0.04, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
-        osc.connect(g).connect(ac.destination);
-        osc.start(now);
-        osc.stop(now + 0.018);
-      }
-    } catch {
-      // 无音频硬件或未解锁时静默降级
-    }
-  };
+  // UI 发收牌合成音效已按当前阶段统一退役静音，待后续音频专项接入。
+  const playCardSfx = () => {};
 
   const isReducedMotion = () => (
     typeof window !== 'undefined'
@@ -494,7 +398,7 @@ export function createHeavyCardAnimator({
     card.innerHTML = `
       <div class="ui-fly-sheen"></div>
       <div class="ui-fly-card-top">
-        <span class="ui-fly-card-tag">${isRecall ? '↑ 回锁' : `↓ ${escapeCtxHtml(w.label)}`}</span>
+        <span class="ui-fly-card-tag">${isRecall ? '↑ 撤回' : `↓ ${escapeCtxHtml(w.label)}`}</span>
         ${safeRole ? `<span class="ui-fly-card-tag">${safeRole}</span>` : ''}
       </div>
       ${(!safeSlug && safePortrait) ? `<img src="${safePortrait}" draggable="false" alt="${safeName}" />` : ''}
@@ -670,34 +574,8 @@ export function wrapCardForDeployFlipEntrance(cardEl, { delayMs = 0, durMs = 460
   return slot;
 }
 
-function playDeployFlipRippleSfx(cardCount, isSfxEnabled) {
-  try {
-    const prefs = loadUiPrefs();
-    const enabled = typeof isSfxEnabled === 'function' ? Boolean(isSfxEnabled()) : prefs.sfxEnabled;
-    const vol = Number.isFinite(Number(prefs.volume)) ? Number(prefs.volume) : 0.35;
-    if (!enabled || vol <= 0.001) return false;
-    const audioCtx = getSharedUiAudioCtx({ resume: true });
-    if (!audioCtx || audioCtx.state !== 'running') return false;
-    const ticks = Math.min(5, Math.max(2, Math.round(cardCount / 12) + 2));
-    const t0 = audioCtx.currentTime;
-    const gainScale = Math.max(0.008, 0.075 * vol);
-    for (let i = 0; i < ticks; i += 1) {
-      const dt = i * 0.042;
-      const osc = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(580 + i * 95, t0 + dt);
-      osc.frequency.exponentialRampToValueAtTime(240 + i * 40, t0 + dt + 0.032);
-      g.gain.setValueAtTime(gainScale, t0 + dt);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.036);
-      osc.connect(g).connect(audioCtx.destination);
-      osc.start(t0 + dt);
-      osc.stop(t0 + dt + 0.04);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+function playDeployFlipRippleSfx() {
+  return false;
 }
 
 /**
@@ -821,50 +699,8 @@ export function runDeployCardsFlipEntrance(listEl, {
 const DEPLOY_GRID_FLIP_STATE_MAP = new WeakMap();
 const DEPLOY_INSPECT_MOTION_STATE_MAP = new WeakMap();
 
-function playInspectPaneSfx(kind, isSfxEnabled) {
-  try {
-    const prefs = loadUiPrefs();
-    const enabled = typeof isSfxEnabled === 'function' ? Boolean(isSfxEnabled()) : prefs.sfxEnabled;
-    const vol = Number.isFinite(Number(prefs.volume)) ? Number(prefs.volume) : 0.35;
-    if (!enabled || vol <= 0.001) return false;
-    const audioCtx = getSharedUiAudioCtx({ resume: true });
-    if (!audioCtx || audioCtx.state !== 'running') return false;
-    const t0 = audioCtx.currentTime;
-    const gainScale = Math.max(0.006, 0.055 * vol);
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    if (kind === 'enter') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(320, t0);
-      osc.frequency.exponentialRampToValueAtTime(620, t0 + 0.065);
-      g.gain.setValueAtTime(gainScale, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.078);
-      osc.connect(g).connect(audioCtx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.082);
-    } else if (kind === 'leave') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(480, t0);
-      osc.frequency.exponentialRampToValueAtTime(210, t0 + 0.06);
-      g.gain.setValueAtTime(gainScale * 0.85, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.072);
-      osc.connect(g).connect(audioCtx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.076);
-    } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(640, t0);
-      osc.frequency.exponentialRampToValueAtTime(420, t0 + 0.028);
-      g.gain.setValueAtTime(gainScale * 0.65, t0);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.034);
-      osc.connect(g).connect(audioCtx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.038);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+function playInspectPaneSfx() {
+  return false;
 }
 
 /**

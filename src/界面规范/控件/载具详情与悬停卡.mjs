@@ -63,7 +63,7 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
   const fuelIsBingo = Boolean(isPlane && !isArmory && (fuel.bingoState === 'bingo' || fuel.bingoState === 'rtb_bingo'));
   const fuelIsLow = Boolean(isPlane && !isArmory && !fuelIsBingo && fuel.bingoState === 'low');
 
-  let statusLbl = '机体耐久 (HP)';
+  let statusLbl = '耐久值';
   let statusVal = '';
   let statusValHtml = '';
   let statusValCls = '';
@@ -76,18 +76,18 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
     barPct = Math.max(0, Math.min(100, Math.round(fuel.pct ?? 100)));
     const rateTxt = Number(fuel.burnRate || 1).toFixed(2).replace(/\.00$/, '.0');
     statusLbl = isArmory
-      ? '战术燃油 · 满油巡航'
-      : `战术燃油 · ${escapeXmlText(fuel.modeLabel || '巡航')} ${rateTxt}×`;
+      ? '燃油 · 满油巡航'
+      : `燃油 · ${escapeXmlText(fuel.modeLabel || '巡航')} ${rateTxt}×`;
     statusVal = isArmory
-      ? `100% · ${formatVdClock(fuel.maxSec)} (红线 ${Math.round(fuel.bingoThresholdPct)}%)`
-      : `${barPct}% · ${formatVdClock(fuel.remainSec)}${fuelIsBingo ? ' [BINGO]' : ` (红线 ${Math.round(fuel.bingoThresholdPct)}%)`}`;
+      ? `100% · ${formatVdClock(fuel.maxSec)} (返航油量${Math.round(fuel.bingoThresholdPct)}%)`
+      : `${barPct}% · ${formatVdClock(fuel.remainSec)}${fuelIsBingo ? ' [低油返航]' : ` (返航油量${Math.round(fuel.bingoThresholdPct)}%)`}`;
     statusValHtml = (isDossier && isArmory)
-      ? `<strong>100%</strong><span class="ui-vd-unit"> · ${escapeXmlText(formatVdClock(fuel.maxSec))}</span><span class="ui-vd-bingo-pill">Bingo ${Math.round(fuel.bingoThresholdPct)}%</span>`
+      ? `<strong>100%</strong><span class="ui-vd-unit"> · ${escapeXmlText(formatVdClock(fuel.maxSec))}</span><span class="ui-vd-bingo-pill">返航油量 ${Math.round(fuel.bingoThresholdPct)}%</span>`
       : escapeXmlText(statusVal);
     barColor = fuelIsBingo ? 'var(--ui-state-danger)' : (fuelIsLow ? 'var(--ui-state-warn)' : 'var(--ui-ch-plane)');
     statusValCls = fuelIsBingo ? 'is-danger' : (fuelIsLow ? 'is-warn' : 'is-plane');
     const tickLeft = Math.max(5, Math.min(95, Number(fuel.bingoThresholdPct) || 14));
-    bingoTickHtml = `<div class="ui-vd-bingo-tick" style="left:${tickLeft}%" title="动态 Bingo 返航红线 ${Math.round(tickLeft)}%"></div>`;
+    bingoTickHtml = `<div class="ui-vd-bingo-tick" style="left:${tickLeft}%" title="返航油量 ${Math.round(tickLeft)}%"></div>`;
   } else {
     const maxHp = Math.max(1, Number(spec.maxHp) || 100);
     const curHp = Math.max(0, Math.min(maxHp, Number.isFinite(spec.hp) ? spec.hp : maxHp));
@@ -95,7 +95,7 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
     const bonus = Math.max(0, Math.min(40, Number(spec.bonusArmorPct) || 0));
     statusVal = `${curHp} / ${maxHp}${bonus > 0 ? ` +${bonus}%` : ''}`;
     statusValHtml = (isDossier && isArmory)
-      ? `<strong>${maxHp}</strong><span class="ui-vd-unit"> HP</span>${bonus > 0 ? `<span class="ui-vd-bonus-pill">+${bonus}% 反应甲</span>` : ''}`
+      ? `<strong>${maxHp}</strong><span class="ui-vd-unit">耐久</span>${bonus > 0 ? `<span class="ui-vd-bonus-pill">+${bonus}% 反应甲</span>` : ''}`
       : escapeXmlText(statusVal);
     barColor = barPct < 25 ? 'var(--ui-state-danger)' : `var(--ui-ch-${channel})`;
     statusValCls = barPct < 25 ? 'is-danger' : '';
@@ -182,10 +182,6 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
     </div>`
     : weaponsListHtml;
 
-  const foldItems = isDossier
-    ? [...foldMeta, ['规范版本', spec.specVersion || 'ba-source-ssot-v1']]
-    : foldMeta;
-
   const innerHtml = `
     ${hideHead ? '' : `<div class="ui-vd-head">
       <div class="ui-vd-id">
@@ -197,7 +193,7 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
       </div>
       <div class="ui-vd-badges">
         <span class="ui-badge" data-tone="${escapeXmlText(channel)}">${escapeXmlText(spec.channelLabel || channel)}</span>
-        <span class="ui-badge" data-tone="select">${Math.round(Number(spec.cost) || 0)} pt</span>
+        <span class="ui-badge" data-tone="select">${Math.round(Number(spec.cost) || 0)} 点</span>
         ${extraBadge}
         ${showClose ? '<button type="button" class="ui-vd-close" data-vd-close="1" title="收起 [I / Esc]" aria-label="收起载具详情卡">✕</button>' : ''}
       </div>
@@ -223,14 +219,14 @@ export function renderVehicleDetailCard(containerEl, spec, options = {}) {
 
     ${weaponsBlockHtml}
 
-    ${foldItems.length ? `
+    ${foldMeta.length ? `
     <details class="ui-vd-fold"${foldOpen ? ' open' : ''}>
       <summary>
-        <span><span class="ui-vd-fold-caret" aria-hidden="true">▸</span> 更多原始参数与基底</span>
-        ${isDossier ? '<span class="ui-vd-fold-hint">展开</span>' : `<span class="ui-mono">${escapeXmlText(spec.specVersion || 'ba-source-ssot-v1')}</span>`}
+        <span><span class="ui-vd-fold-caret" aria-hidden="true">▸</span> 详细参数与数据来源</span>
+        <span class="ui-vd-fold-hint">详情</span>
       </summary>
       <div class="ui-vd-fold-grid">
-        ${foldItems.map(([k, v]) => `<div class="ui-vd-fold-row"><span>${escapeXmlText(k)}</span><b>${escapeXmlText(v)}</b></div>`).join('')}
+        ${foldMeta.map(([k, v]) => `<div class="ui-vd-fold-row"><span>${escapeXmlText(k)}</span><b>${escapeXmlText(v)}</b></div>`).join('')}
       </div>
     </details>` : ''}
   `;
@@ -295,14 +291,14 @@ export function renderVehicleHoverCard(containerEl, spec, options = {}) {
   const rateTxt = isPlane ? Number(fuel.burnRate || 1).toFixed(2).replace(/\.00$/, '.0') : '';
   const statusRight = isPlane
     ? (isGroup
-        ? `均油 ${barPct}% · ×${count} 架`
+        ? `平均油量 ${barPct}% · ${count} 架`
         : `${barPct}% · ${formatVdClock(fuel.remainSec)} (${fuel.modeLabel || '巡航'} ${rateTxt}×)`)
     : (isGroup
-        ? `均血 ${barPct}% · 在场 ×${count}`
-        : `HP ${spec.hp ?? 0} / ${spec.maxHp ?? 0}`);
+        ? `平均耐久 ${barPct}% · 在场 ${count}`
+        : `耐久 ${spec.hp ?? 0} / ${spec.maxHp ?? 0}`);
 
   const quickStats = isPlane
-    ? [['留空', formatVdClock(fuel.maxSec)], ['红线', `${Math.round(fuel.bingoThresholdPct)}%`], ['整备', `${fuel.rearmCooldownSec}s`]]
+    ? [['续航', formatVdClock(fuel.maxSec)], ['返航油量', `${Math.round(fuel.bingoThresholdPct)}%`], ['整备', `${fuel.rearmCooldownSec}s`]]
     : (Array.isArray(spec.kpis) ? spec.kpis.slice(0, 3).map(it => [String(it.k || '').slice(-2) || it.k, it.v]) : []);
 
   const topWeapons = Array.isArray(spec.weapons) ? spec.weapons.slice(0, 3) : [];

@@ -114,7 +114,7 @@ export function runCmdPageTransition(gridEl, { direction = 'down', exitLayerEl =
 }
 
 /* ==========================================================================
-   V2.2 方案 A：连续八扇区军工仪表盘战术轮盘（纯几何规则 + 共享 SVG 渲染器）
+   V2.2 方案 A：连续八扇区军工仪表盘指令轮盘（纯几何规则 + 共享 SVG 渲染器）
    ========================================================================== */
 export const TACTICAL_WHEEL_CONFIG = Object.freeze({
   slotCount: 8,
@@ -258,15 +258,15 @@ function resolveWheelCenterReadout(model, slots, hoveredIndex, interactionMode, 
   const swap = Boolean(inputCtx.psConfirmSwap);
   const wheelHoldLbl = isGp ? resolveInputPromptLabel('l1_r1', { mode: 'gamepad', style, psConfirmSwap: swap }) : 'Space';
   const cancelLbl = isGp ? resolveInputPromptLabel('cancel', { mode: 'gamepad', style, psConfirmSwap: swap }) : 'ESC';
-  const eyebrowBase = model?.eyebrow || '战术轮盘';
+  const eyebrowBase = model?.eyebrow || '指令轮盘';
   const eyebrowColor = resolveWheelToneColor(model?.eyebrowTone || 'select', pal);
   if (hoveredIndex < 0 || hoveredIndex >= 8) {
     const isFlick = interactionMode === 'hold_flick';
     return {
       eyebrow: eyebrowBase,
       eyebrowColor,
-      title: isFlick ? '死区取消' : '战术轮盘',
-      sub: isFlick ? (isGp ? '松开取消 · 推 RS 甩选' : '松开取消 · 划向扇区') : `触发 · ${cancelLbl} 退出`,
+      title: isFlick ? '松开取消' : '指令轮盘',
+      sub: isFlick ? (isGp ? '推动右摇杆选择' : '移动鼠标选择') : `触发 · ${cancelLbl} 退出`,
       subColor: pal.textMuted,
       ringColor: 'rgba(255, 255, 255, 0.28)',
     };

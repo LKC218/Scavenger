@@ -1,4 +1,9 @@
+import { installFieldTerminal } from './制图终端/入口.mjs';
+import { mountFieldManual } from './制图终端/手册.mjs';
+installFieldTerminal();
+mountFieldManual();
 /** 全局战术 UI/UX 活体规范台交互逻辑（100% 同源读取 令牌.css 与 图标与标绘.mjs）。 */
+import { COMMAND_KEYS } from '/src/交互系统/契约与仲裁.mjs';
 import {
   BRAND_IDENTITY,
   BRAND_LOGO_LAYERS,
@@ -107,7 +112,6 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2200);
 }
-
 /* ====== 顶栏徽标与同源摘要查询 ====== */
 const brandSigil = document.getElementById('brand-sigil');
 brandSigil.append(createBrandLogoSvg({ variant: 'sigil', size: 22 }));
@@ -130,17 +134,15 @@ document.getElementById('spec-sha-badge')?.addEventListener('click', () => {
   navigator.clipboard?.writeText(sha).catch(() => {});
   showToast(`已复制共享源码指纹：${sha}`);
 });
-
 /* ====== 01 色彩语义分层矩阵（运行期 getComputedStyle 实时读取） ====== */
 function renderColorMatrix() {
   const rootStyle = getComputedStyle(document.documentElement);
   const bgCanvas = rootStyle.getPropertyValue('--ui-bg-canvas').trim();
   const mount = document.getElementById('color-matrix-mount');
   mount.replaceChildren();
-
   const groups = [
     {
-      title: '7 维零撞色全局语义通道与状态色（A3 烟炭双金 V2.0）',
+      title: '7 维零撞色全局语义通道与状态色（制图终端 V3.0）',
       items: [
         { name: '地面载具通道', cssVar: '--ui-ch-ground', note: '坦克 / 步战 / 补给车贴地环与名牌' },
         { name: '地面高亮内环', cssVar: '--ui-ch-ground-inner', note: '地面近景内环与贴地字' },
@@ -148,7 +150,7 @@ function renderColorMatrix() {
         { name: '旋翼高亮内环', cssVar: '--ui-ch-heli-inner', note: '旋翼贴地名牌文字' },
         { name: '固定翼攻击机通道', cssVar: '--ui-ch-plane', note: '100m 盘旋圆轨与高空锚线' },
         { name: '固定翼高亮色', cssVar: '--ui-ch-plane-inner', note: '固定翼贴地名牌文字' },
-        { name: '选中焦点 / 主激活', cssVar: '--ui-state-select', note: '香槟金 · 主 CTA 与选中高亮' },
+        { name: '选中焦点 / 主激活', cssVar: '--ui-state-select', note: '信号黄 · 主 CTA 与选中高亮' },
         { name: '警戒 / 队列 / 补给', cssVar: '--ui-state-warn', note: '工业琥珀黄 · 警戒灯与排程待定' },
         { name: '敌对 / 非法拒收', cssVar: '--ui-state-danger', note: '猩红警报 · 尸潮红区与障碍拒收' },
         { name: '生化毒雾 / 洗消', cssVar: '--ui-state-toxic', note: '酸绿专控 · 毒雾污染与洗消指令' },
@@ -161,22 +163,20 @@ function renderColorMatrix() {
         { name: '深空画布底色', cssVar: '--ui-bg-canvas', note: '中性微冷烟炭底层基准' },
         { name: 'L1 常驻舱毛玻璃', cssVar: '--ui-bg-pod', note: '74% 烟炭 + blur(10px) + 顶部微光边，支持极速实底切换' },
         { name: '极速实底回落', cssVar: '--ui-bg-pod-solid', note: 'data-ui-glass="solid" 或无障碍降透使用' },
-        { name: 'L1 顶栏无缝毛玻璃', cssVar: '--ui-bg-obsidian', note: '方案 3 贴顶刘海单层 ::before 遮罩与卫星圆钮底面' },
+        { name: 'L1 仪表深色底', cssVar: '--ui-bg-obsidian', note: '深色按钮底面。顶栏使用直边和信号黄基准线' },
         { name: '不透底浮层实底', cssVar: '--ui-bg-pod-elevated', note: '下拉选单与发牌桌实底回落高对比基面' },
-        { name: 'B2 精工细边框', cssVar: '--ui-line-base', note: '1px 常规按钮与舱体轮廓' },
+        { name: '制图细边框', cssVar: '--ui-line-base', note: '1px 常规按钮与舱体轮廓' },
         { name: '主阅读文字', cssVar: '--ui-text-primary', note: '主标题、呼号与核心读数' },
         { name: '次级说明文字', cssVar: '--ui-text-secondary', note: '副文本与列表说明' },
         { name: '辅助微标文字', cssVar: '--ui-text-muted', note: '英文微标与静默注释' },
       ],
     },
   ];
-
   for (const group of groups) {
     const h = document.createElement('h3');
     h.className = 'color-group-title';
     h.textContent = group.title;
     mount.append(h);
-
     const grid = document.createElement('div');
     grid.className = 'swatch-grid';
     for (const item of group.items) {
@@ -187,7 +187,6 @@ function renderColorMatrix() {
       card.className = 'swatch-card';
       card.dataset.tokenName = item.cssVar;
       card.dataset.tokenValue = value;
-
       const chip = document.createElement('div');
       chip.className = 'swatch-chip';
       chip.style.background = value;
@@ -198,7 +197,6 @@ function renderColorMatrix() {
       const ratioSpan = document.createElement('span');
       ratioSpan.textContent = ratio ? `对底 ${ratio.toFixed(1)}:1` : '复合透明度';
       chip.append(valSpan, ratioSpan);
-
       const meta = document.createElement('div');
       meta.className = 'swatch-meta';
       const title = document.createElement('strong');
@@ -365,7 +363,7 @@ function renderBrandIdentityShowcase() {
     const sigilCard = makeCard(
       '顶栏单色徽章（28~48px）',
       'variant="sigil" · evenodd',
-      '香槟金实底与烟炭描边双态，纯 currentColor 负空间实心渲染，供顶栏与 HUD 徽标直接复用。',
+      '信号黄实底与墨黑描边双态，纯 currentColor 负空间实心渲染，供顶栏与 HUD 徽标直接复用。',
     );
     const goldChip = document.createElement('span');
     goldChip.className = 'brand-sigil-chip is-gold';
@@ -1711,15 +1709,16 @@ function initClusterDemo() {
 function initHudScaleSection() {
   const scaleStage = document.getElementById('hud-scale-stage');
   const seg = document.getElementById('spec-size-seg');
+  for (const action of ['save', 'recall']) {
+    document.getElementById(`copy-${action}-key`).textContent = `${COMMAND_KEYS[action]}+1–${COMMAND_KEYS.groups}`;
+  }
   const aspectBtn = document.getElementById('scale-aspect-btn');
   const readout = document.getElementById('scale-metrics-readout');
   const demoBtn = document.getElementById('scale-demo-btn');
   const demoCmd = document.getElementById('scale-demo-cmd');
   const scaleRoe = document.getElementById('scale-roe-select');
-
   const aspects = ['full', '16:9', '21:9'];
   let aIdx = 0;
-
   function getMetrics() {
     const btnH = demoBtn ? Math.round(demoBtn.getBoundingClientRect().height * 10) / 10 : 0;
     const cmdH = demoCmd ? Math.round(demoCmd.getBoundingClientRect().height * 10) / 10 : 0;
@@ -1737,14 +1736,12 @@ function initHudScaleSection() {
       scaleRoeDropup: Boolean(scaleRoe?.classList.contains('is-dropup')),
     };
   }
-
   function updateReadout() {
     const m = getMetrics();
     if (readout) {
       readout.textContent = `${UI_SIZE_LABELS[m.uiSize] || m.uiSize} (${m.uiSize}) · 按钮 ${m.btnHeight}px · 命令格 ${m.cmdHeight}px · transform: ${m.stageTransform}`;
     }
   }
-
   const sizeCtrl = createUiSizeController(scaleStage, {
     defaultSize: 'lg',
     segContainer: seg,
@@ -1753,23 +1750,22 @@ function initHudScaleSection() {
       showToast(`HUD 原生物理尺码：${label} (${size})`);
     },
   });
-
   if (aspectBtn) {
     aspectBtn.addEventListener('click', () => {
       aIdx = (aIdx + 1) % aspects.length;
       const asp = aspects[aIdx];
       sizeCtrl.syncForAspect(asp, { silent: true });
-      aspectBtn.textContent = `画幅：${asp === 'full' ? '全屏' : asp}`;
+      aspectBtn.textContent = `画面比例 · ${asp === 'full' ? '自适应' : asp}`;
       const hint = document.getElementById('scale-aspect-hint');
       if (hint) {
         hint.textContent = asp === '16:9'
-          ? '16:9 (960×540) 锁定紧凑 540p 尺码 · 中央 60% 零遮挡'
+          ? '16:9 (960×540) 自动使用紧凑界面 · 中央 60% 零遮挡'
           : asp === '21:9'
             ? '21:9 (1280×540 Hor+) 自动横向展开视野 · 保持紧凑安全区'
             : '全屏自由安全区 · 中央 60% 严禁常驻实心面板';
       }
       updateReadout();
-      showToast(`07 实操台画幅：${asp === 'full' ? '全屏自适应' : asp + ' (自动紧凑 540p)'}`);
+      showToast(`07 实操台画幅：${asp === 'full' ? '自适应' : asp + ' (紧凑界面)'}`);
     });
   }
 
@@ -1842,7 +1838,7 @@ function initV22Showcase() {
     playUiSfx('confirm', { resume: true });
   });
 
-  // 8 槽战术指令轮盘构建（Code SSOT V2.2 方案 A：连续八扇区军工仪表盘，零提示音）
+  // 8 槽战术指令轮盘构建（Code SSOT V3.0 方案 A：连续八扇区军工仪表盘，零提示音）
   const wheelEl = document.getElementById('v22-wheel');
   const wheelSpecState = {
     unit: 'ground',
@@ -1967,7 +1963,7 @@ function initV22Showcase() {
     });
   }
 
-  // 斜切标签页切换（零侵入接入 V2.3 enhanceSegmentedFlip）
+  // 斜切标签页切换（零侵入接入 V3.0 enhanceSegmentedFlip）
   const skewTabsEl = document.getElementById('v22-skew-tabs');
   if (skewTabsEl) enhanceSegmentedFlip(skewTabsEl);
   skewTabsEl?.addEventListener('click', e => {
@@ -2011,7 +2007,7 @@ function initV22Showcase() {
   return { openModal };
 }
 
-/* ====== 08 V2.2 实战扩展基元、4 级视距图标与固定翼贴地标绘 ====== */
+/* ====== 08 V3.0 实战扩展基元、4 级视距图标与固定翼贴地标绘 ====== */
 function initV22CombatHudSection() {
   warmSilhouettePathCache();
   const pal = readSemanticPalette();
@@ -2562,7 +2558,7 @@ function initV22CombatHudSection() {
     saveUiPrefs({ vehicleAudioVolume: pct / 100 });
   });
 
-  // 680p 复古微缩移轴景深偏好键（dofMode: 'off' | 'soft' | 'standard'）
+  // 540p 复古微缩移轴景深偏好键（dofMode: 'off' | 'soft' | 'standard'）
   const dofSeg = document.getElementById('v22-dof-seg');
   const syncV22DofSeg = (mode) => {
     if (!dofSeg) return;
@@ -3029,7 +3025,7 @@ function initV22CombatHudSection() {
   renderGamepadGlyphGallery('ps5', demoSwap);
   renderScheme2ConsoleDemo('ps5', demoSwap);
 
-  // 8.7 方案 3 贴顶居中超级灵动刘海顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast 演练
+  // 8.7 制图仪表条、微环遥测、系统抽屉与浮动提示 演练
   const tbSigil = document.getElementById('v22-tb-sigil');
   if (tbSigil) tbSigil.replaceChildren(createBrandLogoSvg({ variant: 'sigil', size: 20 }));
   const tbRosterIco = document.getElementById('v22-tb-roster-ico');
@@ -3776,7 +3772,7 @@ function initV23MotionLabSection() {
   const labToast = createToastManager(toastStack, { maxItems: 3, durationMs: 2400 });
 
   toastBtn?.addEventListener('click', () => {
-    labToast.push('V2.3 弹力通知已推送', '入场 290ms 物理微过冲 · 离场 185ms 快速消隐', 'select');
+    labToast.push('V3.0 弹力通知已推送', '入场 290ms 物理微过冲 · 离场 185ms 快速消隐', 'select');
   });
 
   cardPair?.addEventListener('click', e => {
@@ -3859,7 +3855,7 @@ if (qtyDemoSeg) {
 }
 
 window.uiSpec = Object.freeze({
-  version: 'V2.3',
+  version: 'V3.0',
   ready: true,
   getStatusIdentity: () => statusIdentity,
   getPortraitAtlasState: () => getPortraitAtlasState(),
@@ -3884,14 +3880,14 @@ window.uiSpec = Object.freeze({
   setHudGlassMode: m => glassCtrl.setMode(m),
   getHudGlassMetrics: () => {
     const notch = document.querySelector('#v22-topbar-demo .ui-topbar-notch.is-center');
-    const filletPath = document.querySelector('#v22-topbar-demo .ui-topbar-fillet path.ui-fillet-fill');
+    const rail = notch?.matches('.ui-topbar-rail') && getComputedStyle(notch, '::before');
     const toastEl = document.getElementById('v22-tb-toast-demo');
     const triggerEl = document.getElementById('v22-deploy-trigger-demo');
     return {
       hudGlassMode: glassCtrl.getMode(),
       dataUiGlass: document.documentElement.dataset.uiGlass || 'glass',
       notchBeforeBlur: notch ? getComputedStyle(notch, '::before').backdropFilter : 'none',
-      filletFill: filletPath ? getComputedStyle(filletPath).fill : '',
+      railStraight: !!rail && rail.maskImage === 'none' && rail.borderRadius === '0px',
       toastBlur: toastEl ? getComputedStyle(toastEl).backdropFilter : 'none',
       triggerBlur: triggerEl ? getComputedStyle(triggerEl).backdropFilter : 'none',
     };
@@ -3967,7 +3963,7 @@ window.uiSpec = Object.freeze({
     && document.querySelector('#v22-topbar-demo.ui-topbar-tri')
     && document.getElementById('v22-topbar-glass-seg')
     && document.querySelector('#v22-topbar-demo .ui-topbar-notch')
-    && document.querySelector('#v22-topbar-demo .ui-topbar-fillet')
+    && document.querySelector('#v22-topbar-demo .ui-topbar-rail')
     && document.querySelector('#v22-topbar-demo .ui-topbar-ops')
     && document.querySelector('#v22-topbar-demo .ui-topbar-center')
     && document.querySelector('#v22-topbar-demo .ui-topbar-ring')

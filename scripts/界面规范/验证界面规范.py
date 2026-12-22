@@ -1,4 +1,4 @@
-"""在独立无窗口 Chrome 与 Edge 下串行验证全局 UI/UX 活体规范台（V2.2）。"""
+"""在独立无窗口 Chrome 与 Edge 下串行验证全局 UI/UX 活体规范台（V3.0）。"""
 from __future__ import annotations
 
 import argparse
@@ -17,10 +17,14 @@ OUTPUT_ROOT = ROOT / "local-data/界面规范/V003-c7c1e6f7/验证"
 DEFAULT_BASE_URL = "http://127.0.0.1:8800"
 
 EXPECTED_TOKENS = {
+    "--ui-signal": "#ffef00",
+    "--ui-paper": "#f5f5f3",
+    "--ui-ink": "#171819",
+    "--ui-graphite": "#777a7d",
     "--ui-ch-ground": "#38e5c0",
     "--ui-ch-heli": "#68c8ff",
     "--ui-ch-plane": "#b197fc",
-    "--ui-state-select": "#f0d372",
+    "--ui-state-select": "#ffef00",
     "--ui-state-warn": "#ffb800",
     "--ui-state-danger": "#ff5266",
     "--ui-state-toxic": "#a8f22c",
@@ -47,6 +51,7 @@ def compute_expected_source_sha() -> str:
         "规范页.css",
         "规范页.mjs",
     ])
+    names.extend(p.relative_to(SPEC_DIR).as_posix() for p in (SPEC_DIR / '制图终端').rglob('*') if p.suffix in ('.css', '.mjs'))
     files = {}
     for name in names:
         with (SPEC_DIR / name).open("rb") as stream:
@@ -57,7 +62,7 @@ def compute_expected_source_sha() -> str:
 def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -> dict:
     with urlopen(f"{base_url}/api/status", timeout=5) as resp:
         live_status = json.load(resp)
-    if live_status.get("app") != "scavenger-ui-ux-live-spec" or live_status.get("source_sha256") != expected_sha:
+    if live_status.get("version") != "V3.0" or live_status.get("app") != "scavenger-ui-ux-live-spec" or live_status.get("source_sha256") != expected_sha:
         raise RuntimeError(f"规范路由服务身份或源码摘要不一致：{live_status}")
     out_dir.mkdir(parents=True, exist_ok=False)
 
@@ -84,12 +89,94 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
         page.on("console", lambda msg: report["errors"].append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
 
         try:
-            # 1. 核对 /ui-spec 入口与 V2.3 全组件及动效实验室初始化就绪
+            # 1. 核对 /ui-spec 入口与 V3.0 全组件及动效实验室初始化就绪
             page.goto(f"{base_url}/ui-spec", wait_until="domcontentloaded", timeout=30000)
             page.wait_for_function("window.uiSpec?.ready === true && window.uiSpec.getStatusIdentity() !== null", timeout=15000)
             report["browser_version"] = browser.version
-            v23_ok = page.evaluate("window.uiSpec.ready === true && window.uiSpec.version === 'V2.3' && window.uiSpec.getV22ComponentsReady() === true && window.uiSpec.getV23MotionReady() === true")
-            record("/ui-spec V2.3 全组件与物理弹力动效实验室初始化就绪", v23_ok)
+            components_ok = page.evaluate("window.uiSpec.ready === true && window.uiSpec.version === 'V3.0' && window.uiSpec.getV22ComponentsReady() === true && window.uiSpec.getV23MotionReady() === true")
+            record("/ui-spec V3.0 全组件与物理弹力动效实验室初始化就绪", components_ok)
+
+            # 工作台使用浏览器顶层弹出列表，验证选择、取消及焦点归还。
+            sample = page.locator("#sheet-example .ui-sheet-filter")
+            key = sample.locator(".ui-select-trigger")
+            key.press("Enter")
+            sample.locator(".ui-select-menu:popover-open").wait_for()
+            key.press("ArrowDown")
+            key.press("Enter")
+            key.press("Enter")
+            key.press("ArrowUp")
+            key.press("Escape")
+            record("工作台编号与筛选键盘选择、取消及焦点归还",
+                   page.locator(".ui-sheet-index").inner_text() == "01"
+                   and sample.evaluate("el => el.value === '01' && !el.querySelector(':popover-open')")
+                   and key.evaluate("el => el === document.activeElement && el.getAttribute('aria-expanded') === 'false'"))
+            key.press("Enter")
+            key.press("ArrowUp")
+            key.press("Enter")
+
+            # 从实际入口演练懒加载、机械导航、昼夜偏好与关闭后的焦点归还。
+            field = page.locator("#terminal")
+            trigger = page.locator(".ui-field-trigger").first
+            fan = page.locator("#field-compass")
+            record("导航初始零挂载", field.count() == 0 and fan.count() == 0)
+            page.keyboard.press("n")
+            fan.wait_for()
+            page.keyboard.press("End")
+            record("五站罗盘键盘选择且不挂载转盘", field.count() == 0 and
+                   fan.locator(".fan-stop").count() == 5 and
+                   fan.locator(".armed:focus b").text_content() == "设置")
+            page.keyboard.press("ArrowRight")
+            record("罗盘方向键环绕", fan.locator(".armed:focus b").text_content() == "大厅")
+            page.keyboard.press("Escape")
+            record("罗盘关闭归还焦点", fan.is_hidden() and trigger.evaluate("el => el === document.activeElement"))
+            trigger.hover()
+            page.mouse.down()
+            fan.wait_for()
+            page.mouse.up()
+            record("长按松手单次展开", fan.is_visible() and field.count() == 0)
+            page.keyboard.press("Escape")
+            trigger.hover()
+            page.mouse.down()
+            box = trigger.bounding_box()
+            x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+            page.mouse.move(x, y + 22)
+            fan.wait_for()
+            page.mouse.move(x, y)
+            page.mouse.up()
+            record("拖回原点取消且无二次点击", fan.is_hidden() and field.count() == 0)
+            trigger.hover()
+            page.mouse.down()
+            fan.wait_for()
+            page.keyboard.press("Escape")
+            page.mouse.up()
+            record("长按时按 Esc 后松手不误开转盘", fan.is_hidden() and field.count() == 0 and
+                   trigger.evaluate("el => !el.hasAttribute('data-fan-covered')"))
+            trigger.click()
+            field.locator(".is-focus").wait_for()
+            before = field.locator(".is-focus").get_attribute("data-place")
+            page.keyboard.press("ArrowDown")
+            record("六项导航与方向键", field.locator("[data-place]").count() == 6 and
+                   field.locator(".is-focus").get_attribute("data-place") != before)
+            field.locator(".dial-light").click()
+            page.keyboard.press("Escape")
+            field.wait_for(state="hidden")
+            record("转盘归还焦点", trigger.evaluate("el => el === document.activeElement"))
+            page.keyboard.press("t")
+            page.locator('#terminal[open][data-light="day"]').wait_for()
+            field.locator(".dial-light").click()
+            page.keyboard.press("Escape")
+            field.wait_for(state="hidden")
+            record("昼夜偏好在重新打开后保留", field.get_attribute("data-light") == "night")
+            page.locator("#field-replay").click()
+            page.locator(".ui-field-wipe").wait_for(state="detached")
+            record("套印转场清场与令牌样本", page.locator(".field-samples span").count() == 4 and
+                   page.locator(".field-recipes dd").evaluate_all("nodes => nodes.length === 8 && nodes.every(n => n.textContent.trim())"))
+
+            before_iris = page.locator("#field-manual input").input_value()
+            page.locator("#field-iris").click()
+            page.wait_for_function("old => document.querySelector('#field-manual input').value !== old", arg=before_iris)
+            page.locator(".ui-field-iris").wait_for(state="detached")
+            record("实战九叶光圈闭合切换与画布释放", page.locator("#field-manual input").input_value() != before_iris)
 
             # 2. 核对同源源码指纹一致性
             live_id = page.evaluate("window.uiSpec.getStatusIdentity()")
@@ -106,7 +193,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                         matched[k] = actual[k] === v.toLowerCase();
                     }
                     const cardValues = {};
-                    document.querySelectorAll('.swatch-card').forEach(el => {
+                    document.querySelectorAll('.swatch-card, .field-samples [data-token-name]').forEach(el => {
                         cardValues[el.dataset.tokenName] = (el.dataset.tokenValue || '').toLowerCase();
                     });
                     return { actual, matched, cardMatched: Object.keys(expected).every(k => cardValues[k] === expected[k].toLowerCase()) };
@@ -114,7 +201,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 EXPECTED_TOKENS,
             )
             record(
-                "7维语义色令牌同源与页面色卡一致",
+                "制图基础色与语义令牌同源及页面色卡一致",
                 all(token_result["matched"].values()) and token_result["cardMatched"],
                 token_result,
             )
@@ -387,7 +474,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 page.evaluate("document.getElementById('debug-drawer') === null && document.querySelectorAll('.ui-cat-rail, .ui-cmd-slot, .ui-capsule, .ui-command-list, .ui-cap-bar').length === 0")
                 and glass_default["hudGlassMode"] == "glass"
                 and "blur(10px)" in glass_default["notchBeforeBlur"]
-                and glass_default["filletFill"] == "none"
+                and all(state["railStraight"] for state in (glass_default, glass_solid, glass_restored))
                 and "blur(10px)" in glass_default["toastBlur"]
                 and "blur(10px)" in glass_default["triggerBlur"]
                 and glass_solid["hudGlassMode"] == "solid"
@@ -401,7 +488,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 and fps_states[2]["text"] == "142FPS" and "is-good" in fps_states[2]["cls"]
             )
             record(
-                "已清退废弃旧UI、无缝顶栏L1毛玻璃/实底切换及FPS三档联动正常",
+                "已清退废弃旧UI、直边仪表条L1毛玻璃/实底切换及FPS三档联动正常",
                 ok_topbar_fps,
                 {"fps": fps_states, "glass_default": glass_default, "glass_solid": glass_solid, "glass_restored": glass_restored},
             )
@@ -521,7 +608,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             record("三档原生物理尺码严格递增且零transform缩放", scale_ok, scale_samples)
             page.screenshot(path=str(out_dir / "07-三档物理尺码与HUD骨架.png"))
 
-            # 10. V2.3 物理弹力流体动效实验室、enhanceSegmentedFlip 与 toggleOverlayMotion 可中断退场验证
+            # 10. V3.0 物理弹力流体动效实验室、enhanceSegmentedFlip 与 toggleOverlayMotion 可中断退场验证
             page.locator("#sec-motion-lab").scroll_into_view_if_needed()
             page.wait_for_timeout(120)
             page.locator('#v23-flip-strip button[data-mode="airstrike"]').click()
@@ -571,15 +658,15 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 and overlay_after["overlayBackdropLeaving"] is False
             )
             record(
-                "V2.3动效实验室FLIP分段滑块与toggleOverlayMotion可中断退场",
+                "V3.0动效实验室FLIP分段滑块与toggleOverlayMotion可中断退场",
                 motion_ok,
                 {"esports": m_esports, "spring": m_spring, "overlay_probe": overlay_probe, "overlay_after": overlay_after},
             )
-            page.screenshot(path=str(out_dir / "09-V2_3动效实验室.png"))
+            page.screenshot(path=str(out_dir / "09-V3_0动效实验室.png"))
 
             page.evaluate("window.scrollTo(0, 0)")
             page.wait_for_timeout(100)
-            page.screenshot(path=str(out_dir / "01-规范页首屏全貌.png"), full_page=True)
+            page.screenshot(path=str(out_dir / "01-规范页首屏全貌.png"), full_page=False)
 
             record("控制台与页面零报错", len(report["errors"]) == 0, report["errors"])
             report["passed"] = True
