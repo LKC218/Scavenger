@@ -9,7 +9,7 @@
       "category": "special",
       "kind": "special_bot",
       "channel": "special",
-      "armoryOnly": true,
+      "armoryOnly": false,
       "modelUrl": "/public/assets/special-units/ZHONGYA-04-flame.glb",
       "portraitUrl": "/public/assets/special-units/portraits/SP_ZHONGYA_04_FLAME.webp",
       "defaultClip": "待机",

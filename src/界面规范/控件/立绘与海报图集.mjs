@@ -265,6 +265,27 @@ export function createVehiclePortraitEl(slug, options = {}) {
     stage.append(fbWrap);
   }
 
+  const slugText = String(slug || '').trim();
+  if (slugText.startsWith('SP_')) {
+    stage.classList.add('is-poster');
+    const img = document.createElement('img');
+    img.className = ['ui-veh-sprite', spriteClass].filter(Boolean).join(' ');
+    img.src = `/public/assets/special-units/portraits/${encodeURIComponent(slugText)}.webp`;
+    img.alt = alt || '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.style.width = '100%';
+    img.style.height = '100%';
+    img.style.objectFit = 'cover';
+    img.style.objectPosition = 'center';
+    img.addEventListener('error', () => {
+      img.remove();
+      stage.classList.remove('is-poster');
+    }, { once: true });
+    stage.append(img);
+    return stage;
+  }
+
   const sprite = document.createElement('span');
   sprite.className = ['ui-veh-sprite', spriteClass].filter(Boolean).join(' ');
   syncSpriteElement(sprite, stage, slug);

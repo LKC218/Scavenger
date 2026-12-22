@@ -24,6 +24,7 @@ import { INTERACTION_MODES } from './契约与仲裁.mjs';
 import { CAMERA_TILT_RAD } from './镜头控制.mjs';
 import { drawGroundDeployHoloPreview, drawInboundLzVisionGroups } from './空运吊运标绘.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
+import { deriveSpecialUnitCombatProfile, isSpecialUnitSlug } from '../程序化地图/特殊战备契约.mjs';
 import { estimateGroundAirliftArrival } from '../程序化地图/空运三档与特种支援规则.mjs';
 import {
   DEFAULT_BATTLEFIELD_BOUNDS,
@@ -280,6 +281,52 @@ function toGhostKind(iconKind, role) {
   if (role === 'fixed_wing') return 'plane';
   if (iconKind === 'supply') return 'supply';
   return 'tank';
+}
+
+const SPECIAL_FLAME_PREVIEW_PROFILE = deriveSpecialUnitCombatProfile();
+
+function drawSpecialFlameConeOverlay(ctx, pos, yawRad, groundHeightFn, projectFn, pal, isSelected) {
+  const f = SPECIAL_FLAME_PREVIEW_PROFILE.flamethrower;
+  const rangeM = f.rangeM;
+  const halfAngle = f.coneHalfAngleRad;
+  const originY = groundHeightFn(pos.x, pos.z) + 0.14;
+  const originScr = projectFn(pos.x, originY, pos.z);
+  if (!originScr?.visible) return;
+  const steps = 16;
+  const arcPts = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const a = yawRad - halfAngle + (halfAngle * 2 * i) / steps;
+    const wx = pos.x + Math.sin(a) * rangeM;
+    const wz = pos.z + Math.cos(a) * rangeM;
+    const wy = groundHeightFn(wx, wz) + 0.14;
+    const sp = projectFn(wx, wy, wz);
+    if (sp?.visible) arcPts.push(sp);
+  }
+  if (arcPts.length < 2) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(originScr.x, originScr.y);
+  for (let i = 0; i < arcPts.length; i += 1) ctx.lineTo(arcPts[i].x, arcPts[i].y);
+  ctx.closePath();
+  ctx.fillStyle = pal.specialFill || 'rgba(255, 140, 56, 0.16)';
+  ctx.globalAlpha = isSelected ? 0.92 : 0.56;
+  ctx.fill();
+
+  ctx.strokeStyle = isSelected ? (pal.special || '#ff8c38') : (pal.specialInner || '#ffd0a6');
+  ctx.lineWidth = isSelected ? 1.55 : 1.1;
+  ctx.setLineDash([5, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (isSelected) {
+    const mid = arcPts[Math.floor(arcPts.length / 2)];
+    ctx.font = '600 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = pal.specialInner || '#ffd0a6';
+    ctx.fillText(`喷火扇区 ${Math.round(rangeM)}m`, mid.x, mid.y - 4);
+  }
+  ctx.restore();
 }
 
 function drawGroundRing(ctx, center, radiusM, role, style, isSelected, isHovered) {
@@ -1751,6 +1798,10 @@ export function createCommandAndOverlayLayer({
         if (showBodyRings || isSel || isHov) {
           const groundScreen = projectFn(pos.x, pos.y + 0.12, pos.z);
           drawGroundRing(ctx, groundScreen, u.ringRadius ?? VEHICLE_META[u.iconKind]?.ringRadius ?? 4.8, u.role, baseStyle, isSel, isHov);
+        }
+        if ((isSel || isHov) && (u.iconKind === 'special_bot' || u.channel === 'special' || isSpecialUnitSlug(u.slug))) {
+          const yawRad = Number.isFinite(u.node?.rotation?.y) ? u.node.rotation.y : (Number(u.yaw) || 0);
+          drawSpecialFlameConeOverlay(ctx, pos, yawRad, groundHeightFn, projectFn, pal, isSel);
         }
       } else if (u.role === 'helicopter') {
         const groundY = groundHeightFn(pos.x, pos.z);

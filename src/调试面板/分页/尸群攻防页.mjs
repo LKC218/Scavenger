@@ -140,12 +140,36 @@ export const HORDE_DEV_TAB = Object.freeze({
           },
         },
         {
+          id: 'horde-lab-spawn-zy04',
+          label: '投放 ZHONGYA-04 喷火犬',
+          hint: '镜头中心直接投放并自动烧尸',
+          tone: 'warn',
+          run: async () => {
+            const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
+            const res = await lab.spawnSpecialBotAt?.(cam.x, cam.z);
+            return res?.ok ? `已投放 ZHONGYA-04 喷火战犬（共 ${res.count} 台）` : (res?.reason || '投放未成功');
+          },
+        },
+        {
+          id: 'horde-lab-airdrop-zy04',
+          label: 'CH-53K 空运喷火犬',
+          hint: '单钩紧凑吊运 + 落地唤醒自检',
+          tone: 'select',
+          run: async () => {
+            const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
+            const sp = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__ : null;
+            const res = await sp?.airdropAt?.(cam.x, cam.z, 'ch53');
+            return res?.ok ? '已呼叫 CH-53K 紧凑单钩吊运 ZHONGYA-04' : (res?.reason || '空运调度未执行');
+          },
+        },
+        {
           id: 'horde-lab-clear-vehicles',
           label: '清空临时载具',
           hint: '回归 0 载具态',
           run: () => {
             lab.clearVehicles();
-            return '已清空全部场上载具，恢复 0 载具纯净观察';
+            window.__SCV_SPECIAL_UNITS__?.clear?.();
+            return '已清空全部场上载具与特殊战备，恢复 0 载具纯净观察';
           },
         },
         {

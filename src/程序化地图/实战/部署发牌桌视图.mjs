@@ -859,8 +859,12 @@ export function registerDeployTableModule(rt) {
   }
 
   async function ensureDeployCatalogLoaded() {
-    if (rt.v.deployCatalogCache.length > 0) return rt.v.deployCatalogCache;
+    if (rt.v.deployCatalogCache.length > 0) {
+      rt.fn.injectSpecialUnitsIntoCatalog?.(rt.v.deployCatalogCache);
+      return rt.v.deployCatalogCache;
+    }
     rt.v.deployCatalogCache = await combatSystem.getVehicleCatalog();
+    rt.fn.injectSpecialUnitsIntoCatalog?.(rt.v.deployCatalogCache);
     return rt.v.deployCatalogCache;
   }
   let deployTableResizeObserverBound = false;

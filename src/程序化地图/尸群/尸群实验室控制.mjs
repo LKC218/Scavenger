@@ -463,7 +463,10 @@ export class HordeLabController {
       return {ok: false, reason: '投放已取消'};
     }
     const horde = this.combatSystem?.getHordeHandle?.();
-    const combat = getHordeCombatForState(horde?.getSoAAndClusters?.()?.state);
+    if (!this.combatSystem?._hordeCombat && this.combatSystem?._hordeEngineInitPromise) {
+      try { await this.combatSystem._hordeEngineInitPromise; } catch {}
+    }
+    const combat = getHordeCombatForState(horde?.getSoAAndClusters?.()?.state) || this.combatSystem?._hordeCombat || null;
     const external = handle?.external === true || (!combat && Boolean(this._onSpawnSpecialBot));
     const combatUnitId = handle?.combatUnitId ?? spec.combatUnitId;
     const target = {id: 'lab_zy04_' + seq, combatUnitId, x, y, z, yaw,
@@ -764,7 +767,8 @@ export class HordeLabController {
     // 3) 统计 AI 行为直方图并按需刷新轻量 3D 叠层
     const data = this.combatSystem?.getHordeHandle?.()?.getSoAAndClusters?.();
     const soa = data?.state || null;
-    if (this._botCombat && this._botCombat !== getHordeCombatForState(soa)) this.clearSpecialBots();
+    const liveCombat = getHordeCombatForState(soa) || this.combatSystem?._hordeCombat || null;
+    if (this._botCombat && liveCombat && this._botCombat !== liveCombat) this.clearSpecialBots();
     if (this._fireFx) {
       let removed = false;
       for (let i = this._bots.length - 1; i >= 0; i--) {

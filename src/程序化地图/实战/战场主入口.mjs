@@ -17,6 +17,7 @@ import { registerInteractionLabsModule } from './交互与实验模式装配.mjs
 import { registerTransportCameraModule } from './运输机镜头追踪.mjs';
 import { registerFullPrecisionModule } from './流式全精度升级.mjs';
 import { registerUiEventsAndDebugModule } from './界面事件与调测句柄.mjs';
+import { registerSpecialUnitsBridgeModule } from './特殊战备实战桥接.mjs';
 function createBattleRuntime() {
   return {
     v: {
@@ -107,6 +108,7 @@ function registerLifecycleHandlers(rt) {
     }
     rt.airAudio?.dispose?.();
     rt.spatialAudio?.dispose?.();
+    rt.fn.disposeSpecialUnits?.();
     rt.specialPayloads?.dispose?.();
     rt.v.activeTransportAirdropRef?.dispose?.();
     rt.v.activeCombatSystemRef?.dispose?.();
@@ -257,6 +259,7 @@ function registerMainLoopController(rt) {
             }
             combatSystem.update(dtS, rt.v.globalSimNowSec, state.span, state.center); // [SCAV-34 horde mount] [SCAV-4 combat mount]
             stepTransportAndInbound(dtS);
+            rt.fn.stepSpecialUnits?.(dtS);
             rt.v.hordeLabController?.update(rawDtS);
             vfxEngine.update(dtS, rt.v.globalSimNowSec);
             try {
@@ -447,10 +450,12 @@ async function bootBattlefield() {
   const mTransportCam = registerTransportCameraModule(rt);
   const mFullPrecision = registerFullPrecisionModule(rt);
   const mUiEvents = registerUiEventsAndDebugModule(rt);
+  const mSpecialUnits = registerSpecialUnitsBridgeModule(rt);
   const mMainLoop = registerMainLoopController(rt);
 
   mPause.mountEarly();
   mStage.mount();
+  mSpecialUnits.mount();
   mDeployCargo.mount();
   mDeployTable.mount();
   mDeployDrag.mount();

@@ -155,7 +155,7 @@ export function createSpecialUnitController({
   const _expiredIds = [];
 
   function sampleY(x, z) {
-    const raw = typeof sampleTerrainY === 'function' ? sampleTerrainY(x, z) : (support?.heightAt?.(x, z) ?? 0);
+    const raw = typeof sampleTerrainY === 'function' ? sampleTerrainY(x, z) : support?.heightAt?.(x, z);
     return Number.isFinite(raw) ? raw : 0;
   }
 
