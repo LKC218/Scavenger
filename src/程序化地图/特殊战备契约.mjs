@@ -1,0 +1,236 @@
+// SCAV-151：投送、战斗和动画共用的纯规则。坐标以米计，时间以秒计。
+import {
+  GLOBAL_BALANCE_SCALES, WEAPON_BLAST_BASE_BY_ID, balanceScale, deriveVehicleCombatStats,
+} from './数值基底与倍率规范.mjs';
+
+export const SPECIAL_UNIT_CONTRACT_VERSION = 'special-unit-contract-v1';
+export const SPECIAL_UNIT_SLUGS = Object.freeze({ ZHONGYA_04_FLAME: 'SP_ZHONGYA_04_FLAME' });
+const ZY04 = SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME;
+const dimensions = Object.freeze({ wid: 1.15, hei: 1.6, len: 1.16 });
+// 避免多次叠加固定步长后，在理论切换帧仍差一个浮点尾数。
+const TIME_EPS = 1e-9;
+
+export const SPECIAL_ANIM_CLIPS = Object.freeze({
+  IDLE: '待机', PATROL: '四足巡逻', ALERT_DEPLOY: '警备展开', DUAL_PULSE: '双侧脉冲',
+  WAKEUP: '休眠唤醒', ANTENNA_SCAN: '天线扫描', HOP_CHECK: '弹跳自检', EXPLODE_VIEW: '分解展示',
+});
+
+export const SPECIAL_UNIT_META = Object.freeze({
+  [ZY04]: Object.freeze({
+    slug: ZY04,
+    modelUrl: '/public/assets/special-units/ZHONGYA-04-flame.glb',
+    portraitUrl: '/public/assets/special-units/portraits/SP_ZHONGYA_04_FLAME.webp',
+    flameNozzleHint: '火焰外饰',
+    dimensions,
+    clips: Object.freeze(Object.values(SPECIAL_ANIM_CLIPS)),
+  }),
+});
+
+export function isSpecialUnitSlug(slugOrRec) {
+  const slug = typeof slugOrRec === 'string' ? slugOrRec : slugOrRec?.slug ?? slugOrRec?.id;
+  return slug === ZY04 || slug === 'special:' + ZY04;
+}
+
+export const SPECIAL_UNIT_RUNTIME_CAPS = Object.freeze({
+  maxActivePerField: 6,
+  lodFullAnimDistM: 180, lodHalfRateDistM: 350, lodFrozenDistM: 520,
+  halfRateIntervalSec: 1 / 15, farRateIntervalSec: 1 / 6,
+});
+
+// 距离触及分界时进入较远一档。仅限骨骼采样，战斗与生命周期仍按仿真步长推进。
+export function resolveSpecialAnimUpdateInterval(distM, caps = SPECIAL_UNIT_RUNTIME_CAPS) {
+  if (distM < caps.lodFullAnimDistM) return 0;
+  if (distM < caps.lodHalfRateDistM) return caps.halfRateIntervalSec;
+  if (distM < caps.lodFrozenDistM) return caps.farRateIntervalSec;
+  return Infinity;
+}
+
+export const SPECIAL_AIRLIFT_SLING_PROFILE = Object.freeze({
+  rigKind: 'compact_single_hook', harnessType: 'COMPACT_BOT_CRADLE',
+  dimensions, massTons: 1.4, weightClass: 'ultralight',
+  frontZ: 0.52, rearZ: -0.52, halfWidth: 0.56,
+  chassisAnchorY: 1.12, turretClearY: 1.62, slingAttachY: 1.48,
+  pendantMinM: 2.1, pendantMaxM: 3.6, unhookBounceClearanceM: 0.12,
+  wakeupSec: 1.35, selfCheckSec: 1.05,
+  allowedRotorTiers: Object.freeze(['ch47', 'ch53', 'v22']),
+});
+
+const locomotion = Object.freeze({
+  maxSpeedMps: 11.5, turnRateRadPerSec: 3.2, accelMps2: 8, decelMps2: 11,
+  gaitNominalSpeedMps: 6.5, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
+});
+
+// 保留载具通用生存字段，连续伤害保留浮点精度，由结算端乘以实际作用时长。
+export function deriveSpecialUnitCombatProfile(slug = ZY04, scales = GLOBAL_BALANCE_SCALES) {
+  if (!isSpecialUnitSlug(slug)) throw new RangeError('未登记的特殊战备型号');
+  const flame = WEAPON_BLAST_BASE_BY_ID.zy04_flamethrower;
+  const patch = flame.residualFire;
+  const blast = WEAPON_BLAST_BASE_BY_ID.zy04_fuel_cookoff;
+  const damage = balanceScale(scales, 'damageScale');
+  const radius = balanceScale(scales, 'splashRadiusScale');
+  const time = balanceScale(scales, 'combatTimeScale');
+  const coneHalfAngleRad = flame.coneHalfAngleDeg * Math.PI / 180;
+  return Object.freeze({
+    slug: ZY04,
+    ...deriveVehicleCombatStats({}, { slug: ZY04, archetype: 'special_bot' }, scales),
+    collisionRadiusM: 0.85, halfWidthM: 0.58, halfLengthM: 0.58, heightM: dimensions.hei,
+    locomotion,
+    flamethrower: Object.freeze({
+      weaponId: 'zy04_flamethrower',
+      rangeM: flame.groundRangeM * balanceScale(scales, 'closeCombatRangeScale'),
+      minRangeM: flame.minRangeM, coneHalfAngleDeg: flame.coneHalfAngleDeg,
+      coneHalfAngleRad, cosHalfAngle: Math.cos(coneHalfAngleRad),
+      directDps: flame.damage * damage, tickIntervalSec: flame.tickIntervalSec,
+      igniteDurationSec: flame.igniteDurationSec * time, burnDps: flame.burnDps * damage,
+      slowFactor: flame.slowFactor, flinchSec: flame.flinchSec, friendlyFire: false, heat: flame.heat,
+    }),
+    residualFire: Object.freeze({
+      ...patch, radiusM: patch.radiusM * radius, durationSec: patch.durationSec * time,
+      dps: patch.dps * damage, friendlyFire: false,
+    }),
+    cookOff: Object.freeze({
+      enabled: true, weaponId: 'zy04_fuel_cookoff', damage: blast.damage * damage,
+      splashInnerM: blast.splashInnerM * radius, splashOuterM: blast.splashOuterM * radius,
+      edgeMultiplier: blast.edgeMultiplier, residualPatchCount: blast.residualPatchCount, friendlyFire: false,
+    }),
+  });
+}
+
+export function isPointInFlameCone(originX, originZ, yawRad, targetX, targetZ, rangeM, cosHalfAngle, minRangeM = 0) {
+  const dx = targetX - originX, dz = targetZ - originZ;
+  const distSq = dx * dx + dz * dz;
+  if (distSq === 0 || distSq < minRangeM * minRangeM || distSq > rangeM * rangeM) return false;
+  // 与吊具及尸群碰撞共用前向：零偏航指向 +Z，正偏航转向 +X。
+  const forward = dx * Math.sin(yawRad) + dz * Math.cos(yawRad);
+  return forward >= Math.sqrt(distSq) * cosHalfAngle;
+}
+
+// 返回步末是否允许开火。持续按住扳机也须散热到恢复线，且最短锁定时间必须已满。
+export function stepFlameHeat(state, firing, dt, heatProfile = WEAPON_BLAST_BASE_BY_ID.zy04_flamethrower.heat) {
+  const seconds = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+  state.lockTimerSec = state.lockTimerSec > seconds + TIME_EPS ? state.lockTimerSec - seconds : 0;
+  if (firing && !state.overheated && state.lockTimerSec === 0) {
+    state.heat = Math.min(heatProfile.maxHeat, state.heat + seconds * heatProfile.heatPerSec);
+    if (state.heat >= heatProfile.maxHeat) {
+      state.overheated = true;
+      state.lockTimerSec = heatProfile.overheatLockSec;
+    }
+  } else {
+    state.heat = Math.max(0, state.heat - seconds * heatProfile.coolPerSec);
+    if (state.heat <= heatProfile.resumeHeat && state.lockTimerSec === 0) state.overheated = false;
+  }
+  return !state.overheated && state.lockTimerSec === 0;
+}
+
+export function computeGaitTimeScale(speedMps, profile = locomotion) {
+  const stride = Math.abs(speedMps) / profile.gaitNominalSpeedMps;
+  return Math.max(profile.gaitScaleMin, Math.min(profile.gaitScaleMax, stride));
+}
+
+export const SPECIAL_UNIT_LIFECYCLE = Object.freeze({
+  AIRLIFT_SLUNG: 'AIRLIFT_SLUNG', LANDING_WAKE: 'LANDING_WAKE', SELF_CHECK: 'SELF_CHECK',
+  IDLE: 'IDLE', SCANNING: 'SCANNING', MOVING: 'MOVING', ENGAGING: 'ENGAGING',
+  OVERHEAT_VENT: 'OVERHEAT_VENT', DEAD: 'DEAD',
+});
+const L = SPECIAL_UNIT_LIFECYCLE;
+const C = SPECIAL_ANIM_CLIPS;
+const { wakeupSec, selfCheckSec } = SPECIAL_AIRLIFT_SLING_PROFILE;
+const IDLE_SEC = 4.5, SCAN_SEC = 2.4, PULSE_SEC = 0.45;
+
+// 分解展示仅供武器库使用。阵亡停播，模型倒伏由表现层处理。
+function applyAnimation(state, lifecycle, age, speedMps, pulseTrigger) {
+  const changed = state.lifecycle !== lifecycle;
+  state.lifecycle = lifecycle;
+  state.stateAgeSec = age;
+  state.canCommand = lifecycle !== L.DEAD && lifecycle !== L.AIRLIFT_SLUNG && lifecycle !== L.LANDING_WAKE;
+  state.flameActive = lifecycle === L.ENGAGING;
+  state.blendSec = 0.15;
+  state.loop = true;
+  state.timeScale = 1;
+  switch (lifecycle) {
+    case L.DEAD:
+      state.clipName = null;
+      state.loop = false;
+      state.timeScale = state.blendSec = 0;
+      break;
+    case L.AIRLIFT_SLUNG:
+      state.clipName = C.IDLE;
+      state.timeScale = 0.25;
+      break;
+    case L.LANDING_WAKE:
+      state.clipName = C.WAKEUP;
+      state.loop = false;
+      break;
+    case L.SELF_CHECK:
+      state.clipName = C.HOP_CHECK;
+      state.loop = false;
+      break;
+    case L.SCANNING:
+      state.clipName = C.ANTENNA_SCAN;
+      state.loop = false;
+      break;
+    case L.MOVING:
+      state.clipName = C.PATROL;
+      state.timeScale = computeGaitTimeScale(speedMps);
+      break;
+    case L.ENGAGING:
+      if (changed) state.pulseUntilSec = PULSE_SEC;
+      if (pulseTrigger) state.pulseUntilSec = age + PULSE_SEC;
+      state.clipName = age + TIME_EPS < state.pulseUntilSec ? C.DUAL_PULSE : C.ALERT_DEPLOY;
+      state.loop = state.clipName === C.ALERT_DEPLOY;
+      break;
+    case L.OVERHEAT_VENT:
+      state.clipName = C.DUAL_PULSE;
+      state.timeScale = 0.5;
+      break;
+    default:
+      state.clipName = C.IDLE;
+  }
+  return state;
+}
+
+export function createSpecialAnimState(initialLifecycle = L.IDLE) {
+  if (!Object.hasOwn(L, initialLifecycle)) throw new RangeError('未知的特殊战备生命周期');
+  return applyAnimation({ pulseUntilSec: 0 }, initialLifecycle, 0, 0, false);
+}
+
+// 原地复用；需要保留旧帧时可传入状态浅拷贝。跨阶段保留本步剩余时间。
+export function stepSpecialAnimState(state, input, dt) {
+  const { alive = true, slung, justLanded, speedMps = 0, firing, overheated, hasTarget, moving, pulseTrigger } = input;
+  const walking = moving || Math.abs(speedMps) > 0.25;
+  let seconds = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+  let phase = state.lifecycle;
+  if (!alive || phase === L.DEAD) phase = L.DEAD;
+  else if (slung) phase = L.AIRLIFT_SLUNG;
+  else if (justLanded) phase = L.LANDING_WAKE;
+  let age = phase === state.lifecycle && !justLanded ? state.stateAgeSec + seconds : seconds;
+  if (phase === L.DEAD || phase === L.AIRLIFT_SLUNG) return applyAnimation(state, phase, age);
+  if (phase === L.LANDING_WAKE) {
+    if (age + TIME_EPS < wakeupSec) return applyAnimation(state, phase, age);
+    phase = L.SELF_CHECK;
+    seconds = age = Math.max(0, age - wakeupSec);
+  }
+  if (phase === L.SELF_CHECK && !walking && !firing) {
+    if (age + TIME_EPS < selfCheckSec) return applyAnimation(state, phase, age);
+    phase = L.IDLE;
+    age = Math.max(0, age - selfCheckSec);
+  }
+
+  let work;
+  if (firing && !overheated) work = L.ENGAGING;
+  else if (walking) work = L.MOVING;
+  else if (overheated) work = L.OVERHEAT_VENT;
+  if (work) return applyAnimation(state, work, phase === work ? age : seconds, speedMps, pulseTrigger);
+
+  // 锁定目标时保持待命，不主动扫视或点火。
+  if (hasTarget) return applyAnimation(state, L.IDLE, phase === L.IDLE ? age : seconds);
+  if (phase === L.SCANNING) {
+    if (age + TIME_EPS < SCAN_SEC) return applyAnimation(state, phase, age);
+    age = Math.max(0, age - SCAN_SEC);
+  } else if (phase !== L.IDLE) age = seconds;
+  const cycleSec = IDLE_SEC + SCAN_SEC;
+  if (age + TIME_EPS >= cycleSec) age = Math.max(0, age - Math.floor((age + TIME_EPS) / cycleSec) * cycleSec);
+  return age + TIME_EPS < IDLE_SEC
+    ? applyAnimation(state, L.IDLE, age)
+    : applyAnimation(state, L.SCANNING, Math.max(0, age - IDLE_SEC));
+}

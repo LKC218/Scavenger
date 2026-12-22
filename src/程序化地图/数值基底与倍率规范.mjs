@@ -390,6 +390,21 @@ export const WEAPON_BLAST_BASE_BY_ID = Object.freeze({
   ifv_ac: Object.freeze({damage: 2.2, splashInnerM: 2.0, splashOuterM: 5.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
   heli_chain: Object.freeze({damage: 2.4, splashInnerM: 2.5, splashOuterM: 6.0, edgeMultiplier: 0.25, canBlastThroughWalls: true}),
   m240: Object.freeze({damage: 1.5, splashInnerM: 0, splashOuterM: 0, edgeMultiplier: 0, canBlastThroughWalls: false}),
+  // ZHONGYA-04 连续喷射的 damage 为每秒伤害，按近战距离派生，不套用弹道武器的 50m 下限。
+  zy04_flamethrower: Object.freeze({
+    damage: 1.65, splashInnerM: 0, splashOuterM: 0, edgeMultiplier: 0, canBlastThroughWalls: false,
+    groundRangeM: 28, minRangeM: 1, coneHalfAngleDeg: 28, tickIntervalSec: 0.1,
+    igniteDurationSec: 3.5, burnDps: 0.45, slowFactor: 0.55, flinchSec: 0.45,
+    heat: Object.freeze({maxHeat: 100, heatPerSec: 22, coolPerSec: 28, resumeHeat: 35, overheatLockSec: 1.6}),
+    residualFire: Object.freeze({
+      spawnIntervalSec: 0.35, maxPatchesPerUnit: 8, maxGlobalPatches: 48,
+      radiusM: 3.2, durationSec: 5, dps: 0.55, slowFactor: 0.65,
+    }),
+  }),
+  zy04_fuel_cookoff: Object.freeze({
+    damage: 6, splashInnerM: 4, splashOuterM: 9.5, edgeMultiplier: 0.30, canBlastThroughWalls: false,
+    residualPatchCount: 3,
+  }),
 });
 
 function roundTo(val, digits = 2) {
@@ -402,7 +417,7 @@ function numericValue(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function balanceScale(scales, key) {
+export function balanceScale(scales, key) {
   const scale = scales?.[key];
   return Number.isFinite(scale) ? Math.max(0, scale) : GLOBAL_BALANCE_SCALES[key];
 }
