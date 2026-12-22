@@ -58,7 +58,7 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     if (flames.get(voice.id) === voice) flames.delete(voice.id);
     for (const source of voice.sources) {
       source.onended = null;
-      source.stop();
+      try { source.stop(); } catch {}
     }
     for (const node of voice.nodes) node.disconnect();
   }
@@ -121,8 +121,10 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     lowpass.frequency.value = mix.lowpassHz;
     const level = ctx.createGain();
     level.gain.value = 0;
-    // 距离已在纯函数里处理，禁止 Web Audio 再衰减一次。
-    const pan = ctx.createPanner?.() ?? ctx.createStereoPanner();
+    // 距离已在纯函数里处理，禁止 Web Audio 再衰减一次；传入 cameraRight 时优先 StereoPanner 与战场声像对齐。
+    const pan = frame.prefs?.cameraRight
+      ? (ctx.createStereoPanner?.() ?? ctx.createPanner?.())
+      : (ctx.createPanner?.() ?? ctx.createStereoPanner?.());
     if (!pan.pan) pan.rolloffFactor = 0;
     lowpass.connect(level);
     level.connect(pan);
