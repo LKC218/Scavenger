@@ -2,8 +2,94 @@
  * Scavenger 旋翼吊具构型扩展纯计算模块（SCAV-133 / SCAV-134）：
  * - 纯叶子模块：零反向 import，所有柔性索写入、安全黄钩与底盘锚定均经冻结辅助上下文 H 传入；
  * - 承载 CH-47 `±2.0m` 紧凑双钩（含重型/履带兜底托带与脱钩零跳变保留双钩四腿行波收索），
- *   以及后续 Wave 3 V-22 紧凑腹下短索构型。
+ *   V-22 紧凑腹下短索构型与 ZHONGYA-04 单钩微吊架。
  */
+
+/** 三种机型共用腹下参考点。CH-47 单件载荷的参考点已经是前后钩中点。 */
+export function emitCompactBotSlingRigExt(ctx, slot, rig, fade, effLen, scaleLen, airX, airZ, tens, unhookAge, simClock, H) {
+  const { CABLE_STYLE, clamp, lerp, smoothstep, transformLocalYXZInto, writeFlexibleCableCurve } = H;
+  const { hookX: hx, hookY: hy, hookZ: hz, aircraftYaw = 0, unhooked = false } = slot;
+  const pt = ctx.pt12Tmp;
+  // 保存受力末帧相对机腹的完整姿态。脱钩时渲染器会重设张力，机腹也会立即抬升。
+  let pose = slot._compactPose;
+  if (!pose || pose.rig !== rig) {
+    pose = slot._compactPose = {
+      rig,
+      cable: { cr: 0.09, cg: 0.10, cb: 0.11, flutterAmp: 0, aeroBowScale: 0.22, pinWhipEnd: true },
+    };
+  }
+  if (!unhooked || pose.dy === undefined) {
+    pose.dx = slot.cargoX - hx;
+    pose.dy = slot.cargoY - hy;
+    pose.dz = slot.cargoZ - hz;
+    pose.yaw = slot.cargoYaw ?? aircraftYaw;
+    pose.pitch = slot.cargoPitchRad ?? 0;
+    pose.roll = slot.cargoRollRad ?? 0;
+    pose.tension = tens;
+    pose.airX = airX;
+    pose.airZ = airZ;
+    pose.pendant = clamp(effLen * 0.29, rig.pendantMinM, rig.pendantMaxM);
+  }
+
+  const release = unhooked ? smoothstep(0, 0.32, unhookAge) : 0;
+  const s = unhooked ? scaleLen : 1;
+  const drift = release * 0.55;
+  const cx = hx + (pose.dx - Math.sin(aircraftYaw) * drift) * s;
+  const cy = hy + (pose.dy + release * rig.unhookBounceClearanceM) * s;
+  const cz = hz + (pose.dz - Math.cos(aircraftYaw) * drift) * s;
+  const yaw = pose.yaw, pitch = pose.pitch * (1 - release), roll = pose.roll * (1 - release);
+  const top = rig.slingAttachY * s;
+  transformLocalYXZInto(0, top, 0, cx, cy, cz, yaw, pitch, roll, pt);
+  const span = Math.max(0.001, Math.hypot(pt[0] - hx, pt[1] - hy, pt[2] - hz));
+  // 按斜距量主带，短距时优先为钩头和顶部突起留出净空。
+  const clearance = (rig.turretClearY - rig.slingAttachY + 0.45) * s;
+  const fraction = Math.min(pose.pendant * s / span, clamp(1 - clearance / Math.max(0.001, hy - pt[1]), 0, 1));
+  const x = lerp(hx, pt[0], fraction), y = lerp(hy, pt[1], fraction), z = lerp(hz, pt[2], fraction);
+  const ringY = y - 0.24 * s;
+  if (!unhooked) slot._lastPendantLenM = fraction * span;
+  const cable = pose.cable;
+  cable.segs = 6;
+  cable.halfWidth = 0.032 * s;
+  cable.style = CABLE_STYLE.HEAVY_PENDANT;
+  cable.baseSagM = 0.012 * s;
+  cable.tension01 = lerp(pose.tension, 0.58, release);
+  cable.unhooked = unhooked;
+  cable.unhookAgeSec = unhookAge;
+  cable.airX = lerp(pose.airX, airX, release);
+  cable.airZ = lerp(pose.airZ, airZ, release);
+  cable.simClock = simClock;
+  cable.phaseSeed = 0;
+  cable.whipGain = 0.26;
+  writeFlexibleCableCurve(ctx, hx, hy, hz, x, y, z, cable);
+  // 机腹座、黄钩钩身与钩趾、暗钢汇流环，共 4 盒。
+  ctx.pushHwBox(hx, hy, hz, aircraftYaw, 0, 0, 0.13 * s, 0.065 * s, 0.13 * s, 0.11, 0.12, 0.14, fade);
+  ctx.pushHwBox(x, y - 0.095 * s, z, yaw, 0, 0, 0.046 * s, 0.10 * s, 0.055 * s, 0.93, 0.61, 0.06, fade);
+  ctx.pushHwBox(x, y - 0.18 * s, z, yaw, 0, 0, 0.09 * s, 0.035 * s, 0.055 * s, 0.93, 0.61, 0.06, fade);
+  ctx.pushHwBox(x, ringY, z, yaw, 0, 0, 0.105 * s, 0.04 * s, 0.09 * s, 0.18, 0.20, 0.22, fade);
+
+  const halfW = rig.halfW * s, front = rig.frontZ * s, rear = rig.rearZ * s;
+  const anchor = rig.chassisAnchorY * s;
+  const postHalf = (top - anchor) / 2;
+  cable.style = CABLE_STYLE.NYLON_WEAVE;
+  cable.halfWidth = 0.015 * s;
+  cable.segs = 8;
+  cable.whipGain = 0.48;
+  for (let i = 0; i < 4; i++) {
+    // 四边定位框，四个短立柱由框角直落肩甲。框、立柱与索端共用载荷局部坐标。
+    const lx = i % 2 ? halfW : -halfW, lz = i < 2 ? front : rear;
+    const across = i < 2;
+    transformLocalYXZInto(across ? 0 : lx, top, across ? (i === 0 ? front : rear) : (front + rear) / 2,
+      cx, cy, cz, yaw, pitch, roll, pt);
+    ctx.pushHwBox(pt[0], pt[1], pt[2], yaw, pitch, roll, across ? halfW : 0.023 * s, 0.024 * s,
+      across ? 0.023 * s : (front - rear) / 2, 0.24, 0.25, 0.22, fade);
+    transformLocalYXZInto(lx, anchor + postHalf, lz, cx, cy, cz, yaw, pitch, roll, pt);
+    ctx.pushHwBox(pt[0], pt[1], pt[2], yaw, pitch, roll, 0.032 * s, postHalf, 0.032 * s, 0.14, 0.15, 0.16, fade);
+    transformLocalYXZInto(lx, top, lz, cx, cy, cz, yaw, pitch, roll, pt);
+    cable.phaseSeed = i * 1.7 + 0.45;
+    writeFlexibleCableCurve(ctx, x, ringY, z, pt[0], pt[1], pt[2], cable);
+    if (!unhooked && i === 0) slot._lastLegLenM = Math.hypot(x - pt[0], ringY - pt[1], z - pt[2]);
+  }
+}
 
 /** 绘制纵列双钩 CH-47（非双车时：前后 ±2.0m 竖直主吊带 + 双竖向安全黄钩/汇流环 + 轮式四腿或履带兜底托带 + 脱钩零跳变行波收索）。 */
 export function emitDualHookSlingRigExt(ctx, slot, rig, fade, effLen, scaleLen, airX, airZ, tens, unhookAge, simClock, H) {

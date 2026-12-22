@@ -9,7 +9,8 @@
  */
 
 const TWO_PI = Math.PI * 2;
-import { emitDualHookSlingRigExt, emitTiltrotorShortSlingRigExt } from './吊具构型扩展.mjs';
+import { emitCompactBotSlingRigExt, emitDualHookSlingRigExt, emitTiltrotorShortSlingRigExt } from './吊具构型扩展.mjs';
+import { SPECIAL_AIRLIFT_SLING_PROFILE as bot } from './特殊战备契约.mjs';
 
 export const CABLE_STYLE = Object.freeze({
   STEEL_BRAID: 0,
@@ -20,8 +21,9 @@ export const CABLE_STYLE = Object.freeze({
 
 const DEG2RAD = Math.PI / 180;
 
-/** 吊具构型枚举：重型外展 H 型承重架 vs 四角底盘卸扣。 */
+/** 吊具构型枚举：重型外展 H 架、四角底盘卸扣和战犬微吊架。 */
 export const HARNESS_TYPES = Object.freeze({
+  COMPACT_BOT_CRADLE: 'COMPACT_BOT_CRADLE',
   CRADLE_H_FRAME: 'cradle_h_frame',
   CHASSIS_SHACKLES: 'chassis_shackles',
 });
@@ -74,6 +76,18 @@ export function transformLocalYXZInto(lx, ly, lz, ox, oy, oz, yaw, rx, rz, outAr
  * 所有高度基于实车底盘/翼子板与炮塔顶实测值，彻底剔除鞭状天线与前伸炮管干扰。
  */
 export const VEHICLE_SLING_RIG_OVERRIDES = Object.freeze([
+  Object.freeze({
+    prefixes: ['SP_ZHONGYA_04', 'SPECIAL:SP_ZHONGYA_04'],
+    rig: Object.freeze({
+      harnessType: HARNESS_TYPES.COMPACT_BOT_CRADLE,
+      halfW: bot.halfWidth, frontZ: bot.frontZ, rearZ: bot.rearZ,
+      chassisAnchorY: bot.chassisAnchorY, turretClearY: bot.turretClearY,
+      slingAttachY: bot.slingAttachY, hullTopY: bot.slingAttachY,
+      bellyY: 0.18, cradleHalfW: 0.64,
+      pendantMinM: bot.pendantMinM, pendantMaxM: bot.pendantMaxM,
+      unhookBounceClearanceM: bot.unhookBounceClearanceM,
+    }),
+  }),
   Object.freeze({
     prefixes: ['US_M1A2', 'US_M1A1', 'US_M1_'],
     rig: Object.freeze({
@@ -338,7 +352,7 @@ export function resolveVehicleSlingRigGeometry({
   for (const item of VEHICLE_SLING_RIG_OVERRIDES) {
     if (rawSlug && item.prefixes.some((p) => rawSlug.startsWith(p))) {
       const out = { ...item.rig };
-      if (isTandem && (cls === 'heavy' || out.halfW >= 1.50)) {
+      if (isTandem && out.harnessType !== HARNESS_TYPES.COMPACT_BOT_CRADLE && (cls === 'heavy' || out.halfW >= 1.50)) {
         out.harnessType = HARNESS_TYPES.CRADLE_H_FRAME;
       }
       return out;
@@ -643,6 +657,7 @@ export function computeFlexibleCablePoints(
     swayAmp = 0.0,
     aeroBowScale = 1.0,
     whipGain = 0.52,
+    pinWhipEnd = false,
   } = {},
   outPts,
   outCumLen = null,
@@ -698,11 +713,13 @@ export function computeFlexibleCablePoints(
       : 0;
 
     // 脱钩行波鞭甩（靠近自由端幅度更大，并带轻度横向交叉拍动）
-    const whipWave = whipAmp > 1e-4
-      ? Math.sin(t * 9.6 - unhookAgeSec * 22.0 + phaseSeed) * whipAmp * Math.pow(t, 0.85)
+    // 微吊架索端仍连在定位框上，行波在两端归零。普通自由索尾沿用原包络。
+    const amplitude = pinWhipEnd ? whipAmp * arch : whipAmp;
+    const whipWave = amplitude > 1e-4
+      ? Math.sin(t * 9.6 - unhookAgeSec * 22.0 + phaseSeed) * amplitude * Math.pow(t, 0.85)
       : 0;
-    const whipCross = whipAmp > 1e-4
-      ? Math.cos(t * 6.8 - unhookAgeSec * 17.5 + phaseSeed * 1.37) * whipAmp * 0.45 * t
+    const whipCross = amplitude > 1e-4
+      ? Math.cos(t * 6.8 - unhookAgeSec * 17.5 + phaseSeed * 1.37) * amplitude * 0.45 * t
       : 0;
 
     const px = lerp(ax, bx, t)
@@ -1337,6 +1354,10 @@ export function emitSlingRigVisuals(ctx, slot, simClock = 0) {
   const tens = slot.tension01 ?? 1.0;
   const unhookAge = slot.unhookAgeSec || 0;
 
+  if (rig.harnessType === HARNESS_TYPES.COMPACT_BOT_CRADLE) {
+    emitCompactBotSlingRigExt(ctx, slot, rig, fade, effLen, scaleLen, airX, airZ, tens, unhookAge, simClock, SLING_EXT_HELPERS);
+    return;
+  }
   if (prof.mode === 'tandem_heavy_sling') {
     emitTandemHeavySlingRig(ctx, slot, rig, fade, effLen, scaleLen, airX, airZ, tens, unhookAge, simClock);
     return;
