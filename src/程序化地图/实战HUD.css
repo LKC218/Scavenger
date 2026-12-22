@@ -370,6 +370,7 @@ button, input {
 
 body[data-input-mode="gamepad"] .scv-deploy-drawer {
   top: 0;
+  z-index: calc(var(--ui-z-hud) + 24);
   max-height: 100%;
 }
 
@@ -4750,22 +4751,22 @@ body[data-input-mode="gamepad"] .scv-gp-focal-ammo-fill {
 
 /* 5. 右下舱：零重复，隐藏右侧 .scv-pip-hero，瘦身为纯物理菱形武器盘 */
 body[data-input-mode="gamepad"] .scv-right-dock {
-  width: 232px;
-  min-width: 212px;
+  width: 262px;
+  min-width: 248px;
   padding: 6px 8px;
   gap: 4px;
 }
 
 body[data-input-mode="gamepad"] #canvas-host[data-ui-size="compact"] .scv-right-dock {
-  width: 210px;
-  min-width: 196px;
+  width: 248px;
+  min-width: 236px;
   padding: 5px 6px;
   gap: 3px;
 }
 
 body[data-input-mode="gamepad"] #canvas-host[data-ui-size="xl"] .scv-right-dock {
-  width: 252px;
-  min-width: 232px;
+  width: 280px;
+  min-width: 264px;
   padding: 7px 9px;
   gap: 5px;
 }

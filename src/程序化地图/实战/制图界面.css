@@ -82,8 +82,9 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
   #hud-grid #deploy-drawer { border-left:3px solid var(--ui-signal);transition-duration:75ms }
   #deploy-drawer .scv-rail-title { font:900 17px var(--ui-font-sans);letter-spacing:-.03em }
   #deploy-cat-pills { counter-reset:section;gap:2px }
-  #deploy-cat-pills .ui-deploy-cat-pill { counter-increment:section;display:flex;flex-direction:column;gap:0;line-height:1.15;padding-inline:2px }
+  #deploy-cat-pills .ui-deploy-cat-pill { counter-increment:section;display:flex;flex-direction:column;gap:1px;height:auto;min-height:36px;line-height:1.15;padding:3px 6px }
   #deploy-cat-pills .ui-deploy-cat-pill::before { content:counter(section,decimal-leading-zero);font:650 9px var(--ui-font-mono);opacity:.8 }
+  body[data-input-mode="gamepad"] #hud-grid #deploy-drawer { background:#12171df7 }
   #deploy-vehicle-list .scv-deploy-item { border-bottom:1px solid #fff5;box-shadow:none;clip-path:var(--ui-cut-end) }
   #deploy-vehicle-list .scv-deploy-item:hover { border-bottom-color:var(--ui-signal) }
   /* 固定画幅有黑边时，以真实舞台高度为准。短屏把两个按钮排成一行。 */
@@ -106,6 +107,10 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
   #canvas-host[data-field-short] .scv-fw-pill { padding:4px 5px;gap:4px }
   #canvas-host[data-field-short] .scv-fw-pill-sub { display:none }
   #canvas-host[data-field-short] .scv-fw-pill-top { font-size:10px;gap:3px }
+  body[data-input-mode="gamepad"] #canvas-host[data-field-short] #hud-fw-support-dock { width:232px;margin-top:5px }
+  body[data-input-mode="gamepad"] #canvas-host[data-field-short] .scv-fw-support-pills { display:flex;flex-direction:column;gap:5px }
+  body[data-input-mode="gamepad"] #canvas-host[data-field-short] .scv-fw-pill { padding:5px 8px;gap:7px }
+  body[data-input-mode="gamepad"] #canvas-host[data-field-short] .scv-fw-pill-top { font-size:11px;gap:5px }
   #canvas-host[data-field-narrow] #top-bar :is(.ui-topbar-center,.ui-topbar-ops) { gap:5px;padding-inline:4px }
   #canvas-host[data-field-narrow] #top-bar :is(.ui-topbar-metric-lbl,.ui-fps-unit,.scv-top-sector) { display:none }
   #canvas-host[data-field-narrow] #top-bar :is(.ui-topbar-metric-val,#hud-clock-val,#hud-horde-val) { font-size:14px }
