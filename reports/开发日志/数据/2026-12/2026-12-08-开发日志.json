@@ -1,0 +1,157 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-13 00:34:26 +0800",
+  "headline": "增援投放与空运二期结单，共享控件和实战入口完成拆分。按架次计费及真实机场审核台进入测试。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 5,
+    "pending_actions": 2,
+    "repo_files": 61,
+    "git_dirty": null
+  },
+  "goals": [
+    {
+      "id": "goal-20261208-1",
+      "title": "拆分共享控件与实战入口",
+      "category": "架构治理",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "SCAV-116 至 119 完成。共享控件保留统一导出入口，9km 实战页的内联逻辑迁入模块。",
+      "highlights": [
+        "新增行数与循环依赖检查",
+        "记录存量代码水位"
+      ],
+      "metrics": [
+        {
+          "label": "交互子模块",
+          "before": "-",
+          "after": "8 个"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/前端代码与模块架构规范.md"
+      ]
+    },
+    {
+      "id": "goal-20261208-2",
+      "title": "完成增援投放与多机型空运二期",
+      "category": "空运投送",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "SCAV-71、99 和 107 结单。实战可直接选择运输机，F8 可单独调试投送过程。",
+      "highlights": [
+        "加入落点信标与烟柱",
+        "补齐折返规则和旋翼音效对比"
+      ],
+      "metrics": [
+        {
+          "label": "投送上限",
+          "before": "-",
+          "after": "5 架次"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/调试面板/分页/空运飞行调优页.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261208-3",
+      "title": "按架次计价并联调战区经济",
+      "category": "经济系统",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-109 至 114 提测，编组、扣费、撤离结算和顶栏显示进入同一轮验证。",
+      "highlights": [
+        "双机协同重吊与贴地拉投纳入测试",
+        "F8 增加经济沙盒"
+      ],
+      "metrics": [
+        {
+          "label": "提测子项",
+          "before": "-",
+          "after": "6 项"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/程序化地图/经济与增援规则.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261208-4",
+      "title": "给空运审核台接入真实机场",
+      "category": "开发工具",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-115 首轮提测，审核台开始使用真实机场地形检查投送过程。",
+      "highlights": [
+        "接入机场地图底座",
+        "支持近距离复查吊载画面"
+      ],
+      "metrics": [
+        {
+          "label": "审核单",
+          "before": "-",
+          "after": "SCAV-115"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/程序化地图/真实机场地图底座.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261208-5",
+      "title": "建立首版装备资料库",
+      "category": "资料库",
+      "status": "in_progress",
+      "status_label": "跨日跟进",
+      "summary": "以 CH-53 家族为首个档案，导出离线图鉴。SCAV-120 后续仍需完善百科入口和内容。",
+      "highlights": [
+        "归集首批参考图",
+        "建立家族档案与图鉴入口"
+      ],
+      "metrics": [
+        {
+          "label": "离线版",
+          "before": "-",
+          "after": "v0.1.0"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "scripts/武器资料库/导出离线图鉴.py"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-20261208-3",
+      "type": "accept",
+      "title": "核对架次计价与撤离结算",
+      "detail": "在 F8 经济沙盒切换编组，核对报价、扣点和撤离结算。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-20261208-4",
+      "type": "accept",
+      "title": "检查机场场景与落点",
+      "detail": "在投送试验台派发并重播，检查地形和落点是否对齐。",
+      "ref": "http://127.0.0.1:8800/dev/airdrop-lab"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 9,
+    "active_count": 14,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 4,
+    "dirty_count": null
+  },
+  "notes": "按北京时间当日状态回补。文件数按采集时仍可见的修改时间统计，清理状态为回补时登记。缺少历史工作区计数与可靠会话时段，精力分布按卡片等权估算。"
+}

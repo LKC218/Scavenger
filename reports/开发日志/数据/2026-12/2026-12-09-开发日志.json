@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-09",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-13 00:34:26 +0800",
+  "headline": "按架次计费通过验收，三档空运与固定翼支援进入测试。柔性吊索和灯光调整完成，百科继续返工。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 4,
+    "pending_actions": 1,
+    "repo_files": 113,
+    "git_dirty": null
+  },
+  "goals": [
+    {
+      "id": "goal-20261209-1",
+      "title": "完成按架次计费与经济系统验收",
+      "category": "经济系统",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "SCAV-108 和六个子项全部结单，覆盖编组报价、经济运行、结算和调试。",
+      "highlights": [
+        "发牌桌和顶栏共用计价规则",
+        "验收覆盖双机协同与补给结算"
+      ],
+      "metrics": [
+        {
+          "label": "完成子项",
+          "before": "-",
+          "after": "6/6"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "scripts/程序化地图/验证经济运行器集成.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261209-2",
+      "title": "将三档空运和固定翼支援送测",
+      "category": "空运投送",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "部署预览迭代到 V004。SCAV-123 至 128 提测，覆盖投送费率、支援入口和尸群反馈。",
+      "highlights": [
+        "增加落点撤单和手柄操作",
+        "接入冲击震退与减速反馈"
+      ],
+      "metrics": [
+        {
+          "label": "提测子项",
+          "before": "-",
+          "after": "6 项"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/地图与载具/战区空运重构与严格经济系统-实施计划.md"
+      ]
+    },
+    {
+      "id": "goal-20261209-3",
+      "title": "完成柔性吊索和载具灯光调整",
+      "category": "载具表现",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "SCAV-121 和 129 结单。吊索随飞行摆动，常亮灯和闪烁灯分开控制。",
+      "highlights": [
+        "调整悬停时的吊索摆幅",
+        "降低常亮灯周围的泛光"
+      ],
+      "metrics": [
+        {
+          "label": "完成工作项",
+          "before": "-",
+          "after": "2 项"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/程序化地图/载具指示灯系统.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261209-4",
+      "title": "返工百科并启动两组空运专机扩展",
+      "category": "资料库",
+      "status": "in_progress",
+      "status_label": "跨日跟进",
+      "summary": "SCAV-120 根据测试反馈返工，离线图鉴更新至 v0.2.0。SCAV-130 开始补齐两个家族的资料与展示。",
+      "highlights": [
+        "补充 A-10 家族档案",
+        "启动 CH-47 与 V-22 专机计划"
+      ],
+      "metrics": [
+        {
+          "label": "图鉴版本",
+          "before": "-",
+          "after": "v0.2.0"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/地图与载具/CH47与V22空运投放动画与专机体系升级-实施计划.md"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-20261209-2",
+      "type": "accept",
+      "title": "核对三档费用和支援入口",
+      "detail": "在实战切换运力并撤单，核对点数返还及手柄焦点。",
+      "ref": "http://127.0.0.1:8800/play"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 18,
+    "active_count": 2,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": null
+  },
+  "notes": "按北京时间当日状态回补。文件数按采集时仍可见的修改时间统计，清理状态为回补时登记。缺少历史工作区计数与可靠会话时段，精力分布按卡片等权估算。"
+}

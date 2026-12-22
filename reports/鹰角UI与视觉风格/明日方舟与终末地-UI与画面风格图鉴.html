@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鹰角《明日方舟》与《终末地》UI设计与画面风格离线图鉴</title>
+<style>
+  :root {
+    --bg-canvas: #0f1115;
+    --bg-panel: #171a20;
+    --bg-elevated: #1e232b;
+    --bg-paper: #f2f3f5;
+    --text-primary: #edf0f5;
+    --text-secondary: #a1aab8;
+    --text-muted: #768090;
+    --text-ink: #141619;
+    --border-hairline: rgba(255, 255, 255, 0.12);
+    --border-strong: rgba(255, 255, 255, 0.28);
+    --ak-cyan: #19d1ff;
+    --ak-blue: #1e88ff;
+    --ef-yellow: #ffe600;
+    --ef-yellow-dim: rgba(255, 230, 0, 0.16);
+    --ak-cyan-dim: rgba(25, 209, 255, 0.14);
+    --danger: #ff4d4f;
+    --focus-ring: #ffe600;
+    --font-sans: "HarmonyOS Sans SC", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+    --font-serif: "Source Han Serif SC", "Noto Serif CJK SC", "SimSun", Georgia, serif;
+    --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Courier New", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* 工业微点阵背景纹理 */
+  body {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  a { color: var(--ak-cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* 顶部工业终端刊头 */
+  .hero {
+    border-bottom: 1px solid var(--border-strong);
+    background: linear-gradient(135deg, #13161b 0%, #1a1f27 65%, #232830 100%);
+    padding: 24px 0 20px;
+    position: relative;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg, var(--ak-cyan) 0 42%, var(--ef-yellow) 42% 100%);
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+  }
+  .tag-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  }
+  .tag-ak { background: var(--ak-cyan); color: #05131a; }
+  .tag-ef { background: var(--ef-yellow); color: var(--text-ink); }
+  .hero h1 {
+    margin: 12px 0 8px;
+    font-size: clamp(22px, 3vw, 34px);
+    line-height: 1.25;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .hero-sub {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    max-width: 900px;
+  }
+
+  /* 导航与模式切换 */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(15, 17, 21, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 12px 0;
+  }
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .view-tabs {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-panel);
+  }
+  .view-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 9px 18px;
+    cursor: pointer;
+    min-height: 40px;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  .view-tab[aria-selected="true"] {
+    background: var(--ef-yellow);
+    color: var(--text-ink);
+  }
+  .view-tab:hover:not([aria-selected="true"]) {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+  }
+
+  .stats-pill {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  /* 筛选区 */
+  .filters-box {
+    margin-top: 18px;
+    padding: 14px 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hairline);
+    border-left: 3px solid var(--ef-yellow);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .filter-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 72px;
+  }
+  .chip-btn {
+    appearance: none;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    padding: 6px 12px;
+    min-height: 34px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .chip-btn:hover { border-color: var(--text-primary); color: var(--text-primary); }
+  .chip-btn[aria-pressed="true"] {
+    background: var(--text-primary);
+    color: var(--text-ink);
+    border-color: var(--text-primary);
+    font-weight: 700;
+  }
+  .chip-btn.is-ak[aria-pressed="true"] {
+    background: var(--ak-cyan);
+    border-color: var(--ak-cyan);
+    color: #04131a;
+  }
+  .chip-btn.is-ef[aria-pressed="true"] {
+    background: var(--ef-yellow);
+    border-color: var(--ef-yellow);
+    color: var(--text-ink);
+  }
+
+  .search-input {
+    flex: 1 1 240px;
+    max-width: 420px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border-strong);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-size: 13px;
+    min-height: 36px;
+    font-family: var(--font-sans);
+  }
+
+  /* 画廊网格 */
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+    margin: 20px 0 42px;
+  }
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+  }
+  .card:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+  }
+  .card.is-ak { border-top: 2px solid var(--ak-cyan); }
+  .card.is-ef { border-top: 2px solid var(--ef-yellow); }
+
+  .card-thumb-btn {
+    display: block;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: #08090c;
+    cursor: zoom-in;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    position: relative;
+  }
+  .card-thumb-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease;
+  }
+  .card-thumb-btn:hover img { transform: scale(1.02); }
+  .card-id-tag {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 2px 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(15, 17, 21, 0.86);
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+  }
+
+  .card-body {
+    padding: 13px 15px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+  }
+  .card-top-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+  }
+  .card-game-ak { color: var(--ak-cyan); font-weight: 700; }
+  .card-game-ef { color: var(--ef-yellow); font-weight: 700; }
+  .card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.35;
+  }
+  .card-notes {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.55;
+    flex: 1;
+  }
+  .card-foot {
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-hairline);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  /* 手册视图 */
+  .handbook-section {
+    margin: 22px 0 42px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .panel-block {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-hairline);
+    padding: 20px;
+  }
+  .panel-block h2 {
+    margin: 0 0 12px;
+    font-size: 19px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 10px;
+  }
+  .panel-block h2::before {
+    content: "";
+    width: 6px;
+    height: 18px;
+    background: var(--ef-yellow);
+    display: inline-block;
+  }
+
+  .swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .swatch-card {
+    appearance: none;
+    text-align: left;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    padding: 0;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    display: flex;
+    flex-direction: column;
+  }
+  .swatch-card:hover { border-color: var(--ef-yellow); }
+  .swatch-color { height: 52px; width: 100%; border-bottom: 1px solid var(--border-hairline); }
+  .swatch-info { padding: 10px; display: flex; flex-direction: column; gap: 3px; }
+  .swatch-hex { font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+  .swatch-name { font-size: 12px; color: var(--text-secondary); }
+  .swatch-role { font-size: 11px; color: var(--text-muted); }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .spec-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-hairline);
+    padding: 16px;
+  }
+  .spec-card h3 { margin: 0 0 8px; font-size: 15px; color: var(--ef-yellow); }
+  .spec-card.is-ak h3 { color: var(--ak-cyan); }
+  .spec-card ul { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 13.5px; }
+  .spec-card li { margin-bottom: 6px; }
+
+  .matrix-wrap { overflow-x: auto; }
+  table.matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 640px;
+  }
+  table.matrix th, table.matrix td {
+    border: 1px solid var(--border-hairline);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  table.matrix th {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+  table.matrix td { color: var(--text-secondary); }
+
+  /* 灯箱 Modal */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(8, 10, 14, 0.92);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+  }
+  .lightbox.is-open { display: flex; }
+  .lightbox-dialog {
+    width: 100%;
+    max-width: 1220px;
+    max-height: 94vh;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .lightbox-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-hairline);
+    gap: 12px;
+  }
+  .lightbox-title { font-size: 15px; font-weight: 700; margin: 0; }
+  .lightbox-actions { display: flex; gap: 8px; }
+  .lb-btn {
+    appearance: none;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    padding: 6px 12px;
+    min-height: 34px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .lb-btn:hover { background: var(--ef-yellow); color: var(--text-ink); border-color: var(--ef-yellow); }
+  .lightbox-media {
+    background: #060709;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    max-height: 68vh;
+  }
+  .lightbox-media img {
+    max-width: 100%;
+    max-height: 67vh;
+    display: block;
+    object-fit: contain;
+  }
+  .lightbox-info {
+    padding: 14px 18px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .lightbox-desc { margin: 0; font-size: 14px; color: var(--text-primary); }
+  .lightbox-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+  }
+
+  .hidden { display: none !important; }
+  .empty-state {
+    padding: 36px 20px;
+    text-align: center;
+    border: 1px dashed var(--border-strong);
+    color: var(--text-secondary);
+    margin: 20px 0;
+  }
+
+  .footer {
+    border-top: 1px solid var(--border-hairline);
+    padding: 20px 0 36px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition-duration: 0.001ms !important;
+      animation-duration: 0.001ms !important;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .container { padding: 0 12px; }
+    .gallery-grid { grid-template-columns: 1fr; gap: 14px; }
+    .view-tab { padding: 8px 12px; font-size: 13px; }
+  }
+
+  @media print {
+    body { background: #fff !important; color: #111 !important; background-image: none !important; }
+    .toolbar, .filters-box, .lightbox { display: none !important; }
+    .hero { background: #fff !important; color: #111 !important; border-bottom: 2px solid #111; }
+    .hero-sub, .card-notes, table.matrix td { color: #333 !important; }
+    .card, .panel-block, .spec-card { background: #fff !important; border: 1px solid #999 !important; break-inside: avoid; }
+    .card-title, table.matrix th { color: #000 !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-meta">
+        <span class="tag-badge tag-ak">ARKNIGHTS · PRTS 2D</span>
+        <span class="tag-badge tag-ef">ENDFIELD · AIC 3D</span>
+        <span>VISUAL &amp; UI/UX BENCHMARK ARCHIVE · 2026-12-15</span>
+      </div>
+      <h1>鹰角网络《明日方舟》与《明日方舟：终末地》UI 与画面风格图鉴</h1>
+      <p class="hero-sub">
+        基于 48 张目视核验的公开高清截图与技术文献，系统对照初代 PRTS 2D 平面战术美学与《终末地》3D 重工警示黄 / 空间化 FUI / Hybrid PBR+NPR 混合渲染体系（离线单页图鉴，零外网脚本或字体依赖）。
+      </p>
+    </div>
+  </header>
+
+  <nav class="toolbar" aria-label="视图切换与数据统计">
+    <div class="container toolbar-row">
+      <div class="view-tabs" role="tablist" aria-label="视图模式">
+        <button id="tab-gallery" class="view-tab" role="tab" aria-selected="true" type="button">UI 截图画廊（48）</button>
+        <button id="tab-handbook" class="view-tab" role="tab" aria-selected="false" type="button">设计语言与渲染手册</button>
+      </div>
+      <div class="stats-pill" id="stats-pill">
+        <span>当前显示：<strong id="count-visible">48</strong> / 48</span>
+        <span>方舟 21 · 终末地 27</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section id="section-gallery" aria-labelledby="tab-gallery">
+      <div class="filters-box" role="region" aria-label="筛选与检索条件">
+        <div class="filter-line">
+          <span class="filter-label">作品切换</span>
+          <button type="button" class="chip-btn" data-game="all" aria-pressed="true">全部作品（48）</button>
+          <button type="button" class="chip-btn is-ak" data-game="arknights" aria-pressed="false">《明日方舟》（21）</button>
+          <button type="button" class="chip-btn is-ef" data-game="endfield" aria-pressed="false">《明日方舟：终末地》（27）</button>
+        </div>
+        <div class="filter-line" id="category-bar">
+          <span class="filter-label">界面模块</span>
+        </div>
+        <div class="filter-line">
+          <label class="filter-label" for="search-input">关键词</label>
+          <input id="search-input" class="search-input" type="search" placeholder="搜索界面标题、视觉关键词（如 HUD / 工业 / 衬线 / 手柄）">
+        </div>
+      </div>
+
+      <div id="gallery-grid" class="gallery-grid"></div>
+      <div id="empty-state" class="empty-state hidden">未找到匹配的界面截图，请切换作品或清空关键词。</div>
+    </section>
+
+    <section id="section-handbook" class="handbook-section hidden" aria-labelledby="tab-handbook">
+      <div class="panel-block">
+        <h2>色彩系统 Token 对照（点击色卡复制 Hex）</h2>
+        <p style="margin:0;color:var(--text-secondary);font-size:13.5px;">
+          左侧《明日方舟》坚持高比例碳黑/纸白中性画布配以信息青与警示红，右侧《终末地》引入高洁净度工业素白板与卡特彼勒式高饱和柠檬警示黄。
+          <span id="copy-feedback" role="status" aria-live="polite" style="color:var(--ef-yellow);font-weight:700;margin-left:8px;"></span>
+        </p>
+        <div class="swatch-grid" id="swatch-grid"></div>
+      </div>
+
+      <div class="two-col">
+        <article class="spec-card is-ak">
+          <h3>《明日方舟》2D UI 与美术核心法则</h3>
+          <ul>
+            <li><strong>画内界面（Diegetic UI）</strong>：PRTS 远程接入终端隐喻，看板与陀螺仪微视差建立操作代入感。</li>
+            <li><strong>平面纵深手段</strong>：类 Fluent 半透明毛玻璃、2.5D 等距单色地图、暗角热点（Vignette）与噪点斜纹网点底图。</li>
+            <li><strong>混排字体排印</strong>：现代高对比衬线标题（思源宋体 / Trajan 向）+ 窄体英文展示（<code>Oswald-Medium</code>）+ 伪等宽工业数字（<code>Bender</code>）。</li>
+            <li><strong>单画布养成闭环</strong>：干员详细页通过元素横移与弹窗浮层完成升级/精英化/技能切换，减少页面跳转迷失。</li>
+          </ul>
+        </article>
+        <article class="spec-card">
+          <h3>《明日方舟：终末地》3D 混合渲染与空间交互</h3>
+          <ul>
+            <li><strong>Hybrid PBR+NPR 管线</strong>：场景金属/岩石遵循写实 PBR；角色面部保持柔和 NPR 过渡、服装与装备融入真实 PBR 反射。</li>
+            <li><strong>分离式光照与彩色 IBL</strong>：角色独立校准受光并吸纳周边环境光色，解决 3D 二次元在工业暗景中的“阴阳脸与贴片感”。</li>
+            <li><strong>3D 摄影机驱动转场</strong>：干员养成按模块自动推拉至平视展台、大俯角产线弧轨、物理工作台俯视桌面。</li>
+            <li><strong>多端交互反思</strong>：PC 战斗 HUD 四角过散、多币种复杂；手柄因追赶 PC 适配而出现按键语义逐案特化（LT+RT 滑索、视角切换反转）。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="panel-block">
+        <h2>Scavenger 工程落点取舍对照表（对齐 Code SSOT V2.3 与 540p A1）</h2>
+        <div class="matrix-wrap">
+          <table class="matrix">
+            <thead>
+              <tr>
+                <th>Scavenger 作用域</th>
+                <th>可吸收借鉴的核心设计语言</th>
+                <th>明确放弃或禁止照搬的边界</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>/ 作战大厅 &amp; /settings</strong></td>
+                <td>吸收《终末地》设置页实时硬件负载双色条与亮块反色焦点反馈，以及方舟双语主副标签节奏。</td>
+                <td>禁止铺设无实际语义的装饰编码，避免破坏主舞台极净左刃与阅读安全衰减。</td>
+              </tr>
+              <tr>
+                <td><strong>/armory 129 车武器库</strong></td>
+                <td>引入《终末地》“镜头推拉替代切页”的多角度展台转场与方舟单 Canvas 养成理念。</td>
+                <td>坚持烟炭双金深色基底而非纯白展台，确保 540p 沙盘/机库载具轮廓清晰度。</td>
+              </tr>
+              <tr>
+                <td><strong>/play 9km 实战 HUD</strong></td>
+                <td>吸收方舟四周收拢与 45° 菱形高亮框、《终末地》三维 FUI 空间交互锚点与单色等高线战术地图。</td>
+                <td>严禁大面积铺设刺眼柠檬黄干扰爆炸与 M18 烟柱；禁止四散战斗读数。</td>
+              </tr>
+              <tr>
+                <td><strong>手柄与多输入仲裁</strong></td>
+                <td>保持八槽轮盘与键鼠/DualSense 无缝热切换；以《终末地》手柄语义碎片化教训为警钟。</td>
+                <td>杜绝逐案改键与冲突覆盖，坚持全局一致的确认/取消/修饰键语义表。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel-block">
+        <h2>公开参考来源台账（联网点击查看原页面）</h2>
+        <div class="matrix-wrap">
+          <table class="matrix" id="source-table">
+            <thead>
+              <tr>
+                <th>编号</th>
+                <th>作品范围</th>
+                <th>来源标题</th>
+                <th>使用范围</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title" aria-hidden="true">
+    <div class="lightbox-dialog">
+      <div class="lightbox-head">
+        <h3 id="lb-title" class="lightbox-title">预览图</h3>
+        <div class="lightbox-actions">
+          <button type="button" id="lb-prev" class="lb-btn" aria-label="上一张">← 上一张</button>
+          <button type="button" id="lb-next" class="lb-btn" aria-label="下一张">下一张 →</button>
+          <button type="button" id="lb-close" class="lb-btn" aria-label="关闭弹窗">关闭 [Esc]</button>
+        </div>
+      </div>
+      <div class="lightbox-media">
+        <img id="lb-img" src="" alt="放大预览截图">
+      </div>
+      <div class="lightbox-info">
+        <p id="lb-desc" class="lightbox-desc"></p>
+        <div class="lightbox-meta" id="lb-meta"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="container footer">
+    <div>Scavenger 外部设计调研存档 · 仅作项目内部 UI/UX 与视觉风格参考研究 · 全部截图源自公开网页与官方媒体接口</div>
+  </footer>
+
+<script>
+(function () {
+  const ITEMS = [{"id": "ak-01", "game": "arknights", "game_label": "《明日方舟》", "category": "标题与启动", "title": "登录主视觉标题画面", "notes": "低饱和冷灰蓝废土山脉与巨构斜影作为视觉底幕，中英文采用高反差现代衬线体（Modern Serif），以克制色调奠定末世工业叙事基调。", "asset_rel": "assets/arknights/ak-01-title-backdrop.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-01-title-backdrop.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022418-77137.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 29684, "sha256": "37e28192fcac26d5a659bc716200dd64aefe90c7d96cc76aa6d90d4c323d270d"}, {"id": "ak-02", "game": "arknights", "game_label": "《明日方舟》", "category": "标题与启动", "title": "登录认证与入口页面", "notes": "纸白微噪背景搭配黑色无圆角 START 矩形主钮，背景隐现黄色线框塔徽，底部严格列出出品方标识与等宽版本号元数据。", "asset_rel": "assets/arknights/ak-02-title-start.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-02-title-start.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022422-68895.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 25274, "sha256": "74df8af59465890a5eb876e3d7b1635c053220dbc7f2bcd05256a641d9292ba4"}, {"id": "ak-03", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "经典 PRTS 舰桥主界面", "notes": "典型画内界面（Diegetic UI）：右侧大块无圆角瓷砖以微倾斜透视承载视差动效，白灰黑底色配合语义青蓝与信号橙红引导视觉落点。", "asset_rel": "assets/arknights/ak-03-home-classic.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-03-home-classic.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022516-59641.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 108172, "sha256": "229e4c2ab9ad2b2433335d1506dd5b2e80042da48c78b360ab0996f506fdf115"}, {"id": "ak-04", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "新版界面主题（白昼模式）", "notes": "后期版本引入的可切换 UI 主题之一：在保留罗德岛几何模块与右下非对称斜切结构的同时，将卡片表面替换为高亮昼间灰白以适配多时段视觉偏好。", "asset_rel": "assets/arknights/ak-04-home-day-theme.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-04-home-day-theme.webp", "source_id": "SRC-AKWIKI", "source_url": "https://arknights.wiki.gg/images/Home_Screen_UI-Day.png", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 173820, "sha256": "3b57cbc268bb6dcb21319fb68a815ae434a46c054fb5e6470c7716e22f3f66c3"}, {"id": "ak-05", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "作战终端 2.5D 沙盘关卡图", "notes": "底层为单色灰白等距微缩城市模型与局部红色警示光照，前景叠加纯白矩形关卡节点与直角折线，将三维建筑隐喻与平面导览融为一体。", "asset_rel": "assets/arknights/ak-05-terminal-world-map.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-05-terminal-world-map.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022519-52737.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 70648, "sha256": "1f117624a36239bedacc71d5e5ed62d6a717cd816b0576ef09bfa5dffb684ede"}, {"id": "ak-06", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "作战章节卡片与暗角热点", "notes": "采用粗白相纸边框夹挂卡片构图，四周施加暗角热点（Vignette）聚焦中央；章节视觉融合古典衬线字型、阵营印章与多语种装饰排印。", "asset_rel": "assets/arknights/ak-06-terminal-chapters.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-06-terminal-chapters.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022519-61058.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 57330, "sha256": "4eb91e0a386c4e7c4eb1522f51b6f33d0949244a8add9b01645a53d79af16f04"}, {"id": "ak-07", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "作战终端多模式横向矩阵", "notes": "底部常驻固定分类槽（主线/物资/芯片/剿灭/危机合约），顶部使用黑色窄条返回与信息锚点，建立清晰的军工档案检索动线。", "asset_rel": "assets/arknights/ak-07-terminal-episodes.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-07-terminal-episodes.webp", "source_id": "SRC-AKWIKI", "source_url": "https://arknights.wiki.gg/images/Combatmenu-oldEN.jpg", "orig_size": "2122x1075", "webp_size": "1280x648", "bytes": 103470, "sha256": "0a265f30e3a75fe1df306af79a8eb1db2ed4ef5f8ac033a87b7f766b4dd286f0"}, {"id": "ak-08", "game": "arknights", "game_label": "《明日方舟》", "category": "主界面与终端", "title": "关卡详情侧滑简报浮层", "notes": "右侧半透明石墨黑抽屉（类 Fluent 亚克力层级）展示关卡编号、推荐等级、敌情预览及高饱和蓝色 Start 主行动按钮。", "asset_rel": "assets/arknights/ak-08-stage-briefing.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-08-stage-briefing.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022519-29501.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 78180, "sha256": "1ed5fed79442d701e3a75c48337c9eda7bd45c1954a8420a9c15f2f2a256c3f1"}, {"id": "ak-09", "game": "arknights", "game_label": "《明日方舟》", "category": "编队与干员养成", "title": "十二槽倾斜牌面编队矩阵", "notes": "以略微倾斜竖长卡片承载干员半身像与菱形空槽，背景叠加低对比度斜纹网点噪点，底部用细长矩形 Tab 切换多套编队预设。", "asset_rel": "assets/arknights/ak-09-squad-formation.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-09-squad-formation.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022517-17637.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 64736, "sha256": "e758a5125e7bd74d005ba5667c1ea64a22bab2e0650c9324aab6ffcd157b8dde"}, {"id": "ak-10", "game": "arknights", "game_label": "《明日方舟》", "category": "编队与干员养成", "title": "干员名录网格与角标系统", "notes": "每张干员卡片在极紧凑面积内精准排布职业徽标、稀有度星级、精英阶段与等宽等级数值，顶部提供无衬线极简筛选排序栏。", "asset_rel": "assets/arknights/ak-10-operator-roster.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-10-operator-roster.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022518-89937.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 49366, "sha256": "8c8cdce07480cd7a200e4b77c9a88b885956bf62ffe6e147ef3262d7ab548cb8"}, {"id": "ak-11", "game": "arknights", "game_label": "《明日方舟》", "category": "编队与干员养成", "title": "干员详情单画布综合养成", "notes": "不跳转全屏新页而是通过同一 Canvas 内元素位移与浮窗完成升级/技能/档案切换；左置阵营大水印与攻击范围格，右置圆环等级读数。", "asset_rel": "assets/arknights/ak-11-operator-detail.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-11-operator-detail.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022518-94980.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 60178, "sha256": "dc2c3f7c1fc0357c5e115dc6aa5328bdd623a9f54f214042a7b785114fd9ad53"}, {"id": "ak-12", "game": "arknights", "game_label": "《明日方舟》", "category": "编队与干员养成", "title": "精英化晋升对比确认层", "notes": "以巨大高对比剪影与超大字体 `0 -> 1` 凸显阶跃仪式感，底层采用全屏背景模糊（Backdrop Blur）保持与上一层级的上下文连续性。", "asset_rel": "assets/arknights/ak-12-operator-promote.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-12-operator-promote.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022518-2757.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 57468, "sha256": "8ab78178f316a17af297aa8462bd13ef471cee2f5cd5cd21df5c250ed5eaf4cc"}, {"id": "ak-13", "game": "arknights", "game_label": "《明日方舟》", "category": "战斗 HUD 与结算", "title": "战斗部署网格与菱形朝向盘", "notes": "在 2.5D 棋盘战场中叠加半透明橙/蓝攻击范围方格，围绕落点生成 45° 菱形方向拖拽盘，同时左侧弹出暗色半透明技能/阻挡参数卡。", "asset_rel": "assets/arknights/ak-13-combat-deploy.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-13-combat-deploy.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022420-55296.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 78556, "sha256": "a9422317e784d81049b80e3180baf4ab2614297ed7b44860a729c7eb4a1b73a1"}, {"id": "ak-14", "game": "arknights", "game_label": "《明日方舟》", "category": "战斗 HUD 与结算", "title": "塔防实战实时战斗 HUD", "notes": "战场核心区域完全净空；顶部居中聚合击杀计数与耐久值，右下角呈现部署费用（DP）与 12 槽干员待命头像栏及费用数字。", "asset_rel": "assets/arknights/ak-14-combat-active.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-14-combat-active.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022520-37807.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 57734, "sha256": "91b1f7972f37424870a9db43ba8e7e4d961c842bf7c6cc967fa720e7f4c53f7a"}, {"id": "ak-15", "game": "arknights", "game_label": "《明日方舟》", "category": "战斗 HUD 与结算", "title": "战斗暂停与菱形焦点提示", "notes": "暂停时以巨大发光双线菱形框与极简无衬线 `PAUSED` 标定态势焦点，外围暗化降噪但清晰保留左侧干员状态栏供战术决策。", "asset_rel": "assets/arknights/ak-15-combat-pause.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-15-combat-pause.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022421-56253.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 56170, "sha256": "fdc73d2b0a3b534bf7ad3bc036026cf1a489cadd647af954724ec70bbe135743"}, {"id": "ak-16", "game": "arknights", "game_label": "《明日方舟》", "category": "战斗 HUD 与结算", "title": "行动结束与军工横幅定格", "notes": "以摄影机取景角标框住粗体英文 `MISSION ACCOMPLISHED`，左侧叠印罗德岛标志与斜向警示底纹，强化军事作战结案仪式感。", "asset_rel": "assets/arknights/ak-16-mission-accomplished.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-16-mission-accomplished.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022420-96161.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 53302, "sha256": "2dfeb391b820c604ed8eb5e74960c08186882252257fdfc3bf2b5dc8bd3b61dd"}, {"id": "ak-17", "game": "arknights", "game_label": "《明日方舟》", "category": "战斗 HUD 与结算", "title": "战后结算与掉落图标矩阵", "notes": "左下方超大白色标题 `Results` 与蓝色三星评定形成强视觉锚点，右侧横向排列六角形与圆形掉落物资卡片。", "asset_rel": "assets/arknights/ak-17-results-rewards.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-17-results-rewards.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022421-80887.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 59368, "sha256": "005ca5cdbc52053a7db17494c1486c73bdb63603e65c2c6ed968da5e9b29aa50"}, {"id": "ak-18", "game": "arknights", "game_label": "《明日方舟》", "category": "剧情与系统界面", "title": "战术通讯式剧情对话浮窗", "notes": "高对比黑底白字条直接贴附于战场上方，左侧配干员矩形头像并带有微弱网格质感，宛如战场无线电实时语音转写。", "asset_rel": "assets/arknights/ak-18-dialogue-avg.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-18-dialogue-avg.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022419-39219.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 39156, "sha256": "bd91622abadb84fbd0ed009fc1344148bf550974978a155dab7bbd719fc550ca"}, {"id": "ak-19", "game": "arknights", "game_label": "《明日方舟》", "category": "基建与工业美学", "title": "罗德岛基建（RIIC）制造站工业色板", "notes": "横截面构造直接采用高纯度工程警示黄配深炭钢架与大号编号 `01 PRODUCTION`，是后续《终末地》黄黑白工业美学的直系美学源头。", "asset_rel": "assets/arknights/ak-19-riic-factory.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-19-riic-factory.webp", "source_id": "SRC-AKWIKI", "source_url": "https://arknights.wiki.gg/images/RIIC_Factory.png", "orig_size": "1814x824", "webp_size": "1280x581", "bytes": 32880, "sha256": "af2420508a7f18bab45fca06323e0b22c1b8039c29d3d9e0256d7f0fb8cedbe3"}, {"id": "ak-20", "game": "arknights", "game_label": "《明日方舟》", "category": "剧情与系统界面", "title": "采购中心卡片与杂志风排版", "notes": "在深灰底布上利用斜切卡片、黑白斜杠饰条与高饱和红/黑字体构筑潮牌平面海报质感，顶栏采用简洁分节标签页。", "asset_rel": "assets/arknights/ak-20-store-main.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-20-store-main.webp", "source_id": "SRC-AKWIKI", "source_url": "https://arknights.wiki.gg/images/Store_main_page.png", "orig_size": "1280x720", "webp_size": "1280x720", "bytes": 102078, "sha256": "c20725cbaebbabec14fb6138e2e6abcd703b865675a6c753824e132efbe898e3"}, {"id": "ak-21", "game": "arknights", "game_label": "《明日方舟》", "category": "剧情与系统界面", "title": "系统设置与浅灰纸面表单", "notes": "切换为高可读性浅灰/纸白表单区（与深炭左导航栏形成明暗对比），开关控件以干净矩形 `On / Off` 与纯蓝状态块表达。", "asset_rel": "assets/arknights/ak-21-settings-options.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/arknights/ak-21-settings-options.webp", "source_id": "SRC-GAMEUIDB-AK", "source_url": "https://www.gameuidatabase.com/uploads/Arknights01252021-022423-34701.jpg", "orig_size": "1920x887", "webp_size": "1280x591", "bytes": 43110, "sha256": "5e3060817aa9aaff0e0469d42b0a09984d701e44e93c0701e3986985eddc9a9e"}, {"id": "ef-01", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "AIC 集成工业全景与地表材质", "notes": "俯瞰视角展示塔卫二自动化产线群落，工业设备采用低饱和哑光白与深灰金属 PBR 渲染，传送带与节点标识维持高可读性。", "asset_rel": "assets/endfield/ef-01-steam-aic-overlook.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-01-steam-aic-overlook.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/9e92da4f51c09cc22b92190716eed5fc002bcd5c/ss_9e92da4f51c09cc22b92190716eed5fc002bcd5c.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 313238, "sha256": "3d158c2506ca424a30228c40306832df1cbdd0d65e10751f6ba7126c29fed2a5"}, {"id": "ef-02", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "重工基建 PBR 质感与冷暖打光", "notes": "设施金属粗糙度与混凝土基底遵循写实 PBR 物理逻辑，通过冷蓝环境暗部与警示黄/荧光绿节点光效形成克制而精密的工业科幻氛围。", "asset_rel": "assets/endfield/ef-02-steam-factory-lighting.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-02-steam-factory-lighting.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/3de84251290990aa2dc47c299e192256c5c806a3/ss_3de84251290990aa2dc47c299e192256c5c806a3.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 142856, "sha256": "46ade25a092e12ea6c33e738df564580bee2444d906bf61d73b7f902d324f2e5"}, {"id": "ef-03", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "武陵自然地貌：去浮夸写实光影", "notes": "展现《终末地》“去过度风格化”的温润自然画风：水汽、岩石与植被色阶高度克制，近似实体摄影的景深与柔光散射。", "asset_rel": "assets/endfield/ef-03-steam-wuling-biome.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-03-steam-wuling-biome.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/1e8fca5f2bf6ed2072506d6bf06e7a14ecb4a14b/ss_1e8fca5f2bf6ed2072506d6bf06e7a14ecb4a14b.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 120856, "sha256": "63fefdf604e35aa97d7232861a6cc5bf525de6e63c37b1785ff5df87bc3f0d10"}, {"id": "ef-04", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "四人小队即时战斗与 Hybrid 融合", "notes": "二次元角色融入写实沙尘与巨构战场而不显“贴片”，依赖分离式角色受光与冷暖环境 IBL 色彩吸纳，保持强轮廓与地面火焰反差。", "asset_rel": "assets/endfield/ef-04-steam-combat-squad.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-04-steam-combat-squad.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/49d599ca08f611ffc315f5e14ab995c701a926da/ss_49d599ca08f611ffc315f5e14ab995c701a926da.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 77892, "sha256": "61007452c48724390a67d0a04053c8deaa2c8d3ef3a6d4472ee8929e8b71e5d8"}, {"id": "ef-05", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "分区材质着色与工业波点视觉", "notes": "面部保留柔和 NPR 过渡与精致眼神光，而发夹、战术扣具与金属装备展现清晰 PBR 高光，背后承接黄黑白网格平面图形语言。", "asset_rel": "assets/endfield/ef-05-steam-char-shading.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-05-steam-char-shading.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/d18025503c0c7708413029bf38113c9175e816fd/ss_d18025503c0c7708413029bf38113c9175e816fd.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 115376, "sha256": "6b07c9eedc9abb65c2ed62125b4cefa2671854c66b67b4f85c2ea0c84564480e"}, {"id": "ef-06", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "帝江号近地轨道极简留白构图", "notes": "超大尺度行星地平线配孤立站姿剪影与镜面甲板倒影，以冷蓝调与大面积留白构筑星际开拓科幻的孤寂纪念碑感。", "asset_rel": "assets/endfield/ef-06-steam-orbital-vista.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-06-steam-orbital-vista.webp", "source_id": "SRC-STEAM-EF", "source_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4732690/dcaf76f70d9ea3e3b6725807fb92ec876e4e296f/ss_dcaf76f70d9ea3e3b6725807fb92ec876e4e296f.1920x1080.jpg?t=1795558796", "orig_size": "1920x1080", "webp_size": "1280x720", "bytes": 113890, "sha256": "889c6d54c884a1d4298c39a9ba93b2dfed8a2a1809fe358b8a3e1ad30a4ff3ad"}, {"id": "ef-07", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "画面风格与3D渲染", "title": "丹青渡版本干员展示平面排版", "notes": "纯白画布融合青绿水墨与几何科技线框，保留左上角方舟系黑白方标、职业与属性微小编码角标。", "asset_rel": "assets/endfield/ef-07-4g-wuling-char-kv.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-07-4g-wuling-char-kv.webp", "source_id": "SRC-4GAMER-EF", "source_url": "https://www.4gamer.net/games/622/G062211/20261015016/SS/002.jpg", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 154668, "sha256": "ab9fd4bc34733f15c3b71fbf4fe17557a6f37367583d7a3dfa51e7144c848897"}, {"id": "ef-08", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "标题与多端入口", "title": "PC 端启动器壳层与核心行动钮", "notes": "左侧聚合公告资讯与产品切换槽，右下高对比柠檬黄 `ゲーム開始` 胶囊按钮加黑字，在全彩主视觉之上建立零阻力启动焦点。", "asset_rel": "assets/endfield/ef-08-launcher-pc.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-08-launcher-pc.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261004/20261004212613.png", "orig_size": "1200x664", "webp_size": "1200x664", "bytes": 119038, "sha256": "060938d0f555288cee7938fec91d9d8d06fc18d5ade95ebf70bb2b63c7cfbb4b"}, {"id": "ef-09", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "标题与多端入口", "title": "白底柠檬黄警示带标题登录页", "notes": "极具辨识度的素白留白构成：中央管理员剪影叠加贯穿屏幕的警示黄胶带式标识，四角以极细坐标十字点阵标注客户端版本。", "asset_rel": "assets/endfield/ef-09-title-login.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-09-title-login.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261004/20261004220039.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 49992, "sha256": "2c1f7a79e039f32bfe0c2c0499a7cfbb5d81e5f2d5d7f87d7d7b91cdcff4afe9"}, {"id": "ef-10", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "探索与实时 HUD", "title": "PC 端大世界探索标准 HUD", "notes": "四角布局极度克制：左上圆形罗盘小地图与任务追踪，右上纯线框功能入口，右下收纳四人小队头像与按键指引，中央视野充分让位于 3D 世界。", "asset_rel": "assets/endfield/ef-10-field-hud-pc.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-10-field-hud-pc.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261007/20261007233321.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 142334, "sha256": "e35d38b464a1a83fe3f206501a12a82864754bb661ad95769f0d0473cf472756"}, {"id": "ef-11", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "探索与实时 HUD", "title": "iOS 触屏端探索 HUD 多端适配", "notes": "对比 PC 版：四人小队移至右上角以腾出右下大拇指热区放置攻击/技能/冲刺/跳跃半透明按键组，功能入口向左上紧凑收拢。", "asset_rel": "assets/endfield/ef-11-field-hud-ios.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-11-field-hud-ios.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261008/20261008214834.png", "orig_size": "1296x729", "webp_size": "1280x720", "bytes": 118454, "sha256": "aa006c798d45ba4bad97078a8125f65f7b956725dbd37e89fb7217f0ddda3d01"}, {"id": "ef-12", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "探索与实时 HUD", "title": "三维空间内嵌交互锚点（FUI）", "notes": "针对场景中可交互炸药罐直接绘制黄色投影框与距离引导线，使操作指令与物理实体绑定，呈现精致科幻画内界面质感。", "asset_rel": "assets/endfield/ef-12-diegetic-world-anchor.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-12-diegetic-world-anchor.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261004/20261004233844.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 112566, "sha256": "081c2e05e073ff548be77ae8466942ebd9e52f94ed7d87d14a8195b3a41f3a1a"}, {"id": "ef-13", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "AIC 工业与基建", "title": "AIC 集成工业俯视建造网格", "notes": "开启工业模式后地图叠印高精度建筑网格与黄色警戒边界线，顶部显示电力负荷与视角切换，右侧及底部挂载蓝图与设备工具箱。", "asset_rel": "assets/endfield/ef-13-aic-build-grid-pc.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-13-aic-build-grid-pc.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261009/20261009000246.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 75260, "sha256": "d8a732fed3d5704808455035a691d273c730527d19fe5e419440853c4263124f"}, {"id": "ef-14", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "AIC 工业与基建", "title": "AIC 批量框选与操作态色相切换", "notes": "进入批量选择子模式后左上角切出高对比青色状态角标 `//一括選択モード`，与普通建造的黄色基调形成明确的操作态防呆区分。", "asset_rel": "assets/endfield/ef-14-aic-batch-select.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-14-aic-batch-select.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261009/20261009000211.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 107870, "sha256": "c589e6e99c7ac9fe5f8ffe335fe5d18a7bae562a03195b1ad55b321d0bd855f9"}, {"id": "ef-15", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "探索与实时 HUD", "title": "四号谷地工程等高线战术地图", "notes": "整张大地图摒弃浓艳填色，采用测绘图纸般的单色等高线与灰阶地形区块，通过纯白点位与高对比标签呈现探索/电力节点。", "asset_rel": "assets/endfield/ef-15-world-map-contours.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-15-world-map-contours.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261006/20261006002653.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 96134, "sha256": "f5dcac44c230448c0c00046b2f1a75884190b9f335d837e62d3281546517e2bb"}, {"id": "ef-16", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "主菜单与交互架构", "title": "圆盘雷达协议终端总菜单", "notes": "在深灰工业底盘中央嵌入手工精细的战术微缩沙盘雷达，左右双翼布置斜切角矩形功能模块，左下置入电源开关拟物铭牌。", "asset_rel": "assets/endfield/ef-16-protocol-menu-radar.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-16-protocol-menu-radar.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261005/20261005233519.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 113152, "sha256": "64917a277664629216d592e069f50b22823e2815da1a4571b604bb9d397e9bce"}, {"id": "ef-17", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "主菜单与交互架构", "title": "手柄端专属八向快捷轮盘", "notes": "手柄按下呼出中央半透明放射轮盘，并附带右侧十字/面板键提示区；反映多端复杂系统在手柄仅 ~16 键限制下的轮盘化折中策略。", "asset_rel": "assets/endfield/ef-17-gamepad-wheel-hud.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-17-gamepad-wheel-hud.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261006/20261006230418.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 139950, "sha256": "b2a601609fea32438629917280bf4c19f8bb89171630a6af59b36c7df40ade73"}, {"id": "ef-18", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "干员与 3D 菜单动效", "title": "干员主界面与 3D 展示空间", "notes": "浅灰白高洁净度三维展台，右背景嵌入大号倾斜柠檬黄字标与实心数值卡片，`ENDFIELD` 竖向排印塑造出极强的潮牌杂志视觉锚点。", "asset_rel": "assets/endfield/ef-18-operator-main-view.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-18-operator-main-view.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261010/20261010003516.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 76152, "sha256": "14ee295f1a1f6517535974d329a4035483434ee9db03b3f2dc8933086ebf1f09"}, {"id": "ef-19", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "干员与 3D 菜单动效", "title": "能力扩张：大俯角产线隐喻镜头", "notes": "切换子菜单时 3D 摄影机主动推拉至高俯角虚焦视角，白色与柠檬黄圆弧技能轨线宛如自动化产线巡检，实现镜头与 UI 动效一体。", "asset_rel": "assets/endfield/ef-19-operator-skill-arc.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-19-operator-skill-arc.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261009/20261009235938.png", "orig_size": "1296x729", "webp_size": "1280x720", "bytes": 53456, "sha256": "ccd3e6340a24ee762de5330236a95bb0c2924c719bd19c22016ffd9a464a3d2a"}, {"id": "ef-20", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "干员与 3D 菜单动效", "title": "干员装备穿戴：三维斜置卡片", "notes": "干员 3D 模型侧身配合动作，装备槽位以带有透视倾角的空间悬浮块呈现，最右侧固定干净的浅灰数据面板供数值快速扫读。", "asset_rel": "assets/endfield/ef-20-operator-equip-3d.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-20-operator-equip-3d.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261010/20261010003650.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 56488, "sha256": "7380846c30832df227b4d71d7f94ce4174842af22efbbc8b2410f3d2326780e2"}, {"id": "ef-21", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "干员与 3D 菜单动效", "title": "潜能提升：实体工作台拟真视点", "notes": "潜能养成页完全转向桌面物品拟物场景——3D 金属晶体、技术图纸与干员档案袋置于管理员工作台之上，叙事感拉满。", "asset_rel": "assets/endfield/ef-21-operator-potential-desk.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-21-operator-potential-desk.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261010/20261010003751.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 87964, "sha256": "52021c40c0c9627b65ac8f62ecafb8c290f224d6a947b459a511f0e6f30e93f2"}, {"id": "ef-22", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "干员与 3D 菜单动效", "title": "干员编队配置与空间站台", "notes": "左列密集小图卡片流负责筛选选人，中央直接站立高清实模反馈换阵，右侧聚合职业定位与连携技能图标形成三段式排版。", "asset_rel": "assets/endfield/ef-22-squad-setup-3d.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-22-squad-setup-3d.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261004/20261004235346.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 80742, "sha256": "f03947c5def00dca2722f7d74c0f8d0db6cce8354ab832cb05ffd9e8542cf66b"}, {"id": "ef-23", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "AIC 工业与基建", "title": "工业简报：产线吞吐可视化图表", "notes": "仿工业监控终端的浅灰表格，利用蓝/红实时数字与明黄色水平条直观揭示矿石、植物及零件每分钟生产与消耗差值。", "asset_rel": "assets/endfield/ef-23-aic-production-report.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-23-aic-production-report.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261006/20261006075607.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 49942, "sha256": "d0e3d9e1449d6986edb64591bdb3102c6de70476f8a04be5d913561f586a1261"}, {"id": "ef-24", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "AIC 工业与基建", "title": "基础工业规划树与电路图逻辑", "notes": "采用正交横竖折线连接的模块化节点图，柠檬黄填充已激活路径，灰色表示待解锁，将复杂的自动化工业科技树降噪为清晰流程图。", "asset_rel": "assets/endfield/ef-24-aic-tech-tree.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-24-aic-tech-tree.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261006/20261006001639.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 44026, "sha256": "d70cced553ceb08e3820a2563eb1910b8a83f8f849a323689494760740aec740"}, {"id": "ef-25", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "AIC 工业与基建", "title": "帝江号飞船控制中枢立体拓扑", "notes": "从前作 2D 平面横截面进化为深炭蓝黑空间中的三维全息舱室连线视图，结合底部卡片槽高效呈现干员入驻状态与疲劳恢复。", "asset_rel": "assets/endfield/ef-25-dijiang-ship-hub.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-25-dijiang-ship-hub.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261010/20261010010639.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 56788, "sha256": "a3fc05900544c8135c0edb9ab8e640e6653be44b93d6a5d4047c11f9fabed98e"}, {"id": "ef-26", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "主菜单与交互架构", "title": "采购部界面与多币种信息密度", "notes": "极简黑白黄工业包装盒视觉突出，但顶部及不同商城标签下的多货币叠加与多层级菜单也是测评中探讨学习门槛与认知负担的典型案例。", "asset_rel": "assets/endfield/ef-26-store-currency-ui.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-26-store-currency-ui.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261006/20261006003922.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 52750, "sha256": "f538c727ddf1b7192e87a7c177744543f89d87a35a98f06833b14435dade63fd"}, {"id": "ef-27", "game": "endfield", "game_label": "《明日方舟：终末地》", "category": "标题与多端入口", "title": "图形设置页与硬件负载状态条", "notes": "深炭单色表单顶部置入实时硬件负荷与内存占用双色进度条，选中项（图形分页）直接反转亮黄块黑字，焦点反馈一目了然。", "asset_rel": "assets/endfield/ef-27-settings-graphics.webp", "repo_rel": "reports/鹰角UI与视觉风格/assets/endfield/ef-27-settings-graphics.webp", "source_id": "SRC-APPGAMEUI-EF", "source_url": "https://cdn-ak.f.st-hatena.com/images/fotolife/a/appgameui/20261004/20261004222248.png", "orig_size": "1200x675", "webp_size": "1200x675", "bytes": 32624, "sha256": "c5aed389659d3390087e59428e755fdd435748db08b7cf18be41b9534c82523d"}];
+  const SOURCES = [{"编号": "SRC-GAMEUIDB-AK", "类型": "公开UI数据库", "涉及作品": "《明日方舟》", "标题": "Arknights | Game UI Database (id=478)", "网址": "https://www.gameuidatabase.com/gameData.php?id=478", "核验日期": "2026-12-15", "使用范围": "采集 37 张 1920x887 国际服 UI 截图元数据并筛选 17 张涵盖登录、舰桥、作战终端、编队、养成、战斗 HUD、暂停、结算与系统设置的样本。"}, {"编号": "SRC-AKWIKI", "类型": "社区资料维基", "涉及作品": "《明日方舟》", "标题": "Arknights Wiki (Home_Screen / Terminal / RIIC / Shop)", "网址": "https://arknights.wiki.gg/wiki/Home_Screen", "核验日期": "2026-12-15", "使用范围": "补采新版昼间界面主题、多章节作战终端全貌、罗德岛基建 RIIC 制造站工业色板与采购中心排版原图，筛选 4 张。"}, {"编号": "SRC-AKUI-YYJ", "类型": "开源设计语言研究", "涉及作品": "《明日方舟》", "标题": "ak-ui 设计语言 / 设计 Token / 官网 UI 研究", "网址": "https://ak-ui.yyj.moe/guide/design-language.html", "关联网址": ["https://ak-ui.yyj.moe/guide/tokens.html", "https://ak-ui.yyj.moe/guide/official-site-study.html"], "核验日期": "2026-12-15", "使用范围": "提炼纸面与石墨对比表面、语义信号色角色、切角裁切策略、CSS 字体族声明（Oswald-Medium / Bender-Regular / SourceHanSans-Medium）及双语导航布局规律。"}, {"编号": "SRC-INDIENOVA-AK", "类型": "行业设计分析文章", "涉及作品": "《明日方舟》", "标题": "真经阁丨《明日方舟》UI/UX 分析——藏在好看背后的先进性", "网址": "https://indienova.com/indie-game-development/arknights-ui-ux-design/", "核验日期": "2026-12-15", "使用范围": "参考其关于 PRTS 画内界面（Diegetic Interface）、类 Fluent 质感、暗角热点效应、衬线与 Bender 字型排印以及单画布养成交互的拆解框架。"}, {"编号": "SRC-STEAM-EF", "类型": "官方商店媒体接口", "涉及作品": "《明日方舟：终末地》", "标题": "Steam Store AppDetails — 明日方舟：终末地 (AppID: 4732690)", "网址": "https://store.steampowered.com/app/4732690/", "核验日期": "2026-12-15", "使用范围": "获取全部 9 张 1920x1080 官方实机宣传截图，筛选 6 张用于分析 PBR+NPR 混合渲染、AIC 产线、武陵地貌、四人小队战斗与轨道视效。"}, {"编号": "SRC-APPGAMEUI-EF", "类型": "跨平台UI对比博客", "涉及作品": "《明日方舟：终末地》", "标题": "「アークナイツ：エンドフィールド」PC版とiOS版のUIを比較しました（シリーズ第23弾）", "网址": "https://appgameui.hatenablog.com/entry/2026/10/05/003636", "核验日期": "2026-12-15", "使用范围": "解析 2026 年版本 PC 键鼠、PC 手柄与 iOS 触控多端 UI 对比，筛选 20 张涵盖启动器、标题页、探索 HUD、AIC 工业建造/批量选择、等高线大地图、圆盘终端、手柄轮盘、3D 镜头养成菜单、产线报表、科技树、帝江号总览与设置的实机图。"}, {"编号": "SRC-4GAMER-EF", "类型": "游戏媒体报道", "涉及作品": "《明日方舟：终末地》", "标题": "4Gamer.net《アークナイツ：エンドフィールド》更新报道（丹青渡版本）", "网址": "https://www.4gamer.net/games/622/G062211/20261015016/", "核验日期": "2026-12-15", "使用范围": "补充 2026 年后续更新版本的东方美学融合平面排版（1 张实机宣发 UI 构图图）。"}, {"编号": "SRC-GCORES-EF", "类型": "深度交互评测", "涉及作品": "《明日方舟：终末地》", "标题": "合理的局部，失控的整体 - 《明日方舟·终末地》手柄端交互设计深度分析（KaKira）", "网址": "https://www.gcores.com/articles/211635", "核验日期": "2026-12-15", "使用范围": "提取手柄端按键语义一致性、滑索 LT+RT 触觉与多平台冲突、PC 移植地图光标与养成界面焦点设计复盘论据。"}, {"编号": "SRC-NOTE-EF", "类型": "设计专栏评析", "涉及作品": "《明日方舟：终末地》", "标题": "【コラム】エンドフィールドのゲームデザインについて（じょしゅ）", "网址": "https://note.com/joshu_kun/n/na7448248ee84", "核验日期": "2026-12-15", "使用范围": "提取 PC 版战斗 HUD 视线分散问题（HP/SP 居下、连携 CD 居左下、终结技居右下、耐力居中）及视野引导对比观点。"}, {"编号": "SRC-WEB-SYNTH", "类型": "公开评测与美术技术解析汇总", "涉及作品": "《明日方舟》/《明日方舟：终末地》", "标题": "公开展陈技术解析与媒体评测（RPG Site / GamesRadar / 17173 / 机核 / GameRes 等）", "网址": "https://www.gamesradar.com/", "核验日期": "2026-12-15", "使用范围": "交叉核对《终末地》Hybrid PBR+NPR 分区着色、角色分离式光照与 IBL、以及多币种复杂度的行业评测共识。"}];
+  const SWATCHES = [
+    { hex: "#111317", name: "方舟炭黑底板", role: "Arknights 主终端暗色基底", textColor: "#fff" },
+    { hex: "#23262B", name: "方舟石墨层", role: "类 Fluent 浮层与详情抽屉", textColor: "#fff" },
+    { hex: "#ECEEF0", name: "方舟纸白画布", role: "表单/章节照片贴片亮表面", textColor: "#111" },
+    { hex: "#19D1FF", name: "PRTS 信息青", role: "官网导航与核心激活态", textColor: "#04131a" },
+    { hex: "#0099FF", name: "罗德岛行动蓝", role: "出击确认 / 主行动按钮", textColor: "#fff" },
+    { hex: "#F4F5F6", name: "终末地工业素白", role: "Endfield 标题/干员/规划底色", textColor: "#111" },
+    { hex: "#181A1D", name: "终末地深炭框架", role: "设置面板/菜单导航底板", textColor: "#fff" },
+    { hex: "#FFE600", name: "终末地柠檬警示黄", role: "主交互焦点/警戒条/产线高亮", textColor: "#111" },
+    { hex: "#00D4B8", name: "AIC 操作态青绿", role: "批量选择等工程子模式隔离色", textColor: "#04131a" },
+    { hex: "#FF4D4F", name: "战区警戒红", role: "危机状态 / 危险提示 / 消耗预警", textColor: "#fff" }
+  ];
+
+  const state = {
+    tab: "gallery",
+    game: "all",
+    category: "全部",
+    query: "",
+    filtered: ITEMS.slice(),
+    lbIndex: -1,
+    lastTrigger: null
+  };
+
+  const tabGallery = document.getElementById("tab-gallery");
+  const tabHandbook = document.getElementById("tab-handbook");
+  const secGallery = document.getElementById("section-gallery");
+  const secHandbook = document.getElementById("section-handbook");
+  const grid = document.getElementById("gallery-grid");
+  const emptyState = document.getElementById("empty-state");
+  const catBar = document.getElementById("category-bar");
+  const searchInput = document.getElementById("search-input");
+  const countVisible = document.getElementById("count-visible");
+
+  const lightbox = document.getElementById("lightbox");
+  const lbImg = document.getElementById("lb-img");
+  const lbTitle = document.getElementById("lb-title");
+  const lbDesc = document.getElementById("lb-desc");
+  const lbMeta = document.getElementById("lb-meta");
+  const lbPrev = document.getElementById("lb-prev");
+  const lbNext = document.getElementById("lb-next");
+  const lbClose = document.getElementById("lb-close");
+
+  function switchTab(next) {
+    state.tab = next;
+    const isGal = next === "gallery";
+    tabGallery.setAttribute("aria-selected", String(isGal));
+    tabHandbook.setAttribute("aria-selected", String(!isGal));
+    secGallery.classList.toggle("hidden", !isGal);
+    secHandbook.classList.toggle("hidden", isGal);
+  }
+  tabGallery.addEventListener("click", () => switchTab("gallery"));
+  tabHandbook.addEventListener("click", () => switchTab("handbook"));
+
+  function rebuildCategoryChips() {
+    const baseItems = state.game === "all" ? ITEMS : ITEMS.filter(x => x.game === state.game);
+    const counts = new Map();
+    baseItems.forEach(it => counts.set(it.category, (counts.get(it.category) || 0) + 1));
+    const cats = ["全部", ...counts.keys()];
+    if (!cats.includes(state.category)) state.category = "全部";
+
+    catBar.innerHTML = '<span class="filter-label">界面模块</span>';
+    cats.forEach(cat => {
+      const n = cat === "全部" ? baseItems.length : counts.get(cat);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-btn";
+      btn.textContent = `${cat}（${n}）`;
+      btn.setAttribute("aria-pressed", String(state.category === cat));
+      btn.addEventListener("click", () => {
+        state.category = cat;
+        rebuildCategoryChips();
+        renderGallery();
+      });
+      catBar.appendChild(btn);
+    });
+  }
+
+  document.querySelectorAll('[data-game]').forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.game = btn.dataset.game;
+      document.querySelectorAll('[data-game]').forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+      rebuildCategoryChips();
+      renderGallery();
+    });
+  });
+
+  searchInput.addEventListener("input", () => {
+    state.query = searchInput.value.trim().toLowerCase();
+    renderGallery();
+  });
+
+  function renderGallery() {
+    const q = state.query;
+    state.filtered = ITEMS.filter(it => {
+      if (state.game !== "all" && it.game !== state.game) return false;
+      if (state.category !== "全部" && it.category !== state.category) return false;
+      if (q) {
+        const hay = `${it.id} ${it.game_label} ${it.category} ${it.title} ${it.notes} ${it.source_id}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    countVisible.textContent = String(state.filtered.length);
+    grid.innerHTML = "";
+    emptyState.classList.toggle("hidden", state.filtered.length > 0);
+
+    state.filtered.forEach((it, idx) => {
+      const card = document.createElement("article");
+      card.className = `card ${it.game === "arknights" ? "is-ak" : "is-ef"}`;
+
+      const thumbBtn = document.createElement("button");
+      thumbBtn.type = "button";
+      thumbBtn.className = "card-thumb-btn";
+      thumbBtn.setAttribute("aria-label", `放大查看 ${it.title}`);
+      thumbBtn.addEventListener("click", () => openLightbox(idx, thumbBtn));
+
+      const img = document.createElement("img");
+      img.src = it.asset_rel;
+      img.alt = `${it.game_label} ${it.category} — ${it.title}`;
+      img.loading = "lazy";
+
+      const idTag = document.createElement("span");
+      idTag.className = "card-id-tag";
+      idTag.textContent = it.id.toUpperCase();
+
+      thumbBtn.append(img, idTag);
+
+      const body = document.createElement("div");
+      body.className = "card-body";
+
+      const topMeta = document.createElement("div");
+      topMeta.className = "card-top-meta";
+      const gSpan = document.createElement("span");
+      gSpan.className = it.game === "arknights" ? "card-game-ak" : "card-game-ef";
+      gSpan.textContent = it.game_label;
+      const cSpan = document.createElement("span");
+      cSpan.textContent = it.category;
+      topMeta.append(gSpan, cSpan);
+
+      const h3 = document.createElement("h3");
+      h3.className = "card-title";
+      h3.textContent = it.title;
+
+      const p = document.createElement("p");
+      p.className = "card-notes";
+      p.textContent = it.notes;
+
+      const foot = document.createElement("div");
+      foot.className = "card-foot";
+      foot.innerHTML = `<span>${it.orig_size}</span><span>${it.source_id}</span>`;
+
+      body.append(topMeta, h3, p, foot);
+      card.append(thumbBtn, body);
+      grid.appendChild(card);
+    });
+  }
+
+  function openLightbox(idx, trigger) {
+    if (idx < 0 || idx >= state.filtered.length) return;
+    state.lbIndex = idx;
+    if (trigger) state.lastTrigger = trigger;
+    const it = state.filtered[idx];
+    lbImg.src = it.asset_rel;
+    lbImg.alt = `${it.game_label} ${it.title}`;
+    lbTitle.textContent = `[${it.id.toUpperCase()}] ${it.game_label} · ${it.title}`;
+    lbDesc.textContent = it.notes;
+    lbMeta.innerHTML = `
+      <span>模块：${it.category}</span>
+      <span>原始尺寸：${it.orig_size}</span>
+      <span>导出尺寸：${it.webp_size}</span>
+      <span>来源：${it.source_id}</span>
+      <a href="${it.source_url}" target="_blank" rel="noopener noreferrer">查看原始来源图 ↗</a>
+    `;
+    lightbox.classList.add("is-open");
+    lightbox.setAttribute("aria-hidden", "false");
+    lbClose.focus();
+  }
+
+  function closeLightbox() {
+    lightbox.classList.remove("is-open");
+    lightbox.setAttribute("aria-hidden", "true");
+    if (state.lastTrigger && typeof state.lastTrigger.focus === "function") {
+      state.lastTrigger.focus();
+    }
+  }
+
+  lbClose.addEventListener("click", closeLightbox);
+  lightbox.addEventListener("click", (e) => {
+    if (e.target === lightbox) closeLightbox();
+  });
+  lbPrev.addEventListener("click", () => {
+    if (!state.filtered.length) return;
+    openLightbox((state.lbIndex - 1 + state.filtered.length) % state.filtered.length);
+  });
+  lbNext.addEventListener("click", () => {
+    if (!state.filtered.length) return;
+    openLightbox((state.lbIndex + 1) % state.filtered.length);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!lightbox.classList.contains("is-open")) return;
+    if (e.key === "Escape") closeLightbox();
+    else if (e.key === "ArrowLeft") lbPrev.click();
+    else if (e.key === "ArrowRight") lbNext.click();
+  });
+
+  /* 渲染手册色卡与来源表格 */
+  const swatchGrid = document.getElementById("swatch-grid");
+  const copyFeedback = document.getElementById("copy-feedback");
+  SWATCHES.forEach(sw => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "swatch-card";
+    btn.innerHTML = `
+      <div class="swatch-color" style="background:${sw.hex}"></div>
+      <div class="swatch-info">
+        <span class="swatch-hex">${sw.hex}</span>
+        <span class="swatch-name">${sw.name}</span>
+        <span class="swatch-role">${sw.role}</span>
+      </div>
+    `;
+    btn.addEventListener("click", () => {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sw.hex).catch(() => {});
+      }
+      copyFeedback.textContent = `已复制 ${sw.hex}（${sw.name}）`;
+    });
+    swatchGrid.appendChild(btn);
+  });
+
+  const srcTbody = document.querySelector("#source-table tbody");
+  SOURCES.forEach(s => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><code>${s["编号"]}</code></td>
+      <td>${s["涉及作品"]}</td>
+      <td><a href="${s["网址"]}" target="_blank" rel="noopener noreferrer">${s["标题"]} ↗</a></td>
+      <td>${s["使用范围"]}</td>
+    `;
+    srcTbody.appendChild(tr);
+  });
+
+  rebuildCategoryChips();
+  renderGallery();
+})();
+</script>
+</body>
+</html>

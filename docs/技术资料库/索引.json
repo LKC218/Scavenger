@@ -1,6 +1,6 @@
 {
   "schemaVersion": "tech-vault-v1",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-15",
   "categories": [
     "Shader与特效",
     "界面与微交互",
@@ -126,6 +126,36 @@
       "relatedIds": ["SHD-002", "SHD-003", "SHD-005"]
     },
     {
+      "id": "REF-004",
+      "title": "YHMX 工业制图与机械导航拆解",
+      "category": "外部参考",
+      "status": "已实装",
+      "previewType": "none",
+      "summary": "YHMX 3.0.1 的制图版式、机械导航、五站快选与双轴回弹。V001、V003 至 V009 已实装制图终端交互壳；V011 已彻底移除旧版外来 3D 地貌引擎，改由 100% 原创基于 Airbase 9×9km 的程序化地标展件引擎（大厅展件引擎.mjs + 地标建模/五模块）驱动首页三座地标。",
+      "tags": ["YHMX", "工业制图", "机械导航", "阻尼振子", "无障碍"],
+      "targets": ["/", "/armory", "/settings", "/codex", "/play", "/ui-spec"],
+      "costRating": "高",
+      "docPath": "docs/技术资料库/外部参考/REF-004-YHMX工业制图与机械导航拆解.md",
+      "demoPath": null,
+      "sourcePaths": ["src/界面规范/制图终端/表盘.css", "src/界面规范/制图终端/dial.mjs", "src/界面规范/制图终端/适配.mjs", "src/界面规范/制图终端/罗盘.mjs", "src/界面规范/制图终端/触感.mjs", "src/界面规范/制图终端/工作台.mjs", "src/界面规范/制图终端/工作台.css", "src/界面规范/制图终端/入口.mjs", "src/界面规范/制图终端/转场.mjs", "src/界面规范/制图终端/手册.mjs", "src/界面规范/制图终端/光圈.mjs", "src/程序化地图/实战/制图界面.css", "src/程序化地图/实战/暂停转盘.mjs", "src/程序化地图/实战/流式全精度升级.mjs", "src/程序化地图/实战/指令盘与雷达实况.mjs", "src/界面规范/令牌.css", "src/主入口/主入口.mjs", "src/主入口/机场大厅.mjs", "src/主入口/机场大厅.css", "src/主入口/大厅展件引擎.mjs", "src/主入口/地标建模/结构构件库.mjs", "src/主入口/地标建模/制图材质与地形.mjs", "src/主入口/地标建模/场景-空军基地.mjs", "src/主入口/地标建模/场景-重工高炉.mjs", "src/主入口/地标建模/场景-城区湖岸.mjs", "src/主入口/机场沙盘.mjs", "src/主入口/机场地形采样.mjs", "src/主入口/机库档案.mjs", "src/主入口/机库档案.css", "src/百科全书/应用.mjs", "src/百科全书/百科.css", "docs/界面预览/工业制图与机械终端-V001-4dc72a/01-作战大厅-V001.html", "docs/界面预览/工业制图与机械终端-V001-4dc72a/02-机械导航-V001.html", "docs/界面预览/工业制图与机械终端-V001-4dc72a/03-武器库-V001.html", "docs/界面预览/工业制图与机械终端-V001-4dc72a/04-系统设置-V001.html", "docs/界面预览/工业制图与机械终端-V001-4dc72a/05-实战界面-V001.html", "docs/界面预览/工业制图与机械终端-V001-4dc72a/06-设计手册-V001.html"],
+      "relatedIds": ["UX-002"]
+    },
+    {
+      "id": "REF-005",
+      "title": "鹰角《明日方舟》与《终末地》UI与视觉语言拆解",
+      "category": "外部参考",
+      "status": "待预研",
+      "previewType": "none",
+      "summary": "梳理《明日方舟》PRTS 平面工业终端与《终末地》3D 空间 FUI、柠檬警示黄及 Hybrid PBR+NPR 混合渲染的 48 张实机截图对比与多端交互取舍。",
+      "tags": ["明日方舟", "终末地", "工业UI", "混合渲染", "视觉语言"],
+      "targets": ["/", "/armory", "/play", "/ui-spec"],
+      "costRating": "不适用",
+      "docPath": "docs/技术资料库/外部参考/REF-005-鹰角明日方舟与终末地UI与视觉语言拆解.md",
+      "demoPath": null,
+      "sourcePaths": [],
+      "relatedIds": ["UX-002", "REF-004"]
+    },
+    {
       "id": "SHD-003",
       "title": "写实爆炸 V3.0 体积云、黑体辐射与软粒子基线",
       "category": "Shader与特效",
@@ -189,11 +219,11 @@
       "id": "SHD-007",
       "title": "主菜单 Dual-Kawase 与全屏液态长虹棱镜玻璃光学管线",
       "category": "Shader与特效",
-      "status": "已实装",
+      "status": "已归档",
       "previewType": "none",
-      "summary": "4-Pass Dual-Kawase 金字塔与全屏 18 柱竖向长虹液态棱镜玻璃（方案 B 工程师锁定参数：refract 0.05 / liquid 0.4 / disp 0.54 / bevel 0.5 / ascii 0），融合 A-10C 20s 实机循环视频与烟炭双金液态丝绸光流，内置左侧阅读安全衰减、鼠标清晰透视窗与首尾无缝循环淡化，已实装于 / 与 /settings。",
-      "tags": ["WebGL2", "Dual-Kawase", "液态长虹棱镜", "物理色散", "电影调色", "生产基线"],
-      "targets": ["/", "/settings"],
+      "summary": "历史方案，V004 起退出正式大厅。4-Pass Dual-Kawase 金字塔与全屏 18 柱竖向长虹液态棱镜玻璃（方案 B 工程师锁定参数：refract 0.05 / liquid 0.4 / disp 0.54 / bevel 0.5 / ascii 0），融合 A-10C 20s 实机循环视频与烟炭双金液态丝绸光流，内置左侧阅读安全衰减、鼠标清晰透视窗与首尾无缝循环淡化。",
+      "tags": ["WebGL2", "Dual-Kawase", "液态长虹棱镜", "物理色散", "电影调色", "历史背景"],
+      "targets": ["V003 历史大厅与设置"],
       "costRating": "低",
       "docPath": "docs/技术资料库/Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md",
       "demoPath": null,
@@ -249,6 +279,21 @@
         "src/程序化地图/空投信标渲染.mjs"
       ],
       "relatedIds": ["SHD-003", "SHD-004", "SHD-008"]
+    },
+    {
+      "id": "SHD-010",
+      "title": "正交视口黑曜石珠粒与浮球分级过渡",
+      "category": "Shader与特效",
+      "status": "已实装",
+      "previewType": "none",
+      "summary": "正交地图外围通过三道波形驱动山脊与亮簇，以双距离地平线采样压暗背坡。六邻珠按坡面间距与入射角传递彩光，浮球沿同一高度场升起。",
+      "tags": ["正交投影", "六角格", "实例化", "LOD", "外围沙盘"],
+      "targets": ["/play", "/editor", "/dev/airdrop-lab"],
+      "costRating": "低",
+      "docPath": "docs/技术资料库/Shader与特效/SHD-010-正交视口黑曜石珠粒与浮球分级过渡.md",
+      "demoPath": null,
+      "sourcePaths": ["src/程序化地图/外围算力沙盘.mjs", "src/程序化地图/实战/后处理管线.mjs"],
+      "relatedIds": ["SHD-004"]
     }
   ]
 }

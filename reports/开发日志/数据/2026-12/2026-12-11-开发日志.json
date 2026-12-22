@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-11",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-13 00:34:26 +0800",
+  "headline": "实战与百科更新并入主干，首页换上八张实机图。落点加入临时视野，两项专机工作结单，无线电完成口语校订。",
+  "kpis": {
+    "goals_achieved": 4,
+    "goals_total": 4,
+    "pending_actions": 0,
+    "repo_files": 20,
+    "git_dirty": null
+  },
+  "goals": [
+    {
+      "id": "goal-20261211-1",
+      "title": "同步实战主干与项目首页",
+      "category": "工程交付",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "两次提交分别整合 V004 空运、百科和外围沙盘，并更新项目首页的实机场景展示。",
+      "highlights": [
+        "c759974 整合实战与百科入口",
+        "2307286 更新首页与开发导航"
+      ],
+      "metrics": [
+        {
+          "label": "实机展示图",
+          "before": "-",
+          "after": "8 张"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/assets/readme/banner-scavenger.svg"
+      ]
+    },
+    {
+      "id": "goal-20261211-2",
+      "title": "落点在投送途中提供临时视野",
+      "category": "实战标绘",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "部署标记采用 H 方案。投送锁定后落点周围临时可见，落地或撤单后恢复迷雾。",
+      "highlights": [
+        "精简标签并加入单位剪影",
+        "临时视野不写入探索历史"
+      ],
+      "metrics": [
+        {
+          "label": "默认半径",
+          "before": "-",
+          "after": "80 米"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "scripts/程序化地图/验证战争迷雾规则.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261211-3",
+      "title": "完成两类专机档案与编组验收",
+      "category": "空运投送",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "SCAV-131、132 结单。资料与编组工作完成，投放动画仍需单独复核。",
+      "highlights": [
+        "补齐两个家族档案",
+        "核对专机与护卫编组"
+      ],
+      "metrics": [
+        {
+          "label": "完成子项",
+          "before": "-",
+          "after": "2 项"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/地图与载具/CH47与V22空运投放动画与专机体系升级-实施计划.md"
+      ]
+    },
+    {
+      "id": "goal-20261211-4",
+      "title": "核查无线电台词与支援就绪提示",
+      "category": "声音",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "对照战况和指令结果校订口语表达，补录实战常用回执。",
+      "highlights": [
+        "调整支援恢复可用时的语气",
+        "同步口语化规则和中文释义"
+      ],
+      "metrics": [
+        {
+          "label": "核查内容",
+          "before": "-",
+          "after": "台词与回执"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/音效与渲染/无线电报话规范.md"
+      ]
+    }
+  ],
+  "actions": [],
+  "cleanup_summary": {
+    "closed_count": 7,
+    "active_count": 4,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 2,
+    "dirty_count": null
+  },
+  "notes": "按北京时间当日状态回补。文件数按采集时仍可见的修改时间统计，清理状态为回补时登记。缺少历史工作区计数与可靠会话时段，精力分布按卡片等权估算。"
+}

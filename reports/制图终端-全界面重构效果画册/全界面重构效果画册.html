@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-surface="paper">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scavenger · 制图终端 V3.0 全界面重构效果画册</title>
+<style>
+  @font-face {
+    font-family: "Anybody";
+    font-stretch: 50% 150%;
+    font-weight: 100 900;
+    src: url("../../public/assets/ui/field-terminal/anybody.woff2") format("woff2");
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Martian";
+    font-weight: 100 800;
+    src: url("../../public/assets/ui/field-terminal/martian-mono.woff2") format("woff2");
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "FieldSC";
+    font-weight: 100 900;
+    src: url("../../public/assets/ui/field-terminal/field-sc.woff2") format("woff2");
+    font-display: swap;
+  }
+
+  :root {
+    --paper: #f5f5f3;
+    --paper-elev: #ffffff;
+    --paper-soft: #eaeae5;
+    --ink: #171819;
+    --ink-soft: #2b2e31;
+    --graphite: #686c70;
+    --signal: #ffef00;
+    --signal-deep: #d6c200;
+    --line: rgba(23, 24, 25, 0.14);
+    --line-strong: rgba(23, 24, 25, 0.34);
+    --ch-ground: #18b896;
+    --ch-heli: #2c9ce6;
+    --ch-plane: #8362e8;
+    --ch-warn: #d98f00;
+
+    --bg-page: var(--paper);
+    --bg-card: var(--paper-elev);
+    --bg-card-head: #fbfbf9;
+    --bg-stage: #121519;
+    --bg-toolbar: rgba(245, 245, 243, 0.94);
+    --text-main: var(--ink);
+    --text-sub: #474b50;
+    --text-muted: var(--graphite);
+    --border-card: rgba(23, 24, 25, 0.16);
+    --dot-color: rgba(23, 24, 25, 0.12);
+
+    --cut-end: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+    --cut-sm: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+    --reg-stripe: repeating-linear-gradient(115deg, currentColor 0 3px, transparent 3px 6px);
+    --ease-glide: cubic-bezier(0.16, 0.92, 0.22, 1);
+    --ease-lift: cubic-bezier(0.16, 1, 0.24, 1.12);
+
+    --font-display: "Anybody", "FieldSC", "Bahnschrift Condensed", "DIN Condensed", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+    --font-sans: "FieldSC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    --font-mono: "Martian", "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
+  }
+
+  html[data-surface="dark"] {
+    --bg-page: #111316;
+    --bg-card: #181b20;
+    --bg-card-head: #1d2127;
+    --bg-stage: #0a0c0f;
+    --bg-toolbar: rgba(17, 19, 22, 0.94);
+    --text-main: #f5f5f3;
+    --text-sub: #c2c6cc;
+    --text-muted: #8a9099;
+    --border-card: rgba(255, 255, 255, 0.14);
+    --line: rgba(255, 255, 255, 0.12);
+    --line-strong: rgba(255, 255, 255, 0.30);
+    --dot-color: rgba(255, 255, 255, 0.08);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background-color: var(--bg-page);
+    background-image: radial-gradient(circle, var(--dot-color) 0.85px, transparent 0.95px);
+    background-size: 16px 16px;
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  /* 顶部墨黑机械刊头栏 */
+  .topbar {
+    background: #141619;
+    color: #f5f5f3;
+    border-bottom: 2px solid var(--signal);
+    position: relative;
+    z-index: 40;
+  }
+  .topbar-inner {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 0 24px;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 0;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-pill {
+    background: var(--signal);
+    color: #171819;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    clip-path: var(--cut-sm);
+    letter-spacing: 0.04em;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+  }
+  .top-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.05);
+    color: #f5f5f3;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 6px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 140ms var(--ease-glide), border-color 140ms var(--ease-glide), transform 140ms var(--ease-glide);
+  }
+  .top-btn:hover {
+    background: rgba(255, 239, 0, 0.14);
+    border-color: var(--signal);
+    transform: translateY(-1px);
+  }
+  .top-btn.is-active {
+    background: var(--signal);
+    color: #171819;
+    border-color: var(--signal);
+    font-weight: 700;
+  }
+
+  /* 英雄总览区 */
+  .hero {
+    position: relative;
+    border-bottom: 1px solid var(--line-strong);
+    overflow: hidden;
+  }
+  .hero-inner {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 36px 24px 28px;
+    position: relative;
+  }
+  .hero-watermark {
+    position: absolute;
+    right: 24px;
+    top: 8px;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: clamp(86px, 14vw, 178px);
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    color: var(--text-main);
+    opacity: 0.055;
+    pointer-events: none;
+    user-select: none;
+  }
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+  .reg-bar {
+    display: inline-block;
+    width: 34px;
+    height: 10px;
+    color: var(--text-main);
+    background: var(--reg-stripe);
+  }
+  .hero h1 {
+    margin: 0 0 10px;
+    font-family: var(--font-display);
+    font-size: clamp(28px, 3.8vw, 46px);
+    font-weight: 900;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+  }
+  .hero-lead {
+    margin: 0 0 22px;
+    max-width: 860px;
+    font-size: 14.5px;
+    color: var(--text-sub);
+  }
+
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-left: 3px solid var(--text-main);
+    padding: 12px 14px;
+    position: relative;
+  }
+  .kpi-card.is-accent {
+    border-left-color: var(--signal-deep);
+  }
+  html[data-surface="dark"] .kpi-card.is-accent {
+    border-left-color: var(--signal);
+  }
+  .kpi-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+
+  .decision-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line-strong);
+    font-size: 12px;
+  }
+  .decision-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-sub);
+  }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border: 1px solid rgba(128, 128, 128, 0.45);
+    display: inline-block;
+  }
+
+  /* 吸顶控制台 */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    background: var(--bg-toolbar);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .toolbar-inner {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 10px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .filter-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tab-btn {
+    appearance: none;
+    border: 1px solid var(--border-card);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 140ms var(--ease-glide), border-color 140ms var(--ease-glide), transform 140ms var(--ease-glide);
+  }
+  .tab-btn:hover {
+    border-color: var(--text-main);
+    transform: translateY(-1px);
+  }
+  .tab-btn.is-active {
+    background: var(--signal);
+    color: #171819;
+    border-color: #171819;
+    clip-path: var(--cut-sm);
+  }
+  .tab-count {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toolbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .ratio-seg {
+    display: inline-flex;
+    border: 1px solid var(--border-card);
+    background: var(--bg-card);
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-sub);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background 140ms var(--ease-glide), color 140ms var(--ease-glide);
+  }
+  .seg-btn:hover { color: var(--text-main); }
+  .seg-btn.is-active {
+    background: #171819;
+    color: var(--signal);
+    font-weight: 700;
+  }
+  html[data-surface="dark"] .seg-btn.is-active {
+    background: var(--signal);
+    color: #171819;
+  }
+
+  .search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-input {
+    width: 230px;
+    height: 32px;
+    border: 1px solid var(--border-card);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    padding: 0 30px 0 10px;
+  }
+  .search-input::placeholder { color: var(--text-muted); }
+  .search-clear {
+    position: absolute;
+    right: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 4px;
+    display: none;
+  }
+  .search-clear.is-visible { display: inline-block; }
+
+  /* 主体双栏：左侧目录 + 右侧画册 */
+  .layout {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .rail {
+    position: sticky;
+    top: 72px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    padding: 14px 12px;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+  .rail-title {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+  }
+  .rail-group { margin-bottom: 12px; }
+  .rail-group:last-child { margin-bottom: 0; }
+  .rail-sec-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-decoration: none;
+    color: var(--text-main);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 5px 8px;
+    border-left: 2px solid transparent;
+    transition: background 120ms, border-color 120ms;
+  }
+  .rail-sec-link:hover {
+    background: rgba(255, 239, 0, 0.16);
+    border-left-color: var(--signal-deep);
+  }
+  .rail-sec-link.is-current {
+    background: var(--signal);
+    color: #171819;
+    border-left-color: #171819;
+  }
+  .rail-sublist {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0 0 0 10px;
+    border-left: 1px solid var(--line);
+  }
+  .rail-sublist a {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    text-decoration: none;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    padding: 3px 6px;
+    transition: color 120ms, background 120ms;
+  }
+  .rail-sublist a:hover {
+    color: var(--text-main);
+    background: rgba(128, 128, 128, 0.1);
+  }
+  .rail-code {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    opacity: 0.72;
+    flex-shrink: 0;
+  }
+
+  /* 篇章头与网格 */
+  .chapter {
+    margin-bottom: 44px;
+    scroll-margin-top: 76px;
+  }
+  .chapter[hidden] { display: none; }
+  .chapter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid var(--text-main);
+    position: relative;
+  }
+  .chapter-head::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 72px;
+    height: 4px;
+    background: var(--signal);
+  }
+  .chapter-title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .chapter-num {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 800;
+    background: #171819;
+    color: var(--signal);
+    padding: 3px 8px;
+    clip-path: var(--cut-sm);
+  }
+  html[data-surface="dark"] .chapter-num {
+    background: var(--signal);
+    color: #171819;
+  }
+  .chapter-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(20px, 2.2vw, 26px);
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .chapter-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    max-width: 580px;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .card-grid.is-compare {
+    grid-template-columns: 1fr;
+  }
+  .card-grid.is-scenes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* 界面展示卡 */
+  .shot-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    display: flex;
+    flex-direction: column;
+    transition: border-color 160ms var(--ease-glide), transform 180ms var(--ease-lift), box-shadow 180ms var(--ease-glide);
+    scroll-margin-top: 84px;
+  }
+  .shot-card:hover {
+    border-color: var(--text-main);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.10);
+  }
+  html[data-surface="dark"] .shot-card:hover {
+    border-color: var(--signal);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  }
+  .shot-card[hidden] { display: none; }
+
+  .shot-head {
+    background: var(--bg-card-head);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .shot-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .shot-index {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    background: var(--signal);
+    color: #171819;
+    padding: 2px 7px;
+    flex-shrink: 0;
+  }
+  .shot-index.is-v006 {
+    background: #2c3138;
+    color: #e6e8eb;
+  }
+  .shot-name {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .shot-route {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: rgba(128, 128, 128, 0.10);
+    padding: 2px 7px;
+    border: 1px solid var(--line);
+  }
+
+  .shot-stage-wrap {
+    background: var(--bg-stage);
+    position: relative;
+    padding: 10px;
+    display: grid;
+    gap: 10px;
+    grid-template-columns: 1fr;
+  }
+  .shot-stage-wrap.is-compare {
+    grid-template-columns: 1.12fr 1.38fr;
+    align-items: center;
+  }
+  .shot-frame {
+    position: relative;
+    margin: 0;
+    background: #0b0d10;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    cursor: zoom-in;
+  }
+  .shot-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: #0b0d10;
+    transition: transform 240ms var(--ease-glide);
+  }
+  .shot-frame.is-ultra img {
+    aspect-ratio: 21 / 9;
+  }
+  .shot-frame.is-portrait img {
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+  }
+  .shot-frame:hover img {
+    transform: scale(1.012);
+  }
+  .frame-tag {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    background: rgba(16, 18, 22, 0.86);
+    color: #f5f5f3;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    pointer-events: none;
+  }
+  .frame-zoom-hint {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    background: rgba(23, 24, 25, 0.86);
+    color: var(--signal);
+    border: 1px solid rgba(255, 239, 0, 0.55);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 7px;
+    opacity: 0;
+    transition: opacity 150ms var(--ease-glide);
+    pointer-events: none;
+  }
+  .shot-frame:hover .frame-zoom-hint { opacity: 1; }
+
+  .shot-body {
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .shot-summary {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-sub);
+  }
+  .shot-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mini-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border: 1px solid var(--line);
+    color: var(--text-muted);
+    background: rgba(128, 128, 128, 0.06);
+  }
+  .mini-tag.is-phase {
+    background: rgba(255, 239, 0, 0.22);
+    color: var(--text-main);
+    border-color: rgba(214, 194, 0, 0.55);
+    font-weight: 700;
+  }
+  .mini-tag.is-canvas {
+    border-color: rgba(24, 184, 150, 0.45);
+    color: var(--ch-ground);
+  }
+  .shot-foot {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .micro-btn {
+    appearance: none;
+    border: 1px solid var(--border-card);
+    background: transparent;
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 9px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: background 120ms, border-color 120ms, color 120ms;
+  }
+  .micro-btn:hover {
+    background: var(--signal);
+    color: #171819;
+    border-color: #171819;
+  }
+  .micro-btn.is-primary {
+    background: #171819;
+    color: var(--signal);
+    border-color: #171819;
+  }
+  html[data-surface="dark"] .micro-btn.is-primary {
+    background: var(--signal);
+    color: #171819;
+    border-color: var(--signal);
+  }
+
+  /* 检索空态 */
+  .empty-box {
+    background: var(--bg-card);
+    border: 2px dashed var(--line-strong);
+    padding: 42px 24px;
+    text-align: center;
+    margin: 24px 0;
+  }
+  .empty-box[hidden] { display: none; }
+  .empty-title {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 20px;
+  }
+  .empty-desc {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .reset-cta {
+    appearance: none;
+    border: 1px solid #171819;
+    background: var(--signal);
+    color: #171819;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 12px;
+    padding: 8px 18px;
+    clip-path: var(--cut-sm);
+    cursor: pointer;
+  }
+
+  /* 底部验收脚注 */
+  .footer {
+    border-top: 2px solid var(--text-main);
+    background: var(--bg-card);
+    padding: 22px 24px 32px;
+    font-size: 12.5px;
+    color: var(--text-sub);
+  }
+  .footer-inner {
+    max-width: 1600px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .footer-links a {
+    color: var(--text-main);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* 高清灯箱 */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(11, 13, 17, 0.94);
+    backdrop-filter: blur(10px);
+    color: #f5f5f3;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 20px;
+  }
+  .lightbox[hidden] { display: none; }
+  .lb-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    flex-wrap: wrap;
+  }
+  .lb-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .lb-badge {
+    background: var(--signal);
+    color: #171819;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+  }
+  .lb-title {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .lb-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: #b4bac2;
+  }
+  .lb-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .lb-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f5f5f3;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 6px 11px;
+    cursor: pointer;
+  }
+  .lb-btn:hover {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+  .lb-btn.is-active {
+    background: var(--signal);
+    color: #171819;
+    border-color: var(--signal);
+    font-weight: 800;
+  }
+  .lb-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    padding: 14px 0;
+    position: relative;
+  }
+  .lb-stage img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    cursor: zoom-in;
+  }
+  .lb-stage.is-zoomed {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .lb-stage.is-zoomed img {
+    max-width: none;
+    max-height: none;
+    cursor: zoom-out;
+  }
+  .lb-foot {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    color: #c6cbd2;
+  }
+  .lb-keys {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #9ba2ab;
+  }
+
+  /* 响应式断点 */
+  @media (max-width: 1220px) {
+    .layout { grid-template-columns: 1fr; }
+    .rail { position: static; max-height: none; }
+    .rail-sublist { display: flex; flex-wrap: wrap; gap: 4px 10px; border-left: none; padding-left: 4px; }
+    .card-grid.is-scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 820px) {
+    .card-grid, .card-grid.is-scenes { grid-template-columns: 1fr; }
+    .shot-stage-wrap.is-compare { grid-template-columns: 1fr; }
+    .search-input { width: 100%; }
+    .toolbar-right { width: 100%; justify-content: space-between; }
+    .topbar-inner, .hero-inner, .toolbar-inner, .layout { padding-left: 14px; padding-right: 14px; }
+  }
+
+  /* 减动模式与打印 */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+  @media print {
+    .topbar-actions, .toolbar, .rail, .lightbox, .frame-zoom-hint, .card-actions { display: none !important; }
+    body { background: #ffffff; color: #171819; }
+    .layout { display: block; padding: 0; }
+    .card-grid, .card-grid.is-scenes { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .shot-card { break-inside: avoid; border: 1px solid #999; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-lockup">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2 29 7.5v9.8C29 24.4 23.4 28.9 16 31 8.6 28.9 3 24.4 3 17.3V7.5L16 2Z" fill="#ffef00"/>
+          <path d="M16 5.2 26 9.5v7.6c0 5.3-4.2 8.7-10 10.4-5.8-1.7-10-5.1-10-10.4V9.5l10-4.3Z" fill="#171819"/>
+          <path d="M16 8.3 21.8 14l-2.4 1.4-3.4-3.2-3.4 3.2L10.2 14 16 8.3Zm7.2 7.5-1.6 7.3-5-2.6 1.7-2.2 2.4 1.1.8-3.4 1.7-.2Zm-14.4 0 1.7.2.8 3.4 2.4-1.1 1.7 2.2-5 2.6-1.6-7.3Z" fill="#ffef00"/>
+          <rect x="14.2" y="15.2" width="3.6" height="3.6" transform="rotate(45 16 17)" fill="#f5f5f3"/>
+        </svg>
+        <div class="brand-title">
+          <span>SCAVENGER // 制图终端</span>
+          <span class="brand-pill">CODE SSOT V3.0</span>
+          <span class="brand-pill" style="background:#2b2f35;color:#f5f5f3;">V009 已通过</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="top-btn is-active" id="btn-surface-paper" aria-pressed="true">纸面工程底</button>
+        <button type="button" class="top-btn" id="btn-surface-dark" aria-pressed="false">暗室检视台</button>
+        <button type="button" class="top-btn" id="btn-print">打印图册</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-watermark" aria-hidden="true">V3.0</div>
+      <div class="hero-kicker">
+        <span class="reg-bar" aria-hidden="true"></span>
+        <span>YHMX FIELD TERMINAL 3.0.1 全面重构收尾图鉴 · 原生 1920×1080 (1080p) 1:1 全分辨率采集</span>
+      </div>
+      <h1>全界面重构效果画册 · 1080p 标准版</h1>
+      <p class="hero-lead">
+        全站 20 个正式与研发入口及 11 组核心桌面交互现场均以 <strong>原生 1920×1080（1080p、scale=1 无降采样）</strong> 实机截取，真实呈现标准 1080p 桌面下的字号层级、留白比例、HUD 视野占屏比与 540p 2×2 整数缩放效果。所有 20 个入口均支持一键切换 <strong>1080p 原生</strong>、<strong>3440×1440 超宽</strong> 与 <strong>双画幅并排对照</strong>，点击任意画面即可进入灯箱开启 <strong>1:1 原像素点对点检视</strong>。
+      </p>
+
+      <div class="kpi-strip">
+        <div class="kpi-card is-accent">
+          <div class="kpi-num">1920×1080</div>
+          <div class="kpi-label">31 张原生 1080p 无降采样实机截图（1:1 像素）</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-num">20 入口</div>
+          <div class="kpi-label">6 核心界面 + 9 资料工作台 + 5 实时试验场</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-num">15 现场</div>
+          <div class="kpi-label">11 组 1080p 交互现场 + 4 组窄屏/降级/光圈补充</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-num">540p + HD</div>
+          <div class="kpi-label">1080p 下 3D 呈精确 2×2 整数缩放 + 原生高清 HUD</div>
+        </div>
+      </div>
+
+      <div class="decision-bar" aria-label="已冻结核心视觉决策">
+        <span class="decision-chip"><span class="swatch" style="background:#f5f5f3"></span>纸白 #F5F5F3</span>
+        <span class="decision-chip"><span class="swatch" style="background:#171819"></span>墨黑 #171819</span>
+        <span class="decision-chip"><span class="swatch" style="background:#ffef00"></span>信号黄 #FFEF00</span>
+        <span class="decision-chip"><span class="swatch" style="background:#777a7d"></span>石墨灰 #777A7D</span>
+        <span class="decision-chip">六站机械转盘 (T) + 五站快速罗盘 (N / 长按)</span>
+        <span class="decision-chip">九叶机械光圈 548ms 转场</span>
+        <span class="decision-chip">旧大厅视频与条状玻璃已停用</span>
+      </div>
+    </div>
+  </section>
+
+  <nav class="toolbar" aria-label="画册筛选与画幅控制">
+    <div class="toolbar-inner">
+      <div class="filter-tabs" role="tablist" aria-label="按篇章筛选">
+        <button type="button" class="tab-btn is-active" data-cat="all" role="tab" aria-selected="true">全部界面 <span class="tab-count" id="cnt-all">37</span></button>
+        <button type="button" class="tab-btn" data-cat="core" role="tab" aria-selected="false">01 核心游戏界面 <span class="tab-count" id="cnt-core">6</span></button>
+        <button type="button" class="tab-btn" data-cat="scenes" role="tab" aria-selected="false">02 交互与地标现场 <span class="tab-count" id="cnt-scenes">17</span></button>
+        <button type="button" class="tab-btn" data-cat="workbenches" role="tab" aria-selected="false">03 规范与资料工作台 <span class="tab-count" id="cnt-workbenches">9</span></button>
+        <button type="button" class="tab-btn" data-cat="labs" role="tab" aria-selected="false">04 实时试验与演训场 <span class="tab-count" id="cnt-labs">5</span></button>
+      </div>
+      <div class="toolbar-right">
+        <div class="ratio-seg" role="group" aria-label="双画幅显示模式">
+          <button type="button" class="seg-btn is-active" data-view="std" aria-pressed="true">1080p 原生</button>
+          <button type="button" class="seg-btn" data-view="ultra" aria-pressed="false">21:9 超宽</button>
+          <button type="button" class="seg-btn" data-view="compare" aria-pressed="false">双画幅并排</button>
+        </div>
+        <div class="search-wrap">
+          <input type="search" id="search-input" class="search-input" placeholder="搜索界面、路由或特性（如 转盘 / play）" aria-label="搜索界面">
+          <button type="button" id="search-clear" class="search-clear" title="清空检索" aria-label="清空检索">×</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="layout">
+    <aside class="rail" aria-label="画册快速目录">
+      <div class="rail-title">
+        <span>INDEX // 界面目录</span>
+        <span id="visible-stat">35 / 35</span>
+      </div>
+      <div id="rail-nav"></div>
+    </aside>
+
+    <main id="gallery-main">
+      <div id="chapters-root"></div>
+      <div class="empty-box" id="empty-box" hidden>
+        <h2 class="empty-title">未找到匹配的界面条目</h2>
+        <p class="empty-desc">可以尝试清空检索词，或切回「全部界面」查看全部 20 个入口与 15 组交互现场。</p>
+        <button type="button" class="reset-cta" id="btn-reset-empty">重置全部筛选</button>
+      </div>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <strong>数据与图像溯源</strong>：全站 20 个入口及 11 组桌面交互现场均采用本目录原生 1920×1080 实机图（<code>截图-1080p/</code>，scale=1 无降采样）；21:9 超宽对照与窄屏/降级凭证零复制引用 V009 冻结目录（<code>reports/制图终端-V009-b116a3/截图/</code>），九叶光圈加载与战报引用 V006 实机记录（<code>docs/assets/readme/</code>）。页面零外部网络依赖，可直接离线打开；「本机直达」链接需先运行根目录 <code>启动Scavenger.cmd</code> 启动 <code>127.0.0.1:8800</code> 主服务。
+      </div>
+      <div class="footer-links">
+        <a href="../制图终端-V009-b116a3/验收记录.md">V009 验收记录</a>
+        <a href="../../docs/全局UI-UX规范.md">Code SSOT V3.0 规范</a>
+        <a href="../../docs/技术资料库/外部参考/REF-004-YHMX工业制图与机械导航拆解.md">REF-004 设计拆解</a>
+        <a href="http://127.0.0.1:8800/" target="_blank" rel="noopener">打开 8800 大厅</a>
+        <a href="http://127.0.0.1:8800/ui-spec" target="_blank" rel="noopener">打开 8800 活体规范台</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 高清灯箱 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title" hidden>
+    <div class="lb-bar">
+      <div class="lb-title-group">
+        <span class="lb-badge" id="lb-badge">01</span>
+        <span class="lb-title" id="lb-title">界面标题</span>
+        <span class="lb-meta" id="lb-meta">/route · 1280×720</span>
+      </div>
+      <div class="lb-controls">
+        <button type="button" class="lb-btn" id="lb-toggle-ratio" hidden>切换超宽 (W)</button>
+        <button type="button" class="lb-btn" id="lb-zoom">1:1 放大</button>
+        <button type="button" class="lb-btn" id="lb-prev">← 上一张</button>
+        <button type="button" class="lb-btn" id="lb-next">下一张 →</button>
+        <button type="button" class="lb-btn" id="lb-close">关闭 (Esc)</button>
+      </div>
+    </div>
+    <div class="lb-stage" id="lb-stage">
+      <img id="lb-img" alt="">
+    </div>
+    <div class="lb-foot">
+      <div id="lb-desc">画面说明</div>
+      <div class="lb-keys">快捷键：← / → 切图 · W 切换常规/超宽 · 点击图片缩放 · Esc 关闭</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const HD = "截图-1080p/";
+  const V009 = "../制图终端-V009-b116a3/截图/";
+  const V006 = "../../docs/assets/readme/";
+
+  const CHAPTERS = [
+    {
+      id: "core",
+      num: "01",
+      title: "核心游戏主界面（1920×1080 原生）",
+      desc: "玩家全流程正式入口（大厅 → 武器库 → 设置 → 百科 → 9km 实战 → 地图工坊），以 1080p 标准桌面实机呈现字号比例、留白与 540p+HD 双层渲染。"
+    },
+    {
+      id: "scenes",
+      num: "02",
+      title: "核心交互、机械转盘与特殊态现场",
+      desc: "11 组原生 1920×1080 交互实机（六站转盘、五站罗盘、战区总览、暂停转盘、增援发牌目录、武器库目录/详情/空态、百科检索、规范实验室、F8 调试）+ 4 组窄屏/降级/光圈/战报补充。"
+    },
+    {
+      id: "workbenches",
+      num: "03",
+      title: "规范台、资料库与音效工作台（00–08）",
+      desc: "原生 1920×1080 全屏排版：统一纸白底、墨黑分栏、信号黄编号徽章、共享自定义下拉与 T/N 机械导航接入，零原生下拉框残留。"
+    },
+    {
+      id: "labs",
+      num: "04",
+      title: "实时三维试验台与演训场（09–11 & 专项场）",
+      desc: "原生 1920×1080 实机呈现：统一工业制图仪表、直边面板与分组入场动效，完整保留 540p 三维场景视野与专项快捷键。"
+    }
+  ];
+
+  const ITEMS = [
+    /* === 01 核心游戏界面 === */
+    {
+      id: "home", cat: "core", code: "01", name: "作战大厅（01 空军基地中枢）", route: "/", phase: "P3 / P7 / P8 / V011",
+      canvas: "540p→1080p 2×2 整数缩放",
+      std: HD + "home-1920x1080.webp", ultra: V009 + "home-3440x1440.webp",
+      summary: "V011-C 采用一体连续曲面拉伸（Shape + ExtrudeGeometry + Crease 平滑法线）与现场真实战机纯几何白模：默认呈现 01 空军基地中枢（跨谷 ALS 脉冲助航灯桥、09 跑道起飞线 US_F35A 白模、一体复合折面空管塔台、一体抛物线拱壳机库与半滑出机坪的 US_F22 白模），标尺丝滑切换 02 西南重工高炉与 03 东南湖岸天际。",
+      tags: ["一体曲面去拼接", "US_F22/F35A现场白模", "斜扫快门+真实剖切", "T/N 机械导航"]
+    },
+    {
+      id: "armory", cat: "core", code: "02", name: "武器库（129 车）", route: "/armory", phase: "P4 / P8",
+      canvas: "540p→1080p 2×2 整数缩放",
+      std: HD + "armory-1920x1080.webp", ultra: V009 + "armory-3440x1440.webp",
+      summary: "采用深色偏轴三维展台、机械方位刻度环与右侧斜切纸白档案页，保留全库 129 款空地载具、昼夜机库灯光、视角预设、六槽出击编队与底部胶片缩略条；转盘遮挡时背景自动停帧至 0 DrawCall。",
+      tags: ["偏轴机械刻度环", "斜切纸白档案", "H 键目录抽屉", "遮挡停帧优化"]
+    },
+    {
+      id: "settings", cat: "core", code: "03", name: "系统设置", route: "/settings", phase: "P4",
+      canvas: "1080p 原生高清 DOM",
+      std: HD + "settings-1920x1080.webp", ultra: V009 + "settings-3440x1440.webp",
+      summary: "工程纸三栏分屏与信号黄切角激活项，右侧暗面实时视觉示意窗配巨型章节水印编号，涵盖画面与视效、界面与地图、音频与混音、操控与手柄四大模块，偏好即时持久化。",
+      tags: ["三栏工程纸排版", "右栏实时预览", "共享自定义控件", "自动保存"]
+    },
+    {
+      id: "codex", cat: "core", code: "04", name: "装备百科全书", route: "/codex", phase: "P4 / P7",
+      canvas: "1080p 原生高清 DOM",
+      std: HD + "codex-1920x1080.webp", ultra: V009 + "codex-3440x1440.webp",
+      summary: "还原 YHMX 摄影画廊风格：全屏精密取景器十字刻度、底部电影胶片齿孔选片栏、圆形信号黄快门阅读入口与已阅进度计数，保留暖纸/暗夜双阅读主题与 Ctrl+K 全库检索。",
+      tags: ["全屏取景器刻度", "胶片齿孔片栏", "快门阅读钮", "五站罗盘返回"]
+    },
+    {
+      id: "play", cat: "core", code: "05", name: "9km 实战战场 HUD", route: "/play", phase: "P5 / P6 / P8",
+      canvas: "540p→1080p 2×2 整数缩放",
+      std: HD + "play-1920x1080.webp", ultra: V009 + "play-3440x1440.webp",
+      summary: "1080p 下视野通透：直边分度顶栏完整显示 AIRBASE 与实时方位标尺，左下角手牌坞完整恢复 2:3 流派 B 个性化彩色兵牌海报与 1–6 快捷键标号，右下实时 3D 视窗指令舱与右上军图雷达四象限贴边。",
+      tags: ["直边分度顶栏", "2:3 彩色个性海报", "右下实况指令舱", "3D/HUD 分层锐利"]
+    },
+    {
+      id: "editor", cat: "core", code: "06", name: "地图工坊（编辑器）", route: "/editor", phase: "P6",
+      canvas: "540p→1080p 2×2 整数缩放",
+      std: HD + "editor-1920x1080.webp", ultra: V009 + "editor-3440x1440.webp",
+      summary: "与实战共享工业制图顶栏、直边侧栏与分组入场动效，在 1080p 下保持 9km Airbase 完整画布视域、笔刷与建筑摆件工作流不受装饰干扰。",
+      tags: ["制图直边面板", "9km 完整视域", "Esc 分层返回"]
+    },
+
+    /* === 02 交互与模态现场 === */
+    {
+      id: "scene-terminal", cat: "scenes", code: "I-01", name: "六站机械导航转盘（T 键）", route: "全局 · 按 T", phase: "P2 / P8 · 1080p",
+      std: HD + "terminal-1920x1080.webp",
+      summary: "1:1 复刻 YHMX 径向机械转盘：六项弧片、中央机场等高线地形图、昼夜双模式切换、双针物理阻尼与拖动/滚轮/键盘/手柄全输入支持。",
+      tags: ["1920×1080 原生", "双针阻尼", "机场地形中心", "含出击入口"]
+    },
+    {
+      id: "scene-compass", cat: "scenes", code: "I-02", name: "五站扇形快速罗盘（N / 长按）", route: "全局 · 长按 286ms", phase: "P7 · 1080p",
+      std: HD + "field-compass-1920x1080.webp",
+      summary: "完整还原 83 道精密刻线、34° 等距五站弧形布局与弹簧指针；已修复外弧留白并截短指针指向刻度环外缘，圆按钮与外缘彻底零重叠、零穿刺。",
+      tags: ["1920×1080 原生", "零重叠精修", "指针精准指向", "长按/拖动直达"]
+    },
+    {
+      id: "scene-pause", cat: "scenes", code: "I-03", name: "实战机械转盘暂停菜单（Esc）", route: "/play · 按 Esc", phase: "P5 · 1080p",
+      std: HD + "pause-1920x1080.webp",
+      summary: "左侧斜切纸白五项动作菜单 + 中央复用 YHMX 双针转盘（盘心嵌入实时小地图快照）+ 右侧战局实时战报统计，支持滚轮/拖动预选与点心确认。",
+      tags: ["1920×1080 原生", "实时小地图盘心", "斜切纸白菜单", "右侧战况遥测"]
+    },
+    {
+      id: "scene-reinforcement", cat: "scenes", code: "I-04", name: "实战战区增援目录（B 键）", route: "/play · 按 B", phase: "P5 / P8 · 1080p",
+      std: HD + "reinforcement-1920x1080.webp",
+      summary: "1080p 下左侧竖向制图增援目录同步恢复 2:3 个性化彩色兵牌海报，与下方兵牌坞、中央战场互不挤压，支持六类装备快速调用。",
+      tags: ["1920×1080 原生", "彩色海报恢复", "零视野遮挡"]
+    },
+    {
+      id: "scene-home-01", cat: "scenes", code: "I-05a", name: "大厅地标 02 · 西南重工高炉", route: "/ · 02 西南重工高炉", phase: "V011 · 1080p",
+      std: HD + "home-02-furnace-1920x1080.webp",
+      summary: "对应 Airbase 西南重工片区 [-3800, 4450]：一体弧罩跨谷工业管廊与转运站导入 59m 44 段丝滑车削高炉、热风围管、一体挖圆孔四层钢环廊、法兰收口管廊、45° 双轨斜桥交替攀升信号黄料车、三联半球顶热风炉、六联筒仓与 40×28 真圆球形气罐。",
+      tags: ["1920×1080 原生", "44段丝滑车削高炉", "一体环廊+法兰收口"]
+    },
+    {
+      id: "scene-home-03", cat: "scenes", code: "I-05b", name: "大厅地标 03 · 东南湖岸天际", route: "/ · 03 东南湖岸天际", phase: "V011 · 1080p",
+      std: HD + "home-03-skyline-1920x1080.webp",
+      summary: "对应 Airbase 东南湖畔城区 [3150, 2950]：960×540 无锯齿实时平面镜倒影湖面、一体双门洞雕塑 A 字塔斜拉桥与斜接连续石材护岸、95m 在建塔楼配顶部缓慢回转圆管塔吊、一体圆角环框现代幕墙高层群与 48m 连续经线弧肋穹顶地标。",
+      tags: ["1920×1080 原生", "一体A字塔斜拉桥+镜面倒影", "圆角环框幕墙+连续肋穹顶"]
+    },
+    {
+      id: "scene-home-cut", cat: "scenes", code: "I-05c", name: "大厅原创地标 · 真实工程剖切（C 键）", route: "/ · 按 C 剖切", phase: "V011 · 1080p",
+      std: HD + "home-cut-1920x1080.webp",
+      summary: "按 C 键或通过右下角「模型工具」切入实时 WebGL 工程剖切视图：一刀同步剖开空管塔台双层机房与管制大厅、一体抛物线拱壳机库内部桥式行车梁及半滑出机库口的 US_F22 现场真实战机白模，切口边缘绘深炭墨黑与细信号黄断面线。",
+      tags: ["1920×1080 原生", "塔台+机库+F22白模同剖", "针管笔级断面边"]
+    },
+    {
+      id: "scene-overview", cat: "scenes", code: "I-05", name: "大厅战区总览视图", route: "/ · 战区总览", phase: "P3 / V010 · 1080p",
+      std: HD + "overview-1920x1080.webp",
+      summary: "从作战大厅左下角一键切换俯视 Airbase 9km 地形总览与三区占领态势，保留制图叠层与平滑镜头过渡。",
+      tags: ["1920×1080 原生", "Airbase 地形总览", "平滑镜头切镜"]
+    },
+    {
+      id: "scene-catalog", cat: "scenes", code: "I-06", name: "武器库可收起目录抽屉（H 键）", route: "/armory · 按 H", phase: "P4 / P8 · 1080p",
+      std: HD + "catalog-1920x1080.webp",
+      summary: "按 H 滑出全库 129 车分类检索抽屉，集成兵种筛选与关键词搜索，在 1080p 下兼顾左侧目录密度与三维展台可视性。",
+      tags: ["1920×1080 原生", "129 车全索引", "分类筛选"]
+    },
+    {
+      id: "scene-details", cat: "scenes", code: "I-07", name: "武器库无框详细档案", route: "/armory · 详细档案", phase: "P4 · 1080p",
+      std: HD + "details-1920x1080.webp",
+      summary: "右侧纸白斜切区展开完整 10 格战力评定、分兵种防护/航程参数与武器挂载清单，杜绝多层套娃边框。",
+      tags: ["1920×1080 原生", "10 格战力评定", "无框高可读"]
+    },
+    {
+      id: "scene-empty", cat: "scenes", code: "I-08", name: "武器库零匹配空态与归焦", route: "/armory · 空检索", phase: "P8 · 1080p",
+      std: HD + "empty-1920x1080.webp",
+      summary: "P8 收尾专项精修：输入无匹配词时展示清晰制图空态说明，点击“重置筛选”后自动清空并将键盘焦点送回搜索框。",
+      tags: ["1920×1080 原生", "P8 焦点归还", "制图空态规范"]
+    },
+    {
+      id: "scene-search", cat: "scenes", code: "I-09", name: "百科全文检索浮层（Ctrl+K）", route: "/codex · Ctrl+K", phase: "P4 / P7 · 1080p",
+      std: HD + "search-1920x1080.webp",
+      summary: "快捷呼出全文检索引擎，输入框聚焦期间自动屏蔽 N/T 全局导航热键，支持方向键选择与 Esc 逐层退出。",
+      tags: ["1920×1080 原生", "Ctrl+K 呼出", "热键冲突隔离"]
+    },
+    {
+      id: "scene-recipes", cat: "scenes", code: "I-10", name: "制图纹理与机械缓动实验室", route: "/ui-spec#field-manual", phase: "P2 / P8 · 1080p",
+      std: HD + "recipes-1920x1080.webp",
+      summary: "活体规范台内置交互演练区，可实时拖动双指针、触发套印/山脊/光圈转场，并即时测试系统减动与电竞极速档位收束。",
+      tags: ["1920×1080 原生", "活体参数核对", "光圈/套印重播"]
+    },
+    {
+      id: "scene-debug", cat: "scenes", code: "I-11", name: "F8 多页开发者调试面板", route: "全局 · F8 / Ctrl+`", phase: "P6 · 1080p",
+      std: HD + "debug-1920x1080.webp",
+      summary: "重构标题栏、分页编号与深色读数区，保持关闭态严格零 DOM/零开销，支持自由拖拽、折叠、分页切换与 Esc 栈集成。",
+      tags: ["1920×1080 原生", "按需懒加载", "制图编号分页"]
+    },
+    {
+      id: "scene-loading", cat: "scenes", code: "I-12", name: "九叶机械光圈加载页", route: "/play · 入场转场", phase: "P5 · V006 补充",
+      std: V006 + "play-loading-v006-b116a3.webp", v006: true, tagLabel: "V006 实机补充",
+      summary: "移植 YHMX 九叶非对称机械光圈与 548ms 收拢/交接/开启曲线，绑定真实战区资产加载进度，结束后自动释放临时画布；减动与电竞模式自动跳过。",
+      tags: ["九叶机械光圈", "548ms 曲线", "真实进度"]
+    },
+    {
+      id: "scene-report", cat: "scenes", code: "I-13", name: "实战结算战报面板", route: "/play · 战局结算", phase: "P5 · V006 补充",
+      std: V006 + "play-report-v006-b116a3.webp", v006: true, tagLabel: "V006 实机补充",
+      summary: "采用纸白/墨黑工程报表结构呈现占区战绩、损失与击杀统计，沿用既有真实结算快照与快捷重开/回大厅操作。",
+      tags: ["工程报表风", "结算快照"]
+    },
+    {
+      id: "scene-touch", cat: "scenes", code: "I-14", name: "窄屏触控罗盘（390×844）", route: "移动端模拟", phase: "P7 / P8 · 窄屏",
+      std: V009 + "field-touch-v009-b116a3.webp", portrait: true, tagLabel: "390×844 窄屏",
+      summary: "390px 窄屏下的五站快速罗盘与顶栏自适应排布，支持单指拖动选站、划回起点取消以及无横向溢出验证。",
+      tags: ["390×844 窄屏", "单指拖选", "划回取消"]
+    },
+    {
+      id: "scene-fallback", cat: "scenes", code: "I-15", name: "WebGL 不可用降级保底页", route: "/ · 故障注入", phase: "P8 · V009 凭证",
+      std: V009 + "chrome-fallback.webp", tagLabel: "V009 故障注入",
+      summary: "无 WebGL 环境下的优雅降级验证：自动展示清晰诊断提示，并完整保留顶部导航、快速罗盘与前往设置/出击的可用通路。",
+      tags: ["优雅降级", "导航通路保活", "故障注入实测"]
+    },
+
+    /* === 03 规范与资料工作台 === */
+    {
+      id: "manual", cat: "workbenches", code: "W-00", name: "00 · 全局 UI/UX 活体规范台", route: "/ui-spec", phase: "P2 / P6 / P8",
+      canvas: "1080p 原生高清 DOM",
+      std: HD + "manual-1920x1080.webp", ultra: V009 + "manual-3440x1440.webp",
+      summary: "Code SSOT V3.0 唯一活体设计手册：实时呈现色彩令牌、排印、矢量剪影、全套组件、动效实验室、筛选下拉与机械导航演练台。",
+      tags: ["Code SSOT V3.0", "28/28 双浏览器通过", "组件活体演示"]
+    },
+    {
+      id: "tech", cat: "workbenches", code: "W-01", name: "01 · 技术资料库与 Shader 预览台", route: "/dev/tech-vault", phase: "P6 / P7",
+      canvas: "1080p + 局部 WebGL",
+      std: HD + "tech-1920x1080.webp", ultra: V009 + "tech-3440x1440.webp",
+      summary: "纸白目录与墨黑 Shader 实时预览分栏，信号黄选中态配 01 号工作台转盘入口，支持 540p/HD 对照与实时参数调节。",
+      tags: ["纸白+暗室分栏", "Shader 实时调参", "01 编号转盘"]
+    },
+    {
+      id: "archive", cat: "workbenches", code: "W-02", name: "02 · 装备研究档案（武器资料库）", route: "/dev/weapon-vault", phase: "P6 / P7",
+      canvas: "1080p 原生高清 DOM",
+      std: HD + "archive-1920x1080.webp", ultra: V009 + "archive-3440x1440.webp",
+      summary: "九维装备考据档案工作台，统一工程纸排版、信号黄页签与自定义筛选控件，保留高清图库灯箱与本地手册挂载。",
+      tags: ["weapon-vault-v1", "九维考据排版", "02 编号转盘"]
+    },
+    {
+      id: "radio", cat: "workbenches", code: "W-03", name: "03 · 无线电音频库试听台", route: "/dev/radio-vault", phase: "P6 / P7",
+      canvas: "1080p + 实时波形",
+      std: HD + "radio-1920x1080.webp", ultra: V009 + "radio-3440x1440.webp",
+      summary: "母本报话干声与 3 阶 SOS 实时电台混音试听台，P6 修正筛选文字对比度并全量切换共享自定义下拉，保留深色波形读数区。",
+      tags: ["radio-vault-v1", "高对比度筛选", "03 编号转盘"]
+    },
+    {
+      id: "library", cat: "workbenches", code: "W-04", name: "04 · 前线资产库（模型/音频总库）", route: "/dev/library/", phase: "P6 / P7",
+      canvas: "1080p + 局部 3D",
+      std: HD + "library-1920x1080.webp", ultra: V009 + "library-3440x1440.webp",
+      summary: "276 模型与 253 声音的统一浏览与检验台，清除全部常驻与抽屉内原生 `<select>`，换装防裁切智能上弹共享筛选器。",
+      tags: ["全量共享下拉", "防裁切弹层", "04 编号转盘"]
+    },
+    {
+      id: "audio", cat: "workbenches", code: "W-05", name: "05 · 载具声场与音效索引", route: "/dev/audio/", phase: "P6 / P7",
+      canvas: "1080p + 3D 声场",
+      std: HD + "audio-1920x1080.webp", ultra: V009 + "audio-3440x1440.webp",
+      summary: "载具与 FMOD 事件声场验证工作台，统一纸白导航列表、墨黑读数仪表与 05 号机械转盘/罗盘入口。",
+      tags: ["声场检验", "共享筛选器", "05 编号转盘"]
+    },
+    {
+      id: "sample", cat: "workbenches", code: "W-06", name: "06 · 空战音效 A/B 对比试听台", route: "/dev/air-audio", phase: "P6 / P7",
+      canvas: "1080p + 实时示波",
+      std: HD + "sample-1920x1080.webp", ultra: V009 + "sample-3440x1440.webp",
+      summary: "A-10C 机炮与火箭齐射音效 A/B 听审面板，采用工业制图卡片矩阵与清晰激活对比态。",
+      tags: ["A/B 实时听审", "波形读数区", "06 编号转盘"]
+    },
+    {
+      id: "rotor", cat: "workbenches", code: "W-07", name: "07 · 旋翼运输音效对比试听台", route: "/dev/audio/旋翼运输音效对比试听.html", phase: "P6 / P7",
+      canvas: "1080p + 实时示波",
+      std: HD + "rotor-1920x1080.webp", ultra: V009 + "rotor-3440x1440.webp",
+      summary: "CH-53 / CH-47 / V-22 旋翼运输声场与多普勒试听台，保持深色音频表头与纸白说明双栏协调。",
+      tags: ["旋翼声学对比", "07 编号转盘"]
+    },
+    {
+      id: "pad", cat: "workbenches", code: "W-08", name: "08 · DualSense 手柄实验室", route: "/dev/dualsense-lab", phase: "P6 / P7",
+      canvas: "1080p + 硬件遥测",
+      std: HD + "pad-1920x1080.webp", ultra: V009 + "pad-3440x1440.webp",
+      summary: "PS5 DualSense WebHID 扳机阻尼、灯条、陀螺仪与触控板调试台，全量接入 V3.0 纸白工程分栏、信号黄按键反馈与 08 号快选罗盘。",
+      tags: ["WebHID 硬件调试", "扳机/灯条联调", "08 编号转盘"]
+    },
+
+    /* === 04 实时试验与演训场 === */
+    {
+      id: "zombies", cat: "labs", code: "L-09", name: "09 · 程序化丧尸检视台", route: "/dev/zombies-lab", phase: "P6 / P8",
+      canvas: "1080p + 实时 3D",
+      std: HD + "zombies-1920x1080.webp", ultra: V009 + "zombies-3440x1440.webp",
+      summary: "P8 截屏巡检修复了 09 号黄色底板上的旧橙黄文字低对比度问题，统一改为高反差墨黑编号并纳入全仓自动检查。",
+      tags: ["P8 对比度修复", "09 编号徽章", "骨骼动作检视"]
+    },
+    {
+      id: "mixer", cat: "labs", code: "L-10", name: "10 · 多车型混编演训场", route: "/dev/battlefield", phase: "P6",
+      canvas: "540p→1080p 复古微缩",
+      std: HD + "mixer-1920x1080.webp", ultra: V009 + "mixer-3440x1440.webp",
+      summary: "多车型同屏压测与战斗编成试验场，换装统一制图仪表与直边控件，完整保留 1080p 战场视角与镜头操作。",
+      tags: ["多车型混编", "制图直边 HUD"]
+    },
+    {
+      id: "drop", cat: "labs", code: "L-11", name: "11 · 空运投送动画审核台", route: "/dev/airdrop-lab", phase: "P6",
+      canvas: "540p→1080p 复古微缩",
+      std: HD + "drop-1920x1080.webp", ultra: V009 + "drop-3440x1440.webp",
+      summary: "6 机型旋翼吊运与固定翼空投专项审核台，统一制图边栏与 F8 空运导演台分页风格。",
+      tags: ["6 机型空运审核", "Esc 逐层退出"]
+    },
+    {
+      id: "flight", cat: "labs", code: "L-12", name: "单机试飞实验室", route: "/air-lab", phase: "P6",
+      canvas: "540p→1080p 复古微缩",
+      std: HD + "flight-1920x1080.webp", ultra: V009 + "flight-3440x1440.webp",
+      summary: "固定翼飞行、挂载投弹与低空走廊专项试验入口，继承实战制图顶栏、硬边指令舱与可拖拽空战调试台。",
+      tags: ["固定翼单机试飞", "实战制图同源"]
+    },
+    {
+      id: "horde", cat: "labs", code: "L-13", name: "9km 尸群模拟实验场", route: "/horde-lab", phase: "P6",
+      canvas: "540p→1080p 复古微缩",
+      std: HD + "horde-1920x1080.webp", ultra: V009 + "horde-3440x1440.webp",
+      summary: "零载具大规模尸群寻路与合批压测沙盘，同步接入制图仪表、实时读数条与统一返回导航。",
+      tags: ["大规模尸群压测", "实战制图同源"]
+    }
+  ];
+
+  const state = {
+    cat: "all",
+    view: "std",      // std | ultra | compare
+    query: "",
+    lbList: [],
+    lbIndex: 0,
+    lbRatio: "std",
+    lastFocus: null
+  };
+
+  const chaptersRoot = document.getElementById("chapters-root");
+  const railNav = document.getElementById("rail-nav");
+  const emptyBox = document.getElementById("empty-box");
+  const visibleStat = document.getElementById("visible-stat");
+  const searchInput = document.getElementById("search-input");
+  const searchClear = document.getElementById("search-clear");
+
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+
+  function buildStageHtml(item) {
+    const hasUltra = Boolean(item.ultra);
+    if (!hasUltra) {
+      const badge = item.tagLabel || "1920×1080 原生";
+      return `
+        <div class="shot-stage-wrap">
+          <figure class="shot-frame ${item.portrait ? "is-portrait" : ""}" data-open-lb="${item.id}" data-ratio="std" tabindex="0" role="button" aria-label="放大查看 ${escHtml(item.name)}">
+            <span class="frame-tag">${escHtml(badge)}</span>
+            <img src="${escHtml(item.std)}" alt="${escHtml(item.name)} 实机界面效果" loading="lazy">
+            <span class="frame-zoom-hint">点击 1:1 检视</span>
+          </figure>
+        </div>
+      `;
+    }
+    if (state.view === "compare") {
+      return `
+        <div class="shot-stage-wrap is-compare">
+          <figure class="shot-frame" data-open-lb="${item.id}" data-ratio="std" tabindex="0" role="button" aria-label="放大查看 ${escHtml(item.name)} 1080p 原生画幅">
+            <span class="frame-tag">1080p · 1920×1080</span>
+            <img src="${escHtml(item.std)}" alt="${escHtml(item.name)} 1920×1080 原生画幅" loading="lazy">
+            <span class="frame-zoom-hint">1:1 检视 1080p</span>
+          </figure>
+          <figure class="shot-frame is-ultra" data-open-lb="${item.id}" data-ratio="ultra" tabindex="0" role="button" aria-label="放大查看 ${escHtml(item.name)} 超宽画幅">
+            <span class="frame-tag">21:9 · 3440×1440</span>
+            <img src="${escHtml(item.ultra)}" alt="${escHtml(item.name)} 3440×1440 超宽画幅" loading="lazy">
+            <span class="frame-zoom-hint">放大超宽画幅</span>
+          </figure>
+        </div>
+      `;
+    }
+    const isUltra = state.view === "ultra";
+    const src = isUltra ? item.ultra : item.std;
+    const tag = isUltra ? "21:9 · 3440×1440" : "1080p · 1920×1080";
+    return `
+      <div class="shot-stage-wrap">
+        <figure class="shot-frame ${isUltra ? "is-ultra" : ""}" data-open-lb="${item.id}" data-ratio="${isUltra ? "ultra" : "std"}" tabindex="0" role="button" aria-label="放大查看 ${escHtml(item.name)}">
+          <span class="frame-tag">${tag}</span>
+          <img src="${escHtml(src)}" alt="${escHtml(item.name)} ${tag}" loading="lazy">
+          <span class="frame-zoom-hint">点击 1:1 检视</span>
+        </figure>
+      </div>
+    `;
+  }
+
+  function matches(item) {
+    if (state.cat !== "all" && item.cat !== state.cat) return false;
+    const q = state.query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [item.code, item.name, item.route, item.phase, item.summary, ...(item.tags || [])].join(" ").toLowerCase();
+    return hay.includes(q);
+  }
+
+  function render() {
+    const visibleItems = ITEMS.filter(matches);
+    state.lbList = visibleItems;
+    visibleStat.textContent = `${visibleItems.length} / ${ITEMS.length}`;
+    emptyBox.hidden = visibleItems.length > 0;
+
+    let chHtml = "";
+    let railHtml = "";
+
+    CHAPTERS.forEach(ch => {
+      const group = visibleItems.filter(it => it.cat === ch.id);
+      if (group.length === 0) return;
+
+      const isScenes = ch.id === "scenes";
+      const gridCls = isScenes
+        ? "card-grid is-scenes"
+        : (state.view === "compare" ? "card-grid is-compare" : "card-grid");
+
+      const cardsHtml = group.map(item => {
+        const isLiveRoute = item.route.startsWith("/");
+        const liveBtn = isLiveRoute
+          ? `<a class="micro-btn" href="http://127.0.0.1:8800${escHtml(item.route)}" target="_blank" rel="noopener" title="需先通过 启动Scavenger.cmd 启动 8800 主服务">本机直达 ↗</a>`
+          : "";
+        const ratioBtn = item.ultra
+          ? `<button type="button" class="micro-btn" data-open-lb="${item.id}" data-ratio="${state.view === "ultra" ? "std" : "ultra"}">${state.view === "ultra" ? "看 1080p" : "看 21:9 超宽"}</button>`
+          : "";
+
+        return `
+          <article class="shot-card" id="card-${item.id}">
+            <div class="shot-head">
+              <div class="shot-id-wrap">
+                <span class="shot-index ${item.v006 ? "is-v006" : ""}">${escHtml(item.code)}</span>
+                <h3 class="shot-name">${escHtml(item.name)}</h3>
+              </div>
+              <span class="shot-route">${escHtml(item.route)}</span>
+            </div>
+            ${buildStageHtml(item)}
+            <div class="shot-body">
+              <p class="shot-summary">${escHtml(item.summary)}</p>
+              <div class="shot-tags">
+                <span class="mini-tag is-phase">${escHtml(item.phase)}</span>
+                ${item.canvas ? `<span class="mini-tag is-canvas">${escHtml(item.canvas)}</span>` : ""}
+                ${(item.tags || []).map(t => `<span class="mini-tag">${escHtml(t)}</span>`).join("")}
+              </div>
+              <div class="shot-foot">
+                <span class="rail-code">${item.ultra ? "1920×1080 原生 / 3440×1440 超宽" : (item.tagLabel || "1920×1080 交互实机")}</span>
+                <div class="card-actions">
+                  <button type="button" class="micro-btn is-primary" data-open-lb="${item.id}" data-ratio="${item.ultra && state.view === "ultra" ? "ultra" : "std"}">大图检视</button>
+                  ${ratioBtn}
+                  ${liveBtn}
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      chHtml += `
+        <section class="chapter" id="sec-${ch.id}">
+          <div class="chapter-head">
+            <div class="chapter-title-wrap">
+              <span class="chapter-num">${ch.num}</span>
+              <h2 class="chapter-title">${escHtml(ch.title)}</h2>
+            </div>
+            <p class="chapter-desc">${escHtml(ch.desc)}</p>
+          </div>
+          <div class="${gridCls}">${cardsHtml}</div>
+        </section>
+      `;
+
+      railHtml += `
+        <div class="rail-group">
+          <a class="rail-sec-link" href="#sec-${ch.id}">
+            <span>${ch.num} · ${escHtml(ch.title.replace(/（.*）/, ""))}</span>
+            <span class="rail-code">${group.length}</span>
+          </a>
+          <ul class="rail-sublist">
+            ${group.map(it => `<li><a href="#card-${it.id}"><span>${escHtml(it.name)}</span><span class="rail-code">${escHtml(it.code)}</span></a></li>`).join("")}
+          </ul>
+        </div>
+      `;
+    });
+
+    chaptersRoot.innerHTML = chHtml;
+    railNav.innerHTML = railHtml;
+  }
+
+  /* 事件委托：打开灯箱 */
+  function openLightbox(itemId, ratio) {
+    const idx = state.lbList.findIndex(it => it.id === itemId);
+    if (idx < 0) return;
+    state.lastFocus = document.activeElement;
+    state.lbIndex = idx;
+    const item = state.lbList[idx];
+    state.lbRatio = (ratio === "ultra" && item.ultra) ? "ultra" : "std";
+    updateLightbox();
+    const lb = document.getElementById("lightbox");
+    lb.hidden = false;
+    document.body.style.overflow = "hidden";
+    document.getElementById("lb-close").focus();
+  }
+
+  function updateLightbox() {
+    const item = state.lbList[state.lbIndex];
+    if (!item) return;
+    if (state.lbRatio === "ultra" && !item.ultra) state.lbRatio = "std";
+    const isUltra = state.lbRatio === "ultra";
+    const src = isUltra ? item.ultra : item.std;
+    const dim = isUltra ? "3440×1440 超宽画幅" : (item.tagLabel || "1920×1080 原生实机");
+
+    document.getElementById("lb-badge").textContent = `${item.code} · ${state.lbIndex + 1}/${state.lbList.length}`;
+    document.getElementById("lb-title").textContent = item.name;
+    document.getElementById("lb-meta").textContent = `${item.route} · ${dim} · ${item.phase}`;
+    document.getElementById("lb-desc").textContent = item.summary;
+
+    const img = document.getElementById("lb-img");
+    img.src = src;
+    img.alt = `${item.name} ${dim}`;
+
+    const stage = document.getElementById("lb-stage");
+    stage.classList.remove("is-zoomed");
+    document.getElementById("lb-zoom").classList.remove("is-active");
+    document.getElementById("lb-zoom").textContent = "1:1 放大";
+
+    const btnRatio = document.getElementById("lb-toggle-ratio");
+    if (item.ultra) {
+      btnRatio.hidden = false;
+      btnRatio.textContent = isUltra ? "切回 1080p 原生 (W)" : "切换 21:9 超宽 (W)";
+      btnRatio.classList.toggle("is-active", isUltra);
+    } else {
+      btnRatio.hidden = true;
+    }
+  }
+
+  function closeLightbox() {
+    const lb = document.getElementById("lightbox");
+    if (lb.hidden) return;
+    lb.hidden = true;
+    document.body.style.overflow = "";
+    if (state.lastFocus && typeof state.lastFocus.focus === "function") {
+      state.lastFocus.focus();
+    }
+  }
+
+  function stepLightbox(delta) {
+    if (!state.lbList.length) return;
+    state.lbIndex = (state.lbIndex + delta + state.lbList.length) % state.lbList.length;
+    updateLightbox();
+  }
+
+  function toggleZoom() {
+    const stage = document.getElementById("lb-stage");
+    const zoomed = stage.classList.toggle("is-zoomed");
+    const btn = document.getElementById("lb-zoom");
+    btn.classList.toggle("is-active", zoomed);
+    btn.textContent = zoomed ? "适应窗口" : "1:1 放大";
+  }
+
+  chaptersRoot.addEventListener("click", e => {
+    const trigger = e.target.closest("[data-open-lb]");
+    if (!trigger) return;
+    openLightbox(trigger.dataset.openLb, trigger.dataset.ratio || "std");
+  });
+  chaptersRoot.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const trigger = e.target.closest("figure[data-open-lb]");
+    if (!trigger) return;
+    e.preventDefault();
+    openLightbox(trigger.dataset.openLb, trigger.dataset.ratio || "std");
+  });
+
+  /* 筛选、画幅、搜索与底色 */
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.cat = btn.dataset.cat;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      render();
+    });
+  });
+
+  document.querySelectorAll(".seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.view = btn.dataset.view;
+      document.querySelectorAll(".seg-btn").forEach(b => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+      render();
+    });
+  });
+
+  searchInput.addEventListener("input", () => {
+    state.query = searchInput.value;
+    searchClear.classList.toggle("is-visible", state.query.length > 0);
+    render();
+  });
+
+  function resetAll() {
+    state.cat = "all";
+    state.query = "";
+    searchInput.value = "";
+    searchClear.classList.remove("is-visible");
+    document.querySelectorAll(".tab-btn").forEach(b => {
+      const active = b.dataset.cat === "all";
+      b.classList.toggle("is-active", active);
+      b.setAttribute("aria-selected", String(active));
+    });
+    render();
+    searchInput.focus();
+  }
+
+  searchClear.addEventListener("click", () => {
+    state.query = "";
+    searchInput.value = "";
+    searchClear.classList.remove("is-visible");
+    render();
+    searchInput.focus();
+  });
+  document.getElementById("btn-reset-empty").addEventListener("click", resetAll);
+
+  /* 纸面 / 暗室切换 */
+  const btnPaper = document.getElementById("btn-surface-paper");
+  const btnDark = document.getElementById("btn-surface-dark");
+  function setSurface(mode) {
+    document.documentElement.setAttribute("data-surface", mode);
+    btnPaper.classList.toggle("is-active", mode === "paper");
+    btnPaper.setAttribute("aria-pressed", String(mode === "paper"));
+    btnDark.classList.toggle("is-active", mode === "dark");
+    btnDark.setAttribute("aria-pressed", String(mode === "dark"));
+  }
+  btnPaper.addEventListener("click", () => setSurface("paper"));
+  btnDark.addEventListener("click", () => setSurface("dark"));
+  document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+  /* 灯箱交互 */
+  document.getElementById("lb-close").addEventListener("click", closeLightbox);
+  document.getElementById("lb-prev").addEventListener("click", () => stepLightbox(-1));
+  document.getElementById("lb-next").addEventListener("click", () => stepLightbox(1));
+  document.getElementById("lb-zoom").addEventListener("click", toggleZoom);
+  document.getElementById("lb-img").addEventListener("click", toggleZoom);
+  document.getElementById("lb-toggle-ratio").addEventListener("click", () => {
+    const item = state.lbList[state.lbIndex];
+    if (!item || !item.ultra) return;
+    state.lbRatio = state.lbRatio === "ultra" ? "std" : "ultra";
+    updateLightbox();
+  });
+  document.getElementById("lightbox").addEventListener("click", e => {
+    if (e.target.id === "lightbox" || e.target.id === "lb-stage") closeLightbox();
+  });
+
+  window.addEventListener("keydown", e => {
+    const lb = document.getElementById("lightbox");
+    if (lb.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closeLightbox(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); stepLightbox(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stepLightbox(1); }
+    else if (e.key === "w" || e.key === "W") {
+      const item = state.lbList[state.lbIndex];
+      if (item && item.ultra) {
+        e.preventDefault();
+        state.lbRatio = state.lbRatio === "ultra" ? "std" : "ultra";
+        updateLightbox();
+      }
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

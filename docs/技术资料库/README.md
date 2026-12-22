@@ -35,15 +35,18 @@
 | `REF-001` | 外部参考 | `gob.uixninja.com` 全球光缆沙盘整站拆解 | `none` | `已沙盒验证` | `/play` · `/armory` · `/` | [查看卡片](外部参考/REF-001-gob-uixninja-全球光缆沙盘拆解.md) |
 | `REF-002` | 外部参考 | Kvyverse 八面体树木替身与 8 条带裁边拆解 | `none` | `待预研` | `/play` · `/horde-lab` | [查看卡片](外部参考/REF-002-kvyverse-八面体树木替身与动态条带裁边拆解.md) |
 | `REF-003` | 外部参考 | `glsl-studies` 454 例程序化 GLSL 源码库拆解 | `none` | `待预研` | `/play` · `/armory` · `/dev/tech-vault` | [查看卡片](外部参考/REF-003-glsl-studies-程序化着色器库拆解.md) |
+| `REF-004` | 外部参考 | YHMX 工业制图与机械导航拆解 | `none` | `已实装` | `/` · `/armory` · `/settings` · `/codex` · `/play` · `/ui-spec` | [查看卡片](外部参考/REF-004-YHMX工业制图与机械导航拆解.md) |
+| `REF-005` | 外部参考 | 鹰角《明日方舟》与《终末地》UI与视觉语言拆解 | `none` | `待预研` | `/` · `/armory` · `/play` · `/ui-spec` | [查看卡片](外部参考/REF-005-鹰角明日方舟与终末地UI与视觉语言拆解.md) |
 | `SHD-001` | Shader与特效 | 单 DrawCall 流光航线与 0.56s 双向断链冲击波 | `three` | `已沙盒验证` | `/play` 空袭航线 · 防空链 · 补给线 | [查看卡片](Shader与特效/SHD-001-单DrawCall流光航线与断链冲击波.md) |
 | `SHD-002` | Shader与特效 | 圆角卡片 SDF 呼吸光晕与雷达扫描基础沙盒 | `fragment` | `已沙盒验证` | Shader 学习起步 · HUD 光效 · 雷达波 | [查看卡片](Shader与特效/SHD-002-圆角SDF光晕与雷达扫描基础沙盒.md) |
 | `SHD-003` | Shader与特效 | 写实爆炸 V3.0 体积云、黑体辐射与软粒子基线 | `none` | `已实装` | `/play` 实战爆炸特效 | [查看卡片](Shader与特效/SHD-003-写实爆炸V3体积云与软粒子基线.md) |
 | `SHD-004` | Shader与特效 | 680p 冷硬微缩沙盘单 Pass 调色与深度增强 | `none` | `已实装` | 全站 3D 渲染管线 | [查看卡片](Shader与特效/SHD-004-680p微缩沙盘单Pass调色与深度增强.md) |
 | `SHD-005` | Shader与特效 | 载具风格化材质与平滑法线像素描边 | `none` | `已实装` | `/armory` · `/play` 129 车 | [查看卡片](Shader与特效/SHD-005-载具风格化材质与平滑法线描边.md) |
 | `SHD-006` | Shader与特效 | 四层复合微缩沙盘立体弹坑与距离自适应 POM | `none` | `已实装` | `/play` · `/air-lab` | [查看卡片](Shader与特效/SHD-006-四层复合微缩沙盘立体弹坑与自适应POM.md) |
-| `SHD-007` | Shader与特效 | 主菜单 Dual-Kawase 与全屏液态长虹棱镜玻璃光学管线 | `none` | `已实装` | `/` 与 `/settings` 共享光学底幕 | [查看卡片](Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md) |
+| `SHD-007` | Shader与特效 | 主菜单 Dual-Kawase 与全屏液态长虹棱镜玻璃光学管线 | `none` | `已归档` | V003 历史背景，V004 已停用 | [查看卡片](Shader与特效/SHD-007-主菜单Dual-Kawase失焦与三元驱动ASCII光学管线.md) |
 | `SHD-008` | Shader与特效 | 空投布料伞与极低空反推浓烟管线 | `none` | `已实装` | `/play` | [查看卡片](Shader与特效/SHD-008-空投布料伞与极低空反推浓烟管线.md) |
 | `SHD-009` | Shader与特效 | 战术彩色信号烟柱与贴地信标角标管线 | `none` | `已实装` | `/play` | [查看卡片](Shader与特效/SHD-009-战术彩色信号烟柱与贴地信标角标管线.md) |
+| `SHD-010` | Shader与特效 | 正交视口黑曜石珠粒与浮球分级过渡 | `none` | `已实装` | `/play` · `/editor` · `/dev/airdrop-lab` | [查看卡片](Shader与特效/SHD-010-正交视口黑曜石珠粒与浮球分级过渡.md) |
 | `UX-001` | 界面与微交互 | SVG 动态伸展树状分支线、三层渐进模糊与原位 Delta | `dom` | `已沙盒验证` | `/armory` · `/play` · `/ui-spec` | [查看卡片](界面与微交互/UX-001-SVG动态分支线与三层渐进模糊.md) |
 | `UX-002` | 界面与微交互 | 全局物理弹力流体动效系统与共享交互原语（V2.3） | `none` | `已实装` | 全站 UI 界面（`/` · `/armory` · `/settings` · `/play` · `/ui-spec`） | [查看卡片](界面与微交互/UX-002-物理弹力流体动效系统与共享交互原语.md) |
 | `PERF-001` | 算法与性能 | 网格分桶空间拾取加速（`pickBuckets`） | `dom` | `已沙盒验证` | `/play` 大地图高密度点线拾取 | [查看卡片](算法与性能/PERF-001-网格分桶拾取加速.md) |

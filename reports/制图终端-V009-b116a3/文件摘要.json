@@ -1,0 +1,444 @@
+{
+  "version": "V009",
+  "task": "YHMX全局收尾-V009-b116a3",
+  "method": "按 source 列表顺序拼接原始字节后计算 SHA-256。文档、证据和历史文件单独核对。历史文件不在退役流程内。",
+  "sourceSha256": "0db89542f8b9fcfbe1677afd1fc2333e8eefda68cd6a4eecb32f601be09697eb",
+  "source": [
+    {
+      "path": "src/界面规范/制图终端/入口.mjs",
+      "bytes": 3302,
+      "sha256": "3aa06bd5ff9257d9c3b680bba9c271c1dbd3045391972d4933af45d53ed4a9f6"
+    },
+    {
+      "path": "src/界面规范/制图终端/适配.mjs",
+      "bytes": 2153,
+      "sha256": "29659db5e2fdc857ced8ee1f6f426be99d6fac4c3fa459e47404de21a236c56f"
+    },
+    {
+      "path": "src/界面规范/制图终端/dial.mjs",
+      "bytes": 16756,
+      "sha256": "a066643ff2e945032ce0a93d00202740806bb9fe04e3fb930df591f2024fe63d"
+    },
+    {
+      "path": "src/界面规范/制图终端/光圈.mjs",
+      "bytes": 4430,
+      "sha256": "bbeb2cec84c82aadb3eceef3d7d7ed61c7ef448b8b10236eadf9c5b6cb0fb44b"
+    },
+    {
+      "path": "src/界面规范/制图终端/工作台.mjs",
+      "bytes": 2196,
+      "sha256": "00571fb5f82427d0c89f740a4492df8bea3ada5ab808bdbc32230a96059afac1"
+    },
+    {
+      "path": "src/界面规范/制图终端/工作台.css",
+      "bytes": 16560,
+      "sha256": "7dfc66da3d3cac9d9d6659347f82968ec0d15070ca654fba34d58f14fd87c7c6"
+    },
+    {
+      "path": "src/界面规范/制图终端/手册.mjs",
+      "bytes": 2662,
+      "sha256": "322b82944e921d4ed30d52c3a60b40d92ba251a0a7dd05c9c86f1caf06acdf20"
+    },
+    {
+      "path": "src/界面规范/制图终端/触感.mjs",
+      "bytes": 3192,
+      "sha256": "c4fe629e3d3b2a138834149bdc878e5bcec01c6cb8fb0131a3567d8cdb36f36d"
+    },
+    {
+      "path": "src/界面规范/制图终端/罗盘.mjs",
+      "bytes": 11083,
+      "sha256": "96eff2d61fb0bf6c5c02fd8aff0156966ab5420f48fedb12f60066553f10b813"
+    },
+    {
+      "path": "src/界面规范/制图终端/表盘.css",
+      "bytes": 34985,
+      "sha256": "0785228fa4e9d6ac07f5e4b683f38ffa1c5db0a0292555773ab90c828d2f5335"
+    },
+    {
+      "path": "src/界面规范/index.html",
+      "bytes": 108209,
+      "sha256": "955373603e726887824eb4fff826f5c2f68cc78a17293a67e49ae5f204f79742"
+    },
+    {
+      "path": "src/主入口/index.html",
+      "bytes": 29427,
+      "sha256": "22fabbb26bf77eaa27fcf3bd7da8506de30a8a0ca5f659a30fb116e1c4f57b71"
+    },
+    {
+      "path": "src/主入口/主入口.mjs",
+      "bytes": 77395,
+      "sha256": "62cb6aeed8b054ffa33fa02d52a03833fc802bc59b2b20103fbe5cb656797a51"
+    },
+    {
+      "path": "src/主入口/机场大厅.mjs",
+      "bytes": 15405,
+      "sha256": "0d539eac672ae51c19597f2aacdf378a62c48597a7c2f365cf3bd7e273d4785c"
+    },
+    {
+      "path": "src/主入口/机场大厅.css",
+      "bytes": 12383,
+      "sha256": "7dd554c03cffbd02271b3edc8caf15eb5f90aeb79fd3925d2183535dc9ac5c40"
+    },
+    {
+      "path": "src/主入口/机库档案.css",
+      "bytes": 12660,
+      "sha256": "545adb26445ff263bffd5016e93277760ca6958015475c53769771b8e4bab004"
+    },
+    {
+      "path": "scripts/界面规范/验证制图终端收尾.py",
+      "bytes": 12987,
+      "sha256": "be1923c2715e1faeca7e673190ff9b755f2d4777180c0539cb4c9878bc2a8c8f"
+    },
+    {
+      "path": "scripts/检查项目结构.py",
+      "bytes": 67776,
+      "sha256": "b7113c73d73ff74a87afab8556a17d3600d3ddf50033e8ae6efa063ec9e205a9"
+    }
+  ],
+  "documentation": [
+    {
+      "path": "src/界面规范/README.md",
+      "bytes": 9619,
+      "sha256": "9f8f105ef19b42b300b657c2ea1fd538c7fa18520971bcec5e59e4337af721cf"
+    },
+    {
+      "path": "src/主入口/README.md",
+      "bytes": 5963,
+      "sha256": "c3357b2a3cb88047905c64b3815d6fbbdba702a178f87673bbfcc1aafcedca3c"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 15244,
+      "sha256": "fc2e4257cd86545f05ac8b0dd28a06544a85304c8fe215bf2c01992f1e066358"
+    },
+    {
+      "path": "docs/全局UI-UX规范.md",
+      "bytes": 52767,
+      "sha256": "f7fb35530d33bdbfc969d499319dd6e8648d3fd8537c7ae98a742e40cfd7ab79"
+    },
+    {
+      "path": "docs/apps-code-map.md",
+      "bytes": 150213,
+      "sha256": "326cfe33d16bd01061a2a1a2cf797016282737f475d2ed223b959a9965f10ca2"
+    },
+    {
+      "path": "docs/技术资料库/索引.json",
+      "bytes": 17614,
+      "sha256": "37c3111008520c1eadc5e90a0d5e1770ad9eed9ef6ab8cd69a885a3583963a92"
+    },
+    {
+      "path": "docs/技术资料库/外部参考/REF-004-YHMX工业制图与机械导航拆解.md",
+      "bytes": 24725,
+      "sha256": "e788a30b4e1b5775c62c8136c09a5b55bc7dea8bc62d2e1f2ca0501625fb185c"
+    },
+    {
+      "path": "scripts/脚本维护说明.md",
+      "bytes": 89335,
+      "sha256": "a7e3236cb3e99c0850d73da1967386b440c38f13a32ca0105ce3de59ebffb0c3"
+    },
+    {
+      "path": "scripts/界面规范/README.md",
+      "bytes": 3124,
+      "sha256": "16a7181f14cfa64549580a9f8fd2c009aa148565c76b528621e93e95d14f7623"
+    },
+    {
+      "path": "reports/报告维护说明.md",
+      "bytes": 40608,
+      "sha256": "742bda72b0b48cf5ca7f8fd8f5171962f23783c35437a3f2bd7f85a41d22ed28"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/archive-1280x720.webp",
+      "bytes": 120140,
+      "sha256": "ef268cf19cdabb75ff71978eb1b9300f4f68be0e6849f03cfc98d72314c0fda5"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/archive-3440x1440.webp",
+      "bytes": 48468,
+      "sha256": "8c585eda92eb35ae18ec3b123b40afc3269e5cceff2b0ec533d9aec5ddfbdd33"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/armory-1280x720.webp",
+      "bytes": 87124,
+      "sha256": "7d27e0cfa02d76ccfb3ff34d1e4406c88196976897b49bf9ca96ddc8e7c89036"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/armory-3440x1440.webp",
+      "bytes": 48320,
+      "sha256": "f22f9c7e94a0000d2cbf0ea3c551ab475ebc86b3c0880792f81d3629dc6fdcd9"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/audio-1280x720.webp",
+      "bytes": 57800,
+      "sha256": "814378b4fe80157264b8900ff68cc0761cd6434006097af00757b1a05ac8edf8"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/audio-3440x1440.webp",
+      "bytes": 19274,
+      "sha256": "94a96c0fc9f35ff59e00312cc062efd950d7346de8fceebfda39e1cfb0049595"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/catalog.webp",
+      "bytes": 86350,
+      "sha256": "14088783a8815807490b5a759a8f3bcaef26a113c1fc325ac69735763ac145e2"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/chrome-fallback.webp",
+      "bytes": 84106,
+      "sha256": "ef1fcb740c8cb20566450f167509984573015b4de1f93a63c319e6a70ce2d927"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/codex-1280x720.webp",
+      "bytes": 52986,
+      "sha256": "af4a72fee96a8eeb824c296b078878fb1c45a9e4466752850f6075db64e7fad3"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/codex-3440x1440.webp",
+      "bytes": 31546,
+      "sha256": "3f1dad31ab20584597c6734b53457668c81fbb871e8be893b43f8d72ca1ced6e"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/debug.webp",
+      "bytes": 89150,
+      "sha256": "8533b348b16d132c82a03e3d921812f21bf5dcfe3b46c4e9955cd447261c3543"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/details.webp",
+      "bytes": 96406,
+      "sha256": "970f2eb58acc75c06eb7ec5b735f5f02f066dd9ce87086c2e3a1983f0d087a8a"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/drop-1280x720.webp",
+      "bytes": 113530,
+      "sha256": "ccf343624954da3efa562627e348e14b7ce0c1a472d80bbc2cb1804f5ea5edcd"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/drop-3440x1440.webp",
+      "bytes": 97404,
+      "sha256": "7d95e322d88f9877c38954ac428d8766c7ad93041ab58c68e81abbeb8127eadb"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/editor-1280x720.webp",
+      "bytes": 135630,
+      "sha256": "aea9e9d2b478d906aba87ea8a918cfd7ed5fd2ff2331a0d62e6c117b010d952e"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/editor-3440x1440.webp",
+      "bytes": 105886,
+      "sha256": "9e5a8304e3d8d3235a64b396ce8f2585f8f9d905caaf7a75e9d3617a9941335c"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/empty.webp",
+      "bytes": 47342,
+      "sha256": "3e8cef696e21c815591087843b2191e1602625eccd9aace1889cff59668124cc"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/field-compass.webp",
+      "bytes": 74630,
+      "sha256": "b4a9873a7b22a3bced50afff00e1334a7d20073016f838852c4115624b31adce"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/field-touch-v009-b116a3.webp",
+      "bytes": 38412,
+      "sha256": "3e95ac6af6db3df0b0e461f152e84deb8741d06baff2cce56332f2a3c2327fad"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/flight-1280x720.webp",
+      "bytes": 118180,
+      "sha256": "e7d606bdd1d707a537460f46217bf9c1dc2be1d990487d884b1ba4c150c1c1ad"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/flight-3440x1440.webp",
+      "bytes": 94626,
+      "sha256": "4d0a0423707ba8974d07e507a0da8f679582affbc918c5dafa3f80d298552d0b"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/home-1280x720.webp",
+      "bytes": 80436,
+      "sha256": "5eba1bd5f92e952cf64f74855690eed8ef17d0e6406a0c8f96aae12660a2b3ff"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/home-3440x1440.webp",
+      "bytes": 42572,
+      "sha256": "a036dde63552c0d2ed472062dd445fc4f65143a65af2e136fba8b50d7e4c4b06"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/horde-1280x720.webp",
+      "bytes": 156138,
+      "sha256": "3e0c9ab41290ccec9ea4b55f03190bfc7c0810b974a9e83c2843cb6a56ce11e9"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/horde-3440x1440.webp",
+      "bytes": 115998,
+      "sha256": "808eda3d2e5918b2442b9eafd7cbb028e16d467bb42dd875c5a7054e321ec829"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/library-1280x720.webp",
+      "bytes": 71948,
+      "sha256": "67635eff3dc4ab30193cf21b714cb52c25d5a98a2c3bd8c9a0f7a427c32bad5b"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/library-3440x1440.webp",
+      "bytes": 34408,
+      "sha256": "09051fb9b92dc290c8a775fd42a8bb991801a10a95c87e8ea941f19cdaece9ee"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/manual-1280x720.webp",
+      "bytes": 65752,
+      "sha256": "4cfb674e3b0ed21fd49d5a1cc425ef4c0058bedad4329b867966aeb6f5a31e60"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/manual-3440x1440.webp",
+      "bytes": 32762,
+      "sha256": "a0affbb4df6c52d4650dd6e5c35cb1b97211ac606c999905ec33561127d322ca"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/mixer-1280x720.webp",
+      "bytes": 132932,
+      "sha256": "60b12e91a811ba77fc46d62d64f2f21142e499068994197bdf45089d36fab762"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/mixer-3440x1440.webp",
+      "bytes": 87976,
+      "sha256": "1a97171a58c181187032e1322ccd705973a5832846c5115efa7995769d55d10d"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/overview.webp",
+      "bytes": 54806,
+      "sha256": "a79f031466ab779eafce97f868bf63920e105cb0f879697b3d7ab703b16461b9"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/pad-1280x720.webp",
+      "bytes": 80310,
+      "sha256": "732dee44e4cc5c5d8e2ee42bcd4508993ce1bc2417e71a77486b216eed2221d5"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/pad-3440x1440.webp",
+      "bytes": 24004,
+      "sha256": "a4b682ed8d8e75b94e0347bf7ddd925e13e568bed827e939f0ca4df18b1c9799"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/pause.webp",
+      "bytes": 58488,
+      "sha256": "d35b1700ac0261dbc28037befe3292b50cdd804ea5fe8fb2c67ff4d0d4f50a20"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/play-1280x720.webp",
+      "bytes": 133770,
+      "sha256": "8459b2d117bb84059c02c2389c51a2c1cea629514a319ec8cbb42fe66dfafe6f"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/play-3440x1440.webp",
+      "bytes": 99660,
+      "sha256": "86d4d256ec589e6c1423d0c67c4db153f5a191b0b1a8049ae1e1cba8273cd05c"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/radio-1280x720.webp",
+      "bytes": 93914,
+      "sha256": "8ac422378b1419f4190db7e2b858e1b33db3d674a32b7c1c6ec6bc710982971c"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/radio-3440x1440.webp",
+      "bytes": 39088,
+      "sha256": "b4701057b4f626e98ccb7605e749652f458fd893fa6b5114c6c0b658468cae86"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/recipes.webp",
+      "bytes": 81740,
+      "sha256": "0ae85cc6c64ec96652bf8c75507fa9a68ec4763bc018f070504e07ccd3241440"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/rotor-1280x720.webp",
+      "bytes": 103580,
+      "sha256": "067b01c6819b3c32c5184451cb7c620ca013ffe920e3b56f65e45cc3bac36134"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/rotor-3440x1440.webp",
+      "bytes": 46024,
+      "sha256": "ebeb0caa3aef742d2770b3967ca0f6a06a0b7de2dfccde9186cdb175e1ebbe66"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/sample-1280x720.webp",
+      "bytes": 76040,
+      "sha256": "ab04bfb2414bf7411e52ea30f5248d7048c9be1f862ea8571d8d8928152c93bd"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/sample-3440x1440.webp",
+      "bytes": 40946,
+      "sha256": "cf939b9abd0afd412e8450af820a595313c4f0617be836cc631d7dd1b6b0c45e"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/search.webp",
+      "bytes": 21246,
+      "sha256": "aac9ae30b97a69a161ad60155ae16c04d4706f198ed4772e47aacc586ff50512"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/settings-1280x720.webp",
+      "bytes": 37574,
+      "sha256": "4e151c8cc150c9f6890d525ac7e62a8057ea9f14746e30e71914eab4e1a3173e"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/settings-3440x1440.webp",
+      "bytes": 11364,
+      "sha256": "3512db3ba8f9b2cdef6cdc72297edfd4cf372c79a723ead9f95259412bf9f7e9"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/tech-1280x720.webp",
+      "bytes": 106386,
+      "sha256": "706c024f2505a103202ef02528d15ab55e6c8a2a1517ab2b492a0fd7d68846e4"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/tech-3440x1440.webp",
+      "bytes": 57686,
+      "sha256": "0ecdd7d510e99d4f97837244d8b8667f47f9a582dc475ab5beceacd4472ceaa1"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/terminal.webp",
+      "bytes": 88812,
+      "sha256": "3eb42a58f05b99f7612365f5907a76182f332a9fffcc8c201bdfaecea9d28d63"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/zombies-1280x720.webp",
+      "bytes": 28440,
+      "sha256": "9dee9daa21e707253531c576d81da5a986902daafb9e4df9a73879bed2c6f3f2"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/截图/zombies-3440x1440.webp",
+      "bytes": 9060,
+      "sha256": "b5cce497469265502930667bb0f6456abbca4030f2f2044286ba71d32c82dd55"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/窗口与用例-chrome.json",
+      "bytes": 38548,
+      "sha256": "50b58ad0d05e823fe86836f7005521129e2f85cae2bc229b4bff7bea1227eec8"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/窗口与用例-msedge.json",
+      "bytes": 38547,
+      "sha256": "79c2dd684155462dac9c070a77f616e84dad2c1dfd90c0002961e676b4fec678"
+    },
+    {
+      "path": "reports/制图终端-V009-b116a3/验收记录.md",
+      "bytes": 10019,
+      "sha256": "4be290828c515a65b78d6acb9734dc1932ecd20ffdd0dee57db56ab58b2679fb"
+    }
+  ],
+  "legacyReviewOnly": [
+    {
+      "path": "src/主入口/主菜单光学背景.mjs",
+      "bytes": 32316,
+      "sha256": "e8a924970e701a00f7736e18ebe3c5c2fdf1ea89c01944a0c4cf8fcc47cab644"
+    },
+    {
+      "path": "src/主入口/战区实景底图.jpg",
+      "bytes": 579456,
+      "sha256": "1c26d3abb6bc2bbc895cf791b2a0aa92982f4ac655834e309dd5fdf95ec46ac7"
+    },
+    {
+      "path": "public/assets/lobby/scavenger-lobby-a10-540p.mp4",
+      "bytes": 10626160,
+      "sha256": "81ff3a7158e6a17fe1d26329eee8ea8516951cfa02feea887962f63c263857de"
+    }
+  ]
+}

@@ -1,0 +1,1420 @@
+{
+  "browser": "158.0.8127.108",
+  "pages": {
+    "manual": {
+      "path": "/ui-spec",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "manual",
+          "canvas": null,
+          "title": "Scavenger 全局 UI/UX 活体规范台 · V3.0"
+        }
+      },
+      "errors": []
+    },
+    "home": {
+      "path": "/",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            1280,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": [
+            1290,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 作战大厅"
+        }
+      },
+      "errors": [],
+      "samples": [
+        {
+          "dialogs": 2,
+          "masks": 0,
+          "JSHeapUsedSize": 9360072,
+          "JSEventListeners": 744,
+          "Nodes": 6029,
+          "LayoutCount": 252
+        },
+        {
+          "dialogs": 2,
+          "masks": 0,
+          "JSHeapUsedSize": 9767608,
+          "JSEventListeners": 744,
+          "Nodes": 6029,
+          "LayoutCount": 678
+        },
+        {
+          "dialogs": 2,
+          "masks": 0,
+          "JSHeapUsedSize": 9907120,
+          "JSEventListeners": 744,
+          "Nodes": 6029,
+          "LayoutCount": 1104
+        }
+      ]
+    },
+    "armory": {
+      "path": "/armory",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            1280,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": [
+            1290,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 武器库"
+        }
+      },
+      "errors": []
+    },
+    "settings": {
+      "path": "/settings",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 系统设置"
+        }
+      },
+      "errors": []
+    },
+    "codex": {
+      "path": "/codex",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger 百科全书"
+        }
+      },
+      "errors": []
+    },
+    "play": {
+      "path": "/play",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            1280,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": [
+            1290,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        }
+      },
+      "errors": []
+    },
+    "editor": {
+      "path": "/editor",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": [
+            1280,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": [
+            1290,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": [
+            960,
+            540
+          ],
+          "title": "Scavenger · 9 公里战场"
+        }
+      },
+      "errors": []
+    },
+    "zombies": {
+      "path": "/dev/zombies-lab",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化丧尸检视台"
+        }
+      },
+      "errors": []
+    },
+    "tech": {
+      "path": "/dev/tech-vault",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 技术资料库与 Shader 可视化预览台"
+        }
+      },
+      "errors": []
+    },
+    "archive": {
+      "path": "/dev/weapon-vault",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 武器研究档案 · Agent 与开发考据台"
+        }
+      },
+      "errors": []
+    },
+    "radio": {
+      "path": "/dev/radio-vault",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "vault",
+          "canvas": null,
+          "title": "Scavenger 无线电音频库 · 报话母本与电台试听台"
+        }
+      },
+      "errors": []
+    },
+    "library": {
+      "path": "/dev/library/",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "assets",
+          "canvas": null,
+          "title": "前线资产库 · 战术资产检验台"
+        }
+      },
+      "errors": []
+    },
+    "audio": {
+      "path": "/dev/audio/",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "audio",
+          "canvas": null,
+          "title": "载具声场 · 音效索引验证"
+        }
+      },
+      "errors": []
+    },
+    "sample": {
+      "path": "/dev/air-audio",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜A-10C 机炮与火箭齐射音效 A/B 对比试听台"
+        }
+      },
+      "errors": []
+    },
+    "rotor": {
+      "path": "/dev/audio/旋翼运输音效对比试听.html",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "sound",
+          "canvas": null,
+          "title": "Scavenger｜旋翼运输音效优化与 A/B 对比试听台"
+        }
+      },
+      "errors": []
+    },
+    "pad": {
+      "path": "/dev/dualsense-lab",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "pad",
+          "canvas": null,
+          "title": "Scavenger DualSense WebHID 硬件调试台 · /dev/dualsense-lab"
+        }
+      },
+      "errors": []
+    },
+    "mixer": {
+      "path": "/dev/battlefield",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "程序化载具 · 多车型混编演训场 (540p 复古微缩 Stylized)"
+        }
+      },
+      "errors": []
+    },
+    "drop": {
+      "path": "/dev/airdrop-lab",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": "scene",
+          "canvas": null,
+          "title": "Scavenger · 6 机型空运投送动画审核台"
+        }
+      },
+      "errors": []
+    },
+    "flight": {
+      "path": "/air-lab",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9 公里战场"
+        }
+      },
+      "errors": []
+    },
+    "horde": {
+      "path": "/horde-lab",
+      "sizes": {
+        "1280x720": {
+          "errors": [],
+          "width": 1280,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "1366x768": {
+          "errors": [],
+          "width": 1366,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "1920x1080": {
+          "errors": [],
+          "width": 1920,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "2560x1440": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "2560x1080": {
+          "errors": [],
+          "width": 2560,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "3440x1440": {
+          "errors": [],
+          "width": 3440,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        },
+        "3840x2160": {
+          "errors": [],
+          "width": 3840,
+          "sheet": null,
+          "canvas": null,
+          "title": "Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)"
+        }
+      },
+      "errors": []
+    }
+  },
+  "errors": [],
+  "v009-spec": [
+    {
+      "name": "/ui-spec V3.0 全组件与物理弹力动效实验室初始化就绪",
+      "passed": true
+    },
+    {
+      "name": "工作台编号与筛选键盘选择、取消及焦点归还",
+      "passed": true
+    },
+    {
+      "name": "导航初始零挂载",
+      "passed": true
+    },
+    {
+      "name": "五站罗盘键盘选择且不挂载转盘",
+      "passed": true
+    },
+    {
+      "name": "罗盘方向键环绕",
+      "passed": true
+    },
+    {
+      "name": "罗盘关闭归还焦点",
+      "passed": true
+    },
+    {
+      "name": "长按松手单次展开",
+      "passed": true
+    },
+    {
+      "name": "拖回原点取消且无二次点击",
+      "passed": true
+    },
+    {
+      "name": "长按时按 Esc 后松手不误开转盘",
+      "passed": true
+    },
+    {
+      "name": "六项导航与方向键",
+      "passed": true
+    },
+    {
+      "name": "转盘归还焦点",
+      "passed": true
+    },
+    {
+      "name": "昼夜偏好在重新打开后保留",
+      "passed": true
+    },
+    {
+      "name": "套印转场清场与令牌样本",
+      "passed": true
+    },
+    {
+      "name": "实战九叶光圈闭合切换与画布释放",
+      "passed": true
+    },
+    {
+      "name": "页面同源源码摘要一致",
+      "passed": true
+    },
+    {
+      "name": "制图基础色与语义令牌同源及页面色卡一致",
+      "passed": true
+    },
+    {
+      "name": "12类兵种与4大武器剪影及4枚情景和28枚HUD图标均正常渲染",
+      "passed": true
+    },
+    {
+      "name": "品牌标识生化肃清三楔盾4档光学尺码与三域切换及Path2D实绘",
+      "passed": true
+    },
+    {
+      "name": "V2.2右下翻页命令栏全页统一方案B等高与滑块指示及方向切页动效",
+      "passed": true
+    },
+    {
+      "name": "跨页共享载具详情卡与悬停精简浮卡（三落点同源+固定翼燃油Bingo态）",
+      "passed": true
+    },
+    {
+      "name": "方案A连续八扇区战术轮盘同源渲染及兵种四态与边角内推校验",
+      "passed": true
+    },
+    {
+      "name": "已清退废弃旧UI、直边仪表条L1毛玻璃/实底切换及FPS三档联动正常",
+      "passed": true
+    },
+    {
+      "name": "540p微缩模拟下UI标绘层保持原生DPR高清且固定翼无地面双环",
+      "passed": true
+    },
+    {
+      "name": "密集编队车底锚定不跳槽、紧凑降级、悬停展开及Tab循环",
+      "passed": true
+    },
+    {
+      "name": "定制战术下拉同源交互、自动向上弹出与LIFO ESC优先收起",
+      "passed": true
+    },
+    {
+      "name": "三档原生物理尺码严格递增且零transform缩放",
+      "passed": true
+    },
+    {
+      "name": "V3.0动效实验室FLIP分段滑块与toggleOverlayMotion可中断退场",
+      "passed": true
+    },
+    {
+      "name": "控制台与页面零报错",
+      "passed": true
+    }
+  ],
+  "v009-main": [
+    {
+      "name": "/healthz、/api/status及/ui/*单源HTTP 200且摘要一致",
+      "passed": true
+    },
+    {
+      "name": "机场大厅加载地图与展件且无旧视频请求",
+      "passed": true
+    },
+    {
+      "name": "标尺拖动预选、松手切换、键盘和滚轮换站",
+      "passed": true
+    },
+    {
+      "name": "切换三个展件与总览返回",
+      "passed": true
+    },
+    {
+      "name": "暂停、线稿与隐藏界面可以独立恢复",
+      "passed": true
+    },
+    {
+      "name": "设置分类键盘切换与预览页码同步",
+      "passed": true
+    },
+    {
+      "name": "4A主菜单大厅加载与系统设置持久化闭环",
+      "passed": true
+    },
+    {
+      "name": "机械导航返回大厅与机场展台恢复",
+      "passed": true
+    },
+    {
+      "name": "转盘沿用大厅自由演训模式",
+      "passed": true
+    },
+    {
+      "name": "五张档案缩略图、方向键往返与详情独立退出",
+      "passed": true
+    },
+    {
+      "name": "4B 129车武器库真3D Range流式展台、空态与编队选配",
+      "passed": true
+    },
+    {
+      "name": "五种画幅下六个编队槽与出击按钮均可点击",
+      "passed": true
+    },
+    {
+      "name": "百科胶片切换、阅读、返回定位与进度",
+      "passed": true
+    },
+    {
+      "name": "入场后光圈释放，名牌快捷键与实战槽位同源",
+      "passed": true
+    },
+    {
+      "name": "暂停转盘依次进入设置与操作指南，Esc 逐层返回",
+      "passed": true
+    },
+    {
+      "name": "4C 9km大地图540p实战、过渡管线完整保留与暂停主入口闭环",
+      "passed": true
+    },
+    {
+      "name": "战报读取当前快照并可关闭",
+      "passed": true
+    },
+    {
+      "name": "五种特大界面尺寸下顶栏与右栏互不遮挡",
+      "passed": true
+    },
+    {
+      "name": "/editor自动展开地图编辑抽屉并实时物理派生阻断",
+      "passed": true
+    },
+    {
+      "name": "/ui-spec V3.0无640px/死类名残留且全组件与动效实验室可用",
+      "passed": true
+    },
+    {
+      "name": "并入的3项/dev/*工具子路由均返回200且加载正常",
+      "passed": true
+    },
+    {
+      "name": "全链路控制台与页面零报错",
+      "passed": true
+    }
+  ]
+}

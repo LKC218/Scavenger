@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-12",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-13 00:34:26 +0800",
+  "headline": "外围山脊与珠粒反光通过验收，全局界面文案和空运投放返修提交复核。首页横幅与调试面板回归检查已修复。",
+  "kpis": {
+    "goals_achieved": 2,
+    "goals_total": 4,
+    "pending_actions": 2,
+    "repo_files": 89,
+    "git_dirty": null
+  },
+  "goals": [
+    {
+      "id": "goal-20261212-1",
+      "title": "外围山脊与珠粒反光通过验收",
+      "category": "渲染表现",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "工程师确认 SCAV-143 V004 通过。山脊起伏与珠粒反光已更新，偶发 GPU 耗时尖峰仍待定位。",
+      "highlights": [
+        "Chrome 和 Edge 均完成复测",
+        "保留 GPU 计时数据供排查"
+      ],
+      "metrics": [
+        {
+          "label": "双浏览器 HUD",
+          "before": "-",
+          "after": "各 7 项通过"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/程序化地图/外围算力沙盘.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261212-2",
+      "title": "统一全局界面用语和操作反馈",
+      "category": "界面交互",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-144 与五个子项完成联验并提测，覆盖实战提示、键鼠和手柄编组、设置与百科反馈。",
+      "highlights": [
+        "同步界面文案规范与回归检查",
+        "更新研发入口和看板模板"
+      ],
+      "metrics": [
+        {
+          "label": "双端规范台",
+          "before": "-",
+          "after": "各 15 项通过"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/全局UI文案规范.md"
+      ]
+    },
+    {
+      "id": "goal-20261212-3",
+      "title": "完成投放动画返修与联合复测",
+      "category": "空运投送",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-134 返修后重新提测，SCAV-130 V002 当晚提交联合验收。",
+      "highlights": [
+        "复核两组专机的百科展示",
+        "12 月 13 日零点后父单确认通过"
+      ],
+      "metrics": [
+        {
+          "label": "已完成子项",
+          "before": "-",
+          "after": "3/4"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/程序化地图/旋翼空运机动控制.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261212-4",
+      "title": "修复首页横幅与调试面板回归检查",
+      "category": "工程质量",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "提交 e088585 修复横幅文字重叠和文档越界链接，校准 540p 交互断言及面板退场等待。",
+      "highlights": [
+        "更新雷达遮挡判定",
+        "修正调试按钮定位"
+      ],
+      "metrics": [
+        {
+          "label": "交互与面板",
+          "before": "-",
+          "after": "45/45、22/22"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "scripts/调试面板/验证测试面板.py"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-20261212-2",
+      "type": "accept",
+      "title": "验收全局文案与操作反馈",
+      "detail": "从规范台进入文案页，对照实战增援提示和键鼠、手柄编组行为。",
+      "ref": "http://127.0.0.1:8800/ui-spec#ui-copy"
+    },
+    {
+      "id": "act-20261212-3",
+      "type": "accept",
+      "title": "复查两类专机投放表现",
+      "detail": "当日待核对投放与重播。次日 00:15 已确认通过，无需重复验收。",
+      "ref": "http://127.0.0.1:8800/dev/airdrop-lab"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 4,
+    "active_count": 7,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 1,
+    "dirty_count": null
+  },
+  "notes": "按北京时间当日状态回补。文件数按采集时仍可见的修改时间统计，清理状态为回补时登记。缺少历史工作区计数与可靠会话时段，精力分布按卡片等权估算。"
+}

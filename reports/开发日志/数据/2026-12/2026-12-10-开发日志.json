@@ -1,0 +1,134 @@
+{
+  "date": "2026-12-10",
+  "timezone": "Asia/Shanghai (UTC+8)",
+  "mode": "curated",
+  "generated_at": "2026-12-13 00:34:26 +0800",
+  "headline": "百科长卷双主题通过验收，左侧发牌栏和倾转动画提测。声音工作扩展到单位回执与运输音效试听。",
+  "kpis": {
+    "goals_achieved": 1,
+    "goals_total": 4,
+    "pending_actions": 2,
+    "repo_files": 52,
+    "git_dirty": null
+  },
+  "goals": [
+    {
+      "id": "goal-20261210-1",
+      "title": "左侧发牌栏支持拖放和浮盘选机",
+      "category": "界面交互",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-140、141 提测。拖动手牌时可预览落点，默认编队可同时显示两排卡片。",
+      "highlights": [
+        "保留 Tab 和拖拽切档",
+        "移除重复的快捷选择栏"
+      ],
+      "metrics": [
+        {
+          "label": "免滚动容量",
+          "before": "-",
+          "after": "10 张"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/交互系统/空运吊运标绘.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261210-2",
+      "title": "完成百科长卷布局和双主题验收",
+      "category": "百科",
+      "status": "done",
+      "status_label": "已完成",
+      "summary": "三套界面方案中选定 B 版。SCAV-120、142 完成，百科正文采用杂志长卷布局。",
+      "highlights": [
+        "完成 D1 至 D10 复核",
+        "同步百科入口和离线图鉴 v0.3.0"
+      ],
+      "metrics": [
+        {
+          "label": "修复问题",
+          "before": "-",
+          "after": "10 项"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "docs/武器资料库/百科全书方案B升级-实施计划.md"
+      ]
+    },
+    {
+      "id": "goal-20261210-3",
+      "title": "修复尾跳板重播并送测倾转动画",
+      "category": "空运表现",
+      "status": "waiting_accept",
+      "status_label": "当日待验收",
+      "summary": "SCAV-133 结单，SCAV-134 进入测试。两类专机的投放动画分开复核。",
+      "highlights": [
+        "复查 MH-47G 重播时的尾跳板",
+        "补充倾转动效规则检查"
+      ],
+      "metrics": [
+        {
+          "label": "完成子项",
+          "before": "-",
+          "after": "SCAV-133"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "scripts/程序化载具/验证鱼鹰倾转动效规则.mjs"
+      ]
+    },
+    {
+      "id": "goal-20261210-4",
+      "title": "扩充单位回执与运输音效试听",
+      "category": "声音",
+      "status": "in_progress",
+      "status_label": "跨日跟进",
+      "summary": "整理单位指令、通用播报和不同单位的回应，运输机和脱钩声音纳入对比试听。",
+      "highlights": [
+        "建立无线电报话规范",
+        "补充地面与空中单位回执"
+      ],
+      "metrics": [
+        {
+          "label": "试听对象",
+          "before": "-",
+          "after": "运输机与脱钩"
+        }
+      ],
+      "sessions": [],
+      "files": [
+        "src/音效索引/空运音效试听台.mjs"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "act-20261210-1",
+      "type": "accept",
+      "title": "检查拖放与侧栏布局",
+      "detail": "在窄屏拖动手牌，检查选机浮盘、落点预览和左下角编组栏。",
+      "ref": "http://127.0.0.1:8800/play"
+    },
+    {
+      "id": "act-20261210-3",
+      "type": "accept",
+      "title": "复核倾转动画",
+      "detail": "在投送试验台连续重播，观察倾转动作和吊载衔接。",
+      "ref": "http://127.0.0.1:8800/dev/airdrop-lab"
+    }
+  ],
+  "cleanup_summary": {
+    "closed_count": 13,
+    "active_count": 10,
+    "waiting_acceptance": []
+  },
+  "repo_snapshot": {
+    "commits": 0,
+    "dirty_count": null
+  },
+  "notes": "按北京时间当日状态回补。文件数按采集时仍可见的修改时间统计，清理状态为回补时登记。缺少历史工作区计数与可靠会话时段，精力分布按卡片等权估算。"
+}
