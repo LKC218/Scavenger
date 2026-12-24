@@ -50,6 +50,14 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
     )
     record("/healthz、/api/status及/ui/*单源HTTP 200且摘要一致", ok_health, {"health": health, "ui_codes": ui_codes})
 
+    # 大厅目录合并了基础载具和独立的特殊战备，分别核对基数和合计值。
+    with urlopen(base_url + quote("/v0/基线凭证.json"), timeout=5) as resp:
+        base_count = len(json.load(resp)["vehicles"])
+    special_manifest = ROOT / "public/assets/special-units/manifest.json"
+    special_count = len(json.loads(special_manifest.read_text(encoding="utf-8-sig"))["units"]) if special_manifest.is_file() else 0
+    expected_total = base_count + special_count
+    record("基础载具数量与特殊战备清单", base_count == 129, {"base": base_count, "special": special_count})
+
     launch_args = [
         "--enable-webgl",
         "--ignore-gpu-blocklist",
@@ -86,6 +94,11 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
                 .some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)""")
             page.screenshot(path=str(out_dir / "01-4A主菜单大厅.png"))
             ruler = page.locator("#air-ruler")
+            buttons = page.locator("#air-sites [data-landmark]")
+            slugs = buttons.evaluate_all("els => els.map(el => el.dataset.landmark)")
+            record("大厅仅保留机场与湖岸两站", slugs == ["airbase_hub", "lakeside_skyline"]
+                   and air["slug"] == slugs[0] and ruler.get_attribute("aria-valuemax") == "2"
+                   and ruler.locator("i").count() == 2, slugs)
             bounds = ruler.bounding_box()
             x, y = bounds["x"], bounds["y"] + bounds["height"] / 2
             page.mouse.move(x + 8, y)
@@ -98,17 +111,29 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             ruler.press("Home")
             page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'airbase_hub'")
             page.mouse.wheel(0, 100)
-            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'industrial_furnace'")
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'lakeside_skyline'")
             record("标尺拖动预选、松手切换、键盘和滚轮换站", stayed and "东南湖岸天际" in (preview or "")
-                   and ruler.get_attribute("aria-valuenow") == "2")
-            for slug in ("industrial_furnace", "lakeside_skyline", "airbase_hub"):
+                   and ruler.get_attribute("aria-valuenow") == "2" and page.locator("#air-index").inner_text() == "02")
+            for slug in slugs:
                 page.locator(f'[data-landmark="{slug}"]').click()
                 page.wait_for_function("slug => window.__SCV_APP__.getAirHomeState().slug === slug", arg=slug)
+            buttons.last.press("ArrowRight")
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'airbase_hub'")
+            buttons.first.press("ArrowLeft")
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().slug === 'lakeside_skyline'")
+            page.keyboard.press("t")
+            pins = page.locator("#terminal .pin-dial")
+            page.locator("#terminal .pin-dial.here").wait_for(state="attached")
+            record("左右键双向循环，导航转盘同步湖岸", pins.count() == 2
+                   and page.locator("#terminal .pin-dial.here em").text_content() == "02")
+            page.keyboard.press("Escape")
+            page.wait_for_function("window.__SCV_APP__.getAirHomeState().rendering")
+            buttons.first.click()
             page.locator("#air-map").click()
             page.wait_for_function("window.__SCV_APP__.getAirHomeState().overviewSettled")
             overview = page.evaluate("window.__SCV_APP__.getAirHomeState().overview")
             page.keyboard.press("Escape")
-            record("切换三个展件与总览返回", overview and not page.evaluate("window.__SCV_APP__.getAirHomeState().overview")
+            record("切换两站与总览返回", overview and not page.evaluate("window.__SCV_APP__.getAirHomeState().overview")
                    and page.evaluate("window.__SCV_APP__.getArmoryState().rosterSlugs") == lobby_info["armory"]["rosterSlugs"])
             page.keyboard.press("p")
             page.keyboard.press("l")
@@ -145,7 +170,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             prefs_reset = page.evaluate("window.__SCV_APP__.getPrefs()")
             ok_lobby = (
                 lobby_info["view"] == "/"
-                and lobby_info["armory"]["total"] == 129
+                and lobby_info["armory"]["total"] == expected_total
                 and lobby_info["selectCount"] == 0
                 and prefs_after["uiSize"] == "xl"
                 and prefs_after["hudGlassMode"] == "solid"
@@ -158,7 +183,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
 
             # 用真实焦点与转盘切回大厅，验证机场恢复、过渡清理和前后页交接。
             page.keyboard.press("t")
-            page.locator('#terminal[open] [data-place="5"]').click()
+            page.locator('#terminal[open] button[data-place="5"]').click()
             page.wait_for_function("location.pathname === '/' && window.__SCV_APP__.getAirHomeState().ready")
             page.locator(".ui-field-wipe").wait_for(state="detached")
             record("机械导航返回大厅与机场展台恢复", page.evaluate("window.__SCV_APP__.getAirHomeState().active"))
@@ -166,7 +191,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             # 同一转盘再次打开时应读取刚选中的模式，中心标签和最终路由都要跟随。
             page.locator('#lobby-mode-strip [data-mode="sandbox"]').click()
             page.keyboard.press("t")
-            play_item = page.locator('#terminal[open] [data-place="1"]')
+            play_item = page.locator('#terminal[open] button[data-place="1"]')
             play_item.focus()
             label = page.locator('#terminal .dial-label strong').inner_text()
             play_item.click()
@@ -176,7 +201,8 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
 
             # 3. 4B 129车武器库 (/armory) 真3D流式渲染、搜索空态与编队持久化
             page.goto(f"{base_url}/armory", wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_function("() => window.__SCV_APP__?.ready === true && window.__SCV_APP__.getArmoryState().total === 129", timeout=20000)
+            page.wait_for_function("n => window.__SCV_APP__?.ready === true && window.__SCV_APP__.getArmoryState().total === n",
+                                   arg=expected_total, timeout=20000)
             page.wait_for_function("() => window.__SCV_APP__.getArmoryState().stage.meshCount > 0", timeout=30000)
             m1a2_state = page.evaluate("window.__SCV_APP__.getArmoryState()")
             page.screenshot(path=str(out_dir / "02-4B武器库129载具3D整备.png"))
@@ -209,7 +235,7 @@ def run_browser(channel: str, base_url: str, out_dir: Path, headed: bool = False
             roster_after = page.evaluate("window.__SCV_APP__.getArmoryState().rosterSlugs")
             page.locator("#armory-clear-roster").click()
             ok_armory = (
-                m1a2_state["total"] == 129
+                m1a2_state["total"] == expected_total
                 and m1a2_state["stage"]["meshCount"] > 0
                 and empty_shown
                 and "US_LAV25" in roster_after

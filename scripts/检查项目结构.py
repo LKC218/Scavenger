@@ -192,8 +192,27 @@ def check_field_terminal(errors, doc_text):
         script = read(path)
         if NATIVE_SELECT_TAG.search(script) or "setSheetFilter" not in script:
             errors.append(f"{path} 应使用共享工作台筛选器")
-    if "ui-topbar-fillet" in demo + read("../程序化地图/预览入口.html"):
+    combat = read("../程序化地图/预览入口.html")
+    if "ui-topbar-fillet" in demo + combat:
         errors.append("顶栏不可恢复旧反圆角贴片")
+
+    # 兼容调用留在业务侧。暂停左右栏仍由实战挂载，规范台只演示可独立复用的面板。
+    components = read("组件.css")
+    for marker in ("ui-pause-blade", "ui-pause-sitrep-blade"):
+        if any(marker not in source for source in (components, combat, doc_text)):
+            errors.append(f"实战暂停宿主缺少样式、挂载或规范登记 {marker}")
+        if marker in demo:
+            errors.append(f"规范台不可单独展示暂停宿主 {marker}，请通过 /play 验证完整转盘")
+    retired = ('data-page="debug"', "v22-sfx-toggle", "data-sfx", "playUiSfx", "sfxEnabled",
+               "ui-sweep-list", "ui-sweep-row", "--ui-select-sweep", "ui-pause-grid", "ui-cmd-blade",
+               "v22-menu-blade-card", "ui-deploy-admin-bar", "ui-deploy-cargo-", "ui-portrait-cargo-",
+               "ui-portrait-airdrop", "ui-portrait-add-btn", "v22-deploy-inspect-deal")
+    for name, source in (("规范台", demo + read("规范页.css")), ("共享样式", components + tokens),
+                         ("全局规范", doc_text)):
+        for marker in retired:
+            if marker in source:
+                errors.append(f"{name}不可恢复已弃用的 UI 示例或复用入口 {marker}")
+
     for suffix in ("signal", "ink", "paper", "graphite", "registration", "dot-grid",
                    "cut-end", "ease-glide", "ease-shutter", "ease-blade", "ease-lift", "ease-orbit"):
         key = "--ui-" + suffix
@@ -227,8 +246,14 @@ def check_field_terminal(errors, doc_text):
     for marker in ("机场大厅.css", 'id="air-scene"', 'id="air-map"', 'id="air-sites"', 'id="lobby-shutter-overlay"'):
         if marker not in home:
             errors.append(f"机场大厅缺少 {marker}")
-    if home.count("data-landmark=") != 3 or "createAirHome" not in entry:
-        errors.append("机场大厅须挂载共享正式资产的三站地标展台")
+    sites = read("制图终端/适配.mjs")
+    expected = ["airbase_hub", "lakeside_skyline"]
+    if (re.findall(r'data-landmark="([^"]+)"', home) != expected
+            or re.findall(r"slug:\s*'([^']+)'", sites) != expected or "createAirHome" not in entry):
+        errors.append("机场大厅和制图终端须按空军基地、湖岸的顺序挂载两站")
+    if ("field-landmarks" not in demo or "AIRBASE_SITES" not in manual
+            or "AIRBASE_SITES" not in read("制图终端/战术视窗.mjs") or "AIRBASE_SITES" not in doc_text):
+        errors.append("机场地标须同步到战术视窗、规范台和全局 UI 规范")
     for marker in ("主菜单光学背景", "shell-optical-backdrop", "getLobbyOpticsState", "<video", ".mp4"):
         if marker in home + entry + read("../主入口/机场大厅.mjs"):
             errors.append(f"正式大厅不得重新加载旧视频与光学背景 {marker}")
@@ -242,7 +267,7 @@ def check_field_terminal(errors, doc_text):
         for marker in markers:
             if marker not in text:
                 errors.append(f"{name} 缺少 {marker}")
-    for mod in ("结构构件库.mjs", "建筑总成与现场白模.mjs", "制图材质与地形.mjs", "场景-空军基地.mjs", "场景-重工高炉.mjs", "场景-城区湖岸.mjs"):
+    for mod in ("结构构件库.mjs", "建筑总成与现场白模.mjs", "制图材质与地形.mjs", "场景-空军基地.mjs", "场景-城区湖岸.mjs"):
         if not (ROOT / "src/主入口/地标建模" / mod).is_file():
             errors.append(f"大厅原创地标建模缺少模块 src/主入口/地标建模/{mod}")
 
@@ -281,7 +306,7 @@ def check_ui_spec_sync(errors, nav_text):
             errors.append("src/界面规范/图标与标绘.mjs 必须使用 fill-rule='evenodd' 负空间剪影")
         block = re.search(r"VEHICLE_SILHOUETTES\s*=\s*Object\.freeze\(\{(.*?)\}\)", icons_text, flags=re.DOTALL)
         keys = re.findall(r"^\s*([a-z0-9_]+)\s*:", block.group(1), flags=re.MULTILINE) if block else []
-        for req_key in ("tank", "supply", "heli", "plane", "mbt", "ifv", "recon", "arty", "aa", "atgm", "attack_heli", "trans_heli", "cas", "fighter", "uav"):
+        for req_key in ("tank", "supply", "heli", "plane", "mbt", "ifv", "recon", "arty", "aa", "atgm", "attack_heli", "trans_heli", "cas", "fighter", "uav", "special_bot"):
             if req_key not in keys:
                 errors.append(f"src/界面规范/图标与标绘.mjs 缺少必备军事剪影键：{req_key}")
         for key in keys:
@@ -368,14 +393,14 @@ def check_ui_spec_sync(errors, nav_text):
             errors.append("活体规范页脚本必须同源导入 图标与标绘.mjs：src/界面规范/规范页.mjs")
         if "交互控件.mjs" not in js_text:
             errors.append("活体规范页脚本必须同源导入 交互控件.mjs：src/界面规范/规范页.mjs")
-        # V2.2 三向同步防滞后门禁：核心源新增的实战基元、视距标绘原语与偏好键必须在 /ui-spec 与总规范文档同步呈现
+        # 核心源新增的实战基元、视距标绘原语与偏好键必须在 /ui-spec 与总规范文档同步呈现
         spec_combined = (spec_html.read_text(encoding="utf-8") if spec_html.is_file() else "") + "\n" + js_text
         ctrl_text = ctrl_js.read_text(encoding="utf-8") if ctrl_js.is_file() else ""
-        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-veh-sprite", "ui-veh-sprite-stage", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-card--dossier", "ui-vd-hover", "ui-topbar-tri", "ui-topbar-notch", "ui-topbar-rail", "ui-topbar-ops", "ui-topbar-center", "ui-topbar-ring", "ui-zone-chip", "ui-topbar-sys", "ui-topbar-drawer", "ui-topbar-sat", "ui-topbar-arc-handle", "ui-fps-whisper", "ui-hud-toast", "ui-scroll", "ui-deploy-trigger", "ui-deploy-tray", "ui-deploy-cat-pill", "ui-deploy-section-bar", "ui-portrait-card", "ui-portrait-info-btn", "ui-portrait-add-btn", "ui-portrait-cargo-stepper", "ui-deploy-cargo-bar", "ui-deploy-cargo-chip", "ui-deploy-inspect-pane", "ui-deploy-pick-banner", "ui-deploy-qty-seg", "ui-deploy-recall-veil", "ui-card-recall-btn", "ui-card-inbound-badge", "ui-cmd-blade", "ui-pause-blade", "ui-pause-sitrep-blade", "ui-pause-drawer", "ui-ctrl-grid", "ui-dev-modal", "ui-settings-shell", "ui-flip-strip", "ui-flip-ink", "is-flip-enhanced", "ui-slot-roll", "ui-slot-roll-track", "ui-reticle-brackets", "ui-spotlight", "ui-motion-card", "ui-motion-drawer", "ui-motion-modal"):
+        for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-veh-sprite", "ui-veh-sprite-stage", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-card--dossier", "ui-vd-hover", "ui-topbar-tri", "ui-topbar-notch", "ui-topbar-rail", "ui-topbar-ops", "ui-topbar-center", "ui-topbar-ring", "ui-zone-chip", "ui-topbar-sys", "ui-topbar-drawer", "ui-topbar-sat", "ui-topbar-arc-handle", "ui-fps-whisper", "ui-hud-toast", "ui-scroll", "ui-deploy-trigger", "ui-deploy-tray", "ui-deploy-cat-pill", "ui-deploy-section-bar", "ui-portrait-card", "ui-portrait-info-btn", "ui-deploy-inspect-pane", "ui-deploy-pick-banner", "ui-deploy-qty-seg", "ui-deploy-recall-veil", "ui-card-recall-btn", "ui-card-inbound-badge", "ui-pause-drawer", "ui-ctrl-grid", "ui-dev-modal", "ui-settings-shell", "ui-flip-strip", "ui-flip-ink", "is-flip-enhanced", "ui-slot-roll", "ui-slot-roll-track", "ui-reticle-brackets", "ui-spotlight", "ui-motion-card", "ui-motion-drawer", "ui-motion-modal"):
             if comp_cls not in spec_combined:
-                errors.append(f"活体规范台缺少 V2.2/V2.3 实战基元演示（防滞后门禁）：{comp_cls}")
+                errors.append(f"活体规范台缺少现行实战基元演示（防滞后门禁）：{comp_cls}")
             if doc_text and comp_cls not in doc_text:
-                errors.append(f"docs/全局UI-UX规范.md 缺少 V2.2/V2.3 实战基元登记：{comp_cls}")
+                errors.append(f"docs/全局UI-UX规范.md 缺少现行实战基元登记：{comp_cls}")
         for brand_ref in ("BRAND_IDENTITY", "createBrandLogoSvg", "createBrandLockup", "drawBrandLogoCanvas"):
             if brand_ref not in spec_combined:
                 errors.append(f"活体规范台缺少品牌标识程序化体系同步引用（防滞后门禁）：{brand_ref}")

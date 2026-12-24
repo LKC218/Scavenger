@@ -77,10 +77,10 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/readme/lobby-airbase-v004-b116a3.webp" alt="Scavenger 4A 机场大厅与三维展件" width="100%" />
+      <img src="reports/大厅双站与机坪清理-V014-2807aee8/01-空军基地中枢.jpg" alt="Scavenger 4A 机场大厅与三维展件" width="100%" />
       <br />
-      <strong>✈️ 4A 机场大厅 V004（<code>127.0.0.1:8800/</code>）</strong><br />
-      <sub>纸白制图界面叠加 Airbase 地形和三架可旋转展件。底部切换机型，左下查看战区总览，右下打开模型工具。左侧出击模式与武器库编队保持独立。</sub>
+      <strong>✈️ 4A 机场大厅 V014（<code>127.0.0.1:8800/</code>）</strong><br />
+      <sub>纸白制图界面叠加 Airbase 地形和两座可旋转展件。底部切换空军基地与湖岸，左下查看战区总览，右下打开模型工具。左侧出击模式与武器库编队保持独立。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/armory-v005-b116a3.webp" alt="Scavenger 4B 129 车全景沉浸机库武器库" width="100%" />
@@ -156,7 +156,7 @@
 ```mermaid
 flowchart LR
     CMD["启动Scavenger.cmd\n唯一主服务 127.0.0.1:8800"]
-    CMD --> Lobby["/ 作战大厅 V004 (4A)\n机场展台 · 编队与入口"]
+    CMD --> Lobby["/ 作战大厅 V014 (4A)\n机场展台 · 编队与入口"]
     CMD --> Armory["/armory 武器库 (4B)\n129 车沉浸机库 · 图鉴"]
     CMD --> Play["/play 9km 实战 (4C)\n540p 战场 · 空运 · 尸潮"]
     CMD --> Codex["/codex 装备百科\n图文考据 · 3D 联动"]
@@ -177,7 +177,7 @@ Scavenger/
 ├─ 启动工作任务看板.cmd               # 独立多 AI Agent 协作看板一键入口 (127.0.0.1:18800)
 ├─ AGENTS.md                         # 项目协作规则、跨会话保护与全仓质量门禁总纲
 ├─ src/                              # 正式运行时与前端核心源码（原生 ES Modules，零构建）
-│  ├─ 主入口/                        # 4A 作战大厅 V004 (/)、4B 沉浸机库武器库 (/armory)、/settings
+│  ├─ 主入口/                        # 4A 作战大厅 V014 (/)、4B 沉浸机库武器库 (/armory)、/settings
 │  ├─ 程序化地图/                    # 4C 9km 实战总线（18 子模块）、渲染基线、V004 空运/经济、迷雾、尸群、弹坑与爆炸
 │  ├─ 程序化载具/ & 程序化丧尸/      # 129 车 .scvveh 与 14 款丧尸流式加载、风格化材质与检视台
 │  ├─ 交互系统/                      # RTS/RTT 键鼠仲裁、编组队列、8 槽轮盘、高清标绘与 DualSense WebHID 驱动
