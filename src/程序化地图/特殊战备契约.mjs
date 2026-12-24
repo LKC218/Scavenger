@@ -51,13 +51,13 @@ export const SPECIAL_AIRLIFT_SLING_PROFILE = Object.freeze({
   frontZ: 1.42, rearZ: -1.42, halfWidth: 1.52,
   chassisAnchorY: 2.95, turretClearY: 4.46, slingAttachY: 4.02,
   pendantMinM: 2.0, pendantMaxM: 4.2, unhookBounceClearanceM: 0.22,
-  wakeupSec: 1.35, selfCheckSec: 1.05,
+  wakeupSec: 1.85, selfCheckSec: 1.45,
   allowedRotorTiers: Object.freeze(['ch47', 'ch53', 'v22']),
 });
 
 const locomotion = Object.freeze({
-  maxSpeedMps: 8.8, turnRateRadPerSec: 2.6, accelMps2: 6.5, decelMps2: 9.5,
-  gaitNominalSpeedMps: 5.2, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
+  maxSpeedMps: 5.0, turnRateRadPerSec: 1.05, turnAccelRadPerSec2: 2.2, accelMps2: 2.6, decelMps2: 4.0,
+  gaitNominalSpeedMps: 6.8, gaitScaleMin: 0.42, gaitScaleMax: 0.82,
 });
 
 // 保留载具通用生存字段，连续伤害保留浮点精度，由结算端乘以实际作用时长。
@@ -135,7 +135,7 @@ export const SPECIAL_UNIT_LIFECYCLE = Object.freeze({
 const L = SPECIAL_UNIT_LIFECYCLE;
 const C = SPECIAL_ANIM_CLIPS;
 const { wakeupSec, selfCheckSec } = SPECIAL_AIRLIFT_SLING_PROFILE;
-const IDLE_SEC = 4.5, SCAN_SEC = 2.4, PULSE_SEC = 0.45;
+const IDLE_SEC = 4.5, SCAN_SEC = 3.2, PULSE_SEC = 0.65;
 
 // 分解展示仅供武器库使用。阵亡停播，模型倒伏由表现层处理。
 function applyAnimation(state, lifecycle, age, speedMps, pulseTrigger) {
@@ -144,9 +144,9 @@ function applyAnimation(state, lifecycle, age, speedMps, pulseTrigger) {
   state.stateAgeSec = age;
   state.canCommand = lifecycle !== L.DEAD && lifecycle !== L.AIRLIFT_SLUNG && lifecycle !== L.LANDING_WAKE;
   state.flameActive = lifecycle === L.ENGAGING;
-  state.blendSec = 0.15;
+  state.blendSec = 0.32;
   state.loop = true;
-  state.timeScale = 1;
+  state.timeScale = 0.58;
   switch (lifecycle) {
     case L.DEAD:
       state.clipName = null;
@@ -155,19 +155,22 @@ function applyAnimation(state, lifecycle, age, speedMps, pulseTrigger) {
       break;
     case L.AIRLIFT_SLUNG:
       state.clipName = C.IDLE;
-      state.timeScale = 0.25;
+      state.timeScale = 0.18;
       break;
     case L.LANDING_WAKE:
       state.clipName = C.WAKEUP;
       state.loop = false;
+      state.timeScale = 0.72;
       break;
     case L.SELF_CHECK:
       state.clipName = C.HOP_CHECK;
       state.loop = false;
+      state.timeScale = 0.70;
       break;
     case L.SCANNING:
       state.clipName = C.ANTENNA_SCAN;
       state.loop = false;
+      state.timeScale = 0.68;
       break;
     case L.MOVING:
       state.clipName = C.PATROL;
@@ -178,13 +181,15 @@ function applyAnimation(state, lifecycle, age, speedMps, pulseTrigger) {
       if (pulseTrigger) state.pulseUntilSec = age + PULSE_SEC;
       state.clipName = age + TIME_EPS < state.pulseUntilSec ? C.DUAL_PULSE : C.ALERT_DEPLOY;
       state.loop = state.clipName === C.ALERT_DEPLOY;
+      state.timeScale = state.clipName === C.DUAL_PULSE ? 0.68 : 0.65;
       break;
     case L.OVERHEAT_VENT:
       state.clipName = C.DUAL_PULSE;
-      state.timeScale = 0.5;
+      state.timeScale = 0.42;
       break;
     default:
       state.clipName = C.IDLE;
+      state.timeScale = 0.58;
   }
   return state;
 }

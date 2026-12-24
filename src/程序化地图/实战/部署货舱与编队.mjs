@@ -124,7 +124,7 @@ export function registerDeployCargoModule(rt) {
     const unitCost = resolveUnitDeployCost(rec || { slug: '', iconKind: 'ifv' });
     const channel = rec?.channel || 'ground';
 
-    if (channel === 'ground') {
+    if (channel === 'ground' || channel === 'special') {
       const activeRotor = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
       const effectiveFreight = computeRotorPercentageFreight(unitCost, activeRotor);
       const minTotalCheck = unitCost + effectiveFreight;
@@ -219,10 +219,11 @@ export function registerDeployCargoModule(rt) {
         }
       : resolveVehicleArchetype({ slug: s });
     const channel = arch.channel || 'ground';
-    const deployCategory = channel === 'ground'
+    const isGroundLike = channel === 'ground' || channel === 'special';
+    const deployCategory = isGroundLike
       ? (rec?.deployCategory || resolveDeployCategory({ slug: s, ...arch }))
       : channel;
-    return { slug: s, rec, arch, channel, iconKind: arch.iconKind, deployCategory };
+    return { slug: s, rec, arch, channel, isGroundLike, iconKind: arch.iconKind, deployCategory };
   }
 
   function resolveCompatibleCargoTiers(items) {
@@ -372,7 +373,7 @@ export function registerDeployCargoModule(rt) {
 
   function resolveDeployBatchLimits(slug, preferredTierOverride = undefined) {
     const info = resolveDeployVehicleInfo(slug);
-    if (info.channel !== 'ground') {
+    if (info.channel !== 'ground' && info.channel !== 'special') {
       return {
         isGround: false,
         channel: info.channel,
@@ -530,7 +531,7 @@ export function registerDeployCargoModule(rt) {
     if (!deployTransportDockEl || !deployTransportCardsEl) return null;
     const isAirTab = isDeployAirOnlyTab();
     const hoverInfo = rt.v.deployHoverSlug ? resolveDeployVehicleInfo(rt.v.deployHoverSlug) : null;
-    const hoverIsAir = Boolean(hoverInfo && hoverInfo.channel !== 'ground');
+    const hoverIsAir = Boolean(hoverInfo && hoverInfo.channel !== 'ground' && hoverInfo.channel !== 'special');
     const showExempt = isAirTab || hoverIsAir;
     deployTransportDockEl.hidden = showExempt;
     if (deployAirExemptBarEl) deployAirExemptBarEl.hidden = !showExempt;
@@ -553,7 +554,8 @@ export function registerDeployCargoModule(rt) {
     }
 
     const activeDefault = normalizeRotorTier(rt.v.deployDefaultRotorTier || rt.v.deployDockLockedTier || 'ch53');
-    const hoverCost = (hoverInfo && hoverInfo.channel === 'ground')
+    const hoverIsGroundLike = Boolean(hoverInfo && (hoverInfo.channel === 'ground' || hoverInfo.channel === 'special'));
+    const hoverCost = hoverIsGroundLike
       ? resolveUnitDeployCost(hoverInfo.rec || { slug: hoverInfo.slug, iconKind: hoverInfo.iconKind })
       : 0;
 
@@ -562,7 +564,7 @@ export function registerDeployCargoModule(rt) {
       if (!refs) continue;
       const prof = getRotorTierProfile(tier);
       const isSelected = tier === activeDefault;
-      const etaSec = estimateRotorTierEtaSecAtAnchor(tier, hoverInfo?.channel === 'ground' ? (hoverInfo.rec || hoverInfo) : null);
+      const etaSec = estimateRotorTierEtaSecAtAnchor(tier, hoverIsGroundLike ? (hoverInfo.rec || hoverInfo) : null);
       const hoverFreight = hoverCost > 0 ? computeRotorPercentageFreight(hoverCost, tier) : 0;
 
       refs.freightEl.textContent = hoverCost > 0

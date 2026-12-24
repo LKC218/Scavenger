@@ -63,18 +63,31 @@ function capture(slot) {
     },
   };
   emitSlingRigVisuals(ctx, slot, 4.5);
-  assert.ok(boxes.length <= 12 && curves.reduce((n, c) => n + c.points.length - 1, 0) <= 96);
+  assert.ok(boxes.length <= 18 && curves.reduce((n, c) => n + c.points.length - 1, 0) <= 96);
   if (boxes.length) {
-    assert.equal(boxes.length, 12);
-    assert.deepEqual(curves.map(c => c.style), [CABLE_STYLE.HEAVY_PENDANT, ...Array(4).fill(CABLE_STYLE.NYLON_WEAVE)]);
+    const mode = String(slot.profile?.mode || slot.deliveryMode || 'long_sling');
+    const isDual = mode === 'dual_hook_sling' && !slot.dualCargo;
+    const isTilt = mode === 'tiltrotor_hover';
+    const expectedBoxes = isDual ? 16 : (isTilt ? 13 : 12);
+    const pendantCount = (isDual || isTilt) ? 2 : 1;
+    const cradleStart = expectedBoxes - 8;
+    const foreRingIdx = isDual ? 4 : (isTilt ? 4 : 3);
+    const aftRingIdx = isDual ? 7 : foreRingIdx;
+    assert.equal(boxes.length, expectedBoxes);
+    assert.deepEqual(
+      curves.map(c => c.style),
+      [...Array(pendantCount).fill(CABLE_STYLE.HEAVY_PENDANT), ...Array(4).fill(CABLE_STYLE.NYLON_WEAVE)],
+    );
     for (const [i, curve] of curves.entries()) {
       for (const [x, y, z] of curve.points) {
         assert.ok(y <= slot.hookY + 1e-5 && y >= slot.cargoY);
-        assert.ok(Math.hypot(x - slot.hookX, z - slot.hookZ) < 4.5);
+        assert.ok(Math.hypot(x - slot.hookX, z - slot.hookZ) < 6.5);
       }
-      if (!i) continue;
-      checkPoint(curve.points[0], boxes[3].slice(0, 3));
-      const post = boxes[3 + 2 * i], corner = [];
+      if (i < pendantCount) continue;
+      const legIdx = i - pendantCount;
+      const ringBox = boxes[legIdx < 2 ? foreRingIdx : aftRingIdx];
+      checkPoint(curve.points[0], ringBox.slice(0, 3));
+      const post = boxes[cradleStart + 1 + 2 * legIdx], corner = [];
       transformLocalYXZInto(0, post[7], 0, ...post.slice(0, 6), corner);
       checkPoint(curve.points.at(-1), corner);
     }
@@ -82,31 +95,50 @@ function capture(slot) {
   return { boxes, curves };
 }
 
-for (const [aircraft, tier, deliveryMode] of [
-  ['CH-53K', 'ch53', 'long_sling'], ['CH-47', 'ch47', 'dual_hook_sling'], ['V-22', 'v22', 'tiltrotor_hover'],
+for (const [aircraft, tier, deliveryMode, expectedPendantCount, expectedBoxCount] of [
+  ['CH-53K', 'ch53', 'long_sling', 1, 12],
+  ['CH-47', 'ch47', 'dual_hook_sling', 2, 16],
+  ['V-22', 'v22', 'tiltrotor_hover', 2, 13],
 ]) {
-  test(aircraft + ' 共用单钩、姿态贴合、脱钩逐点连续、行波收回后清空', () => {
+  test(aircraft + ' 专属吊机动画、姿态贴合、脱钩逐点连续、行波收回后清空', () => {
     const sys = new RotorSlingDeliveryVfxSystem({ THREE: null, root: null });
     const spec = SLING_PROFILE_SPECS[deliveryMode];
     const id = sys.createSlingSlot({ id: tier, tier, deliveryMode, slingLengthM: spec.cableLengthM, retractSec: spec.retractSec });
     assert.ok(sys.attachPayloadNode(id, null, 'light', null, slug));
     const slot = sys._slingById.get(id);
+    const fwdX = Math.sin(0.7), fwdZ = Math.cos(0.7);
     sys.updateSlingSlot(id, {
       hookX: 10, hookY: 2 + spec.cableLengthM, hookZ: -11, aircraftYaw: 0.7,
+      foreHookX: 10 + fwdX * 2.0, foreHookY: 2 + spec.cableLengthM, foreHookZ: -11 + fwdZ * 2.0,
+      aftHookX: 10 - fwdX * 2.0, aftHookY: 2 + spec.cableLengthM, aftHookZ: -11 - fwdZ * 2.0,
       cargoX: 10.15, cargoY: 2, cargoZ: -10.8, cargoYaw: 0.45, cargoPitchRad: 0.07, cargoRollRad: -0.12,
       tension01: 1, windX: 2, windZ: -3, velX: 8, velZ: 0,
     });
     const { curves, boxes } = capture(slot);
+    assert.equal(boxes.length, expectedBoxCount);
+    assert.equal(curves.length, expectedPendantCount + 4);
     const main = curves[0].points;
-    checkPoint(main[0], [slot.hookX, slot.hookY, slot.hookZ]);
-    const len = Math.hypot(...main.at(-1).map((v, i) => v - main[0][i]));
-    assert.ok(len >= profile.pendantMinM - 1e-5 && len <= profile.pendantMaxM + 1e-5);
+    if (deliveryMode === 'long_sling') {
+      checkPoint(main[0], [slot.hookX, slot.hookY, slot.hookZ]);
+      const len = Math.hypot(...main.at(-1).map((v, i) => v - main[0][i]));
+      assert.ok(len >= profile.pendantMinM - 1e-5 && len <= profile.pendantMaxM + 1e-5);
+    } else if (deliveryMode === 'dual_hook_sling') {
+      checkPoint(curves[0].points[0], [slot.foreHookX, slot.foreHookY, slot.foreHookZ]);
+      checkPoint(curves[1].points[0], [slot.aftHookX, slot.aftHookY, slot.aftHookZ]);
+      // 前后两只独立安全黄钩分离（绝不重叠到单钩中心）
+      assert.ok(Math.hypot(boxes[4][0] - boxes[7][0], boxes[4][2] - boxes[7][2]) > 1.2);
+    } else {
+      // V-22 双井 V 型汇聚到同一倾转短钩
+      checkPoint(curves[0].points.at(-1), curves[1].points.at(-1));
+      assert.ok(Math.hypot(curves[0].points[0][0] - curves[1].points[0][0], curves[0].points[0][2] - curves[1].points[0][2]) > 2.0);
+    }
+    const cradleStart = expectedBoxCount - 8;
     for (let i = 0; i < 4; i++) {
       const x = (i % 2 ? 1 : -1) * profile.halfWidth, z = i < 2 ? profile.frontZ : profile.rearZ;
       const pose = [slot.cargoX, slot.cargoY, slot.cargoZ, slot.cargoYaw, slot.cargoPitchRad, slot.cargoRollRad];
-      const expected = [], foot = [], post = boxes[5 + i * 2];
+      const expected = [], foot = [], post = boxes[cradleStart + 1 + i * 2];
       transformLocalYXZInto(x, profile.slingAttachY, z, ...pose, expected);
-      checkPoint(curves[i + 1].points.at(-1), expected);
+      checkPoint(curves[expectedPendantCount + i].points.at(-1), expected);
       transformLocalYXZInto(x, profile.chassisAnchorY, z, ...pose, expected);
       transformLocalYXZInto(0, -post[7], 0, ...post.slice(0, 6), foot);
       checkPoint(foot, expected);
@@ -115,15 +147,16 @@ for (const [aircraft, tier, deliveryMode] of [
     const last = capture(slot);
     sys.releasePayloadNode(id, { x: 10, y: 2, z: -11 });
     assert.deepEqual(capture(slot), last);
-    let height = last.boxes[3][1];
+    const ringIdx = deliveryMode === 'long_sling' ? 3 : 4;
+    let height = last.boxes[ringIdx][1];
     for (let i = 1; i <= 20; i++) {
       sys.stepAndRender(spec.retractSec / 20, 4.5 + i * spec.retractSec / 20);
       if (!slot.active) break;
       const next = capture(slot);
       if (i < 15) assert.ok(next.curves.length);
       if (!next.boxes.length) continue;
-      assert.ok(next.boxes[3][1] > height);
-      height = next.boxes[3][1];
+      assert.ok(next.boxes[ringIdx][1] > height);
+      height = next.boxes[ringIdx][1];
     }
     assert.deepEqual(capture({ ...slot, retracting: true, retractProgress: 1 }), { boxes: [], curves: [] });
     sys.stepAndRender(0.01, 5.5);
@@ -293,7 +326,7 @@ test('按单位和步频冷却，唤醒分阶段、殉爆打断与重复销毁�
   assert.ok(audio.triggerFootstep(1, pos, 1));
   assert.ok(audio.triggerFootstep(2, pos, 0.2));
   assert.equal(audio.triggerFootstep(1, pos, 1), false);
-  ctx.currentTime = 0.13;
+  ctx.currentTime = 0.38;
   assert.ok(audio.triggerFootstep(1, pos, 1));
   assert.equal(audio.triggerFootstep(2, pos, 0.2), false);
   assert.equal(audio.playWakeupCue(2, pos, 'IDLE'), false);

@@ -46,7 +46,7 @@ test('正前、偏航和射程边界按契约命中，背后、扇外和近盲�
   assert.equal(combat.getBurningZombieCount(), 4);
 });
 
-test('固定步硬直和位移减速，尾步截断，灼烧击杀原事件携带战犬身份', () => {
+test('固定步硬直和位移减速，尾步截断，灼烧击杀原事件携带机器人蜘蛛身份', () => {
   const {state, combat} = fixture([[0, 4], [0, 6, 10]]);
   combat.applyFlameConeTick(cone);
   assert.equal(combat.getZombieSpeedFactor(1), 0);
@@ -123,7 +123,7 @@ test('残火按作用时间结算，减速离区恢复，独立记录来源', ()
   assert.equal(combat.getBurningZombieCount(), 0);
 });
 
-test('扇形、残火、殉爆全程不伤 M1A2 与另一台战犬，殉爆内外圈严格衰减', () => {
+test('扇形、残火、殉爆全程不伤 M1A2 与另一台机器人蜘蛛，殉爆内外圈严格衰减', () => {
   const {state, combat} = fixture([[0, 2, 20], [blast.splashInnerM, 0, 20], [blast.splashOuterM, 0, 20],
     [blast.splashOuterM + 0.01, 0, 20]]);
   combat.registerVehicle(bot);
@@ -253,4 +253,83 @@ test('实验室点击投放、自动喷射与过热、注销清场，诱敌桩�
   assert.equal(targets.length, 1);
   lab.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('机器人蜘蛛额外仇恨半径与威胁加权优先吸引丧尸群主动追击', () => {
+  const engine = createHordeEngine({config: validateHordeConfig({capacity: 32, population: 0, maxClusters: 4, idleBehavior: 'wander'})});
+  const state = engine.getState();
+  // 在 58m 处放 1 只丧尸（超出普通小型目标 42m 视距，但处于机器人蜘蛛 +28m 仇恨视距内）
+  state.count = state.aliveCount = 1;
+  state.id[0] = 1;
+  state.x[0] = 0; state.y[0] = 0; state.z[0] = 58;
+  state.yaw[0] = Math.PI; // 面朝原点
+  state.flags[0] = HORDE_ENTITY_FLAGS.ALIVE | HORDE_ENTITY_FLAGS.ACTIVE;
+  state.hp[0] = state.maxHp[0] = 100;
+  state.scale[0] = 1;
+  state.zoneAliveCounts[0] = 1;
+
+  engine.setTargets([{
+    id: 'spider_aggro', combatUnitId: 77, x: 0, y: 0, z: 0, yaw: 0,
+    halfWidthM: profile.halfWidthM, halfLengthM: profile.halfLengthM,
+    aggroBonusM: 28, threatBonusM: 18, alive: true, active: true,
+  }]);
+  for (let i = 0; i < 30; i++) engine.step(FIXED_DT);
+  assert.equal(state.state[0], 2, '58m 外丧尸应被机器人蜘蛛的高仇恨视距立即拉入 CHASE 追击');
+  assert.ok(state.z[0] < 57.5, '拉仇恨后丧尸应朝机器人蜘蛛方向推进');
+
+  // 双目标同距竞争：24m 外有普通车与略远 30m 的机器人蜘蛛，高威胁值应把仇恨拉向机器人蜘蛛
+  state.x[0] = 0; state.z[0] = 24; state.yaw[0] = Math.PI;
+  state.state[0] = 0; state.targetId[0] = 0; state.nextSenseTick[0] = 0;
+  engine.setTargets([
+    { id: 'normal_veh', combatUnitId: 78, x: 0, y: 0, z: 0, yaw: 0, halfWidthM: 1.5, halfLengthM: 1.5, alive: true, active: true },
+    { id: 'spider_taunt', combatUnitId: 79, x: 0, y: 0, z: -6, yaw: 0, halfWidthM: 1.58, halfLengthM: 1.59, aggroBonusM: 28, threatBonusM: 18, alive: true, active: true },
+  ]);
+  for (let i = 0; i < 15; i++) engine.step(FIXED_DT);
+  assert.equal(state.targetId[0], 79, '同向近距多目标时，机器人蜘蛛应凭借额外仇恨威胁值优先拉怪');
+  engine.dispose();
+});
+
+test('SCAV-157 火焰负值碳化通道、2.2s 尸体快速烧融、旧尸二次引燃与烟霭池零越界', () => {
+  const {state, combat} = fixture([[0, 5, 10], [0, 6, 0.05], [0, 7, 1.0]]);
+  // 1) 普通枪弹击杀 2 号尸，先走常规长 TTL 且 hitFlash 为正值
+  combat.applyWeaponImpact({directSlot: 2, sourceKind: SOURCE.GROUND, damage: 5});
+  assert.equal(state.hitFlash[2], 1);
+  assert.ok(state.stateUntilTick[2] - state.tick > 100);
+
+  // 2) 喷火扇区同时命存活 0 号、秒杀 1 号并二次点燃 2 号旧尸
+  combat.applyFlameConeTick(cone);
+  assert.ok(state.hitFlash[0] < 0 && state.hitFlash[0] >= -1, '活体着火须写入负值碳化通道，禁写正值白闪');
+  assert.ok(state.hitFlash[1] < -1, '火杀尸体须立即进入 [-2, -1) 快速烧融通道');
+  assert.ok(state.hitFlash[2] < -1 && state.stateUntilTick[2] - state.tick <= 80, '被火扫过的旧尸体须截短寿命并进入烧融');
+
+  const xs = new Float64Array(8), ys = new Float64Array(8), zs = new Float64Array(8), kinds = new Uint8Array(8);
+  const sampled = combat.sampleBurningVisuals(xs, ys, zs, kinds, 8, 0, 5);
+  assert.equal(sampled, 3, '应同时采到 1 只活火人与 2 具融化尸体');
+  assert.equal(kinds[0], 0);
+  assert.equal(kinds[1], 1);
+
+  // 推进 1.3s 检查烧融进度推进至中段，再推进 1.6s 检查彻底融化退场并触发焦油回执
+  for (let t = 0; t < 39; t++) combat.advanceRemains(++state.tick);
+  assert.ok(state.hitFlash[1] < -1.35 && state.hitFlash[1] > -1.75, '烧融中段进度应落在 -1.35..-1.75');
+  for (let t = 0; t < 48; t++) combat.advanceRemains(++state.tick);
+  const melted = [];
+  combat.drainMeltedCorpses((mx, mz) => melted.push([mx, mz]));
+  assert.equal(melted.length, 2, '2 具火融尸体退场后均须回报焦油落印坐标');
+  assert.equal(state.dyingCount, 0);
+
+  // 3) 验证活火人小火苗 + 滞留贴地烟霭保持严格 3 DC 与色值上限
+  const scene = new THREE.Scene(), pool = createResidualFirePool();
+  const fx = createFlamethrowerVfxSystem({THREE, scene, residualPool: pool, sampleTerrainY: () => 0});
+  fx.setBurningTargets(xs, ys, zs, kinds, sampled, 0, 0);
+  fx.emitHazePuff(0, 0, 6, 2.5, 8.5, 0.35);
+  fx.step(0.25);
+  assert.equal(scene.children.length, 3);
+  for (const mesh of scene.children) {
+    assert.ok(mesh.count <= mesh.instanceMatrix.count);
+    assert.ok(mesh.instanceColor.array.every(v => v >= 0 && v <= 1.180001));
+  }
+  fx.clearHaze();
+  fx.step(0.1);
+  assert.ok(scene.children.every(mesh => !mesh.visible && !mesh.count));
+  fx.dispose();
 });

@@ -930,6 +930,17 @@ export function registerInteractionLabsModule(rt) {
           getCameraCenter: () => state.center,
           initialPopulation: initialHordePopulation,
           initialSimFog: hordeLabInitSimFog,
+          onSpawnSpecialBot: async (spec) => {
+            const sp = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__ : null;
+            if (!sp?.deployAt) return false;
+            const res = await sp.deployAt(spec.x, spec.z);
+            if (!res?.ok) return { ok: false, reason: res?.reason || '机器人蜘蛛投放失败' };
+            const hero = (combatSystem?.heroUnits || []).find(u => u.id === res.unitId);
+            return { ok: true, external: true, combatUnitId: hero?.combatUnitId || spec.combatUnitId };
+          },
+          onClearSpecialBots: () => {
+            if (typeof window !== 'undefined') window.__SCV_SPECIAL_UNITS__?.clear?.();
+          },
           onStateChange: snap => {
             state.fogEnabled = Boolean(snap?.simFogEnabled);
             syncHordeLabHudVisibility();

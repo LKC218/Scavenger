@@ -827,6 +827,8 @@ export function registerCmdRadarModule(rt) {
     requestAnimationFrame(() => drawMinimap());
   }
 
+  const specialPipProxy = { id: '', role: 'ground', node: null, boundingRadius: 3.6, flightAttitude: null };
+
   function renderPipWindow(nowMs = performance.now(), { force = false, warmupUnit = null } = {}) {
     if (!pipCanvas || state.hudHidden || state.paused) return false;
     // SCAV-15：后台全精度升级期间暂停非强制 Live PiP 的 gl.readPixels 同步回读，保留首帧已绘画面避免阻塞 GPU 管线编译上传
@@ -862,12 +864,24 @@ export function registerCmdRadarModule(rt) {
     rt.v.pipStandbyRendered = false;
     // 渲染 Live PiP 前强制解除场景深度绑定，确保零跨相机深度污染
     vfxEngine?.setSceneDepth?.(null);
+    // 特殊战备真实 3D 模型由 specialUnitPool 持有（通用 hero.node 故意隐藏），PiP 代理直连其 rootNode
+    let pipUnit = primary;
+    if (primary.specialPoolId) {
+      const spVis = rt.specialUnitPool?.getVisual?.(primary.specialPoolId);
+      if (spVis?.rootNode?.visible) {
+        specialPipProxy.id = primary.id;
+        specialPipProxy.role = primary.role || 'ground';
+        specialPipProxy.node = spVis.rootNode;
+        specialPipProxy.boundingRadius = 3.6;
+        pipUnit = specialPipProxy;
+      }
+    }
     // 采用纯载具隔离模式：不加入地形/植被/建筑环境，直接复用主场景中该载具模型与实时姿态
     return pipCamCtrl.renderBeforeMainFrame({
       renderer,
       scene,
       pipCanvas,
-      unit: primary,
+      unit: pipUnit,
       state,
       nowMs,
       force,

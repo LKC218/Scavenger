@@ -178,7 +178,7 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
   let aircraftClass = channel === 'heli' ? 'rotorcraft' : 'fixed_wing';
   let etaSec = 0;
 
-  if (channel === 'ground') {
+  if (channel === 'ground' || channel === 'special') {
     const batchItems = Array.isArray(dp?.batchItems) && dp.batchItems.length > 0 ? dp.batchItems : null;
     let isMixedBatch = false;
     if (batchItems) {
@@ -239,11 +239,11 @@ export function computeDeployPreviewVisualModel(dp, bounds = DEFAULT_BATTLEFIELD
   }
 
   const isPrecisionLz = Boolean(
-    channel === 'ground'
+    (channel === 'ground' || channel === 'special')
     && deliveryMode
     && deliveryMode !== AIRDROP_DELIVERY_MODES.PARACHUTE,
   );
-  const offsets = channel === 'ground' ? computeCorridorDropOffsets(count, spacingM) : [0];
+  const offsets = (channel === 'ground' || channel === 'special') ? computeCorridorDropOffsets(count, spacingM) : [0];
   const dropPoints = offsets.map((offsetM, idx) => ({
     index: idx,
     offsetM,
@@ -1563,7 +1563,7 @@ export function createCommandAndOverlayLayer({
 
   function setDeployPreferredTier(tier) {
     deployPreferredTier = normalizeDeliveryTier(tier);
-    if (deployPreview && deployPreview.channel === 'ground') {
+    if (deployPreview && (deployPreview.channel === 'ground' || deployPreview.channel === 'special')) {
       deployPreview = {
         ...deployPreview,
         preferredTier: deployPreferredTier,
@@ -1574,7 +1574,7 @@ export function createCommandAndOverlayLayer({
   function setDeployPreview(preview) {
     if (preview && preview.point) {
       const next = { ...preview, point: { ...preview.point } };
-      if (next.channel === 'ground' && !next.preferredTier && deployPreferredTier) {
+      if ((next.channel === 'ground' || next.channel === 'special') && !next.preferredTier && deployPreferredTier) {
         next.preferredTier = deployPreferredTier;
       }
       deployPreview = next;
@@ -2535,7 +2535,7 @@ export function createCommandAndOverlayLayer({
         : (model.channel === 'plane' ? pal.plane : (model.channel === 'heli' ? pal.heli : pal.ground));
       const inb = model.inbound;
 
-      if (model.channel === 'ground') {
+      if (model.channel === 'ground' || model.channel === 'special') {
         // 方案 H · 融合立体可读：贴地停机垫 + 全息虚影 + 竖线锚针剪影芯片（定稿见 V003 预览）
         drawGroundDeployHoloPreview(ctx, { dp, model, gy, pal, projectFn, groundHeightFn, currentSpan });
       } else if (model.channel === 'heli') {

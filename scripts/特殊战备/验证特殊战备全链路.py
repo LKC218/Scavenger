@@ -29,7 +29,7 @@ def ensure_server():
     if is_server_alive():
         return None
     proc = subprocess.Popen(
-        [sys.executable, "-X", "utf8", "-B", str(ROOT / "scripts" / "启动主服务.py"), "--no-open"],
+        [sys.executable, "-X", "utf8", "-B", str(ROOT / "scripts" / "启动主服务.py"), "serve"],
         cwd=str(ROOT),
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -91,9 +91,9 @@ def run_browser_suite(channel: str | None = None) -> dict:
             await window.__SCV_MAP__.setCameraView?.(24, 86, 46, 0.25);
             return await window.__SCV_HORDE_LAB__.spawnSpecialBotAt(24, 86);
         }""")
-        assert lab_spawn.get("ok"), f"尸群实验室投放战犬失败: {lab_spawn}"
+        assert lab_spawn.get("ok"), f"尸群实验室投放机器人蜘蛛失败: {lab_spawn}"
         assert not lab_spawn.get("fallbackReason"), f"实验室未加载正式 GLB: {lab_spawn}"
-        time.sleep(1.35)
+        time.sleep(2.8)
         lab_snap = page.evaluate("""() => ({
             botState: window.__SCV_HORDE_LAB__.getSpecialBotState(),
             combatStats: window.__SCV_HORDE__?.getCombatStats?.() || null,
@@ -108,6 +108,22 @@ def run_browser_suite(channel: str | None = None) -> dict:
         if channel == "chrome":
             page.screenshot(path=str(SHOTS_DIR / "01-horde-lab-flame.png"))
         assert lab_snap["frameErrors"]["count"] == 0, f"实验室帧循环报错: {lab_snap['frameErrors']}"
+        assert lab_snap["botState"]["burningZombies"] > 0 or lab_snap["botState"]["activePatches"] > 0, f"实验室未触发喷火与丧尸仇恨引燃: {lab_snap['botState']}"
+        # 校验近景 60Hz 骨骼动画 LOD 不被远摄相机高度误锁低帧，并验证 clearVehicles 彻底清零运行池无幽灵残留
+        lab_lod_and_clear = page.evaluate("""() => {
+            const before = window.__SCV_SPECIAL_UNITS__.getSnapshot();
+            const firstUnit = before?.pool?.units?.[0] || null;
+            window.__SCV_HORDE_LAB__.clearVehicles();
+            window.__SCV_SPECIAL_UNITS__.clear();
+            const after = window.__SCV_SPECIAL_UNITS__.getSnapshot();
+            return {
+                lodInterval: firstUnit ? firstUnit.lastLodIntervalSec : null,
+                afterPoolActive: after?.pool?.activeCount ?? -1,
+                afterPoolWrecks: after?.pool?.wreckCount ?? -1,
+            };
+        }""")
+        assert lab_lod_and_clear["lodInterval"] == 0, f"近景特写骨骼 LOD 被误降频: {lab_lod_and_clear}"
+        assert lab_lod_and_clear["afterPoolActive"] == 0 and lab_lod_and_clear["afterPoolWrecks"] == 0, f"清空载具后存在特殊战备运行池泄漏: {lab_lod_and_clear}"
         report["hordeLab"] = {
             "spawnOk": True,
             "formalGlb": not lab_spawn.get("fallbackReason"),
@@ -140,24 +156,37 @@ def run_browser_suite(channel: str | None = None) -> dict:
         time.sleep(0.35)
         special_cards = page.evaluate("() => Array.from(document.querySelectorAll('#deploy-vehicle-list .ui-portrait-card[data-slug]')).map(el => el.dataset.slug)")
         assert "SP_ZHONGYA_04_FLAME" in special_cards, f"特殊分类未列出 ZHONGYA-04: {special_cards}"
+        # 3b) 验证点击「07 特殊」卡片可展开三档旋翼运输机选机浮盘（CH-47 / CH-53 / V-22）
+        page.click('#deploy-vehicle-list .ui-portrait-card[data-slug="SP_ZHONGYA_04_FLAME"]')
+        time.sleep(0.35)
+        flyout_tiers = page.evaluate("""() => Array.from(document.querySelectorAll('[data-flyout-tier]')).map(el => el.dataset.flyoutTier)""")
+        assert set(["ch47", "ch53", "v22"]).issubset(set(flyout_tiers)), f"特殊战备未展开三档旋翼选机浮盘: {flyout_tiers}"
         if channel == "chrome":
             page.screenshot(path=str(SHOTS_DIR / "03-play-deploy-special-cat.png"))
         page.click("#btn-close-deploy")
         time.sleep(0.35)
 
         play_res = page.evaluate("""async () => {
-            await window.__SCV_MAP__.setCameraView?.(24, 86, 56, 0.2);
-            const airdrop = await window.__SCV_SPECIAL_UNITS__.airdropAt(14, 84, 'ch53');
-            const instant = await window.__SCV_SPECIAL_UNITS__.deployAt(28, 88);
+            await window.__SCV_MAP__.setCameraView?.(24, 86, 62, 0.2);
+            const ch53 = await window.__SCV_SPECIAL_UNITS__.airdropAt(6, 84, 'ch53');
+            const ch47 = await window.__SCV_SPECIAL_UNITS__.airdropAt(22, 84, 'ch47');
+            const v22 = await window.__SCV_SPECIAL_UNITS__.airdropAt(38, 84, 'v22');
+            const instant = await window.__SCV_SPECIAL_UNITS__.deployAt(28, 96);
             return {
-                airdropOk: Boolean(airdrop?.ok),
-                airdropTier: airdrop?.airdropJob?.aircraftLabel || '',
+                ch53Ok: Boolean(ch53?.ok),
+                ch53Mode: ch53?.airdropJob?.deliveryMode || '',
+                ch47Ok: Boolean(ch47?.ok),
+                ch47Mode: ch47?.airdropJob?.deliveryMode || '',
+                v22Ok: Boolean(v22?.ok),
+                v22Mode: v22?.airdropJob?.deliveryMode || '',
                 instantOk: Boolean(instant?.ok),
                 unitId: instant?.unitId || null,
             };
         }""")
-        assert play_res["airdropOk"], f"/play CH-53K 空运战犬失败: {play_res}"
-        assert play_res["instantOk"], f"/play 直接部署战犬失败: {play_res}"
+        assert play_res["ch53Ok"] and play_res["ch53Mode"] == "long_sling", f"/play CH-53K 空运失败: {play_res}"
+        assert play_res["ch47Ok"] and play_res["ch47Mode"] == "dual_hook_sling", f"/play CH-47F 双钩空运失败: {play_res}"
+        assert play_res["v22Ok"] and play_res["v22Mode"] == "tiltrotor_hover", f"/play V-22 短索空运失败: {play_res}"
+        assert play_res["instantOk"], f"/play 直接部署机器人蜘蛛失败: {play_res}"
         time.sleep(1.5)
         play_snap = page.evaluate("""() => ({
             special: window.__SCV_SPECIAL_UNITS__.getSnapshot(),
@@ -170,8 +199,10 @@ def run_browser_suite(channel: str | None = None) -> dict:
             "deployDeckCards": deck_cards["deckCount"],
             "deployArmorCards": armor_cards,
             "deploySpecialCards": special_cards,
-            "airdropOk": play_res["airdropOk"],
-            "airdropLabel": play_res["airdropTier"],
+            "flyoutTiers": flyout_tiers,
+            "ch53Mode": play_res["ch53Mode"],
+            "ch47Mode": play_res["ch47Mode"],
+            "v22Mode": play_res["v22Mode"],
             "instantOk": play_res["instantOk"],
             "poolActive": (play_snap["special"]["pool"] or {}).get("activeCount", 0),
         }

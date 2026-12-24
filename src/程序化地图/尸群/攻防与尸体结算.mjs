@@ -249,7 +249,26 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   const burnOwner = new Int32Array(capacity), burnSource = new Array(capacity);
   const affectedId = new Uint32Array(capacity);
   const affectedSlots = new Uint32Array(capacity), affectedIndex = new Int32Array(capacity).fill(-1);
+  const meltStartTick = new Int32Array(capacity).fill(-1), meltDurationTicks = new Int32Array(capacity);
+  const meltedCap = 256, meltedX = new Float64Array(meltedCap), meltedZ = new Float64Array(meltedCap);
+  let meltedHead = 0, meltedCount = 0;
+  const fireMeltTtlTicks = Math.max(1, Math.ceil(2.6 / rules.fixedDt - 1e-9));
   let affectedCount = 0, burningCount = 0, labStep = null;
+  const isFireSource = kind => kind === FLAME || kind === RESIDUAL_FIRE || kind === COOK_OFF;
+  function enqueueMelted(px, pz) {
+    const idx = meltedCount < meltedCap ? (meltedHead + meltedCount++) % meltedCap : meltedHead;
+    if (meltedCount === meltedCap && idx === meltedHead) meltedHead = (meltedHead + 1) % meltedCap;
+    meltedX[idx] = px;
+    meltedZ[idx] = pz;
+  }
+  function markCorpseMelting(slot, tick) {
+    const dur = Math.max(1, Math.min(corpseTtlTicks, fireMeltTtlTicks));
+    meltStartTick[slot] = tick;
+    meltDurationTicks[slot] = dur;
+    const nextUntil = tick + dur;
+    stateUntilTick[slot] = stateUntilTick[slot] > tick ? Math.min(stateUntilTick[slot], nextUntil) : nextUntil;
+    hitFlash[slot] = -1.005;
+  }
   const defaultProfile = deriveSpecialUnitCombatProfile(undefined, scales);
   const coneResult = {hitCount: 0, killCount: 0, ignitedCount: 0};
   const fireResult = {hitCount: 0, killCount: 0};
@@ -479,6 +498,12 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   }
 
   function retireCorpse(slot, tick) {
+    if (meltStartTick[slot] >= 0) {
+      enqueueMelted(x[slot], z[slot]);
+      meltStartTick[slot] = -1;
+      meltDurationTicks[slot] = 0;
+      hitFlash[slot] = 0;
+    }
     flags[slot] &= ~ACTIVE_CORPSE;
     stateUntilTick[slot] = Math.max(tick, state.stateSinceTick[slot]);
     state.dyingCount--;
@@ -493,6 +518,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
 
   function killZombie(slot, tick, sourceKind) {
     if (!isAlive(slot)) return false;
+    const wasFireKill = isFireSource(sourceKind) || burnRemainingSec[slot] > 0;
     clearFire(slot);
     hp[slot] = 0;
     flags[slot] &= ~(ALIVE | AGGRO | IN_COVER);
@@ -516,6 +542,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       }
     }
     if (maxCorpses === 0) {
+      if (wasFireKill) enqueueMelted(x[slot], z[slot]);
       flags[slot] &= ~ACTIVE_CORPSE;
       stateUntilTick[slot] = tick;
       corpsesEvictedByCap++;
@@ -526,12 +553,15 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       corpseSlots[(corpseHead + corpseCount) % capacity] = slot;
       corpseCount++;
       state.dyingCount++;
+      if (wasFireKill) markCorpseMelting(slot, tick);
+      else { meltStartTick[slot] = -1; meltDurationTicks[slot] = 0; }
     }
     return true;
   }
 
   // V2：全员死亡均跳过慢倒地动画直接爆开成血块；返回值 1=轻武器紧凑脆爆，2=重火力/爆炸/碾压剧烈爆散
   function resolveKillGibTier(amount, slotMaxHp, sourceKind, isBlastCore = false) {
+    if (sourceKind === FLAME || sourceKind === RESIDUAL_FIRE) return 0;
     if (sourceKind === CRUSH) return 2;
     const baseMax = slotMaxHp > 1e-6 ? slotMaxHp : state.defaultHp;
     if (sourceKind === FIXED_WING && amount >= baseMax * 0.9) return 2;
@@ -542,7 +572,11 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
 
   function damageZombie(slot, amount, tick, sourceKind, outFeedback = null, unitId = 0,
     dirX = 0, dirY = 0, dirZ = 0, impulse = 0, isBlastCore = false, blastDistM = 0, blastOuterM = 0) {
-    hitFlash[slot] = 1;
+    if (isFireSource(sourceKind)) {
+      if (hitFlash[slot] >= 0 || hitFlash[slot] > -0.82) hitFlash[slot] = -0.86;
+    } else {
+      hitFlash[slot] = 1;
+    }
     hp[slot] = Math.max(0, hp[slot] - amount);
     const killed = hp[slot] <= 0 && killZombie(slot, tick, sourceKind);
     const gibTier = killed ? resolveKillGibTier(amount, maxHp[slot], sourceKind, isBlastCore) : 0;
@@ -626,6 +660,9 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
         burnRemainingSec[i] = remaining > dt + 1e-9 ? remaining - dt : 0;
         if (!burnRemainingSec[i]) burningCount--;
       }
+      if (burnRemainingSec[i] > 0 || patchSlowSec[i] > 0) {
+        hitFlash[i] = -(0.42 + 0.58 * clamp01(Math.max(burnRemainingSec[i] / 2.2, patchSlowSec[i] > 0 ? 0.65 : 0)));
+      }
       if (!burnRemainingSec[i] && !flinchRemainingSec[i] && !patchSlowSec[i]) clearFire(i);
     }
   }
@@ -639,7 +676,15 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
     const vehicle = slotOf(combatUnitId);
     const originY = vehicle >= 0 ? v.y[vehicle] + v.heightM[vehicle] * 0.7 : 0;
     for (let i = 0; i < state.count; i++) {
-      if (!(flags[i] & ALIVE) || !isPointInFlameCone(originX, originZ, yawRad, x[i], z[i],
+      const alive = (flags[i] & ALIVE) !== 0;
+      if (!alive) {
+        if ((flags[i] & ACTIVE_CORPSE) === ACTIVE_CORPSE && meltStartTick[i] < 0 &&
+          isPointInFlameCone(originX, originZ, yawRad, x[i], z[i], f.rangeM, f.cosHalfAngle, f.minRangeM)) {
+          markCorpseMelting(i, state.tick);
+        }
+        continue;
+      }
+      if (!isPointInFlameCone(originX, originZ, yawRad, x[i], z[i],
         f.rangeM, f.cosHalfAngle, f.minRangeM)) continue;
       if (hasLineOfSight(originX, originY, originZ, x[i], y[i] + HORDE_ROLE_TABLE[roleIdx[i]].heightM * scale[i] * 0.5, z[i]) === false) continue;
       coneResult.hitCount++;
@@ -660,6 +705,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       burnSlowFactor[i] = clamp01(f.slowFactor);
       burnOwner[i] = combatUnitId;
       burnSource[i] = source;
+      hitFlash[i] = -0.96;
     }
     return coneResult;
   }
@@ -674,9 +720,14 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       const px = p.x, pz = p.z, radiusSq = p.radiusM * p.radiusM;
       const duration = Math.min(dt, p.remainingSec), damage = p.dps * duration;
       for (let i = 0; i < state.count; i++) {
-        if (!(flags[i] & ALIVE)) continue;
         const dx = x[i] - px, dz = z[i] - pz;
         if (dx * dx + dz * dz > radiusSq) continue;
+        if (!(flags[i] & ALIVE)) {
+          if ((flags[i] & ACTIVE_CORPSE) === ACTIVE_CORPSE && meltStartTick[i] < 0) {
+            markCorpseMelting(i, state.tick);
+          }
+          continue;
+        }
         fireResult.hitCount++;
         if (damage > 0) damageZombie(i, damage, state.tick, RESIDUAL_FIRE, null, p.ownerUnitId);
         if (!(flags[i] & ALIVE)) {
@@ -686,6 +737,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
         trackFire(i);
         patchSlowFactor[i] = patchSlowSec[i] > 0 ? Math.min(patchSlowFactor[i], p.slowFactor) : p.slowFactor;
         patchSlowSec[i] = Math.max(patchSlowSec[i], duration);
+        if (hitFlash[i] >= 0 || hitFlash[i] > -0.78) hitFlash[i] = -0.78;
       }
     }
     return fireResult;
@@ -1004,7 +1056,11 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   function advanceRemains(tick = state.tick) {
     if (disposed) return;
     const decay = rules.hitFlashDecayPerSec * rules.fixedDt;
-    for (let i = 0; i < capacity; i++) if (hitFlash[i] > 0) hitFlash[i] = Math.max(0, hitFlash[i] - decay);
+    for (let i = 0; i < capacity; i++) {
+      const hf = hitFlash[i];
+      if (hf > 0) hitFlash[i] = Math.max(0, hf - decay);
+      else if (hf < 0 && (flags[i] & ALIVE) && affectedIndex[i] < 0) hitFlash[i] = Math.min(0, hf + decay * 0.4);
+    }
     // 策略修改只影响新入池项，后入池项可能先到期。保留未到期项的 FIFO 顺序。
     let retained = 0;
     for (let j = 0; j < corpseCount; j++) {
@@ -1012,7 +1068,13 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       if (tick >= stateUntilTick[slot]) {
         retireCorpse(slot, tick);
         corpsesRecycledByTtl++;
-      } else corpseSlots[(corpseHead + retained++) % capacity] = slot;
+      } else {
+        if (meltStartTick[slot] >= 0) {
+          const progress = clamp01((tick - meltStartTick[slot]) / Math.max(1, meltDurationTicks[slot]));
+          hitFlash[slot] = -1.005 - progress * 0.995;
+        }
+        corpseSlots[(corpseHead + retained++) % capacity] = slot;
+      }
     }
     corpseCount = retained;
     retained = 0;
@@ -1135,6 +1197,9 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
       stateUntilTick[i] = state.tick;
     }
     hitFlash.fill(0);
+    meltStartTick.fill(-1);
+    meltDurationTicks.fill(0);
+    meltedHead = meltedCount = 0;
     state.dyingCount = 0;
     corpseHead = corpseCount = 0;
     reservedVehicleEvents = 0;
@@ -1182,9 +1247,50 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
   if (engine) engine.setCombatHooks({beforeStep, afterStep, onReset: reset, externalRemainsManaged: true,
     meleeReachM: rules.melee.reachM, meleeMaxHeightDeltaM: rules.melee.maxHeightDeltaM});
 
+  function sampleBurningVisuals(outX, outY, outZ, outKind, maxCount, focusX = 0, focusZ = 0) {
+    if (disposed || !maxCount || maxCount <= 0) return 0;
+    let n = 0;
+    const liveCap = Math.min(maxCount, Math.ceil(maxCount * 0.65));
+    const stepLive = affectedCount > liveCap ? Math.max(1, Math.floor(affectedCount / liveCap)) : 1;
+    for (let j = 0; j < affectedCount && n < liveCap; j += stepLive) {
+      const slot = affectedSlots[j];
+      if (!isAlive(slot) || (burnRemainingSec[slot] <= 0 && patchSlowSec[slot] <= 0)) continue;
+      const dx = x[slot] - focusX, dz = z[slot] - focusZ;
+      if (dx * dx + dz * dz > 160 * 160) continue;
+      outX[n] = x[slot];
+      outY[n] = y[slot] + HORDE_ROLE_TABLE[roleIdx[slot]].heightM * scale[slot] * 0.72;
+      outZ[n] = z[slot];
+      outKind[n++] = 0;
+    }
+    const meltStep = corpseCount > (maxCount - n) ? Math.max(1, Math.floor(corpseCount / Math.max(1, maxCount - n))) : 1;
+    for (let j = 0; j < corpseCount && n < maxCount; j += meltStep) {
+      const slot = corpseSlots[(corpseHead + j) % capacity];
+      if (meltStartTick[slot] < 0) continue;
+      const dx = x[slot] - focusX, dz = z[slot] - focusZ;
+      if (dx * dx + dz * dz > 160 * 160) continue;
+      outX[n] = x[slot];
+      outY[n] = y[slot] + 0.25;
+      outZ[n] = z[slot];
+      outKind[n++] = 1;
+    }
+    return n;
+  }
+
+  function drainMeltedCorpses(consume) {
+    if (disposed || !meltedCount || typeof consume !== 'function') return 0;
+    const drained = meltedCount;
+    for (let k = 0; k < drained; k++) {
+      const idx = (meltedHead + k) % meltedCap;
+      consume(meltedX[idx], meltedZ[idx]);
+    }
+    meltedHead = meltedCount = 0;
+    return drained;
+  }
+
   const api = {
     applyFlameConeTick, applyResidualFireTick, triggerFuelCookOff, getZombieSpeedFactor, step,
     getBurningZombieCount: () => burningCount,
+    sampleBurningVisuals, drainMeltedCorpses,
     setLabStep(callback) { labStep = callback; },
     registerVehicle, syncVehiclePose, unregisterVehicle, getVehicleState, getWrecks, clearWrecks,
     queryDirectSegmentHit, enqueueWeaponImpact, applyWeaponImpact, recordMeleeContact, commitMeleeDamage,

@@ -1,12 +1,8 @@
 import * as THREE from 'three';
 import { ZombieArchiveLoader } from '../../程序化丧尸/丧尸流式加载器.mjs';
 import {
-  createZombieMaterial,
-  getZombieMaterialPreset,
-  getZombieMaterialPresetConfig,
-  setZombieMaterialPreset,
-  subscribeZombieMaterialPreset,
-  ZOMBIE_MATERIAL_PRESET_LIST,
+  createZombieMaterial, getZombieMaterialPreset, getZombieMaterialPresetConfig,
+  setZombieMaterialPreset, setZombieShaderTime, subscribeZombieMaterialPreset, ZOMBIE_MATERIAL_PRESET_LIST,
 } from '../../程序化丧尸/丧尸风格化材质.mjs';
 import { prepareClip, writeClipSample } from '../../程序化丧尸/归档与姿态契约.mjs';
 import {
@@ -803,11 +799,25 @@ export class HordeTieredRenderer {
             col = vInstColor * (0.45 + 0.35 * vLocalUv.y) * uFarToneScale;
           }
 
-          col = max(col, vec3(0.006));
-          float hf = clamp(vHitFlash, 0.0, 1.0);
-          float popPeak = smoothstep(0.58, 1.0, hf);
-          float crimsonTail = smoothstep(0.02, 0.72, hf);
-          col += vec3(0.55, 0.10, 0.06) * (crimsonTail * 0.65) + vec3(1.15, 0.88, 0.72) * (popPeak * 0.72);
+          col = max(col, vec3(0.005));
+          if (vHitFlash > 0.001) {
+            float hf = clamp(vHitFlash, 0.0, 1.0);
+            col += vec3(0.55, 0.10, 0.06) * (smoothstep(0.02, 0.72, hf) * 0.65) + vec3(1.15, 0.88, 0.72) * (smoothstep(0.58, 1.0, hf) * 0.72);
+          } else if (vHitFlash < -0.001) {
+            float zBurn = clamp(-vHitFlash, 0.0, 1.0), zMelt = clamp(-vHitFlash - 1.0, 0.0, 1.0);
+            float cn = fract(sin(dot(floor(vLocalUv * 12.0), vec2(127.1, 311.7)) + vYawSinCos.x * 19.0) * 43758.5453);
+            if (zMelt > 0.004) {
+              float cut = smoothstep(0.22, 0.98, zMelt);
+              float dn = cn * 0.76 + (1.0 - vLocalUv.y) * 0.24;
+              if (dn < cut) discard;
+              col = mix(col, vec3(0.024, 0.020, 0.017), 0.92);
+              float mEdge = smoothstep(cut + 0.26, cut, dn) * smoothstep(0.08, 0.26, zMelt) * (1.0 - smoothstep(0.88, 1.0, zMelt));
+              col += vec3(1.16, 0.36, 0.025) * (mEdge * 1.35) + vec3(0.60, 0.14, 0.01) * (smoothstep(0.55, 0.85, cn) * (1.0 - zMelt * 0.65) * 0.55);
+            } else {
+              col = mix(col, vec3(0.028, 0.024, 0.020), zBurn * 0.84);
+              col += vec3(1.02, 0.25, 0.02) * (smoothstep(0.45, 0.82, cn) * zBurn * mix(1.0, 0.55, vLocalUv.y) * 0.85);
+            }
+          }
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -2020,6 +2030,7 @@ export class HordeTieredRenderer {
       this._stepFlingKinematics(kinDt, state);
     }
     this._farTimeUniform.value = simTimeSec;
+    setZombieShaderTime(simTimeSec);
     if (this._farImpostorUniforms) this._farImpostorUniforms.uCameraSpan.value = effectiveSpan;
 
     // 1) 提取 6 个视锥平面到 Float32Array（零临时 Vector3）
@@ -2102,7 +2113,9 @@ export class HordeTieredRenderer {
       let isBlastCorpse = false;
       if ((fl & ALIVE_FLAG) === 0 && (fl & DYING_FLAG) !== 0) {
         const eid = sId[i] >>> 0;
-        if (blastCorpseId[i] === eid && eid !== 0) {
+        if (sHit[i] < -1.0) {
+          // SCAV-157：火杀/过火烧融尸体绕过瞬隐剔除，完整保留倒伏->塌陷->焦蚀融解全过程
+        } else if (blastCorpseId[i] === eid && eid !== 0) {
           isBlastCorpse = true;
         } else if (gibHiddenId[i] === eid && eid !== 0) {
           if (popHideAtSec[i] <= 0 || safeTimeSec >= popHideAtSec[i]) {
@@ -2434,25 +2447,17 @@ export class HordeTieredRenderer {
           const dst = roleWriteCounts[roleIdx]++;
           const matArr = batch.mesh.instanceMatrix.array;
           const mOff = dst * 16;
-          const nearScaleY = isDyingCorpse ? indScale * (1 - sinkEase * 0.45) : indScale;
-          const nearPosY = isDyingCorpse ? (py - sinkEase * (roleSpec.heightM * 0.42)) : py;
-          // 近个体 GLB 已烘焙 restScale，严禁二次乘 restScale，仅乘个体 scale[i]；叠加受击弹性后倾/抛飞倾斜
-          matArr[mOff] = cy * indScale;
-          matArr[mOff + 1] = 0;
-          matArr[mOff + 2] = -syaw * indScale;
-          matArr[mOff + 3] = 0;
-          matArr[mOff + 4] = leanX * nearScaleY;
-          matArr[mOff + 5] = nearScaleY;
-          matArr[mOff + 6] = leanZ * nearScaleY;
-          matArr[mOff + 7] = 0;
-          matArr[mOff + 8] = syaw * indScale;
-          matArr[mOff + 9] = 0;
-          matArr[mOff + 10] = cy * indScale;
-          matArr[mOff + 11] = 0;
-          matArr[mOff + 12] = px;
-          matArr[mOff + 13] = nearPosY;
-          matArr[mOff + 14] = pz;
-          matArr[mOff + 15] = 1;
+          const isMeltingCorpse = isDyingCorpse && hitVal < -1.0;
+          const meltU = isMeltingCorpse ? clamp(-(hitVal + 1.0), 0, 1) : 0;
+          const meltP = isMeltingCorpse ? clamp((meltU - 0.20) / 0.80, 0, 1) : 0;
+          const meltEase = meltP * meltP * (3 - 2 * meltP);
+          const nearScaleXZ = isMeltingCorpse ? indScale * (1 + meltEase * 0.32) : indScale;
+          const nearScaleY = isMeltingCorpse ? indScale * Math.max(0.08, 1 - meltEase * 0.92) : (isDyingCorpse ? indScale * (1 - sinkEase * 0.45) : indScale);
+          const nearPosY = isMeltingCorpse ? (py - meltEase * (roleSpec.heightM * 0.08)) : (isDyingCorpse ? (py - sinkEase * (roleSpec.heightM * 0.42)) : py);
+          matArr[mOff] = cy * nearScaleXZ; matArr[mOff + 1] = 0; matArr[mOff + 2] = -syaw * nearScaleXZ; matArr[mOff + 3] = 0;
+          matArr[mOff + 4] = leanX * nearScaleY; matArr[mOff + 5] = nearScaleY; matArr[mOff + 6] = leanZ * nearScaleY; matArr[mOff + 7] = 0;
+          matArr[mOff + 8] = syaw * nearScaleXZ; matArr[mOff + 9] = 0; matArr[mOff + 10] = cy * nearScaleXZ; matArr[mOff + 11] = 0;
+          matArr[mOff + 12] = px; matArr[mOff + 13] = nearPosY; matArr[mOff + 14] = pz; matArr[mOff + 15] = 1;
 
           const clip = slot.clips[resolvedCode] || slot.clips[0];
           const pOff = dst * 4;
@@ -2488,6 +2493,8 @@ export class HordeTieredRenderer {
                 } else {
                   sampleTime = blastCorpseElapsed * 2.8;
                 }
+              } else if (isMeltingCorpse) {
+                sampleTime = rawElapsed * Math.max(1.55, speedScale);
               } else {
                 const dDelay = animDeathDelay[i];
                 if (rawElapsed < dDelay) {
@@ -2573,40 +2580,29 @@ export class HordeTieredRenderer {
 
           if (isDyingCorpse && (!isRadialBlastCorpse || blastCorpseElapsed >= 0)) {
             // 倒地尸体贴平矩阵：放射倒伏体在波前扫过后的 0.18s 内顺次由 0° 拍平至 84°（避免一帧凭空卧倒）
-            const fallProg = isRadialBlastCorpse ? clamp(blastCorpseElapsed / 0.18, 0, 1) : 1.0;
+            const isMeltFar = hitVal < -1.0;
+            const meltF = isMeltFar ? clamp(-(hitVal + 1.0), 0, 1) : 0;
+            const meltFP = isMeltFar ? clamp((meltF - 0.20) / 0.80, 0, 1) : 0;
+            const meltFEase = meltFP * meltFP * (3 - 2 * meltFP);
+            const fallProg = isRadialBlastCorpse ? clamp(blastCorpseElapsed / 0.18, 0, 1) : (isMeltFar ? clamp(meltF / 0.22, 0, 1) : 1.0);
             const fallEase = fallProg * (2.0 - fallProg);
-            const tiltRad = fallEase * 1.46607657; // 0° -> 84°
+            const tiltRad = fallEase * 1.46607657;
             const sinTilt = fallProg >= 1.0 ? CORPSE_SIN_TILT : Math.sin(tiltRad);
             const cosTilt = fallProg >= 1.0 ? CORPSE_COS_TILT : Math.cos(tiltRad);
-            const lenScale = hScale * (1.0 - 0.12 * fallEase);
-            const yCompress = 1 - sinkEase * 0.45;
+            const rMelt = isMeltFar ? rScale * (1 + meltFEase * 0.32) : rScale;
+            const lenScale = hScale * (1.0 - 0.12 * fallEase) * (isMeltFar ? (1 + meltFEase * 0.14) : 1);
+            const yCompress = isMeltFar ? Math.max(0.08, 1 - meltFEase * 0.92) : (1 - sinkEase * 0.45);
             const thickScale = rScale * (1.0 - 0.56 * fallEase) * yCompress;
-            const corpsePosY = py + 0.05 * fallEase - sinkEase * (roleSpec.heightM * 0.42);
-            farMatArr[mOff] = cy * rScale;
-            farMatArr[mOff + 1] = 0;
-            farMatArr[mOff + 2] = -syaw * rScale;
-            farMatArr[mOff + 3] = 0;
-            farMatArr[mOff + 4] = syaw * sinTilt * lenScale;
-            farMatArr[mOff + 5] = cosTilt * lenScale * yCompress;
-            farMatArr[mOff + 6] = cy * sinTilt * lenScale;
-            farMatArr[mOff + 7] = 0;
-            farMatArr[mOff + 8] = syaw * cosTilt * thickScale;
-            farMatArr[mOff + 9] = -sinTilt * thickScale;
-            farMatArr[mOff + 10] = cy * cosTilt * thickScale;
-            farMatArr[mOff + 11] = 0;
-            farMatArr[mOff + 12] = px;
-            farMatArr[mOff + 13] = corpsePosY;
-            farMatArr[mOff + 14] = pz;
-            farMatArr[mOff + 15] = 1;
-
+            const corpsePosY = isMeltFar ? (py + 0.04 * (1 - meltFEase)) : (py + 0.05 * fallEase - sinkEase * (roleSpec.heightM * 0.42));
+            farMatArr[mOff] = cy * rMelt; farMatArr[mOff + 1] = 0; farMatArr[mOff + 2] = -syaw * rMelt; farMatArr[mOff + 3] = 0;
+            farMatArr[mOff + 4] = syaw * sinTilt * lenScale; farMatArr[mOff + 5] = cosTilt * lenScale * yCompress; farMatArr[mOff + 6] = cy * sinTilt * lenScale; farMatArr[mOff + 7] = 0;
+            farMatArr[mOff + 8] = syaw * cosTilt * thickScale; farMatArr[mOff + 9] = -sinTilt * thickScale; farMatArr[mOff + 10] = cy * cosTilt * thickScale; farMatArr[mOff + 11] = 0;
+            farMatArr[mOff + 12] = px; farMatArr[mOff + 13] = corpsePosY; farMatArr[mOff + 14] = pz; farMatArr[mOff + 15] = 1;
             const corpseTone = 0.56 * farTone;
-            farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff] * corpseTone;
-            farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1] * corpseTone;
-            farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2] * corpseTone;
-            farPhaseArr[actualFarImpostor] = -1.0;
-            farFreqArr[actualFarImpostor] = 0.0;
+            farColArr[cOff] = ROLE_IMPOSTOR_RGB[rOff] * corpseTone; farColArr[cOff + 1] = ROLE_IMPOSTOR_RGB[rOff + 1] * corpseTone; farColArr[cOff + 2] = ROLE_IMPOSTOR_RGB[rOff + 2] * corpseTone;
+            farPhaseArr[actualFarImpostor] = -1.0; farFreqArr[actualFarImpostor] = 0.0;
             farRoleArr[actualFarImpostor] = roleIdx < 7 ? roleIdx : (roleIdx % 7);
-            farHitArr[actualFarImpostor] = 0.0;
+            farHitArr[actualFarImpostor] = hitVal < 0 ? hitVal : 0.0;
           } else {
             farMatArr[mOff] = cy * rScale;
             farMatArr[mOff + 1] = 0;

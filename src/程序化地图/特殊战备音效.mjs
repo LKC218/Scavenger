@@ -240,11 +240,11 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     if (now < (nextSteps.get(id) ?? 0)) return false;
     const mix = spatialMix(frame.ctx, pos, frame.prefs);
     if (!mix) return false;
-    nextSteps.set(id, now + 0.36 - speed * 0.24);
+    nextSteps.set(id, now + 0.58 - speed * 0.22);
     const voice = createVoice(id, pos, frame, mix);
-    pulse(voice, 'triangle', 118, 48, 0.13 + speed * 0.11, 0.115);
-    pulse(voice, 'noise', 2150, 2.4, 0.22, 0.068);
-    pulse(voice, 'sine', 480, 740 + speed * 260, 0.032, 0.095, 0.016);
+    pulse(voice, 'triangle', 84, 34, 0.17 + speed * 0.13, 0.165);
+    pulse(voice, 'noise', 1650, 2.0, 0.24, 0.088);
+    pulse(voice, 'sine', 340, 520 + speed * 190, 0.036, 0.125, 0.02);
     return true;
   }
 

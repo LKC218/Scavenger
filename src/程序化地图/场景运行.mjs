@@ -483,24 +483,18 @@ export class TacticalVehicleAndCombatSystem {
           if (isHeavyGib) this._drainGibCount++;
           this._drainDeathSumX += evt.x;
           this._drainDeathSumZ += evt.z;
-          // 重型爆炸（>=9m）外环避免每个死点都盖圆斑红豆：内圈/重度解体全盖，中/外圈以 42% 采样留放射血滑痕，配合满地放射状倒尸更写实
+          const isFireKill = evt.sourceKind === DAMAGE_SOURCES.FLAME || evt.sourceKind === DAMAGE_SOURCES.RESIDUAL_FIRE || evt.sourceKind === DAMAGE_SOURCES.COOK_OFF;
           const eid = (evt.zombieId >>> 0) || (this._drainDeathCount * 2654435761) >>> 0;
           const hBlood = ((eid * 1597334677) >>> 0) / 4294967296;
-          const shouldStampBlood = bOuter < 9.0 || bDist < bOuter * 0.36 || isCrush || hBlood < 0.42;
-          if (shouldStampBlood) {
-            this.bloodSeaLayer?.stampKill(
-              evt.x,
-              evt.z,
-              evt.yaw,
-              isCrush ? 'crush' : (isHeavyGib ? 'gib' : 'kill'),
-              evt.dirX || 0,
-              evt.dirZ || 0,
-            );
-          }
-          // 爆心/直击解体沉淀立体暗红血块；重型爆炸外环主要由放射状倒伏尸堆承接视觉体量
-          const shouldScatterChunk = bOuter < 9.0 || bDist < bOuter * 0.42 || (this._drainDeathCount & 3) === 0;
-          if (shouldScatterChunk && (this._drainDeathCount <= 120 || (this._drainDeathCount & 3) === 0)) {
-            this.vfxEngine?.scatterZombieBloodChunks?.(evt.x, evt.z, evt.dirX || 0, evt.dirZ || 0, isHeavyGib, this._drainNowSec);
+          if (isFireKill) {
+            if (evt.sourceKind === DAMAGE_SOURCES.COOK_OFF && hBlood < 0.35) this.bloodSeaLayer?.stampCharSpot?.(evt.x, evt.z, 1.65);
+          } else {
+            const shouldStampBlood = bOuter < 9.0 || bDist < bOuter * 0.36 || isCrush || hBlood < 0.42;
+            if (shouldStampBlood) this.bloodSeaLayer?.stampKill(evt.x, evt.z, evt.yaw, isCrush ? 'crush' : (isHeavyGib ? 'gib' : 'kill'), evt.dirX || 0, evt.dirZ || 0);
+            const shouldScatterChunk = bOuter < 9.0 || bDist < bOuter * 0.42 || (this._drainDeathCount & 3) === 0;
+            if (shouldScatterChunk && (this._drainDeathCount <= 120 || (this._drainDeathCount & 3) === 0)) {
+              this.vfxEngine?.scatterZombieBloodChunks?.(evt.x, evt.z, evt.dirX || 0, evt.dirZ || 0, isHeavyGib, this._drainNowSec);
+            }
           }
           // 爆炸击杀分层：累计真实爆炸击杀数，中圈按波前抽样接管 10~52 具高抛翻滚尸骸（与地面倒伏尸体严格互斥零重影）
           if (bOuter >= 4.0) {
@@ -564,6 +558,7 @@ export class TacticalVehicleAndCombatSystem {
         return;
       }
       if (evt.type === COMBAT_EVENT_TYPES.BLOOD_BURST && this.vfxEngine) {
+        if (evt.sourceKind === DAMAGE_SOURCES.FLAME || evt.sourceKind === DAMAGE_SOURCES.RESIDUAL_FIRE) return;
         const burstSeq = ++this._drainBloodBurstSeen;
         // 高并发激战（单帧 >18 笔血雾请求）采用确定性步长均匀抽样 + 焦点优先放行，
         // 彻底杜绝数组前 15 只吃光单帧血雾名额、后 500 只一滴血不喷
@@ -2363,7 +2358,7 @@ export class TacticalVehicleAndCombatSystem {
     } else {
       unit.node.position.y -= 0.12;
     }
-    unit.node.visible = this.combatMode === 'g01_vehicles' && !this._editorActive;
+    unit.node.visible = this.combatMode === 'g01_vehicles' && !this._editorActive && !unit.isSpecialUnit;
 
     const ttl = Math.max(0.5, this._wreckTtlSec);
     const fade = Math.min(this._wreckFadeSec, ttl * 0.5);
@@ -2498,7 +2493,7 @@ export class TacticalVehicleAndCombatSystem {
     let tCount = 0;
     for (let i = 0; i < this.heroUnits.length; i++) {
       const u = this.heroUnits[i];
-      if (!u || u.evacuated || u.destroyed || u.alive === false || !u.node?.visible || u.deployInbound?.locked) continue;
+      if (!u || u.evacuated || u.destroyed || u.alive === false || (!u.node?.visible && !u.isSpecialUnit) || u.deployInbound?.locked) continue;
       const pos = u.node.position;
       if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) continue;
       const kind = this._resolveHordeTargetKind(u);
@@ -2515,7 +2510,7 @@ export class TacticalVehicleAndCombatSystem {
       if (!slot) {
         slot = {
           id: '', combatUnitId: 0, x: 0, y: 0, z: 0, yaw: 0,
-          halfWidthM: 1.8, halfLengthM: 3.8, speedMps: 0,
+          halfWidthM: 1.8, halfLengthM: 3.8, speedMps: 0, aggroBonusM: 0, threatBonusM: 0,
           kind: 'ground', role: 'ground', heightM: 0, usesFuelConstraint: false,
           alive: true, active: true, destroyed: false, evacuated: false,
         };
@@ -2523,21 +2518,12 @@ export class TacticalVehicleAndCombatSystem {
       }
       slot.id = u.id;
       slot.combatUnitId = u.combatUnitId;
-      slot.x = pos.x;
-      slot.y = py;
-      slot.z = pos.z;
-      slot.yaw = yaw;
-      slot.halfWidthM = u.halfWidthM;
-      slot.halfLengthM = u.halfLengthM;
-      slot.speedMps = speedMps;
-      slot.kind = kind;
-      slot.role = kind;
-      slot.heightM = heightM;
+      slot.x = pos.x; slot.y = py; slot.z = pos.z; slot.yaw = yaw;
+      slot.halfWidthM = u.halfWidthM; slot.halfLengthM = u.halfLengthM; slot.speedMps = speedMps;
+      slot.aggroBonusM = u.isSpecialUnit ? 28 : 0; slot.threatBonusM = u.isSpecialUnit ? 18 : 0;
+      slot.kind = kind; slot.role = kind; slot.heightM = heightM;
       slot.usesFuelConstraint = Boolean(u.usesFuelConstraint);
-      slot.alive = true;
-      slot.active = true;
-      slot.destroyed = false;
-      slot.evacuated = false;
+      slot.alive = true; slot.active = true; slot.destroyed = false; slot.evacuated = false;
       targets[tCount] = slot;
       tCount++;
 
@@ -2605,7 +2591,7 @@ export class TacticalVehicleAndCombatSystem {
         if (!slot) {
           slot = {
             id: '', combatUnitId: 0, x: 0, y: 0, z: 0, yaw: 0,
-            halfWidthM: 1.4, halfLengthM: 1.4, speedMps: 0,
+            halfWidthM: 1.4, halfLengthM: 1.4, speedMps: 0, aggroBonusM: 0, threatBonusM: 0,
             kind: 'ground', role: 'ground', heightM: 0, usesFuelConstraint: false,
             alive: true, active: true, destroyed: false, evacuated: false,
           };
@@ -2616,21 +2602,14 @@ export class TacticalVehicleAndCombatSystem {
           : (this._sampleSupportZeroAlloc(ext.x, ext.z, 0, this._hordeSupportOut) ? this._hordeSupportOut.y : 0);
         slot.id = String(ext.id || `ext_target_${i + 1}`);
         slot.combatUnitId = Number.isInteger(ext.combatUnitId) && ext.combatUnitId > 0 ? ext.combatUnitId : (900000 + i + 1);
-        slot.x = ext.x;
-        slot.y = ey;
-        slot.z = ext.z;
+        slot.x = ext.x; slot.y = ey; slot.z = ext.z;
         slot.yaw = Number.isFinite(ext.yaw) ? ext.yaw : 0;
         slot.halfWidthM = Number.isFinite(ext.halfWidthM) && ext.halfWidthM > 0 ? ext.halfWidthM : 1.2;
         slot.halfLengthM = Number.isFinite(ext.halfLengthM) && ext.halfLengthM > 0 ? ext.halfLengthM : 1.2;
-        slot.speedMps = 0;
-        slot.kind = 'ground';
-        slot.role = 'ground';
-        slot.heightM = 0;
-        slot.usesFuelConstraint = false;
-        slot.alive = true;
-        slot.active = true;
-        slot.destroyed = false;
-        slot.evacuated = false;
+        slot.aggroBonusM = Number.isFinite(ext.aggroBonusM) ? Math.max(0, ext.aggroBonusM) : 0;
+        slot.threatBonusM = Number.isFinite(ext.threatBonusM) ? Math.max(0, ext.threatBonusM) : 0;
+        slot.speedMps = 0; slot.kind = 'ground'; slot.role = 'ground'; slot.heightM = 0;
+        slot.usesFuelConstraint = false; slot.alive = true; slot.active = true; slot.destroyed = false; slot.evacuated = false;
         targets[tCount] = slot;
         tCount++;
       }
@@ -4893,7 +4872,14 @@ export class TacticalVehicleAndCombatSystem {
    * 停止指定单位并清空任务队列（地面停车、旋翼悬停、固定翼在原地空域盘旋）。
    */
   cancelUnits(ids) {
-    return cancelFleetUnits({ units: this.heroUnits, ids });
+    const stopped = cancelFleetUnits({ units: this.heroUnits, ids });
+    if (stopped.length > 0) {
+      for (let i = 0; i < this.heroUnits.length; i++) {
+        const u = this.heroUnits[i];
+        if (u && stopped.includes(u.id)) u._stopCommandSeq = (u._stopCommandSeq || 0) + 1;
+      }
+    }
+    return stopped;
   }
 
   stopUnit(unitId) {

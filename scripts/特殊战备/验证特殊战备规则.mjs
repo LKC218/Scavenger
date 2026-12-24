@@ -62,7 +62,7 @@ test('轻型单钩吊具、同场上限和四档骨骼采样边界', () => {
     rigKind: 'compact_single_hook', harnessType: 'COMPACT_BOT_CRADLE', dimensions: SPECIAL_UNIT_META[slug].dimensions,
     massTons: 14.5, weightClass: 'heavy', frontZ: 1.42, rearZ: -1.42, halfWidth: 1.52,
     chassisAnchorY: 2.95, turretClearY: 4.46, slingAttachY: 4.02, pendantMinM: 2.0, pendantMaxM: 4.2,
-    unhookBounceClearanceM: 0.22, wakeupSec: 1.35, selfCheckSec: 1.05, allowedRotorTiers: ['ch47', 'ch53', 'v22'],
+    unhookBounceClearanceM: 0.22, wakeupSec: 1.85, selfCheckSec: 1.45, allowedRotorTiers: ['ch47', 'ch53', 'v22'],
   });
   assert.equal(SPECIAL_UNIT_RUNTIME_CAPS.maxActivePerField, 6);
   for (const [distance, interval] of [[0, 0], [179.99, 0], [180, 1 / 15], [349.99, 1 / 15],
@@ -77,8 +77,8 @@ test('生存、机动和双联喷火器基底，三类伤害均关闭友伤', ()
   assert.deepEqual([base.maxHp, base.smokeHp, base.fireHp], [12, 6.6, 3]);
   assert.deepEqual([base.collisionRadiusM, base.halfWidthM, base.halfLengthM, base.heightM], [2.05, 1.58, 1.59, 4.4]);
   assert.deepEqual(base.locomotion, {
-    maxSpeedMps: 8.8, turnRateRadPerSec: 2.6, accelMps2: 6.5, decelMps2: 9.5,
-    gaitNominalSpeedMps: 5.2, gaitScaleMin: 0.65, gaitScaleMax: 1.65,
+    maxSpeedMps: 5.0, turnRateRadPerSec: 1.05, turnAccelRadPerSec2: 2.2, accelMps2: 2.6, decelMps2: 4.0,
+    gaitNominalSpeedMps: 6.8, gaitScaleMin: 0.42, gaitScaleMax: 0.82,
   });
   const rad = 28 * Math.PI / 180;
   assert.deepEqual(base.flamethrower, {
@@ -130,29 +130,36 @@ test('吊运、唤醒、自检、巡逻、点火、泄压与阵亡优先级，�
     assert.ok(state.blendSec >= 0 && state.stateAgeSec >= 0);
   }
   step({ slung: true, firing: true }, 1, L.AIRLIFT_SLUNG, C.IDLE, false);
-  assert.equal(state.timeScale, 0.25);
+  assert.equal(state.timeScale, 0.18);
   step({ justLanded: true }, 0, L.LANDING_WAKE, C.WAKEUP, false);
   assert.equal(state.loop, false);
-  step({ moving: true, firing: true }, 1.34, L.LANDING_WAKE, C.WAKEUP, false);
+  assert.equal(state.timeScale, 0.72);
+  step({ moving: true, firing: true }, 1.84, L.LANDING_WAKE, C.WAKEUP, false);
   step({}, 0.01, L.SELF_CHECK, C.HOP_CHECK);
   assert.equal(state.loop, false);
-  step({}, 1.05, L.IDLE, C.IDLE);
+  assert.equal(state.timeScale, 0.70);
+  step({}, 1.45, L.IDLE, C.IDLE);
+  assert.equal(state.timeScale, 0.58);
   step({}, 4.5, L.SCANNING, C.ANTENNA_SCAN);
-  step({}, 2.4, L.IDLE, C.IDLE);
+  assert.equal(state.timeScale, 0.68);
+  step({}, 3.2, L.IDLE, C.IDLE);
   step({ hasTarget: true }, 5, L.IDLE, C.IDLE);
   step({ speedMps: 0.26 }, 0.1, L.MOVING, C.PATROL);
-  assert.equal(state.timeScale, 0.65);
-  step({ speedMps: 5.2 }, 0.1, L.MOVING, C.PATROL);
-  assert.equal(state.timeScale, 1);
+  assert.equal(state.timeScale, 0.42);
+  step({ speedMps: 5.0 }, 0.1, L.MOVING, C.PATROL);
+  near(state.timeScale, 5.0 / 6.8);
   step({ speedMps: 8.8 }, 0.1, L.MOVING, C.PATROL);
-  assert.equal(state.timeScale, 1.65);
-  assert.equal(computeGaitTimeScale(4, { ...base.locomotion, gaitNominalSpeedMps: 5 }), 0.8);
-  step({ firing: true, moving: true }, 0.44, L.ENGAGING, C.DUAL_PULSE);
+  assert.equal(state.timeScale, 0.82);
+  assert.equal(computeGaitTimeScale(3.5, { ...base.locomotion, gaitNominalSpeedMps: 5 }), 0.7);
+  step({ firing: true, moving: true }, 0.64, L.ENGAGING, C.DUAL_PULSE);
+  assert.equal(state.timeScale, 0.68);
   step({ firing: true }, 0.01, L.ENGAGING, C.ALERT_DEPLOY);
+  assert.equal(state.timeScale, 0.65);
   step({ firing: true, pulseTrigger: true }, 0.1, L.ENGAGING, C.DUAL_PULSE);
-  step({ firing: true }, 0.45, L.ENGAGING, C.ALERT_DEPLOY);
-  near(state.stateAgeSec, 1);
+  step({ firing: true }, 0.65, L.ENGAGING, C.ALERT_DEPLOY);
+  near(state.stateAgeSec, 1.4);
   step({ firing: true, overheated: true }, 0.1, L.OVERHEAT_VENT, C.DUAL_PULSE);
+  assert.equal(state.timeScale, 0.42);
   step({ firing: true, overheated: true, moving: true }, 0.1, L.MOVING, C.PATROL);
   step({ alive: false, slung: true, firing: true }, 0.1, L.DEAD, null, false);
   assert.equal(state.loop, false);
@@ -165,11 +172,11 @@ test('自检可打断，跨阶段保留剩余时间，60Hz 固定步在临界帧
   assert.equal(stepSpecialAnimState({ ...check }, { moving: true }, 0.1).lifecycle, L.MOVING);
   assert.equal(stepSpecialAnimState({ ...check }, { firing: true }, 0.1).lifecycle, L.ENGAGING);
   assert.equal(check.lifecycle, L.SELF_CHECK);
-  const idle = stepSpecialAnimState(createSpecialAnimState(), { justLanded: true }, 2.5);
+  const idle = stepSpecialAnimState(createSpecialAnimState(), { justLanded: true }, 3.4);
   assert.equal(idle.lifecycle, L.IDLE);
   near(idle.stateAgeSec, 0.1);
-  for (const [phase, frames, clip] of [[L.LANDING_WAKE, 81, C.HOP_CHECK], [L.SELF_CHECK, 63, C.IDLE],
-    [L.IDLE, 270, C.ANTENNA_SCAN], [L.SCANNING, 144, C.IDLE], [L.ENGAGING, 27, C.ALERT_DEPLOY]]) {
+  for (const [phase, frames, clip] of [[L.LANDING_WAKE, 111, C.HOP_CHECK], [L.SELF_CHECK, 87, C.IDLE],
+    [L.IDLE, 270, C.ANTENNA_SCAN], [L.SCANNING, 192, C.IDLE], [L.ENGAGING, 39, C.ALERT_DEPLOY]]) {
     const state = createSpecialAnimState(phase);
     const input = { firing: phase === L.ENGAGING };
     for (let i = 1; i < frames; i++) stepSpecialAnimState(state, input, 1 / 60);

@@ -144,8 +144,13 @@ const _sharedPresetUniforms = (() => {
     uRimStrength: {value: p.rimStrength},
     uRimColor: {value: new THREE.Color(...p.rimColor)},
     uShadeJitter: {value: p.shadeJitter},
+    uZombieTime: {value: 0},
   };
 })();
+
+export function setZombieShaderTime(timeSec) {
+  if (Number.isFinite(timeSec)) _sharedPresetUniforms.uZombieTime.value = timeSec;
+}
 
 function applyPresetToMaterialRecord(rec, preset) {
   const {material, origMetal, origRough, normalSignY} = rec;
@@ -215,6 +220,7 @@ const SKINNING_DECLARATIONS = /* glsl */ `
   varying float vZombieHitFlash;
   varying float vZombieHeightFrac;
   varying float vZombieShade;
+  varying vec3 vZombieLocalPos;
 
   mat3 zombieRotation(vec4 q) {
     vec3 t = 2.0 * q.xyz;
@@ -269,6 +275,7 @@ const SKINNING_DECLARATIONS_BLENDED = /* glsl */ `
   varying float vZombieHitFlash;
   varying float vZombieHeightFrac;
   varying float vZombieShade;
+  varying vec3 vZombieLocalPos;
 
   mat3 zombieRotation(vec4 q) {
     vec3 t = 2.0 * q.xyz;
@@ -356,9 +363,29 @@ const FRAGMENT_UNIFORMS = /* glsl */ `
   uniform float uRimStrength;
   uniform vec3 uRimColor;
   uniform float uShadeJitter;
+  uniform float uZombieTime;
   varying float vZombieHitFlash;
   varying float vZombieHeightFrac;
   varying float vZombieShade;
+  varying vec3 vZombieLocalPos;
+
+  float zomHash3(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+  float zomNoise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(zomHash3(i), zomHash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+          mix(zomHash3(i + vec3(0.0, 1.0, 0.0)), zomHash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+      mix(mix(zomHash3(i + vec3(0.0, 0.0, 1.0)), zomHash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+          mix(zomHash3(i + vec3(0.0, 1.0, 1.0)), zomHash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+      f.z
+    );
+  }
 `;
 
 export function createZombieEnvironment(renderer) {
@@ -405,7 +432,7 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
   const pose = {value: asset.pose};
   const useBlend = Boolean(clipBlend);
   const decls = useBlend ? SKINNING_DECLARATIONS_BLENDED : SKINNING_DECLARATIONS;
-  material.customProgramCacheKey = () => `scv-zombie-stylized-pbr-v4/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
+  material.customProgramCacheKey = () => `scv-zombie-stylized-pbr-v5/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
   material.onBeforeCompile = shader => {
     shader.uniforms.uZombiePose = pose;
     shader.uniforms.uZombieBoundsY = {value: boundsY};
@@ -421,6 +448,7 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
     shader.uniforms.uRimStrength = _sharedPresetUniforms.uRimStrength;
     shader.uniforms.uRimColor = _sharedPresetUniforms.uRimColor;
     shader.uniforms.uShadeJitter = _sharedPresetUniforms.uShadeJitter;
+    shader.uniforms.uZombieTime = _sharedPresetUniforms.uZombieTime;
 
     shader.vertexShader = decls + shader.vertexShader
       .replace('#include <skinnormal_vertex>', SKINNING_NORMAL)
@@ -438,6 +466,7 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
         }
         vZombieHitFlash = aHitFlash;
         vZombieShade = aZombieShade;
+        vZombieLocalPos = transformed;
       `);
 
     shader.fragmentShader = FRAGMENT_UNIFORMS + shader.fragmentShader
@@ -457,6 +486,12 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
         zomLin = mix(vec3(zomLum2), zomLin, uSaturation);
         zomLin *= mix(uHeightLow, uHeightHigh, clamp(vZombieHeightFrac, 0.0, 1.0));
         zomLin *= clamp(1.0 + vZombieShade * uShadeJitter, 0.72, 1.24);
+        if (vZombieHitFlash < -0.001) {
+          float zomBurnAmt = clamp(-vZombieHitFlash, 0.0, 1.0);
+          float zomMeltAmt = clamp(-vZombieHitFlash - 1.0, 0.0, 1.0);
+          float zomCharMix = clamp(zomBurnAmt * 0.84 + zomMeltAmt * 0.35, 0.0, 0.96);
+          zomLin = mix(zomLin, vec3(0.026, 0.022, 0.019), zomCharMix);
+        }
         diffuseColor.rgb = clamp(zomLin, 0.0, 0.90);
       `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -464,18 +499,39 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
         vec3 zomViewNorm = normalize(normal);
         float zomNdotV = clamp(abs(dot(zomViewNorm, zomViewDir)), 0.0, 1.0);
         float zomGrazing = 1.0 - zomNdotV;
+        float zomCharDamp = 1.0 - clamp(-vZombieHitFlash, 0.0, 1.0) * 0.88;
         float zomDiffLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float zomShadowMask = (1.0 - smoothstep(0.16, 0.52, zomDiffLum)) * mix(1.15, 0.65, clamp(vZombieHeightFrac, 0.0, 1.0));
-        totalEmissiveRadiance += diffuseColor.rgb * (uShadowFloor * zomShadowMask);
+        totalEmissiveRadiance += diffuseColor.rgb * (uShadowFloor * zomShadowMask * zomCharDamp);
         float zomRimMask = smoothstep(0.36, 0.78, zomGrazing) * (0.45 + 0.55 * vZombieHeightFrac);
-        totalEmissiveRadiance += mix(diffuseColor.rgb, uRimColor, 0.45) * (uRimStrength * zomRimMask);
+        totalEmissiveRadiance += mix(diffuseColor.rgb, uRimColor, 0.45) * (uRimStrength * zomRimMask * zomCharDamp);
       `)
       .replace('#include <opaque_fragment>', `
-        outgoingLight = max(outgoingLight, vec3(0.006));
-        float zomHf = clamp(vZombieHitFlash, 0.0, 1.0);
-        float zomPop = smoothstep(0.58, 1.0, zomHf);
-        float zomCrimson = smoothstep(0.02, 0.72, zomHf);
-        outgoingLight += vec3(0.58, 0.09, 0.06) * (zomCrimson * 0.62) + vec3(1.12, 0.84, 0.66) * (zomPop * 0.78);
+        outgoingLight = max(outgoingLight, vec3(0.005));
+        if (vZombieHitFlash > 0.001) {
+          float zomHf = clamp(vZombieHitFlash, 0.0, 1.0);
+          float zomPop = smoothstep(0.58, 1.0, zomHf);
+          float zomCrimson = smoothstep(0.02, 0.72, zomHf);
+          outgoingLight += vec3(0.58, 0.09, 0.06) * (zomCrimson * 0.62) + vec3(1.12, 0.84, 0.66) * (zomPop * 0.78);
+        } else if (vZombieHitFlash < -0.001) {
+          float zomBurn = clamp(-vZombieHitFlash, 0.0, 1.0);
+          float zomMelt = clamp(-vZombieHitFlash - 1.0, 0.0, 1.0);
+          if (zomMelt > 0.004) {
+            float dn = zomNoise3(vZombieLocalPos * 3.8 + vec3(vZombieShade * 11.7)) * 0.76 + (1.0 - vZombieHeightFrac) * 0.24;
+            float cut = smoothstep(0.22, 0.98, zomMelt);
+            if (dn < cut) discard;
+            outgoingLight *= mix(0.42, 0.14, zomMelt);
+            float meltEdge = smoothstep(cut + 0.26, cut, dn) * smoothstep(0.08, 0.26, zomMelt) * (1.0 - smoothstep(0.88, 1.0, zomMelt));
+            float coalCrack = smoothstep(0.52, 0.82, dn) * (1.0 - zomMelt * 0.65);
+            outgoingLight += vec3(1.16, 0.36, 0.025) * (meltEdge * 1.38) + vec3(0.68, 0.16, 0.012) * (coalCrack * 0.58);
+          } else {
+            float cn = zomNoise3(vZombieLocalPos * 4.4 + vec3(vZombieShade * 7.3, -uZombieTime * 1.35, vZombieShade * 5.1));
+            float flicker = 0.76 + 0.24 * sin(uZombieTime * 12.0 + vZombieShade * 19.0 + cn * 6.0);
+            float emberVein = smoothstep(0.46, 0.80, cn) * mix(1.0, 0.55, vZombieHeightFrac);
+            outgoingLight *= mix(1.0, 0.34, zomBurn);
+            outgoingLight += vec3(1.04, 0.25, 0.02) * (emberVein * zomBurn * flicker * 0.96);
+          }
+        }
         #include <opaque_fragment>
       `);
   };

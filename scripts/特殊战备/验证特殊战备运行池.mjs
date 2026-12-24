@@ -81,7 +81,7 @@ test('航点寻路移动、坡面贴地防穿地、平滑角速度转向与四�
   let sawLowGait = false, sawMidGait = false, sawHighGait = false;
   let prevYaw = u.yaw;
 
-  for (let i = 0; i < 420; i += 1) {
+  for (let i = 0; i < 900; i += 1) {
     ctrl.step(DT_60);
     assert.ok(u.y + 1e-6 >= terrainY(u.x, u.z), `第 ${i} 帧穿地：y=${u.y} < terrain=${terrainY(u.x, u.z)}`);
     assert.ok(Math.abs(u.pitch) <= 0.48 + 1e-6 && Math.abs(u.roll) <= 0.48 + 1e-6);
@@ -96,8 +96,8 @@ test('航点寻路移动、坡面贴地防穿地、平滑角速度转向与四�
     if (u.animState.lifecycle === L.MOVING) {
       assert.equal(u.animState.clipName, C.PATROL);
       near(u.animState.timeScale, computeGaitTimeScale(u.speedMps), 1e-9);
-      if (u.speedMps > 0.3 && u.speedMps < u.profile.locomotion.gaitNominalSpeedMps * 0.72) sawLowGait = true;
-      if (u.speedMps >= u.profile.locomotion.gaitNominalSpeedMps * 0.82 && u.speedMps <= u.profile.locomotion.gaitNominalSpeedMps * 1.18) sawMidGait = true;
+      if (u.speedMps > 0.3 && u.speedMps < u.profile.locomotion.maxSpeedMps * 0.45) sawLowGait = true;
+      if (u.speedMps >= u.profile.locomotion.maxSpeedMps * 0.45 && u.speedMps < u.profile.locomotion.maxSpeedMps * 0.85) sawMidGait = true;
       if (u.speedMps >= u.profile.locomotion.maxSpeedMps * 0.85) sawHighGait = true;
     }
   }
@@ -107,7 +107,7 @@ test('航点寻路移动、坡面贴地防穿地、平滑角速度转向与四�
   assert.ok(sawLowGait && sawMidGait && sawHighGait, '应覆盖低/中/高速四足步频区间');
   assert.ok(Math.hypot(u.x - 14, u.z - 22) <= 0.85, `未到达最终航点: (${u.x.toFixed(2)}, ${u.z.toFixed(2)})`);
   near(u.speedMps, 0, 1e-4);
-  assert.equal(u.animState.lifecycle, L.IDLE);
+  assert.ok(u.animState.lifecycle === L.IDLE || u.animState.lifecycle === L.SCANNING);
   near(u.yaw, Math.PI * 0.5, 1e-3);
   assert.ok(Math.abs(u.pitch) > 0.01 || Math.abs(u.roll) > 0.01, '斜坡地形应产生非零贴地姿态角');
 });
@@ -121,7 +121,7 @@ test('吊运→落地唤醒→弹跳自检（含指令打断）→待机→天�
   ctrl.setSlungPose(idA, { x: 2, y: 18, z: 3, yaw: 0.4, pitch: 0.1, roll: -0.05 });
   assert.equal(uA.animState.lifecycle, L.AIRLIFT_SLUNG);
   assert.equal(uA.animState.clipName, C.IDLE);
-  assert.equal(uA.animState.timeScale, 0.25);
+  assert.equal(uA.animState.timeScale, 0.18);
   assert.equal(uA.animState.canCommand, false);
   assert.equal(ctrl.setMoveTarget(idA, 20, 20).reason, 'command_locked');
 
@@ -134,7 +134,7 @@ test('吊运→落地唤醒→弹跳自检（含指令打断）→待机→天�
   assert.equal(ctrl.setMoveTarget(idA, 20, 20).reason, 'command_locked');
 
   ctrl.notifyLanded(idB, { x: 10, z: 0, yaw: 0 });
-  stepFrames(ctrl, 80);
+  stepFrames(ctrl, 110);
   assert.equal(uA.animState.lifecycle, L.LANDING_WAKE);
   stepFrames(ctrl, 1);
   assert.equal(uA.animState.lifecycle, L.SELF_CHECK);
@@ -146,7 +146,7 @@ test('吊运→落地唤醒→弹跳自检（含指令打断）→待机→天�
   assert.equal(uB.animState.lifecycle, L.MOVING);
   assert.equal(uB.animState.clipName, C.PATROL);
 
-  stepFrames(ctrl, 62);
+  stepFrames(ctrl, 86);
   assert.equal(uA.animState.lifecycle, L.IDLE);
   stepFrames(ctrl, 270);
   assert.equal(uA.animState.lifecycle, L.SCANNING);
@@ -156,7 +156,7 @@ test('吊运→落地唤醒→弹跳自检（含指令打断）→待机→天�
   let sawDualPulse = false, sawAlertDeploy = false, sawOverheatVent = false, sawRecoveredFire = false;
   const reusableNozzleOut = { unitId: '', active: false, count: 0, nozzles: [] };
 
-  for (let i = 0; i < 600; i += 1) {
+  for (let i = 0; i < 660; i += 1) {
     ctrl.step(DT_60);
     const outRef = ctrl.getFlameNozzleWorldPoses(idA, reusableNozzleOut);
     assert.equal(outRef, reusableNozzleOut, '喷口世界坐标必须原地复用 out 对象');
@@ -170,7 +170,7 @@ test('吊运→落地唤醒→弹跳自检（含指令打断）→待机→天�
     } else if (uA.animState.lifecycle === L.OVERHEAT_VENT) {
       assert.equal(uA.animState.flameActive, false);
       assert.equal(uA.animState.clipName, C.DUAL_PULSE);
-      assert.equal(uA.animState.timeScale, 0.5);
+      assert.equal(uA.animState.timeScale, 0.42);
       sawOverheatVent = true;
     }
   }
@@ -207,7 +207,7 @@ test('远景骨骼四档 LOD 降频抽样：520m+ 跳过 mixer 更新但位移�
   assert.equal(mixerDtSum.frozen, 0);
 
   const frozenUnit = ctrl.getUnit('frozen');
-  assert.ok(frozenUnit.z > 2.8 && frozenUnit.flameHeat.heat > 20 && frozenUnit.flameTickCount >= 9);
+  assert.ok(frozenUnit.z > 1.2 && frozenUnit.flameHeat.heat > 20 && frozenUnit.flameTickCount >= 9);
   near(frozenUnit.combatSimSec, 1.0, 1e-6);
 
   // P2-1 回归：非整除步长（50Hz = 0.02s）在 250m（15Hz 档）跑满 1.0s 仍应精确采样 15 次
@@ -483,7 +483,7 @@ test('P1-5 & P1-6 回归：下达移动清除旧交战目标以对齐终点朝�
   const u = ctrl.getUnit(unitId);
   assert.equal(u.engageTarget, null, '下达移动命令（默认 keepTarget=false）必须清空旧交战目标');
   assert.equal(u.firingRequested, false);
-  stepFrames(ctrl, 240, DT_60);
+  stepFrames(ctrl, 360, DT_60);
   near(u.yaw, Math.PI * 0.5, 1e-3);
 
   // P1-6：OVERHEAT_VENT → ENGAGING 恢复时 clipName 均为“双侧脉冲”，必须重新 setLoop(LoopOnce) + reset() + play()
@@ -804,11 +804,11 @@ test('P1-1 / P1-2 / P1-3 回归：部署流转并发原子预留、残骸 ID 隔
       assert.equal(slungUnit.animState.lifecycle, L.AIRLIFT_SLUNG);
       near(slungUnit.x, 15); near(slungUnit.y, 24); near(slungUnit.z, 9);
 
-      // 落地脱钩：同一实例进入休眠唤醒 → 1.35s 弹跳自检
+      // 落地脱钩：同一实例进入休眠唤醒 → 1.85s 弹跳自检
       h.transportAirdrop.onPayloadTouchdown(hero.id, { x: 20, y: 2, z: 10 }, 0.3);
       assert.equal(hero.node.visible, false);
       assert.equal(slungUnit.animState.lifecycle, L.LANDING_WAKE);
-      stepFrames(h.pool, 81, DT_60);
+      stepFrames(h.pool, 111, DT_60);
       assert.equal(slungUnit.animState.lifecycle, L.SELF_CHECK);
       h.pool.dispose();
     }
@@ -910,4 +910,38 @@ test('10. 异步模板拒绝与 scene.add 抛错零场景节点残留', async ()
   assert.equal(boomPool.getActiveCount(), 0);
   assert.equal(boomPool.poolRoot.children.length, 0, 'childadded 连续抛错不得残留任何场景根节点');
   boomPool.dispose();
+});
+
+test('11. pool.clear() 清零活跃单位、残骸与视觉资源并保留模板缓存以便复用', async () => {
+  let visDisposed = 0;
+  let tplDisposed = 0;
+  const clearPool = createSpecialUnitPool({
+    async templateLoader() {
+      return { slug: SLUG, dispose() { tplDisposed += 1; } };
+    },
+    instanceFactory() {
+      return {
+        rootNode: { position: { set() {} }, rotation: { order: 'YXZ', set() {} }, removeFromParent() {} },
+        dispose() { visDisposed += 1; },
+      };
+    },
+  });
+  await clearPool.preloadTemplate(SLUG);
+  clearPool.spawnUnit({ unitId: 'c1', slug: SLUG, x: 0, z: 0 });
+  clearPool.spawnUnit({ unitId: 'c2', slug: SLUG, x: 5, z: 0 });
+  clearPool.syncDamageState('c2', { hp: 0, alive: false });
+  assert.equal(clearPool.getActiveCount(), 1);
+  assert.equal(clearPool.getWreckCount(), 1);
+
+  clearPool.clear();
+  assert.equal(clearPool.getActiveCount(), 0, 'clear 后活跃单位应归零');
+  assert.equal(clearPool.getWreckCount(), 0, 'clear 后残骸应归零');
+  assert.equal(visDisposed, 2, 'clear 必须销毁全部视觉实例');
+  assert.equal(tplDisposed, 0, 'clear 不得销毁已缓存模板');
+  assert.equal(clearPool.getResourceStats().cachedTemplates, 1);
+
+  const respawn = clearPool.spawnUnit({ unitId: 'c3', slug: SLUG, x: 2, z: 2 });
+  assert.equal(respawn.ok, true, 'clear 后应可继续正常生成新单位');
+  clearPool.dispose();
+  assert.equal(tplDisposed, 1);
 });

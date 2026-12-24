@@ -917,7 +917,7 @@ export function classifyGroundVehicleForAirdrop(vehicleInfo = {}) {
     || s.includes('M548')
     || s.includes('MATV')
     || s.includes('F350')
-    || s.includes('WARPIG')
+    || s.includes('WARPIG') || s.includes('SP_ZHONGYA_04') || kind === 'special_bot'
   );
   if (isLightTacticalSlug) {
     return Object.freeze({

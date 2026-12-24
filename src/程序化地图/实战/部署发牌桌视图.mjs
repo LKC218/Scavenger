@@ -430,7 +430,7 @@ export function registerDeployTableModule(rt) {
   function deployCardHint(rec, live) {
     if (live.blockedReason) return live.blockedReason;
     if (document.body.dataset.inputMode === 'gamepad') return '选择单位后在地图上部署，打开详情可查看单位参数';
-    return rec.channel === 'ground'
+    return (rec.channel === 'ground' || rec.channel === 'special')
       ? '点击选择运输方案，或拖到地图按默认方案部署。右键固定单位详情。'
       : '点击选择部署位置，或拖到地图呼叫。右键固定单位详情。';
   }
@@ -769,7 +769,7 @@ export function registerDeployTableModule(rt) {
       foot.append(nameEl, metaRow);
 
       card.append(portraitWrap, topRow, foot);
-      if (rec.channel === 'ground') {
+      if (rec.channel === 'ground' || rec.channel === 'special') {
         const arrowEl = document.createElement('span');
         arrowEl.className = 'scv-rail-card-arrow';
         arrowEl.setAttribute('aria-hidden', 'true');

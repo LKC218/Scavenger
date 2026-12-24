@@ -934,7 +934,7 @@ export function registerUiEventsAndDebugModule(rt) {
         getFleetAvailability: (tier = null) => transportAirdrop.getFleetAvailability(tier || 'c130'),
         getDeliveryOptionsForVehicle: (slug) => {
           const info = resolveDeployVehicleInfo(slug);
-          if (info.channel !== 'ground') return [];
+          if (info.channel !== 'ground' && info.channel !== 'special') return [];
           return resolveDeliveryOptionsForVehicle({
             slug: info.slug,
             iconKind: info.iconKind,

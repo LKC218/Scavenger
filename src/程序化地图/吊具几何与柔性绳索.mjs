@@ -21,7 +21,7 @@ export const CABLE_STYLE = Object.freeze({
 
 const DEG2RAD = Math.PI / 180;
 
-/** 吊具构型枚举：重型外展 H 架、四角底盘卸扣和战犬微吊架。 */
+/** 吊具构型枚举：重型外展 H 架、四角底盘卸扣和机器人蜘蛛微吊架。 */
 export const HARNESS_TYPES = Object.freeze({
   COMPACT_BOT_CRADLE: 'COMPACT_BOT_CRADLE',
   CRADLE_H_FRAME: 'cradle_h_frame',

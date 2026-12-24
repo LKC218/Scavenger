@@ -141,25 +141,49 @@ export const HORDE_DEV_TAB = Object.freeze({
         },
         {
           id: 'horde-lab-spawn-zy04',
-          label: '投放 ZHONGYA-04 喷火犬',
+          label: '投放 ZHONGYA-04 机器人蜘蛛',
           hint: '镜头中心直接投放并自动烧尸',
           tone: 'warn',
           run: async () => {
             const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
             const res = await lab.spawnSpecialBotAt?.(cam.x, cam.z);
-            return res?.ok ? `已投放 ZHONGYA-04 喷火战犬（共 ${res.count} 台）` : (res?.reason || '投放未成功');
+            return res?.ok ? `已投放 ZHONGYA-04 机器人蜘蛛（共 ${res.count} 台）` : (res?.reason || '投放未成功');
           },
         },
         {
-          id: 'horde-lab-airdrop-zy04',
-          label: 'CH-53K 空运喷火犬',
-          hint: '单钩紧凑吊运 + 落地唤醒自检',
+          id: 'horde-lab-airdrop-zy04-ch53',
+          label: 'CH-53K 单钩空运蜘蛛',
+          hint: '重型单钩长索 + 落地唤醒自检',
           tone: 'select',
           run: async () => {
             const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
             const sp = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__ : null;
             const res = await sp?.airdropAt?.(cam.x, cam.z, 'ch53');
-            return res?.ok ? '已呼叫 CH-53K 紧凑单钩吊运 ZHONGYA-04' : (res?.reason || '空运调度未执行');
+            return res?.ok ? '已呼叫 CH-53K 单钩长索吊运 ZHONGYA-04 机器人蜘蛛' : (res?.reason || '空运调度未执行');
+          },
+        },
+        {
+          id: 'horde-lab-airdrop-zy04-ch47',
+          label: 'CH-47F 双钩空运蜘蛛',
+          hint: '纵列前后双钩吊机动画 + 唤醒',
+          tone: 'select',
+          run: async () => {
+            const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
+            const sp = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__ : null;
+            const res = await sp?.airdropAt?.(cam.x, cam.z, 'ch47');
+            return res?.ok ? '已呼叫 CH-47F 纵列双钩吊运 ZHONGYA-04 机器人蜘蛛' : (res?.reason || '空运调度未执行');
+          },
+        },
+        {
+          id: 'horde-lab-airdrop-zy04-v22',
+          label: 'V-22 短索空运蜘蛛',
+          hint: '倾转双井 V 型短索吊机动画',
+          tone: 'select',
+          run: async () => {
+            const cam = getMap()?.getCameraState?.()?.center || { x: 0, z: 85 };
+            const sp = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__ : null;
+            const res = await sp?.airdropAt?.(cam.x, cam.z, 'v22');
+            return res?.ok ? '已呼叫 V-22 倾转双井短索吊运 ZHONGYA-04 机器人蜘蛛' : (res?.reason || '空运调度未执行');
           },
         },
         {

@@ -87,7 +87,7 @@ export const HORDE_LAB_TOOLS = Object.freeze([
   { id: 'sound_explosion', label: '点地爆炸引怪 (300m)', hint: '中优先级炮击声源，持续 6s' },
   { id: 'sound_engine', label: '点地引擎低噪 (120m)', hint: '低优先级载具声源，测试声源抢占' },
   { id: 'dummy_target', label: '放置/移除静态诱敌桩', hint: '左键放置虚拟地面目标（点中已有桩附近则移除）' },
-  { id: 'spawn_zy04', label: '投放 ZHONGYA-04 喷火战犬', hint: '在点击位置投放 1 台 ZHONGYA-04 喷火战犬，自动测试扇形喷火、残火与尸潮围攻' },
+  { id: 'spawn_zy04', label: '投放 ZHONGYA-04 机器人蜘蛛', hint: '在点击位置投放 1 台 ZHONGYA-04 喷火机器人蜘蛛，自动测试扇形喷火、残火与尸潮围攻' },
   { id: 'spawn_patch', label: '定点追加 50 只尸群', hint: '在窄巷/斜楼/坡道等任意合法点局部追加 50 只' },
   { id: 'blast', label: '定点试爆清群 (22m)', hint: '在点击位置触发爆炸、血雾、倒地与尸体池回收' },
 ]);
@@ -398,7 +398,7 @@ export class HordeLabController {
     horde?.setExternalTargets?.(targets);
   }
 
-  // 精简工作树可能只有资产清单。用单批几何体标明战犬轮廓及双喷口，落点提示明确区分模型来源。
+  // 精简工作树可能只有资产清单。用单批几何体标明机器人蜘蛛轮廓及双喷口，落点提示明确区分模型来源。
   _makeBotProxy(reason) {
     const {THREE} = this;
     const group = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 18);
@@ -429,7 +429,7 @@ export class HordeLabController {
   // 注入方接收落点描述，可返回 {combatUnitId, group, dispose}。若运行池已独立负责攻防，返回 external: true。
   async spawnSpecialBotAt(x, z, opts = {}) {
     if (this.disposed || !Number.isFinite(x) || !Number.isFinite(z)) return {ok: false, reason: '落点不可用'};
-    if (this._bots.length + this._pendingBots >= BOT_CAP) return {ok: false, reason: '战犬已达战场上限'};
+    if (this._bots.length + this._pendingBots >= BOT_CAP) return {ok: false, reason: '机器人蜘蛛已达战场上限'};
     const generation = this._botGeneration, seq = ++this._botSeq;
     const y = this._sampleY(x, z), yaw = Number.isFinite(opts.yawRad) ? opts.yawRad : 0;
     const spec = {x, y, z, yaw, slug: BOT.slug, combatUnitId: 920000 + seq, profile: BOT, opts};
@@ -453,7 +453,7 @@ export class HordeLabController {
         };
       }
     } catch (error) {
-      if (this._onSpawnSpecialBot) return {ok: false, reason: error.message || '战犬加载失败'};
+      if (this._onSpawnSpecialBot) return {ok: false, reason: error.message || '机器人蜘蛛加载失败'};
       handle = this._makeBotProxy(error.message || '正式模型不可用');
     } finally {
       if (generation === this._botGeneration) this._pendingBots--;
@@ -470,7 +470,8 @@ export class HordeLabController {
     const external = handle?.external === true || (!combat && Boolean(this._onSpawnSpecialBot));
     const combatUnitId = handle?.combatUnitId ?? spec.combatUnitId;
     const target = {id: 'lab_zy04_' + seq, combatUnitId, x, y, z, yaw,
-      halfWidthM: BOT.halfWidthM, halfLengthM: BOT.halfLengthM, heightM: BOT.heightM};
+      halfWidthM: BOT.halfWidthM, halfLengthM: BOT.halfLengthM, heightM: BOT.heightM,
+      aggroBonusM: 28, threatBonusM: 18};
     if (!external) {
       if (!combat || (this._botCombat && combat !== this._botCombat) ||
           combat.registerVehicle({...BOT, ...target, role: 'ground'}) < 0) {
@@ -494,7 +495,7 @@ export class HordeLabController {
     while (this._bots.some(b => b.slot === slot)) slot++;
     this._bots.push({
       slot, target, handle, external, dead: false, firing: false, hp: BOT.maxHp, damageTier: 0,
-      heat: {heat: 0, overheated: false, lockTimerSec: 0}, firedSec: 0, patchSec: 0,
+      heat: {heat: 0, overheated: false, lockTimerSec: 0}, firedSec: 0, patchSec: 0, soundSec: 1.0,
       cone: {combatUnitId, originX: x, originZ: z, yawRad: yaw, dt: 0, profile: BOT},
       patch: {...BOT.residualFire, ownerUnitId: combatUnitId, x, y, z},
       blast: {combatUnitId, x, y, z, profile: BOT},
@@ -530,6 +531,7 @@ export class HordeLabController {
         const origins = combat.triggerFuelCookOff(bot.blast).residualOrigins;
         for (let k = 0; k < origins.length; k++) this._placeFire(bot, origins[k].x, origins[k].z);
         this._fireFx.triggerCookOffFx(t.x, t.y, t.z, BOT.cookOff.splashOuterM);
+        this.combatSystem?.triggerHordeSoundEvent?.(t.x, t.z, 320, 1.0, 'explosion');
         continue;
       }
       bot.hp = vehicle.hp;
@@ -556,7 +558,21 @@ export class HordeLabController {
       if (!bot.firing) {
         this._fireFx.stopStream(bot.slot);
         bot.firedSec = bot.patchSec = 0;
+        bot.soundSec = 1.0;
         continue;
+      }
+      bot.soundSec += dt;
+      if (bot.soundSec >= 0.5) {
+        bot.soundSec = 0;
+        this.combatSystem?.triggerHordeSoundEvent?.({
+          id: (0x40000000 + (t.combatUnitId & 0x0fffffff)) >>> 0,
+          kind: 'gunfire',
+          x: t.x,
+          z: t.z,
+          radiusM: 280,
+          weight: 0.96,
+          durationSec: 6.0,
+        });
       }
       this._fireFx.setStream(bot.slot, t.x + Math.sin(t.yaw) * BOT.halfLengthM, t.y + BOT.heightM * 0.7,
         t.z + Math.cos(t.yaw) * BOT.halfLengthM, t.yaw, f.rangeM - BOT.halfLengthM, f.coneHalfAngleRad);
@@ -601,11 +617,38 @@ export class HordeLabController {
   }
 
   getSpecialBotState() {
+    const extSnap = typeof window !== 'undefined' ? window.__SCV_SPECIAL_UNITS__?.getSnapshot?.() : null;
+    const extUnits = Array.isArray(extSnap?.pool?.units) ? extSnap.pool.units : [];
+    const localBots = this._bots.filter(b => !b.external);
+    if (localBots.length === 0 && extUnits.length > 0) {
+      return {
+        count: extUnits.length,
+        pending: this._pendingBots,
+        maxActive: BOT_CAP,
+        activePatches: extSnap?.residualPatches ?? 0,
+        burningZombies: extSnap?.burningZombies ?? 0,
+        bots: extUnits.map(u => ({
+          id: u.id, x: u.x, y: u.y, z: u.z, yaw: u.yaw,
+          hp: u.hp, damageTier: u.damageTier, firing: u.flameActive,
+          heat: u.heat, overheated: u.overheated, external: true,
+        })),
+      };
+    }
     return {
-      count: this._bots.length, pending: this._pendingBots, maxActive: BOT_CAP,
-      activePatches: this._firePool?.activeCount ?? 0, burningZombies: this._botCombat?.getBurningZombieCount() ?? 0,
-      bots: this._bots.map(b => ({...b.target, hp: b.hp, damageTier: b.damageTier, firing: b.firing,
-        heat: b.heat.heat, overheated: b.heat.overheated, external: b.external})),
+      count: localBots.length + extUnits.length,
+      pending: this._pendingBots,
+      maxActive: BOT_CAP,
+      activePatches: (this._firePool?.activeCount ?? 0) + (extSnap?.residualPatches ?? 0),
+      burningZombies: Math.max(this._botCombat?.getBurningZombieCount() ?? 0, extSnap?.burningZombies ?? 0),
+      bots: [
+        ...localBots.map(b => ({...b.target, hp: b.hp, damageTier: b.damageTier, firing: b.firing,
+          heat: b.heat.heat, overheated: b.heat.overheated, external: false})),
+        ...extUnits.map(u => ({
+          id: u.id, x: u.x, y: u.y, z: u.z, yaw: u.yaw,
+          hp: u.hp, damageTier: u.damageTier, firing: u.flameActive,
+          heat: u.heat, overheated: u.overheated, external: true,
+        })),
+      ],
     };
   }
 
@@ -708,7 +751,7 @@ export class HordeLabController {
     if (mode === 'spawn_zy04') {
       const res = await this.spawnSpecialBotAt(x, z);
       return {handled: true, tool: mode, data: res,
-        message: res.ok ? '已投放 ZHONGYA-04 喷火战犬' + (res.fallbackReason ? '（简模）' : '') + ' · 共 ' + res.count + ' 台' : res.reason};
+        message: res.ok ? '已投放 ZHONGYA-04 机器人蜘蛛' + (res.fallbackReason ? '（简模）' : '') + ' · 共 ' + res.count + ' 台' : res.reason};
     }
     if (mode === 'spawn_patch') {
       const res = await this.combatSystem?.getHordeHandle?.()?.spawnPatchAt?.({ x, z, count: 50, radiusM: 18 });

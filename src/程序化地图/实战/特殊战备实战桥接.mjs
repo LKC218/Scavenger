@@ -20,16 +20,16 @@ function buildSpecialCatalogRecord(meta) {
   return {
     slug: meta.slug,
     id: `special:${meta.slug}`,
-    name: 'ZHONGYA-04 喷火型',
+    name: 'ZHONGYA-04 机器人蜘蛛',
     shortModel: 'ZHONGYA-04',
-    fullModel: 'ZHONGYA-04 喷火型',
+    fullModel: 'ZHONGYA-04 喷火机器人蜘蛛',
     category: 'special',
     role: 'ground',
     iconKind: 'special_bot',
     channel: 'special',
     cat: 'armor',
     deployCategory: 'special',
-    label: '重型喷火机甲',
+    label: '重型喷火机器人蜘蛛',
     isSpecialUnit: true,
     portraitUrl: meta.portraitUrl,
     modelUrl: meta.modelUrl,
@@ -54,6 +54,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
   const tmpCamQuat = new THREE.Quaternion();
   const tmpTargetPos = { x: 0, y: 0, z: 0 };
   const tmpUnitPos = { x: 0, y: 0, z: 0 };
+  const tmpLodCamPos = { x: 0, y: 0, z: 0 };
+  const tmpStepOpts = { cameraPos: tmpLodCamPos };
   const tmpConeArg = {
     combatUnitId: 0,
     originX: 0,
@@ -72,6 +74,24 @@ export function registerSpecialUnitsBridgeModule(rt) {
     dps: profile.residualFire.dps,
     slowFactor: profile.residualFire.slowFactor,
   };
+  const tmpSoundEvt = {
+    id: 0,
+    kind: 'gunfire',
+    x: 0,
+    z: 0,
+    radiusM: 280,
+    weight: 0.95,
+    durationSec: 6.5,
+  };
+  const BURN_VIS_CAP = 48;
+  const burnVisX = new Float64Array(BURN_VIS_CAP);
+  const burnVisY = new Float64Array(BURN_VIS_CAP);
+  const burnVisZ = new Float64Array(BURN_VIS_CAP);
+  const burnVisKind = new Uint8Array(BURN_VIS_CAP);
+  const tmpShimmerPos = { x: 0, y: 0, z: 0 };
+  const shimmerUpDir = Object.freeze({ x: 0, y: 1, z: 0 });
+  let patchHazeAccumSec = 0;
+  let meltSmokeThrottle = 0;
 
   function sampleTerrainY(x, z) {
     const h = support?.heightAt?.(x, z);
@@ -136,10 +156,18 @@ export function registerSpecialUnitsBridgeModule(rt) {
     let tr = unitTrackers.get(poolId);
     if (!tr) {
       tr = {
+        heroRef: null,
+        combatUnitId: 0,
         wasFiring: false,
         fireAccumSec: 0,
         patchAccumSec: 0,
-        lastWpSig: '',
+        scorchAccumSec: 0.4,
+        hazeAccumSec: 0.3,
+        flameSoundAccumSec: 1.0,
+        moveSoundAccumSec: 1.0,
+        lastStopSeq: 0,
+        lockedZombieId: 0,
+        lockHoldSec: 0,
       };
       unitTrackers.set(poolId, tr);
     }
@@ -148,14 +176,17 @@ export function registerSpecialUnitsBridgeModule(rt) {
 
   function syncHeroWaypointsToPool(hero, poolUnit, tracker) {
     if (!hero || !poolUnit || poolUnit.slung || !poolUnit.alive) return;
-    if (!poolUnit.animState?.canCommand) return;
-    const wps = Array.isArray(hero.waypoints) ? hero.waypoints : null;
-    const idx = Number.isInteger(hero.wpIndex) ? hero.wpIndex : 0;
-    if (wps && idx < wps.length) {
-      const last = wps[wps.length - 1];
-      const sig = `${wps.length}:${idx}:${Math.round((last?.x || 0) * 10)},${Math.round((last?.z || 0) * 10)}`;
-      if (sig !== tracker.lastWpSig) {
-        tracker.lastWpSig = sig;
+    const stopSeq = Number(hero._stopCommandSeq) || 0;
+    if (stopSeq !== tracker.lastStopSeq) {
+      tracker.lastStopSeq = stopSeq;
+      pool.stopUnit(poolUnit.id, { clearTarget: false });
+      if (Array.isArray(hero.waypoints)) hero.waypoints.length = 0;
+      hero.wpIndex = 0;
+    }
+    if (poolUnit.animState?.canCommand) {
+      const wps = Array.isArray(hero.waypoints) ? hero.waypoints : null;
+      const idx = Number.isInteger(hero.wpIndex) ? hero.wpIndex : 0;
+      if (wps && idx < wps.length) {
         const sliced = [];
         for (let i = idx; i < wps.length; i += 1) {
           const p = wps[i];
@@ -164,21 +195,27 @@ export function registerSpecialUnitsBridgeModule(rt) {
         if (sliced.length > 0) {
           pool.setWaypoints(poolUnit.id, sliced, { facingYaw: hero.targetYaw ?? null });
         }
+        // 防止通用运动器与运行池双写位置：交由运行池统一驱动四足贴地与转向
+        hero.waypoints.length = 0;
+        hero.wpIndex = 0;
       }
-      // 防止通用运动器与运行池双写位置：交由运行池统一驱动四足贴地与转向
-      hero.waypoints.length = 0;
-      hero.wpIndex = 0;
     }
     if (hero.node?.position) {
+      hero.isSpecialUnit = true;
+      hero.halfWidthM = profile.halfWidthM;
+      hero.halfLengthM = profile.halfLengthM;
+      hero.heightM = profile.heightM;
+      if (hero._anim) hero._anim.speedMps = poolUnit.speedMps;
       hero.node.position.set(poolUnit.x, poolUnit.y, poolUnit.z);
       hero.node.rotation.y = poolUnit.yaw;
     }
   }
 
   function handleCookOff(unit) {
-    const hero = findHeroByPoolId(unit.id);
+    const tr = unitTrackers.get(unit.id);
+    const hero = findHeroByPoolId(unit.id) || tr?.heroRef || null;
     const { combat } = resolveHordeRuntime();
-    const combatUnitId = hero?.combatUnitId || hero?.id || 0;
+    const combatUnitId = tr?.combatUnitId || hero?.combatUnitId || 0;
     if (combat && Number.isInteger(combatUnitId) && combatUnitId > 0) {
       const res = combat.triggerFuelCookOff({
         combatUnitId,
@@ -197,6 +234,12 @@ export function registerSpecialUnitsBridgeModule(rt) {
       }
     }
     flameVfx?.triggerCookOffFx(unit.x, unit.y, unit.z, profile.cookOff.splashOuterM);
+    combatSystem?.bloodSeaLayer?.stampScorch?.(unit.x, unit.z, profile.cookOff.splashOuterM * 0.88);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.57 + 0.4;
+      flameVfx?.emitHazePuff?.(unit.x + Math.cos(a) * 2.8, unit.y, unit.z + Math.sin(a) * 2.8, 3.6, 10.5, 0.55);
+    }
+    combatSystem?.triggerHordeSoundEvent?.(unit.x, unit.z, 340, 1.0, 'explosion');
     tmpUnitPos.x = unit.x;
     tmpUnitPos.y = unit.y;
     tmpUnitPos.z = unit.z;
@@ -220,6 +263,10 @@ export function registerSpecialUnitsBridgeModule(rt) {
       const spawned = pool.spawnUnit({ unitId: poolId, slug: h.slug, x: px, y: py, z: pz, yaw, slung: false });
       if (spawned?.ok) {
         h.specialPoolId = poolId;
+        h.isSpecialUnit = true;
+        h.halfWidthM = profile.halfWidthM;
+        h.halfLengthM = profile.halfLengthM;
+        h.heightM = profile.heightM;
       }
     }
   }
@@ -243,18 +290,34 @@ export function registerSpecialUnitsBridgeModule(rt) {
     const units = pool.getActiveUnits();
     const f = profile.flamethrower;
     const rangeSq = f.rangeM * f.rangeM;
-    const minRangeSq = f.minRangeM * f.minRangeM;
 
     for (let i = 0; i < units.length; i += 1) {
       const u = units[i];
-      const hero = findHeroByPoolId(u.id);
       const tr = getOrCreateTracker(u.id);
-      const slot = allocStreamSlot(u.id);
+      const liveHero = findHeroByPoolId(u.id);
+      if (liveHero) {
+        tr.heroRef = liveHero;
+        if (Number.isInteger(liveHero.combatUnitId) && liveHero.combatUnitId > 0) {
+          tr.combatUnitId = liveHero.combatUnitId;
+        }
+      } else if (tr.heroRef) {
+        // 关键闭环：combatSystem._handleUnitDestroyed 会先将 hero 从 heroUnits 移出并置 destroyed=true；
+        // 若是阵亡则立即触发 syncDamageState(DESTROYED) 走真实倒伏残骸与燃料殉爆，若是撤离/清空则彻底回收防幽灵残留
+        if (tr.heroRef.destroyed || tr.heroRef.alive === false) {
+          pool.syncDamageState(u.id, { hp: 0, maxHp: tr.heroRef.maxHp || u.maxHp, damageTier: 3, alive: false });
+        } else {
+          releaseStreamSlot(u.id);
+          pool.removeUnit(u.id);
+        }
+        continue;
+      }
 
+      const hero = liveHero;
+      const slot = allocStreamSlot(u.id);
       syncHeroWaypointsToPool(hero, u, tr);
 
       // 同步尸群近战围攻战损（若有对应 combatUnitId）
-      const combatUnitId = hero?.combatUnitId || hero?.id || 0;
+      const combatUnitId = tr.combatUnitId || hero?.combatUnitId || 0;
       if (combat && Number.isInteger(combatUnitId) && combatUnitId > 0) {
         const vState = combat.getVehicleState(combatUnitId);
         if (vState) {
@@ -276,26 +339,69 @@ export function registerSpecialUnitsBridgeModule(rt) {
           }
         }
       }
+      if (!u.alive) continue;
 
-      // 自动索敌与双侧喷火扇形灼烧 + 地面残火带 + 3D 空间音效
-      let nearestIdx = -1;
-      let bestSq = rangeSq;
-      if (u.alive && !u.slung && u.animState?.canCommand && soa && soa.count > 0) {
+      // 智能扇区优先 + 滞后粘性索敌（避免 360° 围攻下重型液压转向左右反复抽搐，且不与玩家显式移动指令冲突冻腿滑冰）
+      const hasMoveOrder = u.waypoints.length > 0 && u.waypointIndex < u.waypoints.length;
+      let chosenIdx = -1;
+      let bestConeSq = rangeSq;
+      let bestConeIdx = -1;
+      let bestAnySq = rangeSq;
+      let bestAnyIdx = -1;
+      let lockedIdx = -1;
+      let lockedSq = rangeSq;
+      if (!hasMoveOrder && u.alive && !u.slung && u.animState?.canCommand && soa && soa.count > 0) {
+        const fwdX = Math.sin(u.yaw), fwdZ = Math.cos(u.yaw);
+        const lockedId = tr.lockedZombieId;
         for (let zi = 0; zi < soa.count; zi += 1) {
           if (!(soa.flags[zi] & HORDE_ENTITY_FLAGS.ALIVE)) continue;
           const dx = soa.x[zi] - u.x;
           const dz = soa.z[zi] - u.z;
           const d2 = dx * dx + dz * dz;
-          if (d2 < minRangeSq || d2 > bestSq) continue;
-          bestSq = d2;
-          nearestIdx = zi;
+          if (d2 > rangeSq) continue;
+          if (lockedId && soa.id?.[zi] === lockedId) {
+            lockedIdx = zi;
+            lockedSq = d2;
+          }
+          const dist = Math.sqrt(d2);
+          if (dist < 1e-4 || (dx * fwdX + dz * fwdZ) >= dist * f.cosHalfAngle) {
+            if (d2 < bestConeSq) {
+              bestConeSq = d2;
+              bestConeIdx = zi;
+            }
+          }
+          if (d2 < bestAnySq) {
+            bestAnySq = d2;
+            bestAnyIdx = zi;
+          }
         }
+        tr.lockHoldSec = Math.max(0, tr.lockHoldSec - dt);
+        if (bestConeIdx >= 0) {
+          chosenIdx = bestConeIdx;
+        } else if (lockedIdx >= 0 && (tr.lockHoldSec > 0 || Math.sqrt(lockedSq) <= Math.sqrt(bestAnySq) + 4.0)) {
+          chosenIdx = lockedIdx;
+        } else {
+          chosenIdx = bestAnyIdx;
+        }
+        if (chosenIdx >= 0 && soa.id) {
+          const nextId = soa.id[chosenIdx] || 0;
+          if (nextId !== tr.lockedZombieId) {
+            tr.lockedZombieId = nextId;
+            tr.lockHoldSec = 0.85;
+          }
+        } else {
+          tr.lockedZombieId = 0;
+          tr.lockHoldSec = 0;
+        }
+      } else {
+        tr.lockedZombieId = 0;
+        tr.lockHoldSec = 0;
       }
 
-      if (nearestIdx >= 0) {
-        tmpTargetPos.x = soa.x[nearestIdx];
-        tmpTargetPos.y = soa.y[nearestIdx];
-        tmpTargetPos.z = soa.z[nearestIdx];
+      if (chosenIdx >= 0) {
+        tmpTargetPos.x = soa.x[chosenIdx];
+        tmpTargetPos.y = soa.y[chosenIdx];
+        tmpTargetPos.z = soa.z[chosenIdx];
         pool.setEngageTarget(u.id, tmpTargetPos);
         pool.setFiring(u.id, true);
       } else {
@@ -311,13 +417,55 @@ export function registerSpecialUnitsBridgeModule(rt) {
       if (firingNow) {
         if (!tr.wasFiring) specialAudio?.playFlameIgnite(u.id, tmpUnitPos);
         specialAudio?.updateFlameLoop(u.id, tmpUnitPos, 1);
+        tr.flameSoundAccumSec += dt;
+        if (!tr.wasFiring || tr.flameSoundAccumSec >= 0.45) {
+          tr.flameSoundAccumSec = 0;
+          const soundUid = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : (930000 + Math.max(0, slot));
+          tmpSoundEvt.id = (0x40000000 + (soundUid & 0x0fffffff)) >>> 0;
+          tmpSoundEvt.kind = 'gunfire';
+          tmpSoundEvt.x = u.x;
+          tmpSoundEvt.z = u.z;
+          tmpSoundEvt.radiusM = 280;
+          tmpSoundEvt.weight = 0.96;
+          tmpSoundEvt.durationSec = 6.5;
+          combatSystem?.triggerHordeSoundEvent?.(tmpSoundEvt);
+        }
         if (slot >= 0) {
           const sx = u.x + Math.sin(u.yaw) * profile.halfLengthM;
           const sz = u.z + Math.cos(u.yaw) * profile.halfLengthM;
-          flameVfx?.setStream(slot, sx, u.y + profile.heightM * 0.7, sz, u.yaw, f.rangeM - profile.halfLengthM, f.coneHalfAngleRad);
+          const nozzlePose = pool.getFlameNozzleWorldPoses(u.id);
+          flameVfx?.setStream(
+            slot,
+            sx,
+            u.y + profile.heightM * 0.7,
+            sz,
+            u.yaw,
+            f.rangeM - profile.halfLengthM,
+            f.coneHalfAngleRad,
+            nozzlePose?.count >= 2 ? nozzlePose.nozzles : null,
+          );
         }
         tr.fireAccumSec += dt;
         tr.patchAccumSec += dt;
+        tr.scorchAccumSec += dt;
+        tr.hazeAccumSec += dt;
+        if (tr.scorchAccumSec >= 0.38) {
+          tr.scorchAccumSec = 0;
+          combatSystem?.bloodSeaLayer?.stampFlameStreak?.(u.x, u.z, u.yaw, f.rangeM * 0.92, f.coneHalfAngleRad);
+        }
+        if (tr.hazeAccumSec >= 0.28) {
+          tr.hazeAccumSec = 0;
+          const distM = f.rangeM * (0.45 + ((slot * 0.21 + tr.fireAccumSec * 3.1) % 0.42));
+          const hx = u.x + Math.sin(u.yaw) * distM;
+          const hz = u.z + Math.cos(u.yaw) * distM;
+          flameVfx?.emitHazePuff?.(hx, sampleTerrainY(hx, hz), hz, 2.8, 9.0, 0.48);
+        }
+        if (rt.vfxEngine?.pushHeatShimmerEmitter) {
+          tmpShimmerPos.x = u.x + Math.sin(u.yaw) * (f.rangeM * 0.56);
+          tmpShimmerPos.z = u.z + Math.cos(u.yaw) * (f.rangeM * 0.56);
+          tmpShimmerPos.y = sampleTerrainY(tmpShimmerPos.x, tmpShimmerPos.z) + 0.4;
+          rt.vfxEngine.pushHeatShimmerEmitter(tmpShimmerPos, shimmerUpDir, 2.2, 4.6, 5.2, 1.75, 7.5, 2.4, slot + 11);
+        }
         if (combat && tr.fireAccumSec + 1e-9 >= f.tickIntervalSec) {
           tmpConeArg.combatUnitId = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : 930000 + Math.max(0, slot);
           tmpConeArg.originX = u.x;
@@ -326,10 +474,10 @@ export function registerSpecialUnitsBridgeModule(rt) {
           tmpConeArg.dt = tr.fireAccumSec;
           const hitRes = combat.applyFlameConeTick(tmpConeArg);
           tr.fireAccumSec = 0;
-          if (hitRes.hitCount > 0 && nearestIdx >= 0 && tr.patchAccumSec + 1e-9 >= profile.residualFire.spawnIntervalSec) {
+          if (hitRes.hitCount > 0 && chosenIdx >= 0 && tr.patchAccumSec + 1e-9 >= profile.residualFire.spawnIntervalSec) {
             tmpPatchArg.ownerUnitId = tmpConeArg.combatUnitId;
-            tmpPatchArg.x = soa.x[nearestIdx];
-            tmpPatchArg.z = soa.z[nearestIdx];
+            tmpPatchArg.x = soa.x[chosenIdx];
+            tmpPatchArg.z = soa.z[chosenIdx];
             tmpPatchArg.y = sampleTerrainY(tmpPatchArg.x, tmpPatchArg.z);
             residualPool?.spawnPatch(tmpPatchArg);
             tr.patchAccumSec -= profile.residualFire.spawnIntervalSec;
@@ -340,15 +488,76 @@ export function registerSpecialUnitsBridgeModule(rt) {
         if (tr.wasFiring) specialAudio?.updateFlameLoop(u.id, tmpUnitPos, 0);
         tr.fireAccumSec = 0;
         tr.patchAccumSec = 0;
+        tr.flameSoundAccumSec = 1.0;
       }
       tr.wasFiring = firingNow;
 
       if (u.alive && !u.slung && u.animState?.lifecycle === SPECIAL_UNIT_LIFECYCLE.MOVING && u.speedMps > 0.35) {
         specialAudio?.triggerFootstep(u.id, tmpUnitPos, Math.min(1, u.speedMps / profile.locomotion.maxSpeedMps));
+        tr.moveSoundAccumSec += dt;
+        if (tr.moveSoundAccumSec >= 0.55) {
+          tr.moveSoundAccumSec = 0;
+          const soundUid = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : (930000 + Math.max(0, slot));
+          tmpSoundEvt.id = (0x50000000 + (soundUid & 0x0fffffff)) >>> 0;
+          tmpSoundEvt.kind = 'engine';
+          tmpSoundEvt.x = u.x;
+          tmpSoundEvt.z = u.z;
+          tmpSoundEvt.radiusM = 145;
+          tmpSoundEvt.weight = 0.68;
+          tmpSoundEvt.durationSec = 2.2;
+          combatSystem?.triggerHordeSoundEvent?.(tmpSoundEvt);
+        }
       }
     }
 
-    pool.step(dt, { cameraPos: camera?.position || null });
+    // 战术斜视远摄相机 LOD 距离基于视野中心 + 镜头跨度（避免高空远摄固定 380m 偏移把贴脸特写锁死在 6 FPS）
+    const focusX = Number.isFinite(state.center?.x) ? state.center.x : (camera?.position?.x || 0);
+    const focusZ = Number.isFinite(state.center?.z) ? state.center.z : (camera?.position?.z || 0);
+    const focusSpan = Number.isFinite(state.span) && state.span > 0 ? state.span : 120;
+    const avoidU = units.length > 0 ? units[0] : null;
+    if (combat && flameVfx) {
+      const bCount = combat.sampleBurningVisuals?.(burnVisX, burnVisY, burnVisZ, burnVisKind, BURN_VIS_CAP, focusX, focusZ) || 0;
+      flameVfx.setBurningTargets?.(burnVisX, burnVisY, burnVisZ, burnVisKind, bCount, avoidU ? avoidU.x : 1e9, avoidU ? avoidU.z : 1e9);
+      combat.drainMeltedCorpses?.((mx, mz) => {
+        combatSystem?.bloodSeaLayer?.stampCharSpot?.(mx, mz, 1.18);
+        if ((++meltSmokeThrottle % 3) === 0) {
+          flameVfx.emitHazePuff?.(mx, sampleTerrainY(mx, mz), mz, 2.35, 8.8, 0.24);
+        }
+      });
+    } else {
+      flameVfx?.setBurningTargets?.(null, null, null, null, 0);
+    }
+    if (residualPool?.activeCount > 0) {
+      patchHazeAccumSec += dt;
+      const view = residualPool.view;
+      let shimmerUsed = 0;
+      for (let pi = 0; pi < view.patches.length; pi++) {
+        const p = view.patches[pi];
+        if (!p.active) continue;
+        if (shimmerUsed < 3 && p.remainingSec > p.durationSec * 0.2 && rt.vfxEngine?.pushHeatShimmerEmitter) {
+          tmpShimmerPos.x = p.x;
+          tmpShimmerPos.y = sampleTerrainY(p.x, p.z) + 0.25;
+          tmpShimmerPos.z = p.z;
+          rt.vfxEngine.pushHeatShimmerEmitter(tmpShimmerPos, shimmerUpDir, p.radiusM * 0.72, p.radiusM * 1.15, 3.6, 1.35, 5.5, 2.2, 41 + pi);
+          shimmerUsed++;
+        }
+      }
+      if (patchHazeAccumSec >= 0.52) {
+        patchHazeAccumSec = 0;
+        for (let pi = 0; pi < view.patches.length; pi++) {
+          const p = view.patches[pi];
+          if (!p.active) continue;
+          if (((pi + meltSmokeThrottle++) & 1) === 0) {
+            flameVfx?.emitHazePuff?.(p.x, sampleTerrainY(p.x, p.z), p.z, p.radiusM * 0.85, 9.2, 0.34);
+            break;
+          }
+        }
+      }
+    }
+    tmpLodCamPos.x = focusX;
+    tmpLodCamPos.y = sampleTerrainY(focusX, focusZ) + focusSpan * 0.75;
+    tmpLodCamPos.z = focusZ;
+    pool.step(dt, tmpStepOpts);
     flameVfx?.step(dt, residualPool);
     if (camera?.quaternion) {
       tmpCamQuat.copy(camera.quaternion);
@@ -394,6 +603,9 @@ export function registerSpecialUnitsBridgeModule(rt) {
             tmpUnitPos.y = unit.y;
             tmpUnitPos.z = unit.z;
             specialAudio?.playWakeupCue(unit.id, tmpUnitPos, next);
+            if (next === SPECIAL_UNIT_LIFECYCLE.LANDING_WAKE) {
+              combatSystem?.triggerHordeSoundEvent?.(unit.x, unit.z, 220, 0.82, 'explosion');
+            }
           }
         },
         onCookOff: handleCookOff,
@@ -441,6 +653,7 @@ export function registerSpecialUnitsBridgeModule(rt) {
             for (const id of ids) combatSystem?.removeVehicle?.(id);
             pool?.clear?.();
             residualPool?.clear?.();
+            flameVfx?.clearHaze?.();
             for (const pid of Array.from(slotByPoolId.keys())) releaseStreamSlot(pid);
             rt.v.hordeLabController?.clearSpecialBots?.();
             return { ok: true, removed: ids.length };

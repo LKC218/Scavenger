@@ -433,10 +433,14 @@ export class BattlefieldBloodSeaLayer {
         if (isScorch) {
           const nextG = data[o + 1] + add;
           data[o + 1] = nextG > 255 ? 255 : nextG;
-          // 焦痕热烘轻微压低底部老血新鲜度
+          // 焦痕热烘烤干压暗底部老血（降低鲜度 B 并轻微碳化过鲜的 R）
           if (data[o + 2] > 0) {
-            const burn = add >> 2;
-            data[o + 2] = data[o + 2] > burn ? (data[o + 2] - burn) : 0;
+            const burnB = add >> 1;
+            data[o + 2] = data[o + 2] > burnB ? (data[o + 2] - burnB) : 0;
+          }
+          if (data[o] > 32) {
+            const burnR = add >> 3;
+            data[o] = data[o] > burnR + 32 ? (data[o] - burnR) : 32;
           }
         } else {
           const nextR = data[o] + add;
@@ -610,6 +614,73 @@ export class BattlefieldBloodSeaLayer {
   stampBlast(wx, wz, radiusM = 6.0) {
     this._blastStamps++;
     return this.stampScorch(wx, wz, Math.min(12.0, Number(radiusM) || 6.0));
+  }
+
+  /**
+   * 尸体快速烧融落印的不规则炭黑焦灰泥斑（多瓣随机碎斑 + 柔和烟熏外晕，避免孤立正圆豆点）。
+   */
+  stampCharSpot(wx, wz, radiusM = 1.25) {
+    if (this.disposed || !Number.isFinite(wx) || !Number.isFinite(wz)) return false;
+    const seq = ++this._stampSeq;
+    const pxPerM = BLOOD_TILE_SIZE / this.tileSpanM;
+    const radM = clamp(Number(radiusM) || 1.25, 0.55, 5.5);
+    const radPx = radM * pxPerM;
+    const baseA = hash32(seq * 41 + 17) * Math.PI * 2;
+    const wrote = this._forAffectedTiles(wx, wz, radM * 1.65, (tile, cx, cy) => {
+      let ok = false;
+      // 柔和外圈烟熏 + 4 瓣错落细碎碳焦内核，自然融合成片
+      if (this._rasterEllipse(tile, cx, cy, radPx * 1.28, radPx * 0.96, baseA, 58, true)) ok = true;
+      for (let k = 0; k < 4; k++) {
+        const a = baseA + k * 1.55 + (hash32(seq * 59 + k * 13) - 0.5) * 0.9;
+        const dist = radPx * (0.14 + hash32(seq * 73 + k * 19) * 0.36);
+        const rx = radPx * (0.34 + hash32(seq * 89 + k * 23) * 0.38);
+        const ry = radPx * (0.20 + hash32(seq * 97 + k * 29) * 0.24);
+        if (this._rasterEllipse(tile, cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, rx, ry, a, 128, true)) ok = true;
+      }
+      return ok;
+    });
+    if (wrote) {
+      this._totalStamps++;
+      this._scorchStamps++;
+    }
+    return wrote;
+  }
+
+  /**
+   * 沿喷火扇区方向刷出非圆形条状熏黑焦带（3 段错落拉长椭圆 + 烟熏外晕），打破正圆感。
+   */
+  stampFlameStreak(ox, oz, yawRad, rangeM = 24.0, halfSpreadRad = 0.48) {
+    if (this.disposed || !Number.isFinite(ox) || !Number.isFinite(oz) || !Number.isFinite(yawRad)) return false;
+    const seq = ++this._stampSeq;
+    const pxPerM = BLOOD_TILE_SIZE / this.tileSpanM;
+    const rMax = clamp(Number(rangeM) || 24.0, 4.0, 38.0);
+    let wroteAny = false;
+    for (let s = 0; s < 3; s++) {
+      const jitterA = (hash32(seq * 53 + s * 19) - 0.5) * halfSpreadRad * 0.95;
+      const a = yawRad + jitterA;
+      const frac = 0.32 + s * 0.27 + (hash32(seq * 71 + s * 23) - 0.5) * 0.08;
+      const dist = rMax * frac;
+      const wx = ox + Math.sin(a) * dist;
+      const wz = oz + Math.cos(a) * dist;
+      const lenM = 3.2 + frac * 4.4;
+      const widM = 1.4 + frac * 2.1;
+      // 地表画布 X=wx, Y=wz；沿方向 (sin a, cos a) 的角度为 atan2(cos a, sin a)
+      const canvasAng = Math.atan2(Math.cos(a), Math.sin(a));
+      const rx = lenM * 0.55 * pxPerM;
+      const ry = widM * 0.55 * pxPerM;
+      const wrote = this._forAffectedTiles(wx, wz, Math.max(lenM, widM) * 0.9, (tile, cx, cy) => {
+        let ok = false;
+        if (this._rasterEllipse(tile, cx, cy, rx * 0.72, ry * 0.72, canvasAng, 138, true)) ok = true;
+        if (this._rasterEllipse(tile, cx, cy, rx * 1.15, ry * 1.15, canvasAng, 78, true)) ok = true;
+        return ok;
+      });
+      if (wrote) wroteAny = true;
+    }
+    if (wroteAny) {
+      this._totalStamps++;
+      this._scorchStamps++;
+    }
+    return wroteAny;
   }
 
   /**

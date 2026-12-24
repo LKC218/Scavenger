@@ -135,11 +135,11 @@ export function registerDeploySortieModule(rt) {
     if (unitRef.node) unitRef.node.visible = false;
   }
 
-  function removeSpecialPoolByHeroId(heroUnitId) {
-    if (!heroUnitId) return false;
+  function removeSpecialPoolByHeroId(heroUnitId, explicitPoolId = null) {
+    if (!heroUnitId && !explicitPoolId) return false;
     const pool = getSpecialUnitPool();
-    const poolId = heroToSpecialPoolId.get(heroUnitId);
-    heroToSpecialPoolId.delete(heroUnitId);
+    const poolId = explicitPoolId || heroToSpecialPoolId.get(heroUnitId);
+    if (heroUnitId) heroToSpecialPoolId.delete(heroUnitId);
     if (!pool) return false;
     if (poolId) return Boolean(pool.removeUnit?.(poolId));
     return Boolean(pool.removeUnit?.(heroUnitId));
@@ -1210,6 +1210,8 @@ export function registerDeploySortieModule(rt) {
 
   function removeSelectedVehicleFlow(unitId = null) {
     const targetId = unitId || combatSystem.selectedUnitId;
+    const preHero = targetId ? (combatSystem.heroUnits || []).find(u => u.id === targetId) : null;
+    const prePoolId = preHero?.specialPoolId || null;
     const res = shouldEnforceEconomy() && combatSystem?.retreatUnitWithRefund
       ? combatSystem.retreatUnitWithRefund(targetId)
       : combatSystem.removeVehicle(targetId);
@@ -1223,7 +1225,7 @@ export function registerDeploySortieModule(rt) {
     if (targetId) {
       rt.fn.onUnitCancelledOrRemoved?.(targetId);
       transportAirdrop?.cancelUnitAirdrop?.(targetId);
-      removeSpecialPoolByHeroId(targetId);
+      removeSpecialPoolByHeroId(targetId, prePoolId);
     }
     const refundNote = Number.isFinite(res.refund) && res.refund > 0
       ? `撤回退还${res.refund} 点（运费不退）· 编制 ${res.heroCount}/${MAX_HERO_UNITS}`

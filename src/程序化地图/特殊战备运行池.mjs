@@ -23,15 +23,15 @@ const TIER_BY_NAME = Object.freeze({
   FIRE: VEHICLE_DAMAGE_TIERS.FIRE,
   DESTROYED: VEHICLE_DAMAGE_TIERS.DESTROYED,
 });
-// ZHONGYA-04 双侧喷口相对机体原点的米制回退偏移（无 Three.js 节点时供纯控制核心与离线单测使用）
+// ZHONGYA-04 双侧喷口相对机体原点的米制回退偏移（4.4m 重型机甲比例，无 Three.js 节点时供纯控制核心与离线单测使用）
 const FALLBACK_NOZZLE_OFFSETS = Object.freeze([
-  Object.freeze({ name: '火焰外饰_左', lx: 0.42, ly: 1.02, lz: 0.58 }),
-  Object.freeze({ name: '火焰外饰_右', lx: -0.42, ly: 1.02, lz: 0.58 }),
+  Object.freeze({ name: '火焰外饰_左', lx: 1.12, ly: 2.95, lz: 1.55 }),
+  Object.freeze({ name: '火焰外饰_右', lx: -1.12, ly: 2.95, lz: 1.55 }),
 ]);
-const SLOPE_PROBE_M = 0.58;
+const SLOPE_PROBE_M = 1.35;
 const MAX_SLOPE_RAD = 0.48;
-const SLOPE_DAMP_RATE = 10.0;
-const WRECK_TILT_DAMP_RATE = 6.5;
+const SLOPE_DAMP_RATE = 4.5;
+const WRECK_TILT_DAMP_RATE = 4.8;
 const DEFAULT_ARRIVAL_RADIUS_M = 0.75;
 const TIME_EPS = 1e-9;
 
@@ -197,7 +197,7 @@ export function createSpecialUnitController({
     const unit = {
       id, slug: cleanSlug, meta: SPECIAL_UNIT_META[cleanSlug], profile, team,
       x: px, y: py, z: pz, yaw: pyaw, pitch: startSlung ? 0 : slope.pitch, roll: startSlung ? 0 : slope.roll,
-      speedMps: 0, vx: 0, vz: 0,
+      speedMps: 0, vx: 0, vz: 0, yawVel: 0,
       waypoints: [], waypointIndex: 0, arrivalRadiusM: DEFAULT_ARRIVAL_RADIUS_M, targetFacingYaw: null,
       slung: startSlung, engageTarget: null, firingRequested: false, pulseTriggerPending: false,
       flameHeat: { heat: 0, overheated: false, lockTimerSec: 0 },
@@ -263,7 +263,7 @@ export function createSpecialUnitController({
     u.slung = true;
     u.waypoints = [];
     u.waypointIndex = 0;
-    u.speedMps = u.vx = u.vz = 0;
+    u.speedMps = u.vx = u.vz = u.yawVel = 0;
     u.firingRequested = false;
 
     const px = Number.isFinite(pose.x) ? pose.x : pose.position?.x;
@@ -291,7 +291,7 @@ export function createSpecialUnitController({
     u.slung = false;
     u.waypoints = [];
     u.waypointIndex = 0;
-    u.speedMps = u.vx = u.vz = 0;
+    u.speedMps = u.vx = u.vz = u.yawVel = 0;
     u.firingRequested = false;
     if (landingPose) {
       if (Number.isFinite(landingPose.x)) u.x = landingPose.x;
@@ -357,7 +357,7 @@ export function createSpecialUnitController({
       u.alive = false;
       u.destroyed = true;
       u.slung = false;
-      u.speedMps = u.vx = u.vz = 0;
+      u.speedMps = u.vx = u.vz = u.yawVel = 0;
       u.waypoints = [];
       u.waypointIndex = 0;
       u.engageTarget = null;
@@ -381,10 +381,37 @@ export function createSpecialUnitController({
     };
   }
 
+  function stepHeavyYaw(u, deltaYaw, loco, dt) {
+    const maxRate = loco.turnRateRadPerSec;
+    const turnAccel = Number.isFinite(loco.turnAccelRadPerSec2) && loco.turnAccelRadPerSec2 > 0
+      ? loco.turnAccelRadPerSec2
+      : maxRate * 2.2;
+    const absErr = Math.abs(deltaYaw);
+    if (absErr <= 1e-4 && Math.abs(u.yawVel) <= turnAccel * dt + 1e-4) {
+      u.yawVel = 0;
+      return true;
+    }
+    const sign = deltaYaw >= 0 ? 1 : -1;
+    // 离散步零过冲制动包络：确保重型液压转向顺滑加速、临近目标平稳刹停绝不过冲
+    const brakeRate = Math.sqrt(Math.max(0, 2 * turnAccel * Math.max(0, absErr - 0.5 * turnAccel * dt * dt)));
+    const desiredVel = sign * Math.min(maxRate, brakeRate);
+    const dv = desiredVel - u.yawVel;
+    const maxDv = turnAccel * dt;
+    u.yawVel = clamp(u.yawVel + clamp(dv, -maxDv, maxDv), -maxRate, maxRate);
+    const stepYaw = u.yawVel * dt;
+    if (absErr <= Math.abs(stepYaw) + 1e-4 && Math.abs(u.yawVel) <= Math.min(maxRate, Math.sqrt(2 * turnAccel * absErr) + maxDv)) {
+      u.yaw = wrapAngleRad(u.yaw + deltaYaw);
+      u.yawVel = 0;
+      return true;
+    }
+    u.yaw = wrapAngleRad(u.yaw + stepYaw);
+    return false;
+  }
+
   function stepUnitLocomotion(u, dt) {
     const loco = u.profile.locomotion;
-    const maxTurn = loco.turnRateRadPerSec * dt;
     let movingIntent = false;
+    let steered = false;
 
     if (u.animState.canCommand && u.waypointIndex < u.waypoints.length) {
       while (u.waypointIndex < u.waypoints.length) {
@@ -396,14 +423,17 @@ export function createSpecialUnitController({
       }
       if (u.waypointIndex < u.waypoints.length) {
         movingIntent = true;
+        steered = true;
         const wp = u.waypoints[u.waypointIndex];
         const dx = wp.x - u.x, dz = wp.z - u.z;
         const dist = Math.hypot(dx, dz);
         const isLast = u.waypointIndex === u.waypoints.length - 1;
         const deltaYaw = shortestAngleDelta(u.yaw, Math.atan2(dx, dz));
-        u.yaw = wrapAngleRad(u.yaw + clamp(deltaYaw, -maxTurn, maxTurn));
+        stepHeavyYaw(u, deltaYaw, loco, dt);
 
-        const alignFactor = Math.max(0.18, Math.cos(Math.min(Math.PI * 0.5, Math.abs(deltaYaw))));
+        // 重型四足机械蜘蛛转向厚重感：偏航角 > 55° 时先原地液压转身再大步推进
+        const absDelta = Math.abs(deltaYaw);
+        const alignFactor = absDelta > 0.96 ? 0.06 : Math.max(0.14, Math.cos(Math.min(Math.PI * 0.5, absDelta)));
         let targetSpeed = loco.maxSpeedMps * alignFactor;
         if (isLast) {
           const brakeDist = (u.speedMps * u.speedMps) / (2 * loco.decelMps2);
@@ -451,18 +481,26 @@ export function createSpecialUnitController({
         if (u.engageTarget) {
           const tdx = u.engageTarget.x - u.x, tdz = u.engageTarget.z - u.z;
           if (tdx * tdx + tdz * tdz > 1e-6) {
-            u.yaw = wrapAngleRad(u.yaw + clamp(shortestAngleDelta(u.yaw, Math.atan2(tdx, tdz)), -maxTurn, maxTurn));
+            steered = true;
+            stepHeavyYaw(u, shortestAngleDelta(u.yaw, Math.atan2(tdx, tdz)), loco, dt);
           }
         } else if (u.targetFacingYaw !== null) {
+          steered = true;
           const deltaYaw = shortestAngleDelta(u.yaw, u.targetFacingYaw);
-          if (Math.abs(deltaYaw) <= maxTurn + 1e-4) {
+          if (stepHeavyYaw(u, deltaYaw, loco, dt)) {
             u.yaw = u.targetFacingYaw;
             u.targetFacingYaw = null;
-          } else {
-            u.yaw = wrapAngleRad(u.yaw + clamp(deltaYaw, -maxTurn, maxTurn));
           }
         }
       }
+    }
+    if (!steered && u.yawVel !== 0) {
+      const turnAccel = Number.isFinite(loco.turnAccelRadPerSec2) && loco.turnAccelRadPerSec2 > 0
+        ? loco.turnAccelRadPerSec2
+        : loco.turnRateRadPerSec * 2.2;
+      const damp = turnAccel * dt;
+      u.yawVel = Math.abs(u.yawVel) <= damp ? 0 : (u.yawVel - Math.sign(u.yawVel) * damp);
+      u.yaw = wrapAngleRad(u.yaw + u.yawVel * dt);
     }
 
     // 9km 地形高程贴地与坡度俯仰/横滚平滑阻尼（防穿地）
@@ -580,12 +618,18 @@ export function createSpecialUnitController({
     return true;
   }
 
+  function clear() {
+    for (const id of [...activeUnits.keys(), ...wreckUnits.keys()]) {
+      safeCall(() => removeUnit(id));
+    }
+    activeUnits.clear();
+    wreckUnits.clear();
+  }
+
   function dispose() {
     disposed = true;
     try {
-      for (const id of [...activeUnits.keys(), ...wreckUnits.keys()]) {
-        safeCall(() => removeUnit(id));
-      }
+      clear();
     } finally {
       activeUnits.clear();
       wreckUnits.clear();
@@ -629,7 +673,7 @@ export function createSpecialUnitController({
     getWreckCount: () => wreckUnits.size,
     getRemainingCapacity: () => Math.max(0, maxCap - activeUnits.size),
     hasCapacity: (count = 1) => !disposed && (activeUnits.size + Math.max(1, count)) <= maxCap,
-    getFlameNozzleWorldPoses, removeUnit, dispose, getSnapshot,
+    getFlameNozzleWorldPoses, removeUnit, clear, dispose, getSnapshot,
   };
 }
 
@@ -761,18 +805,18 @@ function attachNozzleAnchors(rigBodyGroup, nozzleHint, THREE) {
 function createLightweightDamageFx(THREE, parentNode) {
   const fxGroup = new THREE.Group();
   fxGroup.name = '__zy04_damage_fx__';
-  const smokeGeo = new THREE.SphereGeometry(0.24, 8, 6);
-  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x26292d, transparent: true, opacity: 0.62, depthWrite: false });
+  const smokeGeo = new THREE.SphereGeometry(0.58, 8, 6);
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x26292d, transparent: true, opacity: 0.65, depthWrite: false });
   const smokeMesh = new THREE.Mesh(smokeGeo, smokeMat);
-  smokeMesh.position.set(0, 1.48, -0.08);
+  smokeMesh.position.set(0, 3.55, -0.18);
   smokeMesh.visible = false;
 
-  const fireGeo = new THREE.ConeGeometry(0.18, 0.48, 8);
+  const fireGeo = new THREE.ConeGeometry(0.42, 1.15, 8);
   const fireMat = new THREE.MeshBasicMaterial({
-    color: 0xff6e1a, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false,
+    color: 0xff6e1a, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false,
   });
   const fireMesh = new THREE.Mesh(fireGeo, fireMat);
-  fireMesh.position.set(0, 1.46, 0.04);
+  fireMesh.position.set(0, 3.48, 0.08);
   fireMesh.visible = false;
 
   fxGroup.add(smokeMesh, fireMesh);
@@ -792,7 +836,7 @@ function createLightweightDamageFx(THREE, parentNode) {
       if (smokeActive) {
         const s = 0.85 + Math.sin(phase * 0.7) * 0.16;
         smokeMesh.scale.set(s, s * 1.15, s);
-        smokeMesh.position.y = 1.46 + Math.sin(phase * 0.9) * 0.08;
+        smokeMesh.position.y = 3.55 + Math.sin(phase * 0.9) * 0.18;
       }
       if (fireActive) {
         const f = 0.82 + Math.sin(phase * 2.1) * 0.22;
@@ -1189,8 +1233,8 @@ export function createSpecialUnitPool({
         vis.vfxSmokeAccumSec = (vis.vfxSmokeAccumSec || 0) + seconds;
         if (vis.vfxSmokeAccumSec >= interval) {
           vis.vfxSmokeAccumSec = Math.min(interval * 0.9, vis.vfxSmokeAccumSec - interval);
-          _tmpVfxPos.set(u.x, u.y + 1.15, u.z);
-          _vfxSmokeOpts.scale = u.fireFxActive ? 0.78 : 0.62;
+          _tmpVfxPos.set(u.x, u.y + 3.25, u.z);
+          _vfxSmokeOpts.scale = u.fireFxActive ? 1.38 : 1.08;
           _vfxSmokeOpts.flameIntensity = u.fireFxActive ? 0.72 : 0.0;
           _vfxSmokeOpts.simNowSec = simNow;
           vfxEngine.spawnDamageSmokePuff?.(_tmpVfxPos, u.fireFxActive, _vfxSmokeOpts);
@@ -1245,6 +1289,12 @@ export function createSpecialUnitPool({
     currentResW = Math.max(1, Number(w) || 960);
     currentResH = Math.max(1, Number(h) || 540);
     for (const vis of visualsByUnitId.values()) vis.styleHandle?.setResolution?.(currentResW, currentResH);
+  }
+
+  function clear() {
+    safeCall(() => controller.clear());
+    for (const id of [...visualsByUnitId.keys()]) safeCall(() => disposeVisual(id));
+    visualsByUnitId.clear();
   }
 
   function dispose() {
@@ -1313,6 +1363,6 @@ export function createSpecialUnitPool({
     getRemainingCapacity: controller.getRemainingCapacity, hasCapacity: controller.hasCapacity,
     getVisual: unitId => visualsByUnitId.get(unitId) || null,
     getFlameNozzleWorldPoses, setEnvMap, setResolution,
-    removeUnit: controller.removeUnit, dispose, getSnapshot: controller.getSnapshot, getResourceStats,
+    removeUnit: controller.removeUnit, clear, dispose, getSnapshot: controller.getSnapshot, getResourceStats,
   };
 }

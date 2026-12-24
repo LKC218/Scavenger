@@ -416,7 +416,7 @@ export function createTacticalInteraction({
       deployCategory: meta.deployCategory || '',
       orbitRadiusM: meta.orbitRadiusM,
       inboundSpeedMps: meta.inboundSpeedMps,
-      count: meta.channel === 'ground' ? batchCount : 1,
+      count: (meta.channel === 'ground' || meta.channel === 'special') ? batchCount : 1,
       spacingM: meta.spacingM,
       batchItems: Array.isArray(meta.batchItems) && meta.batchItems.length > 0 ? meta.batchItems : null,
       point: { ...ground.point },

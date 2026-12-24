@@ -71,8 +71,12 @@ export function rotorFreightRateText(tier) {
   return rate ? `运费 ${Math.round(rate * 100)}%` : '免运费';
 }
 
+export function isGroundAirliftChannel(channel = 'ground') {
+  return channel === 'ground' || channel === 'special';
+}
+
 export function getCostBadgeIconSvg(channel = 'ground', iconKind = '') {
-  if (channel === 'ground') {
+  if (isGroundAirliftChannel(channel)) {
     return '<i class="scv-cost-dot" aria-hidden="true"></i>';
   }
   if (typeof document !== 'undefined') {
@@ -85,7 +89,7 @@ export function getCostBadgeIconSvg(channel = 'ground', iconKind = '') {
 }
 
 export function getTierBadgeCssClass(channel = 'ground', tier = 'ch53') {
-  if (channel !== 'ground') return 'is-air-self';
+  if (!isGroundAirliftChannel(channel)) return 'is-air-self';
   const norm = normalizeRotorTier(tier || 'ch53');
   return TIER_META_UI[norm]?.badgeClass || 'is-tier-ch53';
 }
@@ -446,7 +450,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
     const foot = document.createElement('div');
     foot.className = 'dhp-foot';
-    foot.textContent = rec.channel === 'ground'
+    foot.textContent = isGroundAirliftChannel(rec.channel)
       ? '点击选择运输方案，或拖到地图按默认方案部署'
       : '点击后在地图上选点，或拖到战场呼叫';
     hoverPopEl.append(foot);
@@ -779,7 +783,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const rec = typeof recOrSlug === 'string'
       ? rt.v.deployCatalogCache.find(it => it.slug === recOrSlug)
       : recOrSlug;
-    if (!rec || rec.channel !== 'ground') return false;
+    if (!rec || !isGroundAirliftChannel(rec.channel)) return false;
 
     const live = getCardLiveDeployState(rec);
     if (live.deployDisabled) {
@@ -872,7 +876,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     if (!activeDrag) return;
     const d = activeDrag;
     const rec = d.rec;
-    const isGround = rec.channel === 'ground';
+    const isGround = isGroundAirliftChannel(rec.channel);
     const insideRail = isPointerInsideRail(d.clientX, d.clientY);
 
     if (!insideRail) {
@@ -946,7 +950,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
 
   // 整单运费只取整一次，拖动预览和松手时的余额检查必须与结算一致。
   function dragOrderTotal(d) {
-    return d.rec.channel === 'ground'
+    return isGroundAirliftChannel(d.rec.channel)
       ? computeDeploymentQuote({ vehicle: d.rec, tier: d.tier, dispatchGroups: d.qty }).totalCost
       : resolveCardEconomyDisplay(d.rec).effectiveCost;
   }
@@ -954,7 +958,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
   function renderDragCursorTag(d, maxQty, isTandem) {
     if (!cursorTagEl) return;
     const rec = d.rec;
-    const isGround = rec.channel === 'ground';
+    const isGround = isGroundAirliftChannel(rec.channel);
     const name = resolveDeployCardDisplayName(rec);
     const eco = getEconomyStatus();
     const totalCost = dragOrderTotal(d);
@@ -1005,7 +1009,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
   }
 
   function cycleActiveDragTier(dir = 1) {
-    if (!activeDrag || activeDrag.rec.channel !== 'ground') return false;
+    if (!activeDrag || !isGroundAirliftChannel(activeDrag.rec.channel)) return false;
     const idx = Math.max(0, V004_ROTOR_TIER_ORDER.indexOf(activeDrag.tier));
     const nextTier = V004_ROTOR_TIER_ORDER[(idx + (dir >= 0 ? 1 : -1) + V004_ROTOR_TIER_ORDER.length) % V004_ROTOR_TIER_ORDER.length];
     activeDrag.tier = nextTier;
@@ -1015,7 +1019,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
   }
 
   function setActiveDragQty(qty) {
-    if (!activeDrag || activeDrag.rec.channel !== 'ground') return false;
+    if (!activeDrag || !isGroundAirliftChannel(activeDrag.rec.channel)) return false;
     const limits = resolveDeployBatchLimits(activeDrag.rec.slug, activeDrag.tier);
     const maxQty = Math.max(1, Math.min(4, limits.maxCount || 1));
     const clamped = Math.max(1, Math.min(maxQty, Math.floor(Number(qty) || 1)));
@@ -1058,7 +1062,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
       return;
     }
 
-    const isGround = d.rec.channel === 'ground';
+    const isGround = isGroundAirliftChannel(d.rec.channel);
     const eco = getEconomyStatus();
     const totalCost = dragOrderTotal(d);
     if (!eco.isInfinite && totalCost > eco.balance) {
@@ -1088,7 +1092,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     hideDeployHoverPop(true, true);
     closeAirliftFlyout(true, { immediate: true });
 
-    const tier = rec.channel === 'ground'
+    const tier = isGroundAirliftChannel(rec.channel)
       ? normalizeRotorTier(initialTier || rt.v.deployDefaultRotorTier || 'ch53')
       : null;
 
@@ -1260,7 +1264,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
       pushHudToast(`${name} 暂时无法部署`, live.blockedReason, 'var(--ui-state-warn)');
       return;
     }
-    if (rec.channel === 'ground') {
+    if (isGroundAirliftChannel(rec.channel)) {
       openAirliftFlyout(rec, cardEl);
       return;
     }

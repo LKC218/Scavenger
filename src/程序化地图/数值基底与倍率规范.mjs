@@ -965,19 +965,19 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
     channel: 'special',
     channelLabel: '特殊战备',
     roleLabel: '特种无人战备',
-    subTitle: '四足突击喷火战犬 · 仅武器库展示',
+    subTitle: '重型四足喷火机器人蜘蛛 · 特殊战备',
     cost: 160,
     hp: 12,
     armorText: '85 / 60',
-    speedKmh: 48,
+    speedKmh: 20,
     opticsM: 1200,
     caps: Object.freeze([
       { k: '近距清障', score: 10, tone: 'special' },
       { k: '四足越野', score: 9, tone: 'ground' },
-      { k: '低矮隐蔽', score: 8, tone: 'select' },
+      { k: '重甲抗压', score: 8, tone: 'select' },
     ]),
     weapons: Object.freeze([
-      { id: 'sp_flamethrower', kind: 'cannon', name: '双联高压喷火器', ammo: 240, maxAmmo: 240, groundRangeM: 120, minRangeM: 0, splashInnerM: 6, splashOuterM: 14, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
+      { id: 'sp_flamethrower', kind: 'cannon', name: '双联高压喷火器', ammo: 240, maxAmmo: 240, groundRangeM: 28, minRangeM: 1, useCloseCombatRange: true, splashInnerM: 3.2, splashOuterM: 9.5, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
     ]),
   }),
 });
@@ -987,16 +987,16 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
  */
 export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
   SP_ZHONGYA_04_FLAME: Object.freeze({
-    shortName: 'ZHONGYA-04 喷火型',
-    subTitle: '四足无人喷火战犬 · 特殊战备',
+    shortName: 'ZHONGYA-04 机器人蜘蛛',
+    subTitle: '重型四足喷火机器人蜘蛛 · 特殊战备',
     cost: 160,
     hp: 12,
     armorText: '85 / 60',
-    speedKmh: 48,
+    speedKmh: 20,
     opticsM: 1200,
     sourceBadge: '特殊战备',
     weapons: Object.freeze([
-      { id: 'zy04_twin_flamer', kind: 'cannon', name: '双侧火焰外饰喷射器', ammo: 240, maxAmmo: 240, groundRangeM: 120, minRangeM: 0, splashInnerM: 6, splashOuterM: 14, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
+      { id: 'zy04_twin_flamer', kind: 'cannon', name: '双侧火焰外饰喷射器', ammo: 240, maxAmmo: 240, groundRangeM: 28, minRangeM: 1, useCloseCombatRange: true, splashInnerM: 3.2, splashOuterM: 9.5, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
     ]),
   }),
   US_M1A2: Object.freeze({
@@ -1292,14 +1292,16 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
         w,
         scales,
       );
+      const closeMaxM = w.useCloseCombatRange ? Math.max(0, Math.round((Number(w.groundRangeM) || 0) * balanceScale(scales, 'closeCombatRangeScale'))) : derived.maxRangeM;
+      const closeMinM = w.useCloseCombatRange ? Math.max(0, Math.round(Number(w.minRangeM) || 0)) : derived.minRangeM;
       return {
         id: derived.id || `wep_${idx}`,
         kind: derived.kind || 'cannon',
         name: derived.name || '标准武器',
         ammo: Number.isFinite(derived.ammo) ? derived.ammo : (derived.maxAmmo || 0),
         maxAmmo: Number.isFinite(derived.maxAmmo) ? derived.maxAmmo : 0,
-        minRangeM: derived.minRangeM,
-        maxRangeM: derived.maxRangeM,
+        minRangeM: closeMinM,
+        maxRangeM: closeMaxM,
         splashInnerM: Number(derived.splashInnerM) || 0,
         splashOuterM: Number(derived.splashOuterM) || 0,
         damage: derived.damage,

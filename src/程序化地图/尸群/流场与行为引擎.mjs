@@ -291,7 +291,7 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
   const targetSlots = Array.from({length: MAX_TARGETS}, () => ({
     id: 0, key: 0, combatUnitId: 0, explicitId: false, x: 0, y: 0, z: 0, vx: 0, vz: 0,
     anchorX: 0, anchorZ: 0, posTick: -1,
-    halfWidth: 0, halfLength: 0, cos: 1, sin: 0, softCap: 24,
+    halfWidth: 0, halfLength: 0, cos: 1, sin: 0, softCap: 24, threatBonusM: 0,
     visionFrontSq: VISION_FRONT_SQ, visionSideSq: VISION_SIDE_SQ,
     visionBackSq: VISION_BACK_SQ, visionRetainSq: VISION_RETAIN_SQ,
   }));
@@ -758,23 +758,22 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
       target.z = pz;
       target.halfWidth = positive(halfWidth, 0);
       target.halfLength = positive(halfLength, 0);
-      target.softCap = clamp(Math.round((target.halfWidth + target.halfLength) * 5 + 10), 14, 36);
+      const aggroBonus = Math.max(0, Number(objects ? object.aggroBonusM : frame.aggroBonusM?.[i]) || 0);
+      target.threatBonusM = Math.max(0, Number(objects ? object.threatBonusM : frame.threatBonusM?.[i]) || 0);
+      target.softCap = clamp(Math.round((target.halfWidth + target.halfLength) * 5 + 10 + aggroBonus * 0.5), 14, 48);
       if (target.halfWidth > 0 && target.halfLength > 0 && Number.isFinite(angle)) {
-        target.cos = Math.cos(angle);
-        target.sin = Math.sin(angle);
+        target.cos = Math.cos(angle); target.sin = Math.sin(angle);
       } else target.halfLength = 0;
       const halfSpan = target.halfWidth + target.halfLength;
       const sizeRatio = halfSpan > VEH_SIZE_START_SPAN ? clamp((halfSpan - VEH_SIZE_START_SPAN) * VEH_SIZE_SPAN_INV, 0, 1) : 0;
-      if (sizeRatio > 0) {
-        target.visionFrontSq = square(VISION_FRONT_M + VEH_VISION_FRONT_BONUS_M * sizeRatio);
-        target.visionSideSq = square(VISION_SIDE_M + VEH_VISION_SIDE_BONUS_M * sizeRatio);
-        target.visionBackSq = square(VISION_BACK_M + VEH_VISION_BACK_BONUS_M * sizeRatio);
-        target.visionRetainSq = square(VISION_RETAIN_M + VEH_VISION_RETAIN_BONUS_M * sizeRatio);
+      if (sizeRatio > 0 || aggroBonus > 0) {
+        target.visionFrontSq = square(VISION_FRONT_M + VEH_VISION_FRONT_BONUS_M * sizeRatio + aggroBonus);
+        target.visionSideSq = square(VISION_SIDE_M + VEH_VISION_SIDE_BONUS_M * sizeRatio + aggroBonus * 0.85);
+        target.visionBackSq = square(VISION_BACK_M + VEH_VISION_BACK_BONUS_M * sizeRatio + aggroBonus * 0.75);
+        target.visionRetainSq = square(VISION_RETAIN_M + VEH_VISION_RETAIN_BONUS_M * sizeRatio + aggroBonus);
       } else {
-        target.visionFrontSq = VISION_FRONT_SQ;
-        target.visionSideSq = VISION_SIDE_SQ;
-        target.visionBackSq = VISION_BACK_SQ;
-        target.visionRetainSq = VISION_RETAIN_SQ;
+        target.visionFrontSq = VISION_FRONT_SQ; target.visionSideSq = VISION_SIDE_SQ;
+        target.visionBackSq = VISION_BACK_SQ; target.visionRetainSq = VISION_RETAIN_SQ;
       }
 
       if (Number.isFinite(evx) && Number.isFinite(evz)) {
@@ -990,7 +989,7 @@ export function createHordeEngine({state, clusters, config, environment = {}} = 
           : (targetCrowdCount[j] - target.softCap);
         if (excess > 0) crowdPenalty = Math.min(24, excess * 0.75) * (dist < 8.0 ? 0.5 : 1.0);
       }
-      const fireBonus = targetThreatBonus[j];
+      const fireBonus = targetThreatBonus[j] + target.threatBonusM;
       const heldBonus = held ? HELD_HYSTERESIS_M : 0;
       const cost = dist + crowdPenalty - fireBonus - heldBonus;
       if (chosen < 0 || cost < bestCost - 1e-4 ||

@@ -167,17 +167,21 @@ void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
   if (r > 1.0) discard;
-  float drift = uTime * 1.65 + vSeed * 23.0;
-  float w = flFbm(p * 2.1 + vec2(drift * 0.35, -drift * 0.45));
-  float billow = flFbm(p * 3.2 + vec2(w * 1.1, -drift * 0.65));
-  float mask = smoothstep(0.95, 0.18, r + (0.52 - billow) * 0.68);
+  float drift = uTime * 1.45 + vSeed * 23.0;
+  float w = flFbm(p * 2.0 + vec2(drift * 0.32, -drift * 0.42));
+  float billow = flFbm(p * 3.1 + vec2(w * 1.05, -drift * 0.58));
+  float mask = smoothstep(0.96, 0.16, r + (0.52 - billow) * 0.68);
   if (mask < 0.02) discard;
-  // 黑油浓烟底部承接下方明火暖橙底光，上部为厚重炭黑凝油烟
+  // vColor.b > 0.25 编码贴地滞留灰黑烟霭（更柔和半透明，不糊视野）；否则为厚重黑油滚烟柱
+  float isHaze = step(0.25, vColor.b);
+  float hazeAlphaScale = clamp((vColor.b - 0.25) / 0.75, 0.08, 1.0);
   float underLight = smoothstep(0.35, -0.85, p.y) * (0.35 + 0.65 * billow);
-  vec3 soot = vec3(0.055, 0.048, 0.044) * (0.72 + 0.55 * billow);
-  vec3 lit = mix(soot, vColor * 0.92, underLight * clamp(vColor.r * 1.4, 0.0, 0.85));
-  float alpha = mask * (0.52 + 0.28 * (1.0 - r));
-  gl_FragColor = vec4(min(vec3(1.18), lit), alpha);
+  vec3 soot = mix(vec3(0.055, 0.048, 0.044), vec3(0.145, 0.138, 0.130), isHaze) * (0.72 + 0.55 * billow);
+  vec3 warmLit = vec3(vColor.r, vColor.g, 0.03) * 0.92;
+  vec3 lit = mix(soot, warmLit, underLight * clamp(vColor.r * 1.35, 0.0, 0.78));
+  float colAlpha = mask * (0.52 + 0.28 * (1.0 - r));
+  float hazeAlpha = mask * (0.36 + 0.12 * (1.0 - r)) * hazeAlphaScale;
+  gl_FragColor = vec4(min(vec3(1.18), lit), mix(colAlpha, hazeAlpha, isHaze));
 }
 `;
 
@@ -211,12 +215,13 @@ void main() {
   float cracks = flFbm(p * 4.4 + vec2(vSeed * 11.0, uTime * 1.2));
   float ember = smoothstep(0.54, 0.82, cracks) * smoothstep(0.82, 0.08, r);
   float flicker = 0.78 + 0.22 * sin(uTime * 11.0 + vSeed * 31.0 + cracks * 6.0);
-  // vColor.g 高于 0.35 时作为贴地暖橙火光映射，否则为焦黑凝油残渍 + 炽裂余烬
+  // vColor.g 高于 0.35 时作为贴地暖橙火光映射，否则 vColor.r 驱动残火余烬冷却强度（0=纯焦炭黑，1=炽裂余烬）
   float isGlow = step(0.35, vColor.g);
-  vec3 scorchCol = mix(vec3(0.045, 0.032, 0.025), vec3(1.12, 0.38, 0.03) * flicker, ember * 0.92);
+  float emberPower = clamp(vColor.r * 5.2, 0.0, 1.0);
+  vec3 scorchCol = mix(vec3(0.036, 0.028, 0.024), vec3(1.10, 0.32, 0.025) * flicker, ember * 0.92 * emberPower);
   vec3 glowCol = vColor * smoothstep(0.95, 0.05, r) * (0.75 + 0.25 * edgeNoise);
   vec3 col = mix(scorchCol, glowCol, isGlow);
-  float alpha = mix(patchMask * (0.76 + 0.18 * ember), patchMask * 0.34, isGlow);
+  float alpha = mix(patchMask * (0.76 + 0.18 * ember * emberPower), patchMask * 0.34, isGlow);
   gl_FragColor = vec4(min(vec3(1.18), col), alpha);
 }
 `;
@@ -232,6 +237,7 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
   const sparkSteps = 10;
   const streams = Array.from({length: streamCount}, () => ({
     active: false, x: 0, y: 0, z: 0, yaw: 0, range: 0, spread: 0, age: 0,
+    hasNozzles: false, lx: 0, ly: 0, lz: 0, rx: 0, ry: 0, rz: 0,
   }));
   const bursts = Array.from({length: pulses}, () => ({x: 0, y: 0, z: 0, r: 0, age: 1}));
   let nextBurst = 0, time = 0, disposed = false;
@@ -279,8 +285,18 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
     side: THREE.DoubleSide,
   });
 
-  const flameCap = streamCount * (jetSteps + sparkSteps + 5) * 2 + patchCount * 10 + pulses * 10;
-  const smokeCap = streamCount * smokeSteps * 2 + patchCount * 5 + pulses * 12;
+  const maxBurnTargets = 48;
+  const maxHazePuffs = 96;
+  const hazeX = new Float64Array(maxHazePuffs), hazeY = new Float64Array(maxHazePuffs), hazeZ = new Float64Array(maxHazePuffs);
+  const hazeVx = new Float32Array(maxHazePuffs), hazeVz = new Float32Array(maxHazePuffs);
+  const hazeAge = new Float32Array(maxHazePuffs), hazeDur = new Float32Array(maxHazePuffs);
+  const hazeR0 = new Float32Array(maxHazePuffs), hazeR1 = new Float32Array(maxHazePuffs), hazeGlow = new Float32Array(maxHazePuffs);
+  let hazeCursor = 0;
+  let burnXs = null, burnYs = null, burnZs = null, burnKinds = null, burnCount = 0;
+  let avoidMechX = 1e9, avoidMechZ = 1e9;
+
+  const flameCap = streamCount * (jetSteps + sparkSteps + 5) * 2 + patchCount * 10 + pulses * 10 + maxBurnTargets * 3;
+  const smokeCap = streamCount * (smokeSteps + 4) * 2 + patchCount * 7 + pulses * 12 + maxBurnTargets + maxHazePuffs;
   const decalCap = patchCount + streamCount * 4 + pulses;
 
   const flameMesh = makeBatch('ZY04-凝油火龙', new THREE.PlaneGeometry(2, 2), flameMat, flameCap, 4);
@@ -307,7 +323,7 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
   }
 
   function setStream(slot, x, y, z, yawRad, rangeM = PROFILE.flamethrower.rangeM,
-    halfAngle = PROFILE.flamethrower.coneHalfAngleRad) {
+    halfAngle = PROFILE.flamethrower.coneHalfAngleRad, nozzles = null) {
     const stream = streams[slot];
     if (disposed || !stream || !Number.isFinite(x + y + z + yawRad + rangeM + halfAngle) || rangeM <= 0) return false;
     if (!stream.active) stream.age = 0;
@@ -318,6 +334,17 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
     stream.yaw = yawRad;
     stream.range = rangeM;
     stream.spread = halfAngle;
+    if (Array.isArray(nozzles) && nozzles.length >= 2 && Number.isFinite(nozzles[0]?.x + nozzles[1]?.x)) {
+      stream.hasNozzles = true;
+      stream.lx = nozzles[0].x;
+      stream.ly = nozzles[0].y;
+      stream.lz = nozzles[0].z;
+      stream.rx = nozzles[1].x;
+      stream.ry = nozzles[1].y;
+      stream.rz = nozzles[1].z;
+    } else {
+      stream.hasNozzles = false;
+    }
     return true;
   }
 
@@ -336,6 +363,39 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
     burst.age = 0;
   }
 
+  function emitHazePuff(x, y, z, radiusM = 2.4, durationSec = 8.5, glow = 0.26) {
+    if (disposed || !Number.isFinite(x + y + z + radiusM + durationSec) || radiusM <= 0 || durationSec <= 0) return;
+    const i = hazeCursor;
+    hazeCursor = (hazeCursor + 1) % maxHazePuffs;
+    const seed = Math.sin(x * 1.31 + z * 2.17 + i * 0.73);
+    hazeX[i] = x;
+    hazeY[i] = y;
+    hazeZ[i] = z;
+    hazeVx[i] = 0.42 + seed * 0.24;
+    hazeVz[i] = 0.28 + Math.cos(x * 0.91 - z * 1.43) * 0.22;
+    hazeAge[i] = 0;
+    hazeDur[i] = durationSec;
+    hazeR0[i] = Math.max(0.8, radiusM * 0.72);
+    hazeR1[i] = Math.max(hazeR0[i] + 0.6, radiusM * 2.15);
+    hazeGlow[i] = Math.max(0, Math.min(1, glow));
+  }
+
+  function clearHaze() {
+    hazeDur.fill(0);
+    hazeAge.fill(0);
+    burnCount = 0;
+  }
+
+  function setBurningTargets(xs, ys, zs, kinds, count, avoidX = 1e9, avoidZ = 1e9) {
+    burnXs = xs;
+    burnYs = ys;
+    burnZs = zs;
+    burnKinds = kinds;
+    burnCount = Math.min(maxBurnTargets, Math.max(0, count | 0));
+    avoidMechX = Number.isFinite(avoidX) ? avoidX : 1e9;
+    avoidMechZ = Number.isFinite(avoidZ) ? avoidZ : 1e9;
+  }
+
   function ground(x, z, fallback) {
     const h = sampleTerrainY?.(x, z);
     return Number.isFinite(h) ? h : fallback;
@@ -343,11 +403,11 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
 
   function drawNapalmJet(stream, side) {
     const yaw = stream.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
-    // 适配 4.4m 重型机甲双肩高压喷口间距（±1.18m）
+    // 优先绑定真实 GLB 双侧骨骼枪口坐标，无骨骼锚点时按 4.4m 重型机甲双肩间距回退
     const nozzleOffset = PROFILE.halfWidthM * 0.75;
-    const ox = stream.x + side * cos * nozzleOffset;
-    const oz = stream.z - side * sin * nozzleOffset;
-    const oy = stream.y;
+    const ox = stream.hasNozzles ? (side < 0 ? stream.lx : stream.rx) : (stream.x + side * cos * nozzleOffset);
+    const oz = stream.hasNozzles ? (side < 0 ? stream.lz : stream.rz) : (stream.z - side * sin * nozzleOffset);
+    const oy = stream.hasNozzles ? (side < 0 ? stream.ly : stream.ry) : stream.y;
     const front = Math.min(1, stream.age * 3.8);
     const speedPhase = time * 16.0 + side * 2.1;
 
@@ -439,29 +499,33 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
     const lifeRatio = Math.min(1, p.remainingSec / Math.max(0.01, p.durationSec));
     const radius = p.radiusM * Math.min(1, lifeRatio * 4.5);
     const gy = ground(p.x, p.z, p.y);
-    // 1) 不规则凝油焦痕与炽裂余烬地贴（通过 Shader FBM 撕裂边缘，绝无机械圆环）
-    putDecal(decalMesh, p.x, gy + 0.06, p.z, radius * 1.28, radius * 1.22, index * 1.37, 0.18, 0.08, 0.04);
+    // 末段 35% 从明火平滑冷却为暗红炽裂余烬斑 + 袅袅黑灰余烟
+    const flameFade = Math.min(1, Math.max(0, (lifeRatio - 0.16) / 0.28));
+    const emberLevel = Math.min(1, lifeRatio / 0.35);
+    putDecal(decalMesh, p.x, gy + 0.06, p.z, radius * 1.32, radius * 1.24, index * 1.37, 0.20 * emberLevel, 0.06, 0.03);
 
-    // 2) 残油池上方摇曳火舌与上升火星
-    for (let j = 0; j < 6; j++) {
-      const ang = index * 2.1 + j * 1.05;
-      const dist = radius * (0.14 + (j % 3) * 0.24);
-      const fx = p.x + Math.cos(ang) * dist;
-      const fz = p.z + Math.sin(ang) * dist;
-      const fy = ground(fx, fz, p.y);
-      const flicker = 0.8 + 0.35 * Math.sin(time * 13.0 + ang * 2.7);
-      const h = (0.75 + radius * 0.32) * flicker * Math.min(1, lifeRatio * 2.2);
-      putBillboard(flameMesh, fx, fy + h * 0.55, fz, h * 0.72, h * 1.08, ang, 1.14, 0.46 + (j % 2) * 0.22, 0.04);
+    // 2) 残油池上方摇曳火舌与上升火星（随余烬冷却自然收火）
+    if (flameFade > 0.05) {
+      for (let j = 0; j < 6; j++) {
+        const ang = index * 2.1 + j * 1.05;
+        const dist = radius * (0.14 + (j % 3) * 0.24);
+        const fx = p.x + Math.cos(ang) * dist;
+        const fz = p.z + Math.sin(ang) * dist;
+        const fy = ground(fx, fz, p.y);
+        const flicker = 0.8 + 0.35 * Math.sin(time * 13.0 + ang * 2.7);
+        const h = (0.72 + radius * 0.30) * flicker * flameFade;
+        putBillboard(flameMesh, fx, fy + h * 0.52, fz, h * 0.72, h * 1.06, ang, 1.12, 0.40 + (j % 2) * 0.18, 0.03);
+      }
     }
     for (let k = 0; k < 4; k++) {
       const u = (time * 0.95 + index * 0.29 + k * 0.25) % 1;
       const ang = index * 1.7 + k * 1.57;
       const ex = p.x + Math.cos(ang) * radius * 0.55 + Math.sin(time * 3 + ang) * 0.45;
       const ez = p.z + Math.sin(ang) * radius * 0.55;
-      const sz = 0.14 * (1 - u);
-      putBillboard(flameMesh, ex, gy + 0.5 + u * 3.6, ez, sz, sz * 1.7, ang, 1.18, 0.58, 0.08);
+      const sz = 0.14 * (1 - u) * Math.max(0.35, emberLevel);
+      putBillboard(flameMesh, ex, gy + 0.45 + u * 3.6, ez, sz, sz * 1.7, ang, 1.15, 0.48 * emberLevel, 0.05);
     }
-    // 3) 残油池持续升腾的细长黑油残烟
+    // 3) 残油池持续升腾的黑油残烟 + 2 团低矮贴地扩散烟霭
     for (let s = 0; s < 5; s++) {
       const u = (time * 0.48 + index * 0.19 + s * 0.20) % 1;
       const ang = index * 2.7 + s * 1.25;
@@ -469,8 +533,17 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
       const sz = p.z + Math.sin(ang) * radius * (0.25 + u * 0.35);
       const sy = gy + 0.9 + u * 5.8;
       const rad = (0.85 + u * 2.1) * Math.min(1, lifeRatio * 2.5);
-      const glow = Math.max(0, 1 - u * 1.4);
+      const glow = Math.max(0, 1 - u * 1.4) * flameFade;
       putBillboard(smokeMesh, sx, sy, sz, rad, rad * 1.05, ang + u, 0.85 * glow, 0.24 * glow, 0.03 * glow);
+    }
+    for (let h = 0; h < 2; h++) {
+      const u = (time * 0.22 + index * 0.37 + h * 0.5) % 1;
+      const driftX = p.x + u * 3.8 + Math.cos(index + h * 3.1) * radius * 0.6;
+      const driftZ = p.z + u * 2.6 + Math.sin(index + h * 3.1) * radius * 0.6;
+      const hRad = radius * (0.95 + u * 1.25);
+      const env = Math.sin(u * Math.PI) * Math.min(1, lifeRatio * 2.2);
+      putBillboard(smokeMesh, driftX, gy + 0.95 + u * 1.6, driftZ, hRad, hRad * 0.65, index + h + u * 0.4,
+        0.55 * flameFade * (1 - u), 0.16 * flameFade * (1 - u), 0.28 + 0.58 * env);
     }
   }
 
@@ -495,6 +568,52 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
         const p = view.patches[i];
         if (p.active) drawResidualPatch(p, i);
       }
+    }
+
+    // 活火人头肩跳动小火舌 + 正在烧融尸体的低矮熔火、火星与灰黑焦烟（0 新增 DrawCall）
+    if (burnCount > 0 && burnXs && burnYs && burnZs && burnKinds) {
+      for (let i = 0; i < burnCount; i++) {
+        const bx = burnXs[i], by = burnYs[i], bz = burnZs[i], isMelting = burnKinds[i] === 1;
+        const ph = time * 11.5 + i * 2.13;
+        const flick = 0.82 + 0.28 * Math.sin(ph);
+        if (!isMelting) {
+          putBillboard(flameMesh, bx, by + 0.18, bz, 0.44 * flick, 0.68 * flick, i * 0.9, 1.10, 0.40, 0.03);
+          if ((i & 1) === 0) {
+            putBillboard(flameMesh, bx + Math.sin(ph * 0.5) * 0.22, by - 0.15, bz + Math.cos(ph * 0.5) * 0.22,
+              0.32 * flick, 0.46 * flick, -i * 0.7, 1.04, 0.28, 0.02);
+          }
+          putBillboard(smokeMesh, bx + 0.28, by + 0.85, bz + 0.18, 0.82, 0.72, i * 1.1, 0.32, 0.09, 0.46);
+        } else {
+          // 融化尸体：贴地暗橙小火苗 + 细碎上升火星 + 贴地焦油蒸气烟
+          putBillboard(flameMesh, bx, by + 0.16, bz, 0.54 * flick, 0.42 * flick, i * 1.4, 1.04, 0.28, 0.02);
+          const eu = (time * 1.15 + i * 0.31) % 1;
+          putBillboard(flameMesh, bx + Math.sin(ph * 0.4) * 0.35, by + 0.3 + eu * 2.2, bz + Math.cos(ph * 0.4) * 0.35,
+            0.10 * (1 - eu), 0.18 * (1 - eu), i, 1.14, 0.42, 0.04);
+          putBillboard(smokeMesh, bx + 0.35, by + 0.65, bz + 0.25, 1.35, 0.95, i * 0.8, 0.26, 0.08, 0.58);
+        }
+      }
+    }
+
+    // 滞留贴地灰黑烟霭池（7-11s 慢飘扩散，机甲 6m 周边自动压薄防糊视野）
+    for (let i = 0; i < maxHazePuffs; i++) {
+      const dur = hazeDur[i];
+      if (dur <= 0) continue;
+      const age = (hazeAge[i] += dt);
+      if (age >= dur) {
+        hazeDur[i] = 0;
+        continue;
+      }
+      const u = age / dur;
+      const hx = hazeX[i] + hazeVx[i] * age;
+      const hz = hazeZ[i] + hazeVz[i] * age;
+      const hy = hazeY[i] + 0.55 + Math.pow(u, 0.75) * 2.4;
+      const rad = hazeR0[i] + (hazeR1[i] - hazeR0[i]) * Math.pow(u, 0.65);
+      const env = Math.min(1, u * 5.0) * Math.pow(1 - u, 1.15);
+      const mechD2 = (hx - avoidMechX) * (hx - avoidMechX) + (hz - avoidMechZ) * (hz - avoidMechZ);
+      const mechClear = mechD2 < 36.0 ? (0.32 + 0.68 * (mechD2 / 36.0)) : 1.0;
+      const alphaCode = 0.26 + 0.72 * env * mechClear;
+      const gFade = hazeGlow[i] * Math.max(0, 1 - u * 2.4);
+      putBillboard(smokeMesh, hx, hy, hz, rad, rad * 0.62, i * 0.83 + u * 0.35, gFade * 0.85, gFade * 0.22, alphaCode);
     }
 
     // 阵亡燃料罐殉爆火球 + 蘑菇黑烟团
@@ -533,6 +652,7 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
   function dispose() {
     if (disposed) return;
     disposed = true;
+    clearHaze();
     for (const mesh of meshes) {
       mesh.removeFromParent();
       mesh.dispose();
@@ -540,5 +660,5 @@ export function createFlamethrowerVfxSystem({THREE, scene, maxStreams = 12, maxP
       mesh.material.dispose();
     }
   }
-  return {setStream, stopStream, triggerCookOffFx, step, dispose};
+  return {setStream, stopStream, triggerCookOffFx, emitHazePuff, clearHaze, setBurningTargets, step, dispose};
 }

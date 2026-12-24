@@ -179,8 +179,12 @@ export async function loadSpecialUnitRig(rec, { envMap = null, resolution = [960
   let lastDemoState = null;
 
   if (idleAction) {
+    idleAction.timeScale = 0.58;
     idleAction.reset().play();
     activeAction = idleAction;
+  }
+  if (demoAction) {
+    demoAction.timeScale = 0.72;
   }
 
   const flameFx = buildFlameNozzleFx(rigBodyGroup, rec.flameNozzleHint || '火焰外饰');
@@ -191,8 +195,9 @@ export async function loadSpecialUnitRig(rec, { envMap = null, resolution = [960
     lastDemoState = wantDemo;
     const target = wantDemo ? (demoAction || idleAction) : idleAction;
     if (target && target !== activeAction) {
+      target.timeScale = wantDemo ? 0.72 : 0.58;
       target.reset().setEffectiveWeight(1).play();
-      if (activeAction) activeAction.crossFadeTo(target, 0.28, false);
+      if (activeAction) activeAction.crossFadeTo(target, 0.34, false);
       activeAction = target;
     }
     flameFx?.setActive(wantDemo);
