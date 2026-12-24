@@ -11,7 +11,7 @@ const clamp = T.MathUtils.clamp;
 const OVERVIEW_SPAN = 13000;
 
 // 改编自 YHMX 3.0.1 architecture/ruler.js（MIT，许可见界面规范）。
-// 拖动时只移动指针，松手才切换目标地貌，避免经过中间站时反复触发切景转场。
+// 拖动时只移动指针，松手才切换目标地貌。
 function mountRuler(bar, sites, choose, still) {
   const track = bar.firstElementChild;
   const cursor = track.querySelector('span');
@@ -290,9 +290,9 @@ export function createAirHome(root) {
     syncRuler(index);
     const preset = LANDMARK_PRESETS[index];
     sites.forEach((el, i) => el.setAttribute('aria-pressed', String(i === index)));
-    $('#air-index').textContent = preset.index;
+    $('#air-index').textContent = preset.code;
     const subEl = $('#lobby-brand-sub');
-    if (subEl) subEl.textContent = `TACTICAL AIRBASE // ${preset.en}`;
+    if (subEl) subEl.textContent = `TACTICAL AIRBASE // ${preset.subtitle}`;
     rot = 0;
     lift = 0;
     scale = 1;
@@ -482,7 +482,8 @@ export function createAirHome(root) {
     else if (key === 'p') $('#air-pause').click();
     else if (key === 'arrowleft' || key === 'arrowright') {
       if (e.target.closest?.('#lobby-mode-strip,.air-head,#air-menu') || !diorama) return;
-      select((selected + (key === 'arrowleft' ? 2 : 1)) % 3);
+      const step = key === 'arrowleft' ? -1 : 1;
+      select((selected + step + sites.length) % sites.length);
       if (e.target.closest?.('#air-sites button')) sites[selected].focus();
     } else return;
     e.preventDefault();
@@ -515,6 +516,7 @@ export function createAirHome(root) {
         active: visible(),
         rendering: map ? Boolean(mapFrame) : m.rendering,
         ready: Boolean(terrain && dioramaReady),
+        siteIndex: selected,
         slug: preset.slug,
         triangles: m.triangles,
         buildings: terrain?.count,
@@ -545,7 +547,7 @@ export function airHomeDevTab(airHome) {
       const el = document.createElement('pre');
       const state = airHome.getState();
       el.textContent = [
-        '机场大厅  /  V011 原创程序化地标展件',
+        '机场大厅  /  V014 原创程序化地标展件',
         '',
         '展示地貌  ' + (state.slug || '加载中'),
         '剖切模式  ' + (state.cut ? '开启' : '关闭'),
@@ -556,7 +558,7 @@ export function airHomeDevTab(airHome) {
         '全图建筑  ' + (state.buildings || 0),
         '绘制调用  ' + (state.calls || 0),
         '',
-        '左右键切换三座建筑地貌，C 剖切，R 复位',
+        '左右键切换机场与湖岸，C 剖切，R 复位',
         'L 线稿，P 暂停，X 隐藏界面',
       ].join('\n');
       return { el };

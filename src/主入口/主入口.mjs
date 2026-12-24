@@ -48,60 +48,17 @@ import { getSharedDualSenseDriver } from '/src/交互系统/DualSense驱动.mjs'
 import { mountSystemSettingsPanel } from '/src/界面规范/系统设置面板.mjs';
 import { mountDevPanelEntry } from '/src/调试面板/引导入口.mjs';
 import { syncArmoryCodexButton } from './百科入口联动.mjs';
+import { loadSpecialUnitsCatalog, loadSpecialUnitRig, createSpecialPortraitEl, syncArmoryRosterButton } from './特殊战备加载器.mjs';
 
 const ROSTER_STORAGE_KEY = 'scavenger.roster.v1';
 const DEV_WORKBENCH_STORAGE_KEY = 'scavenger.lobby.devOpen.v1';
 const DEFAULT_ROSTER_SLUGS = ['US_M1A2', 'US_AH64D', 'US_A10'];
 const ROUTES = new Set(['/', '/armory', '/settings']);
 
-const KIND_LABELS = Object.freeze({
-  mbt: '主战坦克',
-  ifv: '装甲战车',
-  arty: '自行火炮',
-  aa: '防空系统',
-  atgm: '反坦克载具',
-  supply: '后勤补给',
-  recon: '侦察突击车',
-  attack_heli: '武装直升机',
-  trans_heli: '运输直升机',
-  fighter: '制空战斗机',
-  cas: '对地攻击机',
-  uav: '无人机',
-});
-
-const KIND_SHORT_LABELS = Object.freeze({
-  mbt: '主战',
-  ifv: '步战',
-  arty: '火炮',
-  aa: '防空',
-  atgm: '反坦',
-  supply: '后勤',
-  recon: '侦察',
-  attack_heli: '武装',
-  trans_heli: '运输',
-  fighter: '战斗',
-  cas: '攻击',
-  uav: '无人',
-});
-
-const KIND_SORT_ORDER = Object.freeze([
-  'mbt', 'ifv', 'recon', 'atgm', 'arty', 'aa', 'supply',
-  'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav',
-]);
-
-const SLOT_LABELS = Object.freeze({
-  hull: '车体',
-  turret: '炮塔',
-  barrel: '炮管',
-  main_rotor: '主旋翼',
-  tail_rotor: '尾桨',
-  tilt_nacelle_left: '左倾转短舱',
-  tilt_nacelle_right: '右倾转短舱',
-  rotor_left: '左倾转旋翼',
-  rotor_right: '右倾转旋翼',
-  gun: '机炮',
-  radar: '雷达',
-});
+const KIND_LABELS = Object.freeze({ mbt: '主战坦克', ifv: '装甲战车', arty: '自行火炮', aa: '防空系统', atgm: '反坦克载具', supply: '后勤补给', recon: '侦察突击车', attack_heli: '武装直升机', trans_heli: '运输直升机', fighter: '制空战斗机', cas: '对地攻击机', uav: '无人机', special_bot: '特种无人战备' });
+const KIND_SHORT_LABELS = Object.freeze({ mbt: '主战', ifv: '步战', arty: '火炮', aa: '防空', atgm: '反坦', supply: '后勤', recon: '侦察', attack_heli: '武装', trans_heli: '运输', fighter: '战斗', cas: '攻击', uav: '无人', special_bot: '战备' });
+const KIND_SORT_ORDER = Object.freeze(['mbt', 'ifv', 'recon', 'atgm', 'arty', 'aa', 'supply', 'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav', 'special_bot']);
+const SLOT_LABELS = Object.freeze({ hull: '车体', turret: '炮塔', barrel: '炮管', main_rotor: '主旋翼', tail_rotor: '尾桨', tilt_nacelle_left: '左倾转短舱', tilt_nacelle_right: '右倾转短舱', rotor_left: '左倾转旋翼', rotor_right: '右倾转旋翼', gun: '机炮', radar: '雷达', special_quadruped: '四足步态关节', special_flamethrower: '双联火焰外饰' });
 
 const appShell = document.getElementById('app-shell');
 const toastCtrl = createToastManager(document.getElementById('app-toast-stack'));
@@ -225,12 +182,14 @@ let sortMode = 'index';
 let currentView = ROUTES.has(location.pathname) ? location.pathname : '/';
 /* ====== 载具兵种分类与元数据单源缓存（复用 数值基底与倍率规范.mjs） ====== */
 function resolveChannel(rec) {
+  if (rec?.category === 'special' || rec?.channel === 'special' || rec?.isSpecialUnit) return 'special';
   if (rec?.category !== 'air') return 'ground';
   const k = resolveVehicleKindFromRecord(rec);
   return (k === 'attack_heli' || k === 'trans_heli') ? 'heli' : 'plane';
 }
 
 function formatChannelLabel(ch) {
+  if (ch === 'special') return '特殊战备';
   if (ch === 'ground') return '地面装甲';
   if (ch === 'heli') return '旋翼航空';
   return '固定翼';
@@ -360,6 +319,7 @@ const armoryStage = (() => {
   }
   function disposePreviewRoot() {
     if (!previewRoot) return;
+    activeRig?.specialCtrl?.dispose?.();
     previewRoot.traverse(o => {
       if (o.isMesh && o.userData?.ownsGeoMat) {
         o.geometry?.dispose?.();
@@ -383,6 +343,7 @@ const armoryStage = (() => {
       frameArchive(camera, wrap, w, h);
     }
     loader?.setResolution?.(spec.width, spec.height);
+    activeRig?.specialCtrl?.setResolution?.(spec.width, spec.height);
   }
   function syncToolbarState() {
     camViewButtons.forEach(btn => {
@@ -417,6 +378,7 @@ const armoryStage = (() => {
       const nextEnv = sandboxStage.getEnvMap();
       loader?.setEnvMap?.(nextEnv);
       liveryCtrl.syncEnvMap(nextEnv);
+      activeRig?.specialCtrl?.setEnvMap?.(nextEnv);
     }
     syncToolbarState();
   }
@@ -501,6 +463,10 @@ const armoryStage = (() => {
 
   function updateDemoAnimation(dt) {
     if (!activeRig) return;
+    if (activeRig.specialCtrl) {
+      activeRig.specialCtrl.update(dt, demoEnabled);
+      return;
+    }
     activeRig.navStrobeFx?.update?.(performance.now() * 0.001, { active: true, envMode: lightingMode === 'armory' ? 'night' : 'day', moving: demoEnabled, landingLight: true });
     if (!demoEnabled) {
       for (const d of [activeRig.rotorBlurDisc, activeRig.tailBlurDisc, activeRig.rotorLeftBlurDisc, activeRig.rotorRightBlurDisc]) { if (d) d.visible = false; }
@@ -664,24 +630,38 @@ const armoryStage = (() => {
       await initLoader();
       syncViewportLayout();
       if (seq !== loadSeq || !loader || !previewRoot) return;
-      const [parsed, meta] = await Promise.all([
-        loader.loadVehicleLod(slug, 0),
-        loader.loadVehicleMeta(slug).catch(() => null),
-      ]);
-      if (seq !== loadSeq) return;
+      const targetRec = catalogVehicles.find(v => v.slug === slug) || null;
+      let rig;
+      if (targetRec?.isSpecialUnit) {
+        rig = await loadSpecialUnitRig(targetRec, {
+          envMap: sandboxStage?.getEnvMap?.() || null,
+          resolution: canvasSize,
+        });
+        if (seq !== loadSeq) {
+          rig.specialCtrl?.dispose?.();
+          return;
+        }
+        disposePreviewRoot();
+      } else {
+        const [parsed, meta] = await Promise.all([
+          loader.loadVehicleLod(slug, 0),
+          loader.loadVehicleMeta(slug).catch(() => null),
+        ]);
+        if (seq !== loadSeq) return;
 
-      disposePreviewRoot();
-      manualTiltDeg = null;
-      currentTiltDeg = 0;
-      demoRotorState.mainRotorAngle = 0;
-      demoRotorState.tailRotorAngle = 0;
-      demoRotorState.proprotorAngle = 0;
-      demoRotorState.tiltAngleRad = 0;
-      const rig = buildVehicleRigHierarchy(parsed, meta, { THREE, isScvveh: true });
-      if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = demoEnabled;
-      if (rig.tailBlurDisc) rig.tailBlurDisc.visible = demoEnabled;
-      if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = demoEnabled;
-      if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = demoEnabled;
+        disposePreviewRoot();
+        manualTiltDeg = null;
+        currentTiltDeg = 0;
+        demoRotorState.mainRotorAngle = 0;
+        demoRotorState.tailRotorAngle = 0;
+        demoRotorState.proprotorAngle = 0;
+        demoRotorState.tiltAngleRad = 0;
+        rig = buildVehicleRigHierarchy(parsed, meta, { THREE, isScvveh: true });
+        if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = demoEnabled;
+        if (rig.tailBlurDisc) rig.tailBlurDisc.visible = demoEnabled;
+        if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = demoEnabled;
+        if (rig.rotorRightBlurDisc) rig.rotorRightBlurDisc.visible = demoEnabled;
+      }
 
       let meshCount = 0;
       let outlineCount = 0;
@@ -700,7 +680,8 @@ const armoryStage = (() => {
       rig.rigBodyGroup.position.set(-center.x, -box.min.y, -center.z);
 
       previewRoot.add(rig.rigBodyGroup);
-      liveryCtrl.bindVehicle(slug, rig.rigBodyGroup, 'original');
+      if (rig.specialCtrl) liveryCtrl.bindCustom({ setMode: m => rig.specialCtrl.setLiveryMode(m) }, 'airlift_bio_escort');
+      else liveryCtrl.bindVehicle(slug, rig.rigBodyGroup, 'original');
       activeRig = rig;
       currentMeshCount = meshCount;
       currentOutlineCount = outlineCount;
@@ -827,7 +808,53 @@ const armoryStage = (() => {
 })();
 
 /* ====== 目录折叠交互 ====== */
-const archive = mountArchive({select: selectVehicle, meta: getVehicleMeta});
+function applyArmoryFilter({ cat, subKind, query, reset = false, autoSelect = false } = {}) {
+  if (reset) {
+    filterCat = 'all';
+    filterSubKind = 'all';
+    rosterOnly = false;
+    filterQuery = '';
+    const inp = document.getElementById('armory-search');
+    if (inp) inp.value = '';
+    const rosterBtn = document.getElementById('armory-roster-only-btn');
+    if (rosterBtn) {
+      rosterBtn.classList.remove('is-active');
+      rosterBtn.setAttribute('aria-pressed', 'false');
+    }
+  } else {
+    if (cat !== undefined) {
+      filterCat = cat;
+      filterSubKind = subKind !== undefined ? subKind : 'all';
+    } else if (subKind !== undefined) {
+      filterSubKind = subKind;
+    }
+    if (query !== undefined) {
+      filterQuery = query;
+      const inp = document.getElementById('armory-search');
+      if (inp && inp.value !== query) inp.value = query;
+    }
+  }
+  document.querySelectorAll('#armory-cat-seg button').forEach(b => b.classList.toggle('active', b.dataset.cat === filterCat));
+  armoryCatFlip?.update();
+  renderSubKindBar();
+  renderArmoryList();
+  if (autoSelect) {
+    const rows = getFilteredVehicles();
+    if (rows.length && !rows.some(v => v.slug === selectedSlug)) {
+      selectVehicle(rows[0].slug, { syncUrl: true });
+    }
+  }
+}
+
+const archive = mountArchive({
+  select: selectVehicle,
+  meta: getVehicleMeta,
+  getFilter: () => ({ cat: filterCat, subKind: filterSubKind, query: filterQuery, rosterOnly }),
+  applyFilter: applyArmoryFilter,
+  kindOrder: KIND_SORT_ORDER,
+  kindShortLabels: KIND_SHORT_LABELS,
+  kindLabels: KIND_LABELS,
+});
 let catalogCollapsed = true;
 function setCatalogCollapsed(collapsed) {
   catalogCollapsed = Boolean(collapsed);
@@ -860,14 +887,11 @@ document.getElementById('armory-catalog-open')?.addEventListener('click', () => 
 const ARMORY_MAX_ROSTER = 6;
 let lastRosterCount = rosterSlugs.length;
 
-function createPortraitThumbEl(slug, kind, { wrapClass, imgClass, fallbackClass, iconSize = 16 }) {
-  return createVehiclePortraitEl(slug, {
-    kind,
-    stageClass: wrapClass,
-    spriteClass: imgClass,
-    fallbackClass,
-    iconSize,
-  });
+function createPortraitThumbEl(slug, kind, { wrapClass, imgClass, fallbackClass, iconSize = 16, portraitUrl = '' }) {
+  if (portraitUrl) {
+    return createSpecialPortraitEl(portraitUrl, kind, { wrapClass, imgClass, fallbackClass, iconSize, createSilhouetteSvg });
+  }
+  return createVehiclePortraitEl(slug, { kind, stageClass: wrapClass, spriteClass: imgClass, fallbackClass, iconSize });
 }
 
 function syncArmoryListRosterBadges() {
@@ -906,6 +930,12 @@ function refreshArmoryRosterUi({ addedSlug = '' } = {}) {
 
 function addSlugToRoster(slug) {
   if (!slug) return false;
+  const rec = catalogVehicles.find(v => v.slug === slug);
+  if (rec?.armoryOnly) {
+    playUiSfx('denied', { resume: true });
+    toastCtrl.push('特殊战备暂仅限武器库展示', '该战备尚未接入 9km 实战编队', 'warn');
+    return false;
+  }
   if (rosterSlugs.includes(slug)) {
     toastCtrl.push('当前载具已在出击编队中', '请在左侧目录点选其他载具后再填入空位', 'select');
     return false;
@@ -1162,6 +1192,7 @@ function renderArmoryList() {
       fallbackClass: 'ui-unit-icon',
       iconSize: 24,
       lazy: true,
+      portraitUrl: rec.portraitUrl || '',
     });
 
     const topRow = document.createElement('div');
@@ -1173,14 +1204,17 @@ function renderArmoryList() {
 
     const rosterBtn = document.createElement('button');
     rosterBtn.type = 'button';
-    rosterBtn.className = `armory-grid-roster-btn${inRoster ? ' is-in-roster' : ''}`;
-    rosterBtn.title = inRoster ? `移出出击编队 (${displayName})` : `加入出击编队 (${displayName})`;
+    const isArmoryOnly = Boolean(rec.armoryOnly);
+    rosterBtn.className = `armory-grid-roster-btn${inRoster ? ' is-in-roster' : ''}${isArmoryOnly ? ' is-armory-only' : ''}`;
+    rosterBtn.title = isArmoryOnly
+      ? '特殊战备暂仅限武器库展示'
+      : (inRoster ? `移出出击编队 (${displayName})` : `加入出击编队 (${displayName})`);
     rosterBtn.setAttribute('aria-label', rosterBtn.title);
     rosterBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
     const idleGlyph = document.createElement('span');
     idleGlyph.className = 'roster-glyph-idle';
     idleGlyph.setAttribute('aria-hidden', 'true');
-    idleGlyph.textContent = inRoster ? '★' : '+';
+    idleGlyph.textContent = isArmoryOnly ? '展' : (inRoster ? '★' : '+');
     const hoverGlyph = document.createElement('span');
     hoverGlyph.className = 'roster-glyph-hover';
     hoverGlyph.setAttribute('aria-hidden', 'true');
@@ -1261,7 +1295,7 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   const kindLabel = meta.kindLabel;
   const inRoster = rosterSlugs.includes(rec.slug);
   const pal = readSemanticPalette();
-  const chColor = ch === 'ground' ? pal.ground : ch === 'heli' ? pal.heli : pal.plane;
+  const chColor = ch === 'special' ? pal.special : (ch === 'ground' ? pal.ground : ch === 'heli' ? pal.heli : pal.plane);
   const shouldAnimate = Boolean(animate && currentView === '/armory' && lastDossierAnimatedSlug !== rec.slug);
   if (shouldAnimate) lastDossierAnimatedSlug = rec.slug;
   const rawSlots = (stageInfo?.slotsPresent || []).filter(s => s !== 'hull');
@@ -1293,10 +1327,12 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
     accentEl.style.background = chColor;
     accentEl.style.boxShadow = `0 0 12px ${chColor}`;
   }
-  if (heroIconEl) {
-    const hSvg = createSilhouetteSvg(kind, { size: 18 });
-    hSvg.style.color = chColor;
-    heroIconEl.replaceChildren(hSvg);
+  if (heroIconEl) heroIconEl.replaceChildren();
+  const specCodeEl = document.getElementById('archive-spec-code');
+  if (specCodeEl && stageInfo?.dimensions?.len) {
+    const d = stageInfo.dimensions;
+    const sec = { ground: 'SEC-01 // GROUND', heli: 'SEC-02 // ROTOR', plane: 'SEC-03 // FIXED', special: 'SEC-04 // SPECIAL' }[ch] || 'SEC-00 // ARMORY';
+    specCodeEl.textContent = `${sec} · L ${Number(d.len).toFixed(2)}m × W ${Number(d.wid).toFixed(2)}m × H ${Number(d.hei).toFixed(2)}m`;
   }
   const airLabBtn = document.getElementById('armory-airlab-btn');
   if (airLabBtn) {
@@ -1305,17 +1341,7 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
     if (isPlane) airLabBtn.href = `/air-lab?unit=${encodeURIComponent(rec.slug)}`;
   }
   syncArmoryCodexButton(document.getElementById('armory-codex-btn'), rec.slug);
-  if (toggleBtn) {
-    toggleBtn.classList.toggle('is-in-roster', inRoster);
-    toggleBtn.classList.toggle('is-add-ready', !inRoster);
-    toggleBtn.classList.remove('ui-btn--danger', 'ui-btn--primary');
-    toggleBtn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
-    if (inRoster) {
-      toggleBtn.innerHTML = '<span class="roster-label-idle">✓ 已在出击编队</span><span class="roster-label-hover">移出出击编队</span>';
-    } else {
-      toggleBtn.textContent = '+ 加入出击编队';
-    }
-  }
+  syncArmoryRosterButton(toggleBtn, { isArmoryOnly: Boolean(rec.armoryOnly), inRoster });
   renderVehicleDetailCard(box, spec, { narrow: true, dossier: true, showClose: false, foldOpen: false });
   if (shouldAnimate) animateArmoryDossierReadouts(box);
 }
@@ -1345,6 +1371,7 @@ async function selectVehicle(slug, { syncUrl = false, scroll = false } = {}) {
 const playMode = () => activeLobbyMode === 'sandbox' ? 'sandbox' : 'clearance';
 const fieldTerminal = installFieldTerminal({
   getPlayLabel: () => LOBBY_MODES[playMode()].ctaLabel,
+  getContext: () => ({ siteIndex: airHome.getState().siteIndex, playMode: playMode(), rosterSlugs: [...rosterSlugs] }),
   blocked: () => devModalOpen || lobbyDeploying || !!document.querySelector('.ui-select.is-open, dialog[open]:not(#terminal)'),
   navigate(route) {
     if (ROUTES.has(route)) setView(route);
@@ -1368,6 +1395,7 @@ function setView(route, push = true, unitSlug = '') {
   appShell?.classList.toggle('is-armory', target === '/armory');
   appShell?.classList.toggle('is-settings', target === '/settings');
   if (target !== '/') setDevModalOpen(false);
+  if (target !== '/armory') archive.closeQuickSearch();
   if (unitSlug && catalogVehicles.some(v => v.slug === unitSlug)) {
     selectedSlug = unitSlug;
   }
@@ -1612,21 +1640,14 @@ window.addEventListener('popstate', () => {
 document.getElementById('armory-cat-seg')?.addEventListener('click', e => {
   const btn = e.target.closest('[data-cat]');
   if (!btn) return;
-  filterCat = btn.dataset.cat;
-  filterSubKind = 'all';
-  document.querySelectorAll('#armory-cat-seg button').forEach(b => b.classList.toggle('active', b === btn));
-  armoryCatFlip?.update();
-  renderSubKindBar();
-  renderArmoryList();
+  applyArmoryFilter({ cat: btn.dataset.cat, subKind: 'all', autoSelect: false });
 });
 
 document.getElementById('armory-subkind-bar')?.addEventListener('click', e => {
   const btn = e.target.closest('[data-subkind]');
   if (!btn) return;
-  filterSubKind = btn.dataset.subkind || 'all';
   playUiSfx('toggle', { resume: true });
-  renderSubKindBar();
-  renderArmoryList();
+  applyArmoryFilter({ subKind: btn.dataset.subkind || 'all', autoSelect: false });
 });
 
 document.getElementById('armory-roster-only-btn')?.addEventListener('click', e => {
@@ -1644,22 +1665,8 @@ document.getElementById('armory-search')?.addEventListener('input', e => {
 });
 
 document.getElementById('armory-reset-filter')?.addEventListener('click', () => {
-  filterCat = 'all';
-  filterSubKind = 'all';
-  rosterOnly = false;
-  filterQuery = '';
-  const inp = document.getElementById('armory-search');
-  if (inp) inp.value = '';
-  const rosterBtn = document.getElementById('armory-roster-only-btn');
-  if (rosterBtn) {
-    rosterBtn.classList.remove('is-active');
-    rosterBtn.setAttribute('aria-pressed', 'false');
-  }
-  document.querySelectorAll('#armory-cat-seg button').forEach(b => b.classList.toggle('active', b.dataset.cat === 'all'));
-  armoryCatFlip?.update();
-  renderSubKindBar();
-  renderArmoryList();
-  inp?.focus({preventScroll:true});
+  applyArmoryFilter({ reset: true, autoSelect: false });
+  document.getElementById('armory-search')?.focus({ preventScroll: true });
 });
 
 document.getElementById('armory-sort-select')?.addEventListener('ui-select-change', e => {
@@ -1903,6 +1910,12 @@ window.addEventListener('keydown', e => {
   const tag = document.activeElement?.tagName;
   if (currentView === '/armory' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
     const low = e.key.toLowerCase();
+    if (e.key === '/') {
+      e.preventDefault();
+      playUiSfx('toggle', { resume: true });
+      archive.openQuickSearch();
+      return;
+    }
     if (low === 'h') {
       playUiSfx('toggle', { resume: true });
       setCatalogCollapsed(!catalogCollapsed);
@@ -1953,13 +1966,21 @@ async function boot() {
   }
 
   try {
-    const b0 = await (await fetch('/v0/基线凭证.json', { cache: 'no-store' })).json();
-    catalogVehicles = Array.isArray(b0.vehicles)
+    const [b0, specialUnits] = await Promise.all([
+      (await fetch('/v0/基线凭证.json', { cache: 'no-store' })).json(),
+      loadSpecialUnitsCatalog(),
+    ]);
+    const baseList = Array.isArray(b0.vehicles)
       ? b0.vehicles.map(v => ({ ...v, name: resolveVehicleDisplayName(v) }))
       : [];
+    catalogVehicles = [...baseList, ...specialUnits];
     rebuildVehicleMetaCache(catalogVehicles);
     const kpi = document.getElementById('kpi-veh-total');
     if (kpi) kpi.textContent = `${catalogVehicles.length} 型`;
+    const armoryTab = document.querySelector('.armory-float-tab.is-active');
+    if (armoryTab && catalogVehicles.length > 0) {
+      armoryTab.textContent = `武器库 · ${catalogVehicles.length} 型`;
+    }
   } catch {
     catalogVehicles = [];
     vehicleMetaBySlug.clear();
@@ -1991,6 +2012,9 @@ window.__SCV_APP__ = Object.freeze({
   getArmoryState: () => ({
     total: catalogVehicles.length,
     filtered: getFilteredVehicles().length,
+    filterCat,
+    filterSubKind,
+    quickSearchOpen: archive.isQuickSearchOpen(),
     selectedSlug,
     rosterSlugs: [...rosterSlugs],
     catalogCollapsed,

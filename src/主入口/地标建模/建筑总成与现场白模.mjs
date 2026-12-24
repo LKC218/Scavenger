@@ -19,14 +19,14 @@ export function addModernTower(solidBatch, glassBatch, opts) {
     x = 0, y = 0, z = 0, w, h, d, ry = 0,
     floors = 9, style = 'ribbon',
     wallColor = 0xf0f2f5, slabColor = 0xd6dde5, finColor = 0xa3afbc,
-    glassColor = 0x26384a, refugeFloor = -1, crown = true,
+    glassColor = 0x26384a, refugeFloor = -1, crown = true, coreOpening = null,
   } = opts;
   const cornerR = Math.min(0.42, Math.min(w, d) * 0.12);
   const floorM = ly => m4(x, y + ly, z, -Math.PI * 0.5, ry, 0);
   const base = m4(x, y, z, 0, ry, 0);
 
   const floorH = h / floors;
-  const plinthH = Math.min(1.8, floorH * 1.35);
+  const plinthH = coreOpening ? floorH : Math.min(1.8, floorH * 1.35);
 
   // 1. 一体圆角石材台基 + 通高弧角玻璃内核
   addExtruded(solidBatch, makeRoundRectPath(w + 0.28, d + 0.28, cornerR + 0.08, 0, 0, true), 0.26, floorM(0), slabColor, { centerZ: false, bevelSize: 0.025 });
@@ -50,6 +50,7 @@ export function addModernTower(solidBatch, glassBatch, opts) {
     const bandH = isTop ? 0.38 : isRefuge ? floorH * 0.56 : style === 'ribbon' ? Math.max(0.22, floorH * 0.32) : 0.16;
     const ext = isTop ? 0.24 : style === 'ribbon' || isRefuge || f === 1 ? 0.14 : 0.04;
     const slabShape = makeRoundRectPath(w + ext, d + ext, cornerR + ext * 0.4, 0, 0, true);
+    if (coreOpening) slabShape.holes.push(coreOpening(0));
     addExtruded(
       solidBatch,
       slabShape,

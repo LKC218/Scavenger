@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SCAVENGER · 武器库右上角水印与抬头美化多方案对比 V001</title>
+<style>
+/* ==========================================================================
+   SCAVENGER Code SSOT V3.0 · 工业制图与机械终端（离线自包含）
+   ========================================================================== */
+:root {
+  --ui-paper: #f5f5f3;
+  --ui-ink: #171819;
+  --ui-signal: #ffef00;
+  --ui-graphite: #777a7d;
+  --ui-registration: repeating-linear-gradient(115deg, currentColor 0 3px, transparent 3px 5px);
+  --ui-dot-grid: radial-gradient(circle, rgba(23, 24, 25, 0.13) 0.72px, transparent 0.9px) 0 0 / 15px 15px;
+  --ui-cut-end: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  --ui-cut-sm: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+
+  --ui-ch-ground: #38e5c0;
+  --ui-ch-heli: #68c8ff;
+  --ui-ch-plane: #b197fc;
+  --ui-ch-special: #ff8c38;
+
+  --ui-text-primary: #f5f5f3;
+  --ui-text-secondary: #c6cace;
+  --ui-text-muted: #999fa4;
+  --ui-line-subtle: rgba(255, 255, 255, 0.10);
+  --ui-line-base: rgba(255, 255, 255, 0.22);
+
+  --ui-font-display: "Bahnschrift Condensed", "DIN Condensed", "Arial Narrow", "HarmonyOS Sans SC", "Microsoft YaHei UI", sans-serif;
+  --ui-font-sans: "Bahnschrift", "DIN Alternate", "HarmonyOS Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  --ui-font-mono: "Cascadia Mono", "Consolas", "JetBrains Mono", "Microsoft YaHei UI", monospace;
+  --ui-ease-glide: cubic-bezier(0.16, 0.92, 0.22, 1);
+  --ui-dur-micro: 150ms;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: #090c10; color: var(--ui-text-primary);
+  font-family: var(--ui-font-sans); font-size: 13px; overflow: hidden;
+  -webkit-font-smoothing: antialiased; user-select: none;
+}
+button { font: inherit; color: inherit; }
+.ui-mono { font-family: var(--ui-font-mono); font-variant-numeric: tabular-nums; }
+.ui-display { font-family: var(--ui-font-display); }
+
+/* ==========================================================================
+   顶部控制条：模式切换 + 方案切换 + 全类型兵种秒切
+   ========================================================================== */
+.app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+
+.ctrl-bar {
+  flex: none; padding: 8px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  background: #12151b; border-bottom: 1px solid rgba(255, 239, 0, 0.35); z-index: 200;
+}
+.ctrl-brand { display: flex; align-items: center; gap: 8px; padding-right: 10px; border-right: 1px solid var(--ui-line-base); }
+.ctrl-brand i { width: 22px; height: 11px; background: var(--ui-registration), var(--ui-signal); color: var(--ui-ink); }
+.ctrl-brand strong { font-size: 12.5px; letter-spacing: 0.03em; }
+
+.ctrl-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ctrl-label { font-size: 11px; color: var(--ui-text-muted); margin-right: 2px; font-weight: 700; }
+
+.pill-btn {
+  height: 27px; padding: 0 9px; border: 1px solid var(--ui-line-base); border-radius: 2px;
+  background: rgba(255, 255, 255, 0.03); color: var(--ui-text-secondary);
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: background var(--ui-dur-micro), color var(--ui-dur-micro), border-color var(--ui-dur-micro);
+}
+.pill-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.pill-btn.is-active {
+  background: var(--ui-signal); color: var(--ui-ink); border-color: var(--ui-signal);
+  clip-path: var(--ui-cut-sm);
+}
+.pill-btn .dot { width: 6px; height: 6px; background: var(--ch-col, currentColor); flex: none; }
+.pill-btn .rec { font-size: 10px; padding: 0 4px; background: var(--ui-ink); color: var(--ui-signal); }
+.pill-btn:not(.is-active) .rec { background: rgba(255, 239, 0, 0.16); }
+
+.ctrl-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.mode-btn {
+  height: 27px; padding: 0 10px; border: 1px solid var(--ui-line-base);
+  background: transparent; color: var(--ui-text-secondary); font-size: 11.5px; font-weight: 800; cursor: pointer;
+}
+.mode-btn.is-active { background: var(--ui-paper); color: var(--ui-ink); border-color: var(--ui-paper); }
+
+/* ==========================================================================
+   主内容区：单屏全实景 / 四方案 2×2 矩阵对比
+   ========================================================================== */
+.workspace { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+
+/* ---------- 模式 1：单屏 1:1 真实 /armory 舞台 ---------- */
+.single-stage {
+  position: relative; width: 100%; height: 100%; overflow: hidden;
+  background: radial-gradient(ellipse at 29% 44%, #203142, #10161e 62%, #0a0f15 100%);
+}
+.single-stage[hidden], .matrix-stage[hidden] { display: none; }
+
+.stage-ring {
+  position: absolute; left: 29%; top: 43%; width: min(44vw, 62vh); aspect-ratio: 1;
+  transform: translate3d(-50%, -50%, 0); border-radius: 50%; pointer-events: none;
+  border: 1px solid rgba(239, 247, 255, 0.17);
+  background:
+    linear-gradient(rgba(232, 243, 255, 0.14), rgba(232, 243, 255, 0.14)) center / 1px 100% no-repeat,
+    linear-gradient(rgba(232, 243, 255, 0.14), rgba(232, 243, 255, 0.14)) center / 100% 1px no-repeat;
+  mask-image: radial-gradient(closest-side, transparent 68%, black 85%);
+}
+.stage-ring::after {
+  content: ""; position: absolute; inset: 1%; border-radius: 50%;
+  background: conic-gradient(transparent 10deg, #fffa 10deg 46deg, transparent 46deg 205deg, var(--ui-signal) 205deg 232deg, transparent 232deg);
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 2px), black calc(100% - 2px));
+}
+.stage-left-hint {
+  position: absolute; top: 4.8vh; left: 3.2vw; display: flex; align-items: center; gap: 12px;
+  font-size: clamp(24px, 3vw, 48px); font-weight: 950; letter-spacing: -0.04em; color: #fff;
+}
+.stage-left-hint i {
+  width: 0.85em; height: 0.85em; display: grid; place-items: center;
+  background: var(--ui-signal); color: var(--ui-ink); clip-path: var(--ui-cut-end);
+}
+.stage-left-hint kbd {
+  font: 700 11px var(--ui-font-mono); background: rgba(20, 25, 32, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.42); padding: 4px 7px; letter-spacing: 0;
+}
+.stage-left-center-silhouette {
+  position: absolute; left: 29%; top: 43%; transform: translate3d(-50%, -50%, 0);
+  width: min(22vw, 290px); opacity: 0.24; color: var(--ch-col, #fff); pointer-events: none;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+.stage-left-caption {
+  position: absolute; left: 29%; bottom: 4vh; transform: translateX(-50%);
+  padding: 6px 14px; background: rgba(14, 19, 26, 0.84); border: 1px solid var(--ui-line-subtle);
+  font-size: 11.5px; color: var(--ui-text-secondary); white-space: nowrap;
+}
+
+/* 右侧斜切纸白底板（原汁原味复刻 V005） */
+.archive-sheet, .archive-sheet::before {
+  position: absolute; inset: 0 0 0 54.5%; pointer-events: none; z-index: 4;
+  clip-path: polygon(21.5% 0, 100% 0, 100% 100%, 0 100%, 7% 67%, 10% 65%, 17% 31%, 15% 29%);
+  background: var(--ui-signal);
+}
+.archive-sheet::before {
+  content: ""; inset: 0 -6px 0 6px;
+  background:
+    radial-gradient(ellipse at 91% 51%, #ffffff, transparent 89%),
+    linear-gradient(110deg, transparent, #f5f5f3 39%),
+    var(--ui-dot-grid),
+    #eaebe9;
+}
+
+.single-topbar-right {
+  position: absolute; top: 3.4vh; right: 4.6vw; z-index: 20;
+}
+.lighting-chip {
+  height: 30px; padding: 0 12px; border: 0; background: var(--ui-ink); color: #fff;
+  font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;
+  clip-path: var(--ui-cut-sm);
+}
+
+.single-dossier-host {
+  position: absolute; inset: 10.5vh 4.6vw 4vh auto; width: clamp(340px, 31.8vw, 520px);
+  z-index: 12; display: flex; flex-direction: column;
+}
+
+/* ==========================================================================
+   核心档案纸面卡片（单屏模式与 2×2 矩阵模式共用同一套组件源码）
+   ========================================================================== */
+.paper-dossier {
+  position: relative; width: 100%; height: 100%;
+  display: flex; flex-direction: column; gap: 10px; color: var(--ui-ink);
+  isolation: isolate;
+}
+
+/* ---------- 顶部编号行 + 兵种徽章 ---------- */
+.pd-index {
+  display: flex; align-items: center; gap: 10px; padding-bottom: 12px;
+  border-bottom: 2px solid var(--ui-ink); font-weight: 800; font-size: 12.5px;
+  position: relative; z-index: 2;
+}
+.pd-index::before {
+  content: ""; width: 24px; height: 11px; flex: none;
+  background: var(--ui-registration), var(--ui-signal); color: var(--ui-ink);
+}
+.pd-number {
+  font: 750 12.5px var(--ui-font-mono); border-left: 1px solid rgba(23, 24, 25, 0.35);
+  padding-left: 10px; white-space: pre;
+}
+.pd-cat-chip {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border: 1px solid rgba(23, 24, 25, 0.28); background: rgba(23, 24, 25, 0.05);
+  color: var(--ui-ink); font-size: 11px; font-weight: 800; white-space: nowrap;
+}
+.pd-cat-chip .dot { width: 7px; height: 7px; background: var(--ch-col); flex: none; }
+.pd-cat-chip svg { width: 15px; height: 15px; color: var(--ui-ink); flex: none; }
+
+/* ---------- Hero 抬头区域（方案 0 / 1 / 2 / 3 / 4 的主战场） ---------- */
+.pd-hero {
+  position: relative; display: flex; flex-direction: column; gap: 8px;
+  padding-top: 48px; z-index: 2;
+}
+.pd-cost {
+  position: absolute; right: 0; top: 4px; z-index: 3;
+  background: var(--ui-signal); color: var(--ui-ink);
+  padding: 5px 10px; display: inline-flex; align-items: baseline; gap: 2px;
+  clip-path: var(--ui-cut-sm);
+}
+.pd-cost strong { font: 900 21px/1 var(--ui-font-mono); }
+.pd-cost span { font: 800 11px/1 var(--ui-font-mono); }
+
+.pd-title {
+  margin: 0; padding-right: 84px;
+  font-size: clamp(28px, 3.1vw, 52px); font-weight: 950; line-height: 1.02;
+  letter-spacing: -0.045em; color: var(--ui-ink);
+}
+.pd-sub {
+  font-size: clamp(14px, 1.35vw, 22px); font-weight: 900; letter-spacing: -0.02em;
+  color: var(--ui-ink); border-bottom: 1px solid rgba(23, 24, 25, 0.22);
+  padding: 0 0 10px; margin-bottom: 4px;
+}
+
+.pd-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pd-btn {
+  height: 40px; font-size: 13px; font-weight: 800; cursor: pointer;
+  border: 1px solid rgba(23, 24, 25, 0.42); background: transparent; color: var(--ui-ink);
+}
+.pd-btn.is-primary {
+  border: 0; border-bottom: 3px solid var(--ui-ink); background: var(--ui-signal);
+  clip-path: var(--ui-cut-end);
+}
+.pd-btn.is-special {
+  border: 0; border-bottom: 3px solid var(--ui-ch-special); background: rgba(255, 140, 56, 0.2);
+  clip-path: var(--ui-cut-end);
+}
+
+/* 方案 B 底部活页条（保持与已实装界面完全一致） */
+.pd-bottom-b { margin-top: auto; display: flex; flex-direction: column; gap: 5px; z-index: 2; }
+.pd-tabs { display: flex; gap: 3px; border-bottom: 2px solid var(--ui-ink); padding-bottom: 4px; }
+.pd-tab {
+  flex: 1; height: 24px; border: 1px solid rgba(23, 24, 25, 0.22); background: rgba(23, 24, 25, 0.05);
+  color: var(--ui-ink); font-size: 10.5px; font-weight: 800; display: inline-flex;
+  align-items: center; justify-content: center; gap: 3px;
+}
+.pd-tab.is-active { background: var(--ui-ink); color: var(--ui-signal); border-color: var(--ui-ink); clip-path: var(--ui-cut-sm); }
+.pd-tab i { width: 5px; height: 5px; background: var(--tab-ch, var(--ui-ink)); }
+.pd-tab-q { flex: none; width: 26px; height: 24px; background: var(--ui-signal); border: 1px solid var(--ui-ink); color: var(--ui-ink); font: 900 11px var(--ui-font-mono); display: grid; place-items: center; }
+.pd-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.pd-strip-item {
+  position: relative; height: 54px; background: #dbdede; border-bottom: 2px solid rgba(19, 27, 34, 0.22);
+  display: grid; place-items: center;
+}
+.pd-strip-item::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--ch-col); }
+.pd-strip-item.is-cur { background: var(--ui-signal); border-bottom-color: var(--ui-ink); }
+.pd-strip-item svg { width: 24px; height: 24px; color: var(--ui-ink); opacity: 0.85; }
+.pd-strip-item b { position: absolute; right: 2px; bottom: 1px; font: 900 10px var(--ui-font-mono); color: var(--ui-ink); }
+
+/* ==========================================================================
+   5 套右上角水印与抬头视觉实现（核心对比区）
+   ========================================================================== */
+.hero-bg-layer {
+  position: absolute; pointer-events: none; z-index: -1; inset: -34px -18px auto auto;
+  overflow: visible;
+}
+
+/* --- 0 现状：24px 实心剪影硬放大 20 倍（反面对照） --- */
+.paper-dossier[data-style="0"] .hero-bg-layer {
+  top: -86px; right: -24px; width: 320px; height: 230px;
+  opacity: 0.075; transform: rotate(-12deg); color: var(--ui-ink);
+}
+.paper-dossier[data-style="0"] .hero-bg-layer svg { width: 100%; height: 100%; }
+
+/* --- 方案 1：巨幅工业序号 + 精密测绘十字标尺（推荐） --- */
+.paper-dossier[data-style="1"] .hero-bg-layer {
+  top: -18px; right: -6px; width: 100%; height: 185px;
+  display: flex; align-items: flex-start; justify-content: flex-end;
+}
+.s1-plate {
+  position: relative; width: 100%; height: 100%; overflow: hidden;
+}
+.s1-num {
+  position: absolute; right: -4px; top: -18px;
+  font: 950 clamp(104px, 10.5vw, 156px)/0.86 var(--ui-font-display);
+  letter-spacing: -0.06em; color: rgba(23, 24, 25, 0.065);
+}
+.s1-cross {
+  position: absolute; right: 0; top: 0; width: 240px; height: 120px;
+}
+.s1-code {
+  position: absolute; left: 0; top: 8px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 700 10.5px var(--ui-font-mono); letter-spacing: 0.08em; color: rgba(23, 24, 25, 0.56);
+}
+.s1-code i { width: 14px; height: 3px; background: var(--ch-col); display: inline-block; }
+.paper-dossier[data-style="1"] .pd-hero { padding-top: 38px; }
+.paper-dossier[data-style="1"] .pd-cost { top: 2px; border-bottom: 2px solid var(--ui-ink); }
+
+/* --- 方案 2：北约军标几何框（NATO APP-6）超细线制图印章 --- */
+.paper-dossier[data-style="2"] .hero-bg-layer {
+  top: -10px; right: -4px; width: 238px; height: 156px;
+}
+.s2-stamp {
+  width: 100%; height: 100%; color: rgba(23, 24, 25, 0.16);
+}
+.s2-meta {
+  position: absolute; left: 0; top: 8px;
+  font: 700 10px var(--ui-font-mono); letter-spacing: 0.08em; color: rgba(23, 24, 25, 0.52);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.s2-meta b { padding: 1px 5px; border: 1px solid rgba(23, 24, 25, 0.32); color: var(--ui-ink); font-size: 9.5px; }
+.paper-dossier[data-style="2"] .pd-hero { padding-top: 40px; }
+
+/* --- 方案 3：1px 蓝图线稿 + 物理尺寸测绘框（L × W × H） --- */
+.paper-dossier[data-style="3"] .hero-bg-layer {
+  top: -14px; right: -2px; width: 266px; height: 162px;
+}
+.s3-blueprint { width: 100%; height: 100%; }
+.paper-dossier[data-style="3"] .pd-hero { padding-top: 42px; }
+
+/* --- 方案 4：极简留白 + 定位斜纹角标 + 精工抬头重组 --- */
+.paper-dossier[data-style="4"] .hero-bg-layer {
+  top: 0; left: 0; right: 0; height: 28px;
+}
+.s4-rail {
+  display: flex; align-items: center; gap: 8px; height: 22px;
+  border-bottom: 1px solid rgba(23, 24, 25, 0.14); padding-bottom: 6px;
+}
+.s4-hatch {
+  width: 44px; height: 7px; background: var(--ui-registration); color: rgba(23, 24, 25, 0.25); flex: none;
+}
+.s4-ch-bar { width: 24px; height: 3px; background: var(--ch-col); flex: none; }
+.s4-spec-line {
+  font: 700 10px var(--ui-font-mono); letter-spacing: 0.06em; color: rgba(23, 24, 25, 0.54);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.paper-dossier[data-style="4"] .pd-hero { padding-top: 34px; }
+.paper-dossier[data-style="4"] .pd-cost { top: 34px; }
+.paper-dossier[data-style="4"] .pd-title { padding-right: 88px; }
+
+/* ---------- 模式 2：2×2 四套美化方案同屏平铺矩阵 ---------- */
+.matrix-stage {
+  width: 100%; height: 100%; padding: 12px; overflow: auto;
+  display: grid; grid-template-columns: repeat(2, minmax(360px, 1fr));
+  grid-auto-rows: minmax(340px, 1fr); gap: 12px;
+  background: #0c1015;
+}
+.matrix-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background:
+    radial-gradient(ellipse at 92% 45%, #ffffff, transparent 88%),
+    linear-gradient(110deg, transparent, #f5f5f3 38%),
+    var(--ui-dot-grid),
+    #eaebe9;
+  border-left: 5px solid var(--ui-signal);
+}
+.matrix-card.is-picked { box-shadow: 0 0 0 2px var(--ui-signal); }
+.matrix-card-head {
+  flex: none; padding: 7px 12px; background: #14181f; color: var(--ui-paper);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid rgba(255, 239, 0, 0.32);
+}
+.matrix-card-head strong { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.matrix-card-head .tag { font: 700 10px var(--ui-font-mono); padding: 1px 6px; background: rgba(255, 239, 0, 0.18); color: var(--ui-signal); }
+.matrix-card-head button {
+  height: 22px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent;
+  color: var(--ui-paper); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.matrix-card-head button:hover { background: var(--ui-signal); color: var(--ui-ink); border-color: var(--ui-signal); }
+
+.matrix-card-body { flex: 1; min-height: 0; padding: 14px 20px 14px; overflow: hidden; }
+.matrix-card-body .pd-title { font-size: clamp(22px, 2.2vw, 34px); }
+.matrix-card-body .pd-sub { font-size: 13.5px; padding-bottom: 6px; }
+.matrix-card-body .pd-btn { height: 34px; font-size: 12px; }
+.matrix-card-body .pd-strip-item { height: 42px; }
+.matrix-card-body .s1-num { font-size: 98px; top: -12px; }
+
+/* 底部说明条 */
+.summary-foot {
+  position: absolute; left: 20px; bottom: 16px; width: 320px; z-index: 30;
+  padding: 10px 12px; background: rgba(15, 19, 25, 0.94);
+  border: 1px solid rgba(255, 239, 0, 0.42); border-top: 3px solid var(--ui-signal);
+}
+.summary-foot h4 { margin: 0 0 5px; font-size: 12.5px; color: var(--ui-signal); }
+.summary-foot p { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--ui-text-secondary); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="ctrl-bar">
+    <div class="ctrl-brand">
+      <i aria-hidden="true"></i>
+      <strong>武器库右上角水印与抬头美化方案</strong>
+    </div>
+
+    <div class="ctrl-group" id="style-pills">
+      <span class="ctrl-label">方案：</span>
+      <button type="button" class="pill-btn" data-style="0">0 现状（20×硬放大对照）</button>
+      <button type="button" class="pill-btn is-active" data-style="1">1 巨幅序号+测绘准星<span class="rec">推荐</span></button>
+      <button type="button" class="pill-btn" data-style="2">2 北约军标细线印章</button>
+      <button type="button" class="pill-btn" data-style="3">3 蓝图线稿+三围标尺</button>
+      <button type="button" class="pill-btn" data-style="4">4 极简留白+斜纹抬头</button>
+    </div>
+
+    <div class="ctrl-group" id="unit-pills">
+      <span class="ctrl-label">测试兵种：</span>
+    </div>
+
+    <div class="ctrl-right">
+      <button type="button" class="mode-btn is-active" data-mode="matrix">四方案同屏对比</button>
+      <button type="button" class="mode-btn" data-mode="single">1:1 实景单屏</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 模式 A：四方案 2×2 同屏平铺对比（默认打开，一眼看全差异） -->
+    <section class="matrix-stage" id="matrix-stage" aria-label="四套美化方案同屏对比"></section>
+
+    <!-- 模式 B：1:1 真实 /armory 舞台 -->
+    <section class="single-stage" id="single-stage" hidden aria-label="单屏实景预览">
+      <div class="stage-ring" aria-hidden="true"></div>
+      <div class="stage-left-hint">
+        <i><svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i>
+        <span>武器库</span>
+        <kbd>目录 H</kbd>
+      </div>
+      <div class="stage-left-center-silhouette" id="stage-left-sil" aria-hidden="true"></div>
+      <div class="stage-left-caption" id="stage-left-caption">3D 机库展台区域（左半屏保持纯净）</div>
+      <div class="archive-sheet" aria-hidden="true"></div>
+      <div class="single-topbar-right"><span class="lighting-chip">☾ 机库夜光</span></div>
+      <div class="single-dossier-host" id="single-dossier-host"></div>
+
+      <div class="summary-foot" id="summary-foot">
+        <h4 id="sf-title"></h4>
+        <p id="sf-desc"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // 与 src/界面规范/图标与标绘.mjs 100% 同源的 24×24 剪影
+  const SIL = {
+    special_bot: 'M7.2 4.6 H16.8 L18.4 6.6 V11.4 L21.6 10.6 V13.2 L18.4 13.6 L17.6 15.0 H15.4 L17.8 19.8 H15.4 L13.4 15.6 H10.6 L8.6 19.8 H6.2 L8.6 15.0 H6.4 L5.6 13.6 L2.4 13.2 V10.6 L5.6 11.4 V6.6 Z M10.6 7.4 H13.4 V9.4 H10.6 Z M4.0 11.2 H5.2 V12.4 H4.0 Z M18.8 11.2 H20.0 V12.4 H18.8 Z',
+    mbt: 'M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z M5.6 14.4h2.1v1.7H5.6Z M9.2 14.4h2.1v1.7H9.2Z M12.8 14.4h2.1v1.7H12.8Z M16.4 14.4h2.1v1.7H16.4Z',
+    attack_heli: 'M3.0 6.0 H21.6 V7.4 H13.6 V9.4 H12.0 V7.4 H3.0 Z M2.0 10.6 L3.6 9.4 L4.4 11.8 L9.8 11.8 L11.4 9.4 L15.6 9.4 L18.2 11.2 L21.8 12.6 L22.2 13.8 L18.4 14.8 L15.0 15.4 L14.0 16.6 H9.6 L8.8 14.6 L4.2 13.6 L3.0 15.0 L2.0 14.0 Z M12.2 10.4 H15.2 L16.8 11.8 H12.2 Z M9.6 17.4 H15.8 V18.4 H9.6 Z',
+    fighter: 'M12.0 1.6 L13.8 7.4 L21.8 14.2 L21.8 16.4 L14.2 14.6 L14.0 17.6 L17.4 20.0 L17.4 21.6 L12.8 20.4 L12.0 22.2 L11.2 20.4 L6.6 21.6 L6.6 20.0 L10.0 17.6 L9.8 14.6 L2.2 16.4 L2.2 14.2 L10.2 7.4 Z M11.4 6.0 H12.6 V9.4 H11.4 Z',
+    aa: 'M2.6 15.2 L3.4 12.2 L18.8 12.2 L21.4 14.2 L20.0 17.6 L4.0 17.6 Z M5.2 11.4 L11.6 5.0 L13.6 7.0 L7.8 12.2 Z M14.8 12.2 L14.8 8.8 L16.2 8.8 L16.2 12.2 Z M13.0 5.4 A4.2 4.2 0 0 1 19.6 6.2 L18.4 7.3 A2.6 2.6 0 0 0 14.2 6.8 Z',
+    arty: 'M2.2 15.2 L3.4 12.2 L6.4 12.2 L6.8 9.2 L12.2 9.2 L19.8 3.6 L20.9 5.0 L13.8 10.4 L14.4 12.2 L19.6 12.2 L21.2 14.6 L19.4 17.8 L3.6 17.8 Z M6.0 14.8h2.2v1.6H6.0Z M10.6 14.8h2.2v1.6H10.6Z M15.2 14.8h2.2v1.6H15.2Z',
+    supply: 'M2.4 6.6 L15.2 6.6 L15.2 11.4 L16.2 11.4 L16.2 8.2 L19.4 8.2 L21.6 11.6 L21.6 15.8 L19.6 17.8 L3.6 17.8 L2.4 15.6 Z M17.2 9.4 h1.8 l1.2 2.2 h-3.0 Z M7.8 8.3 H9.8 V10.1 H11.6 V12.1 H9.8 V13.9 H7.8 V12.1 H6.0 V10.1 H7.8 Z',
+  };
+
+  // 方案 2：北约标准战术兵棋符号（纯几何 1px 细线，放大任意尺寸均极致锐利）
+  function natoSvg(kind) {
+    const inner = {
+      mbt: `<rect x="44" y="42" width="132" height="72" rx="36" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <line x1="22" y1="78" x2="44" y2="78" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="176" y1="78" x2="198" y2="78" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>`,
+      attack_heli: `<path d="M56 54 L110 78 L56 102 Z M164 54 L110 78 L164 102 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M98 44 L110 34 L122 44" fill="none" stroke="currentColor" stroke-width="1.4"/>`,
+      fighter: `<path d="M110 34 L132 72 L182 88 L132 96 L124 120 L110 112 L96 120 L88 96 L38 88 L88 72 Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                <line x1="110" y1="24" x2="110" y2="132" stroke="currentColor" stroke-width="0.8" stroke-dasharray="3 3"/>`,
+      aa: `<path d="M36 122 A74 68 0 0 1 184 122" fill="none" stroke="currentColor" stroke-width="1.6"/>
+           <line x1="110" y1="36" x2="110" y2="114" stroke="currentColor" stroke-width="1.3"/>
+           <path d="M98 52 L110 36 L122 52" fill="none" stroke="currentColor" stroke-width="1.4"/>`,
+      arty: `<circle cx="110" cy="78" r="24" fill="none" stroke="currentColor" stroke-width="1.6"/>
+             <circle cx="110" cy="78" r="7" fill="currentColor"/>
+             <line x1="60" y1="78" x2="160" y2="78" stroke="currentColor" stroke-width="0.8" stroke-dasharray="4 3"/>`,
+      supply: `<line x1="22" y1="108" x2="198" y2="108" stroke="currentColor" stroke-width="1.5"/>
+               <line x1="86" y1="64" x2="134" y2="64" stroke="currentColor" stroke-width="1.5"/>
+               <line x1="110" y1="42" x2="110" y2="86" stroke="currentColor" stroke-width="1.5"/>`,
+      special_bot: `<polygon points="110,30 166,78 110,126 54,78" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                    <polygon points="110,44 150,78 110,112 70,78" fill="none" stroke="currentColor" stroke-width="0.9" stroke-dasharray="4 3"/>
+                    <path d="M110 58 L122 65 L115 76 L110 73 L105 76 L98 65 Z M128 84 L125 96 L114 96 L112 85 Z M92 84 L108 85 L106 96 L95 96 Z" fill="none" stroke="currentColor" stroke-width="1.2"/>`,
+    }[kind] || '';
+
+    return `<svg class="s2-stamp" viewBox="0 0 220 156" aria-hidden="true">
+      <rect x="20" y="20" width="180" height="116" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <path d="M12 20 H20 V12 M200 12 V20 H208 M12 136 H20 V144 M200 144 V136 H208" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="20" y1="78" x2="200" y2="78" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+      <line x1="110" y1="20" x2="110" y2="136" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+      ${inner}
+    </svg>`;
+  }
+
+  // 方案 3：精修 1px 蓝图线稿 + 真实三围标尺（含专为四足机械犬精修的侧面蓝图线稿）
+  function blueprintSvg(u) {
+    const body = u.kind === 'special_bot'
+      // 精修四足喷火机械犬侧面蓝图线稿（彻底摆脱正面大方块）
+      ? `<g fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round">
+          <path d="M62 66 L82 54 H158 L172 64 L164 80 H72 Z"/>
+          <path d="M94 54 L104 42 H142 L152 54"/>
+          <path d="M152 46 H194 L198 51 H152"/>
+          <line x1="198" y1="48.5" x2="212" y2="48.5" stroke-dasharray="3 2"/>
+          <path d="M78 80 L66 104 L76 122 M96 80 L88 104 L98 122 M148 80 L160 104 L150 122 M162 80 L176 104 L166 122"/>
+          <circle cx="78" cy="80" r="4"/><circle cx="155" cy="80" r="4"/>
+        </g>`
+      : `<g transform="translate(46, 20) scale(6.4)" fill="none" stroke="currentColor" stroke-width="0.22" vector-effect="non-scaling-stroke">
+          <path d="${SIL[u.kind] || SIL.mbt}"/>
+        </g>`;
+
+    return `<svg class="s3-blueprint" viewBox="0 0 266 162" aria-hidden="true">
+      <g stroke="rgba(23,24,25,0.16)" fill="none" stroke-width="0.9">
+        <line x1="18" y1="134" x2="246" y2="134"/>
+        <line x1="28" y1="22" x2="28" y2="142"/>
+        <path d="M24 26 L28 22 L32 26 M24 130 L28 134 L32 130"/>
+        <path d="M46 130 L42 134 L46 138 M234 130 L238 134 L234 138"/>
+        <circle cx="136" cy="78" r="52" stroke-dasharray="4 4" opacity="0.7"/>
+      </g>
+      <g color="rgba(23,24,25,0.22)">${body}</g>
+      <g font-family="Consolas,monospace" font-size="9.5" font-weight="700" fill="rgba(23,24,25,0.46)">
+        <text x="142" y="149" text-anchor="middle">L ${u.dim[0]} · W ${u.dim[1]}</text>
+        <text x="14" y="82" text-anchor="middle" transform="rotate(-90 14 82)">H ${u.dim[2]}</text>
+      </g>
+    </svg>`;
+  }
+
+  const UNITS = [
+    { id: 'SP_ZHONGYA_04', serial: '130', name: 'ZHONGYA-04 喷火型', sub: '特种无人战备 // 隔离护卫生化平台', ch: 'special', chLabel: '特殊战备', chCode: 'SEC-04 // SPECIAL', kind: 'special_bot', kindLabel: '特种无人战备', cost: 160, dim: ['1.16m', '1.15m', '1.60m'], armoryOnly: true },
+    { id: 'US_M1A2',       serial: '041', name: 'M1A2 SEP',         sub: '主战坦克 // 前线重装突击核心',     ch: 'ground',  chLabel: '地面',     chCode: 'SEC-01 // GROUND',  kind: 'mbt',         kindLabel: '主战坦克',     cost: 280, dim: ['9.77m', '3.66m', '2.44m'] },
+    { id: 'US_AH64D',      serial: '078', name: 'AH-64D Apache',    sub: '武装直升机 // 低空重火力平台',     ch: 'heli',    chLabel: '旋翼',     chCode: 'SEC-02 // ROTOR',   kind: 'attack_heli', kindLabel: '武装直升机',   cost: 240, dim: ['17.7m', '14.6m', '4.95m'] },
+    { id: 'US_F22',        serial: '104', name: 'F-22A Raptor',     sub: '制空战斗机 // 第五代隐身截击',     ch: 'plane',   chLabel: '固定翼',   chCode: 'SEC-03 // FIXED',   kind: 'fighter',     kindLabel: '制空战斗机',   cost: 360, dim: ['18.9m', '13.6m', '5.08m'] },
+    { id: 'US_PATRIOT',    serial: '055', name: 'MIM-104 Patriot',  sub: '防空系统 // 战区高空区域防空',     ch: 'ground',  chLabel: '地面',     chCode: 'SEC-01 // GROUND',  kind: 'aa',          kindLabel: '防空系统',     cost: 260, dim: ['10.2m', '2.90m', '3.65m'] },
+    { id: 'US_M109A7',     serial: '052', name: 'M109A7 Paladin',   sub: '自行火炮 // 155mm 远程榴弹压制',   ch: 'ground',  chLabel: '地面',     chCode: 'SEC-01 // GROUND',  kind: 'arty',        kindLabel: '自行火炮',     cost: 210, dim: ['9.12m', '3.15m', '3.28m'] },
+    { id: 'US_M548A3',     serial: '058', name: 'M548A3 Supply',    sub: '后勤补给 // 前线履带弹药补给车',   ch: 'ground',  chLabel: '地面',     chCode: 'SEC-01 // GROUND',  kind: 'supply',      kindLabel: '后勤补给',     cost: 65,  dim: ['5.89m', '2.69m', '2.68m'] },
+  ];
+
+  const CH_COLOR = {
+    ground: 'var(--ui-ch-ground)',
+    heli: 'var(--ui-ch-heli)',
+    plane: 'var(--ui-ch-plane)',
+    special: 'var(--ui-ch-special)',
+  };
+
+  const STYLES = {
+    '0': { name: '0 现状对照（20×硬放大）', tag: '现状痛点', desc: '把 24×24 小剪影直接拉大 20 倍并斜置 -12°，全类型都会显露粗糙块感与积木感。' },
+    '1': { name: '方案 1 · 巨幅工业序号 + 测绘准星', tag: '推荐 · 全类型零翻车', desc: '用与 /settings 同源的巨幅压缩序号（如 130 / 041）+ 1px 十字准星替代糊灰剪影，小剪影回归 15px 精准放进顶部兵种徽章。' },
+    '2': { name: '方案 2 · 北约军标几何框（NATO APP-6）', tag: '硬核军工 CAD 感', desc: '全 13 类兵种使用纯几何 1px 细线北约兵棋标准符号，无实心灰块，任意尺幅锋利克制且军工语言统一。' },
+    '3': { name: '方案 3 · 精修 1px 蓝图线稿 + 三围标尺', tag: '技术手册三视图', desc: '零实心灰填色，改为 1px 非缩放线稿（四足战犬改为侧面精密线稿）并叠加真实物理长宽高尺寸引线。' },
+    '4': { name: '方案 4 · 极简留白 + 斜纹测绘抬头', tag: '最干净耐看', desc: '彻底撤掉背景大水印，仅保留纸白微点阵与顶部极细定位斜纹测绘条，让超大标题和造价标成为唯一主角。' },
+  };
+
+  const state = {
+    style: '1',
+    unitId: 'SP_ZHONGYA_04',
+    mode: 'matrix', // 默认四方案同屏对比，一键看清全部差异
+  };
+
+  function iconSvg(kind) {
+    return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="${SIL[kind] || SIL.mbt}"/></svg>`;
+  }
+
+  function renderBgLayer(style, u) {
+    if (style === '0') {
+      return iconSvg(u.kind);
+    }
+    if (style === '1') {
+      return `
+        <div class="s1-plate">
+          <div class="s1-code"><i></i><span>${u.chCode} · CLASS ${u.kind.toUpperCase()}</span></div>
+          <div class="s1-num">${u.serial}</div>
+          <svg class="s1-cross" viewBox="0 0 240 120" aria-hidden="true">
+            <g stroke="rgba(23,24,25,0.16)" stroke-width="1" fill="none">
+              <line x1="168" y1="0" x2="168" y2="112"/>
+              <line x1="90" y1="54" x2="238" y2="54"/>
+              <circle cx="168" cy="54" r="34" stroke-dasharray="3 4"/>
+              <path d="M161 54 H175 M168 47 V61" stroke="rgba(23,24,25,0.34)"/>
+            </g>
+          </svg>
+        </div>`;
+    }
+    if (style === '2') {
+      return `
+        <div class="s2-meta"><b>APP-6</b><span>${u.chCode}</span></div>
+        ${natoSvg(u.kind)}`;
+    }
+    if (style === '3') {
+      return blueprintSvg(u);
+    }
+    // style 4
+    return `
+      <div class="s4-rail">
+        <span class="s4-hatch"></span>
+        <span class="s4-ch-bar"></span>
+        <span class="s4-spec-line">${u.chCode} // L ${u.dim[0]} × W ${u.dim[1]} × H ${u.dim[2]}</span>
+      </div>`;
+  }
+
+  function buildPaperCard(style, u) {
+    const chCol = CH_COLOR[u.ch];
+    const showTinyIcon = style !== '0';
+    return `
+      <div class="paper-dossier" data-style="${style}" style="--ch-col:${chCol}">
+        <div class="pd-index">
+          <span>模型档案</span>
+          <b class="pd-number">MDL–${u.serial}   /   130</b>
+          <span class="pd-cat-chip">
+            <span class="dot"></span>
+            ${showTinyIcon ? iconSvg(u.kind) : ''}
+            <span>${u.chLabel} · ${u.kindLabel}</span>
+          </span>
+        </div>
+
+        <div class="pd-hero">
+          <div class="hero-bg-layer" aria-hidden="true">${renderBgLayer(style, u)}</div>
+          <div class="pd-cost"><strong>${u.cost}</strong><span>点</span></div>
+          <h2 class="ui-display pd-title">${u.name}</h2>
+          <div class="pd-sub">${u.sub}</div>
+          <div class="pd-actions">
+            <button type="button" class="pd-btn ${u.armoryOnly ? 'is-special' : 'is-primary'}">${u.armoryOnly ? '仅限武器库展示' : '加入出击编队'}</button>
+            <button type="button" class="pd-btn">详细档案 ＋</button>
+          </div>
+        </div>
+
+        <div class="pd-bottom-b">
+          <div class="pd-tabs">
+            <span class="pd-tab"><i></i>全部</span>
+            <span class="pd-tab${u.ch === 'ground' ? ' is-active' : ''}" style="--tab-ch:var(--ui-ch-ground)"><i></i>地面</span>
+            <span class="pd-tab${u.ch === 'heli' ? ' is-active' : ''}" style="--tab-ch:var(--ui-ch-heli)"><i></i>旋翼</span>
+            <span class="pd-tab${u.ch === 'plane' ? ' is-active' : ''}" style="--tab-ch:var(--ui-ch-plane)"><i></i>固定翼</span>
+            <span class="pd-tab${u.ch === 'special' ? ' is-active' : ''}" style="--tab-ch:var(--ui-ch-special)"><i></i>特殊</span>
+            <span class="pd-tab-q">/</span>
+          </div>
+          <div class="pd-strip">
+            ${[0, 1, 2, 3, 4].map(i => `
+              <div class="pd-strip-item${i === 2 ? ' is-cur' : ''}">
+                ${iconSvg(u.kind)}
+                <b>${String(Math.max(1, Number(u.serial) - 2 + i)).padStart(3, '0')}</b>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderUnitPills() {
+    const box = document.getElementById('unit-pills');
+    const lbl = box.querySelector('.ctrl-label');
+    box.replaceChildren(lbl);
+    for (const u of UNITS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pill-btn${u.id === state.unitId ? ' is-active' : ''}`;
+      btn.style.setProperty('--ch-col', CH_COLOR[u.ch]);
+      btn.innerHTML = `<span class="dot"></span><span>${u.kindLabel}</span>`;
+      btn.title = u.name;
+      btn.addEventListener('click', () => { state.unitId = u.id; render(); });
+      box.append(btn);
+    }
+  }
+
+  function render() {
+    const u = UNITS.find(x => x.id === state.unitId) || UNITS[0];
+    document.querySelectorAll('#style-pills .pill-btn').forEach(b => b.classList.toggle('is-active', b.dataset.style === state.style));
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('is-active', b.dataset.mode === state.mode));
+    renderUnitPills();
+
+    const matrixEl = document.getElementById('matrix-stage');
+    const singleEl = document.getElementById('single-stage');
+    matrixEl.hidden = state.mode !== 'matrix';
+    singleEl.hidden = state.mode !== 'single';
+
+    if (state.mode === 'matrix') {
+      const list = state.style === '0' ? ['0', '1', '2', '3'] : ['1', '2', '3', '4'];
+      matrixEl.innerHTML = list.map(st => {
+        const meta = STYLES[st];
+        return `
+          <article class="matrix-card${st === state.style ? ' is-picked' : ''}">
+            <div class="matrix-card-head">
+              <strong><span>${meta.name}</span><span class="tag">${meta.tag}</span></strong>
+              <button type="button" data-open-single="${st}">1:1 实景看</button>
+            </div>
+            <div class="matrix-card-body">${buildPaperCard(st, u)}</div>
+          </article>`;
+      }).join('');
+      matrixEl.querySelectorAll('[data-open-single]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.style = btn.dataset.openSingle;
+          state.mode = 'single';
+          render();
+        });
+      });
+    } else {
+      document.getElementById('single-dossier-host').innerHTML = buildPaperCard(state.style, u);
+      const sil = document.getElementById('stage-left-sil');
+      sil.style.setProperty('--ch-col', CH_COLOR[u.ch]);
+      sil.innerHTML = iconSvg(u.kind);
+      document.getElementById('stage-left-caption').textContent = `当前展件：${u.name}（${u.chLabel} · ${u.kindLabel}）`;
+      document.getElementById('sf-title').textContent = STYLES[state.style].name;
+      document.getElementById('sf-desc').textContent = STYLES[state.style].desc;
+    }
+  }
+
+  document.querySelectorAll('#style-pills .pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.style = btn.dataset.style;
+      if (state.style === '0' && state.mode === 'matrix') {
+        // 切现状对照时自动把 0 放进左上角同屏对比，也可切单屏
+      }
+      render();
+    });
+  });
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => { state.mode = btn.dataset.mode; render(); });
+  });
+
+  window.addEventListener('keydown', e => {
+    if (['0', '1', '2', '3', '4'].includes(e.key)) { state.style = e.key; render(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

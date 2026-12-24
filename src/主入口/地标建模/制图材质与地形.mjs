@@ -64,7 +64,8 @@ float scvHash(vec3 p) {
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 // 超细建筑石膏/混凝土颗粒质感
-float scvGrain = (scvHash(floor(vScvWorldPos * 16.0)) - 0.5) * 0.032;
+// 深色沥青与钢构使用更低的颗粒幅度，避免暗部颗粒随视角闪烁。
+float scvGrain = (scvHash(floor(vScvWorldPos * 12.0)) - 0.5) * mix(0.006, 0.024, diffuseColor.g);
 diffuseColor.rgb += scvGrain;
 // 扎实的建筑底脚接触 AO（强化沉稳抓地感）
 float scvFootAo = smoothstep(-0.25, 1.65, vScvWorldPos.y);
@@ -128,7 +129,7 @@ float scvBand = smoothstep(0.68, 0.90, sin((vScvGPos.x * 0.42 + vScvGPos.y * 0.7
 float scvFloorShadow = smoothstep(0.76, 0.96, fract(vScvGPos.y * 0.92));
 vec3 scvSkyRefl = mix(vec3(0.36, 0.50, 0.65), vec3(0.84, 0.91, 0.97), clamp(scvSkyGrad * 0.55 + scvBand * 0.55, 0.0, 1.0));
 vec3 scvGlassLit = mix(gl_FragColor.rgb * 1.15, scvSkyRefl, clamp(0.28 + scvFres * 0.56 + scvBand * 0.18, 0.0, 0.86));
-scvGlassLit *= mix(1.0, 0.82, scvFloorShadow * 0.55);
+scvGlassLit *= mix(1.0, 0.82, scvFloorShadow * 0.55 * smoothstep(1.5, 3.0, vScvGPos.y));
 gl_FragColor.rgb = scvGlassLit;`);
   };
   return mat;
@@ -300,7 +301,7 @@ if (gl_FragColor.a < 0.008) discard;`);
 }
 
 /**
- * 03 号东南湖岸高清晰实时平面镜反射湖面（V011-B 彻底去锯齿升级）：
+ * 东南湖岸的实时平面镜反射湖面。
  * - 升级至 960×540 同密度线性过滤 RT + 3 点柔化微漪采样，彻底消除 540p 放大下的横向阶梯锯齿；
  * - 清冽通透的莫兰迪冰灰蓝湖水渐变 + 轻盈微光波纹 + 边缘无缝融纸。
  */
@@ -309,10 +310,10 @@ export function createWaterMirror(config = {}) {
     width = 114, depth = 90, waterY = 0.0,
     centerX = 0, centerZ = 0,
     fadeRx = 47, fadeRz = 37,
-    rtWidth = 960, rtHeight = 540,
   } = config;
 
-  const rt = new T.WebGLRenderTarget(rtWidth, rtHeight, {
+  // 进入湖岸站后再由相机投影确定实际画幅，避免为未激活的场景分配全尺寸反射。
+  const rt = new T.WebGLRenderTarget(1, 1, {
     minFilter: T.LinearFilter,
     magFilter: T.LinearFilter,
     format: T.RGBAFormat,
@@ -383,7 +384,9 @@ export function createWaterMirror(config = {}) {
         // 清冽莫兰迪冰灰蓝湖水 + 建筑清晰镜面倒影
         vec3 baseWater = mix(uWaterColor, uDeepColor, clamp(fresnel * 0.62 + 0.16, 0.0, 0.72));
         float reflPresence = smoothstep(0.05, 0.58, refl.a);
-        vec3 mirrored = mix(baseWater, refl.rgb * 0.91 + vec3(0.03, 0.06, 0.09), reflPresence * (0.68 + fresnel * 0.22));
+        // 桥底倒影保留天光，离岸越远越融入水体。
+        float clarity = 1.0 - 0.45 * smoothstep(7.0, 17.0, vWorldPos.z);
+        vec3 mirrored = mix(baseWater, refl.rgb * 0.86 + vec3(0.07, 0.10, 0.14), reflPresence * (0.54 + fresnel * 0.16) * clarity);
         // 细腻水平湖波微光丝纹
         float streak = smoothstep(0.82, 0.98, sin(vWorldPos.z * 3.8 + w1 * 1.4 + uTime * 0.9)) * 0.055;
         vec3 finalRgb = mirrored + vec3(streak);
@@ -391,7 +394,7 @@ export function createWaterMirror(config = {}) {
         // 四周柔顺淡入纸白底板（保留更开阔的左前湖面可见清透蓝色水体）
         float edge = length((vWorldPos.xz - uCenter) / uFadeR);
         float edgeAlpha = 1.0 - smoothstep(0.62, 1.0, edge);
-        finalRgb = mix(uPaperColor, finalRgb, smoothstep(1.02, 0.54, edge));
+        finalRgb = mix(uPaperColor, finalRgb, 1.0 - smoothstep(0.54, 1.02, edge));
         float alpha = clamp((0.76 + reflPresence * 0.20) * edgeAlpha, 0.0, 0.95);
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(finalRgb, alpha);
@@ -460,6 +463,9 @@ export function createWaterMirror(config = {}) {
     mesh,
     uniforms,
     renderReflection,
+    resize(width, height) {
+      rt.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+    },
     dispose() {
       rt.dispose();
       mesh.geometry.dispose();
@@ -468,8 +474,8 @@ export function createWaterMirror(config = {}) {
   };
 }
 
-/** C 键剖切模式时的极简制图剖切指示线框（墨灰边框 + 四角信号黄定位标）。 */
-export function createCutIndicator(width = 24, height = 13) {
+/** 按同一条 z = slope × x + offset 定位竖直剖面及其示框。 */
+export function createVerticalSection(width, height, centerX, offset, slope = 0) {
   const group = new T.Group();
   const hw = width * 0.5;
   const pts = [
@@ -498,5 +504,8 @@ export function createCutIndicator(width = 24, height = 13) {
   group.add(new T.LineSegments(tickGeom, tickMat));
 
   group.visible = false;
-  return group;
+  group.position.set(centerX, 0, slope * centerX + offset);
+  group.rotation.y = -Math.atan(slope);
+  const normal = new T.Vector3(slope, 0, -1).normalize();
+  return { cutIndicator: group, cutPlane: { normal, constant: -normal.dot(group.position) } };
 }

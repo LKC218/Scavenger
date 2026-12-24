@@ -1,30 +1,8 @@
 import * as T from 'three';
 import { SCVMapRangeClient } from '../程序化地图/平滑过渡与加载.mjs';
+import { AIRBASE_SITES as LANDMARK_PRESETS } from '/ui/制图终端/适配.mjs';
 
-// 大厅三大原创程序化地标站点定义（对应 大厅展件引擎.mjs 中的 0 / 1 / 2 号展件，并精确映射到 Airbase 9×9km 真实坐标）。
-export const LANDMARK_PRESETS = Object.freeze([
-  {
-    slug: 'airbase_hub',
-    index: '01',
-    label: '空军基地中枢',
-    en: 'CENTRAL AIRBASE HUB',
-    mapCoord: [-134, 100],
-  },
-  {
-    slug: 'industrial_furnace',
-    index: '02',
-    label: '西南重工高炉',
-    en: 'SW BLAST FURNACE COMPLEX',
-    mapCoord: [-3800, 4450],
-  },
-  {
-    slug: 'lakeside_skyline',
-    index: '03',
-    label: '东南湖岸天际',
-    en: 'SE LAKESIDE SKYLINE',
-    mapCoord: [3150, 2950],
-  },
-]);
+export { LANDMARK_PRESETS };
 
 let sharedSourcePromise = null;
 let sharedManifestPromise = null;
@@ -179,7 +157,7 @@ export async function buildAirbase(root) {
     ctx.restore();
   }
 
-  // 强调经纬格网、主跑道与三大战区标定环
+  // 强调经纬格网、主跑道与地标标定环
   ctx.strokeStyle = '#4e59632e';
   ctx.lineWidth = 3;
   for (let t = -4500; t <= 4500; t += 250) {
@@ -212,7 +190,7 @@ export async function buildAirbase(root) {
     ctx.font = 'bold 84px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(lm.index, lx, lz - 335);
+    ctx.fillText(lm.code, lx, lz - 335);
     ctx.restore();
   }
 

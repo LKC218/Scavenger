@@ -2,15 +2,13 @@ import * as T from 'three';
 import { applyStylized540pCanvas } from '../程序化地图/渲染基线.mjs';
 import { Spring } from '/ui/制图终端/kinetics.mjs';
 import { buildAirbaseScene } from './地标建模/场景-空军基地.mjs';
-import { buildFurnaceScene } from './地标建模/场景-重工高炉.mjs';
 import { buildLakesideScene } from './地标建模/场景-城区湖岸.mjs';
 
 const clamp = T.MathUtils.clamp;
 
-const SCENE_BUILDERS = [
-  buildAirbaseScene,
-  buildFurnaceScene,
-  buildLakesideScene,
+const SCENES = [
+  { build: buildAirbaseScene, shiftX: 0.165, shiftY: -0.045 },
+  { build: buildLakesideScene, shiftX: 0.16, shiftY: -0.035 },
 ];
 
 /**
@@ -25,8 +23,7 @@ export function composition(index, width, height, clean = false, cut = false) {
   const wide = aspect > 2.0;
 
   // 各站点的微调移轴系数（正 shiftX 把画面内容推向右侧；负 shiftY 把内容略往下移避开顶部导航栏）
-  const baseShiftX = [0.165, 0.165, 0.16][index] ?? 0.165;
-  const baseShiftY = [-0.045, -0.04, -0.035][index] ?? -0.04;
+  const { shiftX: baseShiftX, shiftY: baseShiftY } = SCENES[index] ?? SCENES[0];
 
   let shiftX = portrait ? 0 : clean ? 0.015 : cut ? 0.14 : wide ? baseShiftX * 0.88 : baseShiftX;
   let shiftY = portrait ? 0.08 : cut ? -0.045 : baseShiftY;
@@ -46,10 +43,10 @@ export function composition(index, width, height, clean = false, cut = false) {
 }
 
 /**
- * 作战大厅 100% 原创程序化地标展件引擎（V011）：
+ * 作战大厅程序化地标展件引擎（V014）：
  * - 严格遵守 stylized-540p-v1 渲染基线（540p 垂直分辨率、pixelRatio = 1、ACESFilmic 1.05）；
  * - 仅在激活态运行 RAF，遮挡/切页/开转盘期间严格停帧（0 DrawCall 增量）；
- * - 支持三座基于 Airbase 9×9km 的原创展件切换、拖拽旋转、缩放、C 剖切、L 线稿与 P 暂停。
+ * - 支持机场与湖岸展件切换、拖拽旋转、缩放、C 剖切、L 线稿与 P 暂停。
  */
 export function createDiorama(canvas, onEvent = () => {}) {
   const renderer = new T.WebGLRenderer({
@@ -103,8 +100,8 @@ export function createDiorama(canvas, onEvent = () => {}) {
     uFadeCenter: { value: new T.Vector2(0, 0) },
   };
 
-  // 按需懒构建并缓存三座场景
-  const builtScenes = new Array(SCENE_BUILDERS.length).fill(null);
+  // 按需构建并缓存各站场景
+  const builtScenes = new Array(SCENES.length).fill(null);
 
   // 阻尼弹簧状态
   const yawSpring = new Spring(0, 3.2, 0.84, 0.0005);
@@ -130,7 +127,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
 
   function ensureScene(idx) {
     if (!builtScenes[idx]) {
-      const built = SCENE_BUILDERS[idx]({
+      const built = SCENES[idx].build({
         sharedUniforms,
         clipPlane,
         requestRender: () => {
@@ -179,6 +176,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
     const spec = applyStylized540pCanvas(renderer, 'full', canvasCssW, canvasCssH);
     const w = spec.width;
     const h = spec.height;
+    entry?.water?.resize(w, h);
     camera.fov = comp.fov;
     camera.aspect = w / h;
     // 使用透视移轴将主建筑稳妥推向右侧，同时保持垂直线条端正不歪斜
@@ -249,7 +247,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
     let totalCalls = 0;
     let totalTris = 0;
 
-    // 仅在 03 号等拥有实时水面反射的场景激活时渲染半分辨率镜面 RT（跳过非主建筑节点压低 DrawCall）
+    // 仅在湖岸场景绘制半分辨率镜面反射。
     if (entry.water) {
       entry.water.uniforms.uTime.value = animTime;
       entry.water.renderReflection(renderer, scene, camera, entry.hideInReflection || []);
@@ -318,7 +316,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
     },
 
     show(index, dir = 1, snap = false) {
-      const nextIdx = clamp(index | 0, 0, SCENE_BUILDERS.length - 1);
+      const nextIdx = clamp(index | 0, 0, SCENES.length - 1);
       for (let i = 0; i < builtScenes.length; i++) {
         if (builtScenes[i]) builtScenes[i].group.visible = false;
       }

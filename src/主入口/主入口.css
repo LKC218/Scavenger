@@ -886,6 +886,19 @@ a.ui-skew-tab:hover {
   border-left-color: rgba(255, 255, 255, 0.11);
 }
 
+#armory-list .armory-grid-card[data-channel="special"] {
+  --hc-col: var(--ui-ch-special);
+  --hc-glow: var(--ui-ch-special-fill);
+  border-left-color: rgba(255, 255, 255, 0.11);
+}
+
+#armory-list .armory-grid-roster-btn.is-armory-only,
+.armory-roster-action.is-armory-only {
+  opacity: 0.48;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
 #armory-list .armory-grid-card::before {
   content: "";
   position: absolute;
@@ -1549,6 +1562,7 @@ body[data-input-mode="gamepad"] .armory-gp-hud-hint {
 .armory-squad-slot[data-channel="ground"] { --slot-ch: var(--ui-ch-ground); }
 .armory-squad-slot[data-channel="heli"]   { --slot-ch: var(--ui-ch-heli); }
 .armory-squad-slot[data-channel="plane"]  { --slot-ch: var(--ui-ch-plane); }
+.armory-squad-slot[data-channel="special"]{ --slot-ch: var(--ui-ch-special); }
 
 .armory-squad-slot:hover {
   transform: translate3d(0, var(--ui-motion-hover-lift, -4px), 0);

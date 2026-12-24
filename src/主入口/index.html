@@ -111,12 +111,11 @@
         <footer class="air-foot">
           <button id="air-map" aria-pressed="false"><i data-icon="orbit"></i><span>战区总览</span> ↗</button>
           <nav id="air-sites" aria-label="战区地标切换">
-            <div id="air-ruler" role="slider" tabindex="0" aria-label="战区地标标尺" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">
-              <div><i></i><i></i><i></i><span></span></div>
+            <div id="air-ruler" role="slider" tabindex="0" aria-label="战区地标标尺" aria-valuemin="1" aria-valuemax="2" aria-valuenow="1">
+              <div><i></i><i></i><span></span></div>
             </div>
             <button data-landmark="airbase_hub" aria-pressed="true"><b>01</b> 空军基地中枢</button>
-            <button data-landmark="industrial_furnace"><b>02</b> 西南重工高炉</button>
-            <button data-landmark="lakeside_skyline"><b>03</b> 东南湖岸天际</button>
+            <button data-landmark="lakeside_skyline"><b>02</b> 东南湖岸天际</button>
           </nav>
           <button id="air-tools" aria-expanded="false" aria-controls="air-menu"><i data-icon="projects"></i>模型工具 <b>⌄</b></button>
           <div id="air-menu" hidden>
@@ -316,6 +315,7 @@
             <button type="button" data-cat="ground">地面</button>
             <button type="button" data-cat="heli">旋翼</button>
             <button type="button" data-cat="plane">固定翼</button>
+            <button type="button" data-cat="special">特殊战备</button>
           </div>
 
           <div class="armory-subkind-bar" id="armory-subkind-bar" role="group" aria-label="细分兵种过滤" hidden></div>
@@ -351,7 +351,20 @@
 
         <!-- 纸白档案与同类展件 -->
         <aside class="armory-blade armory-drawer armory-drawer--right" id="armory-drawer-right" aria-label="战术档案">
-          <div class="archive-index"><span>模型档案</span><b id="archive-number"></b></div>
+          <div class="archive-spec-rail" id="archive-spec-rail" aria-hidden="true">
+            <span class="archive-spec-hatch"></span>
+            <span class="archive-spec-bar"></span>
+            <span class="archive-spec-code ui-mono" id="archive-spec-code">SEC-01 // GROUND</span>
+          </div>
+          <div class="archive-index">
+            <span>模型档案</span>
+            <b id="archive-number"></b>
+            <button type="button" class="archive-cat-chip" id="archive-cat-chip" title="按当前兵种快速定位或重置全部" hidden>
+              <i class="archive-cat-dot" aria-hidden="true"></i>
+              <span class="archive-cat-ico" id="archive-cat-chip-ico" aria-hidden="true"></span>
+              <span id="archive-cat-chip-label"></span>
+            </button>
+          </div>
           <div class="armory-dossier-hero">
             <div class="armory-dossier-accent" id="armory-dossier-accent" aria-hidden="true"></div>
             <div class="armory-dossier-hero-top">
@@ -381,7 +394,34 @@
             <span>固定翼单机试飞</span>
             <span class="ui-mono">/air-lab →</span>
           </a>
-          <nav id="archive-strip" aria-label="相邻型号，滚轮或方向键切换"></nav>
+
+          <div class="archive-strip-zone" id="archive-strip-zone">
+            <section class="archive-quick-sheet" id="archive-quick-sheet" aria-label="纸面快速检索" hidden>
+              <div class="archive-quick-head">
+                <input type="search" class="ui-input" id="archive-quick-input" placeholder="快检型号 / 编号 / 兵种…" aria-label="纸面快检武器库战备" />
+                <button type="button" class="archive-quick-close" id="archive-quick-close" title="收起纸面快检 (Esc)">收起</button>
+              </div>
+              <div class="archive-quick-list ui-scroll" id="archive-quick-list" role="listbox" aria-label="快速检索结果"></div>
+            </section>
+
+            <div class="archive-cat-nav" id="archive-cat-nav" aria-label="战备分类活页导航">
+              <div class="archive-cat-tabs" id="archive-cat-tabs" role="tablist" aria-label="战备通道"></div>
+              <div class="archive-sub-bar ui-scroll" id="archive-sub-bar" role="group" aria-label="细分兵种" hidden></div>
+              <div class="archive-strip-meta">
+                <span class="ui-mono" id="archive-strip-pos">全部</span>
+                <div class="archive-strip-steps">
+                  <button type="button" class="archive-step-btn" id="archive-step-prev" aria-label="上一型号" title="上一型号 (←)">‹</button>
+                  <button type="button" class="archive-step-btn" id="archive-step-next" aria-label="下一型号" title="下一型号 (→)">›</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="archive-strip-empty" id="archive-strip-empty" hidden>
+              <span>当前筛选无匹配战备</span>
+              <button type="button" id="archive-strip-reset">重置筛选</button>
+            </div>
+            <nav id="archive-strip" aria-label="相邻型号，滚轮或方向键切换"></nav>
+          </div>
         </aside>
 
         <!-- 底部居中：极细展台微控条 + 横向 6 槽立绘兵牌出击坞 + 唯一主 CTA -->

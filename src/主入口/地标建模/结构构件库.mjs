@@ -188,7 +188,9 @@ export class GeometryBatcher {
   pipe(a, b, radius = 0.085, colorHex = 0x8f9ba8, segs = 14) {
     const mat = beamMatrix(a, b, radius, radius);
     if (!mat) return this;
-    return this.add(new T.CylinderGeometry(1, 1, 1, Math.max(10, segs)), mat, colorHex);
+    // 540p 下细索与扶手通常只占一两个像素，保留端面供剖切和侧视。
+    const sides = radius <= 0.06 ? 6 : Math.max(8, segs);
+    return this.add(new T.CylinderGeometry(1, 1, 1, sides), mat, colorHex);
   }
 
   build() {
@@ -238,7 +240,7 @@ export function makeRoundRectPath(w, h, r = 0.18, cx = 0, cy = 0, asShape = fals
 /** 一体成型拉伸构件（高曲线细分 + 建筑精雕微倒角 + 折角阈值平滑法线）。 */
 export function addExtruded(batch, shape, depth, matrix, colorHex, opts = {}) {
   const {
-    curveSegments = 10,
+    curveSegments = 5,
     bevel = true,
     bevelSize = 0.032,
     bevelThickness = 0.032,
@@ -366,7 +368,7 @@ export function addMiteredPolylineWall(batch, pts2D, width, height, yBase, color
   batch.add(geom, null, colorHex, { creaseAngle: 0.55 });
 }
 
-/** 连续球面经线弧形放样肋拱（用于 03 号穹顶 16 肋，共顶点平滑过渡，内缘微嵌壳体零脱节）。 */
+/** 连续球面经线弧形放样肋拱（用于湖岸穹顶 16 肋，共顶点平滑过渡，内缘微嵌壳体零脱节）。 */
 export function addSphericalMeridianRib(batch, center, domeR, yScale, phi, ribW, ribH, segs, colorHex) {
   const positions = [];
   const indices = [];
@@ -409,44 +411,11 @@ export function addSphericalMeridianRib(batch, center, domeR, yScale, phi, ribW,
   batch.add(geom, null, colorHex, { creaseAngle: 0.72 });
 }
 
-/** 工程铸钢法兰鞍座/节点收口套环（包覆管道与炉壳/塔体接口，彻底消除硬穿模）。 */
-export function addFlangeCollar(batch, pos, dirVec, pipeRadius, collarLen = 0.34, colorHex = 0x677482) {
-  const d = dirVec.clone().normalize();
-  const a = pos.clone().addScaledVector(d, -collarLen * 0.45);
-  const b = pos.clone().addScaledVector(d, collarLen * 0.55);
-  batch.pipe(a, b, pipeRadius * 1.32, colorHex, 20);
-  const f1 = pos.clone().addScaledVector(d, collarLen * 0.38);
-  const f2 = pos.clone().addScaledVector(d, collarLen * 0.58);
-  batch.pipe(f1, f2, pipeRadius * 1.46, colorHex, 20);
-}
-
 /** 高分段平滑车削回转体（默认 36 段圆周，表面丝滑连续）。 */
 export function addLathePart(batch, points, segs = 36, matrix = null, colorHex = 0xe9edf1, opts = {}) {
   const vecs = points.map(([r, y]) => new T.Vector2(Math.max(0.001, r), y));
   const geom = new T.LatheGeometry(vecs, Math.max(16, segs));
   batch.add(geom, matrix, colorHex, opts);
-}
-
-/** 高分段平滑工业弯管管廊（带精密圆环法兰盘与端部鞍座收口）。 */
-export function addPipeRun(batch, pts, radius, colorHex, opts = {}) {
-  const { tubularSegs = 36, radialSegs = 16, flanges = false, flangeColor = 0x687482, endCollars = true } = opts;
-  const vecs = pts.map(p => (p.isVector3 ? p : new T.Vector3(p[0], p[1], p[2])));
-  const curve = new T.CatmullRomCurve3(vecs, false, 'catmullrom', 0.22);
-  const geom = new T.TubeGeometry(curve, tubularSegs, radius, radialSegs, false);
-  batch.add(geom, null, colorHex);
-  if (endCollars && vecs.length >= 2) {
-    addFlangeCollar(batch, curve.getPointAt(0), curve.getTangentAt(0), radius, 0.38, flangeColor);
-    addFlangeCollar(batch, curve.getPointAt(1), curve.getTangentAt(1).negate(), radius, 0.38, flangeColor);
-  }
-  if (flanges && vecs.length >= 2) {
-    const count = Math.max(2, Math.floor(curve.getLength() / 2.4));
-    for (let i = 1; i < count; i++) {
-      const t = i / count;
-      const p = curve.getPointAt(t);
-      const tan = curve.getTangentAt(t);
-      batch.pipe(p.clone().addScaledVector(tan, -0.11), p.clone().addScaledVector(tan, 0.11), radius * 1.24, flangeColor, radialSegs);
-    }
-  }
 }
 
 /** 一体圆角带压顶檐口的现代工业附属体块（单件圆角截面拉伸 + 凹进屋面，零方块拼缝）。 */
@@ -518,7 +487,7 @@ export function addSpaceTruss(batch, start, end, opts = {}) {
   }
   if (deck) {
     const deckMid = start.clone().add(end).multiplyScalar(0.5).addScaledVector(up, -hh + 0.08);
-    const basis = new T.Matrix4().makeBasis(right, up, fwd);
+    const basis = new T.Matrix4().makeBasis(right, up, fwd.clone().negate());
     const m = new T.Matrix4().makeTranslation(deckMid.x, deckMid.y, deckMid.z).multiply(basis);
     batch.add(new T.BoxGeometry(width + 0.22, 0.15, len), m, deckColor);
   }
@@ -580,5 +549,44 @@ export function addStairFlight(batch, basePos, rise, run, width = 0.55, ry = 0, 
   for (let i = 1; i <= steps; i++) {
     const t = i / (steps + 0.5);
     batch.add(new T.BoxGeometry(width, 0.055, run / steps + 0.05), m.clone().multiply(m4(0, rise * t, run * t)), 0x9aa6b2);
+  }
+}
+
+/** 内外弧和两个半圆端盖共用中心线，门厅和裙楼从任一方向都能看到连续玻璃。 */
+export function addCurvedWing(solid, glass, { x, z, y, inner, outer, from, to, height, bays, floors }) {
+  const center = (inner + outer) / 2;
+  const width = (outer - inner) / 2;
+  const band = (batch, overhang, base, h, color) => {
+    const section = new T.Shape();
+    const r = width + overhang;
+    section.absarc(0, 0, center + r, -from, -to, true);
+    section.absarc(center * Math.cos(to), -center * Math.sin(to), r, -to, -to - Math.PI, true);
+    section.absarc(0, 0, center - r, -to, -from, false);
+    section.absarc(center * Math.cos(from), -center * Math.sin(from), r, Math.PI - from, -from, true);
+    section.closePath();
+    addExtruded(batch, section, h, m4(x, y + base, z, -Math.PI / 2), color,
+      { centerZ: false, bevel: false, curveSegments: 15 });
+  };
+  band(solid, 0.12, -0.15, 0.38, 0xcfd7e0);
+  const pitch = (height - 0.23) / floors;
+  for (let level = 0; level < floors; level++) {
+    const base = 0.23 + level * pitch;
+    const trim = level === floors - 1 ? 0.24 : 0.12;
+    band(glass, 0, base, pitch - trim, 0x283d54);
+    band(solid, trim, base + pitch - trim, trim, 0xf3f5f7);
+  }
+  function mullion(angle, normal) {
+    const px = x + Math.cos(angle) * center + Math.cos(normal) * width;
+    const pz = z + Math.sin(angle) * center + Math.sin(normal) * width;
+    solid.box(0.12, height - 0.38, 0.07, px, y + height / 2 + 0.02, pz, 0x768392, -normal);
+  }
+  for (let i = 0; i <= bays; i++) {
+    const angle = T.MathUtils.lerp(from, to, i / bays);
+    mullion(angle, angle);
+    mullion(angle, angle + Math.PI);
+  }
+  for (let k = 1; k < 6; k++) {
+    mullion(from, from - Math.PI * k / 6);
+    mullion(to, to + Math.PI * k / 6);
   }
 }
