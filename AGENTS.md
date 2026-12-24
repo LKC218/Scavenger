@@ -73,3 +73,8 @@
 - 模型和声音查询优先运行`python -B scripts/断箭/查询资料库.py --query 型号 --json`，避免遍历整个提取目录。
 - 精确资源用`--id`，型号声音用`--related-to model:型号ID`；JSON包含稳定ID、版本、状态和本机路径。
 - 固定浏览与增量发布规则见`docs/正式资料库使用说明.md`和`docs/资源与资料库/资料库增量入库说明.md`。
+## 跨账号接手与人工验收
+
+- **本机开发环境**：项目目录 `E:\项目\Scavenger`，本机 Git 路径 `F:\A\Git\cmd\git.exe`（未在系统默认 PATH 中，调用需使用完整路径），Python 3.12 已在 PATH 中。新 AI 账号接手时，重新授权连接本地文件夹 `E:\项目\Scavenger` 与 `F:\A\Git` 即可无缝续接。
+- **视觉与实机人工验收偏好**：凡涉及 3D 表现、喷火/烟雾特效、UI 布局或实战交互的修改，完成后应自动运行对应本地 Playwright 验收脚本（如 `python scripts/特殊战备/验证特殊战备全链路.py`）截取最新实机图片（涉及粒子、步态或空运等动态过程时附短录屏或 GIF），并直接展示在聊天窗口中供工程师人工验收。
+- **Git 提交与推送分工**：本地可按主题整理并完成 `git commit`；若沙盒环境无法调用 Windows Git 凭据管理器，则由工程师在本机 PowerShell 执行 `cd E:\项目\Scavenger; & "F:\A\Git\cmd\git.exe" push origin main` 完成推送。
