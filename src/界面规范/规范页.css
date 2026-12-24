@@ -816,42 +816,35 @@ body {
   pointer-events: auto;
 }
 
-.scale-hud-top {
-  display: flex;
+.scale-hud-top,
+.scale-hud-middle {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
   align-items: center;
-  justify-content: space-between;
+  justify-items: center;
   gap: 12px;
 }
 
-.scale-hud-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.scale-hud-top .ui-deploy-trigger {
+  justify-self: start;
+  text-decoration: none;
 }
 
-.scale-accent-btn {
-  border-color: var(--ui-line-accent);
-  color: var(--ui-state-select);
-}
-
-.scale-hud-middle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 76px;
+.scale-hud-actions,
+.scale-demo-hud .ui-hud-bottom {
+  justify-self: end;
 }
 
 .scale-corridor-hint {
-  flex: 1;
+  grid-column: 2;
   text-align: center;
   font-size: var(--ui-fs-xs);
   color: var(--ui-text-muted);
 }
 
 .scale-mm-pod {
-  width: var(--ui-sz-mm-w, 292px);
-  height: var(--ui-sz-mm-h, 168px);
+  justify-self: end;
+  width: var(--ui-sz-mm-h, 168px);
   max-width: 100%;
   padding: 8px 10px;
   display: flex;
@@ -869,7 +862,7 @@ body {
 
 .scale-mm-canvas-sim {
   position: relative;
-  flex: 1;
+  aspect-ratio: 1;
   border-radius: var(--ui-r-control);
   background: #10151b;
   border: 1px solid var(--ui-line-subtle);
@@ -1030,9 +1023,8 @@ body {
 }
 
 @media (max-width: 1180px) {
-  .scale-hud-bottom,
-  .ui-hud-bottom {
-    flex-wrap: wrap;
+  .scale-demo-hud .ui-hud-bottom {
+    max-width: 100%;
   }
 }
 
@@ -1118,6 +1110,53 @@ body {
   margin: 2px 0 0;
   font-size: var(--ui-fs-md);
   color: var(--ui-text-primary);
+}
+
+.spec-card-head {
+  display: grid;
+  gap: 10px;
+}
+
+.spec-card-head .spec-section-desc {
+  margin-top: 6px;
+  max-width: 76em;
+  line-height: 1.6;
+}
+
+.spec-pause-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+}
+
+.spec-pause-panels :is(.ui-pause-drawer, .ui-dev-modal) {
+  width: 100%;
+  padding: 14px 16px;
+  box-shadow: none;
+  animation: none;
+}
+
+.spec-pause-panels .ui-pause-drawer {
+  border-radius: 0;
+  border-top: 4px solid var(--ui-signal);
+  background: var(--ui-ink);
+}
+
+.spec-pause-panels .ui-dev-modal p {
+  margin-top: 8px;
+  line-height: 1.6;
+}
+
+#spec-pause-panels .ui-settings-shell {
+  height: auto;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--ui-line-base);
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-text-secondary);
 }
 
 .v22-banner-stage {

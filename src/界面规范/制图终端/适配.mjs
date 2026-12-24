@@ -7,8 +7,28 @@ export const $$ = (selector, root = $('#terminal')) => [...root.querySelectorAll
 export const popup = () => $('#terminal')?.open ? $('#terminal') : null;
 export const cycle = (value, count) => (value % count + count) % count;
 export const number = value => String(value).padStart(2, '0');
-// 地形为制图装饰，定位到第三站机场，不冒充真实地图状态。
-export const here = () => 2;
+// 大厅、战区总览和制图终端共用同一顺序。坐标为 Airbase 地图的 [x, z]。
+export const AIRBASE_SITES = Object.freeze([
+  Object.freeze({
+    slug: 'airbase_hub',
+    code: '01',
+    name: '空军基地中枢',
+    en: 'AIRBASE HUB',
+    subtitle: 'CENTRAL AIRBASE HUB',
+    mapCoord: Object.freeze([-134, 100]),
+  }),
+  Object.freeze({
+    slug: 'lakeside_skyline',
+    code: '02',
+    name: '东南湖岸天际',
+    en: 'SE LAKESIDE',
+    subtitle: 'SE LAKESIDE SKYLINE',
+    mapCoord: Object.freeze([3150, 2950]),
+  }),
+]);
+
+// 默认指向 Airbase 01 号地标（空军基地中枢），宿主可通过 getContext 传入当前展件索引。
+export const here = () => 0;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let systemReduced = reduce.matches;
 export const p = {

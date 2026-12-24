@@ -262,7 +262,7 @@
   background: var(--ui-state-select);
 }
 
-/* 手柄矢量键标内联对齐 + 680p 紧凑态复合键帽自动胶囊化防裁切（零 transform:scale） */
+/* 手柄矢量键标内联对齐 + 540p 紧凑态复合键帽自动胶囊化防裁切（零 transform:scale） */
 .ui-gp-glyph {
   display: inline-block;
   vertical-align: middle;
@@ -321,7 +321,7 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
 }
 
 /* ==========================================================================
-   3. 分段器、斜切 Tab、纯白扫光列表、控制胶囊、键帽与语义徽章
+   3. 分段器、斜切 Tab、控制胶囊、键帽与语义徽章
    ========================================================================== */
 .ui-seg {
   display: inline-flex;
@@ -392,76 +392,6 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
   border-color: #ffffff;
 }
 
-.ui-sweep-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ui-sweep-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 14px;
-  border: 1px solid var(--ui-line-subtle);
-  border-radius: var(--ui-r-sm);
-  background: var(--ui-bg-slot);
-  color: var(--ui-text-primary);
-  font-family: var(--ui-font-sans);
-  font-size: var(--ui-fs-md);
-  font-weight: 600;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background var(--ui-dur-micro) var(--ui-ease-out),
-    border-color var(--ui-dur-micro) var(--ui-ease-out),
-    color var(--ui-dur-micro) var(--ui-ease-out);
-}
-
-.ui-sweep-row + .ui-sweep-row::before {
-  content: "";
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: -3px;
-  height: 1px;
-  background: var(--ui-line-subtle);
-}
-
-.ui-sweep-row.active,
-.ui-sweep-row.is-focus,
-.ui-sweep-row:hover {
-  background: var(--ui-select-sweep);
-  border-color: rgba(255, 255, 255, 0.72);
-  color: var(--ui-text-inverse);
-  font-weight: 800;
-}
-
-.ui-sweep-row.active > :last-child,
-.ui-sweep-row.is-focus > :last-child,
-.ui-sweep-row:hover > :last-child {
-  padding: 2px 7px;
-  border-radius: var(--ui-r-sm);
-  background: rgba(13, 14, 19, 0.86);
-  color: #f5f6f9;
-}
-
-.ui-sweep-row.active::before,
-.ui-sweep-row.active + .ui-sweep-row::before,
-.ui-sweep-row.is-focus::before,
-.ui-sweep-row.is-focus + .ui-sweep-row::before,
-.ui-sweep-row:hover::before,
-.ui-sweep-row:hover + .ui-sweep-row::before {
-  opacity: 0;
-}
-
 .ui-kbd {
   display: inline-grid;
   place-items: center;
@@ -495,6 +425,7 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
 .ui-badge[data-tone="ground"] { border-color: var(--ui-ch-ground); background: var(--ui-ch-ground-fill); color: var(--ui-ch-ground); }
 .ui-badge[data-tone="heli"]   { border-color: var(--ui-ch-heli);   background: var(--ui-ch-heli-fill);   color: var(--ui-ch-heli); }
 .ui-badge[data-tone="plane"]  { border-color: var(--ui-ch-plane);  background: var(--ui-ch-plane-fill);  color: var(--ui-ch-plane); }
+.ui-badge[data-tone="special"]{ border-color: var(--ui-ch-special);background: var(--ui-ch-special-fill);color: var(--ui-ch-special); }
 .ui-badge[data-tone="select"] { border-color: var(--ui-state-select); background: var(--ui-state-select-fill); color: var(--ui-state-select); }
 .ui-badge[data-tone="warn"]   { border-color: var(--ui-state-warn);   background: var(--ui-state-warn-fill);   color: var(--ui-state-warn); }
 .ui-badge[data-tone="danger"] { border-color: var(--ui-state-danger); background: var(--ui-state-danger-fill); color: var(--ui-state-danger); }
@@ -569,6 +500,7 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
 .ui-unit-card[data-channel="ground"] { border-left-color: var(--ui-ch-ground); }
 .ui-unit-card[data-channel="heli"]   { border-left-color: var(--ui-ch-heli); }
 .ui-unit-card[data-channel="plane"]  { border-left-color: var(--ui-ch-plane); }
+.ui-unit-card[data-channel="special"]{ border-left-color: var(--ui-ch-special); }
 
 .ui-unit-card:hover { background: var(--ui-bg-hover); border-color: var(--ui-line-strong); }
 .ui-unit-card.active {
@@ -581,6 +513,8 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
 .ui-unit-card[data-channel="ground"] .ui-unit-icon { color: var(--ui-ch-ground); }
 .ui-unit-card[data-channel="heli"]   .ui-unit-icon { color: var(--ui-ch-heli); }
 .ui-unit-card[data-channel="plane"]  .ui-unit-icon { color: var(--ui-ch-plane); }
+.ui-unit-card[data-channel="special"].ui-unit-icon,
+.ui-unit-card[data-channel="special"] .ui-unit-icon { color: var(--ui-ch-special); }
 .ui-unit-card.active .ui-unit-icon { color: var(--ui-state-select); }
 .ui-unit-card strong { font-size: var(--ui-fs-xs); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui-unit-card small  { font-size: var(--ui-fs-2xs); color: var(--ui-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1021,7 +955,7 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
   overflow: visible;
 }
 
-/* 通用模态弹窗与 4A 二分景深暂停幕（仅浮层模态允许 backdrop-filter） */
+/* 通用模态弹窗 */
 @keyframes uiBackdropEnter {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -1113,18 +1047,6 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
   gap: 10px;
   margin-top: 6px;
 }
-.ui-pause-grid {
-  width: min(760px, calc(100vw - 40px));
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 18px;
-  padding: 22px 24px;
-  border-radius: var(--ui-r-surface-lg);
-  border: 1px solid var(--ui-line-strong);
-  background: var(--ui-bg-overlay-glass);
-  box-shadow: var(--ui-rim-top), var(--ui-shadow-pod);
-}
-
 /* 通用分级 Toast 通知栈（Z-500） */
 .ui-toast-stack {
   position: fixed;
@@ -2367,7 +2289,6 @@ body[data-input-mode="gamepad"] .ui-keycap--circle,
   padding: 0;
   gap: 0;
   justify-content: center;
-  border-radius: 50%;
   background: var(--ui-bg-hud-glass);
   backdrop-filter: var(--ui-blur-hud);
   -webkit-backdrop-filter: var(--ui-blur-hud);
@@ -3671,7 +3592,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   color: var(--ui-text-secondary);
 }
 
-/* ====== V2.3 方案 3 直边分段仪表顶栏、微环遥测、卫星圆钮抽屉与悬浮子岛 Toast（L1 无缝单层高斯毛玻璃 / 零 transform:scale） ====== */
+/* ====== V2.3 方案 3 直边分段仪表顶栏、微环遥测、系统抽屉与悬浮子岛 Toast（L1 无缝单层高斯毛玻璃 / 零 transform:scale） ====== */
 .ui-topbar-tri {
   --ui-topbar-h: 44px;
   --ui-topbar-btn-h: 34px;
@@ -4123,7 +4044,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   color: var(--ui-state-danger);
 }
 
-/* 贴顶右半岛 + 同心弯弧拉手 + 向左 M2 弹力吐出 3 枚卫星圆钮 */
+/* 系统抽屉拉手和三枚快捷按钮 */
 .ui-topbar-drawer-cluster {
   position: relative;
   display: inline-flex;
@@ -4151,7 +4072,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   pointer-events: auto;
 }
 
-/* 透明 Hover Bridge 防止鼠标移向卫星钮时意外收起 */
+/* 透明 Hover Bridge 防止鼠标移向快捷按钮时意外收起 */
 .ui-topbar-drawer::after {
   content: "";
   position: absolute;
@@ -4166,7 +4087,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   height: var(--ui-topbar-sat, 40px);
   min-width: var(--ui-topbar-sat, 40px);
   padding: 0;
-  border-radius: 50%;
+  border-radius: 0;
   border: 1px solid var(--ui-line-obsidian, rgba(255, 255, 255, 0.14));
   background: var(--ui-bg-hud-glass);
   backdrop-filter: var(--ui-blur-hud);
@@ -4720,50 +4641,27 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   background: transparent;
 }
 
-/* 方案 3 伴生烟炭双金发光空投伞胶囊单钮入口（L1 轻烟炭毛玻璃，严格零 container transform: scale） */
+/* 与实战使用同一套信号黄切角增援入口。 */
 .ui-deploy-trigger {
   position: relative;
   pointer-events: auto;
-  height: 44px;
-  padding: 0 12px 0 7px;
-  border-radius: var(--ui-r-pill);
-  border: 1.5px solid rgba(255, 239, 0, 0.78);
-  background: linear-gradient(96deg, rgba(54, 43, 16, 0.86) 0%, rgba(20, 22, 31, 0.84) 44%, var(--ui-bg-hud-glass) 100%);
-  backdrop-filter: var(--ui-blur-hud);
-  -webkit-backdrop-filter: var(--ui-blur-hud);
-  color: var(--ui-text-primary);
-  font-family: var(--ui-font-sans);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  height: 44px;
+  padding: 0 16px 0 9px;
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--ui-cut-end);
+  background: var(--ui-signal);
+  color: var(--ui-ink);
+  backdrop-filter: var(--ui-blur-hud);
+  -webkit-backdrop-filter: var(--ui-blur-hud);
+  font: 800 14px var(--ui-font-sans);
+  letter-spacing: 0.04em;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgba(251, 240, 190, 0.34),
-    0 0 0 1px rgba(9, 10, 15, 0.65),
-    0 0 20px rgba(255, 239, 0, 0.24),
-    0 10px 24px rgba(0, 0, 0, 0.52);
-  transition:
-    background var(--ui-dur-micro),
-    border-color var(--ui-dur-micro),
-    color var(--ui-dur-micro),
-    box-shadow var(--ui-dur-micro),
-    transform var(--ui-dur-standard) var(--ui-ease-enter);
-}
-
-.ui-deploy-trigger::before {
-  content: "";
-  position: absolute;
-  left: 24px;
-  right: 24px;
-  top: -1px;
-  height: 1.5px;
-  background: linear-gradient(90deg, transparent, var(--ui-state-select-inner) 45%, transparent);
-  pointer-events: none;
-  transition: opacity var(--ui-dur-micro);
+  transition: background var(--ui-dur-micro), transform var(--ui-dur-standard) var(--ui-ease-enter);
 }
 
 [data-ui-size="compact"] .ui-deploy-trigger {
@@ -4783,22 +4681,15 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
 .ui-deploy-trigger-dot {
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  background: var(--ui-accent-grad);
+  background: var(--ui-ink);
+  color: var(--ui-signal);
   border: 1px solid rgba(255, 250, 224, 0.55);
-  color: var(--ui-text-inverse);
   display: inline-grid;
   place-items: center;
   font-size: 15px;
   font-weight: 900;
   line-height: 1;
   flex: 0 0 auto;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.58), 0 2px 10px rgba(255, 239, 0, 0.42);
-  transition:
-    background var(--ui-dur-micro),
-    border-color var(--ui-dur-micro),
-    color var(--ui-dur-micro),
-    box-shadow var(--ui-dur-micro);
 }
 
 .ui-deploy-trigger-dot svg {
@@ -4831,24 +4722,12 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
 }
 
 .ui-deploy-trigger-label {
-  color: var(--ui-text-primary);
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
-  transition: color var(--ui-dur-micro);
+  font-weight: 900;
 }
 
 .ui-deploy-trigger:hover {
-  border-color: var(--ui-state-select-inner);
-  background: linear-gradient(96deg, rgba(66, 52, 18, 0.90) 0%, rgba(24, 27, 38, 0.88) 46%, var(--ui-bg-hud-glass-hover) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(251, 240, 190, 0.48),
-    0 0 0 1px rgba(9, 10, 15, 0.65),
-    0 0 26px rgba(255, 239, 0, 0.38),
-    0 12px 28px rgba(0, 0, 0, 0.58);
+  background: var(--ui-paper);
   transform: translate3d(0, -2px, 0);
-}
-
-.ui-deploy-trigger:hover .ui-deploy-trigger-label {
-  color: #fbf0be;
 }
 
 .ui-deploy-trigger:active {
@@ -4857,36 +4736,8 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
 }
 
 .ui-deploy-trigger:focus-visible {
-  outline: 2px solid var(--ui-state-select);
-  outline-offset: 2px;
-}
-
-.ui-deploy-trigger.is-open {
-  background: var(--ui-bg-hud-glass-hover);
-  border-color: rgba(255, 239, 0, 0.72);
-  color: var(--ui-state-select);
-  box-shadow: var(--ui-rim-glass), 0 10px 24px rgba(0, 0, 0, 0.48);
-}
-
-.ui-deploy-trigger.is-open::before {
-  opacity: 0.45;
-}
-
-.ui-deploy-trigger.is-open .ui-deploy-trigger-dot {
-  background: rgba(255, 239, 0, 0.18);
-  border-color: rgba(255, 239, 0, 0.72);
-  color: var(--ui-state-select);
-  box-shadow: none;
-}
-
-.ui-deploy-trigger.is-open .ui-deploy-trigger-label {
-  color: var(--ui-state-select);
-}
-
-.ui-deploy-trigger.is-open:hover {
-  background: rgba(255, 239, 0, 0.16);
-  color: var(--ui-state-select);
-  border-color: var(--ui-state-select);
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -4px;
 }
 
 .ui-deploy-trigger-kbd {
@@ -4899,7 +4750,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   border-radius: var(--ui-r-control);
   background: rgba(255, 239, 0, 0.20);
   border: 1px solid rgba(255, 239, 0, 0.72);
-  color: #fbf0be;
+  color: inherit;
   display: inline-grid;
   place-items: center;
   line-height: 1;
@@ -4924,53 +4775,19 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   padding: 0 7px;
 }
 
-.ui-deploy-trigger:hover .ui-deploy-trigger-kbd {
-  background: rgba(255, 239, 0, 0.30);
-  border-color: var(--ui-state-select-inner);
-  color: #ffffff;
-}
-
-.ui-deploy-trigger.is-open .ui-deploy-trigger-kbd {
-  background: rgba(255, 239, 0, 0.14);
-  border-color: rgba(255, 239, 0, 0.56);
-  color: var(--ui-state-select);
-}
-
-.ui-deploy-trigger.is-open:hover .ui-deploy-trigger-kbd {
-  background: rgba(255, 239, 0, 0.24);
-}
-
 [data-ui-glass="solid"] .ui-deploy-trigger {
-  background: linear-gradient(96deg, #322810 0%, #151721 46%, #10121a 100%);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
-[data-ui-glass="solid"] .ui-deploy-trigger:hover {
-  background: linear-gradient(96deg, #3e3113 0%, #1a1d2a 48%, #161822 100%);
-}
-
-[data-ui-glass="solid"] .ui-deploy-trigger.is-open {
-  background: var(--ui-bg-hud-glass-hover);
-}
-
 @media (prefers-reduced-transparency: reduce) {
   .ui-deploy-trigger {
-    background: linear-gradient(96deg, #322810 0%, #151721 46%, #10121a 100%);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-
-  .ui-deploy-trigger:hover {
-    background: linear-gradient(96deg, #3e3113 0%, #1a1d2a 48%, #161822 100%);
-  }
-
-  .ui-deploy-trigger.is-open {
-    background: var(--ui-bg-hud-glass-hover);
-  }
 }
 
-/* 方案 B 顶部横向全宽增援部署托盘（L1 --ui-blur-hud 甜点半径 + contain 隔离重排域 + 纯 GPU 滑入零逐帧 height 重排） */
+/* 增援目录容器，实战由侧栏控制位置和尺寸。 */
 .ui-deploy-tray {
   pointer-events: auto;
   width: 100%;
@@ -5648,157 +5465,6 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   white-space: nowrap;
 }
 
-.ui-deploy-tray-foot.has-cargo {
-  border-top-color: rgba(255, 239, 0, 0.36);
-}
-
-.ui-deploy-cargo-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-}
-
-.ui-deploy-cargo-bar[hidden] {
-  display: none !important;
-}
-
-.ui-deploy-cargo-meter {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(56, 229, 192, 0.42);
-  background: rgba(11, 15, 22, 0.86);
-  flex: 0 0 auto;
-}
-
-.ui-deploy-cargo-meter.is-heavy {
-  border-color: rgba(255, 239, 0, 0.56);
-}
-
-.ui-deploy-cargo-meter.is-full {
-  border-color: var(--ui-state-select);
-  box-shadow: 0 0 10px rgba(255, 239, 0, 0.22);
-}
-
-.ui-deploy-cargo-carrier {
-  font-family: var(--ui-font-mono);
-  font-size: 11px;
-  font-weight: 900;
-  color: var(--ui-ch-ground);
-  letter-spacing: 0.04em;
-}
-
-.ui-deploy-cargo-meter.is-heavy .ui-deploy-cargo-carrier {
-  color: var(--ui-state-select);
-}
-
-.ui-deploy-cargo-fill-track {
-  width: 44px;
-  height: 5px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-  flex: 0 0 auto;
-}
-
-.ui-deploy-cargo-fill-bar {
-  display: block;
-  height: 100%;
-  width: 0%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--ui-ch-ground), var(--ui-state-select));
-  transition: width 160ms var(--ui-ease-out);
-}
-
-.ui-deploy-cargo-slots {
-  font-family: var(--ui-font-mono);
-  font-size: 10.5px;
-  font-weight: 800;
-  color: var(--ui-text-primary);
-  white-space: nowrap;
-}
-
-.ui-deploy-cargo-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ui-deploy-cargo-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.ui-deploy-cargo-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 6px 0 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-left: 2.5px solid var(--ui-ch-ground);
-  background: rgba(16, 20, 30, 0.90);
-  color: var(--ui-text-primary);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex: 0 0 auto;
-  cursor: pointer;
-  transition: border-color 120ms, background 120ms;
-}
-
-.ui-deploy-cargo-chip:hover {
-  border-color: rgba(255, 92, 108, 0.72);
-  background: rgba(42, 18, 24, 0.86);
-}
-
-.ui-deploy-cargo-chip-qty {
-  font-family: var(--ui-font-mono);
-  font-size: 10.5px;
-  font-weight: 900;
-  color: var(--ui-state-select);
-}
-
-.ui-deploy-cargo-chip-x {
-  font-size: 11px;
-  line-height: 1;
-  color: var(--ui-text-muted);
-  margin-left: 1px;
-}
-
-.ui-deploy-cargo-chip:hover .ui-deploy-cargo-chip-x {
-  color: #ff6b7a;
-}
-
-.ui-deploy-cargo-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.ui-deploy-admin-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding-top: 6px;
-  border-top: 1px solid var(--ui-line-subtle);
-}
-
-.ui-deploy-admin-bar[hidden] {
-  display: none !important;
-}
-
 /* 肖像渐变消隐兵牌（Portrait Gradient Dissolve Card；屏外 content-visibility:auto + 零实时 drop-shadow 模糊保 144FPS） */
 .ui-portrait-card {
   --pc-ch: var(--ui-ch-ground);
@@ -5869,21 +5535,15 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
 }
 
 .ui-portrait-card.is-picking,
-.ui-portrait-card.is-inspecting,
-.ui-portrait-card.is-cargo-selected {
+.ui-portrait-card.is-inspecting {
   border-color: var(--ui-state-select);
   box-shadow: 0 0 0 1px var(--ui-state-select), 0 0 20px rgba(255, 239, 0, 0.28);
 }
 
 .ui-portrait-card.is-picking::before,
-.ui-portrait-card.is-inspecting::before,
-.ui-portrait-card.is-cargo-selected::before {
+.ui-portrait-card.is-inspecting::before {
   background: var(--ui-state-select);
   height: 3px;
-}
-
-.ui-portrait-card.is-cargo-unfit:not(.is-cargo-selected) {
-  opacity: 0.62;
 }
 
 .ui-portrait-card.is-quota-full,
@@ -5943,8 +5603,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
 
 .ui-portrait-card:has(.ui-veh-sprite-stage.is-poster):hover:not(.is-quota-full):not(.is-rearming)::before,
 .ui-portrait-card:has(.ui-veh-sprite-stage.is-poster).is-picking::before,
-.ui-portrait-card:has(.ui-veh-sprite-stage.is-poster).is-inspecting::before,
-.ui-portrait-card:has(.ui-veh-sprite-stage.is-poster).is-cargo-selected::before {
+.ui-portrait-card:has(.ui-veh-sprite-stage.is-poster).is-inspecting::before {
   background: var(--ui-state-select);
   height: 2px;
   opacity: 1;
@@ -6017,10 +5676,6 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   flex: 0 0 auto;
 }
 
-[data-ui-size="compact"] .ui-portrait-card.is-cargo-selected .ui-portrait-role {
-  display: none;
-}
-
 .ui-portrait-actions {
   position: relative;
   display: inline-flex;
@@ -6071,152 +5726,7 @@ html[data-ui-motion="reduced"] .ui-back-home:hover .ui-back-home-arrow svg {
   color: var(--ui-text-inverse);
 }
 
-.ui-portrait-airdrop {
-  order: 1;
-  position: static;
-  width: 19px;
-  height: 19px;
-  padding: 0;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 239, 0, 0.56);
-  background: rgba(15, 17, 25, 0.92);
-  color: var(--ui-state-select);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: auto;
-  transition: opacity 140ms, background 120ms, border-color 120ms, color 120ms;
-}
-
-.ui-portrait-card:hover:not(.is-quota-full):not(.is-rearming):not(.is-cargo-selected) .ui-portrait-airdrop,
-.ui-portrait-card.is-picking:not(.is-cargo-selected) .ui-portrait-airdrop,
-.ui-portrait-card:focus-within:not(.is-quota-full):not(.is-rearming):not(.is-cargo-selected) .ui-portrait-airdrop {
-  display: inline-flex;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.ui-portrait-airdrop:hover:not(:disabled) {
-  background: var(--ui-state-select);
-  color: var(--ui-text-inverse);
-  border-color: var(--ui-state-select);
-}
-
-.ui-portrait-airdrop:disabled,
-.ui-portrait-card.is-cargo-selected .ui-portrait-airdrop {
-  display: none;
-}
-
-.ui-portrait-add-btn {
-  order: 2;
-  width: 19px;
-  height: 19px;
-  padding: 0;
-  border-radius: 4px;
-  border: 1px solid rgba(56, 229, 192, 0.48);
-  background: rgba(12, 16, 24, 0.88);
-  color: var(--ui-ch-ground);
-  font-family: var(--ui-font-mono);
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0.78;
-  pointer-events: auto;
-  transition: opacity 130ms, background 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
-}
-
-.ui-portrait-card:hover:not(.is-quota-full):not(.is-rearming) .ui-portrait-add-btn,
-.ui-deploy-tray.has-cargo .ui-portrait-card:not(.is-quota-full):not(.is-rearming):not(.is-cargo-unfit) .ui-portrait-add-btn,
-.ui-portrait-add-btn:focus-visible {
-  opacity: 1;
-  border-color: rgba(56, 229, 192, 0.78);
-  box-shadow: 0 0 8px rgba(56, 229, 192, 0.22);
-}
-
-.ui-portrait-add-btn:hover:not(:disabled) {
-  background: var(--ui-ch-ground);
-  border-color: var(--ui-ch-ground);
-  color: #0b0e14;
-}
-
-.ui-portrait-add-btn:disabled {
-  opacity: 0.24 !important;
-  cursor: not-allowed;
-  pointer-events: auto;
-}
-
-.ui-portrait-card.is-quota-full .ui-portrait-add-btn,
-.ui-portrait-card.is-rearming .ui-portrait-add-btn,
-.ui-portrait-add-btn[hidden] {
-  display: none !important;
-}
-
-.ui-portrait-cargo-stepper {
-  order: 2;
-  display: inline-flex;
-  align-items: center;
-  height: 19px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 239, 0, 0.84);
-  background: rgba(11, 14, 21, 0.94);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-  flex: 0 0 auto;
-}
-
-.ui-portrait-cargo-stepper[hidden] {
-  display: none !important;
-}
-
-.ui-portrait-cargo-step-btn {
-  width: 15px;
-  height: 17px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ui-text-primary);
-  font-family: var(--ui-font-mono);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 110ms, color 110ms;
-}
-
-.ui-portrait-cargo-step-btn:hover:not(:disabled) {
-  background: rgba(255, 239, 0, 0.24);
-  color: var(--ui-state-select);
-}
-
-.ui-portrait-cargo-step-btn:disabled {
-  opacity: 0.28;
-  cursor: not-allowed;
-}
-
-.ui-portrait-cargo-step-val {
-  min-width: 17px;
-  padding: 0 1px;
-  text-align: center;
-  font-family: var(--ui-font-mono);
-  font-size: 10px;
-  font-weight: 900;
-  color: var(--ui-state-select);
-  line-height: 1;
-  user-select: none;
-}
-
-[data-ui-size="compact"] .ui-portrait-info-btn,
-[data-ui-size="compact"] .ui-portrait-airdrop,
-[data-ui-size="compact"] .ui-portrait-add-btn {
+[data-ui-size="compact"] .ui-portrait-info-btn {
   width: 18px;
   height: 18px;
 }
@@ -6797,23 +6307,7 @@ body.is-ui-card-dragging * {
   }
 }
 
-/* ====== 8.8 方案 1 左侧指挥刃与暂停子面板共享基元（Code SSOT V2.2） ====== */
-.ui-cmd-blade {
-  height: 100%;
-  width: 380px;
-  max-width: 100%;
-  padding: 28px 26px 22px;
-  background: linear-gradient(90deg, rgba(10, 13, 21, 0.90) 0%, rgba(12, 16, 25, 0.78) 88%, rgba(12, 16, 25, 0.42) 100%);
-  backdrop-filter: blur(14px) saturate(1.14);
-  -webkit-backdrop-filter: blur(14px) saturate(1.14);
-  border-right: 1px solid var(--ui-line-base);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 14px 0 42px rgba(0, 0, 0, 0.48);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-}
-
+/* 实战暂停面板的宿主。索引、转盘及态势区由实战制图样式布局。 */
 .ui-pause-blade {
   width: 400px;
   max-width: min(400px, 88vw);
@@ -7299,16 +6793,12 @@ body.is-ui-card-dragging * {
 @media (prefers-reduced-transparency: reduce) {
   .ui-overlay-glass,
   .ui-modal-backdrop,
-  .ui-cmd-blade,
   .ui-pause-blade,
   .ui-pause-sitrep-blade,
   .ui-pause-drawer,
   .ui-dev-modal-backdrop {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-  }
-  .ui-cmd-blade {
-    background: rgba(12, 14, 21, 0.98);
   }
   .ui-pause-blade,
   .ui-pause-sitrep-blade {

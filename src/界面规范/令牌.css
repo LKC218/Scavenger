@@ -72,7 +72,6 @@
 
   --ui-accent-grad: linear-gradient(105deg, var(--ui-signal), var(--ui-signal));
   --ui-accent-glow: rgba(255, 239, 0, 0.24);
-  --ui-select-sweep: linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0.94) 62%, rgba(255, 255, 255, 0.24) 90%, rgba(255, 255, 255, 0) 100%);
   --ui-rim-top: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 
   /* ========================================================================
@@ -89,6 +88,10 @@
   --ui-ch-plane: #b197fc;
   --ui-ch-plane-inner: #dcd0ff;
   --ui-ch-plane-fill: rgba(177, 151, 252, 0.15);
+
+  --ui-ch-special: #ff8c38;
+  --ui-ch-special-inner: #ffd0a6;
+  --ui-ch-special-fill: rgba(255, 140, 56, 0.16);
 
   --ui-state-select: var(--ui-signal);
   --ui-state-select-inner: #fff78f;

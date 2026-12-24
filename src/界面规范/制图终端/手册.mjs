@@ -2,10 +2,11 @@ import { createFieldNeedles, runner } from './kinetics.mjs';
 import { playFieldGate } from './转场.mjs';
 import { playFieldIris } from './光圈.mjs';
 import { installFieldTactile } from './触感.mjs';
-import { p, watchFieldMotion } from './适配.mjs';
+import { AIRBASE_SITES, p, watchFieldMotion } from './适配.mjs';
 
 export function mountFieldManual() {
   const page = document.getElementById('field-manual');
+  page.querySelector('#field-landmarks').textContent = AIRBASE_SITES.map(site => site.code + ' ' + site.name).join('、');
   const style = getComputedStyle(document.documentElement);
   for (const [label, token] of [['信号黄','--ui-signal'],['墨黑','--ui-ink'],['纸白','--ui-paper'],['中性灰','--ui-graphite']]) {
     const swatch = document.createElement('span');

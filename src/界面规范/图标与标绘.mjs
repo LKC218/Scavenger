@@ -72,7 +72,7 @@ export const VEHICLE_META = Object.freeze({
   cas: Object.freeze({ label: '对地攻击 / 炮艇', models: 'A-10C / AC-130 / AV-8B Harrier', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),
   fighter: Object.freeze({ label: '制空战斗 / 轰炸', models: 'F-22 / F-35 / F-15EX / F-16 / B-2', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),
   uav: Object.freeze({ label: '侦察 / 察打无人机', models: 'MQ-9 Reaper / MQ-1C / RQ-4 / RQ-7', layer: 'air', channel: 'plane', ringRadius: 4.8, routeOffset: 5.4 }),
-  special_bot: Object.freeze({ label: '特种无人战备', models: 'ZHONGYA-04 喷火型', layer: 'ground', channel: 'special', ringRadius: 3.8, routeOffset: 4.2 }),
+  special_bot: Object.freeze({ label: '特种无人战备', models: 'ZHONGYA-04 机器人蜘蛛', layer: 'ground', channel: 'special', ringRadius: 3.8, routeOffset: 4.2 }),
   tank: Object.freeze({ label: '主战坦克', models: 'M1A2 / M1A1 / M10 / M60', layer: 'ground', channel: 'ground', ringRadius: 4.8, routeOffset: 5.1 }),
   heli: Object.freeze({ label: '武装直升机', models: 'AH-64D/E / AH-1Z / RAH-66 / OH-58', layer: 'air', channel: 'heli', ringRadius: 5.2, routeOffset: 5.5 }),
   plane: Object.freeze({ label: '固定翼攻击机', models: 'A-10C / AC-130 / AV-8B Harrier', layer: 'air', channel: 'plane', ringRadius: 5.6, routeOffset: 6.2 }),

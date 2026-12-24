@@ -1,7 +1,7 @@
 import { installFieldCompass } from './罗盘.mjs';
 
-// 只在打开导航时加载地形模块。普通菜单、战场 HUD 不创建额外渲染循环。
-export function installFieldTerminal({ navigate = url => location.assign(url), blocked = () => false, getPlayLabel } = {}) {
+// 只在打开导航时按需加载转盘模块。普通菜单、战场 HUD 不创建额外渲染循环。
+export function installFieldTerminal({ navigate = url => location.assign(url), blocked = () => false, getPlayLabel, getContext } = {}) {
   const current = () => document.querySelector('dialog.ui-field-terminal[open]');
   let open, pending;
   const unavailable = () => blocked() || !!document.querySelector('dialog[open], .devp-root, .ui-select.is-open');
@@ -22,7 +22,7 @@ export function installFieldTerminal({ navigate = url => location.assign(url), b
       if (!open) {
         const { mountTerminal } = await import('./导航.mjs');
         if (pending !== request || document.hidden || unavailable()) return;
-        open ??= mountTerminal(navigate);
+        open ??= mountTerminal(navigate, getContext);
       }
       open(getPlayLabel?.());
     } finally {

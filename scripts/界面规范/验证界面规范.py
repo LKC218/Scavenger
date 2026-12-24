@@ -152,11 +152,16 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             record("长按时按 Esc 后松手不误开转盘", fan.is_hidden() and field.count() == 0 and
                    trigger.evaluate("el => !el.hasAttribute('data-fan-covered')"))
             trigger.click()
-            field.locator(".is-focus").wait_for()
-            before = field.locator(".is-focus").get_attribute("data-place")
+            # 中央视窗也用 data-place 同步当前栏目，只统计可操作的导航按钮。
+            places = field.locator("button[data-place]")
+            selected = field.locator("button[data-place].is-focus:focus")
+            selected.wait_for()
+            before = selected.get_attribute("data-place")
             page.keyboard.press("ArrowDown")
-            record("六项导航与方向键", field.locator("[data-place]").count() == 6 and
-                   field.locator(".is-focus").get_attribute("data-place") != before)
+            after = selected.get_attribute("data-place")
+            routes = places.evaluate_all("buttons => buttons.map(el => el.dataset.place).sort()")
+            record("六项导航与方向键", routes == ["0", "1", "2", "3", "4", "5"] and after != before,
+                   {"routes": routes, "before": before, "after": after})
             field.locator(".dial-light").click()
             page.keyboard.press("Escape")
             field.wait_for(state="hidden")
@@ -326,7 +331,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             )
             record("品牌标识生化肃清三楔盾4档光学尺码与三域切换及Path2D实绘", ok_brand, {"before": brand_before, "tridomain": brand_tridomain})
 
-            # 4.2 Section 08.2 全页统一方案 B 翻页命令栏交互与切页动效校验（攻击 -> 机动 -> 调试 -> 攻击）
+            # 4.2 Section 08.2 全页统一方案 B 翻页命令栏交互与切页动效校验（攻击 -> 机动 -> 攻击）
             paged_snap = """() => {
                 const grid = document.getElementById('v22-paged-cmd-grid');
                 const pager = document.getElementById('v22-cmd-pager');
@@ -342,6 +347,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                     utilCount: utils.length,
                     utilHudIcons: utils.map(u => u.querySelector('svg[data-hud-icon]')?.dataset?.hudIcon || ''),
                     pagerHasIndicator: Boolean(pager?.classList.contains('has-indicator') && pager?.querySelector('.ui-cmd-pager-indicator')),
+                    pages: [...pager.querySelectorAll('[role="tab"]')].map(el => el.dataset.page),
                     pagerIndex: pager?.style?.getPropertyValue('--pager-index')?.trim() || '',
                     pagerTone: pager?.dataset?.activeTone || '',
                     pageDir: grid?.dataset?.cmdPageDir || '',
@@ -351,9 +357,6 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             page.locator('#v22-cmd-pager .ui-cmd-pager-tab[data-page="move"]').click()
             page.wait_for_timeout(80)
             paged_move = page.evaluate(paged_snap)
-            page.locator('#v22-cmd-pager .ui-cmd-pager-tab[data-page="debug"]').click()
-            page.wait_for_timeout(80)
-            paged_debug = page.evaluate(paged_snap)
             page.locator('#v22-cmd-pager .ui-cmd-pager-tab[data-page="attack"]').click()
             page.wait_for_timeout(300)
             paged_back = page.evaluate(paged_snap)
@@ -373,17 +376,14 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 and paged_move["utilHudIcons"] == ["focus", "follow"]
                 and paged_move["pagerIndex"] == "1"
                 and paged_move["pageDir"] == "down"
-                and paged_debug["isPartitioned"] is True
-                and paged_debug["cardCount"] == 4
-                and paged_debug["pagerIndex"] == "2"
-                and paged_debug["pagerTone"] == "plane"
-                and paged_debug["pageDir"] == "down"
+                and paged_atk["pages"] == ["attack", "move"]
+                and paged_atk["pagerTone"] == paged_move["pagerTone"] == "select"
                 and paged_back["pagerIndex"] == "0"
                 and paged_back["pageDir"] == "up"
                 and abs(paged_atk["gridHeight"] - paged_move["gridHeight"]) <= 1.0
-                and abs(paged_atk["gridHeight"] - paged_debug["gridHeight"]) <= 1.0
+                and abs(paged_atk["gridHeight"] - paged_back["gridHeight"]) <= 1.0
             )
-            record("V2.2右下翻页命令栏全页统一方案B等高与滑块指示及方向切页动效", ok_paged_b, {"attack": paged_atk, "move": paged_move, "debug": paged_debug, "back": paged_back})
+            record("命令栏限攻击、机动两页，双向切页与指示条同步且等高", ok_paged_b, {"attack": paged_atk, "move": paged_move, "back": paged_back})
 
             # 4.2b Section 08.5 跨页共享载具参数详情组件（三落点同源 + 固定翼去血量燃油制与 Bingo 态）
             page.locator('#v22-vd-unit-seg button[data-vd-unit="plane"]').click()
@@ -455,7 +455,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 {"ground": wheel_ground, "plane_cd": wheel_plane_cd, "plane_dis": wheel_plane_dis, "mixed": wheel_mixed},
             )
 
-            # 5. 方案 3 实战战术三岛顶栏、无缝单层毛玻璃切换与高亮 FPS 监控胶囊三档交互校验（已清退旧演训调试抽屉）
+            # 5. 直边仪表、材质切换与帧率状态。
             page.locator("#v22-topbar-tri-card").scroll_into_view_if_needed()
             page.wait_for_timeout(80)
             glass_default = page.evaluate("window.uiSpec.getHudGlassMetrics()")
@@ -471,8 +471,7 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 page.wait_for_timeout(40)
                 fps_states.append(page.evaluate("() => ({ text: document.getElementById('v22-tb-fps-demo')?.textContent?.trim(), cls: document.getElementById('v22-tb-fps-demo')?.className || '' })"))
             ok_topbar_fps = (
-                page.evaluate("document.getElementById('debug-drawer') === null && document.querySelectorAll('.ui-cat-rail, .ui-cmd-slot, .ui-capsule, .ui-command-list, .ui-cap-bar').length === 0")
-                and glass_default["hudGlassMode"] == "glass"
+                glass_default["hudGlassMode"] == "glass"
                 and "blur(10px)" in glass_default["notchBeforeBlur"]
                 and all(state["railStraight"] for state in (glass_default, glass_solid, glass_restored))
                 and "blur(10px)" in glass_default["toastBlur"]
@@ -488,11 +487,61 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 and fps_states[2]["text"] == "142FPS" and "is-good" in fps_states[2]["cls"]
             )
             record(
-                "已清退废弃旧UI、直边仪表条L1毛玻璃/实底切换及FPS三档联动正常",
+                "直边仪表条 L1 毛玻璃与实底切换及 FPS 三档联动正常",
                 ok_topbar_fps,
                 {"fps": fps_states, "glass_default": glass_default, "glass_solid": glass_solid, "glass_restored": glass_restored},
             )
-            page.locator("#v22-topbar-tri-card").screenshot(path=str(out_dir / "04-方案3顶栏无缝毛玻璃.png"))
+            page.locator("#v22-topbar-tri-card").screenshot(path=str(out_dir / "04-直边仪表条.png"))
+
+            # 旧控件也不能藏在折叠区或切换分类后动态生成。
+            retired = page.locator(
+                "#debug-drawer, .ui-cat-rail, .ui-cmd-slot, .ui-capsule, .ui-command-list, .ui-cap-bar, "
+                "#v22-sfx-toggle, [data-sfx], .ui-sweep-list, .ui-sweep-row, .ui-cmd-blade, .ui-pause-grid, "
+                ".ui-pause-blade, .ui-pause-sitrep-blade, .ui-deploy-cargo-bar, .ui-portrait-cargo-stepper, "
+                ".ui-portrait-add-btn, .ui-portrait-airdrop, #v22-deploy-inspect-deal"
+            )
+            record("规范台不挂载已弃用的界面示例", retired.count() == 0)
+            audio = page.get_by_role("switch", name="引擎与无线电开关")
+            audio_pref = "window.uiSpec.getV22CombatHudMetrics().vehicleAudioEnabled"
+            initial_audio = page.evaluate(audio_pref)
+            audio.click()
+            toggled = page.evaluate(audio_pref)
+            audio.click()
+            record("引擎与无线电偏好仍可切换和恢复", toggled is not initial_audio
+                   and page.evaluate(audio_pref) is initial_audio
+                   and audio.get_attribute("aria-checked") == str(initial_audio).lower())
+            drawer = page.locator("#v22-topbar-drawer-btn")
+            drawer.click()
+            shortcuts = page.locator("#v22-tb-drawer-cluster.is-open .ui-topbar-sat")
+            record("系统抽屉保留三个直边快捷按钮", shortcuts.count() == 3 and shortcuts.evaluate_all(
+                "els => els.every(el => getComputedStyle(el).borderRadius === '0px')"))
+            drawer.click()
+            trigger = page.locator("#v22-deploy-trigger-demo")
+            trigger.click()
+            page.locator("#v22-deploy-tray-demo").wait_for(state="hidden")
+            record("增援面板收起后显示呼叫入口", trigger.get_attribute("aria-expanded") == "false"
+                   and trigger.locator('svg[data-hud-icon="airdrop"]').count() == 1)
+            trigger.click()
+            page.locator('#v22-deploy-cat-demo [data-demo-cat="ground"]').click()
+            cards = page.locator("#v22-deploy-cards-demo .ui-portrait-card")
+            record("地面分类保留两张载具卡和速览入口", cards.count() == 2
+                   and cards.locator(".ui-portrait-info-btn").count() == 2 and retired.count() == 0)
+            cards.first.locator(".ui-portrait-info-btn").click()
+            page.locator("#v22-deploy-inspect-pick").click()
+            record("速览可进入地图选点", cards.first.evaluate("el => el.classList.contains('is-picking')")
+                   and "M1A2" in page.locator("#v22-deploy-pick-title-demo").inner_text())
+            qty = page.locator("#v22-deploy-qty-seg-demo")
+            qty.locator('[data-demo-qty="1"]').click()
+            record("选点保留投送数量选择及上限", qty.locator(".active").get_attribute("data-demo-qty") == "1"
+                   and qty.locator(".ui-deploy-qty-aircraft").inner_text() == "数量 ×1"
+                   and qty.locator('[data-demo-qty="3"]').is_disabled())
+            page.locator("#v22-deploy-pick-back-demo").click()
+            page.locator('#v22-deploy-cat-demo [data-demo-cat="air"]').click()
+            record("空中分类保留整备状态且不挂载弃用控件", cards.count() == 4
+                   and cards.locator(".ui-portrait-cd").count() == 1 and retired.count() == 0)
+            page.locator('#v22-deploy-cat-demo [data-demo-cat="all"]').click()
+            record("返回增援面板后恢复完整目录", cards.count() == 6 and retired.count() == 0
+                   and page.evaluate("window.uiSpec.getV22ComponentsReady()"))
 
             # 6. 540p 双层分离高清沙盒与固定翼无地面双环验证
             page.locator("#sec-sandbox").scroll_into_view_if_needed()
@@ -604,6 +653,12 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                 and scale_samples["compact"]["cmdHeight"] < scale_samples["lg"]["cmdHeight"] < scale_samples["xl"]["cmdHeight"]
                 and scale_samples["compact"]["selectHeight"] < scale_samples["lg"]["selectHeight"] < scale_samples["xl"]["selectHeight"]
                 and all(m["stageTransform"] == "none" for m in scale_samples.values())
+                and page.evaluate("""() => {
+                    const rect = id => document.getElementById(id).getBoundingClientRect();
+                    const radar = rect('scale-demo-minimap');
+                    const launch = rect('scale-demo-btn');
+                    return radar.left > launch.right && radar.bottom <= rect('scale-cmd-shell').top;
+                }""")
             )
             record("三档原生物理尺码严格递增且零transform缩放", scale_ok, scale_samples)
             page.screenshot(path=str(out_dir / "07-三档物理尺码与HUD骨架.png"))

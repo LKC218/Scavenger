@@ -1,13 +1,16 @@
-// YHMX · Field Terminal 3.0.1（MIT），改编说明与许可见本模块 README。
-import {$,$$,animate,beep,routes,cycle,p,popup,number,syncSettings,say} from './适配.mjs'
+// 制图终端机械导航表盘（壳体交互基于 YHMX Field Terminal MIT 许可改编，中央视窗为 Scavenger 原创战术盘）。
+import {$,$$,animate,beep,routes,cycle,p,popup,number,syncSettings,say,here,watchFieldMotion} from './适配.mjs'
 import {createFieldNeedles,runner,nearestAngle,settle,snap} from './kinetics.mjs'
-import {stations,stationPoint,seal} from './region.mjs'
-import {strait,ocean} from './corridor.mjs'
 import {layPaper} from './stationery.mjs'
-import {here,watchFieldMotion} from './适配.mjs'
-import {createRelief} from './relief.mjs'
 import {dialPlate} from './dial-plate.mjs'
 import {encoder} from './encoder.mjs'
+import {
+  AIRBASE_SITES,
+  createTacticalViewport,
+  readStoredRoster,
+  resolveTerminalLocation,
+} from './战术视窗.mjs'
+import {loadUiPrefs} from '../交互控件.mjs'
 
 const radians=Math.PI/180
 const point=(r,a)=>[r*Math.sin(a*radians),-r*Math.cos(a*radians)]
@@ -51,7 +54,6 @@ function blade(bearing,small,index){
     marks+='M'+vector(n%3===0?742:749,a)+'L'+vector(757,a)
   }
   const tick='M-16 -529L0 -547L16 -529Z'
-  // 外缘受光用同一个屏幕方向。弧片转动后，明边仍在左上，侧壁朝右下。
   const id='sector-'+index
   const a=bearing*radians,dx=2*Math.cos(a)+9*Math.sin(a),dy=9*Math.cos(a)-2*Math.sin(a)
   const shift=q=>'translate('+(q*dx).toFixed(3)+' '+(q*dy).toFixed(3)+')'
@@ -86,10 +88,11 @@ function blade(bearing,small,index){
     '</g></svg>'
 }
 
-export function initTerminal(){
+export function initTerminal(getContext){
   const dialog=$('#terminal'),world=$('.terminal-world'),dial=$('.dial')
   const targets=$$('.orbit [data-place]'),ink=$('.dial-chart'),peak=$('.dial-peak')
   const label=$('.dial-label'),course=$('.dial-course span'),arm=$('.bearing'),axis=$('.dial-axis')
+  const locationEl=$('.dial-location')
   const names=targets.map(el=>$('b',el))
   const titles=["ARMORY", "FIELD", "EDITOR", "CODEX", "SETTINGS", "HOME"]
   const [position,lag]=createFieldNeedles()
@@ -106,43 +109,59 @@ export function initTerminal(){
     say(p.dialDay?'浅色导航':'深色导航')
   }
   const desktop=[-53,-90,-127,53,90,127],portrait=[-32,0,32,-148,180,148]
-  let bearings=desktop,chosen=-1,grip=null,block=false,engine,size=0,site=-1,angle=0
+  let bearings=desktop,chosen=-1,grip=null,block=false,viewport=null,size=0,site=0,angle=0
   let active=false,dirty=false,last=0,clock=0,motions=[],labelMotion=null,paperTimer
+  let snapshot={siteIndex:0,playMode:'clearance',rosterSlugs:readStoredRoster(),prefs:loadUiPrefs()}
   const compact=()=>getComputedStyle(world).getPropertyValue('--polar').trim()==='1'
-  // 首帧建筑出图后利用空闲时间印好共用底纸，开关栏目时不再重绘它。
   addEventListener('drawingpaper',()=>{
     if(window.requestIdleCallback)requestIdleCallback(layPaper,{timeout:3100})
     else setTimeout(layPaper,1200)
   },{once:true})
-  const pins=stations.map((s,i)=>{
+  const pins=AIRBASE_SITES.map(s=>{
     const el=document.createElement('span')
     el.className='pin-dial'
-    el.innerHTML='<b>'+seal(i)+'</b><i></i><em>'+s.code+'</em>'
+    el.innerHTML='<i></i><em>'+s.code+'</em>'
     peak.append(el)
     return el
   })
-  function paint(){
-    if(!engine||!size)return
-    // 中心样区像一张压在透明盖下的地图。换向、切换照明、拖动时始终共用同一个投影。
-    const detail=engine.mode==='mesh'&&size>=375
-    const pitch=detail?.917:1.36,scale=detail?.462:.513
-    const width=size,location=site
-    const mark=project=>{
-      if(!active||size!==width||site!==location)return
-      const layout=detail?'relief':'print'
-      if(ink.dataset.layout!==layout)ink.dataset.layout=layout
-      for(const [i,node] of pins.entries()){
-        const h=detail?(i===1?strait.deck-ocean:.012):0
-        const pt=stationPoint(i,project,h)
-        node.style.transform='translate3d('+(pt.x*size).toFixed(2)+'px,'+(pt.y*size).toFixed(2)+'px,21px)'
-      }
+  function readContext(){
+    const custom=typeof getContext==='function'?(getContext()||{}):{}
+    const rawSite=Number.isInteger(custom.siteIndex)?custom.siteIndex:here()
+    const siteIndex=rawSite>=0&&rawSite<AIRBASE_SITES.length?rawSite:0
+    snapshot={
+      siteIndex,
+      playMode:custom.playMode==='sandbox'?'sandbox':'clearance',
+      rosterSlugs:Array.isArray(custom.rosterSlugs)?custom.rosterSlugs:readStoredRoster(),
+      prefs:loadUiPrefs(),
     }
-    engine.paint({
-      x:.5,y:detail?.514:.465,sx:scale,sy:scale,gain:detail?.366:.29,
-      yaw:0,pitch,site,day:p.dialDay,terminal:true,detail,region:true,time:clock,unfold:1,
-      stroke:Math.min(2,window.devicePixelRatio||1)*Math.max(.81,size/558),
-      train:p.reduce?stations[site].x:((clock*.108+1)%2)-1
-    },size,size,967000,mark)
+    return snapshot
+  }
+  function applyPins(points){
+    if(!size||!points)return
+    if(ink.dataset.layout!=='tactical')ink.dataset.layout='tactical'
+    for(const [i,node] of pins.entries()){
+      const pt=points[i]
+      if(pt)node.style.transform='translate3d('+(pt.x*size).toFixed(2)+'px,'+(pt.y*size).toFixed(2)+'px,21px)'
+    }
+  }
+  function syncLocationText(){
+    const text=resolveTerminalLocation(chosen>=0?chosen:5,snapshot)
+    if(locationEl.textContent!==text)locationEl.textContent=text
+  }
+  function paint(){
+    if(!viewport||!size)return
+    const points=viewport.paint({
+      place:chosen>=0?chosen:5,
+      siteIndex:site,
+      playMode:snapshot.playMode,
+      rosterSlugs:snapshot.rosterSlugs,
+      prefs:snapshot.prefs,
+      angle,
+      day:p.dialDay,
+      reduce:p.reduce,
+      time:clock,
+    },size)
+    applyPins(points)
   }
   function setAngle(deg){
     angle=lag.target=deg
@@ -162,14 +181,10 @@ export function initTerminal(){
     clock+=dt
     if(position.moving)setAngle(position.step(dt))
     if(lag.moving||changes||dirty)gear(site,angle,lag.step(dt))
-    // 空闲时地形只低频扫线。指针和面板响应保持独立。
-    const fast=changes||dirty||!!grip
-    const ink=engine.mode==='line'
-    const delay=ink?34:fast?11:49
+    const delay=changes||dirty||grip?16:34
     if(now-last>=delay||dirty){
       paint()
       last=now;dirty=false
-      if(ink&&!position.moving&&!lag.moving)return false
     }
     return true
   })
@@ -210,11 +225,14 @@ export function initTerminal(){
     if(changed||force){
       if(changed&&sound)beep('hover')
       targets.forEach((el,n)=>el.classList.toggle('is-focus',n===chosen))
+      ink.dataset.place=String(chosen)
       $('strong',label).textContent=names[chosen].textContent
       $('small',label).textContent=titles[chosen]
-      dial.setAttribute('aria-label',names[chosen].textContent+'，当前站点 '+stations[site].name)
+      syncLocationText()
+      dial.setAttribute('aria-label',names[chosen].textContent+'，当前战区 '+AIRBASE_SITES[site].name)
       labelMotion?.cancel()
       labelMotion=animate(label,[{opacity:.48,translate:'0 4px'},{opacity:1,translate:'0 0'}],227,0,settle)
+      refresh()
     }
     if(focus)targets[chosen].focus({preventScroll:true})
   }
@@ -228,14 +246,12 @@ export function initTerminal(){
       if(!grip&&chosen!==n&&e.pointerType!=='touch'&&(e.movementX||e.movementY))select(n,{sound:true})
     })
     el.addEventListener('focus',()=>{if(!grip&&chosen!==n)select(n)})
-    // WebKit 触控按按钮不一定获得焦点，关闭二级面板后仍应选中刚按过的入口。
     el.addEventListener('click',()=>select(n,{focus:true}))
   }
   function sample(e){
     const x=e.clientX-grip.x,y=e.clientY-grip.y
     return {degree:Math.atan2(x,-y)/radians,r:Math.hypot(x,y)/size}
   }
-  // 拖动时保持绝对方位，越过正北不会绕远路。放开才吸附到离针尖最近的入口。
   function nearest(a){
     let best=chosen,distance=Infinity
     bearings.forEach((b,n)=>{
@@ -308,11 +324,11 @@ export function initTerminal(){
     select(next,{focus:true,sound:true})
   })
   function updateLocation(){
-    if(site===here())return
-    site=here()
+    readContext()
+    site=snapshot.siteIndex
     for(const [i,node] of pins.entries())node.classList.toggle('here',i===site)
-    $('.dial-location').textContent=stations[site].code+'  /  '+stations[site].name
-    if(chosen>=0)dial.setAttribute('aria-label',names[chosen].textContent+'，当前站点 '+stations[site].name)
+    syncLocationText()
+    if(chosen>=0)dial.setAttribute('aria-label',names[chosen].textContent+'，当前战区 '+AIRBASE_SITES[site].name)
   }
   function clearEntrance(){
     clearTimeout(paperTimer)
@@ -333,16 +349,14 @@ export function initTerminal(){
   }
   new ResizeObserver(resetLayout).observe(dial)
   dialog.addEventListener('fieldstate',sync)
-
-
   document.addEventListener('visibilitychange',sync)
   watchFieldMotion(refresh)
   return ()=>{
     clearEntrance()
     block=false;stop=when=wheel=clock=0
     updateLocation()
-    paperTimer=setTimeout(()=>{if(dialog.open)layPaper()},560)
-    if(!engine)engine=createRelief(ink,refresh)
+    paperTimer=setTimeout(()=>{if(dialog.open)layPaper()},320)
+    if(!viewport)viewport=createTacticalViewport(ink)
     resetLayout()
     const entry=Math.max(0,routes.indexOf(location.pathname))
     setAngle(position.snap(bearings[entry]-(p.reduce?0:72)))

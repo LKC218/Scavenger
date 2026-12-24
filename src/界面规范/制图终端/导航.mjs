@@ -4,8 +4,8 @@ import { dialMarkup } from './表盘.mjs';
 import { fillIcons } from './icons.mjs';
 import { initTerminal } from './dial.mjs';
 
-// 单个页面只挂载一次。关闭时停止地形刷新，保留 Worker 结果供再次打开。
-export function mountTerminal(navigate) {
+// 单个页面只挂载一次。关闭时停止视窗刷新，复开时同步当前宿主上下文。
+export function mountTerminal(navigate, getContext) {
   document.body.insertAdjacentHTML('beforeend', dialMarkup);
   const dialog = document.getElementById('terminal');
   const live = document.createElement('span');
@@ -13,7 +13,7 @@ export function mountTerminal(navigate) {
   live.setAttribute('aria-live', 'polite');
   dialog.append(live);
   fillIcons(dialog);
-  const start = initTerminal();
+  const start = initTerminal(getContext);
   const sync = () => dialog.dispatchEvent(new Event('fieldstate'));
   dialog.addEventListener('close', sync);
   dialog.addEventListener('click', event => {
