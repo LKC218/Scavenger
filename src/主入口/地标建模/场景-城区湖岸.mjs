@@ -398,13 +398,12 @@ function addCableStayedCauseway(solid, sig, zAxis) {
   }
 }
 
-export function buildLakesideScene({ sharedUniforms, clipPlane }) {
+export function buildLakesideScene({ sharedUniforms }) {
   const group = new T.Group();
-  const planes = [clipPlane];
 
-  const solidMat = createModelMaterial(sharedUniforms, { clippingPlanes: planes, key: 'lakeside' });
-  const glassMat = createGlassMaterial({ clippingPlanes: planes });
-  const sigMat = createSignalMaterial({ clippingPlanes: planes });
+  const solidMat = createModelMaterial(sharedUniforms, { key: 'lakeside' });
+  const glassMat = createGlassMaterial();
+  const sigMat = createSignalMaterial();
 
   const solid = new GeometryBatcher();
   const glass = new GeometryBatcher();
@@ -424,7 +423,6 @@ export function buildLakesideScene({ sharedUniforms, clipPlane }) {
     benchY: 0.45,
     terraceBlend: 0.42,
     waterCutY: 0.0,
-    clippingPlanes: planes,
   });
   group.add(terrain);
 
@@ -497,15 +495,10 @@ export function buildLakesideScene({ sharedUniforms, clipPlane }) {
   const beaconMesh = new T.Mesh(bGeo.build(), beaconMat);
   group.add(beaconMesh);
 
-  const { cutIndicator, cutPlane } = createVerticalSection(33, 22.0, 5.55, -2.39, 0.125);
-  group.add(cutIndicator);
-
   return {
     group,
     water,
-    hideInReflection: [terrain, cutIndicator, beaconMesh, buoyGroup],
-    cutIndicator,
-    cutPlane,
+    hideInReflection: [terrain, beaconMesh, buoyGroup],
     fadeRadius: 47,
     fadeCenter: [-1.0, 0.2],
     sunPos: new T.Vector3(-26, 33, 24),
@@ -517,16 +510,8 @@ export function buildLakesideScene({ sharedUniforms, clipPlane }) {
       elevation: 0.295,
       distance: 66.5,
     },
-    cutCamera: {
-      target: new T.Vector3(5.3, 8.7, -1.6),
-      azimuth: -0.14,
-      elevation: 0.22,
-      distance: 66.5,
-    },
     update(time, _dt, reduced) {
-      // 剖切时沿截面平行停放吊臂，防止长臂和吊钩被拦腰裁掉。
-      const section = sharedUniforms.uCutActive.value > 0;
-      craneTop.group.rotation.y = section ? -Math.atan(0.125) : -0.26 + (reduced ? 0 : Math.sin(time * 0.22) * 0.34);
+      craneTop.group.rotation.y = -0.26 + (reduced ? 0 : Math.sin(time * 0.22) * 0.34);
       if (reduced) {
         craneTop.trolley.position.x = craneTop.jibLen * 0.56;
         buoyGroup.position.y = 0;

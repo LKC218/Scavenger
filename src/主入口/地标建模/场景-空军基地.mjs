@@ -8,7 +8,12 @@ import {
   addLathePart,
   addSpaceTruss,
 } from './结构构件库.mjs';
-import { addBridgePier, createRadarAssembly, mountFieldAircraftWhiteModels } from './建筑总成与现场白模.mjs';
+import {
+  addBridgePier,
+  createRadarAssembly,
+  mountFieldAircraftWhiteModels,
+  createAnimatedAircraftWhiteModel,
+} from './建筑总成与现场白模.mjs';
 import {
   PALETTE,
   createModelMaterial,
@@ -16,7 +21,6 @@ import {
   createSignalMaterial,
   createBeaconMaterial,
   createTerrainMesh,
-  createVerticalSection,
 } from './制图材质与地形.mjs';
 
 /**
@@ -414,13 +418,12 @@ function addCommTower(solid, sig) {
   return new T.Vector3(tx, ty + h + 2.65, tz);
 }
 
-export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) {
+export function buildAirbaseScene({ sharedUniforms, requestRender }) {
   const group = new T.Group();
-  const planes = [clipPlane];
 
-  const solidMat = createModelMaterial(sharedUniforms, { clippingPlanes: planes, key: 'airbase' });
-  const glassMat = createGlassMaterial({ clippingPlanes: planes });
-  const sigMat = createSignalMaterial({ clippingPlanes: planes });
+  const solidMat = createModelMaterial(sharedUniforms, { key: 'airbase' });
+  const glassMat = createGlassMaterial();
+  const sigMat = createSignalMaterial();
 
   const solid = new GeometryBatcher();
   const glass = new GeometryBatcher();
@@ -439,7 +442,6 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
     majorStep: 2.6,
     benchY: -0.95,
     terraceBlend: 0.45,
-    clippingPlanes: planes,
   });
   group.add(terrain);
 
@@ -456,20 +458,105 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
   sigMesh.castShadow = true;
   group.add(solidMesh, glassMesh, sigMesh);
 
-  // 异步流式挂载内置现场真实战机白模（US_F22 猛禽滑出主机库口 + US_F35A 对齐 09 主跑道起飞线）
+  // 静置机库战机白模（US_F22 猛禽停放于主机库滑出位）
   const aircraftGroup = new T.Group();
   group.add(aircraftGroup);
   const stand = new T.Vector3(BAYS[0].x, APRON_Y, BAYS[0].front - 2.04);
   mountFieldAircraftWhiteModels(
     aircraftGroup,
-    [
-      { slug: 'US_F22', lod: 0, x: stand.x, y: stand.y, z: stand.z, ry: Math.PI, scale: 0.327, chocks: true },
-      { slug: 'US_F35A', lod: 0, x: 0.35, y: RUNWAY_Y, z: 7.4, ry: -Math.PI * 0.5, scale: 0.354, chocks: false },
-    ],
+    [{ slug: 'US_F22', lod: 0, x: stand.x, y: stand.y, z: stand.z, ry: Math.PI, scale: 0.327, chocks: true }],
     { solidMat, glassMat, sigMat, onMounted: requestRender },
   ).catch((err) => {
     console.warn('大厅现场战机白模加载降级:', err);
   });
+
+  // 09 主跑道起降战机（US_F35A：待命加力 → 加速抬轮起飞 → 爬升收轮离场 → ALS 进近下滑 → 拉平接地减速回位）
+  const RUNWAY_Z = 7.4;
+  const READY_X = 4.5;
+  const f35 = createAnimatedAircraftWhiteModel({
+    slug: 'US_F35A',
+    lod: 0,
+    scale: 0.354,
+    solidMat,
+    glassMat,
+    onMounted: requestRender,
+  });
+  f35.root.position.set(READY_X, RUNWAY_Y, RUNWAY_Z);
+  f35.root.rotation.set(0, -Math.PI * 0.5, 0);
+  group.add(f35.root);
+
+  // 28 秒闭环起降状态机（零瞬移：接地减速后恰好停稳在 READY_X 衔接下一轮起飞）
+  const FLIGHT_CYCLE = 28.0;
+  const smooth = (t, a, b) => T.MathUtils.smoothstep(t, a, b);
+  function updateFlight(time) {
+    const t = ((time % FLIGHT_CYCLE) + FLIGHT_CYCLE) % FLIGHT_CYCLE;
+    const flicker = Math.sin(time * 43.0) * 0.6 + Math.cos(time * 67.0) * 0.4;
+    let x = READY_X;
+    let y = RUNWAY_Y;
+    let z = RUNWAY_Z;
+    let pitch = 0;
+    let yaw = -Math.PI * 0.5;
+    let roll = 0;
+    let gear = 1;
+    let thrust = 0;
+    let visible = true;
+    let approachBoost = 0;
+
+    if (t < 1.8) {
+      // 1. 跑道待命与推力建立
+      thrust = smooth(t, 0.5, 1.75) * 0.85;
+    } else if (t < 6.4) {
+      // 2. 加速滑跑与抬轮（Vr，绕主起落架支点抬鼻防止机尾与尾焰下压穿地）
+      const u = (t - 1.8) / 4.6;
+      x = T.MathUtils.lerp(READY_X, 19.5, u * u * (0.35 + 0.65 * u));
+      pitch = smooth(t, 5.0, 6.4) * 0.2;
+      y = RUNWAY_Y + Math.sin(pitch) * 0.55;
+      thrust = 0.92 + 0.08 * smooth(t, 1.8, 2.8);
+    } else if (t < 12.2) {
+      // 3. 离地爬升、收起起落架并轻压左翼离场
+      const u = (t - 6.4) / 5.8;
+      x = 19.5 + u * 29.0;
+      y = RUNWAY_Y + Math.sin(0.2) * 0.55 + Math.pow(u, 1.38) * 16.2;
+      const turn = smooth(u, 0.22, 1.0);
+      z = RUNWAY_Z - turn * turn * 3.8;
+      pitch = 0.2 + 0.04 * Math.sin(u * Math.PI);
+      yaw = -Math.PI * 0.5 + turn * 0.14;
+      roll = Math.sin(smooth(u, 0.18, 0.85) * Math.PI) * 0.18;
+      gear = 1 - smooth(t, 7.0, 8.8);
+      thrust = 1.0 - smooth(t, 10.6, 12.2) * 0.55;
+    } else if (t < 15.0) {
+      // 4. 空域留白间隔
+      visible = false;
+      approachBoost = smooth(t, 14.2, 15.0);
+    } else if (t < 21.8) {
+      // 5. ALS 进近下滑与拉平着陆
+      const u = (t - 15.0) / 6.8;
+      x = T.MathUtils.lerp(-36.0, -6.0, u);
+      const flare = smooth(u, 0.78, 1.0);
+      y = RUNWAY_Y + Math.pow(1 - u, 1.28) * 8.1 * (1 - flare * 0.15);
+      pitch = 0.065 + flare * 0.065;
+      gear = 1;
+      thrust = 0.09;
+      approachBoost = 1 - smooth(t, 20.6, 21.8);
+    } else if (t < 26.2) {
+      // 6. 接地减速滑跑至 READY_X
+      const u = (t - 21.8) / 4.4;
+      const decel = 1 - Math.pow(1 - u, 2.25);
+      x = T.MathUtils.lerp(-6.0, READY_X, decel);
+      pitch = 0.13 * (1 - smooth(t, 21.8, 23.0));
+      y = RUNWAY_Y + Math.sin(pitch) * 0.55;
+      gear = 1;
+      thrust = 0;
+    }
+
+    f35.root.visible = visible;
+    if (visible) {
+      f35.root.position.set(x, y, z);
+      f35.root.rotation.set(pitch, yaw, roll);
+      f35.setFlightState(gear, thrust, flicker, time, Math.max(0, y - RUNWAY_Y), RUNWAY_Y);
+    }
+    return approachBoost;
+  }
 
   // 塔台雷达围绕底座旋转。
   const radar = createRadarAssembly(solidMat, sigMat);
@@ -479,7 +566,7 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
   // 所有进近灯共用一批实例。
   const rabbitGeom = new T.CylinderGeometry(0.11, 0.11, 0.14, 12);
   rabbitGeom.rotateZ(Math.PI * 0.5);
-  const rabbitMat = new T.MeshBasicMaterial({ color: 0xffffff, clippingPlanes: planes });
+  const rabbitMat = new T.MeshBasicMaterial({ color: 0xffffff });
   const rabbitInst = new T.InstancedMesh(rabbitGeom, rabbitMat, rabbitPositions.length);
   const _rMat = new T.Matrix4();
   const _rQuat = new T.Quaternion();
@@ -503,14 +590,8 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
   );
   group.add(new T.Mesh(bGeo.build(), beaconMat));
 
-  // 从塔台管制室穿到机库门后的机身，避免斜切面与门扇近似重合。
-  const { cutIndicator, cutPlane } = createVerticalSection(30, 13.8, 11.5, -0.65, -0.077);
-  group.add(cutIndicator);
-
   return {
     group,
-    cutIndicator,
-    cutPlane,
     fadeRadius: 46,
     fadeCenter: [0, -1.5],
     sunPos: new T.Vector3(-14, 39, 31),
@@ -522,13 +603,8 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
       elevation: 0.295,
       distance: 53.6,
     },
-    cutCamera: {
-      target: new T.Vector3(7.8, 4.6, -1.6),
-      azimuth: -0.18,
-      elevation: 0.24,
-      distance: 59.0,
-    },
     update(time, _dt, reduced) {
+      const approachBoost = updateFlight(time);
       if (reduced) {
         radar.rotation.y = 0.6;
         for (let i = 0; i < rabbitPositions.length; i++) {
@@ -543,11 +619,12 @@ export function buildAirbaseScene({ sharedUniforms, clipPlane, requestRender }) 
         return;
       }
       radar.rotation.y = time * 0.85;
-      const wave = (time * 4.4) % (rabbitPositions.length + 2.2);
+      const rabbitSpeed = 4.4 + approachBoost * 3.0;
+      const wave = (time * rabbitSpeed) % (rabbitPositions.length + 2.2);
       for (let i = 0; i < rabbitPositions.length; i++) {
         const d = Math.abs(wave - i);
-        const glow = Math.max(0.22, 1.0 - d * 0.72);
-        _rMat.compose(rabbitPositions[i], _rQuat, _rScale.setScalar(0.82 + glow * 0.48));
+        const glow = Math.min(1, Math.max(0.22 + approachBoost * 0.28, 1.0 - d * 0.72));
+        _rMat.compose(rabbitPositions[i], _rQuat, _rScale.setScalar(0.82 + glow * (0.48 + approachBoost * 0.22)));
         rabbitInst.setMatrixAt(i, _rMat);
         _rColor.setRGB(0.52 + 0.48 * glow, 0.48 + 0.46 * glow, 0.12 * (1 - glow));
         rabbitInst.setColorAt(i, _rColor);

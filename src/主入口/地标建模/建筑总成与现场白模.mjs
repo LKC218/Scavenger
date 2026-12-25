@@ -341,3 +341,503 @@ export async function mountFieldAircraftWhiteModels(targetGroup, placements, { s
   }
   onMounted?.();
 }
+
+/**
+ * 构建 F-35A F135 日间实拍风格多层次程序化 GLSL 加力尾焰装配体（沿 +Z 喷射，零外部贴图）：
+ * 1. 喷口内膛炽热核心（紧密嵌入真实喷管口内部，带微弱锯齿收敛瓣放射纹，呈白热→暖橙金黑体辐射）；
+ * 2. 外层超音速半透明羽流（Lathe 流线轮廓 + 菲涅尔柔边 + 日间克制透明度 + 玫瑰紫/淡洋红剪切层 + FBM 湍流碎裂）；
+ * 3. 内层柔和马赫环核芯（淡桃橙/暖白激波菱形，紧贴喷口自然衔接、无断层留空）；
+ * 4. 交叉轴向激波菱形片（等轴测视角下呈现细腻半透明 <><><> 激波结构）；
+ * 5. 世界空间跑道防穿模偏转（顶点着色器对 worldPos.y >= uGroundY 软限位，起飞抬前轮时尾流贴跑道掠过绝不穿模）。
+ */
+function createAfterburnerAssembly() {
+  const group = new T.Group();
+  group.visible = false;
+
+  const uniforms = {
+    uTime: { value: 0 },
+    uThrust: { value: 0 },
+    uFlicker: { value: 0 },
+    uGroundY: { value: 0.17 },
+  };
+
+  function buildPlumeLathe(baseR, length, radialSegs = 28, axialSegs = 30) {
+    const pts = [];
+    for (let i = 0; i <= axialSegs; i++) {
+      const t = i / axialSegs;
+      // 喷口出口处贴合管径，随后平缓微张再自然收细
+      const swell = 1.0 + 0.06 * Math.sin(Math.min(t * 4.2, Math.PI));
+      const taper = Math.pow(Math.max(0, 1.0 - t), 0.65);
+      const r = Math.max(0.002, baseR * swell * taper);
+      pts.push(new T.Vector2(r, t * length));
+    }
+    const geo = new T.LatheGeometry(pts, radialSegs);
+    geo.rotateX(Math.PI * 0.5);
+    return geo;
+  }
+
+  const GLSL_NOISE_AND_MACH = /* glsl */ `
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float amp = 0.55;
+      for (int i = 0; i < 3; i++) {
+        v += amp * vnoise(p);
+        p = p * 2.07 + vec2(13.1, 7.7);
+        amp *= 0.48;
+      }
+      return v;
+    }
+    // 紧贴喷口展开的 4 节细腻马赫环（自然衔接，无刻意空白断层）
+    float machDiamonds(float t, float time) {
+      float jitter = sin(time * 52.0 + t * 14.0) * 0.007;
+      float d = 0.0;
+      d += exp(-pow((t - (0.075 + jitter)) / 0.052, 2.0)) * 0.95;
+      d += exp(-pow((t - (0.235 - jitter * 0.8)) / 0.058, 2.0)) * 0.82;
+      d += exp(-pow((t - (0.425 + jitter * 0.7)) / 0.068, 2.0)) * 0.62;
+      d += exp(-pow((t - (0.645 - jitter * 0.6)) / 0.080, 2.0)) * 0.36;
+      return d;
+    }
+  `;
+
+  // 1) 喷口内膛炽热核心（紧密贴合 F-35A 喷口圆环，最聚焦的暖橙金光源）
+  const throatGeo = new T.CircleGeometry(0.155, 24);
+  const throatMat = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uThrust;
+      uniform float uFlicker;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float ang = atan(p.y, p.x);
+        // 细微的 F135 收敛喷口叶片放射明暗纹
+        float petals = 0.92 + 0.08 * cos(ang * 15.0);
+        float core = exp(-r * r * 2.1);
+        float ring = smoothstep(1.0, 0.35, r);
+        float pulse = 0.94 + 0.06 * sin(uTime * 46.0) + uFlicker * 0.04;
+        vec3 col = mix(vec3(0.98, 0.42, 0.08), vec3(1.0, 0.84, 0.38), core) * petals;
+        col = mix(col, vec3(1.0, 0.97, 0.86), pow(core, 2.6) * smoothstep(0.2, 0.95, uThrust));
+        float alpha = ring * smoothstep(0.03, 0.38, uThrust) * 0.92 * pulse;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+      }
+    `,
+  });
+  const throatMesh = new T.Mesh(throatGeo, throatMat);
+  throatMesh.position.z = 0.01;
+  throatMesh.renderOrder = 10;
+
+  // 2) 外层超音速半透明羽流（参考真实日间实拍：通透克制、淡玫瑰紫外缘 + 柔桃橙马赫环）
+  const outerLen = 1.85;
+  const outerGeo = buildPlumeLathe(0.152, outerLen, 28, 30);
+  const outerMat = new T.ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      uLength: { value: outerLen },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.NormalBlending,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uThrust;
+      uniform float uLength;
+      uniform float uGroundY;
+      varying float vAxial;
+      varying float vAngle;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vec3 pos = position;
+        float t = clamp(pos.z / uLength, 0.0, 1.0);
+        float machPinch = 1.0 + 0.065 * sin(t * 24.0 - uTime * 34.0) * smoothstep(0.04, 0.28, t) * (1.0 - t * 0.4);
+        pos.xy *= machPinch;
+        pos.x += sin(uTime * 27.0 + t * 8.5) * 0.014 * t * t * uThrust;
+        pos.y += cos(uTime * 31.0 + t * 7.5) * 0.012 * t * t * uThrust;
+
+        // 世界空间跑道防穿模偏转：抬轮时尾流平滑贴跑道面掠过，绝不刺穿沥青
+        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+        worldPos.y = max(worldPos.y, uGroundY);
+
+        vec4 mvPos = viewMatrix * worldPos;
+        vAxial = t;
+        vAngle = atan(position.y, position.x);
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uThrust;
+      uniform float uFlicker;
+      varying float vAxial;
+      varying float vAngle;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      ${GLSL_NOISE_AND_MACH}
+      void main() {
+        float t = vAxial;
+        float ndv = abs(dot(normalize(vNormalV), normalize(vViewDir)));
+        float fresnel = pow(ndv, 1.45);
+        float coreAxis = pow(ndv, 2.4);
+
+        vec2 flowUv = vec2(vAngle * 1.8 + sin(t * 5.0) * 0.2, t * 4.8 - uTime * 16.0);
+        float n1 = fbm(flowUv);
+        float n2 = vnoise(vec2(vAngle * 3.2, t * 11.0 - uTime * 27.0));
+        float turb = mix(n1, n2, 0.38);
+
+        float diamonds = machDiamonds(t, uTime) * smoothstep(0.22, 0.9, uThrust);
+        // 紧贴喷口即开始渐显，尾部靠湍流自然羽化消散
+        float mouthFade = smoothstep(0.0, 0.018, t);
+        float tailBreakup = smoothstep(1.0, 0.22 + turb * 0.36, t);
+        float env = mouthFade * tailBreakup;
+
+        // 参考 F-35A 日间实拍色彩：淡紫罗兰/玫瑰雾外层 + 暖桃橙马赫环 + 喷口近端柔金白
+        vec3 violetHaze = vec3(0.58, 0.40, 0.80);
+        vec3 peachCoral = vec3(0.98, 0.50, 0.32);
+        vec3 warmAmber  = vec3(1.00, 0.76, 0.38);
+        vec3 warmWhite  = vec3(1.00, 0.95, 0.86);
+
+        float heat = clamp(coreAxis * 0.62 + (1.0 - t) * 0.44 + diamonds * 0.68 + (turb - 0.5) * 0.20, 0.0, 1.3);
+        vec3 col = mix(violetHaze, peachCoral, smoothstep(0.16, 0.52, heat));
+        col = mix(col, warmAmber, smoothstep(0.52, 0.88, heat));
+        col = mix(col, warmWhite, smoothstep(0.88, 1.24, heat));
+
+        // 尾段轻柔的粉紫电离雾气
+        col = mix(col, vec3(0.68, 0.44, 0.76), smoothstep(0.42, 0.95, t) * (1.0 - coreAxis * 0.7) * 0.52);
+
+        float thrustMask = smoothstep(0.12, 0.70, uThrust);
+        // 日间克制透明度（约 0.22 ~ 0.46），轻盈通透不抢主体白模风头
+        float alpha = env * fresnel * (0.24 + diamonds * 0.34 + (1.0 - t) * 0.16) * (0.72 + turb * 0.42);
+        alpha *= thrustMask * (0.94 + uFlicker * 0.06);
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.50));
+      }
+    `,
+  });
+  const outerMesh = new T.Mesh(outerGeo, outerMat);
+  outerMesh.renderOrder = 11;
+
+  // 3) 内层柔和马赫环核芯（紧贴喷口、轻盈发光）
+  const innerLen = 1.45;
+  const innerGeo = buildPlumeLathe(0.088, innerLen, 20, 24);
+  const innerMat = new T.ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      uLength: { value: innerLen },
+    },
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uLength;
+      uniform float uGroundY;
+      varying float vAxial;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      void main() {
+        vec3 pos = position;
+        float t = clamp(pos.z / uLength, 0.0, 1.0);
+        pos.xy *= 1.0 + 0.10 * sin(t * 24.0 - uTime * 34.0) * smoothstep(0.03, 0.2, t);
+        vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+        worldPos.y = max(worldPos.y, uGroundY);
+        vec4 mvPos = viewMatrix * worldPos;
+        vAxial = t;
+        vNormalV = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uThrust;
+      uniform float uFlicker;
+      varying float vAxial;
+      varying vec3 vNormalV;
+      varying vec3 vViewDir;
+      ${GLSL_NOISE_AND_MACH}
+      void main() {
+        float t = vAxial;
+        float ndv = abs(dot(normalize(vNormalV), normalize(vViewDir)));
+        float core = pow(ndv, 1.7);
+        float diamonds = machDiamonds(t * 0.88, uTime);
+        float throatBoost = exp(-t * 8.0) * 0.72;
+        float tailFade = smoothstep(1.0, 0.22, t);
+        float intensity = (throatBoost + diamonds * 0.62) * core * tailFade;
+        intensity *= smoothstep(0.20, 0.88, uThrust) * (0.93 + uFlicker * 0.07);
+        vec3 col = mix(vec3(1.0, 0.56, 0.28), vec3(1.0, 0.92, 0.72), clamp(diamonds * 0.7 + throatBoost * 0.6, 0.0, 1.0));
+        gl_FragColor = vec4(col * intensity * 0.45, clamp(intensity * 0.55, 0.0, 0.65));
+      }
+    `,
+  });
+  const innerMesh = new T.Mesh(innerGeo, innerMat);
+  innerMesh.renderOrder = 12;
+
+  // 4) 三向交叉轴向马赫菱形片（柔和半透明，呈现真实斜激波菱形结构且不生硬）
+  const finLen = 1.65;
+  const finW = 0.26;
+  const finGeo = new T.PlaneGeometry(finLen, finW, 12, 1);
+  finGeo.rotateY(-Math.PI * 0.5);
+  finGeo.translate(0, 0, finLen * 0.5);
+  const finMat = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.NormalBlending,
+    vertexShader: /* glsl */ `
+      uniform float uGroundY;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        worldPos.y = max(worldPos.y, uGroundY);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uThrust;
+      varying vec2 vUv;
+      ${GLSL_NOISE_AND_MACH}
+      void main() {
+        float t = vUv.x;
+        float r = abs(vUv.y - 0.5) * 2.0;
+        float envelope = max(0.10, pow(max(0.0, 1.0 - t), 0.72));
+        float nr = r / envelope;
+        if (nr > 1.0) discard;
+
+        float d = 0.0;
+        float centers[4];
+        centers[0] = 0.08; centers[1] = 0.24; centers[2] = 0.43; centers[3] = 0.65;
+        float amps[4];
+        amps[0] = 0.95; amps[1] = 0.80; amps[2] = 0.60; amps[3] = 0.36;
+        float jitter = sin(uTime * 54.0 + t * 12.0) * 0.006;
+        for (int i = 0; i < 4; i++) {
+          float dx = abs(t - (centers[i] + jitter)) / (0.058 + float(i) * 0.009);
+          float dy = nr * 1.35;
+          float diamond = exp(-pow(dx + dy, 2.0) * 1.55);
+          d += diamond * amps[i];
+        }
+
+        float spine = exp(-nr * nr * 4.5) * smoothstep(1.0, 0.14, t) * 0.24;
+        float val = (d * 0.85 + spine) * smoothstep(0.0, 0.02, t) * smoothstep(0.28, 0.92, uThrust);
+        if (val < 0.015) discard;
+
+        vec3 col = mix(vec3(0.98, 0.48, 0.34), vec3(1.0, 0.88, 0.64), clamp(d * 0.85, 0.0, 1.0));
+        gl_FragColor = vec4(col, clamp(val * 0.42, 0.0, 0.46));
+      }
+    `,
+  });
+  for (let i = 0; i < 3; i++) {
+    const fin = new T.Mesh(finGeo, finMat);
+    fin.rotation.z = (i * Math.PI) / 3;
+    fin.renderOrder = 13;
+    group.add(fin);
+  }
+
+  group.add(throatMesh, outerMesh, innerMesh);
+
+  return {
+    group,
+    update(thrust, flicker, time, _altitude, groundY = 0.14) {
+      const th = T.MathUtils.clamp(thrust, 0, 1);
+      uniforms.uTime.value = time;
+      uniforms.uThrust.value = th;
+      uniforms.uFlicker.value = flicker;
+      uniforms.uGroundY.value = groundY + 0.035;
+
+      group.visible = th > 0.03;
+      if (group.visible) {
+        const pulse = 1.0 + flicker * 0.055;
+        const radScale = 0.82 + th * 0.20;
+        const lenScale = (0.50 + th * 0.65) * pulse;
+        group.scale.set(radScale, radScale, lenScale);
+      }
+    },
+  };
+}
+
+/**
+ * 构建可独立执行起飞/降落动效的现场战机白模装配体（局部坐标系：机头朝 -Z、机尾朝 +Z、地面 y = 0）：
+ * - 机身与玻璃座舱合批到 airframe；
+ * - 起落架独立编组到 gearGroup（绕机腹挂点收缩，实现离地收轮 / 进近放轮）；
+ * - 尾喷口精确扫描机尾中轴喷管顶点位置，嵌入日间写实风格程序化 GLSL 马赫环尾焰。
+ */
+export function createAnimatedAircraftWhiteModel({
+  slug = 'US_F35A',
+  lod = 0,
+  scale = 0.354,
+  solidMat,
+  glassMat,
+  onMounted,
+}) {
+  const root = new T.Group();
+  root.rotation.order = 'YXZ';
+
+  const airframe = new T.Group();
+  const gearGroup = new T.Group();
+  const gearH = 0.24;
+  const bodyAttachY = gearH + 0.22;
+  gearGroup.position.y = bodyAttachY;
+
+  const ab = createAfterburnerAssembly();
+  const afterburner = ab.group;
+  afterburner.position.set(0, bodyAttachY + 0.14, 4.4 * scale);
+
+  root.add(airframe, gearGroup, afterburner);
+
+  const loader = getUntexturedVehicleLoader();
+  loader
+    .loadUntexturedScene(slug, lod)
+    .then(sceneRoot => {
+      if (root.userData.disposed) return;
+      sceneRoot.updateMatrixWorld(true);
+      const bbox = new T.Box3().setFromObject(sceneRoot);
+      const liftY = gearH - bbox.min.y * scale;
+      const placeMat = m4(0, liftY, 0, 0, 0, 0, scale, scale, scale);
+
+      const solidBatch = new GeometryBatcher();
+      const glassBatch = new GeometryBatcher();
+      // 扫描中轴尾喷口几何顶点（排除左右突出更靠后的水平平尾与高耸垂尾），精确锁定 F135 喷口端面坐标
+      let nozzleMaxZ = -Infinity;
+      let nozzleYMin = Infinity;
+      let nozzleYMax = -Infinity;
+      const vTmp = new T.Vector3();
+
+      sceneRoot.traverse(obj => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const worldMat = placeMat.clone().multiply(obj.matrixWorld);
+        const posAttr = obj.geometry.attributes?.position;
+        if (posAttr) {
+          for (let i = 0; i < posAttr.count; i++) {
+            vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(worldMat);
+            // 中轴窄带 |x| < 0.24（喷口半径约 0.18，完全避开外侧平尾与双垂尾）
+            if (Math.abs(vTmp.x) < 0.24 && vTmp.z > 0.8 && vTmp.y < liftY + (bbox.min.y * 0.3 + bbox.max.y * 0.7) * scale) {
+              if (vTmp.z > nozzleMaxZ) nozzleMaxZ = vTmp.z;
+            }
+          }
+        }
+        const matName = (Array.isArray(obj.material) ? obj.material[0]?.name : obj.material?.name || '').toLowerCase();
+        if (matName.includes('glass')) {
+          glassBatch.add(obj.geometry, worldMat, 0x243648, { keepSource: true });
+        } else if (matName.includes('ext_0')) {
+          solidBatch.add(obj.geometry, worldMat, 0x5c6875, { keepSource: true });
+        } else {
+          solidBatch.add(obj.geometry, worldMat, 0xf2f4f7, { keepSource: true });
+        }
+      });
+
+      // 第二遍：在已锁定的喷口端面附近（nozzleMaxZ - 0.18 ~ nozzleMaxZ）精确求取喷管中心高度 Y
+      if (Number.isFinite(nozzleMaxZ)) {
+        sceneRoot.traverse(obj => {
+          if (!obj.isMesh || !obj.geometry) return;
+          const worldMat = placeMat.clone().multiply(obj.matrixWorld);
+          const posAttr = obj.geometry.attributes?.position;
+          if (!posAttr) return;
+          for (let i = 0; i < posAttr.count; i++) {
+            vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(worldMat);
+            if (Math.abs(vTmp.x) < 0.22 && vTmp.z >= nozzleMaxZ - 0.18) {
+              if (vTmp.y < nozzleYMin) nozzleYMin = vTmp.y;
+              if (vTmp.y > nozzleYMax) nozzleYMax = vTmp.y;
+            }
+          }
+        });
+      }
+
+      if (solidBatch.totalVerts > 0) {
+        const m = new T.Mesh(solidBatch.build(), solidMat);
+        m.castShadow = m.receiveShadow = true;
+        airframe.add(m);
+      }
+      if (glassBatch.totalVerts > 0) {
+        const m = new T.Mesh(glassBatch.build(), glassMat);
+        m.castShadow = m.receiveShadow = true;
+        airframe.add(m);
+      }
+
+      // 将尾焰内膛略微缩进喷口端面 0.06，实现与喷口严丝合缝的贴合
+      const exhaustY = Number.isFinite(nozzleYMin) && Number.isFinite(nozzleYMax)
+        ? (nozzleYMin + nozzleYMax) * 0.5
+        : liftY + (bbox.min.y * 0.62 + bbox.max.y * 0.38) * scale;
+      const exhaustZ = Number.isFinite(nozzleMaxZ) ? nozzleMaxZ - 0.06 : bbox.max.z * scale - 0.45;
+      afterburner.position.set(0, exhaustY, exhaustZ);
+
+      // 起落架以机腹挂点 y = 0（世界 bodyAttachY）为原点构建，收轮时沿 Y 轴向机腹平滑缩起
+      const gearBatch = new GeometryBatcher();
+      const noseZ = -4.2 * scale;
+      const mainZ = 1.65 * scale;
+      const mainX = 1.65 * scale;
+      const wheelR = 0.105;
+      const yOff = -bodyAttachY;
+
+      gearBatch.pipe(new T.Vector3(0, yOff + wheelR, noseZ), new T.Vector3(0, 0, noseZ), 0.044, 0x768392, 10);
+      gearBatch.pipe(new T.Vector3(0, yOff + wheelR + 0.05, noseZ), new T.Vector3(0, 0, noseZ + 0.24), 0.034, 0x8f9ba8, 8);
+      for (const wx of [-0.065, 0.065]) {
+        gearBatch.add(
+          new T.CylinderGeometry(wheelR, wheelR, 0.06, 16),
+          m4(wx, yOff + wheelR, noseZ, 0, 0, Math.PI * 0.5),
+          0x3e4853,
+        );
+      }
+      for (const sx of [-1, 1]) {
+        const gx = sx * mainX;
+        gearBatch.pipe(new T.Vector3(gx, yOff + wheelR + 0.015, mainZ), new T.Vector3(gx * 0.72, 0.05, mainZ), 0.052, 0x768392, 10);
+        gearBatch.add(
+          new T.CylinderGeometry(wheelR * 1.18, wheelR * 1.18, 0.1, 18),
+          m4(gx, yOff + wheelR * 1.18, mainZ, 0, 0, Math.PI * 0.5),
+          0x3e4853,
+        );
+        gearBatch.add(new T.BoxGeometry(0.045, 0.22, 0.38), m4(gx + sx * 0.09, yOff + gearH + 0.04, mainZ), 0xe8edf2);
+      }
+      const gearMesh = new T.Mesh(gearBatch.build(), solidMat);
+      gearMesh.castShadow = gearMesh.receiveShadow = true;
+      gearGroup.add(gearMesh);
+
+      onMounted?.();
+    })
+    .catch(err => {
+      console.warn('大厅起降战机白模加载降级:', err);
+    });
+
+  return {
+    root,
+    setFlightState(gear = 1, thrust = 0, flicker = 0, time = 0, altitude = 0, groundY = 0.14) {
+      const g = T.MathUtils.clamp(gear, 0, 1);
+      gearGroup.visible = g > 0.02;
+      gearGroup.scale.set(1, Math.max(0.01, g), 1);
+      ab.update(thrust, flicker, time, altitude, groundY);
+    },
+  };
+}

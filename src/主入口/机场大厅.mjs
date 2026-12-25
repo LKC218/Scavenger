@@ -126,8 +126,6 @@ export function createAirHome(root) {
   let paused = false;
   let clean = false;
   let map = false;
-  let line = false;
-  let cut = false;
   let blocked = false;
   let diorama;
   let overviewStage;
@@ -162,7 +160,7 @@ export function createAirHome(root) {
       applyStylized540pCanvas(diorama.renderer, 'full', canvas.clientWidth, canvas.clientHeight);
       requestOverview();
     } else {
-      const comp = composition(selected, canvas.clientWidth, canvas.clientHeight, clean, cut);
+      const comp = composition(selected, canvas.clientWidth, canvas.clientHeight, clean);
       diorama.resize(canvas.clientWidth, canvas.clientHeight, 1, comp);
     }
   }
@@ -227,14 +225,6 @@ export function createAirHome(root) {
     status.hidden = !status.textContent;
   }
 
-  function updateOverviewLines() {
-    terrain?.group.traverse(o => {
-      if (o.isMesh) {
-        for (const mat of [].concat(o.material)) mat.wireframe = line;
-      }
-    });
-    if (map) requestOverview();
-  }
 
   function reset() {
     rot = 0;
@@ -299,7 +289,7 @@ export function createAirHome(root) {
     if (map) toggleMap();
     if (diorama) {
       updateDioramaViewport();
-      diorama.setState({ reduced: still(), trace: line });
+      diorama.setState({ reduced: still() });
       diorama.show(index, dir, initial || still());
       if (!initial && index !== prev) playShutter(dir);
     }
@@ -330,7 +320,6 @@ export function createAirHome(root) {
       .then(result => {
         terrain = result;
         overviewStage.scene.add(terrain.group);
-        updateOverviewLines();
         showStatus();
       })
       .catch(error => {
@@ -354,7 +343,7 @@ export function createAirHome(root) {
       timer = setInterval(clock, 1000);
       mapLast = 0;
       if (diorama) {
-        diorama.setState({ reduced: still(), trace: line });
+        diorama.setState({ reduced: still() });
         updateDioramaViewport();
         diorama.activate(!map);
         if (map) requestOverview();
@@ -408,21 +397,6 @@ export function createAirHome(root) {
   $('#air-hide').onclick = () => setClean(true);
   $('#air-restore').onclick = () => setClean(false);
   tools.onclick = () => setMenu(menu.hidden);
-  $('#air-cut').onclick = () => {
-    cut = !cut;
-    $('#air-cut').setAttribute('aria-pressed', String(cut));
-    if (map) toggleMap();
-    if (diorama) {
-      updateDioramaViewport();
-      diorama.show(selected, 1, still());
-    }
-  };
-  $('#air-line').onclick = () => {
-    line = !line;
-    $('#air-line').setAttribute('aria-pressed', String(line));
-    diorama?.setState({ reduced: still(), trace: line });
-    updateOverviewLines();
-  };
   $('#air-pause').onclick = () => {
     paused = !paused;
     $('#air-pause').setAttribute('aria-pressed', String(paused));
@@ -469,7 +443,7 @@ export function createAirHome(root) {
       e.target.closest?.('input,textarea,[contenteditable=true]')
     ) return;
     const key = e.key.toLowerCase();
-    if (e.repeat && ['c', 'l', 'p', 'x'].includes(key)) return;
+    if (e.repeat && ['p', 'x'].includes(key)) return;
     if (key === 'escape') {
       if (!menu.hidden) { setMenu(false); tools.focus(); }
       else if (clean) setClean(false);
@@ -477,8 +451,6 @@ export function createAirHome(root) {
       else return;
     } else if (key === 'x') setClean(!clean);
     else if (key === 'r') reset();
-    else if (key === 'c') $('#air-cut').click();
-    else if (key === 'l') $('#air-line').click();
     else if (key === 'p') $('#air-pause').click();
     else if (key === 'arrowleft' || key === 'arrowright') {
       if (e.target.closest?.('#lobby-mode-strip,.air-head,#air-menu') || !diorama) return;
@@ -523,8 +495,6 @@ export function createAirHome(root) {
         samples: terrain?.samples,
         canvas: [canvas.width, canvas.height],
         overview: map,
-        cut,
-        line,
         paused,
         clean,
         yaw: map ? mapYaw.target : rot,
@@ -550,7 +520,6 @@ export function airHomeDevTab(airHome) {
         '机场大厅  /  V014 原创程序化地标展件',
         '',
         '展示地貌  ' + (state.slug || '加载中'),
-        '剖切模式  ' + (state.cut ? '开启' : '关闭'),
         '绘制状态  ' + (state.rendering ? '连续绘制' : state.active ? '按需绘制' : '已暂停'),
         '画布  ' + state.canvas.join(' × '),
         '三角面  ' + (state.triangles || 0),
@@ -558,8 +527,8 @@ export function airHomeDevTab(airHome) {
         '全图建筑  ' + (state.buildings || 0),
         '绘制调用  ' + (state.calls || 0),
         '',
-        '左右键切换机场与湖岸，C 剖切，R 复位',
-        'L 线稿，P 暂停，X 隐藏界面',
+        '左右键切换机场与湖岸，R 复位',
+        'P 暂停，X 隐藏界面',
       ].join('\n');
       return { el };
     },

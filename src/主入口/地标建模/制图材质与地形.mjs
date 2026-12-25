@@ -34,10 +34,8 @@ export function createModelMaterial(sharedUniforms, opts = {}) {
     clippingPlanes: opts.clippingPlanes || [],
     clipShadows: true,
   });
-  mat.customProgramCacheKey = () => `scv-arch-solid-v2-${opts.key || 'std'}`;
+  mat.customProgramCacheKey = () => `scv-arch-solid-v3-${opts.key || 'std'}`;
   mat.onBeforeCompile = shader => {
-    shader.uniforms.uCutActive = sharedUniforms.uCutActive;
-    shader.uniforms.uCutPlane = sharedUniforms.uCutPlane;
     shader.uniforms.uFadeRadius = sharedUniforms.uFadeRadius;
     shader.uniforms.uFadeCenter = sharedUniforms.uFadeCenter;
     shader.vertexShader = shader.vertexShader
@@ -51,8 +49,6 @@ vScvWorldNrm = normalize(mat3(modelMatrix) * objectNormal);`);
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uCutActive;
-uniform vec4 uCutPlane;
 uniform float uFadeRadius;
 uniform vec2 uFadeCenter;
 varying vec3 vScvWorldPos;
@@ -69,19 +65,7 @@ float scvGrain = (scvHash(floor(vScvWorldPos * 12.0)) - 0.5) * mix(0.006, 0.024,
 diffuseColor.rgb += scvGrain;
 // 扎实的建筑底脚接触 AO（强化沉稳抓地感）
 float scvFootAo = smoothstep(-0.25, 1.65, vScvWorldPos.y);
-diffuseColor.rgb *= mix(0.84, 1.0, scvFootAo);
-// 建筑制图级剖切表现：内部背面保持干净温暖灰素模，仅在切口边缘 0.18 单位绘深墨切口 + 细黄线
-if (uCutActive > 0.5) {
-  float cutDist = abs(dot(vScvWorldPos, uCutPlane.xyz) + uCutPlane.w);
-  if (!gl_FrontFacing) {
-    float innerGrad = mix(0.76, 0.92, clamp(vScvWorldPos.y / 14.0, 0.0, 1.0));
-    diffuseColor.rgb = vec3(0.68, 0.72, 0.76) * innerGrad;
-  }
-  float rimInk = 1.0 - smoothstep(0.05, 0.22, cutDist);
-  float rimYellow = 1.0 - smoothstep(0.01, 0.075, cutDist);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.14, 0.17, 0.21), rimInk * 0.92);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.99, 0.93, 0.04), rimYellow * 0.85);
-}`)
+diffuseColor.rgb *= mix(0.84, 1.0, scvFootAo);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 float scvDist = length((vScvWorldPos.xz - uFadeCenter) / max(1.0, uFadeRadius));
 float scvFog = smoothstep(0.78, 1.25, scvDist);

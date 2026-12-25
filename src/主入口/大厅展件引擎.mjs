@@ -12,12 +12,12 @@ const SCENES = [
 ];
 
 /**
- * 计算每座地标在不同画幅、沉浸模式（clean）与剖切模式（cut）下的非对称建筑摄影构图：
+ * 计算每座地标在不同画幅与沉浸模式（clean）下的非对称建筑摄影构图：
  * - 默认 16:9 / 21:9 桌面端采用「左空右重」移轴构图：左侧 0%-42% 留出干净纸白与水平引导轴，
  *   右侧 42%-100% 拔起高精度建筑巨构群并切入背景巨字与信号黄日轮；
- * - 启用 clean（X 隐藏界面）或 cut（C 剖切模式）时自动居中收放展示。
+ * - 启用 clean（X 隐藏界面）时自动居中收放展示。
  */
-export function composition(index, width, height, clean = false, cut = false) {
+export function composition(index, width, height, clean = false) {
   const aspect = width / Math.max(1, height);
   const portrait = aspect < 1.1;
   const wide = aspect > 2.0;
@@ -25,8 +25,8 @@ export function composition(index, width, height, clean = false, cut = false) {
   // 各站点的微调移轴系数（正 shiftX 把画面内容推向右侧；负 shiftY 把内容略往下移避开顶部导航栏）
   const { shiftX: baseShiftX, shiftY: baseShiftY } = SCENES[index] ?? SCENES[0];
 
-  let shiftX = portrait ? 0 : clean ? 0.015 : cut ? 0.14 : wide ? baseShiftX * 0.88 : baseShiftX;
-  let shiftY = portrait ? 0.08 : cut ? -0.045 : baseShiftY;
+  let shiftX = portrait ? 0 : clean ? 0.015 : wide ? baseShiftX * 0.88 : baseShiftX;
+  let shiftY = portrait ? 0.08 : baseShiftY;
   const fov = portrait ? 38 : wide ? 31 : 33;
 
   return {
@@ -35,7 +35,6 @@ export function composition(index, width, height, clean = false, cut = false) {
     height,
     aspect,
     clean,
-    cut,
     fov,
     shiftX,
     shiftY,
@@ -46,7 +45,7 @@ export function composition(index, width, height, clean = false, cut = false) {
  * 作战大厅程序化地标展件引擎（V014）：
  * - 严格遵守 stylized-540p-v1 渲染基线（540p 垂直分辨率、pixelRatio = 1、ACESFilmic 1.05）；
  * - 仅在激活态运行 RAF，遮挡/切页/开转盘期间严格停帧（0 DrawCall 增量）；
- * - 支持机场与湖岸展件切换、拖拽旋转、缩放、C 剖切、L 线稿与 P 暂停。
+ * - 支持机场与湖岸展件切换、拖拽旋转、缩放、P 暂停与 R 复位。
  */
 export function createDiorama(canvas, onEvent = () => {}) {
   const renderer = new T.WebGLRenderer({
@@ -60,7 +59,6 @@ export function createDiorama(canvas, onEvent = () => {}) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.localClippingEnabled = true;
 
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(33, 16 / 9, 0.5, 220);
@@ -91,11 +89,8 @@ export function createDiorama(canvas, onEvent = () => {}) {
   const stageRoot = new T.Group();
   scene.add(stageRoot);
 
-  // 共享着色器与剖切平面控制（uCutPlane 用于在切口边缘绘出建筑制图级深墨+细黄断面边）
-  const clipPlane = new T.Plane(new T.Vector3(0, 0, -1), 1000);
+  // 共享着色器雾化边缘参数
   const sharedUniforms = {
-    uCutActive: { value: 0 },
-    uCutPlane: { value: new T.Vector4(0, 0, -1, 1000) },
     uFadeRadius: { value: 44 },
     uFadeCenter: { value: new T.Vector2(0, 0) },
   };
@@ -112,9 +107,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
   let currentIndex = 0;
   let active = false;
   let reduced = false;
-  let trace = false;
-  let cutEnabled = false;
-  let comp = composition(0, 960, 540, false, false);
+  let comp = composition(0, 960, 540, false);
   let rafId = 0;
   let lastTime = 0;
   let animTime = 0;
@@ -129,10 +122,8 @@ export function createDiorama(canvas, onEvent = () => {}) {
     if (!builtScenes[idx]) {
       const built = SCENES[idx].build({
         sharedUniforms,
-        clipPlane,
         requestRender: () => {
           if (active && !disposed && builtScenes[currentIndex] === built) {
-            applyWireframe(built);
             renderOnce(performance.now());
           }
         },
@@ -142,34 +133,6 @@ export function createDiorama(canvas, onEvent = () => {}) {
       builtScenes[idx] = built;
     }
     return builtScenes[idx];
-  }
-
-  function applyWireframe(entry) {
-    if (!entry) return;
-    entry.group.traverse(obj => {
-      if (obj.isMesh && obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        for (const m of mats) {
-          if ('wireframe' in m) m.wireframe = trace;
-        }
-      }
-    });
-  }
-
-  function applyClipState(entry) {
-    if (!entry) return;
-    sharedUniforms.uCutActive.value = cutEnabled ? 1 : 0;
-    if (cutEnabled && entry.cutPlane) {
-      clipPlane.normal.copy(entry.cutPlane.normal).normalize();
-      clipPlane.constant = entry.cutPlane.constant;
-      sharedUniforms.uCutPlane.value.set(clipPlane.normal.x, clipPlane.normal.y, clipPlane.normal.z, clipPlane.constant);
-      if (entry.cutIndicator) entry.cutIndicator.visible = true;
-    } else {
-      clipPlane.normal.set(0, 0, -1);
-      clipPlane.constant = 1000;
-      sharedUniforms.uCutPlane.value.set(0, 0, -1, 1000);
-      if (entry.cutIndicator) entry.cutIndicator.visible = false;
-    }
   }
 
   function applyCameraProjection(entry) {
@@ -210,7 +173,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
     const zoom = reduced ? zoomSpring.snap() : zoomSpring.step(dt);
     const enter = reduced ? enterSpring.snap() : enterSpring.step(dt);
 
-    const cfg = cutEnabled && entry.cutCamera ? entry.cutCamera : entry.camera;
+    const cfg = entry.camera;
     const target = cfg.target;
     const baseAz = cfg.azimuth;
     const baseEl = cfg.elevation;
@@ -305,12 +268,8 @@ export function createDiorama(canvas, onEvent = () => {}) {
     resize(w, h, _pr, nextComp) {
       canvasCssW = Math.max(1, w);
       canvasCssH = Math.max(1, h);
-      if (nextComp) {
-        comp = nextComp;
-        cutEnabled = Boolean(nextComp.cut);
-      }
+      if (nextComp) comp = nextComp;
       const entry = ensureScene(currentIndex);
-      applyClipState(entry);
       applyCameraProjection(entry);
       if (active) renderOnce(performance.now());
     },
@@ -339,8 +298,6 @@ export function createDiorama(canvas, onEvent = () => {}) {
         enterSpring.target = 0;
       }
 
-      applyClipState(entry);
-      applyWireframe(entry);
       applyCameraProjection(entry);
       if (active) {
         renderOnce(performance.now());
@@ -363,10 +320,6 @@ export function createDiorama(canvas, onEvent = () => {}) {
 
     setState(opts = {}) {
       if (typeof opts.reduced === 'boolean') reduced = opts.reduced;
-      if (typeof opts.trace === 'boolean') {
-        trace = opts.trace;
-        applyWireframe(builtScenes[currentIndex]);
-      }
       if (active) renderOnce(performance.now());
     },
 
