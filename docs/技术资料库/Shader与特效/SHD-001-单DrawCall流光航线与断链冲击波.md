@@ -36,13 +36,13 @@ vec2 opticalMicroPacket(float coord, float headPos, float tailLen) {
 
 - **DrawCall**：恒定 `1`（无论 20 条还是 500 条链路）。
 - **CPU 开销**：常态仅更新 `uTime` 1 个浮点数；断链事件仅做一次 `Float32Array.fill` + `needsUpdate = true`。
-- **GPU 成本**：纯解析指数运算，无纹理采样，680p 分辨率下耗时可忽略。
+- **GPU 成本**：纯解析指数运算，无纹理采样，当前 540p 下的耗时需单独实测。
 
 ## 4. Scavenger 适配与红线
 
 - **配色映射**：可在 `/dev/tech-vault?id=SHD-001` 一键切换「参考冰蓝」与「Scavenger 烟炭双金（`#f0d372` / `#38e5c0` / `#ff5266`）」对照实机观感。
 - **HDR Bloom 协同**：脉冲尖峰 `nose` 增益可推至 `1.45 ~ 2.0`，精确越过 `bloomThreshold: 1.35`（见 [渲染基线.mjs](../../../src/程序化地图/渲染基线.mjs)）触发轻柔辉光，底线亮度保持在 `0.25 ~ 0.65` 绝不误泛光。
-- **680p 清晰度**：细线在 680p 下容易断像素，建议实战中使用屏幕宽度可控的薄带面片（Ribbon）或双层叠加，而非 1px `gl.LINES`。
+- **540p 清晰度**：细线在 540p 下容易断像素，建议实战中使用屏幕宽度可控的薄带面片（Ribbon）或双层叠加，而非 1px `gl.LINES`。
 
 ## 5. 关联源码与演进记录
 

@@ -77,10 +77,10 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="reports/大厅双站与机坪清理-V014-2807aee8/01-空军基地中枢.jpg" alt="Scavenger 4A 机场大厅与三维展件" width="100%" />
+      <img src="reports/首页双站全局精修-V017-79bfea02/机场首页1920.jpg" alt="Scavenger 4A 机场大厅与三维展件" width="100%" />
       <br />
-      <strong>✈️ 4A 机场大厅 V014（<code>127.0.0.1:8800/</code>）</strong><br />
-      <sub>纸白制图界面叠加 Airbase 地形和两座可旋转展件。底部切换空军基地与湖岸，左下查看战区总览，右下打开模型工具。左侧出击模式与武器库编队保持独立。</sub>
+      <strong>✈️ 4A 机场大厅 V017（<code>127.0.0.1:8800/</code>）</strong><br />
+      <sub>两座植绒树景观沙盘各藏着四只丧尸。指向人偶滚轮放大，按 R 复位。底部切换空军基地与湖岸，左下查看战区总览，右下打开模型工具。左侧出击模式与武器库编队保持独立。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/armory-v005-b116a3.webp" alt="Scavenger 4B 129 车全景沉浸机库武器库" width="100%" />
@@ -103,7 +103,7 @@
 </div>
 
 - **武器资料库与百科（`weapon-vault-v1`）**：轻量化图文索引位于 [docs/武器资料库/](docs/武器资料库/README.md)，挂载 `/codex`（玩家百科）与 `/dev/weapon-vault`（Agent 研究档案），并支持离线单文件 HTML 图鉴导出。
-- **技术资料库（`tech-vault-v1`）**：汇聚 15 项可复用 GLSL Shader、微交互、性能优化与外部参考拆解，位于 [docs/技术资料库/](docs/技术资料库/README.md) 与 `/dev/tech-vault`（支持在线 GLSL 热编译与 540p 对比）。
+- **技术资料库（`tech-vault-v1`）**：汇聚可复用 GLSL Shader、微交互、性能优化与外部参考拆解，位于 [docs/技术资料库/](docs/技术资料库/README.md) 与 `/dev/tech-vault`（支持在线 GLSL 热编译与 540p 对比）。
 - **多页响应式开发者测试面板（`dev-panel-v1`）**：默认关闭态零 DOM / 零定时器 / 零 DrawCall，按 `F8` / `Ctrl+\`` 懒加载唤醒，收口渲染、尸群、空运、经济与空战等全部后台实验调控。
 
 ---
@@ -118,7 +118,7 @@
       <img src="docs/assets/readme/workboard-18800-kanban.webp" alt="Scavenger 18800 工作任务看板主视图" width="100%" />
       <br />
       <strong>🧩 烟炭双金看板与推进态势</strong><br />
-      <sub>只读复用 <code>/ui/*</code> 唯一设计令牌与三楔盾品牌标；左侧推进态势卡实时快筛待审 / 待测 / 冲突项，8 列人机双闸门自动折叠空列且支持跨列拖拽流转，聚合父单进度、子单父标与前置阻塞状态。</sub>
+      <sub>只读复用 <code>/ui/*</code> 唯一设计令牌与秃鹫品牌图标；左侧推进态势卡实时快筛待审 / 待测 / 冲突项，8 列人机双闸门自动折叠空列且支持跨列拖拽流转，聚合父单进度、子单父标与前置阻塞状态。</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/readme/workboard-18800-drawer.webp" alt="Scavenger 18800 工作项双栏详情抽屉与父子拆单" width="100%" />
@@ -156,7 +156,7 @@
 ```mermaid
 flowchart LR
     CMD["启动Scavenger.cmd\n唯一主服务 127.0.0.1:8800"]
-    CMD --> Lobby["/ 作战大厅 V014 (4A)\n机场展台 · 编队与入口"]
+    CMD --> Lobby["/ 作战大厅 (4A)\n机场展台 · 编队与入口"]
     CMD --> Armory["/armory 武器库 (4B)\n129 车沉浸机库 · 图鉴"]
     CMD --> Play["/play 9km 实战 (4C)\n540p 战场 · 空运 · 尸潮"]
     CMD --> Codex["/codex 装备百科\n图文考据 · 3D 联动"]
@@ -177,7 +177,7 @@ Scavenger/
 ├─ 启动工作任务看板.cmd               # 独立多 AI Agent 协作看板一键入口 (127.0.0.1:18800)
 ├─ AGENTS.md                         # 项目协作规则、跨会话保护与全仓质量门禁总纲
 ├─ src/                              # 正式运行时与前端核心源码（原生 ES Modules，零构建）
-│  ├─ 主入口/                        # 4A 作战大厅 V014 (/)、4B 沉浸机库武器库 (/armory)、/settings
+│  ├─ 主入口/                        # 4A 作战大厅 (/)、4B 沉浸机库武器库 (/armory)、/settings
 │  ├─ 程序化地图/                    # 4C 9km 实战总线（18 子模块）、渲染基线、V004 空运/经济、迷雾、尸群、弹坑与爆炸
 │  ├─ 程序化载具/ & 程序化丧尸/      # 129 车 .scvveh 与 14 款丧尸流式加载、风格化材质与检视台
 │  ├─ 交互系统/                      # RTS/RTT 键鼠仲裁、编组队列、8 槽轮盘、高清标绘与 DualSense WebHID 驱动
@@ -196,8 +196,8 @@ Scavenger/
 ├─ docs/                             # 正式策划、规范（UI/渲染/数值/架构/面板）、武器与技术资料库、界面预览
 ├─ reports/                          # 离线自包含 HTML 验证报告、武器离线图鉴与每日开发看板
 ├─ research/                         # 来源台账、观察记录与核验元数据（不作为运行时依赖）
-├─ public/assets/                    # 内置可玩运行资产包（9km 地图 B4、129 车 V3、14 丧尸、历史大厅视频、音效与特效图集）
-├─ .agents/skills/                   # 项目级 AI 协作技能（workboard-item-*、daily-dev-log）
+├─ public/assets/                    # 内置可玩运行资产包（9km 地图 B4、129 车 V3、14 丧尸、音效与特效图集）
+├─ .agents/skills/                   # 项目级 AI 技能（fixed-wing-design、workboard-item-*、daily-dev-log）
 └─ local-data/  (Git 忽略)           # 本机原始大体积提取批次、离线重编工程、高清档案与运行缓存
 ```
 
@@ -222,7 +222,9 @@ python -X utf8 -B scripts/启动主服务.py play --open
 python -X utf8 -B scripts/工作项看板/启动看板服务.py serve --open --panel
 ```
 
-> **开箱即玩说明**：仓库 `public/assets/` 已内置完整可玩运行时资产（9km 地图 B4 归档 `72.9 MiB`、129 车 V3 流式归档与兵牌 `82.2 MiB`、历史大厅 Loop 视频 `10.1 MiB`、14 款丧尸与广告牌 `10.0 MiB`、精简 Three.js 0.187.0、61 个原样音频与爆炸体积云图集，总计约 **`185.5 MiB`**）。仅需 **Python 3.11+**（零 `npm install`、零前端构建），`git clone` 后直接运行上方命令即可完整体验 `/play`、`/armory`、`/codex`、`/editor`、`/settings`、`/ui-spec` 与全部 `/dev/*` 试验台；主服务默认优先读取 `local-data/` 研发产物，缺失时自动回退 `public/assets/`（可用 `--assets-source public` 强制纯净模式）。如需参与离线大地图/载具重编，再参阅 [多人协作方案](docs/多人协作方案.md)。
+> **开箱即玩说明**：仓库 `public/assets/` 已内置完整可玩运行时资产（9km 地图 B4 归档 `72.9 MiB`、129 车 V3 流式归档与兵牌 `82.2 MiB`、14 款丧尸与广告牌 `10.0 MiB`、精简 Three.js 0.187.0、67 个原样音频与爆炸体积云图集，详见[运行资产清单](public/assets/runtime-assets-manifest.json)）。仅需 **Python 3.11+**（零 `npm install`、零前端构建），`git clone` 后直接运行上方命令即可完整体验 `/play`、`/armory`、`/codex`、`/editor`、`/settings`、`/ui-spec` 与全部 `/dev/*` 试验台；主服务默认优先读取 `local-data/` 研发产物，缺失时自动回退 `public/assets/`（可用 `--assets-source public` 强制纯净模式）。如需参与离线大地图/载具重编，再参阅 [多人协作方案](docs/多人协作方案.md)。
+
+历史大厅视频只在原验收环境中留存，Git 不分发该文件。复核制图终端 V009 的旧视频链接需要原凭证，当前大厅不加载它。
 
 ### 2. 日常结构门禁与验收命令
 
@@ -233,7 +235,13 @@ python -X utf8 -B scripts/检查项目结构.py
 # frontend-arch-v1 原生 ESM 模块粒度、零环依赖与行数水位基线门禁
 python -X utf8 -B scripts/检查代码规范.py
 
-# 离线可视化报告完整性检查
+# 规范检查正反例，使用内存样例，不写回行数基线
+python -X utf8 -B scripts/验证规范检查.py
+
+# 跨机交接提示。Git 不在 PATH 时通过 --git 指定本机 Git 可执行文件
+python -X utf8 -B scripts/检查协作交接.py
+
+# RESTAND 专题报告完整性检查
 python -X utf8 -B scripts/检查报告.py
 
 # Chrome / Edge 双浏览器 8800 主服务全链路验收（含 4A / 4B / 4C / 编辑器 / UI 规范台）

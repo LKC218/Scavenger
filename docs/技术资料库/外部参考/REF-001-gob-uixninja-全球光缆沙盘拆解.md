@@ -31,4 +31,4 @@
   - 网格分桶拾取 → 适用于 9km 地图高密度单位/航点拾取（详见 `PERF-001`）。
 - **明确取舍（严守红线）**：
   - **不照搬冰蓝赛博配色**：移植到 Scavenger 时必须映射至 `Code SSOT V2.2` 的「A3 烟炭双金」与 7 维通道色体系。
-  - **不滥用多 WebGL Context**：战场上绝不给普通 UI 卡片单独开 WebGL Context，继续坚持 680p 3D 层 × 原生 DPR 2D/DOM 层严格分离。
+  - **不滥用多 WebGL Context**：战场上绝不给普通 UI 卡片单独开 WebGL Context，继续坚持 540p 3D 层 × 原生 DPR 2D/DOM 层严格分离。

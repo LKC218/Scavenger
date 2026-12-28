@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -51,9 +50,8 @@ MJS_HARD_MAX_LINES = 1500
 HTML_INLINE_JS_MAX_LINES = 100
 CODE_DOC_EXTS = {".mjs", ".js", ".html", ".css", ".md", ".svg", ".json"}
 
-IMPORT_SPEC_RE = re.compile(
-    r"""(?:import|export)\s+(?:[^'"\n]+?\s+from\s+)?['"]([^'"\n]+)['"]|import\s*\(\s*['"]([^'"\n]+)['"]\s*\)"""
-)
+# 静态 import 和 export ... from 由 Node 的模块解析器读取，另补字面量动态导入。
+DYNAMIC_IMPORT_RE = re.compile(r"""\bimport\s*\(\s*(['"])([^'"\n]+)\1\s*[,)]""")
 MJS_QUERY_RE = re.compile(r"""(['"])([^'"\n]*\.mjs\?[^'"\n]+)\1""")
 SCRIPT_TAG_RE = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.DOTALL | re.IGNORECASE)
 IMPORTMAP_TYPE_RE = re.compile(r"""\btype\s*=\s*(['"])importmap\1""", re.IGNORECASE)
@@ -117,6 +115,21 @@ def check_node_syntax(mjs_files: list[Path], errors: list[str]) -> None:
                 errors.append(f"JS 语法校验失败（node --check）：{hit[0]} -> {hit[1]}")
 
 
+def run_module_probe(mode: str, data: str):
+    """一次批量解析，避免逐个启动 Node。解析器不可用时禁止用空依赖图放行。"""
+    probe = Path(__file__).with_name("核验前端模块.mjs")
+    try:
+        result = subprocess.run(
+            ["node", "--experimental-vm-modules", "--no-warnings", str(probe), mode],
+            cwd=ROOT, input=data, capture_output=True, encoding="utf-8", timeout=30,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or f"Node 退出码 {result.returncode}")
+        return json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        raise RuntimeError(f"无法运行 Node 前端检查 {mode}，{exc}") from exc
+
+
 def resolve_local_mjs_spec(importer: Path, spec: str, active_map: dict[Path, str]) -> str | None:
     clean = spec.split("?", 1)[0].split("#", 1)[0]
     if not clean.endswith(".mjs"):
@@ -127,26 +140,27 @@ def resolve_local_mjs_spec(importer: Path, spec: str, active_map: dict[Path, str
         target = (ROOT / clean.lstrip("/")).resolve()
     elif clean.startswith("/ui/"):
         target = (SRC_DIR / "界面规范" / clean[len("/ui/") :]).resolve()
+    elif clean == "/compressed-loader.mjs":
+        target = (SRC_DIR / "资源加载" / "压缩模型加载.mjs").resolve()
     else:
         return None
     return active_map.get(target)
 
 
-def find_import_cycles(mjs_files: list[Path]) -> list[list[str]]:
+def import_graph(mjs_files: list[Path]) -> dict[str, set[str]]:
     active_map = {p.resolve(): p.relative_to(ROOT).as_posix() for p in mjs_files}
-    graph: dict[str, list[str]] = defaultdict(list)
+    sources = {rel: p.read_text(encoding="utf-8") for p, rel in active_map.items()}
+    static = run_module_probe("imports", json.dumps(sources, ensure_ascii=False))
+    graph: dict[str, set[str]] = {}
+    for p, rel in active_map.items():
+        specs = set(static[rel])
+        specs.update(m.group(2) for m in DYNAMIC_IMPORT_RE.finditer(sources[rel]))
+        graph[rel] = {target for spec in specs if (target := resolve_local_mjs_spec(p, spec, active_map))}
+    return graph
 
-    for p in mjs_files:
-        rel = active_map[p.resolve()]
-        text = p.read_text(encoding="utf-8", errors="replace")
-        seen_targets: set[str] = set()
-        for m in IMPORT_SPEC_RE.finditer(text):
-            spec = m.group(1) or m.group(2)
-            target_rel = resolve_local_mjs_spec(p, spec, active_map)
-            if target_rel and target_rel not in seen_targets:
-                seen_targets.add(target_rel)
-                graph[rel].append(target_rel)
 
+def find_import_cycles(mjs_files: list[Path]) -> list[list[str]]:
+    graph = import_graph(mjs_files)
     visited: set[str] = set()
     stack: list[str] = []
     on_stack: set[str] = set()
@@ -165,7 +179,7 @@ def find_import_cycles(mjs_files: list[Path]) -> list[list[str]]:
         stack.pop()
         on_stack.remove(node)
 
-    for rel in sorted(active_map.values()):
+    for rel in sorted(graph):
         if rel not in visited:
             dfs(rel)
     return cycles
@@ -230,8 +244,11 @@ def check_frontend_code_standards(
     # 1. 语法与零循环依赖
     if not skip_syntax:
         check_node_syntax(mjs_files, errors)
-    for cycle in find_import_cycles(mjs_files):
-        errors.append("发现活跃 ESM 循环依赖：" + " -> ".join(cycle))
+    try:
+        for cycle in find_import_cycles(mjs_files):
+            errors.append("发现活跃 ESM 循环依赖：" + " -> ".join(cycle))
+    except RuntimeError as exc:
+        errors.append(f"无法完成 ESM 依赖核验：{exc}")
 
     # 2. 禁止站内 .mjs?v=... 查询参数 + .mjs 行数水位检查
     for fp in mjs_files:
@@ -303,41 +320,37 @@ def check_frontend_code_standards(
 
 
 def tighten_baseline_file() -> dict:
-    existing = json.loads(BASELINE_PATH.read_text(encoding="utf-8")) if BASELINE_PATH.is_file() else {}
-    old_mjs = dict(existing.get("mjs_max_lines") or {})
-    old_html = dict(existing.get("html_inline_js_max_lines") or {})
-    allowed_assets = list(existing.get("allowed_legacy_assets") or ["src/主入口/战区实景底图.jpg"])
-
-    new_mjs: dict[str, int] = {}
-    for fp in iter_active_files({".mjs"}):
-        rel = fp.relative_to(ROOT).as_posix()
-        lines = count_lines(fp.read_text(encoding="utf-8", errors="replace"))
-        if lines > MJS_HARD_MAX_LINES:
-            prev = old_mjs.get(rel)
-            new_mjs[rel] = min(lines, int(prev)) if prev is not None else lines
-
-    new_html: dict[str, int] = {}
-    for fp in iter_active_files({".html"}):
-        rel = fp.relative_to(ROOT).as_posix()
-        inline_lines = count_html_inline_js_lines(fp.read_text(encoding="utf-8", errors="replace"))
-        if inline_lines > HTML_INLINE_JS_MAX_LINES:
-            prev = old_html.get(rel)
-            new_html[rel] = min(inline_lines, int(prev)) if prev is not None else inline_lines
-
-    payload = {
-        "schema": "frontend-arch-v1-ratchet",
-        "policy": {
-            "mjs_soft_warn_lines": MJS_SOFT_WARN_LINES,
-            "mjs_hard_max_lines": MJS_HARD_MAX_LINES,
-            "html_inline_js_max_lines": HTML_INLINE_JS_MAX_LINES,
-            "frozen_dirs": sorted(FROZEN_DIRS),
-            "note": "存量超标文件只降不增；拆解至硬上限内后自动移出基线。",
-        },
-        "mjs_max_lines": dict(sorted(new_mjs.items(), key=lambda kv: (-kv[1], kv[0]))),
-        "html_inline_js_max_lines": dict(sorted(new_html.items(), key=lambda kv: (-kv[1], kv[0]))),
-        "allowed_legacy_assets": sorted(set(allowed_assets)),
-    }
-    BASELINE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    """只允许已有例外缩小或移除。两类文件全部核对成功后才写入。"""
+    original = BASELINE_PATH.read_bytes()
+    payload = json.loads(original)
+    if not isinstance(payload, dict) or payload.get("schema") != "frontend-arch-v1-ratchet":
+        raise ValueError("水位基线缺失或格式不正确")
+    changed = False
+    for suffix, key, maximum, measure in (
+        (".mjs", "mjs_max_lines", MJS_HARD_MAX_LINES, count_lines),
+        (".html", "html_inline_js_max_lines", HTML_INLINE_JS_MAX_LINES, count_html_inline_js_lines),
+    ):
+        previous = payload.get(key)
+        if not isinstance(previous, dict):
+            raise ValueError(f"水位基线缺少有效的 {key}")
+        reduced = {}
+        for fp in iter_active_files({suffix}):
+            rel = fp.relative_to(ROOT).as_posix()
+            lines = measure(fp.read_text(encoding="utf-8"))
+            if lines <= maximum:
+                continue
+            if rel not in previous:
+                raise ValueError(f"禁止为新超限文件自动登记例外：{rel}（{lines} > {maximum}）")
+            if lines > previous[rel]:
+                raise ValueError(f"禁止放宽已有上限：{rel}（{lines} > {previous[rel]}）")
+            reduced[rel] = lines
+        if reduced != previous:
+            changed = True
+            payload[key] = dict(sorted(reduced.items(), key=lambda kv: (-kv[1], kv[0])))
+    if changed:
+        if BASELINE_PATH.read_bytes() != original:
+            raise ValueError("核对期间基线已变化，请重新核对")
+        BASELINE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return payload
 
 
@@ -349,7 +362,12 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.tighten_baseline:
-        payload = tighten_baseline_file()
+        try:
+            payload = tighten_baseline_file()
+        except (ValueError, OSError, TypeError) as exc:
+            message = f"收紧水位基线失败：{exc}"
+            print(json.dumps({"ok": False, "errors": [message]}, ensure_ascii=False) if args.json else message)
+            return 1
         if args.json:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:

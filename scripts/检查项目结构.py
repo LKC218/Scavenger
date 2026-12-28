@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 import sys
+from functools import cache
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -226,9 +227,15 @@ def check_field_terminal(errors, doc_text):
         ("罗盘.mjs", "installFieldCompass"), ("表盘.css", ".ui-field-compass"),
         ("触感.mjs", "installFieldTactile"),
         ("适配.mjs", "watchFieldMotion"),
+        ("载具标注.mjs", "createVehicleMark"), ("载具标注.mjs", "planVehicleMark"),
+        ("载具标注.mjs", "placeVehicleMark"), ("载具标注.mjs", "updateVehicleMark"),
+        ("载具标注.mjs", "drawVehicleMark"), ("载具标注.mjs", "placeStackedMark"),
     ):
         if any(marker not in src for src in (read("制图终端/" + module), demo, doc_text)):
             errors.append(f"制图终端未三向同步 {marker}")
+    if ("载具标注.css" not in read("场内视觉.css") or ".vehicle-mark" not in read("制图终端/载具标注.css")
+            or "vehicle-mark-demo" not in read("index.html") or "载具标注.css" not in doc_text):
+        errors.append("载具标注缺少场内样式、规范台示例或全局规范登记")
     for css, marker in (("表盘.css", "ui-field-terminal"), ("门幕.css", "ui-field-wipe")):
         if ("/ui/制图终端/" + css not in demo or marker not in doc_text
                 or marker not in read("制图终端/" + ("表盘.mjs" if css == "表盘.css" else "转场.mjs"))):
@@ -243,6 +250,12 @@ def check_field_terminal(errors, doc_text):
         errors.append("制图终端缺少 YHMX 许可")
     home = read("../主入口/index.html")
     entry = read("../主入口/主入口.mjs")
+    wordmark = read("大厅字标.mjs")
+    if any("createLobbyWordmark" not in source for source in (wordmark, read("../主入口/机场大厅.mjs"), demo, doc_text)):
+        errors.append("SCAVENGER 主字标须同步到共享矢量源、机场大厅、规范台与全局 UI 规范")
+    letters = re.findall(r'<g\b[^>]*\bdata-letter="([A-Z])"', wordmark)
+    if "".join(letters) != "SCAVENGER" or 'aria-label="SCAVENGER"' not in home:
+        errors.append("作战大厅字标的字母顺序或标题朗读名称不完整")
     for marker in ("机场大厅.css", 'id="air-scene"', 'id="air-map"', 'id="air-sites"', 'id="lobby-shutter-overlay"'):
         if marker not in home:
             errors.append(f"机场大厅缺少 {marker}")
@@ -270,6 +283,33 @@ def check_field_terminal(errors, doc_text):
     for mod in ("结构构件库.mjs", "建筑总成与现场白模.mjs", "制图材质与地形.mjs", "场景-空军基地.mjs", "场景-城区湖岸.mjs"):
         if not (ROOT / "src/主入口/地标建模" / mod).is_file():
             errors.append(f"大厅原创地标建模缺少模块 src/主入口/地标建模/{mod}")
+
+
+def check_brand_assets(icons_text, doc_text, errors):
+    """独立首帧、标签图标与文档横幅在模块加载前可见，须逐一核对静态轮廓。"""
+    brand = "scavenger-vulture-v2"
+    layer = re.search(r"BRAND_LOGO_LAYERS\s*=\s*Object\.freeze\(\{\s*vulture:\s*'([^']+)'", icons_text)
+    if not layer or f"id: '{brand}'" not in icons_text or brand not in doc_text:
+        errors.append("正式品牌元数据、秃鹫路径或 UI 规范登记缺失")
+        return
+    glyph = layer.group(1)
+    for rel in ("src/界面规范/favicon.svg", "src/资料库/favicon.svg",
+                "src/程序化地图/预览入口.html", "docs/assets/readme/banner-scavenger.svg"):
+        file = ROOT / rel
+        text = file.read_text(encoding="utf-8") if file.is_file() else ""
+        if rel.endswith(".html"):
+            curtain = re.search(r'<section\s+id="scv-boot-curtain".*?</section>', text, re.S)
+            text = curtain.group() if curtain else ""
+        if not rel.endswith("favicon.svg"):
+            logo = re.search(rf'<svg\b[^>]*data-brand-logo="{brand}"[^>]*>.*?</svg>', text, re.S)
+            text = logo.group() if logo else ""
+            if 'viewBox="0 0 120 120"' not in text:
+                errors.append(f"{rel} 缺少正式秃鹫图标或画幅错误")
+        if re.findall(r'<path\b[^>]*\sd="([^"]+)"', text) != [glyph] or 'fill-rule="evenodd"' not in text:
+            errors.append(f"{rel} 的品牌轮廓与 BRAND_LOGO_LAYERS.vulture 不同源")
+    css = (ROOT / "src/界面规范/组件.css").read_text(encoding="utf-8")
+    if not re.search(r'\.ui-portrait-face-back::before\s*\{[^}]*url\("/ui/favicon.svg"\)', css):
+        errors.append("部署卡背应复用正式品牌图标 /ui/favicon.svg")
 
 
 def check_ui_spec_sync(errors, nav_text):
@@ -336,37 +376,7 @@ def check_ui_spec_sync(errors, nav_text):
                 errors.append(f"src/界面规范/图标与标绘.mjs 缺少品牌标识程序化导出：{brand_api}")
             elif doc_text and brand_api not in doc_text:
                 errors.append(f"docs/全局UI-UX规范.md 缺少品牌标识导出登记：{brand_api}")
-        if not (ROOT / "src/界面规范/favicon.svg").is_file():
-            errors.append("缺少全站唯一品牌标签图标单源：src/界面规范/favicon.svg")
-        play_html = ROOT / "src/程序化地图/预览入口.html"
-        if play_html.is_file():
-            play_txt = play_html.read_text(encoding="utf-8")
-            curtain_m = re.search(r'<section\s+id="scv-boot-curtain"[^>]*>.*?</section>', play_txt, flags=re.DOTALL)
-            if not curtain_m:
-                errors.append("src/程序化地图/预览入口.html 缺少加载帷幕节点 #scv-boot-curtain")
-            else:
-                curtain_html = curtain_m.group(0)
-                if 'data-brand-logo="bio-purge-triad-shield"' not in curtain_html:
-                    errors.append("加载帷幕 #scv-boot-curtain 必须使用正式品牌标识 bio-purge-triad-shield")
-                if 'viewBox="0 0 32 32"' in curtain_html:
-                    errors.append("加载帷幕 #scv-boot-curtain 禁止保留旧 32x32 占位盾牌 SVG")
-                layers_m = re.search(r"BRAND_LOGO_LAYERS\s*=\s*Object\.freeze\(\{(.*?)\n\}\);", icons_text, flags=re.DOTALL)
-                if not layers_m:
-                    errors.append("src/界面规范/图标与标绘.mjs 缺少 BRAND_LOGO_LAYERS 几何源定义")
-                else:
-                    layers_body = layers_m.group(1)
-                    expected_paths = []
-                    for layer_key in ("shieldOuter", "shieldRing", "core"):
-                        km = re.search(rf"\b{layer_key}\s*:\s*'([^']+)'", layers_body)
-                        if km:
-                            expected_paths.append((layer_key, km.group(1)))
-                    wedges_m = re.search(r"wedges\s*:\s*Object\.freeze\(\[(.*?)\]\)", layers_body, flags=re.DOTALL)
-                    if wedges_m:
-                        for idx, wd in enumerate(re.findall(r"'([^']+)'", wedges_m.group(1))):
-                            expected_paths.append((f"wedge[{idx}]", wd))
-                    for layer_name, path_d in expected_paths:
-                        if path_d not in curtain_html:
-                            errors.append(f"加载帷幕 #scv-boot-curtain 品牌几何与 BRAND_LOGO_LAYERS.{layer_name} 不同源：src/程序化地图/预览入口.html")
+        check_brand_assets(icons_text, doc_text, errors)
         for wep_api in ("resolveWeaponIconKind", "createWeaponIconSvg"):
             if wep_api not in icons_text:
                 errors.append(f"src/界面规范/图标与标绘.mjs 缺少通用武器图标工厂导出：{wep_api}")
@@ -395,13 +405,24 @@ def check_ui_spec_sync(errors, nav_text):
             errors.append("活体规范页脚本必须同源导入 交互控件.mjs：src/界面规范/规范页.mjs")
         # 核心源新增的实战基元、视距标绘原语与偏好键必须在 /ui-spec 与总规范文档同步呈现
         spec_combined = (spec_html.read_text(encoding="utf-8") if spec_html.is_file() else "") + "\n" + js_text
+        recon_ctrl = ROOT / "src/界面规范/控件/输入模式与焦点导航.mjs"
+        recon_source = recon_ctrl.read_text(encoding="utf-8") if recon_ctrl.is_file() else ""
+        for state, mode in (("recon", "recon_point"), ("reconSweep", "recon_sweep"),
+                            ("sideHold", "side_hold"), ("sidePoint", "side_point")):
+            if not all(mode in text for text in (recon_source, js_text, doc_text)) or f'data-ctx-state="{state}"' not in spec_combined:
+                errors.append(f"手柄空中任务操作 {mode} 需同步交互控件、活体规范台和全局 UI/UX 规范")
+        for state, mode in (("bombLine", "drag_line"), ("bombPlan", "multi_point")):
+            if (f'data-ctx-state="{state}"' not in spec_combined
+                    or not all("airAction" in text and mode in text for text in (recon_source, spec_combined, doc_text))):
+                errors.append(f"手柄航弹操作 {mode} 需同步交互控件、活体规范台和全局 UI/UX 规范")
         ctrl_text = ctrl_js.read_text(encoding="utf-8") if ctrl_js.is_file() else ""
         for comp_cls in ("ui-brand-lockup", "ui-banner-card", "ui-veh-sprite", "ui-veh-sprite-stage", "ui-rating-pips", "ui-cmd-shell-paged", "ui-cmd-viewport", "ui-cmd-pager", "ui-cmd-pager-indicator", "ui-cmd-wep-grid", "ui-cmd-wep-card", "ui-cmd-util-bar", "ui-cmd-util-btn", "ui-cmd-diamond-hub", "ui-gp-context-bar", "ui-card-cg-badge", "ui-card-min-tick", "is-gp-live-focal", "ui-wheel-svg", "ui-back-home", "ui-vd-card", "ui-vd-card--dossier", "ui-vd-hover", "ui-topbar-tri", "ui-topbar-notch", "ui-topbar-rail", "ui-topbar-ops", "ui-topbar-center", "ui-topbar-ring", "ui-zone-chip", "ui-topbar-sys", "ui-topbar-drawer", "ui-topbar-sat", "ui-topbar-arc-handle", "ui-fps-whisper", "ui-hud-toast", "ui-scroll", "ui-deploy-trigger", "ui-deploy-tray", "ui-deploy-cat-pill", "ui-deploy-section-bar", "ui-portrait-card", "ui-portrait-info-btn", "ui-deploy-inspect-pane", "ui-deploy-pick-banner", "ui-deploy-qty-seg", "ui-deploy-recall-veil", "ui-card-recall-btn", "ui-card-inbound-badge", "ui-pause-drawer", "ui-ctrl-grid", "ui-dev-modal", "ui-settings-shell", "ui-flip-strip", "ui-flip-ink", "is-flip-enhanced", "ui-slot-roll", "ui-slot-roll-track", "ui-reticle-brackets", "ui-spotlight", "ui-motion-card", "ui-motion-drawer", "ui-motion-modal"):
             if comp_cls not in spec_combined:
                 errors.append(f"活体规范台缺少现行实战基元演示（防滞后门禁）：{comp_cls}")
             if doc_text and comp_cls not in doc_text:
                 errors.append(f"docs/全局UI-UX规范.md 缺少现行实战基元登记：{comp_cls}")
-        for brand_ref in ("BRAND_IDENTITY", "createBrandLogoSvg", "createBrandLockup", "drawBrandLogoCanvas"):
+        for brand_ref in ("BRAND_IDENTITY", "BRAND_LOGO_LAYERS", "scavenger-vulture-v2", "createBrandLogoSvg",
+                          "createBrandLockup", "buildBrandFaviconSvgString", "drawBrandLogoCanvas"):
             if brand_ref not in spec_combined:
                 errors.append(f"活体规范台缺少品牌标识程序化体系同步引用（防滞后门禁）：{brand_ref}")
         for ctrl_api in ("syncCmdPagerIndicator", "runCmdPageTransition", "animatePanelHeight", "resolveCardWeightProfile", "createHeavyCardAnimator", "runDeployCardsFlipEntrance", "runDeployInspectPaneMotion", "renderTacticalWheel", "resolveWheelSectorFromVector", "clampWheelVisualCenter", "renderVehicleDetailCard", "renderVehicleHoverCard", "attachDeckHoverCardController", "createInputModeController", "applyInputKeycaps", "createFocusNavigator", "resolveGamepadContextHints", "renderGamepadContextBar", "UI_MOTION_SPEC", "UI_GLASS_LABELS", "createUiMotionController", "createUiGlassController", "toggleOverlayMotion", "enhanceSegmentedFlip", "attachFlipIndicator", "attachPointerSpotlight", "animateNumberDelta", "scrambleText", "ensurePortraitAtlasLoaded", "getPosterAtlasState", "createVehiclePortraitEl"):
@@ -480,6 +501,63 @@ def check_ui_spec_sync(errors, nav_text):
                     errors.append(f"已接入模块禁止私自声明 UNIT_SYMBOLS 或硬编码载具剪影路径：{f_rel}")
 
 
+@cache
+def frontend_checker():
+    path = ROOT / "scripts/检查代码规范.py"
+    spec = importlib.util.spec_from_file_location("scv_code_standards", path)
+    if not path.is_file() or not spec or not spec.loader:
+        raise RuntimeError("无法加载 scripts/检查代码规范.py")
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    return checker
+
+
+def check_current_guidance(errors):
+    """限定到新任务的入口和模板。旧批准件、截图说明和历史文件名保留原值。"""
+    for name in ("AGENTS.md", "README.md", "docs/README.md", "docs/项目结构与开发约定.md",
+                 "docs/大地图肃清-正式策划书.md", "docs/大地图肃清-开发目标与人工验收.md"):
+        path = ROOT / name
+        intro = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if "127.0.0.1:8800/play" not in intro:
+            errors.append(f"主线指引缺少正式实战入口 127.0.0.1:8800/play：{name}")
+        if re.search(r"正式游戏主题和玩法仍待确认|后续所有目标.{0,10}在战术演训原型", intro):
+            errors.append(f"主线指引仍沿用旧原型开发要求：{name}")
+
+    # 仅核对用于新建、执行、提测和入库的现行文本，排除链接中的历史文件名。
+    for name in (
+        ".agents/skills/workboard-item-create/SKILL.md",
+        ".agents/skills/workboard-item-create/references/工作项编写规范与模板.md",
+        ".agents/skills/workboard-item-exec/SKILL.md",
+        ".agents/skills/workboard-item-exec/references/状态流转与协作规程.md",
+        "docs/开发者测试面板规范.md", "docs/研发协作/多Agent协同工作流规程-V2.md",
+        "docs/技术资料库/规范与模板.md", "docs/技术资料库/README.md",
+        "src/工作项看板/应用.mjs", "scripts/工作项看板/数据库.py",
+    ):
+        path = ROOT / name
+        if not path.is_file():
+            errors.append(f"缺少协作入口：{name}")
+            continue
+        current = re.sub(r"\]\([^)\n]*\)", "]", path.read_text(encoding="utf-8"))
+        if re.search(r"(?<!\d)680p(?![a-zA-Z0-9])|Code SSOT V2\.[23](?!\d)", current):
+            errors.append(f"新任务模板或规范引用了旧的画幅或界面版本：{name}")
+
+
+def check_render_table(errors, doc_text):
+    """从冻结参数表逐行读取标准值，忽略排版和括号内的说明。"""
+    expected = {"固定垂直渲染高度": "540", "16:9标准输出": "960×540", "21:9标准输出": "1280×540"}
+    rows = {}
+    for line in doc_text.splitlines():
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = re.sub(r"[\s`*]", "", line).split("|")
+        if len(cells) >= 3 and cells[1] in expected:
+            value = re.split(r"[（(]", cells[2], maxsplit=1)[0]
+            rows.setdefault(cells[1], []).append(value)
+    for key, value in expected.items():
+        if rows.get(key) != [value]:
+            errors.append(f"渲染规范表中 {key} 应只登记一次且为 {value}，实际为 {rows.get(key, [])}")
+
+
 def check_render_baseline_sync(errors, nav_text):
     """校验唯一 540p + 复古微缩 Stylized 渲染基线文档、代码配置源与主试玩入口的强制同步性。"""
     spec_doc = ROOT / "docs/渲染风格与分辨率基线规范.md"
@@ -494,6 +572,13 @@ def check_render_baseline_sync(errors, nav_text):
 
     doc_text = spec_doc.read_text(encoding="utf-8")
     cfg_text = src_cfg.read_text(encoding="utf-8")
+    check_render_table(errors, doc_text)
+    # 与文档标识核对分开，避免注释、标签和其他画幅中相同的数字掩盖参数错误。
+    try:
+        for message in frontend_checker().run_module_probe("render", cfg_text):
+            errors.append(f"渲染基线.mjs 配置或画幅异常：{message}")
+    except RuntimeError as exc:
+        errors.append(f"渲染基线.mjs 执行检查失败：{exc}")
     html_text = read_play_entry_bundle_text()
     agents_text = agents_doc.read_text(encoding="utf-8") if agents_doc.is_file() else ""
 
@@ -533,9 +618,18 @@ def check_balance_scales_sync(errors, nav_text):
     for token in ("GLOBAL_BALANCE_SCALES", "ba-source-ssot-v1", "projectileSpeedScale", "fuelDurationScale", "rearmCooldownScale", "FIXED_WING_FUEL_PROFILES", "FOG_RECON_PROFILES", "transport_airdrop", "deriveAircraftStatsFromSourceRef", "deriveWeaponStatsFromSourceRef", "deriveUnitReconProfile"):
         if token not in cfg_text:
             errors.append(f"数值基底配置源缺少核心符号 {token}：src/程序化地图/数值基底与倍率规范.mjs")
-    for token in ("数值基底与倍率规范.mjs", "GLOBAL_BALANCE_SCALES", "deriveAircraftStatsFromSourceRef", "deriveWeaponStatsFromSourceRef"):
-        if token not in fw_text:
-            errors.append(f"固定翼底座必须同源导入并调用 {token}：src/程序化地图/固定翼底座.mjs")
+    # 机体由底座派生，武器按实际工厂分别校验，不能靠底座里未使用的导入通过检查。
+    if "GLOBAL_BALANCE_SCALES" not in fw_text:
+        errors.append("固定翼底座缺少 GLOBAL_BALANCE_SCALES")
+    factories = ("固定翼首批武器工厂.mjs", "战术支援武器工厂.mjs", "无人机任务配置.mjs", "AC130J侧射.mjs")
+    for path in (fw_base, *(fw_base.with_name(name) for name in factories)):
+        source = path.read_text(encoding="utf-8") if path.is_file() else ""
+        symbol = "deriveAircraftStatsFromSourceRef" if path == fw_base else "deriveWeaponStatsFromSourceRef"
+        if path != fw_base and not re.search(rf"""import\s*\{{[^}}]+\}}\s*from\s*['"]\./{re.escape(path.name)}['"]""", fw_text):
+            errors.append(f"固定翼底座未导入武器工厂 {path.name}")
+        imported = re.search(rf"""import\s*\{{[^}}]*\b{symbol}\b[^}}]*\}}\s*from\s*['"]\./数值基底与倍率规范\.mjs['"]""", source)
+        if not imported or not re.search(rf"\b{symbol}\s*\(", source):
+            errors.append(f"固定翼机体与武器必须同源导入并调用 {symbol}：{path.relative_to(ROOT).as_posix()}")
 
     for token in ("GLOBAL_BALANCE_SCALES", "ba-source-ssot-v1", "brokenarrowstats.com", "projectileSpeedScale", "fuelDurationScale", "rearmCooldownScale", "FIXED_WING_FUEL_PROFILES", "FOG_RECON_PROFILES", "transport_airdrop", "deriveUnitReconProfile"):
         if token not in doc_text:
@@ -682,10 +776,19 @@ def check_tech_vault_sync(errors, nav_text):
             errors.append(f"技术资料库条目 previewType 非法（{eid}）：{preview_type}")
 
         doc_rel = str(entry.get("docPath") or "")
-        if not doc_rel.startswith("docs/技术资料库/") or " " in doc_rel:
+        card = ROOT / doc_rel
+        if (not doc_rel.startswith("docs/技术资料库/") or " " in doc_rel
+                or not card.resolve().is_relative_to(ROOT / "docs/技术资料库")):
             errors.append(f"技术资料库卡片路径不合规（{eid}）：{doc_rel}")
-        elif not (ROOT / doc_rel).is_file():
+        elif not card.is_file():
             errors.append(f"技术资料库卡片文件缺失（{eid}）：{doc_rel}")
+        elif eid == "SHD-004":
+            title = str(entry.get("title") or "")
+            if "540p" not in title or title not in readme_text or "680p基线" in (entry.get("tags") or []):
+                errors.append("SHD-004 的技术索引、索引页与 540p 渲染规范不一致")
+            body = card.read_text(encoding="utf-8")
+            if not body.startswith(f"# {eid} {title}\n") or re.search(r"(?<!\d)680px\b", body):
+                errors.append("SHD-004 技术卡的标题或画布高度与 540p 基线不一致")
 
         demo_rel = entry.get("demoPath")
         if preview_type != "none":
@@ -996,6 +1099,7 @@ def main():
         "docs/无线电音频库/README.md", "docs/无线电音频库/索引.json",
         "docs/前端代码与模块架构规范.md", "docs/代码规范水位基线.json",
         "scripts/检查代码规范.py",
+        "scripts/核验前端模块.mjs", "scripts/验证规范检查.py", "scripts/检查协作交接.py",
         "scripts/无线电音频库/整理无线电音频库.py", "scripts/无线电音频库/README.md",
         "scripts/武器资料库/导出离线图鉴.py", "scripts/武器资料库/README.md",
         "src/技术资料库/index.html", "src/技术资料库/样式.css", "src/技术资料库/应用.mjs", "src/技术资料库/README.md",
@@ -1030,6 +1134,7 @@ def main():
     check_preview_categories(preview_root, errors)
     check_ui_spec_sync(errors, nav_text)
     check_ui_copy(errors, nav_text)
+    check_current_guidance(errors)
     check_render_baseline_sync(errors, nav_text)
     check_balance_scales_sync(errors, nav_text)
     check_dev_panel_sync(errors, nav_text)
@@ -1038,13 +1143,10 @@ def main():
     check_radio_vault_sync(errors, nav_text)
     check_daily_worklog_naming(errors)
     check_runtime_nan_safety(errors)
-    lint_mod_path = ROOT / "scripts/检查代码规范.py"
-    if lint_mod_path.is_file():
-        spec = importlib.util.spec_from_file_location("scv_code_standards", lint_mod_path)
-        if spec and spec.loader:
-            lint_mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(lint_mod)
-            lint_mod.check_frontend_code_standards(errors, [], nav_text=nav_text)
+    try:
+        frontend_checker().check_frontend_code_standards(errors, [], nav_text=nav_text)
+    except RuntimeError as exc:
+        errors.append(f"前端代码检查失败：{exc}")
     paths = list(formal_files(ROOT))
     links = 0
     scripts = 0
