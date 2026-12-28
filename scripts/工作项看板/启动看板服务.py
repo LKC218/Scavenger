@@ -111,15 +111,9 @@ UI_STATIC_ALLOW = {
     "/ui/控件/输入模式与焦点导航.mjs": ("控件/输入模式与焦点导航.mjs", "text/javascript; charset=utf-8"),
     "/ui/控件/重型卡片与部署动效.mjs": ("控件/重型卡片与部署动效.mjs", "text/javascript; charset=utf-8"),
     "/ui/图标与标绘.mjs": ("图标与标绘.mjs", "text/javascript; charset=utf-8"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml; charset=utf-8"),
     "/ui/favicon.svg": ("favicon.svg", "image/svg+xml; charset=utf-8"),
 }
-
-FAVICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-    '<rect width="24" height="24" rx="5" fill="#0d0e13"/>'
-    '<path d="M4.5 5.2 L12 3 L19.5 5.2 V13.2 C19.5 16.2 16.2 18.8 12 20.8 C7.8 18.8 4.5 16.2 4.5 13.2 Z" fill="none" stroke="#f0d372" stroke-width="1.6"/>'
-    "</svg>"
-).encode("utf-8")
 
 
 def compute_data_dir_sha(data_dir: Path) -> str:
@@ -537,12 +531,6 @@ class WorkboardHandler(BaseHTTPRequestHandler):
                 "started_at": self.server.started_at,
                 "uptime_seconds": round(time.monotonic() - self.server.started_mono, 1),
             })
-            return
-
-        if path == "/favicon.svg":
-            fav_fp = UI_SPEC_DIR / "favicon.svg"
-            fav_bytes = fav_fp.read_bytes() if fav_fp.is_file() else FAVICON_SVG
-            self._send_bytes(200, fav_bytes, "image/svg+xml; charset=utf-8", extra_headers={"Cache-Control": "public, max-age=3600"})
             return
 
         if path in UI_STATIC_ALLOW:

@@ -56,7 +56,7 @@ python -X utf8 -B scripts/工作项看板/看板工具.py pull SCAV-1
 
 ### 第 2 步：结合模块上下文定位源码并提交「方案待审」
 
-- 按模块 `entry_paths` 定位源码，核对 `redlines`（如 `680p` 基线、`ba-source-ssot-v1`、`Code SSOT V2.2`、`8800` 单端口、`18800` 独立隔离等）。
+- 按模块 `entry_paths` 和 `redlines` 对照[活跃目录](../../../docs/前端代码与模块架构规范.md)。旧看板若指向冻结原型，仅作对照。实战使用 `127.0.0.1:8800/play`，协作看板独立使用 18800。按任务核对[540p 双画幅](../../../docs/渲染风格与分辨率基线规范.md)、[Code SSOT V3.0](../../../docs/全局UI-UX规范.md)和 `ba-source-ssot-v1`，不改写历史工单。
 - 按 [状态流转与协作规程](./references/状态流转与协作规程.md) 起草精简 `plan_md`（含根因/现状、拟改文件、红线核对、验证方式；命中 `需评审` 标签时必须给 ≥ 2 套方案对比）。
 - 认领并提交方案至 `plan_review`：
   ```powershell

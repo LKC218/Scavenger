@@ -42,3 +42,14 @@ desktop.ini
 # 历史停用媒体与一次性现场 QA 报告（保留本地供复核，不入 Git 轻仓）
 public/assets/lobby/scavenger-lobby-a10-540p.mp4
 public/assets/vehicles-v3/posters-atlas/qa-live/
+
+# PowerShell 的本机模块分析缓存
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache
+
+# 单个文件超过 5 MiB 的本机预览和验收媒体，原件保留在主工作树
+/docs/界面预览/系统设置重构/全景设置B2.1-V004-9b43d8.html
+/reports/程序化地图/固定翼第五批实机验收-V001-261226-d3b6/跟拍/大黄蜂八发齐射.gif
+/reports/程序化地图/固定翼第八批实机验收-V001-261227-d3b6/F22混合打击.gif
+/reports/程序化地图/固定翼第六批实机验收-V001-261227-d3b6/B52H翼下重弹.gif
+/reports/程序化地图/固定翼第四批实机验收-V001-261226-d3b6/走廊投弹.gif
+/reports/逆风地勤贴脸动画-V003-7c8a2f61/实机/定格与录像/逆风地勤贴脸.mp4
