@@ -308,6 +308,22 @@ def run_suite(base_url: str, out_dir: Path, channel: str, headed: bool = False) 
                 "() => document.querySelectorAll('#airlift-flyout .af-craft-stage .ui-veh-sprite.is-ready:not(.is-poster)').length === 3",
                 timeout=10000,
             )
+            # 素模资源就绪与浮层入场动画并非同一事件。首行使用 290ms 的 scvFlyoutRowIn，
+            # 若在 260ms 固定延时取样，初始 rect 可能仍处于 translate 入场阶段，导致
+            # 650ms 后的稳定布局被误判为 DOM 重建。先等待浮层与首行动画结束，再固定基线。
+            page.wait_for_function(
+                """() => {
+                    const flyout = document.getElementById('airlift-flyout');
+                    const row = flyout?.querySelector('.af-row[data-flyout-tier]');
+                    if (!flyout || !row) return false;
+                    const animations = [
+                        ...(flyout.getAnimations?.() || []),
+                        ...(row.getAnimations?.() || []),
+                    ];
+                    return animations.every(anim => anim.playState !== 'running' && anim.playState !== 'pending');
+                }""",
+                timeout=10000,
+            )
             page.wait_for_timeout(260)
             row0_box = page.evaluate("""() => {
                 const r0 = document.querySelector('#airlift-flyout .af-row[data-flyout-tier]');

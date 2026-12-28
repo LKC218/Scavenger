@@ -52,6 +52,7 @@ import {
 } from '../../src/程序化地图/载具空间音效.mjs';
 import {
   CAMERA_TILT_RAD,
+  tacticalViewDistance,
   computeCameraAxes,
   projectAirAnchorToGroundFocus,
   createCameraController,
@@ -98,6 +99,13 @@ import {
   FixedWingBaseController,
   canMergeMissileIntoPlan,
 } from '../../src/程序化地图/固定翼底座.mjs';
+
+import {
+  collectFixedWingStrikeNodes, resolveStrikePreview, strikeCapacity, strikeDragPoints, tacticalAimHint,
+} from '../../src/交互系统/固定翼指令预览.mjs';
+import {
+  airLabLoadout, dispatchAirStrikes, showStrikeResult, weaponCommandTip, weaponWheelSlot,
+} from '../../src/程序化地图/实战/固定翼战术支援指挥.mjs';
 
 const cases = [];
 function test(name, fn) {
@@ -636,6 +644,17 @@ test('24. 载具空间引擎音效纯规则：span 视距衰减、状态调制�
   assert.ok(picked.some(u => u.id === 'H_far'), '三兵种保底应保留最近旋翼代表');
   assert.ok(picked.some(u => u.id === 'P_far'), '三兵种保底应保留最近固定翼代表');
   assert.ok(picked.some(u => u.id === 'G_11'), '选中单位应获得 120m 优先加权');
+});
+
+test('正交跟拍在双画幅近景和全图尺度下保留高空机体', () => {
+  for (const span of [65, 115, 225, 460, 950, 9000]) {
+    for (const aspect of [16/9, 21/9]) {
+      const { halfH } = computeHorPlusCameraFrustum(span, aspect);
+      const topAltitude = 440 + 14;
+      const depth = topAltitude / Math.sin(CAMERA_TILT_RAD) + halfH / Math.tan(CAMERA_TILT_RAD);
+      assert.ok(tacticalViewDistance(span) > depth, '正交近裁面不能截掉处于画幅边缘的机翼');
+    }
+  }
 });
 
 test('25. projectAirAnchorToGroundFocus 在 0 / PI/2 / PI 旋转角正交视线投影闭环误差 < 1e-4', () => {
@@ -1231,6 +1250,7 @@ function makeMockPlaneNode(x = 0, y = 205, z = -1000) {
 
 test('40. AGM-65 同走廊 ±40° 合趟连射、大偏角/满 6 枚自动拆趟与余弹上限保护', () => {
   const fw = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: 0 } });
+  fw.fogQuery = () => ({ visible: true, explored: true });
   const plane = {
     id: 'A10_TEST_1',
     slug: 'US_A10',
@@ -1280,6 +1300,7 @@ test('40. AGM-65 同走廊 ±40° 合趟连射、大偏角/满 6 枚自动拆趟
 
 test('41. getPredictedFlightPath 完整导出 missileTargets 与 queuedStrikes 且 0.40s 连射后切入拆趟目标', () => {
   const fw = new FixedWingBaseController({ defaultTargetPos: { x: 0, z: 0 } });
+  fw.fogQuery = () => ({ visible: true, explored: true });
   const plane = {
     id: 'A10_TEST_2',
     slug: 'US_A10',
@@ -1428,6 +1449,134 @@ test('45. 战术小地图双态视觉主题（方案 B+ / 暗 P31 磷光绿雷�
   assert.equal(glow.length, S * S);
   assert.ok(glow[8 * S + 8] > 0 && glow[8 * S + 9] > 0 && glow[8 * S + 10] > 0, '跑道周边 2px 内应生成柔和扩散光晕');
   assert.equal(glow[0], 0, '远端纯陆地光晕场应为 0');
+});
+
+function makeTacticalPlane(slug) {
+  const fw = new FixedWingBaseController();
+  fw.fogQuery = () => ({ visible: true, explored: true });
+  const plane = { id: slug, slug, role: 'fixed_wing', node: makeMockPlaneNode(0, 205, -1000) };
+  fw.attachUnit(plane, { orbitCenter: { x: 0, z: 0 } });
+  return { fw, plane, weapons: () => fw.getWeaponsTelemetry(plane) };
+}
+
+test('46. 战术支援主副武器共用武器卡与轮盘，允许装填时提前下令，空仓禁用', () => {
+  for (const slug of ['US_AV8B_NightAttack', 'US_AV8B_Plus', 'US_F16block52', 'US_F16block70']) {
+    const { weapons } = makeTacticalPlane(slug);
+    const list = weapons();
+    assert.equal(list.length, 2);
+    list.forEach((w, idx) => {
+      const slot = weaponWheelSlot({ ...w, cooldownRemaining: 0.8 }, idx, '', w.kind);
+      assert.equal(slot.id, idx === 0 ? 'fw_primary_weapon' : 'fw_secondary_weapon');
+      assert.equal(slot.weaponId, w.id);
+      assert.equal(slot.key, String(idx + 1));
+      assert.equal(canCommitWheelSlot(slot).ok, true);
+      assert.equal(canCommitWheelSlot(weaponWheelSlot({ ...w, ammo: 0 }, idx, '', w.kind)).ok, false);
+      assert.match(weaponCommandTip(w), w.requiresLiveVision ? /需实时视野/ : /可坐标盲射/);
+    });
+  }
+});
+
+test('47. 试飞台按挂载能力切换武器提示和混编调试，空格只提示多点提交', () => {
+  const a10 = airLabLoadout(makeTacticalPlane('US_A10').weapons());
+  assert.equal(a10.mix.id, 'gau8_30mm');
+  assert.deepEqual(a10.rows, []);
+  for (const slug of ['US_AV8B_NightAttack', 'US_AV8B_Plus', 'US_F16block52', 'US_F16block70']) {
+    const weapons = makeTacticalPlane(slug).weapons();
+    const { mix, rows, hint } = airLabLoadout(weapons);
+    assert.equal(mix, undefined);
+    assert.deepEqual(rows.map(r => r.key), ['1', '2']);
+    assert.deepEqual(rows.map(r => r.name), weapons.map(w => w.modelLabel));
+    rows.forEach((row, i) => assert.match(row.detail, weapons[i].requiresLiveVision ? /需实时视野/ : /可盲射/));
+    assert.equal(hint.includes('Space'), weapons[0].inputMode === 'multi_point');
+    assert.match(hint, /Esc 取消/);
+    assert.deepEqual(airLabLoadout(weapons, 'ps5').rows.map(item => item.key), ['R2+△', 'R2+○']);
+    assert.deepEqual(airLabLoadout(weapons, 'xbox').rows.map(item => item.key), ['RT+Y', 'RT+B']);
+  }
+});
+
+test('48. 单击、短线、长线和追加的预览用量匹配实际消耗计划', () => {
+  for (const slug of ['US_AV8B_NightAttack', 'US_F16block52']) {
+    const { fw, plane, weapons } = makeTacticalPlane(slug);
+    for (const spec of weapons()) {
+      const startPos = { x: 0, z: 0 };
+      const counts = [0, 4, 20, 448, 900].map(x => {
+        const endPos = { x, z: 0 };
+        const p = resolveStrikePreview({ spec, startPos, endPos }, false, () => ({ visible: false }));
+        const result = fw.issueStrikeCommand(plane, {
+          weaponId: spec.id, cmd: spec.actionCmd, ...strikeDragPoints(spec, startPos, endPos),
+        });
+        assert.equal(result.ok, true, result.reason);
+        const count = p.bomb?.points.length ?? p.fire?.estimatedRounds;
+        const current = weapons().find(w => w.id === spec.id);
+        assert.equal(count, current.plannedCount);
+        assert.equal(strikeCapacity(current, true), current.ammo - count);
+        assert.equal(strikeCapacity(current, false), current.ammo);
+        if (p.bomb) {
+          assert.equal(p.bomb.passes, result.corridorBatches);
+          assert.equal(p.bomb.blind, true);
+          assert.equal(collectFixedWingStrikeNodes(fw.getPredictedFlightPath(plane)).length, count);
+        }
+        return count;
+      });
+      assert.equal(counts[0], counts[1]);
+      if (spec.kind === 'rocket') assert.ok(counts.every(n => n === spec.salvoCount));
+      else assert.ok(counts[2] < counts.at(-1));
+    }
+  }
+});
+
+test('49. 多点预览逐点复核，分趟和追加保留原编号，失锁不污染既有任务', () => {
+  const { fw, plane, weapons } = makeTacticalPlane('US_F16block70');
+  const spec = weapons()[0];
+  const dropPoints = [{ x: 0, z: 0 }, { x: 300, z: 0 }, { x: 900, z: 0 }];
+  const fogQuery = x => ({ visible: x !== 300 });
+  const draft = resolveStrikePreview({ spec, dropPoints }, false, fogQuery);
+  assert.equal(draft.bomb.passes, 2);
+  assert.match(draft.bomb.reason, /第 2 点失锁/);
+  assert.doesNotMatch(tacticalAimHint(draft, false), /盲射/);
+  assert.match(tacticalAimHint(draft, true), /提交/);
+  assert.equal(fw.issueStrikeCommand(plane, { cmd: 'bomb', dropPoints }).ok, true);
+  const queued = resolveStrikePreview({ spec: weapons()[0], dropPoints }, true, fogQuery);
+  assert.match(queued.bomb.reason, /第 5 点失锁/);
+  assert.equal(queued.bomb.capacity, spec.ammo - 3);
+  assert.equal(fw.issueStrikeCommand(plane, { cmd: 'bomb', dropPoints, queue: true }).ok, true);
+  const nodes = collectFixedWingStrikeNodes(fw.getPredictedFlightPath(plane));
+  assert.deepEqual(nodes.map(n => n.pointIndex), [1, 2, 3, 4, 5, 6]);
+  assert.ok(nodes.every(n => n.requiresLiveVision));
+  assert.equal(fw.issueStrikeCommand(plane, { cmd: 'bomb', dropPoints }, { fogQuery }).fogBlocked, true);
+  fw.fogQuery = null;
+  const missingFog = fw.issueStrikeCommand(plane, { cmd: 'bomb', dropPoints });
+  assert.equal(missingFog.ok, false);
+  assert.equal(missingFog.fogBlocked, true);
+  assert.equal(missingFog.fogState, 'unknown');
+  fw.fogQuery = () => ({ visible: true, explored: true });
+  assert.equal(fw.issueStrikeCommand(plane, { cmd: 'bomb', dropPoints, queue: true }).ammoExhausted, true);
+  assert.deepEqual(collectFixedWingStrikeNodes(fw.getPredictedFlightPath(plane)), nodes);
+  assert.equal(weapons()[0].ammo, spec.ammo);
+  const remaining = collectFixedWingStrikeNodes({
+    active: true, kind: 'strike', weaponKind: 'bomb', dropPoints: [], targetPos: dropPoints[0],
+    queuedStrikes: [{ weaponKind: 'bomb', dropPoints: dropPoints.slice(2), dropIndexOffset: 2 }],
+  });
+  assert.deepEqual(remaining.map(n => n.pointIndex), [3]);
+});
+
+test('50. 全部拒绝与部分接单分别反馈，单架拒绝不能覆盖其他成功结果', () => {
+  const planes = [{ shortName: '甲' }, { shortName: '乙' }];
+  const all = dispatchAirStrikes(planes, () => ({ ok: false, reason: '第 2 点失锁', fogBlocked: true }));
+  const messages = [];
+  const spec = { shortLabel: '多点精投' };
+  showStrikeResult(all, spec, null, (...args) => messages.push(args));
+  assert.equal(all.ok, false);
+  assert.match(messages[0][1], /第 2 点失锁/);
+  assert.doesNotMatch(messages[0].join(''), /入航|已提交|已接受/);
+  const partial = dispatchAirStrikes(planes, p => p === planes[0]
+    ? { ok: true, acceptedDrops: 2, queued: true }
+    : { ok: false, reason: '挂载不符' });
+  showStrikeResult(partial, spec, { etaSec: 999 }, (...args) => messages.push(args));
+  assert.equal(partial.ok, true);
+  assert.match(messages[1][0], /1\/2/);
+  assert.match(messages[1][1], /已排队.*2 枚.*挂载不符/);
+  assert.doesNotMatch(messages[1][1], /999/);
 });
 
 let passed = 0;

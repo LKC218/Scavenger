@@ -6,7 +6,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import vm from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const batch = process.argv[2] || 'BA-26273833-004';
+const batch = process.argv.slice(2).find(arg => arg !== '--stdout') || 'BA-26273833-004';
 if (!/^BA-\d+-\d+$/.test(batch)) throw new Error('批次编号无效');
 const local = path.join(root, 'local-data/断箭/批次', batch);
 const read = name => JSON.parse(fs.readFileSync(path.join(local, '音效索引库/数据', name + '.json'), 'utf8'));
@@ -205,6 +205,8 @@ await test('页面真实脚本的查询、反查、样例选择与回退控件',
   }
   const context = vm.createContext({document, window: {addEventListener() {}}, location: {href: 'http://127.0.0.1:8766/'},
     THREE, AudioCatalog, VehicleAudioRuntime, SampleStage: StageStub, URL, performance, setTimeout, clearTimeout, console,
+    // 页面已改用共享筛选控件。替身只负责首次渲染和重建时选中第一项。
+    setSheetFilter(host, rows) { host.value = String(rows[0]?.[0] ?? ''); },
     fetch: async url => { const name = decodeURIComponent(new URL(url).pathname.split('/').at(-1)).replace('.json', ''); return {ok: true, json: async () => read(name)}; }});
   const code = fs.readFileSync(path.join(root, 'src/音效索引/页面.mjs'), 'utf8').replace(/^import .*;\r?\n/gm, '');
   await vm.runInContext(`(async()=>{${code}\n})()`, context, {timeout: 5000});
@@ -227,6 +229,8 @@ await test('页面真实脚本的查询、反查、样例选择与回退控件',
 
 const result = {status: 'passed', three_version: pin.three_version, checks,
   limitations: ['运行了真实Three.js AudioListener、Audio及PositionalAudio，Web Audio节点为替身。', '未运行浏览器、WebGL、真实解码、扬声器、布局或逐条听审。']};
-fs.mkdirSync(path.join(local, '证据'), {recursive: true});
-fs.writeFileSync(path.join(local, '证据/索引与播放逻辑核验.json'), JSON.stringify(result, null, 2));
+if (!process.argv.includes('--stdout')) {
+  fs.mkdirSync(path.join(local, '证据'), {recursive: true});
+  fs.writeFileSync(path.join(local, '证据/索引与播放逻辑核验.json'), JSON.stringify(result, null, 2));
+}
 console.log(JSON.stringify(result, null, 2));

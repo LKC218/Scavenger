@@ -9,7 +9,7 @@ Scavenger 操作交互系统 Chrome + Edge 双浏览器端到端专项验证。
 4) 建筑内部与出界坐标拒收（lastCommandResult.rejected > 0、标红、保留原任务）
 5) 中键平移（无自动滚屏）、Q/E 旋转、滚轮地面锚点缩放、小地图拖曳、F 聚焦、G 持续跟随 + WASD 退跟随
 6) 编辑器笔刷 #btn-ed-tool-bldg 放楼阻断、Space 8 槽轮盘与死区取消、K 强制攻地、Shift+1 / Alt+1 编组
-7) 16:9 (1208x680) 与 21:9 (1588x680 Hor+) 双画幅无原生 <select>、标绘层 DPR 同步无滤镜、零控制台报错
+7) 16:9 (960x540) 与 21:9 (1280x540 Hor+) 双画幅无原生 <select>、标绘层 DPR 同步无滤镜、零控制台报错
 """
 
 from __future__ import annotations
@@ -259,8 +259,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
             page_a.click(".armory-deploy-btn")
             page_a.wait_for_url("**/play**", timeout=20000)
-            page_a.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=30000)
-            page_a.wait_for_timeout(400)
+            page_a.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_INTERACTION__ && !window.__SCV_MAP__.isBootCurtainVisible()", timeout=90000)
 
             hud_4 = page_a.evaluate("() => window.__SCV_MAP__.getUiHudState()")
             heroes_4 = page_a.evaluate("() => window.__SCV_MAP__.getHeroVehiclesState()")
@@ -303,8 +302,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             attach_error_listeners(page, "play-16x9")
 
             page.goto(f"{base_url}/play", wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=30000)
-            page.wait_for_timeout(500)
+            page.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_INTERACTION__ && !window.__SCV_MAP__.isBootCurtainVisible()", timeout=90000)
 
             # 2) 左键点选机身、drag 框选 2+ 车、Shift 增减、Tab/Shift+Tab 重叠循环、频道过滤
             vp_m1 = focus_unit_safe(page, "US_M1A2_01", span=150.0)
@@ -802,7 +800,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 "editorObbTransition": f"{obb_before} -> {obb_after}",
             }
 
-            # 7) 16:9 渲染与标绘层基线核验 + 21:9 (1588x680 Hor+) 全幅核验
+            # 7) 16:9 渲染与标绘层基线核验 + 21:9 (1280x540 Hor+) 全幅核验
             def audit_baseline(expected_aspect: str, expected_w: int):
                 info = page.evaluate(
                     """() => {
@@ -827,7 +825,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                     }"""
                 )
                 must(info["aspectKey"] == expected_aspect, f"画幅键应为 {expected_aspect}，实际 {info['aspectKey']}")
-                must(info["internalResolution"] == [expected_w, 680], f"内部分辨率应为 [{expected_w}, 680]，实际 {info['internalResolution']}")
+                must(info["internalResolution"] == [expected_w, 540], f"内部分辨率应为 [{expected_w}, 540]，实际 {info['internalResolution']}")
                 must(info["nativeSelectCount"] == 0, f"应零原生 <select>，实际 {info['nativeSelectCount']}")
                 must(info["ovFilter"] == "none", f"高清标绘层禁止滤镜，实际 filter={info['ovFilter']}")
                 must(info["ovImageRendering"] != "pixelated", f"高清标绘层不应 pixelated，实际 {info['ovImageRendering']}")
@@ -839,13 +837,15 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 )
                 return info
 
-            base_16x9 = audit_baseline("16:9", 1208)
+            page.evaluate("() => window.__SCV_MAP__.setAspectProfile('16:9')")
+            wait_rendered_frames(page, 2)
+            base_16x9 = audit_baseline("16:9", 960)
 
             # 切换至 21:9 + 2560x1080 视口并核验标绘层重算与布局
             page.set_viewport_size({"width": 2560, "height": 1080})
             page.keyboard.press("u")
             page.wait_for_timeout(350)
-            base_21x9 = audit_baseline("21:9", 1588)
+            base_21x9 = audit_baseline("21:9", 1280)
             shot_21x9 = out_dir / f"{channel}-06-play-21x9.png"
             page.screenshot(path=str(shot_21x9))
             report["screenshots"]["play21x9"] = str(shot_21x9)
@@ -905,7 +905,10 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                     return { overlay: st.overlay, labels };
                 }"""
             )
-            must(l1_state["overlay"]["tier"] == "compact" and l1_state["overlay"]["iconCount"] >= 2, f"L1 (460m) 应绘制紧凑剪影图标: {l1_state}")
+            must(l1_state["overlay"]["tier"] == "compact", f"L1 (460m) 应进入紧凑视距: {l1_state}")
+            icons = {uid for node in l1_state["overlay"]["nodes"] for uid in node["unitIds"]}
+            must("US_M1A2_01" in l1_state["labels"] and not icons.intersection(l1_state["labels"]),
+                 f"L1 主选单位应显示图纸引注且不重复绘制机身图标: {l1_state}")
             must(set(l1_state["labels"]).issubset({"US_M1A2_01"}), f"L1 仅选中/悬停单位保留 DOM 名牌，实际 {l1_state['labels']}")
             ah_node_l1 = next((n for n in l1_state["overlay"]["nodes"] if "US_AH64D_01" in n["unitIds"]), None)
             must(ah_node_l1 is not None, f"L1 应能找到 US_AH64D_01 图标节点: {l1_state}")
@@ -1088,8 +1091,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
                 "localStorage.setItem('scavenger.roster.v1', JSON.stringify(['US_M1A2', 'US_LAV25', 'US_M2A3', 'US_AH64D', 'US_A10']));"
             )
             page_c.goto(f"{base_url}/play", wait_until="domcontentloaded", timeout=30000)
-            page_c.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=30000)
-            page_c.wait_for_timeout(400)
+            page_c.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_INTERACTION__ && !window.__SCV_MAP__.isBootCurtainVisible()", timeout=90000)
             cluster_info = page_c.evaluate(
                 """async () => {
                     // 将 3 辆地面载具近距离聚拢并在 L2 (span=1500m) 观察 ×3 聚簇
@@ -1148,8 +1150,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             attach_error_listeners(page_e, "spatial-audio")
 
             page_e.goto(f"{base_url}/play", wait_until="domcontentloaded", timeout=30000)
-            page_e.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=30000)
-            page_e.wait_for_timeout(300)
+            page_e.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_INTERACTION__ && !window.__SCV_MAP__.isBootCurtainVisible()", timeout=90000)
 
             pre_gesture = page_e.evaluate("() => ({ audio: window.__SCV_MAP__.getAudioState(), creations: window.__SCV_AUDIO_CREATIONS_E__ || 0 })")
             must(pre_gesture["audio"]["enabled"] is True, f"默认应开启载具引擎环境音: {pre_gesture}")
@@ -1192,7 +1193,11 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             page_e.click("#btn-load-g01")
             page_e.click("#btn-close-editor")
             page_e.keyboard.press("Escape")
-            page_e.wait_for_timeout(200)
+            # 软件渲染时单帧可能超过 200ms，RMS 由下一次混音更新归零。
+            page_e.wait_for_function("""() => {
+                const a = window.__SCV_MAP__.getAudioState();
+                return a.paused && a.effectiveMasterGain === 0 && a.rms === 0;
+            }""", timeout=10000)
             paused_audio = page_e.evaluate("() => ({ hud: window.__SCV_MAP__.getUiHudState(), audio: window.__SCV_MAP__.getAudioState(), nativeSelects: document.querySelectorAll('select').length })")
             must(paused_audio["hud"]["paused"] is True and paused_audio["audio"]["effectiveMasterGain"] == 0 and paused_audio["audio"]["rms"] == 0, f"暂停时引擎混音应自动静音: {paused_audio}")
             must(paused_audio["nativeSelects"] == 0, "暂停菜单不得出现原生 <select>")
@@ -1200,9 +1205,12 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             page_e.screenshot(path=str(shot_pause_16x9))
             report["screenshots"]["playPause16x9"] = str(shot_pause_16x9)
 
-            # 切换 21:9 (2560x1080) 截取暂停菜单
+            # 切换 21:9 (2560x1080) 截取暂停菜单。画幅控件位于暂停层共用的系统设置面板。
             page_e.set_viewport_size({"width": 2560, "height": 1080})
-            page_e.click("#pause-aspect-btn")
+            page_e.click('[data-pause-tab="settings"]')
+            page_e.wait_for_selector('#pause-set-cat-nav', state="visible", timeout=10000)
+            page_e.click('#pause-set-cat-nav button[data-cat="video"]')
+            page_e.click('.set-cat-pane[data-pane="video"] [data-set="aspect"][data-v="2"]')
             page_e.wait_for_timeout(220)
             shot_pause_21x9 = out_dir / f"{channel}-14b-play-pause-21x9.png"
             page_e.screenshot(path=str(shot_pause_21x9))
@@ -1210,8 +1218,9 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
 
             # 在暂停菜单切换画幅 (21:9 -> full -> 16:9) 并切换载具引擎音关->开及调音量，再 ESC 恢复验证
             page_e.set_viewport_size({"width": 1600, "height": 900})
-            page_e.click("#pause-aspect-btn")
-            page_e.click("#pause-aspect-btn")
+            page_e.click('.set-cat-pane[data-pane="video"] [data-set="aspect"][data-v="0"]')
+            page_e.click('.set-cat-pane[data-pane="video"] [data-set="aspect"][data-v="1"]')
+            page_e.click('#pause-set-cat-nav button[data-cat="audio"]')
             page_e.click("#pause-veh-audio-toggle")
             off_checked = page_e.get_attribute("#pause-veh-audio-toggle", "aria-checked")
             must(off_checked == "false", f"暂停菜单点击关闭后 aria-checked 应为 false，实际 {off_checked}")
@@ -1219,6 +1228,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             on_checked = page_e.get_attribute("#pause-veh-audio-toggle", "aria-checked")
             must(on_checked == "true", f"暂停菜单再次点击开启后 aria-checked 应为 true，实际 {on_checked}")
             page_e.evaluate("() => { const r = document.getElementById('pause-veh-vol-range'); r.value = '60'; r.dispatchEvent(new Event('input', { bubbles: true })); }")
+            page_e.click("#pause-set-back-btn")
             page_e.keyboard.press("Escape")
             page_e.wait_for_function(
                 "() => { const a = window.__SCV_MAP__.getAudioState(); return !a.paused && a.activeEngineCount >= 1 && a.activeEngines.some(e => e.playing); }",
@@ -1245,6 +1255,8 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             set_off = page_e.evaluate("() => window.__SCV_APP__.getPrefs()")
             must(set_off["vehicleAudioEnabled"] is False, f"/settings 开关应持久化为 false: {set_off}")
             page_e.click("#set-reset-prefs")
+            page_e.click('#scvSet-veil [data-scope="1"]')
+            page_e.click("#scvSet-ok")
             set_reset = page_e.evaluate("() => window.__SCV_APP__.getPrefs()")
             must(set_reset["vehicleAudioEnabled"] is True and abs(set_reset["vehicleAudioVolume"] - 0.45) < 0.01, f"恢复默认应重置载具引擎音偏好: {set_reset}")
             must(page_e.evaluate("() => document.querySelectorAll('select').length") == 0, "/settings 不得存在原生 <select>")
@@ -1274,8 +1286,7 @@ def run_channel_verification(channel: str, base_url: str, out_dir: Path, headed:
             page_f = ctx_f.new_page()
             attach_error_listeners(page_f, "polish-4tasks")
             page_f.goto(f"{base_url}/play?aspect=16:9", wait_until="domcontentloaded", timeout=30000)
-            page_f.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() === true && Boolean(window.__SCV_INTERACTION__)", timeout=30000)
-            wait_rendered_frames(page_f, 2)
+            page_f.wait_for_function("() => window.__SCV_MAP__?.isCoreReady?.() && window.__SCV_INTERACTION__ && !window.__SCV_MAP__.isBootCurtainVisible()", timeout=90000)
 
             def settle_camera_and_render(pg, max_steps=28, dt_sim=0.001):
                 return pg.evaluate(

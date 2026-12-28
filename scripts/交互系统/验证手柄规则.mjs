@@ -9,6 +9,7 @@ import {
   resolveSemanticConfirmCancelIndices,
   resolveR2PhysicalSlotAction,
   createR2ReloadLock,
+  createGamepadCombatController,
   computeSonarRadiusPx,
   resolveCancelKeyAction,
   resolveDeployDrawerAction,
@@ -246,8 +247,30 @@ test('8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与�
   assert.equal(strafeHints.modeTag, '拖线扫射');
   assert.equal(strafeHints.tone, 'plane');
 
+  const line = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'drag_line', airAction: 'bomb' });
+  assert.equal(line.modeTag, '拖线布弹');
+  assert.match(line.items[1].label, /单投/);
+  const rocket = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'drag_line', airAction: 'rocket' });
+  assert.equal(rocket.modeTag, '火箭覆盖');
+
+  for (const [airInputMode, airSalvoCount, hint] of [
+    ['side_hold', 3, '轻按点射 · 按住连射'], ['side_hold', 1, '轻按单发 · 按住连射'],
+    ['side_point', 1, '单发 · 独立装填'], ['recon_sweep', 0, '拖线 · 松开提交'],
+  ]) {
+    const ctx = resolveGamepadContextHints({ mode: 'targeting', airInputMode, airSalvoCount });
+    assert.equal(ctx.items[1].label, hint);
+    assert.equal(ctx.items.some(i => i.keys.includes('l2')), airInputMode !== 'recon_sweep');
+  }
+
+  const recon = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'recon_point', selectedCount: 1 });
+  assert.equal(recon.modeTag, '观察区');
+  assert.deepEqual(recon.items[1].keys, ['confirm', 'r2']);
+  assert.doesNotMatch(JSON.stringify(recon.items), /射程|投弹|发射/);
+
   const multiDropHints = resolveGamepadContextHints({ mode: 'targeting', airInputMode: 'multi_point', pendingDrops: 2 });
   assert.equal(multiDropHints.modeTag, '多点投弹 (2)');
+  assert.equal(multiDropHints.items.find(item => item.keys.includes('face_north')).label, '提交计划');
+  assert.equal(multiDropHints.items.find(item => item.keys.includes('l2')).label, '追加');
 
   const drawerHints = resolveGamepadContextHints({ deployDrawerOpen: true, style: 'xbox' });
   assert.equal(drawerHints.modeTag, '部署抽屉');
@@ -257,6 +280,56 @@ test('8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与�
 
   const idleHints = resolveGamepadContextHints({ mode: 'play', selectedCount: 0 });
   assert.equal(idleHints.modeTag, '战场待命');
+});
+
+test('9. 固定翼拖线换弹种等回弹，取消不补发，选点、拒收和接单反馈分离', () => {
+  const { R2, L2, NORTH, EAST } = GAMEPAD_BUTTON;
+  const pad = { id: 'DualSense', connected: true, axes: [0, 0, 0, 0] };
+  const draft = [], orders = [], feedback = [];
+  let spec = { inputMode: 'drag_line', actionCmd: 'bomb' };
+  let cancelled = 0, accepts = false;
+  const controller = createGamepadCombatController({
+    state: {},
+    inputModeCtrl: { getState: () => ({ mode: 'gamepad', style: 'ps5' }) },
+    adapter: { queryGroundAt: (x, z) => ({ point: { x, z } }) },
+    arbiter: { getMode: () => 'targeting' },
+    getActiveAirStrikeSpec: () => spec,
+    getPendingDropPoints: () => draft,
+    pushMultiDropPoint: point => { draft.push(point); return true; },
+    commitPendingMultiDrop: () => accepts,
+    issueAirDragLineStrike: (w, start, end, opts) => {
+      orders.push({ weapon: w.actionCmd, append: opts.queue });
+      return { ok: accepts };
+    },
+    popCancelStack: () => { cancelled++; },
+    emitHapticEvent: event => feedback.push(event.type),
+  });
+  function press(...held) {
+    pad.buttons = Array.from({ length: 18 }, (_, i) => ({ pressed: held.includes(i) }));
+    controller.step(16);
+  }
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [pad] } });
+  try {
+    press(R2); press(); // 选武器时扳机仍在按下
+    press(R2);
+    spec = { inputMode: 'drag_line', actionCmd: 'strafe' };
+    press(R2); press(); // 另一输入设备在拖线期间切换武器
+    press(R2); press(EAST); press();
+    assert.equal(cancelled, 1);
+    assert.deepEqual(orders, []);
+    press(L2, R2); press();
+    assert.deepEqual(orders, [{ weapon: 'strafe', append: true }]);
+    spec = { inputMode: 'multi_point', actionCmd: 'bomb' };
+    press(); press(R2); press(); press(NORTH); press();
+    accepts = true;
+    press(NORTH); press();
+    assert.deepEqual(feedback, ['command_reject', 'tick', 'command_reject', 'command_commit']);
+  } finally {
+    controller.dispose();
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior);
+    else delete globalThis.navigator;
+  }
 });
 
 console.log(`\n[OK] 手柄操作交互规则单测全部通过（${passed}/${passed}）`);

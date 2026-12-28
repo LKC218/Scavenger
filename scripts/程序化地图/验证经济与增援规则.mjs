@@ -56,14 +56,16 @@ runCase('1. 12类原站造价、4款标杆精校覆写与 GLOBAL_BALANCE_SCALES.
   assert.equal(resolveUnitDeployCost('US_A10'), 345);
   assert.equal(resolveUnitDeployCost('US_AH64D'), 240);
   assert.equal(resolveUnitDeployCost('US_B1B'), 440);
-  assert.equal(computeMinimumDeployableCost(), 95);
+  assert.equal(computeMinimumDeployableCost(), 50);
+  assert.equal(computeMinimumDeployableCost(undefined, { canDeployFixedWing: false }), 95);
 
   const scaled = { ...GLOBAL_BALANCE_SCALES, costScale: 1.5 };
   const cfgScaled = deriveEconomyConfig(scaled);
   assert.equal(cfgScaled.initialPoints, 1500);
   assert.equal(cfgScaled.upkeepTaxCap, 3600);
   assert.equal(resolveUnitDeployCost('US_M1A2', scaled), 428);
-  assert.equal(computeMinimumDeployableCost(scaled), 143);
+  assert.equal(computeMinimumDeployableCost(scaled), 75);
+  assert.equal(computeMinimumDeployableCost(scaled, { canDeployFixedWing: false }), 143);
 });
 
 // 2. V004 比例部署计价（CH-47 0% / CH-53K +15% / V-22 +35% / C-130 LAPES +45% / 空战 0 运费）
@@ -266,7 +268,7 @@ runCase('9. 固定翼 22% 挂弹出动费与前线补给车定量修补闭环（
 // 10. 死局战败精确触发 & F8 沙盒开关免疫
 runCase('10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000/解锁三区池校验', () => {
   const st = createEconomyState();
-  st.balance = 90;
+  st.balance = 49;
   st.stagePoolRemaining = 0;
 
   // 有兵 / 有空投 / 有就绪飞机 / 或流水池够凑钱 时绝不判负
@@ -274,12 +276,16 @@ runCase('10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000
   assert.equal(evaluateDefeatSoftLock(st, { inFlightAirdrops: 1 }).defeated, false);
   assert.equal(evaluateDefeatSoftLock(st, { readyFixedWingCount: 1 }).defeated, false);
 
-  st.stagePoolRemaining = 10; // 90 + 10 = 100 >= 95
+  st.stagePoolRemaining = 1; // 49 + 1 = 50，可首购 RQ-7
   assert.equal(evaluateDefeatSoftLock(st, {}).defeated, false);
 
-  // 全空且 90 + 0 < 95 立即判负
   st.stagePoolRemaining = 0;
-  const lost = evaluateDefeatSoftLock(st, {});
+  assert.equal(evaluateDefeatSoftLock(st, {}).defeated, true);
+  st.balance = 90;
+  assert.equal(evaluateDefeatSoftLock(st, {}).defeated, false);
+  // 固定翼名额不可用时，90 + 0 仍低于侦察车的 95 点。
+  const minDeployableCost = computeMinimumDeployableCost(undefined, { canDeployFixedWing: false });
+  const lost = evaluateDefeatSoftLock(st, { minDeployableCost });
   assert.equal(lost.defeated, true);
   assert.equal(st.defeated, true);
 

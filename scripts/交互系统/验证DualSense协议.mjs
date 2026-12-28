@@ -321,6 +321,11 @@ test('SCAV-22 动态扳机 4 类空袭武器 + 硬锁映射，且不挂未实装
   // 地面强制攻地不接入未实装地面主炮 40Hz 预设
   assert.equal(resolveCombatTriggerDecision(mkTele({ active: true, weaponIconKind: 'ground_cannon', ammoRemain: 0, maxAmmo: 0, rejected: false })).r2.preset, 'off');
   // 非瞄准态 R2 归零不阻碍命令层，L2 保持轻队列阻尼
+  // 需要先入航的打击可以提前下令，禁止瞄准仅取决于此次实际能否提交。
+  const plan = { active: true, weaponIconKind: 'bomb', deferredRelease: true, rangeState: 'out_of_range', cooldownSec: 1, ammoRemain: 2, maxAmmo: 8 };
+  assert.equal(resolveCombatTriggerDecision(mkTele(plan)).r2.preset, 'bomb');
+  assert.equal(resolveCombatTriggerDecision(mkTele({ ...plan, rejected: true })).r2.preset, 'hard_lock');
+
   const playDec = resolveCombatTriggerDecision(mkTele({ active: false }));
   assert.equal(playDec.r2.preset, 'off');
   assert.equal(playDec.l2.preset, 'light_queue');

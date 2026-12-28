@@ -13,6 +13,9 @@ import {
   computeEnergyManeuverDeltaMps,
   sampleAheadMaxTerrainY,
   evaluateWeaponFogAccess,
+  FIXED_WING_REGISTRY,
+  getFixedWingSpecStrict,
+  isRegisteredFixedWingSlug,
 } from '../../src/程序化地图/固定翼底座.mjs';
 import {
   GLOBAL_BALANCE_SCALES,
@@ -1351,7 +1354,50 @@ async function runTests() {
     assert.ok(voiceTargetCalls.length === 1 && voiceTargetCalls[0][0] === 0, '运行期非有限坐标必须把对应声部增益压向 0');
   }
 
-  console.log('ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (23/23)');
+  // 24. 首批固定翼 V001：逐机任务族、载荷工厂、支援边界与显式注册契约
+  {
+    const batch = ['US_F15E', 'US_MQ9', 'US_C17_GLOBEMASTER', 'US_C130_SuperHercules', 'US_B1B'];
+    for (const slug of batch) {
+      assert.equal(isRegisteredFixedWingSlug(slug), true, `${slug} 必须显式注册`);
+      assert.equal(getFixedWingSpecStrict(slug).slug, slug, `${slug} 严格取规格不得落到 A-10 回退`);
+    }
+    assert.throws(() => getFixedWingSpecStrict('US_FIRST_BATCH_UNKNOWN'), /未注册的固定翼型号/);
+
+    const f15 = FIXED_WING_REGISTRY.US_F15E;
+    assert.equal(f15.taskFamily, 'precision_strike');
+    assert.deepEqual(f15.missionProfile, ['standoff_strike', 'multi_point_bombing']);
+    assert.equal(f15.defaultEngineAudio, 'US_F14-15_Turbine_New');
+    assert.deepEqual(f15.createWeapons().map(w => w.id), ['f15e_standoff_agm', 'f15e_gbu31_jdam']);
+    assert.equal(f15.createWeapons()[0].actionCmd, 'missile');
+    assert.equal(f15.createWeapons()[0].requiresLiveVision, true);
+    assert.equal(f15.createWeapons()[1].inputMode, 'multi_point');
+
+    const mq9 = FIXED_WING_REGISTRY.US_MQ9;
+    assert.equal(mq9.taskFamily, 'persistent_uav_recon');
+    assert.equal(mq9.gameStats.reconProfile.profileKey, 'fixed_wing_uav');
+    assert.ok(mq9.gameStats.reconProfile.effectiveOpticsM >= 3800);
+    assert.deepEqual(mq9.createWeapons().map(w => w.id), ['mq9_agm114']);
+    assert.equal(mq9.createWeapons()[0].requiresLiveVision, true);
+    assert.equal(mq9.createWeapons()[0].actionCmd, 'missile');
+    assert.equal(mq9.createWeapons().some(w => w.id.endsWith('_ground_std')), false);
+
+    const c17 = FIXED_WING_REGISTRY.US_C17_GLOBEMASTER;
+    const c130 = FIXED_WING_REGISTRY.US_C130_SuperHercules;
+    assert.equal(c17.taskFamily, 'airdrop_support');
+    assert.equal(c17.supportService, 'c17_strategic_airdrop');
+    assert.equal(c130.taskFamily, 'airdrop_support');
+    assert.equal(c130.supportService, 'c130_multi_payload');
+    assert.deepEqual(c17.createWeapons(), [], 'C-17 的载荷由空投支援服务处理');
+    assert.deepEqual(c130.createWeapons(), [], 'C-130J 的载荷由空投支援服务处理');
+
+    const b1b = FIXED_WING_REGISTRY.US_B1B;
+    assert.equal(b1b.taskFamily, 'strategic_heavy_strike');
+    assert.deepEqual(b1b.createWeapons().map(w => w.id), ['b1b_gbu31_heavy']);
+    assert.equal(b1b.createWeapons()[0].ammo, 8);
+    assert.equal(b1b.createWeapons()[0].actionCmd, 'bomb');
+  }
+
+  console.log('ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (24/24)');
 }
 
 runTests().catch((err) => {

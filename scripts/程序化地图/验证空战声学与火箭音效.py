@@ -108,18 +108,36 @@ def ensure_main_server(base_url: str) -> subprocess.Popen | None:
     raise TimeoutError("等待 127.0.0.1:8800 主服务就绪超时")
 
 
-def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> dict:
+def run_verification(base_url: str, out_dir: Path, channel: str = "msedge", *, native_gpu: bool = False) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     server_proc = ensure_main_server(base_url)
 
     report = {
         "baseUrl": base_url,
         "channel": channel,
+        "graphics": "angle" if native_gpu else "swiftshader",
         "checks": [],
         "errors": [],
         "mediaResponses": [],
         "passed": False,
     }
+
+    def pan_forward(page) -> None:
+        # 按住时长依据帧时间戳。固定帧数会让高刷新率设备的实际移动距离过短。
+        page.mouse.click(800, 300)
+        page.keyboard.down("KeyW")
+        try:
+            page.evaluate("""() => new Promise(resolve => {
+                const start=performance.now();
+                function tick(t) {
+                    if (t-start >= 560) resolve();
+                    else requestAnimationFrame(tick);
+                }
+                requestAnimationFrame(tick);
+            })""")
+        finally:
+            page.keyboard.up("KeyW")
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(resolve))")
 
     def record(name: str, ok: bool, detail: object) -> None:
         report["checks"].append({"name": name, "ok": bool(ok), "detail": detail})
@@ -135,8 +153,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     "--enable-webgl",
                     "--ignore-gpu-blocklist",
                     "--use-gl=angle",
-                    "--use-angle=swiftshader",
-                    "--enable-unsafe-swiftshader",
+                    *([] if native_gpu else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
                     "--autoplay-policy=no-user-gesture-required",
                 ],
             )
@@ -308,6 +325,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     "() => Boolean(window.__SCAVENGER_AIR_LAB__ && window.__SCV_MAP__?.getPipCamState?.()?.offscreenIsolated && window.__SCV_GL_PROBE__?.mainGl)",
                     timeout=30000,
                 )
+                page_rclick.locator("#scv-boot-curtain").wait_for(state="hidden", timeout=90000)
                 page_rclick.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
                 page_rclick.evaluate("() => { window.__SCV_GL_PROBE__.reset(); window.__SCV_GL_PROBE__.start(); }")
                 rclick_targets = [
@@ -380,6 +398,8 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     timeout=65000,
                 )
 
+                # 核心就绪时加载帷幕可能仍会拦截点击。
+                page.locator("#scv-boot-curtain").wait_for(state="hidden", timeout=90000)
                 # 真实用户手势解锁音频上下文
                 page.mouse.click(800, 450)
                 page.evaluate("() => window.__SCAVENGER_AIR_LAB__.executeAction('focus-range')")
@@ -944,7 +964,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                 )
 
                 # ==================== 2B. 草地线性防发白 + 512双分区弹坑 + A-10C飞行姿态 + RTB撤离全链路验证 ====================
-                # (1) 近景立体草丛 linearOutput 与 HDR EffectComposer 管线联动校验（仅关 Bloom 保持线性不发白；全关切直渲切回 sRGB）
+                # (1) 固定 A1 调色依赖合成管线。关闭可选效果后仍须线性输出，避免草地二次校色。
                 grass_bloom_on = page.evaluate("() => window.__SCV_MAP__.getGrassState()")
                 page.evaluate("() => window.__SCV_MAP__.setBloomEnabled(false, false)")
                 grass_bloom_only_off = page.evaluate("() => window.__SCV_MAP__.getGrassState()")
@@ -954,7 +974,8 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                         window.__SCV_MAP__.setHeatShimmerEnabled(false);
                     }"""
                 )
-                grass_direct_off = page.evaluate("() => window.__SCV_MAP__.getGrassState()")
+                grass_grade_only = page.evaluate("() => window.__SCV_MAP__.getGrassState()")
+                grade = page.evaluate("() => window.__SCV_MAP__.getPostprocessState()")
                 page.evaluate(
                     """() => {
                         window.__SCV_MAP__.setHeatShimmerEnabled(true);
@@ -970,10 +991,13 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     and grass_bloom_only_off.get("bloomEnabled") is False
                     and grass_bloom_only_off.get("composerActive") is True
                     and grass_bloom_only_off.get("linearOutput") is True
-                    and grass_direct_off.get("bloomEnabled") is False
-                    and grass_direct_off.get("composerActive") is False
-                    and grass_direct_off.get("linearOutput") is False
-                    and grass_direct_off.get("uLinearOutput") == 0.0
+                    and grade.get("dofActive") is False
+                    and grade.get("heatShimmerEnabled") is False
+                    and grade.get("dioramaGradeActive") is True
+                    and grass_grade_only.get("bloomEnabled") is False
+                    and grass_grade_only.get("composerActive") is True
+                    and grass_grade_only.get("linearOutput") is True
+                    and grass_grade_only.get("uLinearOutput") == 1.0
                     and grass_bloom_restore.get("linearOutput") is True
                 )
                 record(
@@ -982,7 +1006,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     {
                         "on": grass_bloom_on,
                         "bloom_only_off": grass_bloom_only_off,
-                        "direct_off": grass_direct_off,
+                        "grade_only": grass_grade_only, "postprocess": grade,
                         "restored": grass_bloom_restore,
                     },
                 )
@@ -1165,21 +1189,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                 )
                 # 实测 WASD 平移不被锁死（无头 SwiftShader 仅 ~2FPS，需跨越真实 rAF 帧等待输入被 animate() 消费）
                 focus_z_before = after_evac_ui["inter"]["view"]["focus"]["z"]
-                page.mouse.click(800, 300)
-                page.keyboard.down("KeyW")
-                page.evaluate(
-                    """() => new Promise(resolve => {
-                        let left = 3;
-                        const tick = () => {
-                            left -= 1;
-                            if (left <= 0) resolve();
-                            else requestAnimationFrame(tick);
-                        };
-                        requestAnimationFrame(tick);
-                    })"""
-                )
-                page.keyboard.up("KeyW")
-                page.evaluate("() => new Promise(resolve => requestAnimationFrame(resolve))")
+                pan_forward(page)
                 after_pan = page.evaluate("() => window.__SCV_INTERACTION__?.getState?.()")
                 focus_z_after = after_pan["view"]["focus"]["z"]
 
@@ -1196,11 +1206,15 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     })"""
                 )
                 lab_evac_anim_ok = (
-                    pre_rtb["inter"].get("followUnitId") == "US_A10C_01"
+                    pre_rtb["inter"].get("followUnitId") is None
+                    and pre_rtb["inter"].get("followModeActive") is True
+                    and pre_rtb["inter"]["gamepad"].get("pausedFollowUnitId") == "US_A10C_01"
                     and pre_rtb["inter"].get("mode") == "targeting"
                     and during_rtb.get("flightState") == "rtb"
                     and during_rtb["inter"].get("mode") == "play"
                     and during_rtb["inter"].get("followUnitId") is None
+                    and during_rtb["inter"].get("followModeActive") is False
+                    and during_rtb["inter"]["gamepad"].get("pausedFollowUnitId") is None
                     and during_rtb["deck"].get("rtbCardCount") == 1
                     and (evac_anim_now.get("leavingCount", 0) >= 1 or (evac_anim_now.get("lastAnimEvent") or {}).get("type") == "leave")
                     and (after_evac_ui["deck"].get("lastAnimEvent") or {}).get("type") == "leave"
@@ -1256,6 +1270,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
 
                 page_play.goto(f"{base_url}/play", wait_until="domcontentloaded", timeout=60000)
                 page_play.wait_for_function("() => Boolean(window.__SCV_MAP__ && window.__SCV_MAP__.isCoreReady() === true)", timeout=60000)
+                page_play.locator("#scv-boot-curtain").wait_for(state="hidden", timeout=90000)
                 page_play.mouse.click(800, 450)
                 page_play.wait_for_timeout(500)
                 play_audio_state = page_play.evaluate("() => window.__SCV_MAP__.getAudioState()")
@@ -1369,21 +1384,7 @@ def run_verification(base_url: str, out_dir: Path, channel: str = "msedge") -> d
                     })"""
                 )
                 pz0 = play_after_evac["inter"]["view"]["focus"]["z"]
-                page_play.mouse.click(800, 300)
-                page_play.keyboard.down("KeyW")
-                page_play.evaluate(
-                    """() => new Promise(resolve => {
-                        let left = 3;
-                        const tick = () => {
-                            left -= 1;
-                            if (left <= 0) resolve();
-                            else requestAnimationFrame(tick);
-                        };
-                        requestAnimationFrame(tick);
-                    })"""
-                )
-                page_play.keyboard.up("KeyW")
-                page_play.evaluate("() => new Promise(resolve => requestAnimationFrame(resolve))")
+                pan_forward(page_play)
                 play_after_pan = page_play.evaluate("() => window.__SCV_INTERACTION__?.getState?.()")
                 pz1 = play_after_pan["view"]["focus"]["z"]
                 play_evac_ok = (
@@ -1436,8 +1437,9 @@ def main() -> int:
     parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     parser.add_argument("--channel", default="msedge")
+    parser.add_argument("--native-gpu", action="store_true", help="让 ANGLE 使用浏览器默认设备，省略时仍用 SwiftShader")
     args = parser.parse_args()
-    rep = run_verification(args.base_url, Path(args.out_dir), channel=args.channel)
+    rep = run_verification(args.base_url, Path(args.out_dir), channel=args.channel, native_gpu=args.native_gpu)
     return 0 if rep["passed"] else 1
 
 

@@ -1,5 +1,5 @@
 /**
- * 战区经济运行器（SCAV-112）集成验证套件（8 组契约断言，覆盖机库复飞/税率豁免/光环修补/死锁/退费/沙盒）。
+ * 战区经济运行器（SCAV-112）集成验证套件（9 组契约断言，覆盖机库复飞/税率豁免/光环修补/死锁/退费/沙盒）。
  */
 
 import assert from 'node:assert/strict';
@@ -51,17 +51,17 @@ test('1. 常规扣费 + 固定翼 100% 购机 / RTB 入库 / 22% 复飞 / 战毁
   assert.equal(spend1.ok, true);
   assert.equal(spend1.balance, 640);
 
-  // 固定翼首次购买：全价 100%（400）
+  // 故意传入历史报价 400，校验机型档案的 A-10C 正式报价 345 优先。
   const fwSpend = runner.trySpendForDeployment({
     vehicle: { slug: 'US_A10', cost: 400, channel: 'plane' },
     slug: 'US_A10',
     isFixedWing: true,
   });
   assert.equal(fwSpend.ok, true);
-  assert.equal(fwSpend.charged, 400);
-  assert.equal(fwSpend.balance, 240);
+  assert.equal(fwSpend.charged, 345);
+  assert.equal(fwSpend.balance, 295);
 
-  // RTB 返航入库：再次调用只收 22% = 88
+  // 返航入库后按正式报价的 22% 四舍五入。
   runner.registerFixedWingRtbReady('US_A10', 'fw_a10_1');
   assert.equal(runner.getReadyFixedWingCount(), 1);
   const rearmQuote = runner.quoteDeployment({
@@ -70,7 +70,7 @@ test('1. 常规扣费 + 固定翼 100% 购机 / RTB 入库 / 22% 复飞 / 战毁
     isFixedWing: true,
   });
   assert.equal(rearmQuote.fixedWingRearm, true);
-  assert.equal(rearmQuote.totalCost, 88);
+  assert.equal(rearmQuote.totalCost, 76);
 
   const rearmSpend = runner.trySpendForDeployment({
     vehicle: { slug: 'US_A10', cost: 400, channel: 'plane' },
@@ -78,7 +78,8 @@ test('1. 常规扣费 + 固定翼 100% 购机 / RTB 入库 / 22% 复飞 / 战毁
     isFixedWing: true,
   });
   assert.equal(rearmSpend.ok, true);
-  assert.equal(rearmSpend.charged, 88);
+  assert.equal(rearmSpend.charged, 76);
+  assert.equal(rearmSpend.balance, 219);
   assert.equal(runner.getReadyFixedWingCount(), 0);
 
   // 若 RTB 途中战损，移除资格，需付全款（先登记再战损）
@@ -90,7 +91,7 @@ test('1. 常规扣费 + 固定翼 100% 购机 / RTB 入库 / 22% 复飞 / 战毁
     isFixedWing: true,
   });
   assert.equal(lostQuote.fixedWingRearm, false);
-  assert.equal(lostQuote.totalCost, 400);
+  assert.equal(lostQuote.totalCost, 345);
 });
 
 test('2. 场内维持税动态梯度与空运在途 / 固定翼 RTB 豁免校验', () => {
