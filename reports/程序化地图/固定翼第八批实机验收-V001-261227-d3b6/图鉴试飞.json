@@ -1,0 +1,328 @@
+{
+  "checks": [
+    {
+      "name": "武器库",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": {
+        "meshes": 4,
+        "weapons": [
+          [
+            "f15c_m61",
+            94,
+            94
+          ]
+        ],
+        "cost": 270,
+        "pylons": null
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": {
+        "meshes": 4,
+        "weapons": [
+          [
+            "f16cj_m61",
+            51,
+            51
+          ]
+        ],
+        "cost": 330,
+        "pylons": null
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F22",
+      "passed": true,
+      "data": {
+        "meshes": 4,
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            4
+          ],
+          [
+            "f22_gbu55",
+            1,
+            1
+          ],
+          [
+            "f22_m61",
+            48,
+            48
+          ]
+        ],
+        "cost": 345,
+        "pylons": {
+          "hiddenStock": 0,
+          "hiddenTriangles": 0,
+          "mounts": 5
+        }
+      }
+    },
+    {
+      "name": "增援",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": {
+        "names": [
+          "M61 20mm 机炮"
+        ],
+        "badge": "270 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": [
+        270,
+        270,
+        59,
+        59
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": {
+        "names": [
+          "M61 20mm 机炮"
+        ],
+        "badge": "330 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": [
+        330,
+        330,
+        73,
+        73
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F22",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-53 StormBreaker 小直径航弹",
+          "GBU-55 LJDAM 重型航弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "345 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F22",
+      "passed": true,
+      "data": [
+        345,
+        345,
+        76,
+        76
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f15c_m61",
+            94,
+            94
+          ]
+        ],
+        "mounts": 0,
+        "internal": 0,
+        "stock": 0,
+        "id": "US_F15C_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": {
+        "x": 141.82,
+        "y": 340,
+        "z": 208.86,
+        "view": {
+          "x": 141.82,
+          "z": -98.89810234100173,
+          "span": 95,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F15C",
+      "passed": true,
+      "data": [
+        [
+          "f15c_m61",
+          94,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f16cj_m61",
+            51,
+            51
+          ]
+        ],
+        "mounts": 0,
+        "internal": 0,
+        "stock": 0,
+        "id": "US_F16CJ_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": {
+        "x": 136.59,
+        "y": 340,
+        "z": 216.22,
+        "view": {
+          "x": 136.59,
+          "z": -91.53810234100175,
+          "span": 95,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F16CJ",
+      "passed": true,
+      "data": [
+        [
+          "f16cj_m61",
+          51,
+          51
+        ]
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F22",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            4
+          ],
+          [
+            "f22_gbu55",
+            1,
+            1
+          ],
+          [
+            "f22_m61",
+            48,
+            48
+          ]
+        ],
+        "mounts": 5,
+        "internal": 5,
+        "stock": 0,
+        "id": "US_F22_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_F22",
+      "passed": true,
+      "data": {
+        "x": 129.65,
+        "y": 340,
+        "z": 225.06,
+        "view": {
+          "x": 129.65,
+          "z": -82.69810234100174,
+          "span": 95,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "混编与机炮扫射",
+      "slug": "US_A10",
+      "passed": true,
+      "data": {
+        "before": 1150,
+        "after": 1142
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombLine",
+      "passed": true,
+      "data": {
+        "label": "拖线布弹"
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombPlan",
+      "passed": true,
+      "data": {
+        "label": "提交计划"
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

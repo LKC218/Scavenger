@@ -1,0 +1,242 @@
+{
+  "checks": [
+    {
+      "name": "增援仅保留一个 J 型入口",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GAU-12 25mm",
+        "Bofors 40mm",
+        "M102 105mm"
+      ]
+    },
+    {
+      "name": "US_AC130U 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        160,
+        160,
+        35,
+        35,
+        160
+      ]
+    },
+    {
+      "name": "US_AC130J 增援武器和费用",
+      "passed": true,
+      "data": [
+        "Bushmaster II 30mm",
+        "M102 105mm"
+      ]
+    },
+    {
+      "name": "US_AC130J 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        150,
+        150,
+        33,
+        33,
+        150
+      ]
+    },
+    {
+      "name": "US_RQ170 增援武器和费用",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "US_RQ170 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        180,
+        180,
+        40,
+        40,
+        180
+      ]
+    },
+    {
+      "name": "US_F15E 增援武器和费用",
+      "passed": true,
+      "data": [
+        "F-15E 防区外空地导弹",
+        "F-15E GBU-31 JDAM 航弹"
+      ]
+    },
+    {
+      "name": "US_B1B 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GBU-31 JDAM 2000lb 重磅航弹"
+      ]
+    },
+    {
+      "name": "US_A10 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GAU-8/A 30mm 机炮",
+        "Hydra 70 火箭巢",
+        "AGM-65E2 小牛导弹",
+        "GBU-31 JDAM 航弹"
+      ]
+    },
+    {
+      "name": "US_F15C 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "US_F16CJ 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "US_F22 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "US_AC130U 实际首飞",
+      "passed": true,
+      "data": [
+        160,
+        160,
+        "US_AC130U_01"
+      ]
+    },
+    {
+      "name": "US_AC130U 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_AC130U",
+        "name": "AC-130U",
+        "shortName": "AC-130U",
+        "totalSec": 35,
+        "remainSec": 34.7,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_AC130U 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 34.6
+      }
+    },
+    {
+      "name": "US_AC130U 实际复飞",
+      "passed": true,
+      "data": [
+        35,
+        35,
+        "US_AC130U_01"
+      ]
+    },
+    {
+      "name": "US_AC130J 实际首飞",
+      "passed": true,
+      "data": [
+        150,
+        150,
+        "US_AC130J_01"
+      ]
+    },
+    {
+      "name": "US_AC130J 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_AC130J",
+        "name": "AC-130J",
+        "shortName": "AC-130J",
+        "totalSec": 35,
+        "remainSec": 34.6,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_AC130_Base 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 34.5
+      }
+    },
+    {
+      "name": "US_AC130J 实际复飞",
+      "passed": true,
+      "data": [
+        33,
+        33,
+        "US_AC130J_01"
+      ]
+    },
+    {
+      "name": "US_RQ170 实际首飞",
+      "passed": true,
+      "data": [
+        180,
+        180,
+        "US_RQ170_01"
+      ]
+    },
+    {
+      "name": "US_RQ170 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_RQ170",
+        "name": "RQ-170 Sentinel",
+        "shortName": "RQ-170 Sentinel",
+        "totalSec": 30,
+        "remainSec": 29.6,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_RQ170 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 29.4
+      }
+    },
+    {
+      "name": "US_RQ170 实际复飞",
+      "passed": true,
+      "data": [
+        40,
+        40,
+        "US_RQ170_01"
+      ]
+    },
+    {
+      "name": "浏览器无报错",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "scenes": [
+    "economy",
+    "sortie"
+  ],
+  "browser": [
+    "chrome",
+    "159.0.8154.113"
+  ]
+}

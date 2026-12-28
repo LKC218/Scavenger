@@ -1,0 +1,1048 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1888.4
+    },
+    {
+      "name": "api 出动 US_B52H",
+      "passed": true,
+      "data": [
+        [
+          "b52h_mk82",
+          45,
+          0,
+          45
+        ],
+        [
+          "b52h_mk84",
+          18,
+          0,
+          18
+        ]
+      ]
+    },
+    {
+      "name": "翼下重弹跟拍就绪",
+      "passed": true,
+      "data": {
+        "first": {
+          "id": "US_B52H_01_proj_1",
+          "weaponId": "b52h_mk84",
+          "x": -349.30230390027543,
+          "y": 441.26147286707857,
+          "z": 81.32437337002497,
+          "vx": 177.67252604943087,
+          "vz": 0.5406118713963999,
+          "targetX": 1260.7321652065082,
+          "targetZ": 86.22329481111693,
+          "age": 0.025
+        },
+        "drops": [
+          {
+            "x": 1260.7321652065082,
+            "z": 86.22329481111693
+          },
+          {
+            "x": 1455.819774718398,
+            "y": -0.034015992506222545,
+            "z": 86.22329481111693
+          },
+          {
+            "x": 1650.907384230288,
+            "y": -0.001220740379039853,
+            "z": 86.22329481111693
+          },
+          {
+            "x": 1845.994993742178,
+            "y": -0.001220740379039853,
+            "z": 86.22329481111693
+          },
+          {
+            "x": 2041.0826032540679,
+            "y": 0.001220740379039853,
+            "z": 86.22329481111693
+          }
+        ]
+      }
+    },
+    {
+      "name": "指令盘与每帧库存一致",
+      "passed": true,
+      "data": [
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 17,
+          "shots": 1,
+          "hud": 17,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 16,
+          "shots": 2,
+          "hud": 16,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 15,
+          "shots": 3,
+          "hud": 15,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 14,
+          "shots": 4,
+          "hud": 14,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 3,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 0,
+          "kills": 0,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 5,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 5,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 3,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 1,
+          "kills": 286,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 4,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 3,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 2,
+          "kills": 426,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 5,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 4,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 3,
+          "kills": 566,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 4,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 4,
+          "kills": 706,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 6,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 4,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 3,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 2,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 1,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo": 13,
+          "shots": 5,
+          "hud": 13,
+          "hits": 5,
+          "kills": 846,
+          "blast": 0,
+          "leaks": 0
+        }
+      ]
+    },
+    {
+      "name": "实弹弹着、击杀及迷雾隔离",
+      "passed": true,
+      "data": {
+        "ammo": 13,
+        "shots": 5,
+        "hud": 13,
+        "hits": 5,
+        "kills": 846,
+        "blast": 0,
+        "leaks": 0
+      }
+    },
+    {
+      "name": "film 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "跟拍/重弹跟拍-5.png",
+    "跟拍/重弹跟拍-59.png",
+    "跟拍/重弹跟拍-68.webp",
+    "跟拍/重弹跟拍-88.webp"
+  ],
+  "passed": true
+}

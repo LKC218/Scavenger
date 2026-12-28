@@ -1,0 +1,1837 @@
+{
+  "checks": [
+    {
+      "name": "进场先排队，尚未扣弹",
+      "passed": true,
+      "data": "approach"
+    },
+    {
+      "name": "到位只打一发 40 mm",
+      "passed": true,
+      "data": {
+        "x": -0.47974668574593693,
+        "z": 84.77513126718455,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      }
+    },
+    {
+      "name": "战术三炮 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 3,
+        "labels": [
+          "25 mm\n300\n机炮\n点按 / 按住",
+          "40 mm\n255\n速射炮\n点按 / 按住",
+          "105 mm\n100\n榴弹炮\n点选"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "空投支援与火控面板分离 960",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三炮和停火回正 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 5,
+        "labels": [
+          "1\n25 mm 机炮\n300",
+          "2\n40 mm 速射炮\n7/255",
+          "3\n105 mm 榴弹炮\n100",
+          "X\n停火",
+          "R\n回正"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "光电机型和匣量 960",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "战术三炮 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 3,
+        "labels": [
+          "25 mm\n300\n机炮\n点按 / 按住",
+          "40 mm\n255\n速射炮\n点按 / 按住",
+          "105 mm\n100\n榴弹炮\n点选"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "空投支援与火控面板分离 1280",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三炮和停火回正 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 5,
+        "labels": [
+          "1\n25 mm 机炮\n300",
+          "2\n40 mm 速射炮\n7/255",
+          "3\n105 mm 榴弹炮\n100",
+          "X\n停火",
+          "R\n回正"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "光电机型和匣量 1280",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "轮盘含三种武器和光电",
+      "passed": true,
+      "data": [
+        "25 mm\n        300",
+        "高速直飞\n        \n        \n          \n          M",
+        "停航待命\n        \n        \n          \n          X",
+        "撤离战区\n        \n        \n          \n          T",
+        "105 mm\n        100",
+        "40 mm\n        255",
+        "热诱弹\n        \n        \n          \n          C",
+        "光电火控\n        \n        \n          \n          O"
+      ]
+    },
+    {
+      "name": "带入轮盘选定的重炮",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 gau12_25",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 bofors_40",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 m102_105",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 bofors_40",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "40 mm 打完一匣独立换匣",
+      "passed": true,
+      "data": [
+        [
+          300,
+          248,
+          100
+        ],
+        "换匣中",
+        1.45
+      ]
+    },
+    {
+      "name": "扳机重炮单发，换炮未重置备弹",
+      "passed": true,
+      "data": [
+        300,
+        248,
+        99
+      ]
+    },
+    {
+      "name": "25 mm 松手停火并触地",
+      "passed": true,
+      "data": [
+        [
+          298,
+          248,
+          99
+        ],
+        {
+          "x": -0.0004179716421504054,
+          "z": 85.0010554342345,
+          "heavy": false,
+          "weaponId": "gau12_25",
+          "caliberMm": 25
+        }
+      ]
+    },
+    {
+      "name": "实际战果与迷雾隔离",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 69,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "三炮击发和弹着音源实际播放",
+      "passed": true,
+      "data": [
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_GENERIC_105mm_GenericUS",
+        "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "SFX_AIR_AAG_25mm_GAU12_US",
+        "SFX_AIR_AAG_25mm_GAU12_US",
+        "SFX_Explosion_20-30mm_SupFAST_HE",
+        "SFX_Explosion_20-30mm_SupFAST_HE"
+      ]
+    },
+    {
+      "name": "白热",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "黑热",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三种口径分别预留",
+      "passed": true,
+      "data": [
+        [
+          "gau12_25",
+          298,
+          18
+        ],
+        [
+          "bofors_40",
+          248,
+          1
+        ],
+        [
+          "m102_105",
+          99,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "X 清除待发命令并释放库存",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "战术图可选择 40 mm",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "手柄战术 40 mm 提示",
+      "passed": true,
+      "data": "侧射火控LS移动准星RT轻按单发 · 按住连射LT追加指令B退出瞄准"
+    },
+    {
+      "name": "镜头升降后库存与三炮挂点仍有效",
+      "passed": true,
+      "data": {
+        "removed": [
+          809,
+          2132
+        ],
+        "phase": 3.952739452294759,
+        "blades": 4,
+        "guns": [
+          "gau12_25",
+          "bofors_40",
+          "m102_105"
+        ],
+        "rotaryPhase": 0.3731361056408435,
+        "recoil": [
+          0,
+          0,
+          0
+        ],
+        "sensorYaw": 0.0429886940566784
+      }
+    },
+    {
+      "name": "旧入口部署归并到 J，三炮切双炮不遗留第三槽",
+      "passed": true,
+      "data": [
+        "US_AC130J",
+        "bushmaster_30",
+        [
+          1000,
+          100
+        ]
+      ]
+    },
+    {
+      "name": "低油返航自动停火退出，不能重入",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "RQ-170 在位，高空无武装，保留侦察任务",
+      "passed": true,
+      "data": {
+        "id": "US_RQ170_01",
+        "slug": "US_RQ170",
+        "simNowSec": 97.46909999999873,
+        "position": {
+          "x": 1847.8628243087314,
+          "y": 270,
+          "z": -64.8865735657941
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1750,
+          "z": 85
+        },
+        "orbitRadius": 179,
+        "reconEstablished": true,
+        "reconSweep": null,
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 91.3,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1793.7207992671006,
+          "z": 17.344822592283208,
+          "radiusM": 1176,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "低空半径",
+      "passed": true,
+      "data": {
+        "x": 1798.2094321147908,
+        "z": 20.466469604283887,
+        "radiusM": 756,
+        "penetration": 255
+      }
+    },
+    {
+      "name": "侦察指令布局 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 2,
+        "labels": [
+          "观察区\n1176m\n在位侦察\n高空广域",
+          "航线侦察\n拖线定向\n单次"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "侦察指令布局 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 2,
+        "labels": [
+          "观察区\n1176m\n在位侦察\n高空广域",
+          "航线侦察\n拖线定向\n单次"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "侦察轮盘含单次航线",
+      "passed": true,
+      "data": [
+        "\n        \n        \n        \n        \n        \n        \n        指派观察区\n        1176m\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高速直飞\n        \n        \n          \n          M\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        停航待命\n        \n        \n          \n          X\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        撤离战区\n        \n        \n          \n          T\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        持续跟随\n        \n        \n          \n          G\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        聚焦视野\n        \n        \n          \n          F\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        航线侦察\n        \n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高空 270m\n        \n        \n          \n          V\n        \n      "
+      ]
+    },
+    {
+      "name": "轮盘选择航线",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "鼠标拖线大于两公里，首尾有序",
+      "passed": true,
+      "data": {
+        "start": {
+          "x": -960.2002503128911,
+          "z": 2103.7098307918413
+        },
+        "end": {
+          "x": 1765.7071339173967,
+          "z": 2103.7098307918413
+        },
+        "lengthM": 2725.907384230288,
+        "phase": "approach",
+        "progress": 0
+      }
+    },
+    {
+      "name": "未飞抵的终点没有实时视野",
+      "passed": true,
+      "data": {
+        "id": "US_RQ170_01",
+        "slug": "US_RQ170",
+        "simNowSec": 99.16349999999875,
+        "position": {
+          "x": 1927.8451976386782,
+          "y": 269.04851340781244,
+          "z": 105.32629718465755
+        },
+        "flightState": "sprint",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1750,
+          "z": 85
+        },
+        "orbitRadius": 179,
+        "reconEstablished": false,
+        "reconSweep": {
+          "start": {
+            "x": -960.2002503128911,
+            "z": 2103.7098307918413
+          },
+          "end": {
+            "x": 1765.7071339173967,
+            "z": 2103.7098307918413
+          },
+          "lengthM": 2725.907384230288,
+          "phase": "approach",
+          "progress": 0
+        },
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 91.1,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1830.1828061805793,
+          "z": 92.68542603450754,
+          "radiusM": 1176,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "扫掠至中段，旧区已脱离实时视野",
+      "passed": true,
+      "data": {
+        "phase": "sweep",
+        "p": 0.4907986415391933,
+        "x": 377.6713908289901,
+        "z": 2103.7098307918377,
+        "visible": true,
+        "first": false,
+        "last": false,
+        "old": false
+      }
+    },
+    {
+      "name": "只扫一次，进度单调，返程后终点不再可见",
+      "passed": true,
+      "data": [
+        [
+          "approach",
+          "sweep",
+          "return",
+          "orbit"
+        ],
+        {
+          "phase": "orbit",
+          "p": null,
+          "x": 1584.3884121717454,
+          "z": 159.58289069714178,
+          "visible": true,
+          "first": false,
+          "last": false,
+          "old": true
+        }
+      ]
+    },
+    {
+      "name": "自动回到原区原半径",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "X 取消后回到原区",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "右键改令丢弃旧终点",
+      "passed": true,
+      "data": {
+        "x": 595.4943679599502,
+        "z": 2122.253488953177
+      }
+    },
+    {
+      "name": "手柄选择航线",
+      "passed": true,
+      "data": [
+        "uav_sweep",
+        "航线侦察\nLS\n定起点\nRT\n拖线 · 松开提交\nB\n取消航线编辑"
+      ]
+    },
+    {
+      "name": "扳机拖线下令",
+      "passed": true,
+      "data": {
+        "start": {
+          "x": 400.00000000000006,
+          "z": 2100.0010991595755
+        },
+        "end": {
+          "x": 1065.0774244963272,
+          "z": 2100.0010991595755
+        },
+        "lengthM": 665.0774244963272,
+        "phase": "approach",
+        "progress": 0
+      }
+    },
+    {
+      "name": "低油返航中止，拒绝二次扫掠",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 实际首飞",
+      "passed": true,
+      "data": [
+        160,
+        160,
+        "US_AC130U_01"
+      ]
+    },
+    {
+      "name": "US_AC130U 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_AC130U",
+        "name": "AC-130U",
+        "shortName": "AC-130U",
+        "totalSec": 35,
+        "remainSec": 34.7,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_AC130U 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 34.6
+      }
+    },
+    {
+      "name": "US_AC130U 实际复飞",
+      "passed": true,
+      "data": [
+        35,
+        35,
+        "US_AC130U_01"
+      ]
+    },
+    {
+      "name": "US_AC130J 实际首飞",
+      "passed": true,
+      "data": [
+        150,
+        150,
+        "US_AC130J_01"
+      ]
+    },
+    {
+      "name": "US_AC130J 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_AC130J",
+        "name": "AC-130J",
+        "shortName": "AC-130J",
+        "totalSec": 35,
+        "remainSec": 34.6,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_AC130_Base 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 34.5
+      }
+    },
+    {
+      "name": "US_AC130J 实际复飞",
+      "passed": true,
+      "data": [
+        33,
+        33,
+        "US_AC130J_01"
+      ]
+    },
+    {
+      "name": "US_RQ170 实际首飞",
+      "passed": true,
+      "data": [
+        180,
+        180,
+        "US_RQ170_01"
+      ]
+    },
+    {
+      "name": "US_RQ170 真实离场触发整备和复飞资格",
+      "passed": true,
+      "data": {
+        "slug": "US_RQ170",
+        "name": "RQ-170 Sentinel",
+        "shortName": "RQ-170 Sentinel",
+        "totalSec": 30,
+        "remainSec": 29.8,
+        "progressPct": 1
+      }
+    },
+    {
+      "name": "US_RQ170 整备期拒绝重复出动且不扣费",
+      "passed": true,
+      "data": {
+        "ok": false,
+        "rearming": true,
+        "remainSec": 29.7
+      }
+    },
+    {
+      "name": "US_RQ170 实际复飞",
+      "passed": true,
+      "data": [
+        40,
+        40,
+        "US_RQ170_01"
+      ]
+    },
+    {
+      "name": "浏览器无报错",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "scenes": [
+    "gunnery",
+    "scout",
+    "sortie"
+  ],
+  "browser": [
+    "chrome",
+    "159.0.8154.113"
+  ],
+  "sweepTrace": [
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1909.7573966670652,
+      "z": 169.83769091878773,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1868.2375805642405,
+      "z": 229.27416341372984,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1807.5420837565616,
+      "z": 271.6457663903855,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1740.69450555046,
+      "z": 305.23160637178216,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1673.7457951617046,
+      "z": 338.8682576075987,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1606.769501471136,
+      "z": 372.51876736134096,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1539.7856825626611,
+      "z": 406.1730579665546,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1472.7998098932198,
+      "z": 439.82838043094745,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1405.8133764420652,
+      "z": 473.48398464563553,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1338.826789767718,
+      "z": 507.139665843361,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1271.840161190845,
+      "z": 540.795368093929,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1204.8535211411038,
+      "z": 574.4510761087435,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1137.8668779451077,
+      "z": 608.1067857043124,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1070.8802338844714,
+      "z": 641.7624957342978,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1003.8935895855492,
+      "z": 675.4182058840034,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 936.9069452207143,
+      "z": 709.0739160668253,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 869.9203008375582,
+      "z": 742.7296262588522,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 802.9336564492772,
+      "z": 776.3853364534541,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 735.9470120595514,
+      "z": 810.0410466487818,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 668.9603676694138,
+      "z": 843.6967568443164,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 601.9737232791575,
+      "z": 877.3524670399107,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 534.9870788888666,
+      "z": 911.0081772355223,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 468.00043449856514,
+      "z": 944.6638874311392,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 401.01379010826054,
+      "z": 978.3195976267576,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 334.02714571795497,
+      "z": 1011.9753078223767,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 267.04050132764917,
+      "z": 1045.6310180179958,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 200.05385693734323,
+      "z": 1079.2867282136149,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 133.0672125470373,
+      "z": 1112.942438409234,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 66.08056815673127,
+      "z": 1146.5981486048531,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -0.9060762335747334,
+      "z": 1180.2538588004722,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -67.89272062388073,
+      "z": 1213.9095689960914,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -134.87936501418673,
+      "z": 1247.5652791917105,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -201.86600940449267,
+      "z": 1281.2209893873296,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -268.85265379479864,
+      "z": 1314.8766995829487,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -335.8392981851047,
+      "z": 1348.5324097785679,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -402.8259425754108,
+      "z": 1382.188119974187,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -469.8125869657169,
+      "z": 1415.843830169806,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -536.7992313560229,
+      "z": 1449.4995403654252,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -603.785875746329,
+      "z": 1483.1552505610443,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -670.7725201366351,
+      "z": 1516.8109607566635,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -737.7591645269412,
+      "z": 1550.4666709522826,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -804.7458089172472,
+      "z": 1584.1223811479017,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -871.7324533075533,
+      "z": 1617.7780913435208,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -938.7190976978594,
+      "z": 1651.43380153914,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1005.7057420881655,
+      "z": 1685.089511734759,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1072.1748384712773,
+      "z": 1719.693631519513,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1126.8651252451843,
+      "z": 1770.3741085150095,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1160.2070147764327,
+      "z": 1837.0663615762853,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1167.9296857367553,
+      "z": 1911.227662597383,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1149.043927607125,
+      "z": 1983.3585599699538,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1105.9688503946377,
+      "z": 2044.219680063504,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1044.2220165728736,
+      "z": 2086.0152148595885,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -971.7126867910184,
+      "z": 2103.3915007253718,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.0232758474262583,
+      "x": -896.752445939436,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.050777188256431016,
+      "x": -821.7863378942343,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.07827852908660374,
+      "x": -746.8202298490326,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.10577986991677646,
+      "x": -671.8541218038308,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.13328121074694918,
+      "x": -596.8880137586291,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.1607825515771219,
+      "x": -521.9219057134273,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.18828389240729454,
+      "x": -446.9557976682259,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.21578523323746712,
+      "x": -371.98968962302445,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.24328657406763973,
+      "x": -297.023581577823,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.2707879148978124,
+      "x": -222.05747353262154,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.29828925572798504,
+      "x": -147.0913654874201,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.32579059655815756,
+      "x": -72.12525744221864,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.35329193738833026,
+      "x": 2.8408506029828224,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.38079327821850284,
+      "x": 77.80695864818428,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4082946190486755,
+      "x": 152.77306669338574,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4357959598788481,
+      "x": 227.7391747385872,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.46329730070902075,
+      "x": 302.7052827837887,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4907986415391933,
+      "x": 377.6713908289901,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5210500025518626,
+      "x": 460.13379919644166,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5485513593820005,
+      "x": 535.0999508560667,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5760527045726725,
+      "x": 610.0660707875852,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6035540465912198,
+      "x": 685.032182072186,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6310553877452623,
+      "x": 759.9982910002267,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6585567286636997,
+      "x": 834.96439928603,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6860580695179272,
+      "x": 909.930507396803,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7135594103546556,
+      "x": 984.8966154598749,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7410607511866149,
+      "x": 1059.8627235099466,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7685620920172745,
+      "x": 1134.8288315564753,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7960634328475796,
+      "x": 1209.7949396020383,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8235647736777885,
+      "x": 1284.7610476473383,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.851066114507971,
+      "x": 1359.7271556925666,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8785674553381462,
+      "x": 1434.6932637377754,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9060687961683196,
+      "x": 1509.659371782979,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9335701369984926,
+      "x": 1584.625479828181,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9610714778286652,
+      "x": 1659.5915878733827,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9885728186588378,
+      "x": 1734.5576959185844,
+      "z": 2103.7098307918377,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1810.86577053318,
+      "z": 2101.8205438276673,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1888.6019795974157,
+      "z": 2077.036196295829,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1951.0356534961666,
+      "z": 2022.2371035582935,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1986.2797401945622,
+      "z": 1946.7101233702783,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1988.276694875833,
+      "z": 1863.3250320132538,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1969.0431761276109,
+      "z": 1781.5786909131182,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1949.6335218042982,
+      "z": 1699.87146563214,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1930.2237964335177,
+      "z": 1618.1639412684801,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1910.814058083406,
+      "z": 1536.4563622667981,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1891.404317362175,
+      "z": 1454.7487732836094,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1871.994576207779,
+      "z": 1373.0411824769608,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1852.5848349742507,
+      "z": 1291.333591337196,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1833.1750937262661,
+      "z": 1209.6260001365763,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1813.7653524756406,
+      "z": 1127.9184089248392,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1794.3556112245328,
+      "z": 1046.2108177110715,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1774.9458699733368,
+      "z": 964.5032264969327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1755.5361287221247,
+      "z": 882.795635282726,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1736.1263874709095,
+      "z": 801.0880440685069,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1716.716646219694,
+      "z": 719.3804528542854,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1697.3069049684784,
+      "z": 637.6728616400636,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1677.8971637172629,
+      "z": 555.9652704258418,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1658.4874224660473,
+      "z": 474.25767921162003,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1639.0776812148317,
+      "z": 392.55008799739824,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1619.6679399636162,
+      "z": 310.84249678317644,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1600.5483429105047,
+      "z": 230.35630173416166,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "orbit",
+      "p": null,
+      "x": 1584.3884121717454,
+      "z": 159.58289069714178,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    }
+  ]
+}

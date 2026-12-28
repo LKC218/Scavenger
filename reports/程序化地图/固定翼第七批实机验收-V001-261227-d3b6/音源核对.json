@@ -1,0 +1,112 @@
+[
+  {
+    "action": "击发",
+    "caliber": 30,
+    "key": "SFX_VEH_AUTOCANNON_30mm_Bushmaster2_US",
+    "url": "/media/96efdea23497fe493cdf5448e89f3c4ba06cfc3045cb6ada8e048efafbd2d4be.ogg",
+    "slugs": [
+      "US_AC130_Base",
+      "US_AC130J"
+    ],
+    "status": 200,
+    "bytes": 41509,
+    "sha256": "96efdea23497fe493cdf5448e89f3c4ba06cfc3045cb6ada8e048efafbd2d4be",
+    "bundled": false
+  },
+  {
+    "action": "弹着",
+    "caliber": 30,
+    "key": "SFX_Explosion_30mm_RadioFuse",
+    "url": "/media/1308772ded1dfca55e25b2cb85ca7a179bb04a5bc257dfa1c3a4c72a1d1df80d.ogg",
+    "slugs": [
+      "US_AC130_Base",
+      "US_AC130J"
+    ],
+    "status": 200,
+    "bytes": 23400,
+    "sha256": "1308772ded1dfca55e25b2cb85ca7a179bb04a5bc257dfa1c3a4c72a1d1df80d",
+    "bundled": false
+  },
+  {
+    "action": "击发",
+    "caliber": 105,
+    "key": "SFX_GENERIC_105mm_GenericUS",
+    "url": "/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg",
+    "slugs": [
+      "US_AC130_Base",
+      "US_AC130J",
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 51099,
+    "sha256": "b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331",
+    "bundled": false
+  },
+  {
+    "action": "弹着",
+    "caliber": 105,
+    "key": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+    "url": "/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg",
+    "slugs": [
+      "US_AC130_Base",
+      "US_AC130J",
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 46163,
+    "sha256": "4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038",
+    "bundled": false
+  },
+  {
+    "action": "击发",
+    "caliber": 25,
+    "key": "SFX_AIR_AAG_25mm_GAU12_US",
+    "url": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+    "slugs": [
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 59807,
+    "sha256": "b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105",
+    "bundled": true
+  },
+  {
+    "action": "弹着",
+    "caliber": 25,
+    "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+    "url": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+    "slugs": [
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 29423,
+    "sha256": "0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84",
+    "bundled": true
+  },
+  {
+    "action": "击发",
+    "caliber": 40,
+    "key": "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+    "url": "/media/9918d516420dc5bb819cc51dbbeaea344eb78cdabfcbe489b1804859c5256809.ogg",
+    "slugs": [
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 64286,
+    "sha256": "9918d516420dc5bb819cc51dbbeaea344eb78cdabfcbe489b1804859c5256809",
+    "bundled": false
+  },
+  {
+    "action": "弹着",
+    "caliber": 40,
+    "key": "SFX_Expl_ROUND_ROCKET_40-60",
+    "url": "/media/661a20fd8f3a4b01d34601e14bb92f7743c55f88ea7738ff4bed962f0a028c0f.ogg",
+    "slugs": [
+      "US_AC130U"
+    ],
+    "status": 200,
+    "bytes": 46037,
+    "sha256": "661a20fd8f3a4b01d34601e14bb92f7743c55f88ea7738ff4bed962f0a028c0f",
+    "bundled": false
+  }
+]

@@ -1,0 +1,1605 @@
+{
+  "checks": [
+    {
+      "name": "RQ-7 高空观察空地，掩体未点亮",
+      "passed": true,
+      "details": {
+        "state": {
+          "id": "US_RQ7_01",
+          "slug": "US_RQ7",
+          "simNowSec": 101.6384999999985,
+          "position": {
+            "x": 1738.3017681185297,
+            "y": 270,
+            "z": 102.40656130571116
+          },
+          "flightState": "orbit",
+          "altitudeMode": "high",
+          "orbitCenter": {
+            "x": 1650,
+            "z": 85
+          },
+          "orbitRadius": 90,
+          "reconEstablished": true,
+          "reconPatrol": null,
+          "reconOnly": true,
+          "fuelPct": 93.9,
+          "bingoLockedRtb": false,
+          "winchesterState": "nominal",
+          "strikeQueueLength": 0,
+          "activeStrike": false,
+          "weapons": [],
+          "coverage": {
+            "x": 1689.907217641787,
+            "z": 91.90671035761254,
+            "radiusM": 672,
+            "penetration": 128
+          }
+        },
+        "normal": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "cover": {
+          "visible": false,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        }
+      }
+    },
+    {
+      "name": "无武装、无攻击卡，K 不进入攻地",
+      "passed": true,
+      "details": {
+        "id": "US_RQ7_01",
+        "slug": "US_RQ7",
+        "simNowSec": 102.58169999999859,
+        "position": {
+          "x": 1721.7624320073774,
+          "y": 270,
+          "z": 139.3165172235989
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 93.8,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1682.771790169249,
+          "z": 108.79678824051405,
+          "radiusM": 672,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "RQ-7 低空缩圈并穿透掩体",
+      "passed": true,
+      "details": {
+        "state": {
+          "id": "US_RQ7_01",
+          "slug": "US_RQ7",
+          "simNowSec": 107.60279999999831,
+          "position": {
+            "x": 1560.2678293163956,
+            "y": 140.00565810895466,
+            "z": 91.95192104892902
+          },
+          "flightState": "orbit",
+          "altitudeMode": "low",
+          "orbitCenter": {
+            "x": 1650,
+            "z": 85
+          },
+          "orbitRadius": 90,
+          "reconEstablished": true,
+          "reconPatrol": null,
+          "reconOnly": true,
+          "fuelPct": 93.2,
+          "bingoLockedRtb": false,
+          "winchesterState": "nominal",
+          "strikeQueueLength": 0,
+          "activeStrike": false,
+          "weapons": [],
+          "coverage": {
+            "x": 1609.6312725841678,
+            "z": 88.26414807834831,
+            "radiusM": 432,
+            "penetration": 255
+          }
+        },
+        "normal": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 255,
+          "ewPulse": 0
+        },
+        "cover": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 255,
+          "ewPulse": 0
+        }
+      }
+    },
+    {
+      "name": "16:9 实战指令盘布局",
+      "passed": true,
+      "details": {
+        "camera": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        },
+        "width": 1600,
+        "height": 900,
+        "count": 3,
+        "clipped": false,
+        "inside": true,
+        "overlap": false,
+        "pane": [
+          392,
+          95
+        ]
+      }
+    },
+    {
+      "name": "单区机拒绝追加，保留当前观察区",
+      "passed": true,
+      "details": {
+        "id": "US_RQ7_01",
+        "slug": "US_RQ7",
+        "simNowSec": 108.28319999999835,
+        "position": {
+          "x": 1562.7887494891474,
+          "y": 140.00145105333334,
+          "z": 62.766349658610096
+        },
+        "flightState": "orbit",
+        "altitudeMode": "low",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 93.2,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1610.4721347710013,
+          "z": 76.1780300127134,
+          "radiusM": 432,
+          "penetration": 255
+        }
+      }
+    },
+    {
+      "name": "取消预览不改动任务",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "预览未提前写入真实视野",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "选点后进入转场",
+      "passed": true,
+      "details": {
+        "id": "US_RQ7_01",
+        "slug": "US_RQ7",
+        "simNowSec": 108.47069999999836,
+        "position": {
+          "x": 1565.1813717104749,
+          "y": 140.0009972933989,
+          "z": 54.95795132916158
+        },
+        "flightState": "sprint",
+        "altitudeMode": "low",
+        "orbitCenter": {
+          "x": 2851.0951188986237,
+          "z": 86.47616287695273
+        },
+        "orbitRadius": 90,
+        "reconEstablished": false,
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 93.1,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1611.5953132566876,
+          "z": 72.14098595696795,
+          "radiusM": 432,
+          "penetration": 255
+        }
+      }
+    },
+    {
+      "name": "到位点亮，原区只留下探索记录",
+      "passed": true,
+      "details": {
+        "visible": false,
+        "explored": true,
+        "liveAlpha": 0,
+        "exploredAlpha": 1,
+        "penetrationTier": 0,
+        "ewPulse": 0
+      }
+    },
+    {
+      "name": "主动返航允许途中召回",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "低油触发后 T、X 和重定向均不可撤销返航",
+      "passed": true,
+      "details": {
+        "locked": true,
+        "state": "rtb",
+        "reject": {
+          "ok": false,
+          "bingoLocked": true,
+          "reason": "低油红线（BINGO FUEL）强制返航整备中，无法变更航线"
+        },
+        "current": {
+          "x": 2851.0951188986237,
+          "z": 86.47616287695273
+        }
+      }
+    },
+    {
+      "name": "撤出后视野与单位均回收",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "RQ-4B 广域无武装，实际覆盖大于 RQ-7",
+      "passed": true,
+      "details": {
+        "state": {
+          "id": "US_RQ4B_01",
+          "slug": "US_RQ4B",
+          "simNowSec": 350.8864000000118,
+          "position": {
+            "x": 1777.0707219891412,
+            "y": 270,
+            "z": 1.582751388958819
+          },
+          "flightState": "orbit",
+          "altitudeMode": "high",
+          "orbitCenter": {
+            "x": 1650,
+            "z": 85
+          },
+          "orbitRadius": 152,
+          "reconEstablished": true,
+          "reconPatrol": null,
+          "reconOnly": true,
+          "fuelPct": 91.1,
+          "bingoLockedRtb": false,
+          "winchesterState": "nominal",
+          "strikeQueueLength": 0,
+          "activeStrike": false,
+          "weapons": [],
+          "coverage": {
+            "x": 1706.840332583507,
+            "z": 46.947121044153796,
+            "radiusM": 1344,
+            "penetration": 128
+          }
+        },
+        "normal": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "cover": {
+          "visible": false,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        }
+      }
+    },
+    {
+      "name": "开迷雾的地图、小地图同源",
+      "passed": true,
+      "details": {
+        "enabled": true,
+        "passActive": true,
+        "specVersion": "fog-of-war-v1",
+        "width": 256,
+        "height": 256,
+        "gridVersion": 3509,
+        "emitterCount": 4,
+        "ghostCount": 0,
+        "minimapFogActive": true,
+        "minimapFogVersion": 3509
+      }
+    },
+    {
+      "name": "MQ-1B 初始两枚，无巡逻入口",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "未点亮区域禁锁，保持选点且不扣弹",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 103.50029999999839,
+        "position": {
+          "x": 1736.7512842242882,
+          "y": 270,
+          "z": 108.96595523487112
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 93.8,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 2,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1689.0746407817517,
+          "z": 95.65144679676324,
+          "radiusM": 952,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "低空入航后失锁不扣弹",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 159.9265000000043,
+        "position": {
+          "x": 1732.506777709908,
+          "y": 140.0000000000001,
+          "z": 49.046130838380165
+        },
+        "flightState": "orbit",
+        "altitudeMode": "low",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 87.2,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 2,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1687.1280499694585,
+          "z": 68.82075887727107,
+          "radiusM": 612,
+          "penetration": 255
+        }
+      }
+    },
+    {
+      "name": "MQ-1B 可见点精打后余弹 1",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 251.29010000002498,
+        "position": {
+          "x": 1653.2695707151993,
+          "y": 270.0000000000003,
+          "z": -4.940857305027578
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 76.6,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 1,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1650.0916268518392,
+          "z": 44.499983883115924,
+          "radiusM": 952,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "MQ-1B 可见点精打后余弹 0",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 312.5494000000388,
+        "position": {
+          "x": 1600.4929909374614,
+          "y": 270.0000000000003,
+          "z": 160.16052099175923
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 69.3,
+        "bingoLockedRtb": false,
+        "winchesterState": "winchester",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 0,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1628.0577432617313,
+          "z": 119.04110845925703,
+          "radiusM": 952,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "MQ-1B 弹罄留场，继续提供视野",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 312.68400000003885,
+        "position": {
+          "x": 1595.7368954306755,
+          "y": 270.0000000000002,
+          "z": 156.80226577301278
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 69.3,
+        "bingoLockedRtb": false,
+        "winchesterState": "winchester",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 0,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1626.1222078453925,
+          "z": 117.71255074703214,
+          "radiusM": 952,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "F8 走正式部署，MQ-1C 四枚并到位",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 105.66099999999827,
+        "position": {
+          "x": 1739.9652165746415,
+          "y": 270,
+          "z": 82.46043677721376
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": {
+          "current": {
+            "x": 1650,
+            "z": 85
+          },
+          "next": null,
+          "legIndex": 0,
+          "active": false,
+          "established": true,
+          "dwellRemainingSec": 0
+        },
+        "reconOnly": false,
+        "fuelPct": 93.9,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 4,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1690.4843474585887,
+          "z": 83.85719654974619,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "虚拟手柄指令层第三槽为观察区",
+      "passed": true,
+      "details": "观察区\nLS\n移动准星\nA\n/\nRT\n确认观察区\nB\n取消选点"
+    },
+    {
+      "name": "扳机确认追加，不改甲区且不耗弹",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 108.25329999999829,
+        "position": {
+          "x": 1681.1256532930122,
+          "y": 270,
+          "z": 169.4466890197075
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650,
+          "z": 85
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": {
+          "current": {
+            "x": 1650,
+            "z": 85
+          },
+          "next": {
+            "x": 1840.0000000000002,
+            "z": 85.00109915957412
+          },
+          "legIndex": 0,
+          "active": true,
+          "established": true,
+          "dwellRemainingSec": 6.0115482303964995
+        },
+        "reconOnly": false,
+        "fuelPct": 93.6,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 4,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1664.0065439818554,
+          "z": 123.00101005886836,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "仅取消下一站，当前观察区保留",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "Shift 追加与第三站拒绝均不抢写当前圆心",
+      "passed": true,
+      "details": {
+        "current": {
+          "x": 1650,
+          "z": 85
+        },
+        "next": {
+          "x": 2121.351689612015,
+          "z": 80.95521010619203
+        },
+        "legIndex": 0,
+        "active": true,
+        "established": true,
+        "dwellRemainingSec": 6.50444823039652
+      }
+    },
+    {
+      "name": "切换其他单位不丢队列",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "X 中止往返并清空打击队列",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 109.3005999999983,
+        "position": {
+          "x": 1636.5313977895557,
+          "y": 270,
+          "z": 174.00114031927853
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1638.3190548065284,
+          "z": 174.2389676085851
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": {
+          "current": {
+            "x": 1638.3190548065284,
+            "z": 174.2389676085851
+          },
+          "next": null,
+          "legIndex": 0,
+          "active": false,
+          "established": true,
+          "dwellRemainingSec": 0
+        },
+        "reconOnly": false,
+        "fuelPct": 93.5,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 4,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1637.9195037376044,
+          "z": 174.18751297106772,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "普通右键以新观察区替换双区",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 109.60599999999833,
+        "position": {
+          "x": 1623.4656302316937,
+          "y": 270,
+          "z": 171.04668729262463
+        },
+        "flightState": "sprint",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1866.032540675845,
+          "z": 79.60658042173154
+        },
+        "orbitRadius": 90,
+        "reconEstablished": false,
+        "reconPatrol": {
+          "current": {
+            "x": 1866.032540675845,
+            "z": 79.60658042173154
+          },
+          "next": null,
+          "legIndex": 0,
+          "active": false,
+          "established": false,
+          "dwellRemainingSec": 0
+        },
+        "reconOnly": false,
+        "fuelPct": 93.5,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 4,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1623.4656302316937,
+          "z": 171.04668729262463,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "指令卡追加甲乙两区",
+      "passed": true,
+      "details": {
+        "current": {
+          "x": 1651.0012515644557,
+          "z": 86.34972884403483
+        },
+        "next": {
+          "x": 1981.4142678347935,
+          "z": 86.34972884403504
+        },
+        "legIndex": 0,
+        "active": true,
+        "established": true,
+        "dwellRemainingSec": 6.525348230396531
+      }
+    },
+    {
+      "name": "精打时暂停往返，保留下一区",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 162.81719999999635,
+        "position": {
+          "x": 1829.5626869583823,
+          "y": 270,
+          "z": 274.02124562987893
+        },
+        "flightState": "missile",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1651.0012515644557,
+          "z": 86.34972884403483
+        },
+        "orbitRadius": 90,
+        "reconEstablished": false,
+        "reconPatrol": {
+          "current": {
+            "x": 1651.0012515644557,
+            "z": 86.34972884403483
+          },
+          "next": {
+            "x": 1981.4142678347935,
+            "z": 86.34972884403504
+          },
+          "legIndex": 0,
+          "active": true,
+          "established": false,
+          "dwellRemainingSec": 6.35154823039656
+        },
+        "reconOnly": false,
+        "fuelPct": 87.5,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": true,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 4,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1826.6046820251038,
+          "z": 272.3278136838236,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "打击用一枚后完成甲→乙→甲，转场与驻留分开",
+      "passed": true,
+      "details": [
+        {
+          "key": "0/false/true/4",
+          "sec": 162.9,
+          "x": 1651.0012515644557
+        },
+        {
+          "key": "0/false/false/3",
+          "sec": 176.6,
+          "x": 1651.0012515644557
+        },
+        {
+          "key": "0/true/false/3",
+          "sec": 205.2,
+          "x": 1651.0012515644557
+        },
+        {
+          "key": "1/false/false/3",
+          "sec": 211.6,
+          "x": 1981.4142678347935
+        },
+        {
+          "key": "1/true/false/3",
+          "sec": 215.6,
+          "x": 1981.4142678347935
+        },
+        {
+          "key": "0/false/false/3",
+          "sec": 222.1,
+          "x": 1651.0012515644557
+        },
+        {
+          "key": "0/true/false/3",
+          "sec": 227.7,
+          "x": 1651.0012515644557
+        }
+      ]
+    },
+    {
+      "name": "21:9 实战指令盘布局",
+      "passed": true,
+      "details": {
+        "camera": {
+          "x": 1815,
+          "z": 85,
+          "span": 1310,
+          "angle": 0,
+          "w": 1280,
+          "h": 540
+        },
+        "width": 1920,
+        "height": 810,
+        "count": 5,
+        "clipped": false,
+        "inside": true,
+        "overlap": false,
+        "pane": [
+          416,
+          156
+        ]
+      }
+    },
+    {
+      "name": "960×540 窄屏操作区无越界、遮叠或文字截断",
+      "passed": true,
+      "details": {
+        "camera": {
+          "x": 1930,
+          "z": 85,
+          "span": 1650,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        },
+        "width": 960,
+        "height": 540,
+        "count": 5,
+        "clipped": false,
+        "inside": true,
+        "overlap": false,
+        "pane": [
+          336,
+          140
+        ]
+      }
+    },
+    {
+      "name": "1280×540 窄屏操作区无越界、遮叠或文字截断",
+      "passed": true,
+      "details": {
+        "camera": {
+          "x": 1930,
+          "z": 85,
+          "span": 1650,
+          "angle": 0,
+          "w": 1280,
+          "h": 540
+        },
+        "width": 1280,
+        "height": 540,
+        "count": 5,
+        "clipped": false,
+        "inside": true,
+        "overlap": false,
+        "pane": [
+          336,
+          140
+        ]
+      }
+    },
+    {
+      "name": "宽屏巡逻持续更新，无丢失任务",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1C_01",
+        "slug": "US_MQ1C",
+        "simNowSec": 351.10150000002614,
+        "position": {
+          "x": 1597.6623498746617,
+          "y": 270.0000000000001,
+          "z": 157.04684398172282
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1651.0012515644557,
+          "z": 86.34972884403483
+        },
+        "orbitRadius": 90,
+        "reconEstablished": true,
+        "reconPatrol": {
+          "current": {
+            "x": 1651.0012515644557,
+            "z": 86.34972884403483
+          },
+          "next": {
+            "x": 1981.4142678347935,
+            "z": 86.34972884403504
+          },
+          "legIndex": 0,
+          "active": true,
+          "established": true,
+          "dwellRemainingSec": 3.954248230395933
+        },
+        "reconOnly": false,
+        "fuelPct": 63,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1c_agm114m",
+            "ammo": 3,
+            "maxAmmo": 4,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 1627.3361997940722,
+          "z": 118.39755090058536,
+          "radiusM": 1008,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "实飞离场并完成整备冷却",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "实飞返场后的 MQ-1C 复飞报价",
+      "passed": true,
+      "details": {
+        "valid": true,
+        "unitCount": 1,
+        "unitCostTotal": 24,
+        "freightCost": 0,
+        "totalCost": 24,
+        "tier": null,
+        "deliveryMode": "fixed_wing_rearm",
+        "aircraftCount": 0,
+        "sortieCount": 0,
+        "isAirCombat": true,
+        "fixedWingRearm": true,
+        "reason": ""
+      }
+    },
+    {
+      "name": "B 增援实际点选 MQ-1B 进场",
+      "passed": true,
+      "details": {
+        "id": "US_MQ1B_01",
+        "slug": "US_MQ1B",
+        "simNowSec": 3.0789999999999975,
+        "position": {
+          "x": 4847.555676105971,
+          "y": 270,
+          "z": 85.50839649196169
+        },
+        "flightState": "approach",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1650.531914893617,
+          "z": 85.71755867944444
+        },
+        "orbitRadius": 90,
+        "reconEstablished": false,
+        "reconPatrol": null,
+        "reconOnly": false,
+        "fuelPct": 100,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [
+          {
+            "id": "mq1b_agm114m",
+            "ammo": 2,
+            "maxAmmo": 2,
+            "kind": "agm"
+          }
+        ],
+        "coverage": {
+          "x": 4847.555676105971,
+          "z": 85.50839649196169,
+          "radiusM": 952,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "MQ-1B 实弹离架、爆炸、固定翼战果与迷雾隔离",
+      "passed": true,
+      "details": {
+        "fired": true,
+        "blast": true,
+        "count": 500,
+        "kills": {
+          "ground": 0,
+          "heli": 0,
+          "fixed_wing": 326,
+          "crush": 0,
+          "other": 0,
+          "flame": 0,
+          "residual_fire": 0,
+          "cook_off": 0
+        },
+        "leaks": 0
+      }
+    },
+    {
+      "name": "推进、发射与命中音源触发",
+      "passed": true,
+      "details": {
+        "engine": {
+          "id": "US_MQ1B_01",
+          "slug": "US_MQ1B",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4481,
+          "rate": 1.043,
+          "filterHz": 3726,
+          "dopplerMul": 0.9934,
+          "cosAspect": -0.0934,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "events": [
+          {
+            "key": "SFX_GENERIC_ATGM_Missile_US",
+            "powerTier": "medium",
+            "distMeters": 468,
+            "distGain": 0.5553,
+            "bucket": "mid",
+            "panVal": -0.183,
+            "panLane": 1,
+            "delayMs": 1375,
+            "scheduledAtMs": 6437.800000011921,
+            "playAtMs": 7812.800000011921,
+            "pitchRate": 1.0056,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          {
+            "key": "SFX_Expl_MISSILE_AA-A2A-A2G_Medium",
+            "powerTier": "medium",
+            "distMeters": 883,
+            "distGain": 0.3381,
+            "bucket": "far",
+            "panVal": 0,
+            "panLane": 2,
+            "delayMs": 1650,
+            "scheduledAtMs": 6507.700000017881,
+            "playAtMs": 8157.700000017881,
+            "pitchRate": 0.9598,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "EA-6B 16 秒和 44 秒仍有热区，46 秒消失",
+      "passed": true,
+      "details": {
+        "order": {
+          "ok": true,
+          "serviceId": "ea6b_ew_pulse",
+          "aircraftId": "US_EA6B_Prowler_01",
+          "mode": "ea6b_ew_pulse"
+        },
+        "samples": [
+          {
+            "time": 1,
+            "center": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.9019607843137255
+            },
+            "inside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.5723856209150321
+            },
+            "outside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            }
+          },
+          {
+            "time": 16,
+            "center": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.9019607843137255
+            },
+            "inside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.5723856209150321
+            },
+            "outside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            }
+          },
+          {
+            "time": 44,
+            "center": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.9019607843137255
+            },
+            "inside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0.5723856209150321
+            },
+            "outside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            }
+          },
+          {
+            "time": 46,
+            "center": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            },
+            "inside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            },
+            "outside": {
+              "visible": false,
+              "explored": false,
+              "liveAlpha": 0,
+              "exploredAlpha": 0,
+              "penetrationTier": 0,
+              "ewPulse": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "EA-6B 不提供制导视野，不永久探索或超半径显影",
+      "passed": true,
+      "details": [
+        {
+          "time": 1,
+          "center": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.9019607843137255
+          },
+          "inside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.5723856209150321
+          },
+          "outside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          }
+        },
+        {
+          "time": 16,
+          "center": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.9019607843137255
+          },
+          "inside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.5723856209150321
+          },
+          "outside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          }
+        },
+        {
+          "time": 44,
+          "center": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.9019607843137255
+          },
+          "inside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0.5723856209150321
+          },
+          "outside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          }
+        },
+        {
+          "time": 46,
+          "center": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          },
+          "inside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          },
+          "outside": {
+            "visible": false,
+            "explored": false,
+            "liveAlpha": 0,
+            "exploredAlpha": 0,
+            "penetrationTier": 0,
+            "ewPulse": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "规范台手柄示例与实战共用观察区文案",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "未出现页面或控制台错误",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "01-RQ7-高空侦察.png",
+    "02-RQ7-低空精察.png",
+    "03-RQ7-低油返航.png",
+    "04-RQ4B-广域搜索.png",
+    "05-MQ1B-迷雾禁锁.png",
+    "06-MQ1B-弹罄留场.png",
+    "07-MQ1C-手柄选点.png",
+    "08-MQ1C-双区巡逻.png",
+    "09-MQ1C-宽屏.png",
+    "11-MQ1C-960x540.png",
+    "11-MQ1C-1280x540.png",
+    "10-MQ1B-实弹命中.png"
+  ],
+  "channel": "chrome",
+  "perf": {
+    "帧间隔中位数ms": 7,
+    "帧间隔P95ms": 21.1,
+    "模拟单步中位数ms": 0.169,
+    "样本": {
+      "spans": [
+        7,
+        6.6,
+        7,
+        21.1,
+        7,
+        13.5,
+        7,
+        7.1,
+        7,
+        6.8,
+        7.1,
+        6.7,
+        6.9,
+        7.1,
+        7.2,
+        6.5,
+        7.3,
+        7,
+        6.6,
+        34.9,
+        7,
+        7.1,
+        6.5,
+        7,
+        7,
+        7.1,
+        7.1,
+        6.6,
+        7,
+        7.1,
+        6.9,
+        7.1,
+        7,
+        6.6,
+        6.9,
+        7,
+        7,
+        7.1,
+        6.7,
+        7.1,
+        7,
+        6.7,
+        7.1,
+        6.9,
+        7,
+        7,
+        7.1,
+        7,
+        6.5,
+        7,
+        7.1,
+        6.8,
+        7.1,
+        7,
+        7,
+        7,
+        7.1,
+        6.6,
+        7,
+        7.1,
+        27.5,
+        27.7,
+        13.9
+      ],
+      "cost": [
+        0.19799999982118607,
+        0.5430000001192092,
+        0.22400000005960463,
+        0.13799999982118608,
+        0.1630000001192093,
+        0.18900000005960466,
+        0.1469999998807907,
+        0.13200000017881394,
+        0.175,
+        0.19199999988079072,
+        0.1469999998807907,
+        0.15100000023841859
+      ],
+      "post": {
+        "bloomEnabled": true,
+        "bloomPassEnabled": true,
+        "composerActive": true,
+        "threshold": 1.35,
+        "strength": 0.46,
+        "radius": 0.36,
+        "msaaSamples": 2,
+        "internalWidth": 1280,
+        "internalHeight": 540,
+        "vfxLinearOutput": true,
+        "depthSplitEnabled": true,
+        "dofKind": "far-depth-3d",
+        "dofMode": "soft",
+        "dofActive": false,
+        "dofHeightAtten": 0,
+        "heatShimmerEnabled": true,
+        "heatShimmerActive": true,
+        "heatShimmerCount": 2,
+        "fogEnabled": true,
+        "fogPassActive": true,
+        "dioramaGradeActive": true,
+        "styleRevision": "a1-tactical-diorama-v2",
+        "lastOpaqueDrawCalls": 72,
+        "lastVfxOverlayDrawCalls": 0
+      },
+      "fog": {
+        "enabled": true,
+        "passActive": true,
+        "specVersion": "fog-of-war-v1",
+        "width": 256,
+        "height": 256,
+        "gridVersion": 3450,
+        "emitterCount": 4,
+        "ghostCount": 0,
+        "minimapFogActive": true,
+        "minimapFogVersion": 2850
+      }
+    }
+  }
+}

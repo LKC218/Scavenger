@@ -1,0 +1,338 @@
+{
+  "checks": [
+    {
+      "scene": "武器库",
+      "slug": "US_RQ7",
+      "url": "http://127.0.0.1:8800/armory?unit=US_RQ7",
+      "cost": 50,
+      "weapons": [],
+      "vision": "672/432m",
+      "meshes": 1,
+      "screenshot": "武器库-US_RQ7.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_RQ4B",
+      "url": "http://127.0.0.1:8800/armory?unit=US_RQ4B",
+      "cost": 150,
+      "weapons": [],
+      "vision": "1344/864m",
+      "meshes": 1,
+      "screenshot": "武器库-US_RQ4B.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_MQ1B",
+      "url": "http://127.0.0.1:8800/armory?unit=US_MQ1B",
+      "cost": 85,
+      "weapons": [
+        [
+          "mq1b_agm114m",
+          2,
+          2,
+          "2/2"
+        ]
+      ],
+      "vision": "952/612m",
+      "meshes": 4,
+      "screenshot": "武器库-US_MQ1B.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_MQ1C",
+      "url": "http://127.0.0.1:8800/armory?unit=US_MQ1C",
+      "cost": 110,
+      "weapons": [
+        [
+          "mq1c_agm114m",
+          4,
+          4,
+          "4/4"
+        ]
+      ],
+      "vision": "1008/648m",
+      "meshes": 4,
+      "screenshot": "武器库-US_MQ1C.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_MQ9",
+      "url": "http://127.0.0.1:8800/armory?unit=US_MQ9",
+      "cost": 120,
+      "weapons": [
+        [
+          "mq9_agm114",
+          4,
+          4,
+          "4/4"
+        ]
+      ],
+      "vision": "1064/684m",
+      "meshes": 3,
+      "screenshot": "武器库-US_MQ9.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_RQ170",
+      "url": "http://127.0.0.1:8800/armory?unit=US_RQ170",
+      "cost": 180,
+      "weapons": [],
+      "vision": "1176/756m",
+      "meshes": 1,
+      "screenshot": "武器库-US_RQ170.png"
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_C17_GLOBEMASTER",
+      "url": "http://127.0.0.1:8800/armory?unit=US_C17_GLOBEMASTER",
+      "cost": 320,
+      "weapons": [],
+      "vision": null,
+      "meshes": 3
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_C130_SuperHercules",
+      "url": "http://127.0.0.1:8800/armory?unit=US_C130_SuperHercules",
+      "cost": 320,
+      "weapons": [],
+      "vision": null,
+      "meshes": 3
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_KC130_HarvestHawk",
+      "url": "http://127.0.0.1:8800/armory?unit=US_KC130_HarvestHawk",
+      "cost": 320,
+      "weapons": [],
+      "vision": null,
+      "meshes": 3
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_MC130H",
+      "url": "http://127.0.0.1:8800/armory?unit=US_MC130H",
+      "cost": 320,
+      "weapons": [],
+      "vision": null,
+      "meshes": 3
+    },
+    {
+      "scene": "武器库",
+      "slug": "US_EA6B_Prowler",
+      "url": "http://127.0.0.1:8800/armory?unit=US_EA6B_Prowler",
+      "cost": 320,
+      "weapons": [],
+      "vision": null,
+      "meshes": 4,
+      "screenshot": "武器库-US_EA6B_Prowler.png"
+    },
+    {
+      "scene": "增援",
+      "slug": "US_RQ7",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 50,
+      "weapons": [],
+      "badge": "50 点",
+      "screenshot": "增援-US_RQ7.png"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_RQ7",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 11,
+      "badge": "再出动 11 点",
+      "paid": 11
+    },
+    {
+      "scene": "增援",
+      "slug": "US_RQ4B",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 150,
+      "weapons": [],
+      "badge": "150 点"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_RQ4B",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 33,
+      "badge": "再出动 33 点",
+      "paid": 33
+    },
+    {
+      "scene": "增援",
+      "slug": "US_MQ1B",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 85,
+      "weapons": [
+        "MQ-1B AGM-114M 察打导弹"
+      ],
+      "badge": "85 点"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_MQ1B",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 19,
+      "badge": "再出动 19 点",
+      "screenshot": "复飞-US_MQ1B.png",
+      "paid": 19
+    },
+    {
+      "scene": "增援",
+      "slug": "US_MQ1C",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 110,
+      "weapons": [
+        "MQ-1C AGM-114M 察打导弹"
+      ],
+      "badge": "110 点",
+      "screenshot": "增援-US_MQ1C.png"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_MQ1C",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 24,
+      "badge": "再出动 24 点",
+      "paid": 24
+    },
+    {
+      "scene": "增援",
+      "slug": "US_MQ9",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 120,
+      "weapons": [
+        "MQ-9 AGM-114 察打导弹"
+      ],
+      "badge": "120 点"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_MQ9",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 26,
+      "badge": "再出动 26 点",
+      "paid": 26
+    },
+    {
+      "scene": "增援",
+      "slug": "US_RQ170",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "cost": 180,
+      "weapons": [],
+      "badge": "180 点"
+    },
+    {
+      "scene": "复飞",
+      "slug": "US_RQ170",
+      "url": "http://127.0.0.1:8800/play?fastboot=1&aspect=16:9",
+      "rearm": 40,
+      "badge": "再出动 40 点",
+      "paid": 40
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_RQ7",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_RQ7&aspect=16:9",
+      "weapons": [],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze"
+      ],
+      "screenshot": "试飞-US_RQ7.png"
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_RQ4B",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_RQ4B&aspect=16:9",
+      "weapons": [],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze"
+      ],
+      "screenshot": "试飞-US_RQ4B.png"
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_MQ1B",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_MQ1B&aspect=16:9",
+      "weapons": [
+        [
+          "mq1b_agm114m",
+          2,
+          2
+        ]
+      ],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze",
+        "deplete-ammo"
+      ],
+      "screenshot": "试飞-US_MQ1B.png"
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_MQ1C",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_MQ1C&aspect=16:9",
+      "weapons": [
+        [
+          "mq1c_agm114m",
+          4,
+          4
+        ]
+      ],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze",
+        "deplete-ammo"
+      ],
+      "screenshot": "试飞-US_MQ1C.png"
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_MQ9",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_MQ9&aspect=16:9",
+      "weapons": [
+        [
+          "mq9_agm114",
+          4,
+          4
+        ]
+      ],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze",
+        "toggle-auto-rtb-winchester",
+        "deplete-ammo"
+      ],
+      "screenshot": "试飞-US_MQ9.png"
+    },
+    {
+      "scene": "试飞",
+      "slug": "US_RQ170",
+      "url": "http://127.0.0.1:8800/play?mode=air-lab&unit=US_RQ170&aspect=16:9",
+      "weapons": [],
+      "fuelActions": [
+        "fuel-full",
+        "fuel-low",
+        "fuel-bingo",
+        "fuel-freeze"
+      ],
+      "screenshot": "试飞-US_RQ170.png"
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

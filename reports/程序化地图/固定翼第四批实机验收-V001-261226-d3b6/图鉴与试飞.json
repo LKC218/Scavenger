@@ -1,0 +1,495 @@
+{
+  "checks": [
+    {
+      "name": "武器库",
+      "slug": "US_AV8B_NightAttack",
+      "passed": true,
+      "data": {
+        "meshes": 24,
+        "weapons": [
+          [
+            "av8b_hydra70",
+            70,
+            70
+          ],
+          [
+            "av8b_gau12",
+            25,
+            25
+          ]
+        ],
+        "cost": 135,
+        "pylons": {
+          "hiddenStock": 7,
+          "hiddenTriangles": 2147,
+          "mounts": 10
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_AV8B_Plus",
+      "passed": true,
+      "data": {
+        "meshes": 26,
+        "weapons": [
+          [
+            "av8b_agm65h",
+            4,
+            4
+          ],
+          [
+            "av8b_gau12",
+            25,
+            25
+          ]
+        ],
+        "cost": 190,
+        "pylons": {
+          "hiddenStock": 7,
+          "hiddenTriangles": 4134,
+          "mounts": 4
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F16block52",
+      "passed": true,
+      "data": {
+        "meshes": 76,
+        "weapons": [
+          [
+            "f16c_mk82se",
+            12,
+            12
+          ],
+          [
+            "f16_m61",
+            51,
+            51
+          ]
+        ],
+        "cost": 265,
+        "pylons": {
+          "hiddenStock": 4,
+          "hiddenTriangles": 3160,
+          "mounts": 12
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F16block70",
+      "passed": true,
+      "data": {
+        "meshes": 66,
+        "weapons": [
+          [
+            "f16v_gbu54",
+            8,
+            8
+          ],
+          [
+            "f16_m61",
+            51,
+            51
+          ]
+        ],
+        "cost": 300,
+        "pylons": {
+          "hiddenStock": 4,
+          "hiddenTriangles": 614,
+          "mounts": 8
+        }
+      }
+    },
+    {
+      "name": "增援",
+      "slug": "US_AV8B_NightAttack",
+      "passed": true,
+      "data": {
+        "names": [
+          "Hydra 70 火箭弹",
+          "GAU-12 25mm 机炮"
+        ],
+        "badge": "135 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_AV8B_NightAttack",
+      "passed": true,
+      "data": [
+        135,
+        135,
+        30,
+        30
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_AV8B_Plus",
+      "passed": true,
+      "data": {
+        "names": [
+          "AGM-65H 小牛导弹",
+          "GAU-12 25mm 机炮"
+        ],
+        "badge": "190 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_AV8B_Plus",
+      "passed": true,
+      "data": [
+        190,
+        190,
+        42,
+        42
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F16block52",
+      "passed": true,
+      "data": {
+        "names": [
+          "Mk.82 SnakeEye 减速航弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "265 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F16block52",
+      "passed": true,
+      "data": [
+        265,
+        265,
+        58,
+        58
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F16block70",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-54 LJDAM 制导航弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "300 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F16block70",
+      "passed": true,
+      "data": [
+        300,
+        300,
+        66,
+        66
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_AV8B_NightAttack",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "av8b_hydra70",
+            70,
+            70
+          ],
+          [
+            "av8b_gau12",
+            25,
+            25
+          ]
+        ],
+        "mounts": 10,
+        "stock": 7,
+        "id": "US_AV8B_NightAttack_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_AV8B_NightAttack",
+      "passed": true,
+      "data": {
+        "primary": "av8b_hydra70",
+        "secondary": "av8b_gau12"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_AV8B_Plus",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "av8b_agm65h",
+            4,
+            4
+          ],
+          [
+            "av8b_gau12",
+            25,
+            25
+          ]
+        ],
+        "mounts": 4,
+        "stock": 7,
+        "id": "US_AV8B_Plus_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_AV8B_Plus",
+      "passed": true,
+      "data": {
+        "primary": "av8b_agm65h",
+        "secondary": "av8b_gau12"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F16block52",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f16c_mk82se",
+            12,
+            12
+          ],
+          [
+            "f16_m61",
+            51,
+            51
+          ]
+        ],
+        "mounts": 12,
+        "stock": 4,
+        "id": "US_F16block52_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F16block52",
+      "passed": true,
+      "data": {
+        "primary": "f16c_mk82se",
+        "secondary": "f16_m61"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F16block70",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f16v_gbu54",
+            8,
+            8
+          ],
+          [
+            "f16_m61",
+            51,
+            51
+          ]
+        ],
+        "mounts": 8,
+        "stock": 4,
+        "id": "US_F16block70_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F16block70",
+      "passed": true,
+      "data": {
+        "primary": "f16v_gbu54",
+        "secondary": "f16_m61"
+      }
+    },
+    {
+      "name": "混编与机炮扫射",
+      "slug": "US_A10",
+      "passed": true,
+      "data": {
+        "before": 1150,
+        "after": 1142
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "AV8BNA",
+      "passed": true,
+      "data": {
+        "title": "AV-8B 鹞 II 夜间攻击型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "AV8BPLUS",
+      "passed": true,
+      "data": {
+        "title": "AV-8B 鹞 II 增强型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F16C52",
+      "passed": true,
+      "data": {
+        "title": "F-16C 战隼 Block 52",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F16V70",
+      "passed": true,
+      "data": {
+        "title": "F-16V 战隼 Block 70",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "AV8BNA",
+      "passed": true,
+      "data": {
+        "title": "AV-8B 鹞 II 夜间攻击型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "AV8BPLUS",
+      "passed": true,
+      "data": {
+        "title": "AV-8B 鹞 II 增强型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F16C52",
+      "passed": true,
+      "data": {
+        "title": "F-16C 战隼 Block 52",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F16V70",
+      "passed": true,
+      "data": {
+        "title": "F-16V 战隼 Block 70",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombLine",
+      "passed": true,
+      "data": {
+        "label": "拖线布弹"
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombPlan",
+      "passed": true,
+      "data": {
+        "label": "提交计划"
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

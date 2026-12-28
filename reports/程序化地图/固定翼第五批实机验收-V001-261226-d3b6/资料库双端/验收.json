@@ -1,0 +1,150 @@
+{
+  "checks": [
+    {
+      "name": "活体图鉴",
+      "slug": "FA18C",
+      "passed": true,
+      "data": {
+        "title": "F/A-18C 大黄蜂单座型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "FA18D",
+      "passed": true,
+      "data": {
+        "title": "F/A-18D 大黄蜂双座型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F35A",
+      "passed": true,
+      "data": {
+        "title": "F-35A 闪电 II 常规起降型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F35B",
+      "passed": true,
+      "data": {
+        "title": "F-35B 闪电 II 短距起飞型",
+        "cover": 1280,
+        "photos": [
+          1280,
+          1280,
+          1280,
+          1280,
+          1280,
+          1280
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "FA18C",
+      "passed": true,
+      "data": {
+        "title": "F/A-18C 大黄蜂单座型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "FA18D",
+      "passed": true,
+      "data": {
+        "title": "F/A-18D 大黄蜂双座型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F35A",
+      "passed": true,
+      "data": {
+        "title": "F-35A 闪电 II 常规起降型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F35B",
+      "passed": true,
+      "data": {
+        "title": "F-35B 闪电 II 短距起飞型",
+        "cover": 720,
+        "photos": [
+          720,
+          720,
+          720,
+          720,
+          720,
+          720
+        ],
+        "fontErrors": 0
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

@@ -1,0 +1,355 @@
+{
+  "checks": [
+    {
+      "name": "武器库",
+      "slug": "US_FA18C",
+      "passed": true,
+      "data": {
+        "meshes": 24,
+        "weapons": [
+          [
+            "fa18c_zuni127",
+            32,
+            32
+          ],
+          [
+            "fa18_m61",
+            58,
+            58
+          ]
+        ],
+        "cost": 275,
+        "pylons": {
+          "hiddenStock": 6,
+          "hiddenTriangles": 11029,
+          "mounts": 8
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_FA18D",
+      "passed": true,
+      "data": {
+        "meshes": 38,
+        "weapons": [
+          [
+            "fa18d_gbu55",
+            4,
+            4
+          ],
+          [
+            "fa18_m61",
+            58,
+            58
+          ]
+        ],
+        "cost": 365,
+        "pylons": {
+          "hiddenStock": 6,
+          "hiddenTriangles": 5477,
+          "mounts": 4
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F35A",
+      "passed": true,
+      "data": {
+        "meshes": 3,
+        "weapons": [
+          [
+            "f35a_gbu53",
+            8,
+            8
+          ],
+          [
+            "f35a_gau22",
+            18,
+            18
+          ]
+        ],
+        "cost": 280,
+        "pylons": {
+          "hiddenStock": 0,
+          "hiddenTriangles": 0,
+          "mounts": 8
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F35B",
+      "passed": true,
+      "data": {
+        "meshes": 3,
+        "weapons": [
+          [
+            "f35b_gbu53",
+            3,
+            3
+          ],
+          [
+            "f35b_gbu55",
+            1,
+            1
+          ]
+        ],
+        "cost": 305,
+        "pylons": {
+          "hiddenStock": 0,
+          "hiddenTriangles": 0,
+          "mounts": 4
+        }
+      }
+    },
+    {
+      "name": "增援",
+      "slug": "US_FA18C",
+      "passed": true,
+      "data": {
+        "names": [
+          "Zuni 127mm 火箭弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "275 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_FA18C",
+      "passed": true,
+      "data": [
+        275,
+        275,
+        61,
+        61
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_FA18D",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-55 LJDAM 重型航弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "365 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_FA18D",
+      "passed": true,
+      "data": [
+        365,
+        365,
+        80,
+        80
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F35A",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-53 StormBreaker 小直径航弹",
+          "GAU-22 25mm 机炮"
+        ],
+        "badge": "280 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F35A",
+      "passed": true,
+      "data": [
+        280,
+        280,
+        62,
+        62
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F35B",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-53 StormBreaker 小直径航弹",
+          "GBU-55 LJDAM 重型航弹"
+        ],
+        "badge": "305 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F35B",
+      "passed": true,
+      "data": [
+        305,
+        305,
+        67,
+        67
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_FA18C",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "fa18c_zuni127",
+            32,
+            32
+          ],
+          [
+            "fa18_m61",
+            58,
+            58
+          ]
+        ],
+        "mounts": 8,
+        "internal": 0,
+        "stock": 6,
+        "id": "US_FA18C_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_FA18C",
+      "passed": true,
+      "data": {
+        "primary": "fa18c_zuni127",
+        "secondary": "fa18_m61"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_FA18D",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "fa18d_gbu55",
+            4,
+            4
+          ],
+          [
+            "fa18_m61",
+            58,
+            58
+          ]
+        ],
+        "mounts": 4,
+        "internal": 0,
+        "stock": 6,
+        "id": "US_FA18D_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_FA18D",
+      "passed": true,
+      "data": {
+        "primary": "fa18d_gbu55",
+        "secondary": "fa18_m61"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F35A",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f35a_gbu53",
+            8,
+            8
+          ],
+          [
+            "f35a_gau22",
+            18,
+            18
+          ]
+        ],
+        "mounts": 8,
+        "internal": 8,
+        "stock": 0,
+        "id": "US_F35A_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F35A",
+      "passed": true,
+      "data": {
+        "primary": "f35a_gbu53",
+        "secondary": "f35a_gau22"
+      }
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F35B",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f35b_gbu53",
+            3,
+            3
+          ],
+          [
+            "f35b_gbu55",
+            1,
+            1
+          ]
+        ],
+        "mounts": 4,
+        "internal": 4,
+        "stock": 0,
+        "id": "US_F35B_01"
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F35B",
+      "passed": true,
+      "data": {
+        "primary": "f35b_gbu53",
+        "secondary": "f35b_gbu55"
+      }
+    },
+    {
+      "name": "混编与机炮扫射",
+      "slug": "US_A10",
+      "passed": true,
+      "data": {
+        "before": 1150,
+        "after": 1142
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombLine",
+      "passed": true,
+      "data": {
+        "label": "拖线布弹"
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombPlan",
+      "passed": true,
+      "data": {
+        "label": "提交计划"
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

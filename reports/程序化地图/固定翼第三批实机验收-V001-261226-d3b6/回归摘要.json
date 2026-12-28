@@ -1,0 +1,184 @@
+{
+  "首批": {
+    "channel": "chrome",
+    "errors": [],
+    "checks": [
+      {
+        "name": "F-15E Air-Lab 任务身份、挂载和画面健康",
+        "passed": true
+      },
+      {
+        "name": "MQ-9 Air-Lab 任务身份、挂载和画面健康",
+        "passed": true
+      },
+      {
+        "name": "C-17 Air-Lab 任务身份、挂载和画面健康",
+        "passed": true
+      },
+      {
+        "name": "C-130J Air-Lab 任务身份、挂载和画面健康",
+        "passed": true
+      },
+      {
+        "name": "B-1B Air-Lab 任务身份、挂载和画面健康",
+        "passed": true
+      }
+    ]
+  },
+  "第二批": {
+    "channel": "chrome",
+    "errors": [],
+    "checks": [
+      {
+        "name": "KC-130J Air-Lab 身份、服务契约与空挂载",
+        "passed": true
+      },
+      {
+        "name": "MC-130H Air-Lab 身份、服务契约与空挂载",
+        "passed": true
+      },
+      {
+        "name": "EA-6B Air-Lab 身份、服务契约与空挂载",
+        "passed": true
+      },
+      {
+        "name": "F2 支援面板展示 KC-130 / MC-130 / EA-6B 三服务卡",
+        "passed": true
+      },
+      {
+        "name": "KC-130 / MC-130 / EA-6B 服务订单实战效果",
+        "passed": true
+      }
+    ]
+  },
+  "V004": {
+    "channel": "chrome",
+    "errors": [],
+    "checks": [
+      {
+        "name": "A1. 顶栏经济胶囊与全局 8 槽旋翼空域点阵(0/8)可见且开局 C-17 券为 1",
+        "passed": true
+      },
+      {
+        "name": "A2a. 路线A左上窄侧栏(<=320px)、单源徽标+色点价标+FLIP滑块、移除快捷投运条、Tab记忆档联动全栏价格、默认★5×2零滚动与零重叠",
+        "passed": true
+      },
+      {
+        "name": "A2b. 点击地面卡展开3机选运力浮盘、650ms悬停零DOM重建闪烁、720p重甲加高同屏>=10卡且不遮挡底坞",
+        "passed": true
+      },
+      {
+        "name": "A2b1. 悬停详情速览浮卡4:3素模头像无坍缩(>=60x44)、km/h机动完整、含10格战力条与武器剪影",
+        "passed": true
+      },
+      {
+        "name": "A2a_1080p. 1920x1080下部署左栏加高(>=720px)、固定翼同屏>=16张、重甲13车全展免滚且浮盘(>=352px)零重叠",
+        "passed": true
+      },
+      {
+        "name": "A2b2. 跨分类全量检索(装甲页搜出F-16) + 侧栏直拖出栏半透明淡出/跟随胶囊/Tab切档/松手直投且保持侧栏打开",
+        "passed": true
+      },
+      {
+        "name": "A2c. 攻地瞄准态打开部署抽屉自动退出瞄准并清除红色攻地瞄准横幅",
+        "passed": true
+      },
+      {
+        "name": "A2d. 进入地图选点时侧栏保持窄栏宽度和卡片高度，旧版底栏不闪现",
+        "passed": true
+      },
+      {
+        "name": "A3a. 960×540 选点条完整显示三种运输方案、本次标记、总价、操作提示和返回按钮",
+        "passed": true
+      },
+      {
+        "name": "A3b. 16:9 紧屏(960×540) 小地图下方固定翼双胶囊完全位于雷达下方且与雷达/命令盘/兵牌坞零重叠",
+        "passed": true
+      },
+      {
+        "name": "A3c. 16:9 标准(1280×720) 小地图下方固定翼双胶囊完全位于雷达下方且与雷达/命令盘/兵牌坞零重叠",
+        "passed": true
+      },
+      {
+        "name": "A3d. 按住 Shift 连续左键多点投送保持选点态并高亮波次，松开 Shift 自动退出回常规指挥",
+        "passed": true
+      },
+      {
+        "name": "A4. 4×V-22 吊 2×M1A2 原子占用 4/8 旋翼槽且在途撤单退还 100% 车价(运费沉没不退)",
+        "passed": true
+      },
+      {
+        "name": "A5a. [F1] C-17 浮层含 3 预设、单架限 1 重甲禁用加号且向左展开不遮小地图与命令盘",
+        "passed": true
+      },
+      {
+        "name": "A5b. C-17 战略券整排空降消耗券(1->0)、免运费且严格不占用旋翼 8 槽",
+        "passed": true
+      },
+      {
+        "name": "A6a. [F2] C-130 浮层展示野战补给箱(90)/声光诱饵舱(60)/LAPES(+45%高于V-22)三载荷",
+        "passed": true
+      },
+      {
+        "name": "A6b. C-130 补给箱(触发 45s 共享冷却)与声光诱饵舱实体生成闭环正常",
+        "passed": true
+      },
+      {
+        "name": "A7. 余额不足原子拒单且余额保持 10 不变",
+        "passed": true
+      },
+      {
+        "name": "A8a. F8 面板 6 页签单行无横向溢出",
+        "passed": true
+      },
+      {
+        "name": "A8b. F8 经济沙盒 V004 情景按钮(+1 C-17券/重置冷却/残血低弹)与 10 项遥测正常",
+        "passed": true
+      },
+      {
+        "name": "A8c. ESC 关闭 F8 面板后 DOM 彻底销毁且定时器清零",
+        "passed": true
+      },
+      {
+        "name": "A9a. 安全撤离现役单位退还车身残值且余额增加",
+        "passed": true
+      },
+      {
+        "name": "A9b. 触发增援枯竭死局后复盘弹层可见",
+        "passed": true
+      },
+      {
+        "name": "A9c. 点击重新开始战局后弹层隐藏、点数恢复约 1000 且 C-17 券恢复为 1",
+        "passed": true
+      },
+      {
+        "name": "A10. 21:9 超宽紧屏(1280×540) 小地图下方固定翼双胶囊完全位于雷达下方且与雷达/命令盘/兵牌坞零重叠",
+        "passed": true
+      },
+      {
+        "name": "A11. V-22 每车只结算一次下洗，离场释放名额",
+        "passed": true
+      },
+      {
+        "name": "B1. 空运试验台 C-130 LAPES 低空拉伞滑行回归通过且零帧异常",
+        "passed": true
+      },
+      {
+        "name": "B2. 空运试验台 CH-53 双机 / V-22 双机 / CH-47F 双钩全程回归零异常",
+        "passed": true
+      },
+      {
+        "name": "B3. V-22 暂停派机即绘制吊索与吊具，清场无残留",
+        "passed": true
+      },
+      {
+        "name": "B4. Esc 依次关闭试验台下拉菜单、F8 面板和地图选点，面板定时器归零",
+        "passed": true
+      },
+      {
+        "name": "全局 Playwright 零 console.error 与零 pageerror",
+        "passed": true
+      }
+    ]
+  }
+}

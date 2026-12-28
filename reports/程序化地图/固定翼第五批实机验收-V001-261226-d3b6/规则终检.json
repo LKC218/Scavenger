@@ -1,0 +1,128 @@
+[
+  {
+    "script": "scripts/程序化地图/验证战术支援配置与经济.mjs",
+    "exitCode": 0,
+    "tapPassed": 36,
+    "summary": "# pass 36",
+    "scriptSHA256": "948248646f5c7a267834001c59aaec841c0332a524fd054b59b47c33751dbe34"
+  },
+  {
+    "script": "scripts/程序化地图/验证固定翼第五批规则.mjs",
+    "exitCode": 0,
+    "tapPassed": 14,
+    "summary": "# pass 14",
+    "scriptSHA256": "adcb0a2890915c96a0962522bb62b8bf17dd369605cb953f512b7870b72b4506"
+  },
+  {
+    "script": "scripts/程序化地图/验证固定翼第四批规则.mjs",
+    "exitCode": 0,
+    "tapPassed": 11,
+    "summary": "# pass 11",
+    "scriptSHA256": "22c1d09648ceca50f03d2a231c4f8c072f814a34e0a16750cd64b8d923fa21ff"
+  },
+  {
+    "script": "scripts/程序化地图/验证固定翼底座规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (24/24)",
+    "scriptSHA256": "1e089cd431122892c2070c8420b6a44f86ddfcd3373d0c8254f25dc71fa333b6"
+  },
+  {
+    "script": "scripts/程序化地图/验证固定翼第二批支援规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "FIXED_WING_SECOND_BATCH_SUPPORT_RULES_PASS (3 aircraft, timed EW, overlap, reset)",
+    "scriptSHA256": "aaab21ad7881c2c7b034ae384e6ee1834206eb3986c6bb705f43e74fa41f0a0c"
+  },
+  {
+    "script": "scripts/程序化地图/验证无人机巡逻规则.mjs",
+    "exitCode": 0,
+    "tapPassed": 11,
+    "summary": "# pass 11",
+    "scriptSHA256": "821081ffee00689014f15105a5476045d32aef594bb4f5afc654f1bcb65fca99"
+  },
+  {
+    "script": "scripts/程序化地图/验证无人机配置与经济.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "[通过] 五型支援机与空挂载、最低出动价、固定翼名额、返航及入库判定",
+    "scriptSHA256": "68f6ebf8448bebfba11ac15832ae5cc3eee80f84b3ca347805ba94e43a0c206b"
+  },
+  {
+    "script": "scripts/程序化地图/验证战争迷雾规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "[PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (17/17 组, 20 单位 1.04ms, 50 满编地面 1.635ms, 100 混编己方 1.670ms)",
+    "scriptSHA256": "d3321a60b41361f706be7d739d53739ceea2cd58e21d41ebfdfa4a3f7e9afe6d"
+  },
+  {
+    "script": "scripts/程序化地图/验证经济与增援规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "汇总: 10/10 项通过",
+    "scriptSHA256": "4c7f260d45e6bc6e81684b4f55442b12dbc7153a65b96d5cfbec65248cafb693"
+  },
+  {
+    "script": "scripts/程序化地图/验证经济运行器集成.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "汇总: 9/9 项通过",
+    "scriptSHA256": "735125d5d9dd4f17669c122846f856dfed930f60e69cff1890d7b24cb24d7041"
+  },
+  {
+    "script": "scripts/程序化地图/验证V004空运与特种支援规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "汇总: 8/8 项通过",
+    "scriptSHA256": "7221f362ab2f1190a1f3c91353e26b8b2fdb52ebca56b73cc66fc3334faa893e"
+  },
+  {
+    "script": "scripts/程序化地图/验证空投编组规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "汇总: 12/12 项通过",
+    "scriptSHA256": "add4181b62fd6c959d469d031d2dbf99a87cde04ea07b9fbe74a6099d30fcea4"
+  },
+  {
+    "script": "scripts/程序化地图/验证AC130J侧射.mjs",
+    "exitCode": 0,
+    "tapPassed": 20,
+    "summary": "# pass 20",
+    "scriptSHA256": "94562c560fa226f2dc459ae65a955f6584b589956facdd4687b9973ef3928bb7"
+  },
+  {
+    "script": "scripts/程序化地图/验证尸群攻防规则.mjs",
+    "exitCode": 0,
+    "tapPassed": 32,
+    "summary": "# pass 32",
+    "scriptSHA256": "37afea8ceee915f77b103b3d6fdafa0ee67054423c582b988450636e13fc380a"
+  },
+  {
+    "script": "scripts/交互系统/验证交互规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "规则单测汇总：50/50 通过",
+    "scriptSHA256": "763b9e0922d6d89485a32b11f76c33657d210caeb02c3289956b8d7c09c38660"
+  },
+  {
+    "script": "scripts/交互系统/验证手柄规则.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "[OK] 手柄操作交互规则单测全部通过（9/9）",
+    "scriptSHA256": "4e161e7d41123f8c73aacad62d3bccfa421de40b2edc21a71433642dc4d67637"
+  },
+  {
+    "script": "scripts/交互系统/验证DualSense协议.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "ALL 12 DUALSENSE PROTOCOL TESTS PASSED.",
+    "scriptSHA256": "b4d411b7345ba03f6cb3d9c1fc1fbcd2d8103f604a7541dc71771b5761c61499"
+  },
+  {
+    "script": "scripts/界面规范/验证全局UI文案.mjs",
+    "exitCode": 0,
+    "tapPassed": null,
+    "summary": "全局 UI 文案与行为验证通过 · 结算、键位、编组、手柄、设置恢复和百科检索",
+    "scriptSHA256": "8ad277daa136242df2c47b36d1047fa640e946e9ce496248e60c37f7581dc57e"
+  }
+]

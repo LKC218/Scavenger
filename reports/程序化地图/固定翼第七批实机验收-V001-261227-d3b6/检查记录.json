@@ -1,0 +1,5056 @@
+{
+  "checks": [
+    {
+      "name": "采样进入光电",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "采样白热",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "采样有实际击发",
+      "passed": true,
+      "data": 3
+    },
+    {
+      "name": "采样恢复战术视野",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "瞄准期间暂停跟随 Escape",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "普通取消瞄准恢复跟随",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "瞄准期间暂停跟随 t",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "撤离时不重新抓回镜头",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "低油撤销航线编辑和跟随",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130_Base 试飞库存与禁用高度切换",
+      "passed": true,
+      "data": {
+        "removed": [
+          1029,
+          197
+        ],
+        "phase": 5.590900000000003,
+        "blades": 6,
+        "guns": [
+          "bushmaster_30",
+          "m102_105"
+        ],
+        "rotaryPhase": 0,
+        "recoil": [
+          0,
+          0
+        ],
+        "sensorYaw": 0.042680548709296
+      }
+    },
+    {
+      "name": "US_AC130_Base 试飞切炮 bushmaster_30",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130_Base 试飞切炮 m102_105",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130_Base 光电第三键按实际挂载生效",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130_Base 试飞机内击发",
+      "passed": true,
+      "data": {
+        "x": -10.001756407257801,
+        "z": 36.000066616628054,
+        "weaponId": "bushmaster_30",
+        "caliberMm": 30
+      }
+    },
+    {
+      "name": "US_AC130U 试飞库存与禁用高度切换",
+      "passed": true,
+      "data": {
+        "removed": [
+          809,
+          2132
+        ],
+        "phase": 4.227719999999996,
+        "blades": 4,
+        "guns": [
+          "gau12_25",
+          "bofors_40",
+          "m102_105"
+        ],
+        "rotaryPhase": 0,
+        "recoil": [
+          0,
+          0,
+          0
+        ],
+        "sensorYaw": 0.04234158545229147
+      }
+    },
+    {
+      "name": "US_AC130U 试飞切炮 gau12_25",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 试飞切炮 bofors_40",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 试飞切炮 m102_105",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 光电第三键按实际挂载生效",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 试飞机内击发",
+      "passed": true,
+      "data": {
+        "x": -10.001885189436933,
+        "z": 35.99995359163801,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      }
+    },
+    {
+      "name": "RQ-170 试飞键 2 选择航线",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        160,
+        [
+          [
+            "gau12_25",
+            300
+          ],
+          [
+            "bofors_40",
+            256
+          ],
+          [
+            "m102_105",
+            100
+          ]
+        ],
+        11
+      ]
+    },
+    {
+      "name": "US_AC130U 炮管、螺旋桨重建",
+      "passed": true,
+      "data": {
+        "removed": [
+          809,
+          2132
+        ],
+        "phase": 0,
+        "blades": 4,
+        "guns": [
+          "gau12_25",
+          "bofors_40",
+          "m102_105"
+        ],
+        "rotaryPhase": 0,
+        "recoil": [
+          0,
+          0,
+          0
+        ],
+        "sensorYaw": -0.82
+      }
+    },
+    {
+      "name": "武器库桨叶与三门炮演示",
+      "passed": true,
+      "data": [
+        80,
+        0.06484160055519066,
+        0.14656282790916264,
+        0.2918422448494722
+      ]
+    },
+    {
+      "name": "US_AC130J 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        150,
+        [
+          [
+            "bushmaster_30",
+            1000
+          ],
+          [
+            "m102_105",
+            100
+          ]
+        ],
+        10
+      ]
+    },
+    {
+      "name": "US_AC130J 炮管、螺旋桨重建",
+      "passed": true,
+      "data": {
+        "removed": [
+          903,
+          402
+        ],
+        "phase": 0,
+        "blades": 6,
+        "guns": [
+          "bushmaster_30",
+          "m102_105"
+        ],
+        "rotaryPhase": 0,
+        "recoil": [
+          0,
+          0
+        ],
+        "sensorYaw": -0.82
+      }
+    },
+    {
+      "name": "US_AC130_Base 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        150,
+        [
+          [
+            "bushmaster_30",
+            1000
+          ],
+          [
+            "m102_105",
+            100
+          ]
+        ],
+        9
+      ]
+    },
+    {
+      "name": "US_AC130_Base 炮管、螺旋桨重建",
+      "passed": true,
+      "data": {
+        "removed": [
+          1029,
+          197
+        ],
+        "phase": 0,
+        "blades": 6,
+        "guns": [
+          "bushmaster_30",
+          "m102_105"
+        ],
+        "rotaryPhase": 0,
+        "recoil": [
+          0,
+          0
+        ],
+        "sensorYaw": -0.82
+      }
+    },
+    {
+      "name": "兼容机体加入编队归入 J 型",
+      "passed": true,
+      "data": [
+        "US_M1A2",
+        "US_AH64D",
+        "US_A10",
+        "US_AC130J"
+      ]
+    },
+    {
+      "name": "US_RQ170 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        180,
+        [],
+        1
+      ]
+    },
+    {
+      "name": "US_F15E 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        360,
+        [
+          [
+            "f15e_standoff_agm",
+            4
+          ],
+          [
+            "f15e_gbu31_jdam",
+            4
+          ]
+        ],
+        4
+      ]
+    },
+    {
+      "name": "US_B1B 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        440,
+        [
+          [
+            "b1b_gbu31_heavy",
+            8
+          ]
+        ],
+        3
+      ]
+    },
+    {
+      "name": "US_A10 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        345,
+        [
+          [
+            "gau8_30mm",
+            1150
+          ],
+          [
+            "hydra70_rocket",
+            21
+          ],
+          [
+            "agm65_maverick",
+            6
+          ],
+          [
+            "gbu31_jdam",
+            4
+          ]
+        ],
+        4
+      ]
+    },
+    {
+      "name": "US_F15C 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        360,
+        [
+          [
+            "us_f15c_ground_std",
+            4
+          ]
+        ],
+        4
+      ]
+    },
+    {
+      "name": "US_F16CJ 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        360,
+        [
+          [
+            "us_f16cj_ground_std",
+            4
+          ]
+        ],
+        4
+      ]
+    },
+    {
+      "name": "US_F22 武器库挂载、费用及模型",
+      "passed": true,
+      "data": [
+        360,
+        [
+          [
+            "us_f22_ground_std",
+            4
+          ]
+        ],
+        4
+      ]
+    },
+    {
+      "name": "增援仅保留一个 J 型入口",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "US_AC130U 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GAU-12 25mm",
+        "Bofors 40mm",
+        "M102 105mm"
+      ]
+    },
+    {
+      "name": "US_AC130U 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        160,
+        160,
+        35,
+        35,
+        160
+      ]
+    },
+    {
+      "name": "US_AC130J 增援武器和费用",
+      "passed": true,
+      "data": [
+        "Bushmaster II 30mm",
+        "M102 105mm"
+      ]
+    },
+    {
+      "name": "US_AC130J 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        150,
+        150,
+        33,
+        33,
+        150
+      ]
+    },
+    {
+      "name": "US_RQ170 增援武器和费用",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "US_RQ170 首购、复飞实扣、资格消费",
+      "passed": true,
+      "data": [
+        180,
+        180,
+        40,
+        40,
+        180
+      ]
+    },
+    {
+      "name": "US_F15E 增援武器和费用",
+      "passed": true,
+      "data": [
+        "F-15E 防区外空地导弹",
+        "F-15E GBU-31 JDAM 航弹"
+      ]
+    },
+    {
+      "name": "US_B1B 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GBU-31 JDAM 2000lb 重磅航弹"
+      ]
+    },
+    {
+      "name": "US_A10 增援武器和费用",
+      "passed": true,
+      "data": [
+        "GAU-8/A 30mm 机炮",
+        "Hydra 70 火箭巢",
+        "AGM-65E2 小牛导弹",
+        "GBU-31 JDAM 航弹"
+      ]
+    },
+    {
+      "name": "US_F15C 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "US_F16CJ 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "US_F22 增援武器和费用",
+      "passed": true,
+      "data": [
+        "通用航弹（临时）"
+      ]
+    },
+    {
+      "name": "RQ-170 在位，高空无武装，保留侦察任务",
+      "passed": true,
+      "data": {
+        "id": "US_RQ170_01",
+        "slug": "US_RQ170",
+        "simNowSec": 96.59779999999878,
+        "position": {
+          "x": 1826.3267124342603,
+          "y": 270,
+          "z": -76.91772767372505
+        },
+        "flightState": "orbit",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1750,
+          "z": 85
+        },
+        "orbitRadius": 179,
+        "reconEstablished": true,
+        "reconSweep": null,
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 91.3,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1784.008978413093,
+          "z": 11.978628111727872,
+          "radiusM": 1176,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "低空半径",
+      "passed": true,
+      "data": {
+        "x": 1788.8793965246884,
+        "z": 14.451303999089944,
+        "radiusM": 756,
+        "penetration": 255
+      }
+    },
+    {
+      "name": "侦察指令布局 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 2,
+        "labels": [
+          "观察区\n1176m\n在位侦察\n高空广域",
+          "航线侦察\n拖线定向\n单次"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "侦察指令布局 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 2,
+        "labels": [
+          "观察区\n1176m\n在位侦察\n高空广域",
+          "航线侦察\n拖线定向\n单次"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "侦察轮盘含单次航线",
+      "passed": true,
+      "data": [
+        "\n        \n        \n        \n        \n        \n        \n        指派观察区\n        1176m\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高速直飞\n        \n        \n          \n          M\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        停航待命\n        \n        \n          \n          X\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        撤离战区\n        \n        \n          \n          T\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        持续跟随\n        \n        \n          \n          G\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        聚焦视野\n        \n        \n          \n          F\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        航线侦察\n        \n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高空 270m\n        \n        \n          \n          V\n        \n      "
+      ]
+    },
+    {
+      "name": "轮盘选择航线",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "鼠标拖线大于两公里，首尾有序",
+      "passed": true,
+      "data": {
+        "start": {
+          "x": -960.2002503128911,
+          "z": 2103.7098307918413
+        },
+        "end": {
+          "x": 1765.7071339173967,
+          "z": 2103.7098307918413
+        },
+        "lengthM": 2725.907384230288,
+        "phase": "approach",
+        "progress": 0
+      }
+    },
+    {
+      "name": "未飞抵的终点没有实时视野",
+      "passed": true,
+      "data": {
+        "id": "US_RQ170_01",
+        "slug": "US_RQ170",
+        "simNowSec": 98.3130999999988,
+        "position": {
+          "x": 1928.9931247005563,
+          "y": 269.0850892798751,
+          "z": 83.12044227279677
+        },
+        "flightState": "sprint",
+        "altitudeMode": "high",
+        "orbitCenter": {
+          "x": 1750,
+          "z": 85
+        },
+        "orbitRadius": 179,
+        "reconEstablished": false,
+        "reconSweep": {
+          "start": {
+            "x": -960.2002503128911,
+            "z": 2103.7098307918413
+          },
+          "end": {
+            "x": 1765.7071339173967,
+            "z": 2103.7098307918413
+          },
+          "lengthM": 2725.907384230288,
+          "phase": "approach",
+          "progress": 0
+        },
+        "reconPatrol": null,
+        "reconOnly": true,
+        "fuelPct": 91.1,
+        "bingoLockedRtb": false,
+        "winchesterState": "nominal",
+        "strikeQueueLength": 0,
+        "activeStrike": false,
+        "weapons": [],
+        "coverage": {
+          "x": 1830.461594252826,
+          "z": 81.22097890517125,
+          "radiusM": 1176,
+          "penetration": 128
+        }
+      }
+    },
+    {
+      "name": "扫掠至中段，旧区已脱离实时视野",
+      "passed": true,
+      "data": {
+        "phase": "sweep",
+        "p": 0.4819446101180588,
+        "x": 353.53612119791245,
+        "z": 2103.7098307918327,
+        "visible": true,
+        "first": false,
+        "last": false,
+        "old": false
+      }
+    },
+    {
+      "name": "只扫一次，进度单调，返程后终点不再可见",
+      "passed": true,
+      "data": [
+        [
+          "approach",
+          "sweep",
+          "return",
+          "orbit"
+        ],
+        {
+          "phase": "orbit",
+          "p": null,
+          "x": 1586.3848571174187,
+          "z": 171.02914320399995,
+          "visible": true,
+          "first": false,
+          "last": false,
+          "old": true
+        }
+      ]
+    },
+    {
+      "name": "自动回到原区原半径",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "X 取消后回到原区",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "右键改令丢弃旧终点",
+      "passed": true,
+      "data": {
+        "x": 595.4943679599502,
+        "z": 2122.253488953177
+      }
+    },
+    {
+      "name": "手柄选择航线",
+      "passed": true,
+      "data": [
+        "uav_sweep",
+        "航线侦察\nLS\n定起点\nRT\n拖线 · 松开提交\nB\n取消航线编辑"
+      ]
+    },
+    {
+      "name": "扳机拖线下令",
+      "passed": true,
+      "data": {
+        "start": {
+          "x": 400.00000000000006,
+          "z": 2100.0010991595755
+        },
+        "end": {
+          "x": 1067.874745574216,
+          "z": 2100.0010991595755
+        },
+        "lengthM": 667.8747455742159,
+        "phase": "approach",
+        "progress": 0
+      }
+    },
+    {
+      "name": "低油返航中止，拒绝二次扫掠",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "进场先排队，尚未扣弹",
+      "passed": true,
+      "data": "approach"
+    },
+    {
+      "name": "到位只打一发 40 mm",
+      "passed": true,
+      "data": {
+        "x": -0.47932130289300545,
+        "z": 84.7703435965593,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      }
+    },
+    {
+      "name": "战术三炮 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 3,
+        "labels": [
+          "25 mm\n300\n机炮\n点按 / 按住",
+          "40 mm\n255\n速射炮\n点按 / 按住",
+          "105 mm\n100\n榴弹炮\n点选"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "空投支援与火控面板分离 960",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三炮和停火回正 960",
+      "passed": true,
+      "data": {
+        "camera": 960,
+        "count": 5,
+        "labels": [
+          "1\n25 mm 机炮\n300",
+          "2\n40 mm 速射炮\n7/255",
+          "3\n105 mm 榴弹炮\n100",
+          "X\n停火",
+          "R\n回正"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "光电机型和匣量 960",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "战术三炮 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 3,
+        "labels": [
+          "25 mm\n300\n机炮\n点按 / 按住",
+          "40 mm\n255\n速射炮\n点按 / 按住",
+          "105 mm\n100\n榴弹炮\n点选"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "空投支援与火控面板分离 1280",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三炮和停火回正 1280",
+      "passed": true,
+      "data": {
+        "camera": 1280,
+        "count": 5,
+        "labels": [
+          "1\n25 mm 机炮\n300",
+          "2\n40 mm 速射炮\n7/255",
+          "3\n105 mm 榴弹炮\n100",
+          "X\n停火",
+          "R\n回正"
+        ],
+        "clipped": false,
+        "inside": true,
+        "overlap": false
+      }
+    },
+    {
+      "name": "光电机型和匣量 1280",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "轮盘含三种武器和光电",
+      "passed": true,
+      "data": [
+        "25 mm\n        300",
+        "高速直飞\n        \n        \n          \n          M",
+        "停航待命\n        \n        \n          \n          X",
+        "撤离战区\n        \n        \n          \n          T",
+        "105 mm\n        100",
+        "40 mm\n        255",
+        "热诱弹\n        \n        \n          \n          C",
+        "光电火控\n        \n        \n          \n          O"
+      ]
+    },
+    {
+      "name": "带入轮盘选定的重炮",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 gau12_25",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 bofors_40",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 m102_105",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "肩键循环选炮 bofors_40",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "40 mm 打完一匣独立换匣",
+      "passed": true,
+      "data": [
+        [
+          300,
+          248,
+          100
+        ],
+        "换匣中",
+        1.45
+      ]
+    },
+    {
+      "name": "扳机重炮单发，换炮未重置备弹",
+      "passed": true,
+      "data": [
+        300,
+        248,
+        99
+      ]
+    },
+    {
+      "name": "25 mm 松手停火并触地",
+      "passed": true,
+      "data": [
+        [
+          298,
+          248,
+          99
+        ],
+        {
+          "x": -0.00022906479946982472,
+          "z": 85.00044457501072,
+          "heavy": false,
+          "weaponId": "gau12_25",
+          "caliberMm": 25
+        }
+      ]
+    },
+    {
+      "name": "实际战果与迷雾隔离",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 71,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "三炮击发和弹着音源实际播放",
+      "passed": true,
+      "data": [
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "SFX_Expl_ROUND_ROCKET_40-60",
+        "SFX_GENERIC_105mm_GenericUS",
+        "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "SFX_AIR_AAG_25mm_GAU12_US",
+        "SFX_AIR_AAG_25mm_GAU12_US",
+        "SFX_Explosion_20-30mm_SupFAST_HE",
+        "SFX_Explosion_20-30mm_SupFAST_HE"
+      ]
+    },
+    {
+      "name": "白热",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "黑热",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "光电三种口径分别预留",
+      "passed": true,
+      "data": [
+        [
+          "gau12_25",
+          298,
+          18
+        ],
+        [
+          "bofors_40",
+          248,
+          1
+        ],
+        [
+          "m102_105",
+          99,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "X 清除待发命令并释放库存",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "战术图可选择 40 mm",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "手柄战术 40 mm 提示",
+      "passed": true,
+      "data": "侧射火控LS移动准星RT轻按单发 · 按住连射LT追加指令B退出瞄准"
+    },
+    {
+      "name": "镜头升降后库存与三炮挂点仍有效",
+      "passed": true,
+      "data": {
+        "removed": [
+          809,
+          2132
+        ],
+        "phase": 2.2240194522947796,
+        "blades": 4,
+        "guns": [
+          "gau12_25",
+          "bofors_40",
+          "m102_105"
+        ],
+        "rotaryPhase": 0.37170698564083426,
+        "recoil": [
+          0,
+          0,
+          0
+        ],
+        "sensorYaw": 0.04299664429478551
+      }
+    },
+    {
+      "name": "旧入口部署归并到 J，三炮切双炮不遗留第三槽",
+      "passed": true,
+      "data": [
+        "US_AC130J",
+        "bushmaster_30",
+        [
+          1000,
+          100
+        ]
+      ]
+    },
+    {
+      "name": "低油返航自动停火退出，不能重入",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "录制三炮逐发弹着与余弹一致",
+      "passed": true,
+      "data": [
+        [
+          25,
+          40,
+          105
+        ],
+        {
+          "gun": "m102_105",
+          "shots": 6,
+          "impact": {
+            "x": 50.15628271355836,
+            "z": 85.21126353079835,
+            "heavy": true,
+            "weaponId": "m102_105",
+            "caliberMm": 105
+          },
+          "ammo": [
+            297,
+            254,
+            99
+          ],
+          "recoil": [
+            0,
+            0,
+            0
+          ],
+          "kills": 350,
+          "leaks": 0
+        }
+      ]
+    },
+    {
+      "name": "录制三炮后坐与命中",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "录制完整扫掠往返",
+      "passed": true,
+      "data": [
+        [
+          "approach",
+          "sweep",
+          "return",
+          "orbit"
+        ],
+        117
+      ]
+    },
+    {
+      "name": "在线图库解码 ac-130u",
+      "passed": true,
+      "data": 7
+    },
+    {
+      "name": "在线图库解码 rq-170",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "在线图库解码 ac-130j",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "离线图库解码 ac-130u",
+      "passed": true,
+      "data": 7
+    },
+    {
+      "name": "离线图库解码 rq-170",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "离线图库解码 ac-130j",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "百科 ac-130u",
+      "passed": true,
+      "data": 7
+    },
+    {
+      "name": "百科 rq-170",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "百科 ac-130j",
+      "passed": true,
+      "data": 5
+    },
+    {
+      "name": "活体规范实际切换 reconSweep",
+      "passed": true,
+      "data": "航线侦察LS定起点R2拖线 · 松开提交取消航线编辑"
+    },
+    {
+      "name": "活体规范实际切换 sideHold",
+      "passed": true,
+      "data": "侧射火控LS移动准星R2轻按单发 · 按住连射L2追加指令退出瞄准"
+    },
+    {
+      "name": "活体规范实际切换 sidePoint",
+      "passed": true,
+      "data": "侧射火控LS移动准星R2单发 · 独立装填L2追加指令退出瞄准"
+    },
+    {
+      "name": "光电混音存在非空的真实发声记录",
+      "passed": true,
+      "data": 112352
+    },
+    {
+      "name": "gau12_25 逐发对应一次击发与一次弹着",
+      "passed": true,
+      "data": 3
+    },
+    {
+      "name": "bofors_40 逐发对应一次击发与一次弹着",
+      "passed": true,
+      "data": 2
+    },
+    {
+      "name": "m102_105 逐发对应一次击发与一次弹着",
+      "passed": true,
+      "data": 1
+    },
+    {
+      "name": "浏览器无报错",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "scenes": [
+    "performance",
+    "follow",
+    "lab",
+    "armory",
+    "economy",
+    "scout",
+    "gunnery",
+    "film",
+    "vault",
+    "audio"
+  ],
+  "browser": [
+    "chrome",
+    "159.0.8154.113"
+  ],
+  "frames": {
+    "战术驻区": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.3,
+      "maxMs": 7.4,
+      "over50Ms": 0,
+      "shots": 0,
+      "view": false,
+      "mode": null
+    },
+    "首次光电": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.4,
+      "maxMs": 14.1,
+      "over50Ms": 0,
+      "shots": 0,
+      "view": true,
+      "mode": 0
+    },
+    "首次白热": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.3,
+      "maxMs": 14.2,
+      "over50Ms": 0,
+      "shots": 0,
+      "view": true,
+      "mode": 1
+    },
+    "白热持续开火": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.3,
+      "maxMs": 20.8,
+      "over50Ms": 0,
+      "shots": 3,
+      "view": true,
+      "mode": 1
+    },
+    "停火": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.2,
+      "maxMs": 7.4,
+      "over50Ms": 0,
+      "shots": 3,
+      "view": true,
+      "mode": 1
+    },
+    "退出光电": {
+      "count": 180,
+      "medianMs": 7,
+      "p95Ms": 7.3,
+      "maxMs": 7.6,
+      "over50Ms": 0,
+      "shots": 3,
+      "view": false,
+      "mode": null
+    }
+  },
+  "sweepTrace": [
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1919.0427226255788,
+      "z": 149.38070391626815,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1885.2111540497744,
+      "z": 213.5069765846091,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1830.1604273128642,
+      "z": 262.95978567190866,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1763.6683623576273,
+      "z": 297.20113124839554,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1696.6861636439257,
+      "z": 330.7711056285319,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1629.6763847016741,
+      "z": 364.35490260009703,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1562.6590816782393,
+      "z": 397.94247047225076,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1495.6397253136802,
+      "z": 431.5310674328826,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1428.6198083223123,
+      "z": 465.119945367086,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1361.5997381648622,
+      "z": 498.7089000646916,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1294.5796261259293,
+      "z": 532.2978757523563,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1227.5595026218787,
+      "z": 565.8868571860806,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1160.539375974427,
+      "z": 599.4758401952071,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1093.519248463385,
+      "z": 633.0648236371452,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 1026.4991207144446,
+      "z": 666.6538071983131,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 959.4789928997334,
+      "z": 700.2427907924437,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 892.4588650667532,
+      "z": 733.8317743957301,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 825.4387372286677,
+      "z": 767.4207580015753,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 758.4186093891442,
+      "z": 801.0097416081412,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 691.3984815492116,
+      "z": 834.5987252149122,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 624.3783537091614,
+      "z": 868.187708821742,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 557.3582258690767,
+      "z": 901.7766924285893,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 490.3380980289818,
+      "z": 935.3656760354415,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 423.31797018888375,
+      "z": 968.9546596422955,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 356.2978423487847,
+      "z": 1002.5436432491498,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 289.27771450868534,
+      "z": 1036.1326268560042,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 222.25758666858582,
+      "z": 1069.7216104628585,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 155.2374588284863,
+      "z": 1103.3105940697128,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 88.21733098838682,
+      "z": 1136.899577676567,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": 21.197203148287343,
+      "z": 1170.4885612834214,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -45.82292469181213,
+      "z": 1204.0775448902757,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -112.8430525319116,
+      "z": 1237.66652849713,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -179.8631803720111,
+      "z": 1271.2555121039843,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -246.88330821211062,
+      "z": 1304.8444957108386,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -313.9034360522101,
+      "z": 1338.433479317693,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -380.92356389230963,
+      "z": 1372.0224629245472,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -447.94369173240915,
+      "z": 1405.6114465314015,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -514.9638195725087,
+      "z": 1439.2004301382558,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -581.9839474126079,
+      "z": 1472.78941374511,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -649.0040752527071,
+      "z": 1506.3783973519644,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -716.0242030928064,
+      "z": 1539.9673809588187,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -783.0443309329056,
+      "z": 1573.556364565673,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -850.0644587730048,
+      "z": 1607.1453481725273,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -917.0845866131041,
+      "z": 1640.7343317793816,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -984.1047144532033,
+      "z": 1674.323315386236,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1051.124842293303,
+      "z": 1707.9122989930902,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1111.2988984219028,
+      "z": 1751.9471548629012,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1152.1262759768974,
+      "z": 1814.3383678490673,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1168.3695110198935,
+      "z": 1887.1098975240795,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1157.9479789781092,
+      "z": 1960.9403105379947,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1122.1965922378256,
+      "z": 2026.372539309831,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -1065.6948088667216,
+      "z": 2075.0252544631308,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "approach",
+      "p": 0,
+      "x": -995.6800417678766,
+      "z": 2100.6664440610743,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.014421816005123697,
+      "x": -920.8877155705138,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.04192315683529642,
+      "x": -845.9216075253121,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.06942449766546914,
+      "x": -770.9554994801103,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.09692583849564186,
+      "x": -695.9893914349086,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.12442717932581458,
+      "x": -621.0232833897069,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.15192852015598732,
+      "x": -546.0571753445051,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.17942986098615998,
+      "x": -471.0910672993036,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.2069312018163326,
+      "x": -396.1249592541021,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.23443254264650523,
+      "x": -321.15885120890067,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.26193388347667784,
+      "x": -246.19274316369922,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.2894352243068504,
+      "x": -171.22663511849777,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.31693656513702306,
+      "x": -96.26052707329632,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.3444379059671957,
+      "x": -21.29441902809486,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.3719392467973683,
+      "x": 53.6716890171066,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.3994405876275409,
+      "x": 128.63779706230807,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": true,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4269419284577135,
+      "x": 203.60390510750952,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4544432692878862,
+      "x": 278.570013152711,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.4819446101180588,
+      "x": 353.53612119791245,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5121959711307281,
+      "x": 435.998529565364,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.539697327960866,
+      "x": 510.964681224989,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5671986731515378,
+      "x": 585.9308011565075,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.5947000151700851,
+      "x": 660.8969124411084,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6222013563241277,
+      "x": 735.8630213691491,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6497026972425652,
+      "x": 810.8291296549525,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.6772040380967927,
+      "x": 885.7952377657255,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7047053789335213,
+      "x": 960.7613458287973,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7322067197654804,
+      "x": 1035.727453878869,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7597080605961399,
+      "x": 1110.6935619253977,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.7872094014264451,
+      "x": 1185.6596699709607,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8147107422566541,
+      "x": 1260.6257780162607,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8422120830868364,
+      "x": 1335.591886061489,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8697134239170117,
+      "x": 1410.5579941066978,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.8972147647471851,
+      "x": 1485.5241021519014,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.924716105577358,
+      "x": 1560.4902101971034,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9522174464075306,
+      "x": 1635.456318242305,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "sweep",
+      "p": 0.9797187872377034,
+      "x": 1710.4224262875068,
+      "z": 2103.7098307918327,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1785.8981757602146,
+      "z": 2103.16152725449,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1864.6523252116128,
+      "z": 2084.614156906564,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1931.3055666909088,
+      "z": 2035.2609825397963,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1972.683356763368,
+      "z": 1962.9407407191907,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1981.5460523933816,
+      "z": 1880.0118430172122,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1964.124555567903,
+      "z": 1797.9133360400672,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1945.122677584895,
+      "z": 1716.1104730363284,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1926.1207018811342,
+      "z": 1634.3071893458896,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1907.1187083251891,
+      "z": 1552.503828802006,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1888.1167115079284,
+      "z": 1470.7004542181962,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1869.1147140948779,
+      "z": 1388.8970770695184,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1850.112716572986,
+      "z": 1307.093699452281,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1831.110719031211,
+      "z": 1225.2903217494452,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": false
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1812.1087214858035,
+      "z": 1143.4869440309722,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1793.1067239397319,
+      "z": 1061.6835663096424,
+      "visible": true,
+      "first": false,
+      "last": true,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1774.1047263935393,
+      "z": 979.8801885877909,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1755.1027288473244,
+      "z": 898.0768108658441,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1736.1007313011057,
+      "z": 816.2734331438797,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1717.0987337548868,
+      "z": 734.4700554219123,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1698.096736208667,
+      "z": 652.6666776999441,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1679.0947386624473,
+      "z": 570.8632999779759,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1660.0927411162277,
+      "z": 489.05992225600767,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1641.0907435700083,
+      "z": 407.25654453403945,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1622.0887460237886,
+      "z": 325.45316681207123,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "return",
+      "p": 1,
+      "x": 1603.2066449365375,
+      "z": 244.1659419470147,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    },
+    {
+      "phase": "orbit",
+      "p": null,
+      "x": 1586.3848571174187,
+      "z": 171.02914320399995,
+      "visible": true,
+      "first": false,
+      "last": false,
+      "old": true
+    }
+  ],
+  "fireTrace": [
+    {
+      "gun": "gau12_25",
+      "shots": 0,
+      "impact": null,
+      "ammo": [
+        300,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0.03132442106801082,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0.0044049967126890185,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 1,
+      "impact": null,
+      "ammo": [
+        299,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": null,
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 0,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0.03132442106801082,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0.0044049967126890185,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 2,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        298,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 28,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0.03132442106801082,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0.0044049967126890185,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "gau12_25",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 3,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        256,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.13793103448275865,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.1085715124557772,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.06394503897476547,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.031062374304546326,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.009923518445119713,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0.0005284713964856673,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 40.98879082375791,
+        "z": 78.27032043411467,
+        "heavy": false,
+        "weaponId": "gau12_25",
+        "caliberMm": 25
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 51,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 4,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        255,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.13793103448275865,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.1085715124557772,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.06394503897476547,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.031062374304546326,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.009923518445119713,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0.0005284713964856673,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.853800452634246,
+        "z": 84.61269178843162,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 127,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "bofors_40",
+      "shots": 5,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        100
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.27118644067796616
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.272491585715755
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.2197183298399424
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.17261961760669028
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.13119544901599867
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.09544582406786754
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.06537074276229687
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.040970205099286734
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.022244211078837086
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 58.15785217290863,
+        "z": 81.53743578942027,
+        "heavy": false,
+        "weaponId": "bofors_40",
+        "caliberMm": 40
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.009192760700947981
+      ],
+      "kills": 157,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0.0018158539656193428
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    },
+    {
+      "gun": "m102_105",
+      "shots": 6,
+      "impact": {
+        "x": 50.15628271355836,
+        "z": 85.21126353079835,
+        "heavy": true,
+        "weaponId": "m102_105",
+        "caliberMm": 105
+      },
+      "ammo": [
+        297,
+        254,
+        99
+      ],
+      "recoil": [
+        0,
+        0,
+        0
+      ],
+      "kills": 350,
+      "leaks": 0
+    }
+  ],
+  "mix": {
+    "sources": [
+      {
+        "args": [
+          1.5283333333333333,
+          0,
+          0.467
+        ],
+        "len": 6.545729166666667,
+        "rate": 1
+      },
+      {
+        "args": [
+          1.9283333333333332,
+          0,
+          0.467
+        ],
+        "len": 6.545729166666667,
+        "rate": 1
+      },
+      {
+        "args": [
+          2.008,
+          0,
+          0.735
+        ],
+        "len": 3.9679375,
+        "rate": 1
+      },
+      {
+        "args": [
+          2.3283333333333336,
+          0,
+          0.467
+        ],
+        "len": 6.545729166666667,
+        "rate": 1
+      },
+      {
+        "args": [
+          2.408,
+          0,
+          0.735
+        ],
+        "len": 3.9679375,
+        "rate": 1
+      },
+      {
+        "args": [
+          2.8186666666666667,
+          0,
+          0.735
+        ],
+        "len": 3.9679375,
+        "rate": 1
+      },
+      {
+        "args": [
+          3.427,
+          0,
+          1.095
+        ],
+        "len": 6.9591875,
+        "rate": 1
+      },
+      {
+        "args": [
+          3.9093333333333335,
+          0,
+          1.135
+        ],
+        "len": 3.9731875,
+        "rate": 1
+      },
+      {
+        "args": [
+          4.027,
+          0,
+          1.095
+        ],
+        "len": 6.9591875,
+        "rate": 1
+      },
+      {
+        "args": [
+          4.5200000000000005,
+          0,
+          1.135
+        ],
+        "len": 3.9731875,
+        "rate": 1
+      },
+      {
+        "args": [
+          5.248333333333333,
+          0,
+          1.6549999999999998
+        ],
+        "len": 5.428583333333333,
+        "rate": 1.0134999752044678
+      },
+      {
+        "args": [
+          5.8293333333333335,
+          0,
+          2.1750000000000003
+        ],
+        "len": 3.9745416666666666,
+        "rate": 0.9563999772071838
+      }
+    ],
+    "ammo": [
+      297,
+      254,
+      99
+    ],
+    "events": [
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "powerTier": "medium",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 4120.800000011921,
+        "playAtMs": 4155.800000011921,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "powerTier": "medium",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 4522.200000017881,
+        "playAtMs": 4557.200000017881,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "powerTier": "small",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 4585,
+        "playAtMs": 4641,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "powerTier": "medium",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 4925.4000000059605,
+        "playAtMs": 4960.4000000059605,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "powerTier": "small",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 4987.800000011921,
+        "playAtMs": 5043.800000011921,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "powerTier": "small",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 5390.4000000059605,
+        "playAtMs": 5446.4000000059605,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "powerTier": "medium",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 6022.4000000059605,
+        "playAtMs": 6057.4000000059605,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Expl_ROUND_ROCKET_40-60",
+        "powerTier": "medium",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 6487.700000017881,
+        "playAtMs": 6543.700000017881,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "powerTier": "medium",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 6626.9000000059605,
+        "playAtMs": 6661.9000000059605,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Expl_ROUND_ROCKET_40-60",
+        "powerTier": "medium",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 7092,
+        "playAtMs": 7148,
+        "pitchRate": 1,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_GENERIC_105mm_GenericUS",
+        "powerTier": "heavy",
+        "distMeters": 5,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": -0.21,
+        "panLane": 1,
+        "delayMs": 35,
+        "scheduledAtMs": 7841.700000017881,
+        "playAtMs": 7876.700000017881,
+        "pitchRate": 1.0135,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      },
+      {
+        "key": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "powerTier": "medium",
+        "distMeters": 19,
+        "distGain": 1,
+        "bucket": "near",
+        "panVal": 0.09,
+        "panLane": 2,
+        "delayMs": 56,
+        "scheduledAtMs": 8404.5,
+        "playAtMs": 8460.5,
+        "pitchRate": 0.9564,
+        "concurrencyCount": 1,
+        "concurrencyScale": 1,
+        "subPunch": false,
+        "audible": true,
+        "played": true
+      }
+    ]
+  }
+}

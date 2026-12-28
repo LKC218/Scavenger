@@ -1,0 +1,100 @@
+{
+  "正式库版本": 8,
+  "音频": {
+    "BA_Chaff_Trap": {
+      "bytes": 12121,
+      "sha256": "593bd85aa489ec55b4a0bba92a0776a959072159395ce1c8e85e56e16dbee2be",
+      "path": "public/assets/audio/media/593bd85aa489ec55b4a0bba92a0776a959072159395ce1c8e85e56e16dbee2be.ogg",
+      "新增": false
+    },
+    "BA_DropBomb": {
+      "bytes": 10683,
+      "sha256": "7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a",
+      "path": "public/assets/audio/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+      "新增": false
+    },
+    "BA_Whistle_Bomb_Medium": {
+      "bytes": 149527,
+      "sha256": "551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898",
+      "path": "public/assets/audio/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+      "新增": false
+    },
+    "SFX_AIR_AAG_25mm_GAU12_US": {
+      "bytes": 59807,
+      "sha256": "b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105",
+      "path": "public/assets/audio/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+      "新增": false
+    },
+    "SFX_AIR_PLANEGUN_20mm_M61_US": {
+      "bytes": 55958,
+      "sha256": "0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216",
+      "path": "public/assets/audio/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+      "新增": true
+    },
+    "SFX_Expl_MISSILE_AA-A2A-A2G_Medium": {
+      "bytes": 51272,
+      "sha256": "22932097bba27205a7709db904d0b50e7e7febd847c2b9ac2e1029e5610cdff2",
+      "path": "public/assets/audio/media/22932097bba27205a7709db904d0b50e7e7febd847c2b9ac2e1029e5610cdff2.ogg",
+      "新增": false
+    },
+    "SFX_Expl_ROCKETPOD_62-77": {
+      "bytes": 48125,
+      "sha256": "82495050ef20941bc82950d42606facdb1be4332c576b0b47aede5b9c9fd52b3",
+      "path": "public/assets/audio/media/82495050ef20941bc82950d42606facdb1be4332c576b0b47aede5b9c9fd52b3.ogg",
+      "新增": false
+    },
+    "SFX_Explosion_20-30mm_SupFAST_HE": {
+      "bytes": 29423,
+      "sha256": "0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84",
+      "path": "public/assets/audio/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+      "新增": false
+    },
+    "SFX_Explosion_Cruise_Ballistic_Small": {
+      "bytes": 71076,
+      "sha256": "c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111",
+      "path": "public/assets/audio/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+      "新增": true
+    },
+    "SFX_GENERIC_ATGM_Missile_US": {
+      "bytes": 49375,
+      "sha256": "c2383ec74fd346d9e9b387c958d37d904d95af5834788e44089ae3b89915ec32",
+      "path": "public/assets/audio/media/c2383ec74fd346d9e9b387c958d37d904d95af5834788e44089ae3b89915ec32.ogg",
+      "新增": false
+    },
+    "SFX_GENERIC_ROCKETPOD_Small": {
+      "bytes": 34542,
+      "sha256": "358aed471d8072e31989b112bd1211d96f7b3d099e2ffcee71281eb73b693a6f",
+      "path": "public/assets/audio/media/358aed471d8072e31989b112bd1211d96f7b3d099e2ffcee71281eb73b693a6f.ogg",
+      "新增": false
+    },
+    "US_AV8B_NightAttack": {
+      "loop": "SFX_Harrier_A6_Turbine_New",
+      "sha256": "49d0f2af2c5eb127e5de3e10ed24c2515d693747601b90172b9091d1b47dee1a"
+    },
+    "US_AV8B_Plus": {
+      "loop": "SFX_Harrier_A6_Turbine_New",
+      "sha256": "49d0f2af2c5eb127e5de3e10ed24c2515d693747601b90172b9091d1b47dee1a"
+    },
+    "US_F16block52": {
+      "loop": "US_F16_Turbine_New",
+      "sha256": "b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92"
+    },
+    "US_F16block70": {
+      "loop": "US_F16_Turbine_New",
+      "sha256": "b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92"
+    }
+  },
+  "武器档案": [
+    "WPN-AIR-AV8BNA-鹞II夜攻型",
+    "WPN-AIR-AV8BPLUS-鹞II增强型",
+    "WPN-AIR-F16C52-战隼52批次",
+    "WPN-AIR-F16V70-战隼70批次"
+  ],
+  "原图摘要匹配": 24,
+  "离线图鉴": {
+    "版本": "0.6.0",
+    "条目": 13,
+    "bytes": 4186226,
+    "sha256": "f0ec7cdb6b732bbe4f1bac3ae56d1d4105782618b51b043dc6eee9f33c058c31"
+  }
+}

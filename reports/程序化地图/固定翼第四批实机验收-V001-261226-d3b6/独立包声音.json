@@ -1,0 +1,1340 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1845.2
+    },
+    {
+      "name": "b 出动 US_AV8B_NightAttack",
+      "passed": true,
+      "data": [
+        [
+          "av8b_hydra70",
+          70,
+          0,
+          70
+        ],
+        [
+          "av8b_gau12",
+          25,
+          0,
+          25
+        ]
+      ]
+    },
+    {
+      "name": "av8b_hydra70 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_AV8B_NightAttack_01_proj_1",
+          "weaponId": "av8b_hydra70",
+          "x": 2384.4432850570624,
+          "y": 180.34449716886388,
+          "z": 441.27696546360085,
+          "vx": -390.9695993508902,
+          "vz": -195.5487718041611,
+          "targetX": 1725.257777917652,
+          "targetZ": 111.57635312385186,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          69,
+          25
+        ]
+      }
+    },
+    {
+      "name": "av8b_hydra70 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 381.20314574521035,
+        "blast": true,
+        "range": 728.2971258233432,
+        "kills": 210,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 1
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "rocket_fired",
+            "weaponId": "av8b_hydra70",
+            "origin": {
+              "x": 2245.0731659500702,
+              "y": 122.66963234213267,
+              "z": 368.8901858406364
+            },
+            "pylonIndex": 7,
+            "targetPos": {
+              "x": 1649.0450960409837,
+              "y": 0.29877925962096014,
+              "z": 76.36407540330892
+            },
+            "simNowSec": 84.29959999999969
+          },
+          {
+            "type": "rocket_fired",
+            "weaponId": "av8b_hydra70",
+            "origin": {
+              "x": 2218.101837962766,
+              "y": 112.97740445800788,
+              "z": 361.3715661152693
+            },
+            "pylonIndex": 8,
+            "targetPos": {
+              "x": 1627.621843852837,
+              "y": 0.29877925962096014,
+              "z": 83.33552298843598
+            },
+            "simNowSec": 84.49959999999972
+          },
+          {
+            "type": "impact",
+            "weaponId": "av8b_hydra70",
+            "tier": "medium",
+            "pos": {
+              "x": 1729.6847958061226,
+              "y": 1.5079466416310128,
+              "z": 113.79058643580946
+            },
+            "simNowSec": 84.61959999999974
+          },
+          {
+            "type": "rocket_fired",
+            "weaponId": "av8b_hydra70",
+            "origin": {
+              "x": 2195.1492047391184,
+              "y": 103.59326105240993,
+              "z": 346.05212096925436
+            },
+            "pylonIndex": 9,
+            "targetPos": {
+              "x": 1625.7316359797906,
+              "y": 0.29877925962096014,
+              "z": 71.0896353714282
+            },
+            "simNowSec": 84.69959999999975
+          },
+          {
+            "type": "impact",
+            "weaponId": "av8b_hydra70",
+            "tier": "medium",
+            "pos": {
+              "x": 1703.176818594295,
+              "y": 0.1509789876053369,
+              "z": 118.10862211943315
+            },
+            "simNowSec": 84.77959999999976
+          }
+        ]
+      }
+    },
+    {
+      "name": "av8b_hydra70 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_AV8B_NightAttack_01",
+          "slug": "US_AV8B_NightAttack",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4007,
+          "rate": 1.167,
+          "filterHz": 5587,
+          "dopplerMul": 1.1115,
+          "cosAspect": 0.7444,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_GENERIC_ROCKETPOD_Small",
+          "powerTier": "medium",
+          "distMeters": 400,
+          "distGain": 0.6269,
+          "bucket": "mid",
+          "panVal": -0.255,
+          "panLane": 1,
+          "delayMs": 1178,
+          "scheduledAtMs": 5864.9000000059605,
+          "playAtMs": 7042.9000000059605,
+          "pitchRate": 0.9724,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Expl_ROCKETPOD_62-77",
+            "powerTier": "medium",
+            "distMeters": 847,
+            "distGain": 0.3493,
+            "bucket": "far",
+            "panVal": -0.153,
+            "panLane": 2,
+            "delayMs": 1650,
+            "scheduledAtMs": 6197.5999999940395,
+            "playAtMs": 7847.5999999940395,
+            "pitchRate": 1.0233,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_Expl_ROCKETPOD_62-77"
+          ]
+        }
+      }
+    },
+    {
+      "name": "av8b_hydra70 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 210,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "av8b_gau12 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_AV8B_NightAttack_01_proj_15",
+          "weaponId": "av8b_gau12",
+          "x": 2201.2734005900998,
+          "y": 177.67164073566568,
+          "z": 555.890627962291,
+          "vx": -467.25960349310037,
+          "vz": -405.141780850352,
+          "targetX": 1698.11836447492,
+          "targetZ": 119.62537872694337,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          56,
+          24
+        ]
+      }
+    },
+    {
+      "name": "av8b_gau12 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 448.90265142917633,
+        "blast": true,
+        "range": 653.5833646227111,
+        "kills": 265,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 15,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 14,
+          "activeLightCraters": 1,
+          "activeRubbleCount": 112,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 11,
+            "concrete": 0,
+            "mixed": 4
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "av8b_gau12",
+            "origin": {
+              "x": 2216.3058066217686,
+              "y": 184.59020565097103,
+              "z": 569.2032194395409
+            },
+            "targetPos": {
+              "x": 1666.997616480273,
+              "y": 0.29877925962096014,
+              "z": 109.87700575155168
+            },
+            "simNowSec": 95.25849999999926
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "av8b_gau12",
+            "origin": {
+              "x": 2193.953849934438,
+              "y": 178.3391864418672,
+              "z": 550.1186293323141
+            },
+            "targetPos": {
+              "x": 1653.0672238140544,
+              "y": 0.29877925962096014,
+              "z": 79.98685678374771
+            },
+            "simNowSec": 95.45849999999925
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "av8b_gau12",
+            "origin": {
+              "x": 2171.5995902170107,
+              "y": 172.0906028973324,
+              "z": 531.0375054662713
+            },
+            "targetPos": {
+              "x": 1625.4408691840135,
+              "y": 0.29877925962096014,
+              "z": 66.1441363074134
+            },
+            "simNowSec": 95.65849999999924
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "av8b_gau12",
+            "origin": {
+              "x": 2149.2429972915675,
+              "y": 165.84248416729483,
+              "z": 511.95607598255583
+            },
+            "targetPos": {
+              "x": 1600.8227917863733,
+              "y": 0.29877925962096014,
+              "z": 48.77664598307684
+            },
+            "simNowSec": 95.85849999999927
+          },
+          {
+            "type": "impact",
+            "weaponId": "av8b_gau12",
+            "tier": "light",
+            "pos": {
+              "x": 1702.2709630965135,
+              "y": 1.7747653295499242,
+              "z": 123.22592794654766
+            },
+            "simNowSec": 96.17849999999932
+          }
+        ]
+      }
+    },
+    {
+      "name": "av8b_gau12 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_AV8B_NightAttack_01",
+          "slug": "US_AV8B_NightAttack",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.3888,
+          "rate": 1.277,
+          "filterHz": 6099,
+          "dopplerMul": 1.216,
+          "cosAspect": 0.9704,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_AAG_25mm_GAU12_US",
+          "powerTier": "medium",
+          "distMeters": 427,
+          "distGain": 0.5962,
+          "bucket": "mid",
+          "panVal": -0.206,
+          "panLane": 1,
+          "delayMs": 1256,
+          "scheduledAtMs": 7392.300000011921,
+          "playAtMs": 8648.300000011921,
+          "pitchRate": 0.9762,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 873,
+            "distGain": 0.3412,
+            "bucket": "far",
+            "panVal": -0.12,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 7605.4000000059605,
+            "playAtMs": 8025.4000000059605,
+            "pitchRate": 1.0332,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_Expl_ROCKETPOD_62-77",
+            "SFX_GENERIC_ROCKETPOD_Small",
+            "SFX_Expl_ROCKETPOD_62-77",
+            "BA_Chaff_Trap",
+            "SFX_Expl_ROCKETPOD_62-77",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "av8b_gau12 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 266,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 669.5
+    },
+    {
+      "name": "b 出动 US_AV8B_Plus",
+      "passed": true,
+      "data": [
+        [
+          "av8b_agm65h",
+          4,
+          0,
+          4
+        ],
+        [
+          "av8b_gau12",
+          25,
+          0,
+          25
+        ]
+      ]
+    },
+    {
+      "name": "av8b_agm65h 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_AV8B_Plus_01_proj_1",
+          "weaponId": "av8b_agm65h",
+          "x": 2623.581103559812,
+          "y": 210.75478971371427,
+          "z": 574.7273652561161,
+          "vx": -139.6373192000101,
+          "vz": -70.16771636986881,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          3,
+          25
+        ]
+      }
+    },
+    {
+      "name": "av8b_agm65h 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 309.8842281103134,
+        "blast": true,
+        "range": 1085.7279389432003,
+        "kills": 188,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 8,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "missile_fired",
+            "origin": {
+              "x": 2634.547106661663,
+              "y": 213.118835669314,
+              "z": 580.237778946167
+            },
+            "weaponId": "av8b_agm65h",
+            "pylonIndex": 0,
+            "targetIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "simNowSec": 152.99279999999848
+          },
+          {
+            "type": "impact",
+            "weaponId": "av8b_agm65h",
+            "tier": "medium",
+            "pos": {
+              "x": 1650.5944931163956,
+              "y": 0.14877925962096014,
+              "z": 85.80184803472304
+            },
+            "simNowSec": 156.4727999999988
+          }
+        ]
+      }
+    },
+    {
+      "name": "av8b_agm65h 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_AV8B_Plus_01",
+          "slug": "US_AV8B_Plus",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.3659,
+          "rate": 1.166,
+          "filterHz": 5585,
+          "dopplerMul": 1.1101,
+          "cosAspect": 0.7414,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_GENERIC_ATGM_Missile_US",
+          "powerTier": "medium",
+          "distMeters": 315,
+          "distGain": 0.7561,
+          "bucket": "mid",
+          "panVal": -0.022,
+          "panLane": 2,
+          "delayMs": 926,
+          "scheduledAtMs": 3673.899999976158,
+          "playAtMs": 4599.899999976158,
+          "pitchRate": 0.9651,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Expl_MISSILE_AA-A2A-A2G_Medium",
+            "powerTier": "medium",
+            "distMeters": 921,
+            "distGain": 0.3272,
+            "bucket": "far",
+            "panVal": -0.194,
+            "panLane": 1,
+            "delayMs": 1650,
+            "scheduledAtMs": 3939.399999976158,
+            "playAtMs": 5589.399999976158,
+            "pitchRate": 0.953,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_GENERIC_ATGM_Missile_US",
+            "BA_Chaff_Trap",
+            "SFX_Expl_MISSILE_AA-A2A-A2G_Medium"
+          ]
+        }
+      }
+    },
+    {
+      "name": "av8b_agm65h 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 188,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 657.3
+    },
+    {
+      "name": "b 出动 US_F16block52",
+      "passed": true,
+      "data": [
+        [
+          "f16c_mk82se",
+          12,
+          0,
+          12
+        ],
+        [
+          "f16_m61",
+          51,
+          0,
+          51
+        ]
+      ]
+    },
+    {
+      "name": "f16c_mk82se 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F16block52_01_proj_1",
+          "weaponId": "f16c_mk82se",
+          "x": 1204.7697563505858,
+          "y": 338.25496958188154,
+          "z": -516.1292077650171,
+          "vx": 114.07851042409054,
+          "vz": 154.02330234471762,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          11,
+          51
+        ]
+      }
+    },
+    {
+      "name": "f16c_mk82se 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 745.2320271751656,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 15,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f16c_mk82se",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1195.6143963887362,
+              "y": 338.6230385818816,
+              "z": -528.490333188521
+            },
+            "simNowSec": 78.56119999999987
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16c_mk82se",
+            "tier": "heavy",
+            "pos": {
+              "x": 1650.5853405937025,
+              "y": 0.14877925962096014,
+              "z": 85.78949074004315
+            },
+            "simNowSec": 86.41119999999981
+          }
+        ]
+      }
+    },
+    {
+      "name": "f16c_mk82se 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F16block52_01",
+          "slug": "US_F16block52",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.491,
+          "rate": 0.996,
+          "filterHz": 3331,
+          "dopplerMul": 0.9482,
+          "cosAspect": -0.4485,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 282,
+          "distGain": 0.5141,
+          "bucket": "mid",
+          "panVal": 0.031,
+          "panLane": 2,
+          "delayMs": 828,
+          "scheduledAtMs": 3055.199999988079,
+          "playAtMs": 3883.199999988079,
+          "pitchRate": 1.0327,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "heavy",
+            "distMeters": 625,
+            "distGain": 0.5931,
+            "bucket": "mid",
+            "panVal": 0.178,
+            "panLane": 3,
+            "delayMs": 1715,
+            "scheduledAtMs": 3315,
+            "playAtMs": 5030,
+            "pitchRate": 1.0011,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f16c_mk82se 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f16_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F16block52_01_proj_2",
+          "weaponId": "f16_m61",
+          "x": 2293.8589036196227,
+          "y": 279.03918827633794,
+          "z": -94.41233499589742,
+          "vx": -554.1423954708958,
+          "vz": 150.6692751870275,
+          "targetX": 1747.1601157311638,
+          "targetZ": 54.23305072086245,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          11,
+          50
+        ]
+      }
+    },
+    {
+      "name": "f16_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 275.15160116553307,
+        "blast": true,
+        "range": 555.0613611535903,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 3,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 15,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 3,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f16_m61",
+            "origin": {
+              "x": 2185.464747664442,
+              "y": 267.8584644440281,
+              "z": -63.41851702641834
+            },
+            "targetPos": {
+              "x": 1596.282507757129,
+              "y": 0.29728704486121615,
+              "z": 99.49510721705822
+            },
+            "simNowSec": 95.00229999999942
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f16_m61",
+            "origin": {
+              "x": 2168.5023499104555,
+              "y": 264.1113734804204,
+              "z": -58.62731029827764
+            },
+            "targetPos": {
+              "x": 1574.5509901483988,
+              "y": 0.2735673446513939,
+              "z": 105.3325178207964
+            },
+            "simNowSec": 95.08229999999944
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f16_m61",
+            "origin": {
+              "x": 2143.058875087183,
+              "y": 258.4910652082487,
+              "z": -51.4401890681073
+            },
+            "targetPos": {
+              "x": 1555.5745506037529,
+              "y": 0.28881163996779174,
+              "z": 120.92270119908439
+            },
+            "simNowSec": 95.20229999999945
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1747.1601157311638,
+              "y": 0.15122074037903985,
+              "z": 54.23305072086245
+            },
+            "simNowSec": 95.28229999999947
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1729.4794717260804,
+              "y": 0.15122074037903985,
+              "z": 72.51013891748627
+            },
+            "simNowSec": 95.40229999999949
+          }
+        ]
+      }
+    },
+    {
+      "name": "f16_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F16block52_01",
+          "slug": "US_F16block52",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.3925,
+          "rate": 1.144,
+          "filterHz": 5960,
+          "dopplerMul": 1.0899,
+          "cosAspect": 0.8997,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 328,
+          "distGain": 0.7317,
+          "bucket": "mid",
+          "panVal": -0.579,
+          "panLane": 0,
+          "delayMs": 966,
+          "scheduledAtMs": 4292,
+          "playAtMs": 5258,
+          "pitchRate": 0.9947,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 726,
+            "distGain": 0.3942,
+            "bucket": "far",
+            "panVal": -0.195,
+            "panLane": 1,
+            "delayMs": 420,
+            "scheduledAtMs": 4546,
+            "playAtMs": 4966,
+            "pitchRate": 1.0244,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f16_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 788.3
+    },
+    {
+      "name": "b 出动 US_F16block70",
+      "passed": true,
+      "data": [
+        [
+          "f16v_gbu54",
+          8,
+          0,
+          8
+        ],
+        [
+          "f16_m61",
+          51,
+          0,
+          51
+        ]
+      ]
+    },
+    {
+      "name": "f16v_gbu54 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F16block70_01_proj_1",
+          "weaponId": "f16v_gbu54",
+          "x": 1194.6121269845328,
+          "y": 332.21642793627905,
+          "z": -573.5518350521752,
+          "vx": 120.69684110216076,
+          "vz": 173.70765364143813,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          7,
+          51
+        ]
+      }
+    },
+    {
+      "name": "f16v_gbu54 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 797.4666549864991,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f16v_gbu54",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1184.8836890383193,
+              "y": 336.300522564678,
+              "z": -587.5505148534353
+            },
+            "simNowSec": 149.17459999999744
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16v_gbu54",
+            "tier": "heavy",
+            "pos": {
+              "x": 1648.1799556065096,
+              "y": 1.1150205345190323,
+              "z": 82.30808544165932
+            },
+            "simNowSec": 153.74459999999783
+          }
+        ]
+      }
+    },
+    {
+      "name": "f16v_gbu54 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F16block70_01",
+          "slug": "US_F16block70",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4466,
+          "rate": 0.966,
+          "filterHz": 3344,
+          "dopplerMul": 0.9203,
+          "cosAspect": -0.4302,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 277,
+          "distGain": 0.5214,
+          "bucket": "mid",
+          "panVal": 0.04,
+          "panLane": 2,
+          "delayMs": 813,
+          "scheduledAtMs": 3681.699999988079,
+          "playAtMs": 4494.699999988079,
+          "pitchRate": 1.0357,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "heavy",
+            "distMeters": 617,
+            "distGain": 0.5991,
+            "bucket": "mid",
+            "panVal": 0.184,
+            "panLane": 3,
+            "delayMs": 1707,
+            "scheduledAtMs": 3947.199999988079,
+            "playAtMs": 5654.199999988079,
+            "pitchRate": 0.973,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f16v_gbu54 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "combat 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "仓内音频实际请求与清单一致",
+      "passed": true,
+      "data": {
+        "loaded": [
+          "/media/07705d8b02a44fedd796084cf560a3ce882e3d03570a6b8c88e7f94dd90f6a75.ogg",
+          "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+          "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+          "/media/22932097bba27205a7709db904d0b50e7e7febd847c2b9ac2e1029e5610cdff2.ogg",
+          "/media/358aed471d8072e31989b112bd1211d96f7b3d099e2ffcee71281eb73b693a6f.ogg",
+          "/media/49d0f2af2c5eb127e5de3e10ed24c2515d693747601b90172b9091d1b47dee1a.ogg",
+          "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+          "/media/593bd85aa489ec55b4a0bba92a0776a959072159395ce1c8e85e56e16dbee2be.ogg",
+          "/media/7a56d552df58ec4b6269fd42c31c4260aa68f4f6e58c1f003e06c10029a410fc.ogg",
+          "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+          "/media/82495050ef20941bc82950d42606facdb1be4332c576b0b47aede5b9c9fd52b3.ogg",
+          "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+          "/media/b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92.ogg",
+          "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+          "/media/c2383ec74fd346d9e9b387c958d37d904d95af5834788e44089ae3b89915ec32.ogg",
+          "/media/e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475.ogg",
+          "/media/e9aaf2cbc9d51f67c0842f4fb296f49e07b55e52fbc04a2d33d10227eeb2b7fb.ogg"
+        ],
+        "missing": []
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

@@ -1,0 +1,1527 @@
+{
+  "runs": [
+    {
+      "round": 1,
+      "scenes": [
+        "performance"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.4,
+          "maxMs": 21.1,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.2,
+          "maxMs": 27.9,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14,
+          "maxMs": 27.8,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.1,
+          "maxMs": 21.1,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.2,
+          "maxMs": 27.6,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 13.7,
+          "maxMs": 34.9,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 5,
+      "peakMs": 34.9,
+      "over50ms": 0
+    },
+    {
+      "round": 2,
+      "scenes": [
+        "performance",
+        "follow",
+        "lab",
+        "armory",
+        "economy",
+        "scout",
+        "gunnery",
+        "film",
+        "vault",
+        "audio"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 7.4,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.4,
+          "maxMs": 14.1,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 14.2,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 20.8,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.2,
+          "maxMs": 7.4,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 7.6,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 115,
+      "peakMs": 20.8,
+      "over50ms": 0
+    },
+    {
+      "round": 3,
+      "scenes": [
+        "performance",
+        "follow",
+        "lab",
+        "armory",
+        "economy",
+        "sortie",
+        "scout",
+        "gunnery",
+        "film",
+        "vault",
+        "audio"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 62.2,
+          "maxMs": 215.3,
+          "over50Ms": 13,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 7.3,
+          "p95Ms": 27.6,
+          "maxMs": 159.8,
+          "over50Ms": 1,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.2,
+          "maxMs": 7.4,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 21.1,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.2,
+          "maxMs": 7.8,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.3,
+          "maxMs": 7.5,
+          "over50Ms": 0,
+          "shots": 3,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 127,
+      "peakMs": 215.3,
+      "over50ms": 14
+    },
+    {
+      "round": 4,
+      "scenes": [
+        "performance"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.4,
+          "maxMs": 27.7,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.1,
+          "maxMs": 27.7,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.1,
+          "maxMs": 27.9,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.1,
+          "maxMs": 27.6,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 20.7,
+          "maxMs": 27.7,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 7.2,
+          "maxMs": 7.6,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 5,
+      "peakMs": 27.9,
+      "over50ms": 0
+    },
+    {
+      "round": 5,
+      "scenes": [
+        "performance"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 21,
+          "maxMs": 62.5,
+          "over50Ms": 1,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 13.6,
+          "p95Ms": 21,
+          "maxMs": 27.7,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 20.5,
+          "maxMs": 21.3,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 27.7,
+          "maxMs": 104.4,
+          "over50Ms": 3,
+          "shots": 5,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 27.5,
+          "maxMs": 48.6,
+          "over50Ms": 0,
+          "shots": 5,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14.2,
+          "maxMs": 34.7,
+          "over50Ms": 0,
+          "shots": 5,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 5,
+      "peakMs": 104.4,
+      "over50ms": 4
+    },
+    {
+      "round": 6,
+      "scenes": [
+        "performance"
+      ],
+      "frames": {
+        "战术驻区": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 27.8,
+          "maxMs": 42,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": false,
+          "mode": null
+        },
+        "首次光电": {
+          "count": 180,
+          "medianMs": 13.6,
+          "p95Ms": 27.9,
+          "maxMs": 41.7,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 0
+        },
+        "首次白热": {
+          "count": 180,
+          "medianMs": 13.7,
+          "p95Ms": 21,
+          "maxMs": 48.7,
+          "over50Ms": 0,
+          "shots": 0,
+          "view": true,
+          "mode": 1
+        },
+        "白热持续开火": {
+          "count": 180,
+          "medianMs": 7,
+          "p95Ms": 14,
+          "maxMs": 48.3,
+          "over50Ms": 0,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "停火": {
+          "count": 180,
+          "medianMs": 13.7,
+          "p95Ms": 34.8,
+          "maxMs": 55.5,
+          "over50Ms": 2,
+          "shots": 4,
+          "view": true,
+          "mode": 1
+        },
+        "退出光电": {
+          "count": 180,
+          "medianMs": 7.1,
+          "p95Ms": 28.2,
+          "maxMs": 69.2,
+          "over50Ms": 2,
+          "shots": 4,
+          "view": false,
+          "mode": null
+        }
+      },
+      "checks": 5,
+      "peakMs": 69.2,
+      "over50ms": 4
+    }
+  ],
+  "probes": [
+    {
+      "unit": "US_AC130U",
+      "site": "实战",
+      "rapid": null,
+      "rows": [
+        {
+          "key": "KeyO",
+          "queue": 0.3,
+          "first": 17.8,
+          "main": 6.2,
+          "peak3": 14.0,
+          "peak": 20.8,
+          "peakIndex": 12,
+          "maxMain": 6.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 14
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 3.9,
+          "main": 2,
+          "peak3": 7.1,
+          "peak": 7.4,
+          "peakIndex": 103,
+          "maxMain": 2.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 14
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "fire",
+          "queue": 0.2,
+          "first": 4.1,
+          "main": 1.0,
+          "peak3": 7.2,
+          "peak": 7.7,
+          "peakIndex": 33,
+          "maxMain": 10.7,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getProgramParameter": 6,
+            "texStorage2D": 6,
+            "texSubImage2D": 23
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.0,
+          "first": 6.3,
+          "main": 2.5,
+          "peak3": 7.2,
+          "peak": 7.5,
+          "peakIndex": 84,
+          "maxMain": 2.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 56
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 6.5,
+          "main": 1.9,
+          "peak3": 7.3,
+          "peak": 7.3,
+          "peakIndex": 14,
+          "maxMain": 2.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 44
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "Escape",
+          "queue": 1.0,
+          "first": 12.9,
+          "main": 6.2,
+          "peak3": 7.1,
+          "peak": 7.3,
+          "peakIndex": 102,
+          "maxMain": 6.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 21,
+            "readPixels": 21,
+            "texSubImage2D": 35
+          },
+          "glMax": 2.9
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 5.5,
+          "main": 1,
+          "peak3": 7.1,
+          "peak": 10.1,
+          "peakIndex": 50,
+          "maxMain": 4.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 1.0,
+          "first": 7.2,
+          "main": 1.5,
+          "peak3": 7.2,
+          "peak": 7.3,
+          "peakIndex": 83,
+          "maxMain": 2.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 37
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 3.8,
+          "main": 2.6,
+          "peak3": 7.1,
+          "peak": 13.6,
+          "peakIndex": 31,
+          "maxMain": 2.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 1.1,
+          "first": 15.6,
+          "main": 4.2,
+          "peak3": 13.9,
+          "peak": 14.1,
+          "peakIndex": 18,
+          "maxMain": 5.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "Escape",
+          "queue": 1.4,
+          "first": 17.5,
+          "main": 11.6,
+          "peak3": 14.0,
+          "peak": 41.6,
+          "peakIndex": 38,
+          "maxMain": 41.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 19,
+            "readPixels": 19,
+            "texSubImage2D": 37
+          },
+          "glMax": 9.6
+        }
+      ],
+      "errors": [],
+      "programs": 0,
+      "longFrames": 0,
+      "peakMs": 41.6,
+      "worstInputMs": 17.8,
+      "longAnimationFrames": []
+    },
+    {
+      "unit": "US_AC130U",
+      "site": "试飞",
+      "rapid": null,
+      "rows": [
+        {
+          "key": "KeyO",
+          "queue": 1.0,
+          "first": 17.5,
+          "main": 16.9,
+          "peak3": 21.1,
+          "peak": 21.1,
+          "peakIndex": 1,
+          "maxMain": 16.9,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 4.8,
+          "main": 1.6,
+          "peak3": 7.1,
+          "peak": 27.7,
+          "peakIndex": 56,
+          "maxMain": 24.7,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "fire",
+          "queue": 0.2,
+          "first": 3.1,
+          "main": 1.1,
+          "peak3": 7.2,
+          "peak": 27.6,
+          "peakIndex": 86,
+          "maxMain": 26.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texStorage2D": 2,
+            "texSubImage2D": 2
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 1.6,
+          "main": 1.4,
+          "peak3": 7.4,
+          "peak": 13.9,
+          "peakIndex": 23,
+          "maxMain": 1.7,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.3,
+          "first": 8.2,
+          "main": 2.4,
+          "peak3": 7.1,
+          "peak": 13.6,
+          "peakIndex": 75,
+          "maxMain": 2.4,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "Escape",
+          "queue": 0.1,
+          "first": 6.5,
+          "main": 2.3,
+          "peak3": 7.1,
+          "peak": 8.2,
+          "peakIndex": 92,
+          "maxMain": 7.0,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 21,
+            "getProgramParameter": 9,
+            "readPixels": 21
+          },
+          "glMax": 1.6
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 5.5,
+          "main": 1,
+          "peak3": 7.1,
+          "peak": 13.7,
+          "peakIndex": 55,
+          "maxMain": 1.4,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 3.4,
+          "main": 1.1,
+          "peak3": 7.5,
+          "peak": 7.5,
+          "peakIndex": 1,
+          "maxMain": 1.3,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 4.6,
+          "main": 1.6,
+          "peak3": 7.3,
+          "peak": 7.5,
+          "peakIndex": 35,
+          "maxMain": 1.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 5.5,
+          "main": 1.5,
+          "peak3": 7.2,
+          "peak": 7.5,
+          "peakIndex": 71,
+          "maxMain": 1.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {},
+          "glMax": 0
+        },
+        {
+          "key": "Escape",
+          "queue": 0.1,
+          "first": 4.9,
+          "main": 1.7,
+          "peak3": 7.0,
+          "peak": 7.3,
+          "peakIndex": 56,
+          "maxMain": 2.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 21,
+            "readPixels": 21
+          },
+          "glMax": 0.3
+        }
+      ],
+      "errors": [],
+      "programs": 0,
+      "longFrames": 2,
+      "peakMs": 27.7,
+      "worstInputMs": 17.5,
+      "longAnimationFrames": [
+        {
+          "start": 9420.8,
+          "duration": 109.2,
+          "overlap": []
+        },
+        {
+          "start": 9703.7,
+          "duration": 51,
+          "overlap": []
+        }
+      ]
+    },
+    {
+      "unit": "US_AC130J",
+      "site": "实战",
+      "rapid": null,
+      "rows": [
+        {
+          "key": "KeyO",
+          "queue": 0.4,
+          "first": 18.7,
+          "main": 7.2,
+          "peak3": 14.2,
+          "peak": 48.6,
+          "peakIndex": 3,
+          "maxMain": 7.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 12
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 3.7,
+          "first": 13.0,
+          "main": 3.3,
+          "peak3": 14,
+          "peak": 21.0,
+          "peakIndex": 65,
+          "maxMain": 20.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getProgramParameter": 6,
+            "texSubImage2D": 14
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "fire",
+          "queue": 0.1,
+          "first": 5.2,
+          "main": 1.5,
+          "peak3": 7.4,
+          "peak": 14.2,
+          "peakIndex": 43,
+          "maxMain": 9.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texStorage2D": 6,
+            "texSubImage2D": 26
+          },
+          "glMax": 0.2
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 5.9,
+          "main": 1.5,
+          "peak3": 7.1,
+          "peak": 20.8,
+          "peakIndex": 39,
+          "maxMain": 7.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 43
+          },
+          "glMax": 0.2
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.0,
+          "first": 12.4,
+          "main": 4.0,
+          "peak3": 13.6,
+          "peak": 14.1,
+          "peakIndex": 13,
+          "maxMain": 7.0,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 37
+          },
+          "glMax": 0.2
+        },
+        {
+          "key": "Escape",
+          "queue": 0.2,
+          "first": 11.5,
+          "main": 6.1,
+          "peak3": 7.1,
+          "peak": 28,
+          "peakIndex": 18,
+          "maxMain": 22.7,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 18,
+            "readPixels": 18,
+            "texSubImage2D": 35
+          },
+          "glMax": 20.2
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 5.1,
+          "main": 1.0,
+          "peak3": 7.1,
+          "peak": 34.6,
+          "peakIndex": 74,
+          "maxMain": 2.0,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 5.5,
+          "main": 3.1,
+          "peak3": 21.1,
+          "peak": 28.1,
+          "peakIndex": 51,
+          "maxMain": 3.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 37
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 6.6,
+          "main": 2.0,
+          "peak3": 14.1,
+          "peak": 27.7,
+          "peakIndex": 51,
+          "maxMain": 7.1,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.3,
+          "first": 6.3,
+          "main": 4.1,
+          "peak3": 14.1,
+          "peak": 14.3,
+          "peakIndex": 90,
+          "maxMain": 7.0,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "texSubImage2D": 35
+          },
+          "glMax": 0.2
+        },
+        {
+          "key": "Escape",
+          "queue": 0.1,
+          "first": 11.8,
+          "main": 6.2,
+          "peak3": 7.3,
+          "peak": 7.4,
+          "peakIndex": 79,
+          "maxMain": 6.4,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 21,
+            "readPixels": 21,
+            "texSubImage2D": 37
+          },
+          "glMax": 0.9
+        }
+      ],
+      "errors": [],
+      "programs": 0,
+      "longFrames": 4,
+      "peakMs": 48.6,
+      "worstInputMs": 18.7,
+      "longAnimationFrames": [
+        {
+          "start": 9368.1,
+          "duration": 72.5,
+          "overlap": []
+        },
+        {
+          "start": 9462.7,
+          "duration": 83.4,
+          "overlap": []
+        },
+        {
+          "start": 9928.4,
+          "duration": 63.5,
+          "overlap": []
+        },
+        {
+          "start": 10074.4,
+          "duration": 57.9,
+          "overlap": [
+            "KeyO"
+          ]
+        }
+      ]
+    },
+    {
+      "unit": "US_AC130U",
+      "site": "实战",
+      "rapid": {
+        "keys": 25,
+        "p95": 18.3,
+        "worst": 25.0,
+        "peak": 35.2,
+        "over50": 0
+      },
+      "rows": [
+        {
+          "key": "KeyO",
+          "queue": 0.7,
+          "first": 14.8,
+          "main": 5.0,
+          "peak3": 13.5,
+          "peak": 34.7,
+          "peakIndex": 21,
+          "maxMain": 22.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 12
+          },
+          "glMax": 20.6
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.6,
+          "first": 5.3,
+          "main": 1.7,
+          "peak3": 7.1,
+          "peak": 34.7,
+          "peakIndex": 5,
+          "maxMain": 22.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 20.6
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 4.8,
+          "main": 2.1,
+          "peak3": 7.3,
+          "peak": 21.0,
+          "peakIndex": 39,
+          "maxMain": 22.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 20.6
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 4.1,
+          "main": 1.8,
+          "peak3": 7.2,
+          "peak": 21.0,
+          "peakIndex": 22,
+          "maxMain": 22.8,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 20.6
+        },
+        {
+          "key": "Escape",
+          "queue": 0.1,
+          "first": 18.3,
+          "main": 8.1,
+          "peak3": 13.6,
+          "peak": 21.0,
+          "peakIndex": 5,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 3,
+            "readPixels": 3,
+            "texSubImage2D": 14
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyO",
+          "queue": 1.3,
+          "first": 5.1,
+          "main": 1.0,
+          "peak3": 7.1,
+          "peak": 20.6,
+          "peakIndex": 69,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 12
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 8.0,
+          "main": 1.5,
+          "peak3": 7.1,
+          "peak": 20.6,
+          "peakIndex": 50,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 5.2,
+          "main": 1.5,
+          "peak3": 7.1,
+          "peak": 20.6,
+          "peakIndex": 36,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.3,
+          "first": 3.8,
+          "main": 1.6,
+          "peak3": 13.5,
+          "peak": 21.0,
+          "peakIndex": 76,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 9.7,
+          "main": 5.9,
+          "peak3": 7.2,
+          "peak": 27.8,
+          "peakIndex": 78,
+          "maxMain": 24.6,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 5,
+            "getProgramParameter": 6,
+            "readPixels": 5,
+            "texSubImage2D": 14
+          },
+          "glMax": 22
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.8,
+          "first": 11.1,
+          "main": 1.8,
+          "peak3": 13.7,
+          "peak": 27.8,
+          "peakIndex": 63,
+          "maxMain": 21.3,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 4,
+            "getProgramParameter": 6,
+            "readPixels": 4,
+            "texSubImage2D": 12
+          },
+          "glMax": 7.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 1.8,
+          "main": 1.4,
+          "peak3": 7.0,
+          "peak": 27.8,
+          "peakIndex": 47,
+          "maxMain": 21.3,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 4,
+            "getProgramParameter": 6,
+            "readPixels": 4,
+            "texSubImage2D": 12
+          },
+          "glMax": 7.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 4.6,
+          "main": 2.2,
+          "peak3": 13.9,
+          "peak": 27.8,
+          "peakIndex": 32,
+          "maxMain": 21.3,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 4,
+            "getProgramParameter": 6,
+            "readPixels": 4,
+            "texSubImage2D": 14
+          },
+          "glMax": 7.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 6.6,
+          "main": 2.5,
+          "peak3": 21.0,
+          "peak": 27.8,
+          "peakIndex": 18,
+          "maxMain": 21.3,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 4,
+            "getProgramParameter": 6,
+            "readPixels": 4,
+            "texSubImage2D": 14
+          },
+          "glMax": 7.1
+        },
+        {
+          "key": "Escape",
+          "queue": 0.1,
+          "first": 25.0,
+          "main": 21.3,
+          "peak3": 27.8,
+          "peak": 27.8,
+          "peakIndex": 1,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 5,
+            "getProgramParameter": 6,
+            "readPixels": 5,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.1
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 13.5,
+          "main": 2.3,
+          "peak3": 13.8,
+          "peak": 27.6,
+          "peakIndex": 64,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 3.2,
+          "main": 2.1,
+          "peak3": 14.2,
+          "peak": 27.6,
+          "peakIndex": 49,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 2.8,
+          "main": 1.4,
+          "peak3": 14.1,
+          "peak": 27.6,
+          "peakIndex": 35,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.1
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 7.3,
+          "main": 1.7,
+          "peak3": 7.2,
+          "peak": 27.6,
+          "peakIndex": 20,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 2,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.1
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 12.0,
+          "main": 8.1,
+          "peak3": 7.1,
+          "peak": 27.6,
+          "peakIndex": 5,
+          "maxMain": 29.5,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 3,
+            "readPixels": 3,
+            "texSubImage2D": 14
+          },
+          "glMax": 21.3
+        },
+        {
+          "key": "KeyO",
+          "queue": 0.1,
+          "first": 5.3,
+          "main": 1.3,
+          "peak3": 7.2,
+          "peak": 35.2,
+          "peakIndex": 78,
+          "maxMain": 31.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 2,
+            "readPixels": 3,
+            "texSubImage2D": 14
+          },
+          "glMax": 28
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.2,
+          "first": 6.4,
+          "main": 1.8,
+          "peak3": 7.1,
+          "peak": 35.2,
+          "peakIndex": 60,
+          "maxMain": 31.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 6,
+            "readPixels": 6,
+            "texSubImage2D": 12
+          },
+          "glMax": 28
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 3.2,
+          "main": 1.3,
+          "peak3": 14.0,
+          "peak": 35.2,
+          "peakIndex": 46,
+          "maxMain": 31.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 7,
+            "readPixels": 8,
+            "texSubImage2D": 12
+          },
+          "glMax": 28
+        },
+        {
+          "key": "KeyN",
+          "queue": 0.1,
+          "first": 8.1,
+          "main": 2.4,
+          "peak3": 7.1,
+          "peak": 35.2,
+          "peakIndex": 31,
+          "maxMain": 31.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 9,
+            "readPixels": 9,
+            "texSubImage2D": 12
+          },
+          "glMax": 28
+        },
+        {
+          "key": "Escape",
+          "queue": 0.0,
+          "first": 12.9,
+          "main": 8.4,
+          "peak3": 7.1,
+          "peak": 35.2,
+          "peakIndex": 15,
+          "maxMain": 31.2,
+          "over50": 0,
+          "syncReads": 0,
+          "gl": {
+            "getBufferSubData": 10,
+            "readPixels": 11,
+            "texSubImage2D": 14
+          },
+          "glMax": 28
+        }
+      ],
+      "errors": [],
+      "programs": 0,
+      "longFrames": 0,
+      "peakMs": 35.2,
+      "worstInputMs": 25.0,
+      "longAnimationFrames": []
+    }
+  ]
+}

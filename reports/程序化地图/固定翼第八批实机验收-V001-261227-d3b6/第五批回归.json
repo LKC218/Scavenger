@@ -1,0 +1,313 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1703.3
+    },
+    {
+      "name": "b 出动 US_F35B",
+      "passed": true,
+      "data": [
+        [
+          "f35b_gbu53",
+          3,
+          0,
+          3
+        ],
+        [
+          "f35b_gbu55",
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "单枚重弹自动提交，不占用轻弹",
+      "passed": true,
+      "data": {
+        "id": "US_F35B_01",
+        "mode": "targeting",
+        "active": "f35b_gbu55",
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f35b_gbu53",
+            3,
+            1,
+            2
+          ],
+          [
+            "f35b_gbu55",
+            1,
+            1,
+            0
+          ]
+        ],
+        "path": [
+          {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          }
+        ],
+        "events": [],
+        "preview": {
+          "points": [],
+          "passes": 0,
+          "access": [],
+          "capacity": 0,
+          "offset": 2,
+          "text": "已选 0/0",
+          "reason": "",
+          "blind": false
+        },
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": -2410,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "弹种、四点编号、库存与预留",
+      "passed": true,
+      "data": [
+        {
+          "unitId": "US_F35B_01",
+          "weaponId": "f35b_gbu53",
+          "modelLabel": "GBU-53",
+          "number": 1,
+          "active": true,
+          "lost": false
+        },
+        {
+          "unitId": "US_F35B_01",
+          "weaponId": "f35b_gbu55",
+          "modelLabel": "GBU-55",
+          "number": 2,
+          "active": false,
+          "lost": false
+        },
+        {
+          "unitId": "US_F35B_01",
+          "weaponId": "f35b_gbu53",
+          "modelLabel": "GBU-53",
+          "number": 3,
+          "active": false,
+          "lost": false
+        },
+        {
+          "unitId": "US_F35B_01",
+          "weaponId": "f35b_gbu53",
+          "modelLabel": "GBU-53",
+          "number": 4,
+          "active": false,
+          "lost": false
+        }
+      ]
+    },
+    {
+      "name": "第二点在投放前实际转入灰雾",
+      "passed": true,
+      "data": {
+        "pt": {
+          "x": 1651.0012515644555,
+          "y": 0.0207525864436775,
+          "z": -2410.545107959147
+        },
+        "lit": false,
+        "markers": [
+          {
+            "unitId": "US_F35B_01",
+            "weaponId": "f35b_gbu55",
+            "modelLabel": "GBU-55",
+            "number": 2,
+            "active": true,
+            "lost": true
+          },
+          {
+            "unitId": "US_F35B_01",
+            "weaponId": "f35b_gbu53",
+            "modelLabel": "GBU-53",
+            "number": 3,
+            "active": false,
+            "lost": false
+          },
+          {
+            "unitId": "US_F35B_01",
+            "weaponId": "f35b_gbu53",
+            "modelLabel": "GBU-53",
+            "number": 4,
+            "active": false,
+            "lost": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "仅第2点失锁，三枚轻弹实际命中，保留右舱重弹",
+      "passed": true,
+      "data": [
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f35b_gbu53",
+          "pylonIndex": 0,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          },
+          "origin": {
+            "x": 1881.07554687704,
+            "y": 339.03478977844156,
+            "z": -265.38974442877253
+          },
+          "simNowSec": 218.08959999999345
+        },
+        {
+          "type": "impact",
+          "weaponId": "f35b_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 1144.0445796663557,
+            "y": 0.16098666341135867,
+            "z": 84.89233922984722
+          },
+          "simNowSec": 222.6895999999945
+        },
+        {
+          "type": "bomb_lock_lost",
+          "weaponId": "f35b_gbu55",
+          "weaponName": "GBU-55 LJDAM 重型航弹",
+          "targetIndex": 1,
+          "targetPos": {
+            "x": 1651.0012515644555,
+            "y": 0.0207525864436775,
+            "z": -2410.545107959147
+          },
+          "fogState": "explored",
+          "reason": "第 2 点失锁，已跳过，未耗弹",
+          "simNowSec": 231.4697999999965
+        },
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f35b_gbu53",
+          "pylonIndex": 1,
+          "dropIndex": 2,
+          "targetPos": {
+            "x": 1791.0012515644555,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403527
+          },
+          "origin": {
+            "x": 1027.4118487427195,
+            "y": 336.8476849370298,
+            "z": 85.31377976905766
+          },
+          "simNowSec": 246.96980000000002
+        },
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f35b_gbu53",
+          "pylonIndex": 2,
+          "dropIndex": 3,
+          "targetPos": {
+            "x": 2181.0012515644557,
+            "y": 0.0207525864436775,
+            "z": 86.32994397169726
+          },
+          "origin": {
+            "x": 1446.1041948280142,
+            "y": 249.47731271895134,
+            "z": 85.15612231706531
+          },
+          "simNowSec": 248.96980000000048
+        },
+        {
+          "type": "impact",
+          "weaponId": "f35b_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 1787.8315401288226,
+            "y": 0.14877925962096014,
+            "z": 86.34474093422746
+          },
+          "simNowSec": 251.51980000000106
+        },
+        {
+          "type": "impact",
+          "weaponId": "f35b_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 2177.0371487151083,
+            "y": 0.1707525864436775,
+            "z": 86.32240549524894
+          },
+          "simNowSec": 252.66980000000132
+        }
+      ]
+    },
+    {
+      "name": "保留弹二次指派后实际命中",
+      "passed": true,
+      "data": [
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f35b_gbu55",
+          "pylonIndex": 3,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1651.0012515644555,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403572
+          },
+          "origin": {
+            "x": 1852.6840924258763,
+            "y": 338.7589745583092,
+            "z": -709.0164563436712
+          },
+          "simNowSec": 257.93840000000245
+        },
+        {
+          "type": "impact",
+          "weaponId": "f35b_gbu55",
+          "tier": "heavy",
+          "pos": {
+            "x": 1651.8318690483736,
+            "y": 0.14877925962096014,
+            "z": 83.07447335966675
+          },
+          "simNowSec": 262.5384000000035
+        }
+      ]
+    },
+    {
+      "name": "mixed 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "01-F35B-轻重混装.png",
+    "02-F35B-失锁复核.png",
+    "03-F35B-重弹保留.png"
+  ],
+  "passed": true
+}

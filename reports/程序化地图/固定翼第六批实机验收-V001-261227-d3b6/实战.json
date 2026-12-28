@@ -1,0 +1,2432 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1990.4
+    },
+    {
+      "name": "panel 出动 US_B52H",
+      "passed": true,
+      "data": [
+        [
+          "b52h_mk82",
+          45,
+          0,
+          45
+        ],
+        [
+          "b52h_mk84",
+          18,
+          0,
+          18
+        ]
+      ]
+    },
+    {
+      "name": "US_B52H 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nMk.82\n45\n无制导航弹\n布弹",
+            "id": "b52h_mk82",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nMk.84\n18\n无制导航弹\n布弹",
+            "id": "b52h_mk84",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B52H 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "Mk.84 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 335.96875,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_B52H 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nMk.82\n45\n无制导航弹\n布弹",
+            "id": "b52h_mk82",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nMk.84\n18\n无制导航弹\n布弹",
+            "id": "b52h_mk84",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B52H 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "Mk.84 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 335.96875,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "内舱拖线先预览",
+      "passed": true,
+      "data": [
+        {
+          "x": 1073.0913642052565,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 1238.2978723404253,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 1403.5043804755944,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 1568.7108886107635,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 1733.9173967459324,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 1899.1239048811015,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 2064.3304130162705,
+          "z": 86.7711756204294
+        },
+        {
+          "x": 2229.5369211514394,
+          "z": 86.7711756204294
+        }
+      ]
+    },
+    {
+      "name": "反向重弹独立预留",
+      "passed": true,
+      "data": {
+        "id": "US_B52H_01",
+        "mode": "targeting",
+        "active": "b52h_mk84",
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "b52h_mk82",
+            45,
+            8,
+            37
+          ],
+          [
+            "b52h_mk84",
+            18,
+            4,
+            14
+          ]
+        ],
+        "path": [
+          {
+            "x": 1073.0913642052565,
+            "y": 0.010986663411358677,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 1238.2978723404253,
+            "y": 0.010986663411358677,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 1403.5043804755944,
+            "y": -0.005729464933141318,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 1568.7108886107635,
+            "y": -0.02061650095830027,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 1733.9173967459324,
+            "y": -0.001220740379039853,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 1899.1239048811015,
+            "y": 0.010986663411358677,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 2064.3304130162705,
+            "y": -0.02230911677454159,
+            "z": 86.7711756204294
+          },
+          {
+            "x": 2229.5369211514394,
+            "y": -0.0269464306196811,
+            "z": 86.7711756204294
+          }
+        ],
+        "events": [],
+        "preview": {
+          "points": [
+            {
+              "x": 1388.485607008761,
+              "z": 192.9757632717118
+            }
+          ],
+          "passes": 1,
+          "access": [
+            {
+              "requiresLiveVision": false,
+              "fogState": "explored",
+              "allowed": true,
+              "fogBlocked": false,
+              "blindFire": true,
+              "shortTag": "坐标盲射",
+              "reason": ""
+            }
+          ],
+          "capacity": 14,
+          "offset": 12,
+          "text": "1 枚 · 1 趟 · 坐标盲投",
+          "reason": "",
+          "blind": true
+        },
+        "fog": {
+          "visible": false,
+          "explored": false,
+          "liveAlpha": 0,
+          "exploredAlpha": 0,
+          "penetrationTier": 0,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 2100,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "两条走廊分别扣除挂点和库存",
+      "passed": true,
+      "data": {
+        "fired": 12,
+        "impacts": 12,
+        "lost": 0,
+        "byWeapon": {
+          "b52h_mk82": {
+            "fired": 8,
+            "impacts": 8,
+            "lost": 0
+          },
+          "b52h_mk84": {
+            "fired": 4,
+            "impacts": 4,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "line 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 675.6
+    },
+    {
+      "name": "b 出动 US_B2",
+      "passed": true,
+      "data": [
+        [
+          "b2_gbu56",
+          16,
+          0,
+          16
+        ]
+      ]
+    },
+    {
+      "name": "US_B2 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n16\n视野锁定航弹\n精投",
+            "id": "b2_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B2 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/16 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 466.015625,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_B2 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n16\n视野锁定航弹\n精投",
+            "id": "b2_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B2 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/16 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 466.015625,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "十六点全预留并自动提交",
+      "passed": true,
+      "data": {
+        "id": "US_B2_01",
+        "mode": "play",
+        "active": null,
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 5,
+        "weapons": [
+          [
+            "b2_gbu56",
+            16,
+            16,
+            0
+          ]
+        ],
+        "path": [
+          {
+            "x": 937.7972465581977,
+            "y": 0.010986663411358677,
+            "z": 85.8554195187254
+          },
+          {
+            "x": 1032.916145181477,
+            "y": 0.010986663411358677,
+            "z": 85.85541951872591
+          },
+          {
+            "x": 1128.0350438047558,
+            "y": 0.010986663411358677,
+            "z": 86.60259690987084
+          }
+        ],
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1900,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "十六枚离架及弹着，内舱清空",
+      "passed": true,
+      "data": {
+        "fired": 16,
+        "impacts": 16,
+        "lost": 0,
+        "byWeapon": {
+          "b2_gbu56": {
+            "fired": 16,
+            "impacts": 16,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 579.7
+    },
+    {
+      "name": "panel 出动 US_F117",
+      "passed": true,
+      "data": [
+        [
+          "f117_gbu56",
+          2,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "US_F117 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f117_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F117 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/2 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 459.8125,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F117 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f117_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F117 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/2 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 459.8125,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "双弹自动提交",
+      "passed": true,
+      "data": {
+        "id": "US_F117_01",
+        "mode": "play",
+        "active": null,
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f117_gbu56",
+            2,
+            2,
+            0
+          ]
+        ],
+        "path": [
+          {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          }
+        ],
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": -2410,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "观察机离开第二点",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "第二点失锁且保留右舱",
+      "passed": true,
+      "data": [
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f117_gbu56",
+          "pylonIndex": 0,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          },
+          "origin": {
+            "x": 1957.499370379333,
+            "y": 439.7326049565316,
+            "z": -42.34579160933353
+          },
+          "simNowSec": 237.84249999999832
+        },
+        {
+          "type": "impact",
+          "weaponId": "f117_gbu56",
+          "tier": "heavy",
+          "pos": {
+            "x": 1143.4533532869536,
+            "y": 0.16098666341135867,
+            "z": 85.95226263152499
+          },
+          "simNowSec": 244.3424999999998
+        },
+        {
+          "type": "bomb_lock_lost",
+          "weaponId": "f117_gbu56",
+          "weaponName": "GBU-56 LJDAM 重型航弹",
+          "targetIndex": 1,
+          "targetPos": {
+            "x": 1651.0012515644557,
+            "y": 0.020751570476025223,
+            "z": -2408.670056028303
+          },
+          "fogState": "explored",
+          "reason": "第 2 点失锁，已跳过，未耗弹",
+          "simNowSec": 259.59250000000327
+        }
+      ]
+    },
+    {
+      "name": "保留弹重新分配后弹着",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "guided 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 563.3
+    },
+    {
+      "name": "panel 出动 US_F15EX",
+      "passed": true,
+      "data": [
+        [
+          "f15ex_gbu54",
+          9,
+          0,
+          9
+        ],
+        [
+          "f15ex_gbu56",
+          2,
+          0,
+          2
+        ],
+        [
+          "f15ex_m61",
+          94,
+          0,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "US_F15EX 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-54\n9\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu54",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu56",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15ex_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15EX 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F15EX 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-54\n9\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu54",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu56",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15ex_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15EX 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "八槽轮盘包含三种武器",
+      "passed": true,
+      "data": [
+        "\n        \n        \n        \n        \n        \n        \n        GBU-54\n        9\n        \n          \n          1\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高速直飞\n        \n        \n          \n          M\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        停航待命\n        \n        \n          \n          X\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        撤离战区\n        \n        \n          \n          T\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        M61\n        94\n        \n          \n          3\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        GBU-56\n        2\n        \n          \n          2\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        热诱弹\n        \n        \n          \n          C\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高空 340m\n        \n        \n          \n          V\n        \n      "
+      ]
+    },
+    {
+      "name": "轮盘选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            0,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            0,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "手柄扳机加西键选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            0,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            0,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "两种精投弹独立排队",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_gbu56",
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            1,
+            8
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            1,
+            1
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": [
+          {
+            "x": 1465.7697121401752,
+            "y": -0.0014833626215684003,
+            "z": 86.34972884403483
+          }
+        ],
+        "events": [],
+        "preview": {
+          "points": [],
+          "passes": 0,
+          "access": [],
+          "capacity": 1,
+          "offset": 2,
+          "text": "已选 0/1",
+          "reason": "",
+          "blind": false
+        },
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "轻重弹各投一枚，机炮和吊舱保留",
+      "passed": true,
+      "data": {
+        "fired": 2,
+        "impacts": 2,
+        "lost": 0,
+        "byWeapon": {
+          "f15ex_gbu54": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_gbu56": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_m61": {
+            "fired": 0,
+            "impacts": 0,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "机炮只消耗自身脉冲",
+      "passed": true,
+      "data": {
+        "fired": 16,
+        "impacts": 16,
+        "lost": 0,
+        "byWeapon": {
+          "f15ex_gbu54": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_gbu56": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_m61": {
+            "fired": 14,
+            "impacts": 14,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "control 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 812.9
+    },
+    {
+      "name": "b 出动 US_B52H",
+      "passed": true,
+      "data": [
+        [
+          "b52h_mk82",
+          45,
+          0,
+          45
+        ],
+        [
+          "b52h_mk84",
+          18,
+          0,
+          18
+        ]
+      ]
+    },
+    {
+      "name": "b52h_mk82 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_B52H_01_proj_1",
+          "weaponId": "b52h_mk82",
+          "x": 330.4796898304349,
+          "y": 441.26837012960664,
+          "z": 980.1820247821256,
+          "vx": 146.52183594479087,
+          "vz": -99.26880995763592,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          44,
+          18
+        ]
+      }
+    },
+    {
+      "name": "b52h_mk82 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 1591.0195270876568,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 15,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "b52h_mk82",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 318.7579429548516,
+              "y": 441.61976212960667,
+              "z": 988.1235295787366
+            },
+            "simNowSec": 90.28049999999917
+          },
+          {
+            "type": "impact",
+            "weaponId": "b52h_mk82",
+            "tier": "heavy",
+            "pos": {
+              "x": 1647.9135986079007,
+              "y": 1.7002565909168657,
+              "z": 87.6181589331257
+            },
+            "simNowSec": 99.33049999999929
+          }
+        ]
+      }
+    },
+    {
+      "name": "b52h_mk82 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_B52H_01",
+          "slug": "US_B52H",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.5262,
+          "rate": 0.941,
+          "filterHz": 3008,
+          "dopplerMul": 0.8966,
+          "cosAspect": -0.7539,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 409,
+          "distGain": 0.3845,
+          "bucket": "mid",
+          "panVal": 0.171,
+          "panLane": 3,
+          "delayMs": 1202,
+          "scheduledAtMs": 3537.9000000059605,
+          "playAtMs": 4739.9000000059605,
+          "pitchRate": 1.02,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "heavy",
+            "distMeters": 1101,
+            "distGain": 0.3815,
+            "bucket": "far",
+            "panVal": 0.203,
+            "panLane": 3,
+            "delayMs": 2079,
+            "scheduledAtMs": 3874.9000000059605,
+            "playAtMs": 5953.9000000059605,
+            "pitchRate": 1.0291,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "b52h_mk82 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "b52h_mk84 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_B52H_01_proj_2",
+          "weaponId": "b52h_mk84",
+          "x": 90.99002493413182,
+          "y": 441.79785923287125,
+          "z": -210.83608889255353,
+          "vx": 173.03722773235057,
+          "vz": 32.94156720400933,
+          "targetX": 1650.9831004664516,
+          "targetZ": 86.14403156408991,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          44,
+          17
+        ]
+      }
+    },
+    {
+      "name": "b52h_mk84 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 1584.4870475204643,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 15,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 1,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "b52h_mk82",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 318.7579429548516,
+              "y": 441.61976212960667,
+              "z": 988.1235295787366
+            },
+            "simNowSec": 90.28049999999917
+          },
+          {
+            "type": "impact",
+            "weaponId": "b52h_mk82",
+            "tier": "heavy",
+            "pos": {
+              "x": 1647.9135986079007,
+              "y": 1.7002565909168657,
+              "z": 87.6181589331257
+            },
+            "simNowSec": 99.33049999999929
+          },
+          {
+            "type": "bomb_dropped",
+            "weaponId": "b52h_mk84",
+            "pylonIndex": 45,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.9831004664516,
+              "y": -0.001220740379039853,
+              "z": 86.14403156408991
+            },
+            "origin": {
+              "x": 77.14704671554378,
+              "y": 442.1492512328713,
+              "z": -213.47141426887427
+            },
+            "simNowSec": 113.10439999999858
+          },
+          {
+            "type": "impact",
+            "weaponId": "b52h_mk84",
+            "tier": "heavy",
+            "pos": {
+              "x": 1648.980488356503,
+              "y": 1.075157423624455,
+              "z": 85.76278885540738
+            },
+            "simNowSec": 122.1543999999987
+          }
+        ]
+      }
+    },
+    {
+      "name": "b52h_mk84 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_B52H_01",
+          "slug": "US_B52H",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "加载",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 1,
+          "filterHz": 3800,
+          "dopplerMul": 1,
+          "cosAspect": 0,
+          "throttleLevel": 0.55,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 342,
+          "distGain": 0.4415,
+          "bucket": "mid",
+          "panVal": 0.264,
+          "panLane": 3,
+          "delayMs": 1007,
+          "scheduledAtMs": 5042.5999999940395,
+          "playAtMs": 6049.5999999940395,
+          "pitchRate": 0.9652,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 883,
+            "distGain": 0.4529,
+            "bucket": "far",
+            "panVal": 0.357,
+            "panLane": 3,
+            "delayMs": 1936,
+            "scheduledAtMs": 5333.200000017881,
+            "playAtMs": 7269.200000017881,
+            "pitchRate": 1.0029,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "b52h_mk84 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 652.9
+    },
+    {
+      "name": "b 出动 US_B2",
+      "passed": true,
+      "data": [
+        [
+          "b2_gbu56",
+          16,
+          0,
+          16
+        ]
+      ]
+    },
+    {
+      "name": "b2_gbu56 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_B2_01_proj_1",
+          "weaponId": "b2_gbu56",
+          "x": 974.3134857455588,
+          "y": 436.0933678011782,
+          "z": 541.7155635719591,
+          "vx": 135.62684989384528,
+          "vz": -91.54570368901439,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          15
+        ]
+      }
+    },
+    {
+      "name": "b2_gbu56 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 812.362094504356,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "b2_gbu56",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 963.3698902406077,
+              "y": 439.3516790477925,
+              "z": 549.1026374274655
+            },
+            "simNowSec": 155.8890999999992
+          },
+          {
+            "type": "impact",
+            "weaponId": "b2_gbu56",
+            "tier": "heavy",
+            "pos": {
+              "x": 1647.7835642785278,
+              "y": 1.3207650381053135,
+              "z": 87.69660959218967
+            },
+            "simNowSec": 162.05909999999926
+          }
+        ]
+      }
+    },
+    {
+      "name": "b2_gbu56 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_B2_01",
+          "slug": "US_B2",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4933,
+          "rate": 0.97,
+          "filterHz": 2878,
+          "dopplerMul": 0.9241,
+          "cosAspect": -0.8787,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 345,
+          "distGain": 0.4388,
+          "bucket": "mid",
+          "panVal": 0.021,
+          "panLane": 2,
+          "delayMs": 1015,
+          "scheduledAtMs": 3270.0999999940395,
+          "playAtMs": 4285.0999999940395,
+          "pitchRate": 1.018,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 878,
+            "distGain": 0.4551,
+            "bucket": "far",
+            "panVal": 0.148,
+            "panLane": 2,
+            "delayMs": 1932,
+            "scheduledAtMs": 3582.199999988079,
+            "playAtMs": 5514.199999988079,
+            "pitchRate": 0.9625,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "b2_gbu56 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 725
+    },
+    {
+      "name": "b 出动 US_F117",
+      "passed": true,
+      "data": [
+        [
+          "f117_gbu56",
+          2,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "f117_gbu56 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F117_01_proj_1",
+          "weaponId": "f117_gbu56",
+          "x": 2157.0467175649665,
+          "y": 436.51013509483806,
+          "z": -559.882204042185,
+          "vx": -87.8514088901104,
+          "vz": 112.21886803683853,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "f117_gbu56 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 817.7747090784648,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f117_gbu56",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 2164.109479277448,
+              "y": 439.355554591936,
+              "z": -568.9046894812396
+            },
+            "simNowSec": 156.10839999999925
+          },
+          {
+            "type": "impact",
+            "weaponId": "f117_gbu56",
+            "tier": "heavy",
+            "pos": {
+              "x": 1653.0594943747542,
+              "y": 1.9889635785327604,
+              "z": 82.65966323199021
+            },
+            "simNowSec": 162.59839999999926
+          }
+        ]
+      }
+    },
+    {
+      "name": "f117_gbu56 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F117_01",
+          "slug": "US_F117",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.3843,
+          "rate": 1.085,
+          "filterHz": 4665,
+          "dopplerMul": 1.0336,
+          "cosAspect": 0.4005,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 330,
+          "distGain": 0.4547,
+          "bucket": "mid",
+          "panVal": -0.01,
+          "panLane": 2,
+          "delayMs": 969,
+          "scheduledAtMs": 3411.5,
+          "playAtMs": 4380.5,
+          "pitchRate": 1.0257,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 627,
+            "distGain": 0.5919,
+            "bucket": "mid",
+            "panVal": -0.193,
+            "panLane": 1,
+            "delayMs": 1717,
+            "scheduledAtMs": 3691.0999999940395,
+            "playAtMs": 5408.0999999940395,
+            "pitchRate": 1.0344,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f117_gbu56 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 623.2
+    },
+    {
+      "name": "b 出动 US_F15EX",
+      "passed": true,
+      "data": [
+        [
+          "f15ex_gbu54",
+          9,
+          0,
+          9
+        ],
+        [
+          "f15ex_gbu56",
+          2,
+          0,
+          2
+        ],
+        [
+          "f15ex_m61",
+          94,
+          0,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "f15ex_gbu54 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F15EX_01_proj_1",
+          "weaponId": "f15ex_gbu54",
+          "x": 1229.2840458997941,
+          "y": 332.426936718987,
+          "z": -605.4437096889146,
+          "vx": 110.52160961637578,
+          "vz": 180.68797498167746,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          8,
+          2,
+          94
+        ]
+      }
+    },
+    {
+      "name": "f15ex_gbu54 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 805.3145583535155,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f15ex_gbu54",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1220.3786844197507,
+              "y": 336.5110313341602,
+              "z": -620.0007575335536
+            },
+            "simNowSec": 148.96959999999754
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15ex_gbu54",
+            "tier": "heavy",
+            "pos": {
+              "x": 1647.9041340349847,
+              "y": 1.715881787378144,
+              "z": 81.38558089897893
+            },
+            "simNowSec": 153.49959999999794
+          }
+        ]
+      }
+    },
+    {
+      "name": "f15ex_gbu54 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F15EX_01",
+          "slug": "US_F15EX",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.443,
+          "rate": 0.973,
+          "filterHz": 3384,
+          "dopplerMul": 0.9269,
+          "cosAspect": -0.3971,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 321,
+          "distGain": 0.4637,
+          "bucket": "mid",
+          "panVal": 0.021,
+          "panLane": 2,
+          "delayMs": 945,
+          "scheduledAtMs": 3241.2000000178814,
+          "playAtMs": 4186.200000017881,
+          "pitchRate": 1.0437,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "heavy",
+            "distMeters": 609,
+            "distGain": 0.605,
+            "bucket": "mid",
+            "panVal": 0.171,
+            "panLane": 3,
+            "delayMs": 1700,
+            "scheduledAtMs": 3504.0999999940395,
+            "playAtMs": 5204.0999999940395,
+            "pitchRate": 0.9938,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f15ex_gbu54 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f15ex_gbu56 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F15EX_01_proj_2",
+          "weaponId": "f15ex_gbu56",
+          "x": 2027.0156931926074,
+          "y": 336.80791809708364,
+          "z": -627.4672784684653,
+          "vx": -98.65023038190382,
+          "vz": 186.94776995776002,
+          "targetX": 1650.7287689702857,
+          "targetZ": 85.76178672508452,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          8,
+          1,
+          94
+        ]
+      }
+    },
+    {
+      "name": "f15ex_gbu56 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 802.2089746581524,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 32,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 2,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f15ex_gbu54",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1220.3786844197507,
+              "y": 336.5110313341602,
+              "z": -620.0007575335536
+            },
+            "simNowSec": 148.96959999999754
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15ex_gbu54",
+            "tier": "heavy",
+            "pos": {
+              "x": 1647.9041340349847,
+              "y": 1.715881787378144,
+              "z": 81.38558089897893
+            },
+            "simNowSec": 153.49959999999794
+          },
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f15ex_gbu56",
+            "pylonIndex": 9,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.7287689702857,
+              "y": -0.001220740379039853,
+              "z": 85.76178672508452
+            },
+            "origin": {
+              "x": 2034.9674188000645,
+              "y": 340.8920128425432,
+              "z": -642.5361313571607
+            },
+            "simNowSec": 162.0486999999998
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15ex_gbu56",
+            "tier": "heavy",
+            "pos": {
+              "x": 1652.4468611677378,
+              "y": 0.728219071654417,
+              "z": 82.50515504610611
+            },
+            "simNowSec": 166.65870000000018
+          }
+        ]
+      }
+    },
+    {
+      "name": "f15ex_gbu56 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F15EX_01",
+          "slug": "US_F15EX",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.3893,
+          "rate": 1.104,
+          "filterHz": 4416,
+          "dopplerMul": 1.0511,
+          "cosAspect": 0.2565,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 318,
+          "distGain": 0.4674,
+          "bucket": "mid",
+          "panVal": -0.02,
+          "panLane": 2,
+          "delayMs": 936,
+          "scheduledAtMs": 4520.9000000059605,
+          "playAtMs": 5456.9000000059605,
+          "pitchRate": 1.002,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 606,
+            "distGain": 0.6078,
+            "bucket": "mid",
+            "panVal": -0.154,
+            "panLane": 2,
+            "delayMs": 1696,
+            "scheduledAtMs": 4779.4000000059605,
+            "playAtMs": 6475.4000000059605,
+            "pitchRate": 1.0298,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f15ex_gbu56 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f15ex_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F15EX_01_proj_3",
+          "weaponId": "f15ex_m61",
+          "x": 1292.700188014846,
+          "y": 279.4671593932754,
+          "z": -473.6898305947188,
+          "vx": 304.6842220933289,
+          "vz": 485.8072388215725,
+          "targetX": 1592.0186814387023,
+          "targetZ": 3.561960848342062,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          8,
+          1,
+          93
+        ]
+      }
+    },
+    {
+      "name": "f15ex_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 273.80319318175316,
+        "blast": true,
+        "range": 551.8789446124101,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 4,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 32,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 4,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f15ex_m61",
+            "origin": {
+              "x": 1353.4681965464254,
+              "y": 268.4655712695894,
+              "z": -378.61998854625205
+            },
+            "targetPos": {
+              "x": 1678.573514341421,
+              "y": 0.2999040211444356,
+              "z": 135.1711066073424
+            },
+            "simNowSec": 173.47190000000168
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f15ex_m61",
+            "origin": {
+              "x": 1362.915216253108,
+              "y": 264.718762284226,
+              "z": -363.73910977923083
+            },
+            "targetPos": {
+              "x": 1690.3870219548583,
+              "y": 0.31098666341135867,
+              "z": 154.32248405133927
+            },
+            "simNowSec": 173.55190000000167
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f15ex_m61",
+            "origin": {
+              "x": 1377.0853409077781,
+              "y": 259.0986980269022,
+              "z": -341.4177395809235
+            },
+            "targetPos": {
+              "x": 1710.7566364654824,
+              "y": 0.30122074037903984,
+              "z": 168.04246510995694
+            },
+            "simNowSec": 173.67190000000164
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15ex_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1592.0186814387023,
+              "y": 0.14079161423427305,
+              "z": 3.561960848342062
+            },
+            "simNowSec": 173.75190000000163
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15ex_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1614.5920374784532,
+              "y": 0.14877925962096014,
+              "z": 15.275616085368112
+            },
+            "simNowSec": 173.8719000000016
+          }
+        ]
+      }
+    },
+    {
+      "name": "f15ex_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F15EX_01",
+          "slug": "US_F15EX",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.0055,
+          "rate": 0.819,
+          "filterHz": 3615,
+          "dopplerMul": 0.78,
+          "cosAspect": -0.1719,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 189,
+          "distGain": 1,
+          "bucket": "near",
+          "panVal": 0.565,
+          "panLane": 4,
+          "delayMs": 556,
+          "scheduledAtMs": 5604.800000011921,
+          "playAtMs": 6160.800000011921,
+          "pitchRate": 1.0266,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 623,
+            "distGain": 0.4438,
+            "bucket": "mid",
+            "panVal": 0.134,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 5819.0999999940395,
+            "playAtMs": 6239.0999999940395,
+            "pitchRate": 1.0179,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f15ex_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "combat 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "实战/01-长线布弹.webp",
+    "实战/02-架次统计.webp",
+    "实战/03-十六点精投.webp",
+    "实战/04-三武器轮盘.png",
+    "实战/05-手柄选炮.webp",
+    "实战/06-轻重精投.webp",
+    "实战/10-命中-b2_gbu56.webp",
+    "实战/10-命中-b52h_mk82.webp",
+    "实战/10-命中-b52h_mk84.webp",
+    "实战/10-命中-f117_gbu56.webp",
+    "实战/10-命中-f15ex_gbu54.webp",
+    "实战/10-命中-f15ex_gbu56.webp",
+    "实战/10-命中-f15ex_m61.webp",
+    "实战/画幅-US_B2-1280.webp",
+    "实战/画幅-US_B2-960.webp",
+    "实战/画幅-US_B52H-1280.webp",
+    "实战/画幅-US_B52H-960.webp",
+    "实战/画幅-US_F117-1280.webp",
+    "实战/画幅-US_F117-960.webp",
+    "实战/画幅-US_F15EX-1280.webp",
+    "实战/画幅-US_F15EX-960.webp"
+  ],
+  "passed": true
+}

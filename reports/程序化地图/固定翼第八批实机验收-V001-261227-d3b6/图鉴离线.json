@@ -1,0 +1,144 @@
+{
+  "checks": [
+    {
+      "name": "活体图鉴",
+      "slug": "F15C",
+      "passed": true,
+      "data": {
+        "title": "F-15C 鹰式战斗机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          800,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F16CJ",
+      "passed": true,
+      "data": {
+        "title": "F-16CJ 野鼬鼠战斗机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          1200,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F22",
+      "passed": true,
+      "data": {
+        "title": "F-22 猛禽战斗机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          1200,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F15C",
+      "passed": true,
+      "data": {
+        "title": "F-15C 鹰式战斗机",
+        "cover": 560,
+        "photos": [
+          560,
+          373,
+          560,
+          560,
+          560
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F16CJ",
+      "passed": true,
+      "data": {
+        "title": "F-16CJ 野鼬鼠战斗机",
+        "cover": 560,
+        "photos": [
+          560,
+          560,
+          560,
+          560,
+          560
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F22",
+      "passed": true,
+      "data": {
+        "title": "F-22 猛禽战斗机",
+        "cover": 560,
+        "photos": [
+          560,
+          560,
+          560,
+          560,
+          560
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "玩家百科",
+      "slug": "f-15c",
+      "passed": true,
+      "data": [
+        1200,
+        800,
+        1200,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "玩家百科",
+      "slug": "f-16cj",
+      "passed": true,
+      "data": [
+        1200,
+        1200,
+        1200,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "玩家百科",
+      "slug": "f-22",
+      "passed": true,
+      "data": [
+        1200,
+        1200,
+        1200,
+        1200,
+        1200
+      ]
+    }
+  ],
+  "errors": [],
+  "passed": true
+}

@@ -1,0 +1,1765 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 5966.2
+    },
+    {
+      "name": "b 出动 US_FA18C",
+      "passed": true,
+      "data": [
+        [
+          "fa18c_zuni127",
+          32,
+          0,
+          32
+        ],
+        [
+          "fa18_m61",
+          58,
+          0,
+          58
+        ]
+      ]
+    },
+    {
+      "name": "fa18c_zuni127 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_FA18C_01_proj_1",
+          "weaponId": "fa18c_zuni127",
+          "x": 1367.556280459458,
+          "y": 276.566121979962,
+          "z": -586.0157566908742,
+          "vx": 164.65428045057396,
+          "vz": 375.7782975098571,
+          "targetX": 1613.6037142234177,
+          "targetZ": -24.479879740231862,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          31,
+          58
+        ]
+      }
+    },
+    {
+      "name": "fa18c_zuni127 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 622.6187572255731,
+        "blast": true,
+        "range": 604.8703816101131,
+        "kills": 412,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 9,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "rocket_fired",
+            "weaponId": "fa18c_zuni127",
+            "origin": {
+              "x": 1418.5652155738608,
+              "y": 234.58045031585286,
+              "z": -463.8539884691186
+            },
+            "pylonIndex": 4,
+            "targetPos": {
+              "x": 1656.3291496487368,
+              "y": 0.29877925962096014,
+              "z": 105.04963682523677
+            },
+            "simNowSec": 82.62509999999968
+          },
+          {
+            "type": "rocket_fired",
+            "weaponId": "fa18c_zuni127",
+            "origin": {
+              "x": 1431.0684500041293,
+              "y": 220.4702155045603,
+              "z": -424.61819076797036
+            },
+            "pylonIndex": 5,
+            "targetPos": {
+              "x": 1662.594398981325,
+              "y": 0.30122074037903984,
+              "z": 123.54920580407497
+            },
+            "simNowSec": 82.82509999999971
+          },
+          {
+            "type": "rocket_fired",
+            "weaponId": "fa18c_zuni127",
+            "origin": {
+              "x": 1451.743342612912,
+              "y": 206.34811657012162,
+              "z": -389.0060554738076
+            },
+            "pylonIndex": 6,
+            "targetPos": {
+              "x": 1687.1077160118941,
+              "y": 0.30122074037903984,
+              "z": 167.22172686749707
+            },
+            "simNowSec": 83.02509999999974
+          },
+          {
+            "type": "rocket_fired",
+            "weaponId": "fa18c_zuni127",
+            "origin": {
+              "x": 1462.032736925836,
+              "y": 192.2501126423651,
+              "z": -348.8717801811754
+            },
+            "pylonIndex": 7,
+            "targetPos": {
+              "x": 1698.3305128334327,
+              "y": 0.29877925962096014,
+              "z": 182.36949643269404
+            },
+            "simNowSec": 83.22509999999977
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18c_zuni127",
+            "tier": "medium",
+            "pos": {
+              "x": 1613.6037142234177,
+              "y": 0.14877925962096014,
+              "z": -24.479879740231862
+            },
+            "simNowSec": 83.34509999999979
+          }
+        ]
+      }
+    },
+    {
+      "name": "fa18c_zuni127 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_FA18C_01",
+          "slug": "US_FA18C",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4816,
+          "rate": 0.957,
+          "filterHz": 3418,
+          "dopplerMul": 0.9107,
+          "cosAspect": -0.3647,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_GENERIC_ROCKETPOD_Medium",
+          "powerTier": "medium",
+          "distMeters": 122,
+          "distGain": 1,
+          "bucket": "near",
+          "panVal": 0.542,
+          "panLane": 4,
+          "delayMs": 358,
+          "scheduledAtMs": 11907,
+          "playAtMs": 12265,
+          "pitchRate": 0.9863,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Expl_ROCKET_MISSILE-AT_80-105",
+            "powerTier": "medium",
+            "distMeters": 611,
+            "distGain": 0.4507,
+            "bucket": "mid",
+            "panVal": 0.118,
+            "panLane": 2,
+            "delayMs": 1650,
+            "scheduledAtMs": 12397.300000011921,
+            "playAtMs": 14047.300000011921,
+            "pitchRate": 1.0025,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Expl_ROCKET_MISSILE-AT_80-105"
+          ]
+        }
+      }
+    },
+    {
+      "name": "fa18c_zuni127 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 413,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "fa18_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_FA18C_01_proj_9",
+          "weaponId": "fa18_m61",
+          "x": 1769.643750304253,
+          "y": 278.14731026215884,
+          "z": -558.5817385935468,
+          "vx": -108.60215888793891,
+          "vz": 561.4987407528427,
+          "targetX": 1664.605604711312,
+          "targetZ": -15.509786015630404,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          24,
+          57
+        ]
+      }
+    },
+    {
+      "name": "fa18_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 274.829265832901,
+        "blast": true,
+        "range": 541.6985548594354,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 10,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 8,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 65,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 10,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1749.4946952121777,
+              "y": 267.1373529119315,
+              "z": -447.49952605295914
+            },
+            "targetPos": {
+              "x": 1638.5631116148093,
+              "y": 0.2992548727127062,
+              "z": 139.8430218107813
+            },
+            "simNowSec": 92.55429999999939
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1746.3001513567988,
+              "y": 263.3887219850269,
+              "z": -430.1656247507449
+            },
+            "targetPos": {
+              "x": 1634.2003724746417,
+              "y": 0.30122074037903984,
+              "z": 161.91791087800016
+            },
+            "simNowSec": 92.6342999999994
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1741.5086265437067,
+              "y": 257.7670374603538,
+              "z": -404.1645888714102
+            },
+            "targetPos": {
+              "x": 1639.8042902174338,
+              "y": 0.29898762336691287,
+              "z": 185.82931362840924
+            },
+            "simNowSec": 92.75429999999942
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1664.8429811623944,
+              "y": 0.9314453131414595,
+              "z": -16.737078177509694
+            },
+            "simNowSec": 92.83429999999943
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1673.1044967707044,
+              "y": 0.15256550631798482,
+              "z": 8.935061400061592
+            },
+            "simNowSec": 92.91429999999944
+          }
+        ]
+      }
+    },
+    {
+      "name": "fa18_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_FA18C_01",
+          "slug": "US_FA18C",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4598,
+          "rate": 0.998,
+          "filterHz": 3618,
+          "dopplerMul": 0.95,
+          "cosAspect": -0.1743,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 72,
+          "distGain": 1,
+          "bucket": "near",
+          "panVal": -0.237,
+          "panLane": 1,
+          "delayMs": 211,
+          "scheduledAtMs": 14062,
+          "playAtMs": 14273,
+          "pitchRate": 1.0448,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 606,
+            "distGain": 0.4538,
+            "bucket": "mid",
+            "panVal": -0.053,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 14395.300000011921,
+            "playAtMs": 14815.300000011921,
+            "pitchRate": 0.9698,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "SFX_GENERIC_ROCKETPOD_Medium",
+            "BA_Chaff_Trap",
+            "SFX_Expl_ROCKET_MISSILE-AT_80-105",
+            "SFX_Expl_ROCKET_MISSILE-AT_80-105",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "fa18_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 848.7
+    },
+    {
+      "name": "b 出动 US_FA18D",
+      "passed": true,
+      "data": [
+        [
+          "fa18d_gbu55",
+          4,
+          0,
+          4
+        ],
+        [
+          "fa18_m61",
+          58,
+          0,
+          58
+        ]
+      ]
+    },
+    {
+      "name": "fa18d_gbu55 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_FA18D_01_proj_1",
+          "weaponId": "fa18d_gbu55",
+          "x": 1209.662168111665,
+          "y": 332.0570367840111,
+          "z": -594.0179980901449,
+          "vx": 115.65762624564972,
+          "vz": 177.51151261949292,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          3,
+          58
+        ]
+      }
+    },
+    {
+      "name": "fa18d_gbu55 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 806.0869917739401,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "fa18d_gbu55",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1200.3433145261552,
+              "y": 336.14113140136857,
+              "z": -608.3180598219946
+            },
+            "simNowSec": 149.5980999999975
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18d_gbu55",
+            "tier": "heavy",
+            "pos": {
+              "x": 1648.6916080550018,
+              "y": 0.14877925962096014,
+              "z": 82.86614421427096
+            },
+            "simNowSec": 154.16809999999788
+          }
+        ]
+      }
+    },
+    {
+      "name": "fa18d_gbu55 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_FA18D_01",
+          "slug": "US_FA18D",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4462,
+          "rate": 0.946,
+          "filterHz": 3370,
+          "dopplerMul": 0.895,
+          "cosAspect": -0.4455,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 283,
+          "distGain": 0.5119,
+          "bucket": "mid",
+          "panVal": 0.024,
+          "panLane": 2,
+          "delayMs": 833,
+          "scheduledAtMs": 4363.5,
+          "playAtMs": 5196.5,
+          "pitchRate": 1.0062,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 614,
+            "distGain": 0.6015,
+            "bucket": "mid",
+            "panVal": 0.178,
+            "panLane": 3,
+            "delayMs": 1704,
+            "scheduledAtMs": 4644.5,
+            "playAtMs": 6348.5,
+            "pitchRate": 0.9705,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "fa18d_gbu55 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "fa18_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_FA18D_01_proj_2",
+          "weaponId": "fa18_m61",
+          "x": 1960.0640936125399,
+          "y": 278.401000024548,
+          "z": -500.11255452940077,
+          "vx": -272.4374577994398,
+          "vz": 504.63693666824037,
+          "targetX": 1693.3914184721414,
+          "targetZ": -6.153746651212873,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          3,
+          57
+        ]
+      }
+    },
+    {
+      "name": "fa18_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 274.6617235839367,
+        "blast": true,
+        "range": 549.8766337792243,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 3,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 16,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 3,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1907.6330206046496,
+              "y": 267.1382751160927,
+              "z": -400.27389990395017
+            },
+            "targetPos": {
+              "x": 1622.026276701491,
+              "y": 0.28615723879908583,
+              "z": 134.27318412164996
+            },
+            "simNowSec": 161.07439999999926
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1899.3947321486855,
+              "y": 263.3896441995451,
+              "z": -384.6918638839979
+            },
+            "targetPos": {
+              "x": 1611.2537908990817,
+              "y": 0.2954128151453266,
+              "z": 154.02888633068454
+            },
+            "simNowSec": 161.15439999999924
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "fa18_m61",
+            "origin": {
+              "x": 1887.037522004387,
+              "y": 257.76795968603267,
+              "z": -361.31854722418046
+            },
+            "targetPos": {
+              "x": 1609.4407594110073,
+              "y": 0.29877925962096014,
+              "z": 178.52117067460608
+            },
+            "simNowSec": 161.27439999999922
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1693.3914184721414,
+              "y": 0.15122074037903985,
+              "z": -6.153746651212873
+            },
+            "simNowSec": 161.3543999999992
+          },
+          {
+            "type": "impact",
+            "weaponId": "fa18_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1694.4150161650684,
+              "y": 0.14877925962096014,
+              "z": 19.257709789226762
+            },
+            "simNowSec": 161.47439999999918
+          }
+        ]
+      }
+    },
+    {
+      "name": "fa18_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_FA18D_01",
+          "slug": "US_FA18D",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 0.899,
+          "filterHz": 3424,
+          "dopplerMul": 0.8556,
+          "cosAspect": -0.3596,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 143,
+          "distGain": 1,
+          "bucket": "near",
+          "panVal": -0.593,
+          "panLane": 0,
+          "delayMs": 420,
+          "scheduledAtMs": 5934,
+          "playAtMs": 6354,
+          "pitchRate": 1.0022,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 626,
+            "distGain": 0.4426,
+            "bucket": "mid",
+            "panVal": -0.124,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 6210.4000000059605,
+            "playAtMs": 6630.4000000059605,
+            "pitchRate": 1.025,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "fa18_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 745.3
+    },
+    {
+      "name": "b 出动 US_F35A",
+      "passed": true,
+      "data": [
+        [
+          "f35a_gbu53",
+          8,
+          0,
+          8
+        ],
+        [
+          "f35a_gau22",
+          18,
+          0,
+          18
+        ]
+      ]
+    },
+    {
+      "name": "f35a_gbu53 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F35A_01_proj_1",
+          "weaponId": "f35a_gbu53",
+          "x": 1214.4065066428313,
+          "y": 333.0099550391478,
+          "z": -591.3734181681356,
+          "vx": 114.85781401174826,
+          "vz": 177.72992926427636,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          7,
+          18
+        ]
+      }
+    },
+    {
+      "name": "f35a_gbu53 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 628.864986538887,
+        "blast": true,
+        "range": 801.2967240862353,
+        "kills": 419,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 7,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f35a_gbu53",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1205.1499114878618,
+              "y": 337.0940496621487,
+              "z": -605.6951653471417
+            },
+            "simNowSec": 149.6597999999975
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35a_gbu53",
+            "tier": "medium",
+            "pos": {
+              "x": 1648.7206098914519,
+              "y": 0.14877925962096014,
+              "z": 82.89131884970742
+            },
+            "simNowSec": 154.22979999999788
+          }
+        ]
+      }
+    },
+    {
+      "name": "f35a_gbu53 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F35A_01",
+          "slug": "US_F35A",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4454,
+          "rate": 0.948,
+          "filterHz": 3377,
+          "dopplerMul": 0.9029,
+          "cosAspect": -0.4194,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 279,
+          "distGain": 0.518,
+          "bucket": "mid",
+          "panVal": 0.031,
+          "panLane": 2,
+          "delayMs": 820,
+          "scheduledAtMs": 4339,
+          "playAtMs": 5159,
+          "pitchRate": 0.9639,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "medium",
+            "distMeters": 614,
+            "distGain": 0.4493,
+            "bucket": "mid",
+            "panVal": 0.177,
+            "panLane": 3,
+            "delayMs": 1650,
+            "scheduledAtMs": 4640.699999988079,
+            "playAtMs": 6290.699999988079,
+            "pitchRate": 0.9888,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f35a_gbu53 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 419,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f35a_gau22 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F35A_01_proj_2",
+          "weaponId": "f35a_gau22",
+          "x": 1848.5766150003362,
+          "y": 176.8915273083237,
+          "z": -268.8922891710294,
+          "vx": -290.3851055868556,
+          "vz": 496.2591242046219,
+          "targetX": 1666.1362316248074,
+          "targetZ": 42.89265823707735,
+          "age": 0.44900000000000007
+        },
+        "ordnance": 0,
+        "ammo": [
+          7,
+          13
+        ]
+      }
+    },
+    {
+      "name": "f35a_gau22 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 624.9142845347524,
+        "blast": true,
+        "range": 349.74050633350635,
+        "kills": 406,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 3,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 7,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 3,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f35a_gau22",
+            "origin": {
+              "x": 1956.2693697250916,
+              "y": 293.3272607802606,
+              "z": -451.7495877034025
+            },
+            "targetPos": {
+              "x": 1642.822932017671,
+              "y": 0.29877925962096014,
+              "z": 81.40575258970674
+            },
+            "simNowSec": 160.60639999999933
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f35a_gau22",
+            "origin": {
+              "x": 1938.6535616096917,
+              "y": 285.7258767755581,
+              "z": -420.6321895061197
+            },
+            "targetPos": {
+              "x": 1641.2235711005487,
+              "y": 0.29877925962096014,
+              "z": 106.35135004836081
+            },
+            "simNowSec": 160.7686999999993
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f35a_gau22",
+            "origin": {
+              "x": 1935.6679471890723,
+              "y": 284.43974182149634,
+              "z": -415.3761914332389
+            },
+            "targetPos": {
+              "x": 1633.692747216232,
+              "y": 0.30122074037903984,
+              "z": 127.94173006728529
+            },
+            "simNowSec": 160.7960999999993
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35a_gau22",
+            "tier": "light",
+            "pos": {
+              "x": 1666.1362316248074,
+              "y": 0.150166303445304,
+              "z": 42.89265823707735
+            },
+            "simNowSec": 161.44999999999945
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35a_gau22",
+            "tier": "light",
+            "pos": {
+              "x": 1671.6753205610646,
+              "y": 0.14960365069864784,
+              "z": 71.27962536463414
+            },
+            "simNowSec": 161.56999999999942
+          }
+        ]
+      }
+    },
+    {
+      "name": "f35a_gau22 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F35A_01",
+          "slug": "US_F35A",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "加载",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 1,
+          "filterHz": 5800,
+          "dopplerMul": 1,
+          "cosAspect": 0,
+          "throttleLevel": 0.55,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_AAG_25mm_GAU12_US",
+          "powerTier": "medium",
+          "distMeters": 1351,
+          "distGain": 0.1335,
+          "bucket": "far",
+          "panVal": 0.107,
+          "panLane": 2,
+          "delayMs": 1650,
+          "scheduledAtMs": 11166.799999982119,
+          "playAtMs": 12816.799999982119,
+          "pitchRate": 1.0457,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 619,
+            "distGain": 0.4462,
+            "bucket": "mid",
+            "panVal": -0.155,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 11853.399999976158,
+            "playAtMs": 12273.399999976158,
+            "pitchRate": 1.0011,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "SFX_AIR_AAG_25mm_GAU12_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f35a_gau22 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 406,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 716.7
+    },
+    {
+      "name": "b 出动 US_F35B",
+      "passed": true,
+      "data": [
+        [
+          "f35b_gbu53",
+          3,
+          0,
+          3
+        ],
+        [
+          "f35b_gbu55",
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "name": "f35b_gbu53 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F35B_01_proj_1",
+          "weaponId": "f35b_gbu53",
+          "x": 1237.6643445789246,
+          "y": 332.7005798495587,
+          "z": -614.2048739060817,
+          "vx": 107.86419461259007,
+          "vz": 182.4065605710446,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "f35b_gbu53 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 628.783244729042,
+        "blast": true,
+        "range": 808.5161149153653,
+        "kills": 419,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 9,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f35b_gbu53",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1228.9743292808078,
+              "y": 336.7846744618845,
+              "z": -628.898946422626
+            },
+            "simNowSec": 149.78749999999746
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35b_gbu53",
+            "tier": "medium",
+            "pos": {
+              "x": 1647.9257904808064,
+              "y": 1.7751313638002781,
+              "z": 81.27628508956283
+            },
+            "simNowSec": 154.35749999999786
+          }
+        ]
+      }
+    },
+    {
+      "name": "f35b_gbu53 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F35B_01",
+          "slug": "US_F35B",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4442,
+          "rate": 0.949,
+          "filterHz": 3402,
+          "dopplerMul": 0.9038,
+          "cosAspect": -0.4074,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 284,
+          "distGain": 0.5102,
+          "bucket": "mid",
+          "panVal": 0.017,
+          "panLane": 2,
+          "delayMs": 836,
+          "scheduledAtMs": 4687.100000023842,
+          "playAtMs": 5523.100000023842,
+          "pitchRate": 1.0396,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "medium",
+            "distMeters": 608,
+            "distGain": 0.4528,
+            "bucket": "mid",
+            "panVal": 0.167,
+            "panLane": 2,
+            "delayMs": 1650,
+            "scheduledAtMs": 4974.9000000059605,
+            "playAtMs": 6624.9000000059605,
+            "pitchRate": 1.0188,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f35b_gbu53 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 419,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f35b_gbu55 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F35B_01_proj_2",
+          "weaponId": "f35b_gbu55",
+          "x": 2042.9146861524437,
+          "y": 333.0431895010299,
+          "z": -617.4565344876063,
+          "vx": -103.38896108058266,
+          "vz": 184.62444136569883,
+          "targetX": 1650.1664354331683,
+          "targetZ": 85.53565168992985,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "f35b_gbu55 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 801.0628863718377,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 23,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 2,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f35b_gbu53",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1228.9743292808078,
+              "y": 336.7846744618845,
+              "z": -628.898946422626
+            },
+            "simNowSec": 149.78749999999746
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35b_gbu53",
+            "tier": "medium",
+            "pos": {
+              "x": 1647.9257904808064,
+              "y": 1.7751313638002781,
+              "z": 81.27628508956283
+            },
+            "simNowSec": 154.35749999999786
+          },
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f35b_gbu55",
+            "pylonIndex": 3,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.1664354331683,
+              "y": -0.001220740379039853,
+              "z": 85.53565168992985
+            },
+            "origin": {
+              "x": 2051.2469166534975,
+              "y": 337.1272842464505,
+              "z": -632.3342672144065
+            },
+            "simNowSec": 162.88439999999972
+          },
+          {
+            "type": "impact",
+            "weaponId": "f35b_gbu55",
+            "tier": "heavy",
+            "pos": {
+              "x": 1651.9502276795101,
+              "y": 0.6859720807345075,
+              "z": 82.34172665111703
+            },
+            "simNowSec": 167.4544000000001
+          }
+        ]
+      }
+    },
+    {
+      "name": "f35b_gbu55 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F35B_01",
+          "slug": "US_F35B",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "加载",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 1,
+          "filterHz": 3800,
+          "dopplerMul": 1,
+          "cosAspect": 0,
+          "throttleLevel": 0.55,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 277,
+          "distGain": 0.5201,
+          "bucket": "mid",
+          "panVal": -0.027,
+          "panLane": 2,
+          "delayMs": 816,
+          "scheduledAtMs": 6484.9000000059605,
+          "playAtMs": 7300.9000000059605,
+          "pitchRate": 1.0367,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 609,
+            "distGain": 0.6054,
+            "bucket": "mid",
+            "panVal": -0.16,
+            "panLane": 2,
+            "delayMs": 1699,
+            "scheduledAtMs": 6772.600000023842,
+            "playAtMs": 8471.600000023842,
+            "pitchRate": 0.9804,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f35b_gbu55 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "combat 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "10-命中-fa18c_zuni127.png",
+    "10-命中-US_FA18C-fa18_m61.png",
+    "10-命中-fa18d_gbu55.png",
+    "10-命中-US_FA18D-fa18_m61.png",
+    "10-命中-f35a_gbu53.png",
+    "10-命中-f35a_gau22.png",
+    "10-命中-f35b_gbu53.png",
+    "10-命中-f35b_gbu55.png"
+  ],
+  "passed": true
+}

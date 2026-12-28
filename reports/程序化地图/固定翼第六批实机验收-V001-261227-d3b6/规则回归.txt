@@ -1,0 +1,752 @@
+TAP version 13
+# PASS  01. 单车普通移动与带朝向移动写入 job、targetFacing 与航路
+# PASS  02. 多地面车无朝向移动保留相对方位且等比放大过密间距至 >=12m
+# PASS  03. 多旋翼无朝向移动保持相对队形且最小间距放大至 >=20m
+# PASS  04. 右键拖朝向展开横队：沿垂直右轴排列且严格赋予指定朝向
+# PASS  05. 空地混选纵向分道偏移且固定翼各自独立盘旋锚点
+# PASS  06. Shift 追加三段队列保留顺序并以上一段终点作队形起点
+# PASS  07. cancelFleetUnits 按兵种退场：地停/旋悬/固盘并清空队列
+# PASS  08. 出界与障碍拒收不换点并完整保留原任务与队列
+# PASS  09. 无连通地面路线、逆行/攻地兵种受限检查与攻地意图保留原移动任务
+# PASS  10. 地形未就绪返回 pending 准备路径且不擅自落到其它点
+# PASS  11. >560m 远距离地面移动保持目标可达而不被局部 640m 寻路框截断拒收
+# PASS  12. Tab / Shift+Tab 重叠点选循环引擎按候选顺序往返轮转
+# PASS  13. 5 级 LIFO ESC 撤退状态机严格按 1->2->3->4->5 逐层退出与同步光标
+# PASS  14. 编辑器笔刷子模式激活与退出恢复默认光标
+# PASS  15. resolveVehicleArchetype 准确映射全 12 类武器库兵种与通道
+# PASS  16. isUnitAllowedByChannel 与 alive/hp 过滤语义正确
+# PASS  17. wrapAngleRad 正确归一化超范围角至 [-PI, PI]
+# PASS  18. 未知命令/无效坐标拒收并返回明确中文错误原因
+# PASS  19. resolveZoomIconTier 严格按 L0(<=260) / L1(260~650) / L2(650~2200) / L3(>2200) 分级与尺寸映射
+# PASS  20. clusterScreenUnits 同通道 >=3 密集聚合且跨通道/不足3辆绝不误聚
+# PASS  21. sampleGroundOrbitPoints 与 computeGroundFootProjection 精确贴合起伏地形与圆周半径
+# PASS  22. computeGroundTerrainTilt 4 点差分贴坡方向正确且严格限幅 ±22°/±18°
+# PASS  23. computeAircraftBankRoll 与 stepVehicleAnimations 刚体姿态及部件角更新正确
+# PASS  24. 载具空间引擎音效纯规则：span 视距衰减、状态调制、8 声部配额与三兵种保底
+# PASS  正交跟拍在双画幅近景和全图尺度下保留高空机体
+# PASS  25. projectAirAnchorToGroundFocus 在 0 / PI/2 / PI 旋转角正交视线投影闭环误差 < 1e-4
+# PASS  26. isFixedWingOrbiting 严格区分固定翼直线飞行与绕圈盘旋态
+# PASS  27. findLocalPath4m OBB 反向光栅化 + 最小二叉堆 + 共线抽稀 + 动态 OBB 阻断
+# PASS  28. DEPLOY 落点部署模式与 Esc 第 2 级仲裁及 plannedRows 直传复用
+# PASS  29. full 全屏自适应 540p 渲染基线、默认全屏偏好迁移与三态循环
+# PASS  30. 5 大分类独立部署配额 (MAX_HERO_UNITS=50)：固定翼满 6 架不影响重甲/旋翼继续部署
+# PASS  31. followModeActive 持久跟随开关与切换选中单位自动接力跟随
+# PASS  32. resolveRouteStyle 路径线透明化分层 (选中 0.62 / 未选中 0.28 / 预览 0.76 / softOutline)
+# PASS  33. 持续跟随新规则：WASD / 中键平移 / Q·E 旋转均保持跟随并累加 followOffset，按 F 归中，仅 G/R/清选区退出
+# PASS  34. 方案 B 卡片坞同型聚合与 1:1 战术雷达 9KM/3KM 正逆坐标闭环
+# PASS  35. 战术雷达军图轮廓重构纯规则：9KM/3KM 建筑分级降噪、地貌分色提纯与道路世界矩阵投影裁剪
+# PASS  36. 129 车纯精简军标型号清洗器：去中文外号与 US_ 前缀、长型号精简及同型自动编号
+# PASS  37. 场景内 Live PiP 实时实况机位计算：纯模型无环境模式、斜前/追尾切换、大机型自适拉远与防钻地钳制
+# PASS  38. 场景内 Live PiP 球面最短弧平滑跟拍：跨 ±PI 零跳变与 180° 反复换向单调收敛
+# PASS  39. 战术小地图 M1 无级锚定缩放、动态比例尺与世界坐标三级 MGRS 网格纯规则
+# PASS  40. AGM-65 同走廊 ±40° 合趟连射、大偏角/满 6 枚自动拆趟与余弹上限保护
+# PASS  41. getPredictedFlightPath 完整导出 missileTargets 与 queuedStrikes 且 0.40s 连射后切入拆趟目标
+# PASS  42. 地面强制攻地 attackGround 支持 Shift 多点队列追加、非追加覆写与 cancelFleetUnits 清空
+# PASS  43. 方案 A 8 槽轮盘纯几何规则：死区取消、8 方向 45° 扇区与 800px 无限外延命中
+# PASS  44. 方案 A 轮盘 16:9/21:9 四角内推防裁切与槽位提交四态拦截校验
+# PASS  45. 战术小地图双态视觉主题（方案 B+ / 暗 P31 磷光绿雷达）、3×3 离屏柔光场与偏好默认校验
+# PASS  46. 战术支援主副武器共用武器卡与轮盘，允许装填时提前下令，空仓禁用
+# PASS  47. 试飞台按挂载能力切换武器提示和混编调试，空格只提示多点提交
+# PASS  48. 单击、短线、长线和追加的预览用量匹配实际消耗计划
+# PASS  49. 多点预览逐点复核，分趟和追加保留原编号，失锁不污染既有任务
+# PASS  50. 全部拒绝与部分接单分别反馈，单架拒绝不能覆盖其他成功结果
+# 规则单测汇总：51/51 通过
+# Subtest: scripts\\交互系统\\验证交互规则.mjs
+ok 1 - scripts\\交互系统\\验证交互规则.mjs
+  ---
+  duration_ms: 133.9166
+  type: 'test'
+  ...
+# [PASS] 1. 径向死区与模拟摇杆比例速度保留（严禁单位化抹平轻推）
+# [PASS] 2. 语义确认/取消互换与 R2 固定物理四键严格双轨隔离
+# [PASS] 3. R2 释放重装锁（切入瞄准态未归零前绝不误射）
+# [PASS] 4. 语义取消键严格分层仲裁（栈空清选，绝不触发暂停）
+# [PASS] 5. 声呐圈扩张曲线与模态活动防抖阈值
+# [PASS] 6. 镜头比例平移、原地三档缩放（保留焦点与跟随）与触控板跳镜回滚
+# [PASS] 7. 声呐圆形刷选、簇内单机循环与编组槽位双击聚焦
+# [PASS] 8. 方案 II 部署抽屉 L1/R1 分类切换、□ 地图落点仲裁与底部动态情景提示条规则
+# [PASS] 9. 固定翼拖线换弹种等回弹，取消不补发，选点、拒收和接单反馈分离
+# [OK] 手柄操作交互规则单测全部通过（9/9）
+# Subtest: scripts\\交互系统\\验证手柄规则.mjs
+ok 2 - scripts\\交互系统\\验证手柄规则.mjs
+  ---
+  duration_ms: 73.3038
+  type: 'test'
+  ...
+# ALL_FIXED_WING_BASE_RULE_TESTS_PASSED (24/24)
+# Subtest: scripts\\程序化地图\\验证固定翼底座规则.mjs
+ok 3 - scripts\\程序化地图\\验证固定翼底座规则.mjs
+  ---
+  duration_ms: 128.103
+  type: 'test'
+  ...
+# FIXED_WING_SECOND_BATCH_SUPPORT_RULES_PASS (3 aircraft, timed EW, overlap, reset)
+# Subtest: scripts\\程序化地图\\验证固定翼第二批支援规则.mjs
+ok 4 - scripts\\程序化地图\\验证固定翼第二批支援规则.mjs
+  ---
+  duration_ms: 103.9005
+  type: 'test'
+  ...
+# Subtest: 32 型中 24 型已有任务标记，两型独立实现。其余含无武装 RQ-170
+ok 5 - 32 型中 24 型已有任务标记，两型独立实现。其余含无武装 RQ-170
+  ---
+  duration_ms: 1.9838
+  type: 'test'
+  ...
+# Subtest: 大黄蜂 8 枚齐射、左右交替、四组后保留空筒及机炮，步长 0.016666666666666666
+ok 6 - 大黄蜂 8 枚齐射、左右交替、四组后保留空筒及机炮，步长 0.016666666666666666
+  ---
+  duration_ms: 34.0345
+  type: 'test'
+  ...
+# Subtest: 大黄蜂 8 枚齐射、左右交替、四组后保留空筒及机炮，步长 0.1
+ok 7 - 大黄蜂 8 枚齐射、左右交替、四组后保留空筒及机炮，步长 0.1
+  ---
+  duration_ms: 8.0953
+  type: 'test'
+  ...
+# Subtest: 火箭齐射中止只结算已离架弹，重设盘旋后不补射
+ok 8 - 火箭齐射中止只结算已离架弹，重设盘旋后不补射
+  ---
+  duration_ms: 3.7106
+  type: 'test'
+  ...
+# Subtest: 双座型仅跳过失锁的第二枚重弹，余下挂点及吊舱保持一致
+ok 9 - 双座型仅跳过失锁的第二枚重弹，余下挂点及吊舱保持一致
+  ---
+  duration_ms: 3.9052
+  type: 'test'
+  ...
+# Subtest: F-35A 两舱交替，八点预留与消耗分开，余弹耗尽后仍能短点射
+ok 10 - F-35A 两舱交替，八点预留与消耗分开，余弹耗尽后仍能短点射
+  ---
+  duration_ms: 6.2933
+  type: 'test'
+  ...
+# Subtest: 混装必须显式选弹，试飞快捷入口与正式指令相同，不得自动换弹
+ok 11 - 混装必须显式选弹，试飞快捷入口与正式指令相同，不得自动换弹
+  ---
+  duration_ms: 3.079
+  type: 'test'
+  ...
+# Subtest: 轻重轻轻三次提交统一编号，失锁跳过第 2 点，重弹解锁后可重新指定
+ok 12 - 轻重轻轻三次提交统一编号，失锁跳过第 2 点，重弹解锁后可重新指定
+  ---
+  duration_ms: 7.2661
+  type: 'test'
+  ...
+# Subtest: 混选逐机验弹，改派清空预留，中止不吞掉已离架弹
+ok 13 - 混选逐机验弹，改派清空预留，中止不吞掉已离架弹
+  ---
+  duration_ms: 1.878
+  type: 'test'
+  ...
+# Subtest: US_FA18C 低油强制返航取消未发任务，不得召回、改派或扣弹
+ok 14 - US_FA18C 低油强制返航取消未发任务，不得召回、改派或扣弹
+  ---
+  duration_ms: 20.3803
+  type: 'test'
+  ...
+# Subtest: US_FA18D 低油强制返航取消未发任务，不得召回、改派或扣弹
+ok 15 - US_FA18D 低油强制返航取消未发任务，不得召回、改派或扣弹
+  ---
+  duration_ms: 15.3955
+  type: 'test'
+  ...
+# Subtest: US_F35A 低油强制返航取消未发任务，不得召回、改派或扣弹
+ok 16 - US_F35A 低油强制返航取消未发任务，不得召回、改派或扣弹
+  ---
+  duration_ms: 12.3156
+  type: 'test'
+  ...
+# Subtest: US_F35B 低油强制返航取消未发任务，不得召回、改派或扣弹
+ok 17 - US_F35B 低油强制返航取消未发任务，不得召回、改派或扣弹
+  ---
+  duration_ms: 13.9403
+  type: 'test'
+  ...
+# Subtest: 混装任务中坠毁，未离架弹不得继续投放或用快捷命令复活
+ok 18 - 混装任务中坠毁，未离架弹不得继续投放或用快捷命令复活
+  ---
+  duration_ms: 1.0716
+  type: 'test'
+  ...
+# Subtest: US_B52H · 来源字段、燃油档位、命令与试飞提示
+ok 19 - US_B52H · 来源字段、燃油档位、命令与试飞提示
+  ---
+  duration_ms: 2.0859
+  type: 'test'
+  ...
+# Subtest: US_B2 · 来源字段、燃油档位、命令与试飞提示
+ok 20 - US_B2 · 来源字段、燃油档位、命令与试飞提示
+  ---
+  duration_ms: 0.2389
+  type: 'test'
+  ...
+# Subtest: US_F117 · 来源字段、燃油档位、命令与试飞提示
+ok 21 - US_F117 · 来源字段、燃油档位、命令与试飞提示
+  ---
+  duration_ms: 0.1359
+  type: 'test'
+  ...
+# Subtest: US_F15EX · 来源字段、燃油档位、命令与试飞提示
+ok 22 - US_F15EX · 来源字段、燃油档位、命令与试飞提示
+  ---
+  duration_ms: 0.2995
+  type: 'test'
+  ...
+# Subtest: 拖线预览与提交同界，拒绝超额、图外、非数坐标不干扰旧计划
+ok 23 - 拖线预览与提交同界，拒绝超额、图外、非数坐标不干扰旧计划
+  ---
+  duration_ms: 4.4272
+  type: 'test'
+  ...
+# Subtest: 两条贴边反向走廊 45 + 18，步长 0.016666666666666666
+ok 24 - 两条贴边反向走廊 45 + 18，步长 0.016666666666666666
+  ---
+  duration_ms: 92.3597
+  type: 'test'
+  ...
+# Subtest: 两条贴边反向走廊 45 + 18，步长 0.08
+ok 25 - 两条贴边反向走廊 45 + 18，步长 0.08
+  ---
+  duration_ms: 21.2876
+  type: 'test'
+  ...
+# Subtest: 两条贴边反向走廊 45 + 18，步长 0.095
+ok 26 - 两条贴边反向走廊 45 + 18，步长 0.095
+  ---
+  duration_ms: 16.9433
+  type: 'test'
+  ...
+# Subtest: 两条贴边反向走廊 45 + 18，步长 0.1
+ok 27 - 两条贴边反向走廊 45 + 18，步长 0.1
+  ---
+  duration_ms: 10.1158
+  type: 'test'
+  ...
+# Subtest: 普通航弹保持离架航向，减速弹继续按减速曲线下落
+ok 28 - 普通航弹保持离架航向，减速弹继续按减速曲线下落
+  ---
+  duration_ms: 3.5226
+  type: 'test'
+  ...
+# Subtest: B-2 的第八点在离架前失锁，保留一枚并继续后八点
+ok 29 - B-2 的第八点在离架前失锁，保留一枚并继续后八点
+  ---
+  duration_ms: 6.1762
+  type: 'test'
+  ...
+# Subtest: F-117 拒绝失联点，两枚用完不能凭空补充
+ok 30 - F-117 拒绝失联点，两枚用完不能凭空补充
+  ---
+  duration_ms: 3.2761
+  type: 'test'
+  ...
+# Subtest: F-15EX 两种精投弹按队列独立分配，失去视野后机炮仍可扫射
+ok 31 - F-15EX 两种精投弹按队列独立分配，失去视野后机炮仍可扫射
+  ---
+  duration_ms: 8.6043
+  type: 'test'
+  ...
+# Subtest: US_AV8B_NightAttack 固定构型、音源与指令
+ok 32 - US_AV8B_NightAttack 固定构型、音源与指令
+  ---
+  duration_ms: 10.4263
+  type: 'test'
+  ...
+# Subtest: US_AV8B_Plus 固定构型、音源与指令
+ok 33 - US_AV8B_Plus 固定构型、音源与指令
+  ---
+  duration_ms: 2.5694
+  type: 'test'
+  ...
+# Subtest: US_F16block52 固定构型、音源与指令
+ok 34 - US_F16block52 固定构型、音源与指令
+  ---
+  duration_ms: 2.4002
+  type: 'test'
+  ...
+# Subtest: US_F16block70 固定构型、音源与指令
+ok 35 - US_F16block70 固定构型、音源与指令
+  ---
+  duration_ms: 2.2544
+  type: 'test'
+  ...
+# Subtest: 短线与长线布弹、拖线反向、单击、余弹上限和实际落点
+ok 36 - 短线与长线布弹、拖线反向、单击、余弹上限和实际落点
+  ---
+  duration_ms: 11.8014
+  type: 'test'
+  ...
+# Subtest: 多点补锁逐点复核，失锁仅跳过乙，挂弹和预留一致
+ok 37 - 多点补锁逐点复核，失锁仅跳过乙，挂弹和预留一致
+  ---
+  duration_ms: 2.7925
+  type: 'test'
+  ...
+# Subtest: 多趟、追加编号、超额拒绝保留旧任务、撤销不迟发、已离架弹继续结算
+ok 38 - 多趟、追加编号、超额拒绝保留旧任务、撤销不迟发、已离架弹继续结算
+  ---
+  duration_ms: 3.0478
+  type: 'test'
+  ...
+# Subtest: AV-8B 叠加五组火箭、交替吊舱、打空保留机炮
+ok 39 - AV-8B 叠加五组火箭、交替吊舱、打空保留机炮
+  ---
+  duration_ms: 14.4277
+  type: 'test'
+  ...
+# Subtest: 小牛失锁等待后取消，复照后四目标按序发射，不重复预留
+ok 40 - 小牛失锁等待后取消，复照后四目标按序发射，不重复预留
+  ---
+  duration_ms: 5.1483
+  type: 'test'
+  ...
+# Subtest: 小牛同向远点按射程与装填窗口分趟，批量与逐一追加顺序相同
+ok 41 - 小牛同向远点按射程与装填窗口分趟，批量与逐一追加顺序相同
+  ---
+  duration_ms: 12.239
+  type: 'test'
+  ...
+# Subtest: 装填使当前窗口过期，下一趟保留剩余目标且不重复第一枚
+ok 42 - 装填使当前窗口过期，下一趟保留剩余目标且不重复第一枚
+  ---
+  duration_ms: 3.3631
+  type: 'test'
+  ...
+# [PASS] SCAV-8 战争迷雾规则与性能全套单测通过 (17/17 组, 20 单位 0.69ms, 50 满编地面 1.161ms, 100 混编己方 1.194ms)
+# Subtest: scripts\\程序化地图\\验证战争迷雾规则.mjs
+ok 8 - scripts\\程序化地图\\验证战争迷雾规则.mjs
+  ---
+  duration_ms: 266.7871
+  type: 'test'
+  ...
+# Subtest: 独立运行包能按正式库摘要读回十二型发动机和全部武器音效
+ok 44 - 独立运行包能按正式库摘要读回十二型发动机和全部武器音效
+  ---
+  duration_ms: 4.5945
+  type: 'test'
+  ...
+# Subtest: 十二型生产归档的三个细节层级均按构型处理挂载，保留机翼、描边与其他实例
+ok 45 - 十二型生产归档的三个细节层级均按构型处理挂载，保留机翼、描边与其他实例
+  ---
+  duration_ms: 253.1591
+  type: 'test'
+  ...
+# Subtest: 十二套批准构型及通用固定翼跨页成本只乘一次倍率
+ok 46 - 十二套批准构型及通用固定翼跨页成本只乘一次倍率
+  ---
+  duration_ms: 1.1907
+  type: 'test'
+  ...
+# Subtest: 第五批 · 按弹种核对原站编号、射程、伤害、穿深、作用半径与射击间隔
+ok 47 - 第五批 · 按弹种核对原站编号、射程、伤害、穿深、作用半径与射击间隔
+  ---
+  duration_ms: 0.4114
+  type: 'test'
+  ...
+# Subtest: US_AV8B_NightAttack · 原站构型、武器库、实战详情和非默认倍率
+ok 48 - US_AV8B_NightAttack · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.8255
+  type: 'test'
+  ...
+# Subtest: US_AV8B_NightAttack · 首购、入库、欠费拒单、复飞实扣与损失
+ok 49 - US_AV8B_NightAttack · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 1.4418
+  type: 'test'
+  ...
+# Subtest: US_AV8B_NightAttack · av8b_hydra70 独立消耗与挂架复位
+ok 50 - US_AV8B_NightAttack · av8b_hydra70 独立消耗与挂架复位
+  ---
+  duration_ms: 17.9667
+  type: 'test'
+  ...
+# Subtest: US_AV8B_NightAttack · av8b_gau12 独立消耗与挂架复位
+ok 51 - US_AV8B_NightAttack · av8b_gau12 独立消耗与挂架复位
+  ---
+  duration_ms: 13.6685
+  type: 'test'
+  ...
+# Subtest: US_AV8B_Plus · 原站构型、武器库、实战详情和非默认倍率
+ok 52 - US_AV8B_Plus · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.95
+  type: 'test'
+  ...
+# Subtest: US_AV8B_Plus · 首购、入库、欠费拒单、复飞实扣与损失
+ok 53 - US_AV8B_Plus · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.6135
+  type: 'test'
+  ...
+# Subtest: US_AV8B_Plus · av8b_agm65h 独立消耗与挂架复位
+ok 54 - US_AV8B_Plus · av8b_agm65h 独立消耗与挂架复位
+  ---
+  duration_ms: 13.1373
+  type: 'test'
+  ...
+# Subtest: US_AV8B_Plus · av8b_gau12 独立消耗与挂架复位
+ok 55 - US_AV8B_Plus · av8b_gau12 独立消耗与挂架复位
+  ---
+  duration_ms: 11.5915
+  type: 'test'
+  ...
+# Subtest: US_F16block52 · 原站构型、武器库、实战详情和非默认倍率
+ok 56 - US_F16block52 · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.4734
+  type: 'test'
+  ...
+# Subtest: US_F16block52 · 首购、入库、欠费拒单、复飞实扣与损失
+ok 57 - US_F16block52 · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.2838
+  type: 'test'
+  ...
+# Subtest: US_F16block52 · f16c_mk82se 独立消耗与挂架复位
+ok 58 - US_F16block52 · f16c_mk82se 独立消耗与挂架复位
+  ---
+  duration_ms: 13.6074
+  type: 'test'
+  ...
+# Subtest: US_F16block52 · f16_m61 独立消耗与挂架复位
+ok 59 - US_F16block52 · f16_m61 独立消耗与挂架复位
+  ---
+  duration_ms: 14.1176
+  type: 'test'
+  ...
+# Subtest: US_F16block70 · 原站构型、武器库、实战详情和非默认倍率
+ok 60 - US_F16block70 · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.3156
+  type: 'test'
+  ...
+# Subtest: US_F16block70 · 首购、入库、欠费拒单、复飞实扣与损失
+ok 61 - US_F16block70 · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.2084
+  type: 'test'
+  ...
+# Subtest: US_F16block70 · f16v_gbu54 独立消耗与挂架复位
+ok 62 - US_F16block70 · f16v_gbu54 独立消耗与挂架复位
+  ---
+  duration_ms: 11.4269
+  type: 'test'
+  ...
+# Subtest: US_F16block70 · f16_m61 独立消耗与挂架复位
+ok 63 - US_F16block70 · f16_m61 独立消耗与挂架复位
+  ---
+  duration_ms: 11.2073
+  type: 'test'
+  ...
+# Subtest: US_FA18C · 原站构型、武器库、实战详情和非默认倍率
+ok 64 - US_FA18C · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.2786
+  type: 'test'
+  ...
+# Subtest: US_FA18C · 首购、入库、欠费拒单、复飞实扣与损失
+ok 65 - US_FA18C · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.3509
+  type: 'test'
+  ...
+# Subtest: US_FA18C · fa18c_zuni127 独立消耗与挂架复位
+ok 66 - US_FA18C · fa18c_zuni127 独立消耗与挂架复位
+  ---
+  duration_ms: 11.7454
+  type: 'test'
+  ...
+# Subtest: US_FA18C · fa18_m61 独立消耗与挂架复位
+ok 67 - US_FA18C · fa18_m61 独立消耗与挂架复位
+  ---
+  duration_ms: 10.1627
+  type: 'test'
+  ...
+# Subtest: US_FA18D · 原站构型、武器库、实战详情和非默认倍率
+ok 68 - US_FA18D · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.1925
+  type: 'test'
+  ...
+# Subtest: US_FA18D · 首购、入库、欠费拒单、复飞实扣与损失
+ok 69 - US_FA18D · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.1503
+  type: 'test'
+  ...
+# Subtest: US_FA18D · fa18d_gbu55 独立消耗与挂架复位
+ok 70 - US_FA18D · fa18d_gbu55 独立消耗与挂架复位
+  ---
+  duration_ms: 9.7992
+  type: 'test'
+  ...
+# Subtest: US_FA18D · fa18_m61 独立消耗与挂架复位
+ok 71 - US_FA18D · fa18_m61 独立消耗与挂架复位
+  ---
+  duration_ms: 10.1375
+  type: 'test'
+  ...
+# Subtest: US_F35A · 原站构型、武器库、实战详情和非默认倍率
+ok 72 - US_F35A · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.1909
+  type: 'test'
+  ...
+# Subtest: US_F35A · 首购、入库、欠费拒单、复飞实扣与损失
+ok 73 - US_F35A · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.1386
+  type: 'test'
+  ...
+# Subtest: US_F35A · f35a_gbu53 独立消耗与挂架复位
+ok 74 - US_F35A · f35a_gbu53 独立消耗与挂架复位
+  ---
+  duration_ms: 9.4172
+  type: 'test'
+  ...
+# Subtest: US_F35A · f35a_gau22 独立消耗与挂架复位
+ok 75 - US_F35A · f35a_gau22 独立消耗与挂架复位
+  ---
+  duration_ms: 11.527
+  type: 'test'
+  ...
+# Subtest: US_F35B · 原站构型、武器库、实战详情和非默认倍率
+ok 76 - US_F35B · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.1819
+  type: 'test'
+  ...
+# Subtest: US_F35B · 首购、入库、欠费拒单、复飞实扣与损失
+ok 77 - US_F35B · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.14
+  type: 'test'
+  ...
+# Subtest: US_F35B · f35b_gbu53 独立消耗与挂架复位
+ok 78 - US_F35B · f35b_gbu53 独立消耗与挂架复位
+  ---
+  duration_ms: 4.8118
+  type: 'test'
+  ...
+# Subtest: US_F35B · f35b_gbu55 独立消耗与挂架复位
+ok 79 - US_F35B · f35b_gbu55 独立消耗与挂架复位
+  ---
+  duration_ms: 8.6785
+  type: 'test'
+  ...
+# Subtest: US_B52H · 原站构型、武器库、实战详情和非默认倍率
+ok 80 - US_B52H · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.2511
+  type: 'test'
+  ...
+# Subtest: US_B52H · 首购、入库、欠费拒单、复飞实扣与损失
+ok 81 - US_B52H · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.1362
+  type: 'test'
+  ...
+# Subtest: US_B52H · b52h_mk82 独立消耗与挂架复位
+ok 82 - US_B52H · b52h_mk82 独立消耗与挂架复位
+  ---
+  duration_ms: 11.2223
+  type: 'test'
+  ...
+# Subtest: US_B52H · b52h_mk84 独立消耗与挂架复位
+ok 83 - US_B52H · b52h_mk84 独立消耗与挂架复位
+  ---
+  duration_ms: 10.8308
+  type: 'test'
+  ...
+# Subtest: US_B2 · 原站构型、武器库、实战详情和非默认倍率
+ok 84 - US_B2 · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.173
+  type: 'test'
+  ...
+# Subtest: US_B2 · 首购、入库、欠费拒单、复飞实扣与损失
+ok 85 - US_B2 · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.1364
+  type: 'test'
+  ...
+# Subtest: US_B2 · b2_gbu56 独立消耗与挂架复位
+ok 86 - US_B2 · b2_gbu56 独立消耗与挂架复位
+  ---
+  duration_ms: 10.0729
+  type: 'test'
+  ...
+# Subtest: US_F117 · 原站构型、武器库、实战详情和非默认倍率
+ok 87 - US_F117 · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.1638
+  type: 'test'
+  ...
+# Subtest: US_F117 · 首购、入库、欠费拒单、复飞实扣与损失
+ok 88 - US_F117 · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.132
+  type: 'test'
+  ...
+# Subtest: US_F117 · f117_gbu56 独立消耗与挂架复位
+ok 89 - US_F117 · f117_gbu56 独立消耗与挂架复位
+  ---
+  duration_ms: 8.5643
+  type: 'test'
+  ...
+# Subtest: US_F15EX · 原站构型、武器库、实战详情和非默认倍率
+ok 90 - US_F15EX · 原站构型、武器库、实战详情和非默认倍率
+  ---
+  duration_ms: 0.1912
+  type: 'test'
+  ...
+# Subtest: US_F15EX · 首购、入库、欠费拒单、复飞实扣与损失
+ok 91 - US_F15EX · 首购、入库、欠费拒单、复飞实扣与损失
+  ---
+  duration_ms: 0.1227
+  type: 'test'
+  ...
+# Subtest: US_F15EX · f15ex_gbu54 独立消耗与挂架复位
+ok 92 - US_F15EX · f15ex_gbu54 独立消耗与挂架复位
+  ---
+  duration_ms: 10.237
+  type: 'test'
+  ...
+# Subtest: US_F15EX · f15ex_gbu56 独立消耗与挂架复位
+ok 93 - US_F15EX · f15ex_gbu56 独立消耗与挂架复位
+  ---
+  duration_ms: 10.6385
+  type: 'test'
+  ...
+# Subtest: US_F15EX · f15ex_m61 独立消耗与挂架复位
+ok 94 - US_F15EX · f15ex_m61 独立消耗与挂架复位
+  ---
+  duration_ms: 10.4959
+  type: 'test'
+  ...
+# Subtest: 三架纯侦察机禁止通用航弹、快捷打击和弹罄返航
+ok 95 - 三架纯侦察机禁止通用航弹、快捷打击和弹罄返航
+  ---
+  duration_ms: 14.2967
+  type: 'test'
+  ...
+# Subtest: 六机真实移动，抵达后稳定盘旋，旧区仅留探索记录
+ok 96 - 六机真实移动，抵达后稳定盘旋，旧区仅留探索记录
+  ---
+  duration_ms: 230.2289
+  type: 'test'
+  ...
+# Subtest: MQ-1C 追加与拒绝不改写当前区，第三点、重合点、越界点不能破坏既有航线
+ok 97 - MQ-1C 追加与拒绝不改写当前区，第三点、重合点、越界点不能破坏既有航线
+  ---
+  duration_ms: 0.7109
+  type: 'test'
+  ...
+# Subtest: MQ-1C 按两个不同盘旋半径交替驻留，至少完成两次往返，途中取消保留当前区
+ok 98 - MQ-1C 按两个不同盘旋半径交替驻留，至少完成两次往返，途中取消保留当前区
+  ---
+  duration_ms: 133.9038
+  type: 'test'
+  ...
+# Subtest: 入航中追加不打断入航，覆盖转场清除旧切点、免费入航和双区状态
+ok 99 - 入航中追加不打断入航，覆盖转场清除旧切点、免费入航和双区状态
+  ---
+  duration_ms: 24.701
+  type: 'test'
+  ...
+# Subtest: 真实战争迷雾下两型 MQ-1 从近处拉开、自照射发射，挂载与排队上限逐架独立
+ok 100 - 真实战争迷雾下两型 MQ-1 从近处拉开、自照射发射，挂载与排队上限逐架独立
+  ---
+  duration_ms: 116.7897
+  type: 'test'
+  ...
+# Subtest: 黑雾与无效坐标拒令，低空飞出自照射半径失锁，保留弹药并继续当前巡逻
+ok 101 - 黑雾与无效坐标拒令，低空飞出自照射半径失锁，保留弹药并继续当前巡逻
+  ---
+  duration_ms: 24.8347
+  type: 'test'
+  ...
+# Subtest: 低空自机已飞出照射半径，友军 RQ-7 持续侦察可补足导弹视野
+ok 102 - 低空自机已飞出照射半径，友军 RQ-7 持续侦察可补足导弹视野
+  ---
+  duration_ms: 11.7077
+  type: 'test'
+  ...
+# Subtest: 同趟首点失锁不能在切换目标的同一帧误发，第二点单独复核
+ok 103 - 同趟首点失锁不能在切换目标的同一帧误发，第二点单独复核
+  ---
+  duration_ms: 4.0467
+  type: 'test'
+  ...
+# Subtest: 打击中可追加和取消巡逻，打击后回当前区，弹罄后继续转场
+ok 104 - 打击中可追加和取消巡逻，打击后回当前区，弹罄后继续转场
+  ---
+  duration_ms: 61.8569
+  type: 'test'
+  ...
+# Subtest: 人工与低油返航均终止巡逻，低油不可召回，坠毁后拒绝新指令，MQ-9 保留弹罄自动返航
+ok 105 - 人工与低油返航均终止巡逻，低油不可召回，坠毁后拒绝新指令，MQ-9 保留弹罄自动返航
+  ---
+  duration_ms: 1.6498
+  type: 'test'
+  ...
+# [通过] US_RQ7 首购 50，复飞 11，高低空 672/432m，载弹 0
+# [通过] US_RQ4B 首购 150，复飞 33，高低空 1344/864m，载弹 0
+# [通过] US_MQ1B 首购 85，复飞 19，高低空 952/612m，载弹 2
+# [通过] US_MQ1C 首购 110，复飞 24，高低空 1008/648m，载弹 4
+# [通过] US_MQ9 首购 120，复飞 26，高低空 1064/684m，载弹 4
+# [通过] US_RQ170 首购 180，复飞 40，高低空 1176/756m，载弹 0
+# [通过] 五型支援机与空挂载、最低出动价、固定翼名额、返航及入库判定
+# Subtest: scripts\\程序化地图\\验证无人机配置与经济.mjs
+ok 11 - scripts\\程序化地图\\验证无人机配置与经济.mjs
+  ---
+  duration_ms: 81.0944
+  type: 'test'
+  ...
+# === SCAV-110 严格经济与增援点数纯规则数学不变量全覆盖单测 ===
+#   [PASS] 1. 12类原站造价、4款标杆精校覆写与 GLOBAL_BALANCE_SCALES.costScale 联动
+#   [PASS] 2. V004 比例部署计价：CH-47免运、V-22双机联吊+35%、C-130 LAPES+45% 与空战0运费
+#   [PASS] 3. 余额永不为负：超额下单原子拒绝且给出精确差额
+#   [PASS] 4. 在场维护税滑尺：随在场价值平滑衰减至保底25%(1.0/s)，永不倒扣负钱
+#   [PASS] 5. 阶段被动流水池封顶：挂机10000秒零舍入误差严格封顶600点、池空停发
+#   [PASS] 6. A/B/C 首占各+400余额与+400流水池、重占零重复、全程总盘子落在4000~4600点
+#   [PASS] 7. 清尸赏金归一化：不同总尸数均精确封顶1,000点，零尸海通胀
+#   [PASS] 8. 防退车白嫖弹药：满血满弹85%退费不含运费、空弹降额、100次买卖闭环绝不盈利
+#   [PASS] 9. 固定翼 22% 挂弹出动费与前线补给车定量修补闭环（约为重买 25%）
+#   [PASS] 10. 增援枯竭死局战败精准判定与 F8 沙盒无限点数/+1000/解锁三区池校验
+# 汇总: 10/10 项通过
+# Subtest: scripts\\程序化地图\\验证经济与增援规则.mjs
+ok 12 - scripts\\程序化地图\\验证经济与增援规则.mjs
+  ---
+  duration_ms: 80.3661
+  type: 'test'
+  ...
+# [PASS] 1. 常规扣费 + 固定翼 100% 购机 / RTB 入库 / 22% 复飞 / 战毁重置 100%
+# [PASS] 2. 场内维持税动态梯度与空运在途 / 固定翼 RTB 豁免校验
+# [PASS] 3. 连续 step() 滴答收入、击杀归一化赏金与 A/B/C 首占幂等
+# [PASS] 4. 补给车 120m 内 0.5s 脉冲修血/补弹，超距与固定翼严密免疫
+# [PASS] 5. 安全撤离按血弹折旧退费，已战损被毁单元绝对 0 退费
+# [PASS] 6. 战败软死锁判定及在途空运/待命固定翼保活豁免
+# [PASS] 7. F8 沙盒操作与状态重算控制
+# [PASS] 8. 状态订阅推送与 HUD/面板快照字段完整性校验
+# [PASS] 9. V004 固定翼特种支援：C-17 战略券免运与 150s 冷却、C-130 野战补给箱停稳 60m 修补与诱饵上限 2 枚
+# 汇总: 9/9 项通过
+# Subtest: scripts\\程序化地图\\验证经济运行器集成.mjs
+ok 13 - scripts\\程序化地图\\验证经济运行器集成.mjs
+  ---
+  duration_ms: 75.9401
+  type: 'test'
+  ...
+1..108
+# tests 108
+# suites 0
+# pass 108
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2980.5439

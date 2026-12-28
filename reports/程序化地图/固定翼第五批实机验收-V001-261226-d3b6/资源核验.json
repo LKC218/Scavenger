@@ -1,0 +1,276 @@
+{
+  "正式库版本": 8,
+  "仓内音频核对总数": 67,
+  "实机实际请求": 17,
+  "图鉴": {
+    "版本": "0.7.0",
+    "档案": 17,
+    "bytes": 4911919,
+    "sha256": "6ec8f6543fa205f47a07587d69f474a17f115c0937fb67b028139d67de8e4986"
+  },
+  "机型": {
+    "US_FA18C": {
+      "variant": "默认装配版",
+      "modelSha256": "f68b71dc59ff02150991c844d9eb550244ce08dc4b1dae1422124f0d2a795c59",
+      "engine": "US_F18_Turbine_New",
+      "audioSha256": "62392e3809ade94032cd40568d196a28536d7c334a7baf9a93686df0a44484b6",
+      "photos": [
+        {
+          "source": "https://www.dvidshub.net/image/64441/f-18c-hornet-take-off",
+          "name": "01-64441.jpg",
+          "sha256": "270f1f3822daa08789ef01acbc1d9347b0a6e4abc6685152bdd2e9da0b4e3b89",
+          "webpSha256": "276c1885169ad576e72b9ab136edc93d2da674db72fd24bd28ce4f96ce0dd897"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/5074213/mag-11-marines-take-sky-massive-aircraft-launch",
+          "name": "02-5074213.jpg",
+          "sha256": "b6e51c1c0acab559e3c73ba9041cfe5aaf84f76add4b9c7c16add7967d3b79b4",
+          "webpSha256": "f86a7a4c2353be53b110bca87f057dbc1e10084207762a3a7a7edcb9bed413f4"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/6380103/us-air-force-kc-135-stratotanker-refuels-f-18",
+          "name": "03-6380103.jpg",
+          "sha256": "200af437ac61e9795149745d299beaa9e7c20b17fde95670c63bc654fc433458",
+          "webpSha256": "8a8564c644703ceaf8f3002e5de6393062e395c975d565f11d7e74b3ebf07092"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/7378817/us-air-force-marines-conduct-joint-training",
+          "name": "04-7378817.jpg",
+          "sha256": "7a88b8ab462f10cd585738ebd78bbde86fa31b189a5b128916744f4c0ff08b93",
+          "webpSha256": "4fc41af97abbc5f671accc3b91320fd7422c1a972685ba7b80da1c89f7cde96e"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/941210/aerial-refueling-operation",
+          "name": "05-941210.jpg",
+          "sha256": "feb4af380d63d21e1c98b9f0ab2332f29e0d68a7fc70f7e678edac7220fc854f",
+          "webpSha256": "fa152a2034d73a2ade27024f4c41d1a10fe9694c09a4423186394072d2baa006"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/1683695/uss-nimitz-flight-operations",
+          "name": "06-1683695.jpg",
+          "sha256": "bc74932df9e8b7c908d3f93907fd621ddb09ae883a1406a9976a47666bc1ee58",
+          "webpSha256": "5cf4bd58522ce0f8ffe2045c0499b05d704ce8430ef59fb18d0e7e16f2068fc6"
+        }
+      ]
+    },
+    "US_FA18D": {
+      "variant": "默认装配版",
+      "modelSha256": "3fadfe32305c4fdc505f52b39dd240be630123d5d0085d6563b48f613e2fc15f",
+      "engine": "US_F18_Turbine_New",
+      "audioSha256": "62392e3809ade94032cd40568d196a28536d7c334a7baf9a93686df0a44484b6",
+      "photos": [
+        {
+          "source": "https://www.dvidshub.net/image/5610223/vmfaaw-533-flight-ops-itx-5-19",
+          "name": "01-5610223.jpg",
+          "sha256": "3a8e73aa7a97686e92810cb5b2926319ba56ce70cda98f2a17e9c5ef1c2b6d50",
+          "webpSha256": "ab886bdcb9d08bdc0bed2c032c47452040d72b60fe022903ced1bc9ae619bc92"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/7198466/vmfaaw-533-takeoff-mcas-iwakuni",
+          "name": "02-7198466.jpg",
+          "sha256": "d11b0a6992a49eab2c6f16383a3e26db90f0fdc07e30bb54c193af49f6a7e572",
+          "webpSha256": "51c3c366041775da4c11d8512a9d8c09f23b6300e464c76a888528f45d43b7f9"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/4846621/trident-juncture-18",
+          "name": "03-4846621.jpg",
+          "sha256": "04ea63414d9585ed5f1aa6137ba1bba76d97c9f85d43b55cf009ad7f04e9c646",
+          "webpSha256": "4538ac379b77adbf20d68d8f52538026f44ffc50b057d95376e3e371b627f1e2"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/2865431/valiant-shield-16-maintainers-keep-operations-flowing",
+          "name": "04-2865431.jpg",
+          "sha256": "9fdd5ef0c790249087c219692606dc226fb6ca004628633ec1fd39f3876e7c49",
+          "webpSha256": "2e5bd58f3d6e5badd817795a4133b8c121352a32e7cc673f52f16d7ed2eec442"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/6663463/kc-135-stratotanker-refuels-f-18-hornets",
+          "name": "05-6663463.jpg",
+          "sha256": "79aaa9b27c67923abb1841ccf8d27816c096894d105639db149ad387780b16b8",
+          "webpSha256": "824e7edd2e272feaea923d8e71efc35c5563f96f5301e97df15ae37b2bd469f3"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/7373607/vmfaaw-533-conduct-incentive-flights",
+          "name": "06-7373607.jpg",
+          "sha256": "6d152069dd9fcb3cab358df2d92ead56126ebe506a4e94ae743946da5d5fde82",
+          "webpSha256": "f1a5fccfc836d6ce75429ebf1a0140d1d171ea5b439a41433ee81cb1f6f16677"
+        }
+      ]
+    },
+    "US_F35A": {
+      "variant": "机体版",
+      "modelSha256": "f5aaa424c1ddddb7ea868adf4f132c02aac6737c58687d5ae6b592891b57277d",
+      "engine": "US_F35_Turbine_New",
+      "audioSha256": "6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7",
+      "photos": [
+        {
+          "source": "https://www.dvidshub.net/image/8416364/f-35a-demo-team-dover-afb",
+          "name": "01-8416364.jpg",
+          "sha256": "20856401f2c15c68a997f8cedd512a0d3e478d65edc7a9d1b841d8390dc920f1",
+          "webpSha256": "b2e2ea70bf21fcb1b08db1c2eb9451512e89b758726bc5e2617aa2c23c8df41e"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/5225307/f-35-demo-team-premiers-new-demo-during-melbourne-air-and-space-show",
+          "name": "02-5225307.jpg",
+          "sha256": "96538d090cd59992955e5b6f4a3333ec33c79369d27d75a136bbba96678f7b4b",
+          "webpSha256": "f01b975d3fdcc291fe6b60887ee512ec8fb245f344cdd426cbe5785b85937bf7"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/8317029/f-35a-demo-team-rehearsal",
+          "name": "03-8317029.jpg",
+          "sha256": "048515feceae798836f8537a381a495116f17d6dbab503d033a1c98a9cc556ca",
+          "webpSha256": "c15a0a47ceb98de6b5d63caeeb66618014de735046dff73cdd9dad003379dbe3"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/2733102/f-35-weapons-load",
+          "name": "04-2733102.jpg",
+          "sha256": "6a5d249a7a8ce1f56536d02907f7347ad47b0cca96d885a53586919e5265d8a2",
+          "webpSha256": "fa3fa3e8b2e9a536de90f74c1fc8bc58a86e64a2f7d17be22d3c7f21696e013a"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/6939862/f-35a-demo-team-2021-california-international-air-show",
+          "name": "05-6939862.jpg",
+          "sha256": "18754b0bf835145a9f1060503fad4f14a7c042b2240483c410d3a2d64ea084d5",
+          "webpSha256": "0b51ffc0159fca14ce0c1bd8b7919dd38d06216488dcaa00d1ffaf42e2a303df"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/7860839/f-35a-lightning-maintainers-and-pilots-during-air-defender-23",
+          "name": "06-7860839.jpg",
+          "sha256": "2e5ce563b2a93aae2bb3d8ae7eccc8b2c783b3d88fb5562327af9b013606368a",
+          "webpSha256": "5f0097459f7a25b9a98cb9ff4947853e722437ee479d2d948193b3131ba9a7a8"
+        }
+      ]
+    },
+    "US_F35B": {
+      "variant": "机体版",
+      "modelSha256": "be6db595361c4a21545c6463eaf27916d0f87344e8e078a8d77b69bdc59db412",
+      "engine": "US_F35_Turbine_New",
+      "audioSha256": "6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7",
+      "photos": [
+        {
+          "source": "https://www.dvidshub.net/image/990772/f-35b-lightning-ii-test-flight",
+          "name": "01-990772.jpg",
+          "sha256": "2f0b3c7a0259e47ff89bf10a98a9058273d294a5babaa611bbbc1d99c05937a2",
+          "webpSha256": "27b38f99f1dbc7408273b141706da8a56d5f73d94ea7ef1010c31af29b707c60"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/1041643/marines-perform-first-f-35b-vertical-take-off-landing-eglin",
+          "name": "02-1041643.jpg",
+          "sha256": "8f1a3f7ed8e1391b2c891d0ec005ea62adbbcf06c00a473ff36ce8ad99a1afbe",
+          "webpSha256": "5e95f468a232b6bb48d5bf01e9f56e417bc9ce2a51b893e2822db662c71b81a5"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/3140246/f-35b-lighting-ii-training-flights",
+          "name": "03-3140246.jpg",
+          "sha256": "e6a2f914b272b96244d6d460790f33f946f8bd32049a5261c8b77e4c66776992",
+          "webpSha256": "cb68aa9fa4b870283bd0ef713408058a095263810eb8f89e8d98f8c8b53c5007"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/8061036/fully-armed-f-35b",
+          "name": "04-8061036.jpg",
+          "sha256": "19cdd5d1298dabeb34834a9c758c20b4e8f3889f46da74a31b834f633398abea",
+          "webpSha256": "6f5c5a77373f27977eefca554c99b8699729bfb3bc706118315c349c902c5b3d"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/7240669/f-35b-lightning-iis-beast-mode-engaged",
+          "name": "05-7240669.jpg",
+          "sha256": "4d7126f4837c41d387ae3943cf8ef6f9f0ec2fb3a026e73b156d6e795ffab0da",
+          "webpSha256": "6cf0fb697b1a582700e0ae77eda503ca7763fd6ecf987e6d9259ab24fe076c73"
+        },
+        {
+          "source": "https://www.dvidshub.net/image/4946204/f-35b-lightning-ii-flight-operations",
+          "name": "06-4946204.jpg",
+          "sha256": "628c37e428331f0e5d5d6ed456e2471e6900c9a2c1518dcda314921992bd1358",
+          "webpSha256": "bd6d13d968b81a71187062a5b7f991f9913985c2119af06ef045b47555a4597c"
+        }
+      ]
+    }
+  },
+  "仓内音频": [
+    {
+      "source": "弹药辅助-BA_Whistle_Bomb_Small-5cd46e098b.ogg",
+      "sha256": "02a9c9fbebde4ce3028a1fa9141ac0ac2fb7b1ef0f8863a418ded0fa389d7828",
+      "bytes": 296437
+    },
+    {
+      "source": "小型载具毁伤爆炸-Death_Exp_Vehicles_Small-874d3c963d.ogg",
+      "sha256": "07705d8b02a44fedd796084cf560a3ce882e3d03570a6b8c88e7f94dd90f6a75",
+      "bytes": 35058
+    },
+    {
+      "source": "命中与爆炸-SFX_Explosion_20-30mm_SupFAST_HE-8597d01d38.ogg",
+      "sha256": "0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84",
+      "bytes": 29423
+    },
+    {
+      "source": "载具射击-SFX_AIR_PLANEGUN_20mm_M61_US-9f70a03797.ogg",
+      "sha256": "0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216",
+      "bytes": 55958
+    },
+    {
+      "source": "箔条干扰-BA_Chaff_Trap-24f758208a.ogg",
+      "sha256": "593bd85aa489ec55b4a0bba92a0776a959072159395ce1c8e85e56e16dbee2be",
+      "bytes": 12121
+    },
+    {
+      "source": "循环V2-US_F18_Turbine_New-c6147006-62392e3809.ogg",
+      "sha256": "62392e3809ade94032cd40568d196a28536d7c334a7baf9a93686df0a44484b6",
+      "bytes": 86303
+    },
+    {
+      "source": "循环V2-US_F35_Turbine_New-babb328e-6755366ea0.ogg",
+      "sha256": "6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7",
+      "bytes": 69391
+    },
+    {
+      "source": "载具射击-SFX_AIR_PLANEGUN_30mm_GAU8_US-5b9894ba43.ogg",
+      "sha256": "7a56d552df58ec4b6269fd42c31c4260aa68f4f6e58c1f003e06c10029a410fc",
+      "bytes": 50228
+    },
+    {
+      "source": "投弹-BA_DropBomb-7f717f45b7.ogg",
+      "sha256": "7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a",
+      "bytes": 10683
+    },
+    {
+      "source": "弹药辅助-BA_Whistle_Bomb_Big-6206216775.ogg",
+      "sha256": "8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227",
+      "bytes": 148714
+    },
+    {
+      "source": "命中与爆炸-SFX_Explosion_Cruise_Ballistic_Big-556d837bdd.flac",
+      "sha256": "98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae",
+      "bytes": 512126
+    },
+    {
+      "source": "火箭与导弹-SFX_GENERIC_ROCKETPOD_Medium-008b9ac073.ogg",
+      "sha256": "b1450c02ab45ecd5ba22c27df6fd78e5919a2600ccf3a6eaa2828fe2c6fe3e2b",
+      "bytes": 42059
+    },
+    {
+      "source": "载具射击-SFX_AIR_AAG_25mm_GAU12_US-4627bd439e.ogg",
+      "sha256": "b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105",
+      "bytes": 59807
+    },
+    {
+      "source": "命中与爆炸-SFX_Expl_ROCKET_MISSILE-AT_80-105-e5ebc8a9fc.ogg",
+      "sha256": "bf26a35a927ad0ecb2f63f35c2be4a18fe7add2cae2894c7e44c33f3991167e1",
+      "bytes": 46355
+    },
+    {
+      "source": "命中与爆炸-SFX_Explosion_Cruise_Ballistic_Small-328500f2f0.ogg",
+      "sha256": "c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111",
+      "bytes": 71076
+    },
+    {
+      "source": "循环V2-US_Drone_GlobHaw-e7292063-e2db7d428a.ogg",
+      "sha256": "e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475",
+      "bytes": 71012
+    },
+    {
+      "source": "命中与爆炸-SFX_Afterburner-75f0ecc5e2.ogg",
+      "sha256": "e9aaf2cbc9d51f67c0842f4fb296f49e07b55e52fbc04a2d33d10227eeb2b7fb",
+      "bytes": 62153
+    }
+  ]
+}

@@ -1,0 +1,697 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1779.7
+    },
+    {
+      "name": "b 出动 US_B2",
+      "passed": true,
+      "data": [
+        [
+          "b2_gbu56",
+          16,
+          0,
+          16
+        ]
+      ]
+    },
+    {
+      "name": "US_B2 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n16\n视野锁定航弹\n精投",
+            "id": "b2_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B2 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/16 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 466.015625,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_B2 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n16\n视野锁定航弹\n精投",
+            "id": "b2_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_B2 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/16 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 466.015625,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "十六点全预留并自动提交",
+      "passed": true,
+      "data": {
+        "id": "US_B2_01",
+        "mode": "play",
+        "active": null,
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 5,
+        "weapons": [
+          [
+            "b2_gbu56",
+            16,
+            16,
+            0
+          ]
+        ],
+        "path": [
+          {
+            "x": 937.7972465581977,
+            "y": 0.010986663411358677,
+            "z": 85.8554195187254
+          },
+          {
+            "x": 1032.916145181477,
+            "y": 0.010986663411358677,
+            "z": 85.85541951872591
+          },
+          {
+            "x": 1128.0350438047558,
+            "y": 0.010986663411358677,
+            "z": 86.60259690987084
+          }
+        ],
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1900,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "十六枚离架及弹着，内舱清空",
+      "passed": true,
+      "data": {
+        "fired": 16,
+        "impacts": 16,
+        "lost": 0,
+        "byWeapon": {
+          "b2_gbu56": {
+            "fired": 16,
+            "impacts": 16,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 621.1
+    },
+    {
+      "name": "panel 出动 US_F117",
+      "passed": true,
+      "data": [
+        [
+          "f117_gbu56",
+          2,
+          0,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "US_F117 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f117_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F117 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/2 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 459.8125,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F117 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f117_gbu56",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F117 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "GBU-56 0/2 · 需实时视野 · 左键连点 · 右键/Space/Enter 提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 459.8125,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "双弹自动提交",
+      "passed": true,
+      "data": {
+        "id": "US_F117_01",
+        "mode": "play",
+        "active": null,
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f117_gbu56",
+            2,
+            2,
+            0
+          ]
+        ],
+        "path": [
+          {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          }
+        ],
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": -2410,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "观察机离开第二点",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "第二点失锁且保留右舱",
+      "passed": true,
+      "data": [
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f117_gbu56",
+          "pylonIndex": 0,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1141.0012515644557,
+            "y": 0.010986663411358677,
+            "z": 86.3387372482919
+          },
+          "origin": {
+            "x": 1959.0014908240498,
+            "y": 439.7326049565316,
+            "z": -45.089421391409005
+          },
+          "simNowSec": 237.6940999999986
+        },
+        {
+          "type": "impact",
+          "weaponId": "f117_gbu56",
+          "tier": "heavy",
+          "pos": {
+            "x": 1143.4583257729123,
+            "y": 0.16098666341135867,
+            "z": 85.9439488777651
+          },
+          "simNowSec": 244.19410000000008
+        },
+        {
+          "type": "bomb_lock_lost",
+          "weaponId": "f117_gbu56",
+          "weaponName": "GBU-56 LJDAM 重型航弹",
+          "targetIndex": 1,
+          "targetPos": {
+            "x": 1651.0012515644555,
+            "y": 0.0207525864436775,
+            "z": -2410.545107959147
+          },
+          "fogState": "explored",
+          "reason": "第 2 点失锁，已跳过，未耗弹",
+          "simNowSec": 259.3941000000035
+        }
+      ]
+    },
+    {
+      "name": "保留弹重新分配后弹着",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "guided 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 585.3
+    },
+    {
+      "name": "panel 出动 US_F15EX",
+      "passed": true,
+      "data": [
+        [
+          "f15ex_gbu54",
+          9,
+          0,
+          9
+        ],
+        [
+          "f15ex_gbu56",
+          2,
+          0,
+          2
+        ],
+        [
+          "f15ex_m61",
+          94,
+          0,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "US_F15EX 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-54\n9\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu54",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu56",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15ex_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15EX 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F15EX 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-54\n9\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu54",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-56\n2\n视野锁定航弹\n精投",
+            "id": "f15ex_gbu56",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15ex_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15EX 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "八槽轮盘包含三种武器",
+      "passed": true,
+      "data": [
+        "\n        \n        \n        \n        \n        \n        \n        GBU-54\n        9\n        \n          \n          1\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高速直飞\n        \n        \n          \n          M\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        停航待命\n        \n        \n          \n          X\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        撤离战区\n        \n        \n          \n          T\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        M61\n        94\n        \n          \n          3\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        GBU-56\n        2\n        \n          \n          2\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        热诱弹\n        \n        \n          \n          C\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高空 340m\n        \n        \n          \n          V\n        \n      "
+      ]
+    },
+    {
+      "name": "轮盘选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            0,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            0,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "手柄扳机加西键选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            0,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            0,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "两种精投弹独立排队",
+      "passed": true,
+      "data": {
+        "id": "US_F15EX_01",
+        "mode": "targeting",
+        "active": "f15ex_gbu56",
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            1,
+            8
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            1,
+            1
+          ],
+          [
+            "f15ex_m61",
+            94,
+            0,
+            94
+          ]
+        ],
+        "path": [
+          {
+            "x": 1465.7697121401752,
+            "y": -0.0014833626215684003,
+            "z": 86.34972884403483
+          }
+        ],
+        "events": [],
+        "preview": {
+          "points": [],
+          "passes": 0,
+          "access": [],
+          "capacity": 1,
+          "offset": 2,
+          "text": "已选 0/1",
+          "reason": "",
+          "blind": false
+        },
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "轻重弹各投一枚，机炮和吊舱保留",
+      "passed": true,
+      "data": {
+        "fired": 2,
+        "impacts": 2,
+        "lost": 0,
+        "byWeapon": {
+          "f15ex_gbu54": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_gbu56": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_m61": {
+            "fired": 0,
+            "impacts": 0,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "机炮只消耗自身脉冲",
+      "passed": true,
+      "data": {
+        "fired": 16,
+        "impacts": 16,
+        "lost": 0,
+        "byWeapon": {
+          "f15ex_gbu54": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_gbu56": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f15ex_m61": {
+            "fired": 14,
+            "impacts": 14,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "control 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "画幅-US_B2-960.png",
+    "画幅-US_B2-1280.png",
+    "03-十六点精投.png",
+    "画幅-US_F117-960.png",
+    "画幅-US_F117-1280.png",
+    "画幅-US_F15EX-960.png",
+    "画幅-US_F15EX-1280.png",
+    "04-三武器轮盘.png",
+    "05-手柄选炮.png",
+    "06-轻重精投.png"
+  ],
+  "passed": true
+}

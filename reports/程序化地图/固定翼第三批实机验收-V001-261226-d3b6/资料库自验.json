@@ -1,0 +1,41 @@
+{
+  "offline": {
+    "rq-7": "RQ-7 影子战术无人机",
+    "rq-4b": "RQ-4B 全球鹰高空侦察机",
+    "mq-1b": "MQ-1B 捕食者无人机",
+    "mq-1c": "MQ-1C 灰鹰无人机"
+  },
+  "codex": {
+    "rq-7": [
+      "RQ-7 影子 · Scavenger 百科全书",
+      2226
+    ],
+    "rq-4b": [
+      "RQ-4B 全球鹰 · Scavenger 百科全书",
+      2360
+    ],
+    "mq-1b": [
+      "MQ-1B 捕食者 · Scavenger 百科全书",
+      2370
+    ],
+    "mq-1c": [
+      "MQ-1C 灰鹰 · Scavenger 百科全书",
+      2273
+    ]
+  },
+  "errors": [],
+  "fonts": [
+    [
+      "Anybody",
+      "loaded"
+    ],
+    [
+      "Martian",
+      "loaded"
+    ],
+    [
+      "FieldSC",
+      "loaded"
+    ]
+  ]
+}

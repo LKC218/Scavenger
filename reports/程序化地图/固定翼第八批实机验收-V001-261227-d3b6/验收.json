@@ -1,0 +1,2605 @@
+{
+  "checks": [
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 1727.5
+    },
+    {
+      "name": "panel 出动 US_F15C",
+      "passed": true,
+      "data": [
+        [
+          "f15c_m61",
+          94,
+          0,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "US_F15C 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15c_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15C 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F15C 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nM61\n94\n20mm 机炮\n拖线",
+            "id": "f15c_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F15C 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "F-15C 短扫追加正确预留",
+      "passed": true,
+      "data": {
+        "planned": 20,
+        "avail": 74
+      }
+    },
+    {
+      "name": "F-15C 取消任务释放预留",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "F-15C 机炮实射与计数一致",
+      "passed": true,
+      "data": {
+        "fired": 12,
+        "impacts": 12,
+        "lost": 0,
+        "byWeapon": {
+          "f15c_m61": {
+            "fired": 12,
+            "impacts": 12,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 616.8
+    },
+    {
+      "name": "b 出动 US_F16CJ",
+      "passed": true,
+      "data": [
+        [
+          "f16cj_m61",
+          51,
+          0,
+          51
+        ]
+      ]
+    },
+    {
+      "name": "US_F16CJ 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nM61\n51\n20mm 机炮\n拖线",
+            "id": "f16cj_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F16CJ 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F16CJ 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nM61\n51\n20mm 机炮\n拖线",
+            "id": "f16cj_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F16CJ 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "F-16CJ 51脉冲独立扣减",
+      "passed": true,
+      "data": {
+        "fired": 12,
+        "impacts": 12,
+        "lost": 0,
+        "byWeapon": {
+          "f16cj_m61": {
+            "fired": 12,
+            "impacts": 12,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "strafe 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 605.4
+    },
+    {
+      "name": "panel 出动 US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          0,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          0,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          0,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "US_F22 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-53\n4\n视野锁定航弹\n精投",
+            "id": "f22_gbu53",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-55\n1\n视野锁定航弹\n精投",
+            "id": "f22_gbu55",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n48\n20mm 机炮\n拖线",
+            "id": "f22_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F22 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F22 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-53\n4\n视野锁定航弹\n精投",
+            "id": "f22_gbu53",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-55\n1\n视野锁定航弹\n精投",
+            "id": "f22_gbu55",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n48\n20mm 机炮\n拖线",
+            "id": "f22_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F22 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "F-22 轻重弹独立预留",
+      "passed": true,
+      "data": {
+        "id": "US_F22_01",
+        "mode": "targeting",
+        "active": "f22_gbu55",
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            2,
+            2
+          ],
+          [
+            "f22_gbu55",
+            1,
+            1,
+            0
+          ],
+          [
+            "f22_m61",
+            48,
+            0,
+            48
+          ]
+        ],
+        "path": [
+          {
+            "x": 1490.8010012515645,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403483
+          },
+          {
+            "x": 1711.0763454317898,
+            "y": 0.0007938122574115548,
+            "z": 86.34972884403483
+          }
+        ],
+        "events": [],
+        "preview": {
+          "points": [],
+          "passes": 0,
+          "access": [],
+          "capacity": 0,
+          "offset": 3,
+          "text": "已选 0/0",
+          "reason": "",
+          "blind": false
+        },
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "F-22 轻重弹落地且余量 2/0",
+      "passed": true,
+      "data": {
+        "fired": 3,
+        "impacts": 3,
+        "lost": 0,
+        "byWeapon": {
+          "f22_gbu53": {
+            "fired": 2,
+            "impacts": 2,
+            "lost": 0
+          },
+          "f22_gbu55": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f22_m61": {
+            "fired": 0,
+            "impacts": 0,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "F-22 机炮只消耗自身脉冲",
+      "passed": true,
+      "data": {
+        "fired": 14,
+        "impacts": 14,
+        "lost": 0,
+        "byWeapon": {
+          "f22_gbu53": {
+            "fired": 2,
+            "impacts": 2,
+            "lost": 0
+          },
+          "f22_gbu55": {
+            "fired": 1,
+            "impacts": 1,
+            "lost": 0
+          },
+          "f22_m61": {
+            "fired": 11,
+            "impacts": 11,
+            "lost": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "剩余2枚自动提交",
+      "passed": true,
+      "data": {
+        "id": "US_F22_01",
+        "mode": "play",
+        "active": null,
+        "flight": "bomb",
+        "phase": "transit",
+        "queue": 1,
+        "weapons": [
+          [
+            "f22_gbu53",
+            2,
+            2,
+            0
+          ],
+          [
+            "f22_gbu55",
+            0,
+            0,
+            0
+          ],
+          [
+            "f22_m61",
+            37,
+            0,
+            37
+          ]
+        ],
+        "path": [
+          {
+            "x": 1651.0012515644557,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403483
+          }
+        ],
+        "events": [
+          {
+            "type": "impact",
+            "weaponId": "f22_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1727.4604619410627,
+              "y": 0.14877925962096014,
+              "z": 89.26629510519552
+            },
+            "simNowSec": 247.44820000000038
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1752.3580841292448,
+              "y": 0.14877925962096014,
+              "z": 79.43034213626427
+            },
+            "simNowSec": 247.5482000000004
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1777.830948260753,
+              "y": 0.14877925962096014,
+              "z": 93.64394918113675
+            },
+            "simNowSec": 247.64820000000043
+          }
+        ],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": -2410,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "观察机飞离第二点",
+      "passed": true,
+      "data": null
+    },
+    {
+      "name": "F-22 失锁保弹且不串舱",
+      "passed": true,
+      "data": [
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f22_gbu53",
+          "pylonIndex": 0,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1490.8010012515645,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403483
+          },
+          "origin": {
+            "x": 729.6280195166764,
+            "y": 337.489670811108,
+            "z": 84.61185953129944
+          },
+          "simNowSec": 222.54279999999468
+        },
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f22_gbu53",
+          "pylonIndex": 1,
+          "dropIndex": 1,
+          "targetPos": {
+            "x": 1711.0763454317898,
+            "y": 0.0007938122574115548,
+            "z": 86.34972884403483
+          },
+          "origin": {
+            "x": 964.4211202303482,
+            "y": 289.0587281720683,
+            "z": 85.57955065349383
+          },
+          "simNowSec": 223.5427999999949
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 1487.5742432128015,
+            "y": 0.14877925962096014,
+            "z": 86.34102448779528
+          },
+          "simNowSec": 226.89279999999567
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 1707.503047136538,
+            "y": 0.15122074037903985,
+            "z": 86.34533394954593
+          },
+          "simNowSec": 227.4927999999958
+        },
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f22_gbu55",
+          "pylonIndex": 4,
+          "dropIndex": 2,
+          "targetPos": {
+            "x": 1871.276595744681,
+            "y": 0.001220740379039853,
+            "z": 86.34972884403504
+          },
+          "origin": {
+            "x": 1090.1335007249963,
+            "y": 338.72089673195205,
+            "z": -163.81077530767365
+          },
+          "simNowSec": 235.24279999999757
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_gbu55",
+          "tier": "heavy",
+          "pos": {
+            "x": 1867.8821262409076,
+            "y": 0.14877925962096014,
+            "z": 85.26178025786915
+          },
+          "simNowSec": 239.59279999999856
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 943.5745403246924,
+            "y": 297.30628545510217,
+            "z": 87.80517653287279
+          },
+          "targetPos": {
+            "x": 1523.5692342701104,
+            "y": 0.29877925962096014,
+            "z": 91.51702217525136
+          },
+          "simNowSec": 245.69819999999999
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 968.0774614694297,
+            "y": 292.0731523200669,
+            "z": 87.76479335986771
+          },
+          "targetPos": {
+            "x": 1549.0556377289795,
+            "y": 0.2971598643238158,
+            "z": 78.72906958644089
+          },
+          "simNowSec": 245.7982
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 992.5683139342701,
+            "y": 286.85110924867257,
+            "z": 87.74197330618742
+          },
+          "targetPos": {
+            "x": 1574.5420411878486,
+            "y": 0.27315882918899936,
+            "z": 92.42128800248112
+          },
+          "simNowSec": 245.89820000000003
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1017.0525698915018,
+            "y": 281.6363767261242,
+            "z": 87.72913186903456
+          },
+          "targetPos": {
+            "x": 1600.0284446467176,
+            "y": 0.29877925962096014,
+            "z": 85.01612896767932
+          },
+          "simNowSec": 245.99820000000005
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1041.5332972708802,
+            "y": 276.4262756104619,
+            "z": 87.72192194858339
+          },
+          "targetPos": {
+            "x": 1625.5148481055867,
+            "y": 0.29877925962096014,
+            "z": 82.24494602133181
+          },
+          "simNowSec": 246.09820000000008
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1066.0121963297588,
+            "y": 271.2190430784922,
+            "z": 87.71787888618202
+          },
+          "targetPos": {
+            "x": 1651.0012515644557,
+            "y": 0.29877925962096014,
+            "z": 93.73701083463713
+          },
+          "simNowSec": 246.1982000000001
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1090.4901960024313,
+            "y": 266.0135613028975,
+            "z": 87.71561323250319
+          },
+          "targetPos": {
+            "x": 1676.4876550233248,
+            "y": 0.30122074037903984,
+            "z": 79.55984103713666
+          },
+          "simNowSec": 246.29820000000012
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1114.9677932276848,
+            "y": 260.80913621072915,
+            "z": 87.71434408665074
+          },
+          "targetPos": {
+            "x": 1701.9740584821936,
+            "y": 0.30366222113711955,
+            "z": 88.9760880495074
+          },
+          "simNowSec": 246.39820000000014
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1139.4452452798928,
+            "y": 255.60534268358427,
+            "z": 87.71363330291429
+          },
+          "targetPos": {
+            "x": 1727.4604619410627,
+            "y": 0.29877925962096014,
+            "z": 89.26629510519552
+          },
+          "simNowSec": 246.49820000000017
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1163.9226783700587,
+            "y": 250.40192297171905,
+            "z": 87.71323527640553
+          },
+          "targetPos": {
+            "x": 1752.9468653999318,
+            "y": 0.29877925962096014,
+            "z": 79.42205437468456
+          },
+          "simNowSec": 246.5982000000002
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1523.5692342701104,
+            "y": 0.14877925962096014,
+            "z": 91.51702217525136
+          },
+          "simNowSec": 246.6482000000002
+        },
+        {
+          "type": "gun_fired",
+          "weaponId": "f22_m61",
+          "origin": {
+            "x": 1188.400148588355,
+            "y": 245.19872215618935,
+            "z": 87.71301240325559
+          },
+          "targetPos": {
+            "x": 1778.4332688588008,
+            "y": 0.29877925962096014,
+            "z": 93.65000981690439
+          },
+          "simNowSec": 246.6982000000002
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1549.0556377289795,
+            "y": 0.1471598643238158,
+            "z": 78.72906958644089
+          },
+          "simNowSec": 246.74820000000022
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1574.5420411878486,
+            "y": 0.12315882918899938,
+            "z": 92.42128800248112
+          },
+          "simNowSec": 246.84820000000025
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1600.0284446467176,
+            "y": 0.14877925962096014,
+            "z": 85.01612896767932
+          },
+          "simNowSec": 246.94820000000027
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1625.5148481055867,
+            "y": 0.14877925962096014,
+            "z": 82.24494602133181
+          },
+          "simNowSec": 247.0482000000003
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1651.0012515644557,
+            "y": 0.14877925962096014,
+            "z": 93.73701083463713
+          },
+          "simNowSec": 247.14820000000032
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1676.4876550233248,
+            "y": 0.15122074037903985,
+            "z": 79.55984103713666
+          },
+          "simNowSec": 247.24820000000034
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1701.9740584821936,
+            "y": 0.15366222113711955,
+            "z": 88.9760880495074
+          },
+          "simNowSec": 247.34820000000036
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1727.4604619410627,
+            "y": 0.14877925962096014,
+            "z": 89.26629510519552
+          },
+          "simNowSec": 247.44820000000038
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1752.3580841292448,
+            "y": 0.14877925962096014,
+            "z": 79.43034213626427
+          },
+          "simNowSec": 247.5482000000004
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_m61",
+          "tier": "light",
+          "pos": {
+            "x": 1777.830948260753,
+            "y": 0.14877925962096014,
+            "z": 93.64394918113675
+          },
+          "simNowSec": 247.64820000000043
+        },
+        {
+          "type": "bomb_dropped",
+          "weaponId": "f22_gbu53",
+          "pylonIndex": 2,
+          "dropIndex": 0,
+          "targetPos": {
+            "x": 1651.0012515644557,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403483
+          },
+          "origin": {
+            "x": 894.7235061026511,
+            "y": 337.48973598161774,
+            "z": -241.87648631334483
+          },
+          "simNowSec": 253.40100000000172
+        },
+        {
+          "type": "impact",
+          "weaponId": "f22_gbu53",
+          "tier": "medium",
+          "pos": {
+            "x": 1647.7510873507902,
+            "y": 0.14877925962096014,
+            "z": 84.93780453249384
+          },
+          "simNowSec": 257.7510000000027
+        },
+        {
+          "type": "bomb_lock_lost",
+          "weaponId": "f22_gbu53",
+          "weaponName": "GBU-53 StormBreaker 小直径航弹",
+          "targetIndex": 1,
+          "targetPos": {
+            "x": 1651.0012515644557,
+            "y": 0.020751570476025223,
+            "z": -2408.670056028303
+          },
+          "fogState": "explored",
+          "reason": "第 2 点失锁，已跳过，未耗弹",
+          "simNowSec": 266.80100000000476
+        }
+      ]
+    },
+    {
+      "name": "mixed 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 601.1
+    },
+    {
+      "name": "panel 出动 US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          0,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          0,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          0,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "战区外实机点击与拖线整单拒绝且原任务不变",
+      "passed": true,
+      "data": {
+        "before": {
+          "planned": [
+            0,
+            0,
+            10
+          ],
+          "ammo": [
+            4,
+            1,
+            48
+          ],
+          "phase": "transit",
+          "target": {
+            "x": 1530.8510638297873,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403504
+          }
+        },
+        "after": {
+          "planned": [
+            0,
+            0,
+            10
+          ],
+          "ammo": [
+            4,
+            1,
+            48
+          ],
+          "phase": "transit",
+          "target": {
+            "x": 1530.8510638297873,
+            "y": -0.001220740379039853,
+            "z": 86.34972884403504
+          }
+        }
+      }
+    },
+    {
+      "name": "F-22 迷雾盲区点选被拒绝",
+      "passed": true,
+      "data": {
+        "id": "US_F22_01",
+        "mode": "targeting",
+        "active": "f22_gbu53",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            0,
+            4
+          ],
+          [
+            "f22_gbu55",
+            1,
+            0,
+            1
+          ],
+          [
+            "f22_m61",
+            48,
+            0,
+            48
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": {
+          "points": [],
+          "passes": 0,
+          "access": [],
+          "capacity": 4,
+          "offset": 0,
+          "text": "已选 0/4",
+          "reason": "",
+          "blind": false
+        },
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": -3200,
+          "z": -3000,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "bounds 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 591.5
+    },
+    {
+      "name": "panel 出动 US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          0,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          0,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          0,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "US_F22 16:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          960,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-53\n4\n视野锁定航弹\n精投",
+            "id": "f22_gbu53",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-55\n1\n视野锁定航弹\n精投",
+            "id": "f22_gbu55",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n48\n20mm 机炮\n拖线",
+            "id": "f22_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F22 16:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "US_F22 21:9 武器卡与画幅",
+      "passed": true,
+      "data": {
+        "res": [
+          1280,
+          540
+        ],
+        "cards": [
+          {
+            "inside": true,
+            "label": "1\nGBU-53\n4\n视野锁定航弹\n精投",
+            "id": "f22_gbu53",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "2\nGBU-55\n1\n视野锁定航弹\n精投",
+            "id": "f22_gbu55",
+            "clipped": false
+          },
+          {
+            "inside": true,
+            "label": "3\nM61\n48\n20mm 机炮\n拖线",
+            "id": "f22_m61",
+            "clipped": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "US_F22 21:9 编辑提示避让通知",
+      "passed": true,
+      "data": {
+        "hint": "M61 · 可盲射 · 单击或拖线 · 松开提交 · Shift 追加 · Esc 取消",
+        "top": 129,
+        "width": 325.984375,
+        "inside": true,
+        "toastBottom": 110.984375
+      }
+    },
+    {
+      "name": "F-22 八槽轮盘含三种武器",
+      "passed": true,
+      "data": [
+        "\n        \n        \n        \n        \n        \n        \n        GBU-53\n        4\n        \n          \n          1\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高速直飞\n        \n        \n          \n          M\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        停航待命\n        \n        \n          \n          X\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        撤离战区\n        \n        \n          \n          T\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        M61\n        48\n        \n          \n          3\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        GBU-55\n        1\n        \n          \n          2\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        热诱弹\n        \n        \n          \n          C\n        \n      ",
+        "\n        \n        \n        \n        \n        \n        \n        高空 340m\n        \n        \n          \n          V\n        \n      "
+      ]
+    },
+    {
+      "name": "轮盘选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F22_01",
+        "mode": "targeting",
+        "active": "f22_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            0,
+            4
+          ],
+          [
+            "f22_gbu55",
+            1,
+            0,
+            1
+          ],
+          [
+            "f22_m61",
+            48,
+            0,
+            48
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "手柄扳机加西键选炮",
+      "passed": true,
+      "data": {
+        "id": "US_F22_01",
+        "mode": "targeting",
+        "active": "f22_m61",
+        "flight": "orbit",
+        "phase": null,
+        "queue": 0,
+        "weapons": [
+          [
+            "f22_gbu53",
+            4,
+            0,
+            4
+          ],
+          [
+            "f22_gbu55",
+            1,
+            0,
+            1
+          ],
+          [
+            "f22_m61",
+            48,
+            0,
+            48
+          ]
+        ],
+        "path": null,
+        "events": [],
+        "preview": null,
+        "fog": {
+          "visible": true,
+          "explored": true,
+          "liveAlpha": 1,
+          "exploredAlpha": 1,
+          "penetrationTier": 128,
+          "ewPulse": 0
+        },
+        "focus": {
+          "x": 1650,
+          "z": 85,
+          "span": 1600,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "control 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 912.4
+    },
+    {
+      "name": "b 出动 US_F15C",
+      "passed": true,
+      "data": [
+        [
+          "f15c_m61",
+          94,
+          0,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "f15c_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F15C_01_proj_1",
+          "weaponId": "f15c_m61",
+          "x": 1171.450047260697,
+          "y": 274.49620616041574,
+          "z": 518.4851425534183,
+          "vx": 425.8286740044994,
+          "vz": -377.5824767416011,
+          "targetX": 1570.3294916987977,
+          "targetZ": 164.79855978783257,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          93
+        ]
+      }
+    },
+    {
+      "name": "f15c_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 267.29369074106216,
+        "blast": true,
+        "range": 521.720771126892,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 0,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 0,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 2,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 0,
+          "totalGroundDrawCalls": 1,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f15c_m61",
+            "origin": {
+              "x": 1268.6398863228,
+              "y": 260.29675521082567,
+              "z": 431.0068618812678
+            },
+            "targetPos": {
+              "x": 1698.8582804596551,
+              "y": 0.3013937431444375,
+              "z": 46.00543369924809
+            },
+            "simNowSec": 80.97979999999977
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f15c_m61",
+            "origin": {
+              "x": 1283.2125318721835,
+              "y": 256.1333599597041,
+              "z": 417.92595716615466
+            },
+            "targetPos": {
+              "x": 1717.6558805757895,
+              "y": 0.30082781615040294,
+              "z": 29.521063829305305
+            },
+            "simNowSec": 81.05979999999978
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f15c_m61",
+            "origin": {
+              "x": 1305.0712014400765,
+              "y": 249.88891287188855,
+              "z": 398.30437057130575
+            },
+            "targetPos": {
+              "x": 1729.6835368860231,
+              "y": 0.30122074037903984,
+              "z": 5.4951495024133505
+            },
+            "simNowSec": 81.1797999999998
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15c_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1570.3294916987977,
+              "y": 0.12518296859792186,
+              "z": 164.79855978783257
+            },
+            "simNowSec": 81.21979999999981
+          },
+          {
+            "type": "impact",
+            "weaponId": "f15c_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1580.0228224671143,
+              "y": 0.12572412349118264,
+              "z": 138.92315136131396
+            },
+            "simNowSec": 81.33979999999983
+          }
+        ]
+      }
+    },
+    {
+      "name": "f15c_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F15C_01",
+          "slug": "US_F15C",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.524,
+          "rate": 0.935,
+          "filterHz": 3032,
+          "dopplerMul": 0.8902,
+          "cosAspect": -0.7363,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 565,
+          "distGain": 0.4792,
+          "bucket": "mid",
+          "panVal": 0.267,
+          "panLane": 3,
+          "delayMs": 1650,
+          "scheduledAtMs": 3547.5,
+          "playAtMs": 5197.5,
+          "pitchRate": 1.0483,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 853,
+            "distGain": 0.3476,
+            "bucket": "far",
+            "panVal": 0.113,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 3846.9000000059605,
+            "playAtMs": 4266.9000000059605,
+            "pitchRate": 1.0189,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f15c_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 727.7
+    },
+    {
+      "name": "b 出动 US_F16CJ",
+      "passed": true,
+      "data": [
+        [
+          "f16cj_m61",
+          51,
+          0,
+          51
+        ]
+      ]
+    },
+    {
+      "name": "f16cj_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F16CJ_01_proj_1",
+          "weaponId": "f16cj_m61",
+          "x": 1277.3387597549292,
+          "y": 278.7971382331806,
+          "z": -458.14749993342247,
+          "vx": 319.61598060276447,
+          "vz": 475.2544100071417,
+          "targetX": 1588.9989409542698,
+          "targetZ": 5.276998614102187,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          50
+        ]
+      }
+    },
+    {
+      "name": "f16cj_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 263.043932557106,
+        "blast": true,
+        "range": 547.0203820774769,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 0,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 0,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 2,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 0,
+          "totalGroundDrawCalls": 1,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f16cj_m61",
+            "origin": {
+              "x": 1341.558305000573,
+              "y": 267.85852785238103,
+              "z": -365.34020821973286
+            },
+            "targetPos": {
+              "x": 1680.283510832544,
+              "y": 0.29877925962096014,
+              "z": 133.6508029838794
+            },
+            "simNowSec": 81.25409999999972
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f16cj_m61",
+            "origin": {
+              "x": 1351.5393633271872,
+              "y": 264.1114133141623,
+              "z": -350.81241077100185
+            },
+            "targetPos": {
+              "x": 1692.7857931794397,
+              "y": 0.30233436657548085,
+              "z": 152.35981568507958
+            },
+            "simNowSec": 81.33409999999974
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f16cj_m61",
+            "origin": {
+              "x": 1366.5111746388793,
+              "y": 258.491085046485,
+              "z": -329.02090405615274
+            },
+            "targetPos": {
+              "x": 1713.6409648709193,
+              "y": 0.30122074037903984,
+              "z": 165.32981527178586
+            },
+            "simNowSec": 81.45409999999976
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16cj_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1587.1481351658163,
+              "y": 1.940516580744303,
+              "z": 2.5249346798427403
+            },
+            "simNowSec": 81.53409999999977
+          },
+          {
+            "type": "impact",
+            "weaponId": "f16cj_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1611.9870112459794,
+              "y": 0.14877925962096014,
+              "z": 16.163213127932817
+            },
+            "simNowSec": 81.65409999999979
+          }
+        ]
+      }
+    },
+    {
+      "name": "f16cj_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F16CJ_01",
+          "slug": "US_F16CJ",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.4888,
+          "rate": 0.967,
+          "filterHz": 3347,
+          "dopplerMul": 0.9208,
+          "cosAspect": -0.4262,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 200,
+          "distGain": 1,
+          "bucket": "near",
+          "panVal": 0.586,
+          "panLane": 4,
+          "delayMs": 587,
+          "scheduledAtMs": 3267,
+          "playAtMs": 3854,
+          "pitchRate": 1.0419,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 626,
+            "distGain": 0.4422,
+            "bucket": "mid",
+            "panVal": 0.138,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 3526.5,
+            "playAtMs": 3946.5,
+            "pitchRate": 1.0248,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 0,
+          "events": [
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f16cj_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 752.1
+    },
+    {
+      "name": "b 出动 US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          0,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          0,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          0,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "f22_gbu53 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F22_01_proj_1",
+          "weaponId": "f22_gbu53",
+          "x": 1040.0173015123414,
+          "y": 332.9926647648194,
+          "z": 603.3960256229043,
+          "vx": 177.58995001318354,
+          "vz": -151.11567559099078,
+          "targetX": 1650.5944931163956,
+          "targetZ": 85.80184803472304,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          3,
+          1,
+          48
+        ]
+      }
+    },
+    {
+      "name": "f22_gbu53 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 795.8225364664044,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 1,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 1,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 7,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 1,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f22_gbu53",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1025.679992265386,
+              "y": 337.48965099752274,
+              "z": 615.597692642075
+            },
+            "simNowSec": 148.9191999999974
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_gbu53",
+            "tier": "medium",
+            "pos": {
+              "x": 1647.8513125456116,
+              "y": 0.14877925962096014,
+              "z": 88.12581980550115
+            },
+            "simNowSec": 153.24919999999784
+          }
+        ]
+      }
+    },
+    {
+      "name": "f22_gbu53 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F22_01",
+          "slug": "US_F22",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "入航切入",
+          "playing": true,
+          "targetGain": 0.479,
+          "rate": 0.889,
+          "filterHz": 3029,
+          "dopplerMul": 0.8463,
+          "cosAspect": -0.7426,
+          "throttleLevel": 0.7,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 347,
+          "distGain": 0.4369,
+          "bucket": "mid",
+          "panVal": 0.033,
+          "panLane": 2,
+          "delayMs": 1020,
+          "scheduledAtMs": 3579.2000000178814,
+          "playAtMs": 4599.200000017881,
+          "pitchRate": 0.9985,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Small",
+            "powerTier": "medium",
+            "distMeters": 893,
+            "distGain": 0.3354,
+            "bucket": "far",
+            "panVal": 0.132,
+            "panLane": 2,
+            "delayMs": 1650,
+            "scheduledAtMs": 3878.100000023842,
+            "playAtMs": 5528.100000023842,
+            "pitchRate": 0.9889,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 1,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f22_gbu53 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f22_gbu55 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F22_01_proj_2",
+          "weaponId": "f22_gbu55",
+          "x": 908.1007304410218,
+          "y": 332.9493983308172,
+          "z": -231.4044006923318,
+          "vx": 214.5127219563375,
+          "vz": 92.0861053515916,
+          "targetX": 1650.073972866877,
+          "targetZ": 85.48590324756047,
+          "age": 0.08
+        },
+        "ordnance": 1,
+        "ammo": [
+          3,
+          0,
+          48
+        ]
+      }
+    },
+    {
+      "name": "f22_gbu55 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 630,
+        "blast": true,
+        "range": 802.1844949452801,
+        "kills": 420,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 2,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 0,
+          "activeRubbleCount": 23,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 2,
+            "concrete": 0,
+            "mixed": 0
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f22_gbu53",
+            "pylonIndex": 0,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.5944931163956,
+              "y": -0.001220740379039853,
+              "z": 85.80184803472304
+            },
+            "origin": {
+              "x": 1025.679992265386,
+              "y": 337.48965099752274,
+              "z": 615.597692642075
+            },
+            "simNowSec": 148.9191999999974
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_gbu53",
+            "tier": "medium",
+            "pos": {
+              "x": 1647.8513125456116,
+              "y": 0.14877925962096014,
+              "z": 88.12581980550115
+            },
+            "simNowSec": 153.24919999999784
+          },
+          {
+            "type": "bomb_dropped",
+            "weaponId": "f22_gbu55",
+            "pylonIndex": 4,
+            "dropIndex": 0,
+            "targetPos": {
+              "x": 1650.073972866877,
+              "y": -0.001220740379039853,
+              "z": 85.48590324756047
+            },
+            "origin": {
+              "x": 890.7864634988941,
+              "y": 337.44638482587214,
+              "z": -238.8384812005558
+            },
+            "simNowSec": 161.8382999999997
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_gbu55",
+            "tier": "heavy",
+            "pos": {
+              "x": 1646.7379993614575,
+              "y": 0.14877925962096014,
+              "z": 84.0623381204659
+            },
+            "simNowSec": 166.16830000000013
+          }
+        ]
+      }
+    },
+    {
+      "name": "f22_gbu55 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F22_01",
+          "slug": "US_F22",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "加载",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 1,
+          "filterHz": 3800,
+          "dopplerMul": 1,
+          "cosAspect": 0,
+          "throttleLevel": 0.55,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "BA_DropBomb",
+          "powerTier": "small",
+          "distMeters": 325,
+          "distGain": 0.4598,
+          "bucket": "mid",
+          "panVal": 0.031,
+          "panLane": 2,
+          "delayMs": 956,
+          "scheduledAtMs": 4952.300000011921,
+          "playAtMs": 5908.300000011921,
+          "pitchRate": 1.0097,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_Cruise_Ballistic_Big",
+            "powerTier": "heavy",
+            "distMeters": 709,
+            "distGain": 0.5378,
+            "bucket": "mid",
+            "panVal": 0.238,
+            "panLane": 3,
+            "delayMs": 1794,
+            "scheduledAtMs": 5230.5,
+            "playAtMs": 7024.5,
+            "pitchRate": 1.0421,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": true,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f22_gbu55 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 420,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "f22_m61 实际离架",
+      "passed": true,
+      "data": {
+        "p": {
+          "id": "US_F22_01_proj_3",
+          "weaponId": "f22_m61",
+          "x": 1146.967991129428,
+          "y": 274.1134016931416,
+          "z": 499.38674296213077,
+          "vx": 444.41082597356535,
+          "vz": -357.84111468045865,
+          "targetX": 1566.735613006888,
+          "targetZ": 161.38842037326918,
+          "age": 0.08
+        },
+        "ordnance": 0,
+        "ammo": [
+          3,
+          0,
+          47
+        ]
+      }
+    },
+    {
+      "name": "f22_m61 目标侧生命损失与迷雾隔离",
+      "passed": true,
+      "data": {
+        "count": 420,
+        "hp": 36864,
+        "damage": 269.2154906988144,
+        "blast": true,
+        "range": 527.5206006071685,
+        "kills": 0,
+        "leaks": 0,
+        "craters": {
+          "version": "2.2-v2-faithful",
+          "activeCraters": 4,
+          "maxCraters": 512,
+          "majorCraterSlots": 192,
+          "lightCraterSlots": 320,
+          "activeMajorCraters": 2,
+          "activeLightCraters": 2,
+          "activeRubbleCount": 23,
+          "maxRubbleSlots": 1536,
+          "dedupedCraters": 0,
+          "waterBlockedCount": 0,
+          "buildingBlockedCount": 0,
+          "buildingShrunkCount": 0,
+          "softEvictedCount": 0,
+          "materialCounts": {
+            "mud": 3,
+            "concrete": 0,
+            "mixed": 1
+          },
+          "craterDrawCalls": 1,
+          "rubbleDrawCalls": 1,
+          "totalGroundDrawCalls": 2,
+          "renderOrder": 0,
+          "inPass1SceneRoot": true,
+          "pomEnabled": true,
+          "pomScale": 0.18,
+          "l2Enabled": true,
+          "atlasReady": true,
+          "hasHeightMap": true,
+          "fogEnabled": true,
+          "composerFogActive": true
+        },
+        "events": [
+          {
+            "type": "gun_fired",
+            "weaponId": "f22_m61",
+            "origin": {
+              "x": 1247.9630460472813,
+              "y": 259.76797137833023,
+              "z": 416.5110849164254
+            },
+            "targetPos": {
+              "x": 1700.7352376715316,
+              "y": 0.30122074037903984,
+              "z": 48.80264446900192
+            },
+            "simNowSec": 172.92910000000163
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f22_m61",
+            "origin": {
+              "x": 1263.1369485416183,
+              "y": 255.6049126118142,
+              "z": 404.13272101193905
+            },
+            "targetPos": {
+              "x": 1720.2909249317152,
+              "y": 0.30122074037903984,
+              "z": 33.225118480672414
+            },
+            "simNowSec": 173.0091000000016
+          },
+          {
+            "type": "gun_fired",
+            "weaponId": "f22_m61",
+            "origin": {
+              "x": 1285.8979607463339,
+              "y": 249.36073385631192,
+              "z": 385.5654689425186
+            },
+            "targetPos": {
+              "x": 1733.440666453278,
+              "y": 0.30122074037903984,
+              "z": 9.794510859948408
+            },
+            "simNowSec": 173.12910000000159
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1566.735613006888,
+              "y": 0.12777656760834183,
+              "z": 161.38842037326918
+            },
+            "simNowSec": 173.16910000000158
+          },
+          {
+            "type": "impact",
+            "weaponId": "f22_m61",
+            "tier": "light",
+            "pos": {
+              "x": 1577.6543681191092,
+              "y": 0.10114113176214992,
+              "z": 135.9884493957375
+            },
+            "simNowSec": 173.28910000000155
+          }
+        ]
+      }
+    },
+    {
+      "name": "f22_m61 推进、发射、命中声音",
+      "passed": true,
+      "data": {
+        "engine": {
+          "id": "US_F22_01",
+          "slug": "US_F22",
+          "kind": "plane",
+          "isTransport": false,
+          "state": "加载",
+          "playing": true,
+          "targetGain": 0,
+          "rate": 1,
+          "filterHz": 3800,
+          "dopplerMul": 1,
+          "cosAspect": 0,
+          "throttleLevel": 0.55,
+          "afterburnerActive": false
+        },
+        "fire": {
+          "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+          "powerTier": "medium",
+          "distMeters": 554,
+          "distGain": 0.4867,
+          "bucket": "mid",
+          "panVal": 0.28,
+          "panLane": 3,
+          "delayMs": 1629,
+          "scheduledAtMs": 6264.100000023842,
+          "playAtMs": 7893.100000023842,
+          "pitchRate": 1.0149,
+          "concurrencyCount": 1,
+          "concurrencyScale": 1,
+          "subPunch": false,
+          "audible": true,
+          "played": true
+        },
+        "sound": {
+          "impact": {
+            "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+            "powerTier": "medium",
+            "distMeters": 848,
+            "distGain": 0.3492,
+            "bucket": "far",
+            "panVal": 0.118,
+            "panLane": 2,
+            "delayMs": 420,
+            "scheduledAtMs": 6508.300000011921,
+            "playAtMs": 6928.300000011921,
+            "pitchRate": 1.0293,
+            "concurrencyCount": 1,
+            "concurrencyScale": 1,
+            "subPunch": false,
+            "audible": true,
+            "played": true
+          },
+          "whistle": 2,
+          "events": [
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Small",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Small",
+            "BA_DropBomb",
+            "BA_Whistle_Bomb_Big",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_Cruise_Ballistic_Big",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "SFX_AIR_PLANEGUN_20mm_M61_US",
+            "BA_Chaff_Trap",
+            "SFX_Explosion_20-30mm_SupFAST_HE",
+            "GAU8_GROUND_MACH_CRACK"
+          ]
+        }
+      }
+    },
+    {
+      "name": "f22_m61 完成打击且无待结算弹体",
+      "passed": true,
+      "data": {
+        "ground": 0,
+        "heli": 0,
+        "fixed_wing": 0,
+        "crush": 0,
+        "other": 0,
+        "flame": 0,
+        "residual_fire": 0,
+        "cook_off": 0
+      }
+    },
+    {
+      "name": "combat 无运行错误",
+      "passed": true,
+      "data": []
+    },
+    {
+      "name": "战场加载与迷雾",
+      "passed": true,
+      "data": 740.6
+    },
+    {
+      "name": "api 出动 US_F22",
+      "passed": true,
+      "data": [
+        [
+          "f22_gbu53",
+          4,
+          0,
+          4
+        ],
+        [
+          "f22_gbu55",
+          1,
+          0,
+          1
+        ],
+        [
+          "f22_m61",
+          48,
+          0,
+          48
+        ]
+      ]
+    },
+    {
+      "name": "F-22 混合精投跟拍就绪",
+      "passed": true,
+      "data": {
+        "first": {
+          "id": "US_F22_01_proj_1",
+          "weaponId": "f22_gbu53",
+          "x": 769.0991952692486,
+          "y": 338.572019294106,
+          "z": 87.20310697767917,
+          "vx": 239.65295077605464,
+          "vz": -0.01581812361706915,
+          "targetX": 1530.6007509386734,
+          "targetZ": 86.0125714229202,
+          "age": 0.025
+        },
+        "drops": [
+          {
+            "x": 1530.6007509386734,
+            "z": 86.0125714229202
+          },
+          {
+            "x": 1665.7697121401754,
+            "y": -0.001220740379039853,
+            "z": 86.01257142291998
+          },
+          {
+            "x": 1785.9198998748436,
+            "y": -0.001220740379039853,
+            "z": 86.01257142291998
+          }
+        ]
+      }
+    },
+    {
+      "name": "F-22 指令盘与每帧库存一致",
+      "passed": true,
+      "data": [
+        {
+          "ammo53": 2,
+          "ammo55": 0,
+          "shots": 3,
+          "hud53": 2,
+          "hud55": 0,
+          "hits": 2,
+          "kills": 454,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo53": 2,
+          "ammo55": 0,
+          "shots": 3,
+          "hud53": 2,
+          "hud55": 0,
+          "hits": 2,
+          "kills": 454,
+          "blast": 0,
+          "leaks": 0
+        },
+        {
+          "ammo53": 2,
+          "ammo55": 0,
+          "shots": 3,
+          "hud53": 2,
+          "hud55": 0,
+          "hits": 2,
+          "kills": 454,
+          "blast": 0,
+          "leaks": 0
+        }
+      ]
+    },
+    {
+      "name": "F-22 实弹命中、击杀与迷雾隔离",
+      "passed": true,
+      "data": {
+        "ammo53": 2,
+        "ammo55": 0,
+        "shots": 3,
+        "hud53": 2,
+        "hud55": 0,
+        "hits": 2,
+        "kills": 454,
+        "blast": 0,
+        "leaks": 0
+      }
+    },
+    {
+      "name": "film 无运行错误",
+      "passed": true,
+      "data": []
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "画幅-US_F15C-960.png",
+    "画幅-US_F15C-1280.png",
+    "01-F15C扫射排队.png",
+    "画幅-US_F16CJ-960.png",
+    "画幅-US_F16CJ-1280.png",
+    "02-F16CJ迷雾扫射.png",
+    "画幅-US_F22-960.png",
+    "画幅-US_F22-1280.png",
+    "03-F22轻重精投.png",
+    "04-F8架次统计.png",
+    "05-战区越界拒绝.png",
+    "05b-迷雾禁锁拒绝.png",
+    "画幅-US_F22-960.png",
+    "画幅-US_F22-1280.png",
+    "06-F22三武器轮盘.png",
+    "07-F22手柄选炮.png",
+    "10-命中-f15c_m61.png",
+    "10-命中-f16cj_m61.png",
+    "10-命中-f22_gbu53.png",
+    "10-命中-f22_gbu55.png",
+    "10-命中-f22_m61.png",
+    "F22跟拍-5.png",
+    "F22跟拍-20.png",
+    "F22跟拍-45.png",
+    "F22跟拍-70.png",
+    "F22跟拍-90.png"
+  ],
+  "passed": true
+}

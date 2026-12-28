@@ -1,0 +1,640 @@
+{
+  "checks": [
+    {
+      "name": "武器库",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": {
+        "meshes": 93,
+        "weapons": [
+          [
+            "b52h_mk82",
+            45,
+            45
+          ],
+          [
+            "b52h_mk84",
+            18,
+            18
+          ]
+        ],
+        "cost": 350,
+        "pylons": {
+          "hiddenStock": 2,
+          "hiddenTriangles": 2378,
+          "mounts": 63
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_B2",
+      "passed": true,
+      "data": {
+        "meshes": 3,
+        "weapons": [
+          [
+            "b2_gbu56",
+            16,
+            16
+          ]
+        ],
+        "cost": 650,
+        "pylons": {
+          "hiddenStock": 0,
+          "hiddenTriangles": 0,
+          "mounts": 16
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F117",
+      "passed": true,
+      "data": {
+        "meshes": 2,
+        "weapons": [
+          [
+            "f117_gbu56",
+            2,
+            2
+          ]
+        ],
+        "cost": 240,
+        "pylons": {
+          "hiddenStock": 2,
+          "hiddenTriangles": 496,
+          "mounts": 2
+        }
+      }
+    },
+    {
+      "name": "武器库",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": {
+        "meshes": 83,
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            94
+          ]
+        ],
+        "cost": 425,
+        "pylons": {
+          "hiddenStock": 6,
+          "hiddenTriangles": 1864,
+          "mounts": 11
+        }
+      }
+    },
+    {
+      "name": "增援",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": {
+        "names": [
+          "Mk.82 自由落体航弹",
+          "Mk.84 自由落体航弹"
+        ],
+        "badge": "350 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": [
+        350,
+        350,
+        77,
+        77
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_B2",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-56 LJDAM 重型航弹"
+        ],
+        "badge": "650 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_B2",
+      "passed": true,
+      "data": [
+        650,
+        650,
+        143,
+        143
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F117",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-56 LJDAM 重型航弹"
+        ],
+        "badge": "240 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F117",
+      "passed": true,
+      "data": [
+        240,
+        240,
+        53,
+        53
+      ]
+    },
+    {
+      "name": "增援",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": {
+        "names": [
+          "GBU-54 LJDAM 制导航弹",
+          "GBU-56 LJDAM 重型航弹",
+          "M61 20mm 机炮"
+        ],
+        "badge": "425 点"
+      }
+    },
+    {
+      "name": "实扣与复飞",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": [
+        425,
+        425,
+        94,
+        94
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "b52h_mk82",
+            45,
+            45
+          ],
+          [
+            "b52h_mk84",
+            18,
+            18
+          ]
+        ],
+        "mounts": 63,
+        "internal": 45,
+        "stock": 2,
+        "id": "US_B52H_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": {
+        "x": 229.57,
+        "y": 440,
+        "z": 257.44,
+        "view": {
+          "x": 229.57,
+          "z": -140.35850677078577,
+          "span": 165,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_B52H",
+      "passed": true,
+      "data": [
+        [
+          "b52h_mk82",
+          45,
+          45
+        ],
+        [
+          "b52h_mk84",
+          18,
+          18
+        ]
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_B2",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "b2_gbu56",
+            16,
+            16
+          ]
+        ],
+        "mounts": 16,
+        "internal": 16,
+        "stock": 0,
+        "id": "US_B2_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_B2",
+      "passed": true,
+      "data": {
+        "x": 239.29,
+        "y": 440,
+        "z": 241.19,
+        "view": {
+          "x": 239.29,
+          "z": -156.60850677078577,
+          "span": 165,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_B2",
+      "passed": true,
+      "data": [
+        [
+          "b2_gbu56",
+          16,
+          16
+        ]
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F117",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f117_gbu56",
+            2,
+            2
+          ]
+        ],
+        "mounts": 2,
+        "internal": 2,
+        "stock": 2,
+        "id": "US_F117_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_F117",
+      "passed": true,
+      "data": {
+        "x": 242.08,
+        "y": 440,
+        "z": 236.09,
+        "view": {
+          "x": 242.08,
+          "z": -161.70850677078576,
+          "span": 95,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F117",
+      "passed": true,
+      "data": [
+        [
+          "f117_gbu56",
+          2,
+          2
+        ]
+      ]
+    },
+    {
+      "name": "试飞",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": {
+        "weapons": [
+          [
+            "f15ex_gbu54",
+            9,
+            9
+          ],
+          [
+            "f15ex_gbu56",
+            2,
+            2
+          ],
+          [
+            "f15ex_m61",
+            94,
+            94
+          ]
+        ],
+        "mounts": 11,
+        "internal": 0,
+        "stock": 6,
+        "id": "US_F15EX_01"
+      }
+    },
+    {
+      "name": "近景",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": {
+        "x": 137.28,
+        "y": 340,
+        "z": 215.27,
+        "view": {
+          "x": 137.28,
+          "z": -92.48810234100173,
+          "span": 95,
+          "angle": 0,
+          "w": 960,
+          "h": 540
+        }
+      }
+    },
+    {
+      "name": "试飞键盘",
+      "slug": "US_F15EX",
+      "passed": true,
+      "data": [
+        [
+          "f15ex_gbu54",
+          9,
+          9
+        ],
+        [
+          "f15ex_gbu56",
+          2,
+          2
+        ],
+        [
+          "f15ex_m61",
+          94,
+          94
+        ]
+      ]
+    },
+    {
+      "name": "混编与机炮扫射",
+      "slug": "US_A10",
+      "passed": true,
+      "data": {
+        "before": 1150,
+        "after": 1142
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "B52H",
+      "passed": true,
+      "data": {
+        "title": "B-52H 同温层堡垒轰炸机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          1200,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "B2",
+      "passed": true,
+      "data": {
+        "title": "B-2 幽灵轰炸机",
+        "cover": 1200,
+        "photos": [
+          1000,
+          1200,
+          999,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F117",
+      "passed": true,
+      "data": {
+        "title": "F-117 夜鹰攻击机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          1200,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "活体图鉴",
+      "slug": "F15EX",
+      "passed": true,
+      "data": {
+        "title": "F-15EX 鹰 II 战斗机",
+        "cover": 1200,
+        "photos": [
+          1200,
+          1200,
+          1200,
+          1200,
+          1200
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "B52H",
+      "passed": true,
+      "data": {
+        "title": "B-52H 同温层堡垒轰炸机",
+        "cover": 640,
+        "photos": [
+          640,
+          640,
+          640,
+          640,
+          640
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "B2",
+      "passed": true,
+      "data": {
+        "title": "B-2 幽灵轰炸机",
+        "cover": 640,
+        "photos": [
+          640,
+          640,
+          640,
+          640,
+          640
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F117",
+      "passed": true,
+      "data": {
+        "title": "F-117 夜鹰攻击机",
+        "cover": 640,
+        "photos": [
+          640,
+          640,
+          640,
+          640,
+          640
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "离线图鉴",
+      "slug": "F15EX",
+      "passed": true,
+      "data": {
+        "title": "F-15EX 鹰 II 战斗机",
+        "cover": 640,
+        "photos": [
+          640,
+          640,
+          640,
+          640,
+          640
+        ],
+        "fontErrors": 0
+      }
+    },
+    {
+      "name": "玩家百科",
+      "slug": "b-52h",
+      "passed": true,
+      "data": [
+        1200,
+        1200,
+        1200,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "玩家百科",
+      "slug": "b-2",
+      "passed": true,
+      "data": [
+        1000,
+        1200,
+        999,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "玩家百科",
+      "slug": "f-117",
+      "passed": true,
+      "data": [
+        1200,
+        1200,
+        1200,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "玩家百科",
+      "slug": "f-15ex",
+      "passed": true,
+      "data": [
+        1200,
+        1200,
+        1200,
+        1200,
+        1200
+      ]
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombLine",
+      "passed": true,
+      "data": {
+        "label": "拖线布弹"
+      }
+    },
+    {
+      "name": "手柄规范",
+      "slug": "bombPlan",
+      "passed": true,
+      "data": {
+        "label": "提交计划"
+      }
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "screenshots": [
+    "图鉴与试飞/增援-US_F15EX.webp",
+    "图鉴与试飞/武器库-US_B2.webp",
+    "图鉴与试飞/武器库-US_B52H.webp",
+    "图鉴与试飞/武器库-US_F117.webp",
+    "图鉴与试飞/武器库-US_F15EX.webp",
+    "图鉴与试飞/活体图鉴-F15EX.webp",
+    "图鉴与试飞/离线图鉴-F15EX.webp",
+    "图鉴与试飞/近景-US_B2.webp",
+    "图鉴与试飞/近景-US_B52H.webp",
+    "图鉴与试飞/近景-US_F117.webp",
+    "图鉴与试飞/近景-US_F15EX.webp"
+  ]
+}
