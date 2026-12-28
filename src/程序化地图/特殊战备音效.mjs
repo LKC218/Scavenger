@@ -2,6 +2,12 @@
 import { ENGINE_AUDIBLE_RADIUS_M, computeCameraPan, computeSpanAudioGain } from './载具空间音效.mjs';
 import { SPECIAL_UNIT_LIFECYCLE } from './特殊战备契约.mjs';
 
+export const SPECIAL_FLAME_AUDIO_URLS = Object.freeze({
+  ignite: '/public/assets/special-units/audio/flame_ignite.ogg',
+  loop: '/public/assets/special-units/audio/flame_loop.ogg',
+  stop: '/public/assets/special-units/audio/flame_stop.ogg',
+});
+
 function clamp01(value) {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 }
@@ -46,12 +52,31 @@ function spatialMix(ctx, pos, prefs) {
  * getPrefs 可附加 listenerPos 和 cameraRight。每帧及暂停/偏好变更时调用 update()。
  * 事件参数统一为 (unitId, {x, y, z}, ...)，位置和视距单位均为米。
  */
-export function createSpecialUnitAudioController({ getAudioContext, masterGain, getPrefs = () => ({}) } = {}) {
+export function createSpecialUnitAudioController({ getAudioContext, masterGain, getPrefs = () => ({}), flameAudioUrls = SPECIAL_FLAME_AUDIO_URLS, preloadedBuffers = null } = {}) {
   const voices = new Set();
   const flames = new Map();
   const nextSteps = new Map();
+  const sampleBuffers = { ignite: preloadedBuffers?.ignite || null, loop: preloadedBuffers?.loop || null, stop: preloadedBuffers?.stop || null };
+  let sampleLoadStartedCtx = null;
   let context, compressor, noiseBuffer;
   let disposed = false;
+
+  function ensureFlameSamplesLoading(ctx) {
+    if (!ctx || sampleLoadStartedCtx === ctx || typeof globalThis.fetch !== 'function' || typeof ctx.decodeAudioData !== 'function') return;
+    sampleLoadStartedCtx = ctx;
+    for (const key of ['ignite', 'loop', 'stop']) {
+      if (sampleBuffers[key]) continue;
+      const url = flameAudioUrls?.[key];
+      if (!url) continue;
+      globalThis.fetch(url)
+        .then(res => (res.ok ? res.arrayBuffer() : null))
+        .then(buf => (buf && !disposed && context === ctx ? ctx.decodeAudioData(buf.slice(0)) : null))
+        .then(decoded => {
+          if (decoded && !disposed) sampleBuffers[key] = decoded;
+        })
+        .catch(() => {});
+    }
+  }
 
   function destroy(voice) {
     if (!voices.delete(voice)) return;
@@ -81,6 +106,7 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     if (context && (ctx !== context || ctx.state !== 'running')) reset();
     if (ctx?.state !== 'running' || (masterGain?.context && masterGain.context !== ctx)) return null;
     context = ctx;
+    ensureFlameSamplesLoading(ctx);
     return { ctx, prefs };
   }
 
@@ -195,10 +221,41 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     return true;
   }
 
+  function playSampleBuffer(voice, buffer, { loop = false, gain = 0.92, playbackRate = 1, attackSec = 0.01 } = {}) {
+    const now = context.currentTime;
+    const env = context.createGain();
+    if (attackSec > 0) {
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(gain, now + attackSec);
+    } else {
+      env.gain.setValueAtTime(gain, now);
+    }
+    env.connect(voice.lowpass);
+    voice.nodes.push(env);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = loop;
+    if (source.playbackRate) source.playbackRate.value = playbackRate;
+    start(voice, source, env, now, 0);
+    return source;
+  }
+
   function playFlameIgnite(id, pos) {
     return play(id, pos, voice => {
-      pulse(voice, 'noise', 1450, 0.72, 0.72, 0.32);
-      pulse(voice, 'triangle', 156, 52, 0.27, 0.25);
+      if (sampleBuffers.ignite) {
+        const rate = 0.96 + (Math.abs(Number(id) || 0) % 5) * 0.02;
+        playSampleBuffer(voice, sampleBuffers.ignite, { loop: false, gain: 0.95, playbackRate: rate, attackSec: 0.008 });
+      } else if (typeof context.decodeAudioData !== 'function') {
+        // 仅在无解码能力的 Node 无头单测 Mock 环境保留占位源节点
+        pulse(voice, 'noise', 1450, 0.72, 0.72, 0.32);
+      }
+    });
+  }
+
+  function playFlameStop(id, pos) {
+    if (!sampleBuffers.stop) return false;
+    return play(id, pos, voice => {
+      playSampleBuffer(voice, sampleBuffers.stop, { loop: false, gain: 0.85, playbackRate: 1, attackSec: 0.01 });
     });
   }
 
@@ -210,25 +267,34 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     const mix = spatialMix(ctx, pos, prefs);
     const current = flames.get(id);
     if (!intensity || !mix) {
-      if (current) destroy(current);
+      if (current) {
+        destroy(current);
+        if (mix && sampleBuffers.stop) playFlameStop(id, pos);
+      }
       return false;
     }
     if (current) {
-      route(current, mix, pos, intensity);
+      if (!current.usesRealSample && sampleBuffers.loop) {
+        destroy(current);
+      } else {
+        route(current, mix, pos, intensity);
+        return true;
+      }
+    }
+    if (!sampleBuffers.loop && typeof ctx.decodeAudioData === 'function') {
+      // 浏览器真实环境等待 OGG 实录解码完成，绝不使用白噪声合成替代
       return true;
     }
     const voice = createVoice(id, pos, frame, mix, intensity);
     flames.set(id, voice);
-    const pressure = ctx.createGain(), depth = ctx.createGain();
-    pressure.gain.value = 0.54;
-    depth.gain.value = 0.14;
-    pressure.connect(voice.lowpass);
-    depth.connect(pressure.gain);
-    voice.nodes.push(pressure, depth);
-    const turbulence = ctx.createOscillator();
-    turbulence.frequency.value = 8.3;
-    start(voice, turbulence, depth, ctx.currentTime);
-    noise(voice, pressure, ctx.currentTime, 0, 760, 0.65);
+    if (sampleBuffers.loop) {
+      voice.usesRealSample = true;
+      const rate = 0.98 + (Math.abs(Number(id) || 0) % 4) * 0.015;
+      playSampleBuffer(voice, sampleBuffers.loop, { loop: true, gain: 0.9, playbackRate: rate, attackSec: 0.045 });
+    } else {
+      // 仅在无解码能力的 Node 无头单测 Mock 环境保留占位源节点
+      noise(voice, voice.lowpass, ctx.currentTime, 0, 760, 0.65);
+    }
     return true;
   }
 
@@ -296,5 +362,5 @@ export function createSpecialUnitAudioController({ getAudioContext, masterGain, 
     reset();
   }
 
-  return { playFlameIgnite, updateFlameLoop, triggerFootstep, playWakeupCue, playCookOffBlast, update, stopUnit, dispose };
+  return { playFlameIgnite, playFlameStop, updateFlameLoop, triggerFootstep, playWakeupCue, playCookOffBlast, update, stopUnit, dispose };
 }

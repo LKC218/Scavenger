@@ -779,7 +779,7 @@ test('攻防倍率独立作用一次，容量和时间保留显式零值', () =>
 test('载具血量依原值、精校、原型回退，空军保留正血量并排除履带碾压', () => {
   const tank = {slug: 'US_M1A2', role: 'ground', archetype: 'recon'};
   assert.deepEqual(deriveVehicleCombatStats({hp: 12.345}, tank, {hpScale: 2}), {
-    maxHp: 24.69, smokeHp: 13.58, fireHp: 6.173, usesFuelConstraint: false, canTrackedCrush: true,
+    maxHp: 24.69, smokeHp: 13.58, fireHp: 6.173, opticsM: 1400, usesFuelConstraint: false, canTrackedCrush: true,
   });
   assert.equal(deriveVehicleCombatStats({hp: 0}, tank).maxHp, 20, '型号优先于原型');
   assert.equal(deriveVehicleCombatStats({hp: NaN}, {archetype: 'recon'}).maxHp, 10);
@@ -787,7 +787,7 @@ test('载具血量依原值、精校、原型回退，空军保留正血量并�
   assert.equal(deriveVehicleCombatStats({}, {...tank, role: 'helicopter'}).canTrackedCrush, false);
   assert.equal(deriveVehicleCombatStats({}, {...tank, role: 'fixed_wing'}).canTrackedCrush, false);
   assert.deepEqual(deriveVehicleCombatStats({}, {slug: 'US_A10'}), {
-    maxHp: 30, smokeHp: 16.5, fireHp: 7.5, usesFuelConstraint: true, canTrackedCrush: false,
+    maxHp: 30, smokeHp: 16.5, fireHp: 7.5, opticsM: 2500, usesFuelConstraint: true, canTrackedCrush: false,
   });
   for (const meta of [{role: 'fixed_wing'}, {role: 'uav'}, {archetype: 'fixed_wing_uav'}, {iconKind: 'fighter'}]) {
     const vehicle = deriveVehicleCombatStats({hp: -10}, meta, {hpScale: 0});

@@ -694,7 +694,7 @@ export function createHordeCombat({engine = null, state = null, rules = null, sc
         continue;
       }
       trackFire(i);
-      flinchRemainingSec[i] = Math.max(flinchRemainingSec[i], f.flinchSec);
+      if (f.flinchSec > 0) flinchRemainingSec[i] = Math.max(flinchRemainingSec[i], f.flinchSec);
       if (f.igniteDurationSec <= 0) continue;
       if (!burnRemainingSec[i]) {
         burningCount++;

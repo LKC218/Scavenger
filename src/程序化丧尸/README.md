@@ -10,7 +10,7 @@
 | [丧尸流式加载器.mjs](丧尸流式加载器.mjs) | Range、`scv-zom-archive-v1` Cache Storage 命名空间和外置贴图绑定 |
 | [丧尸风格化材质.mjs](丧尸风格化材质.mjs) | 独立丧尸写实压暗材质（`light/standard/heavy` 三档零重编切换）、沙盘环境贴图和 DQ 时间插值后的四骨 LBS |
 | [丧尸实例化渲染器.mjs](丧尸实例化渲染器.mjs) | 每款角色一个可见批次、错相播放、受击实例属性和 LOD 切换 |
-| [index.html](index.html) | 共享 UI 控件与 680p 双画幅检视入口 |
+| [index.html](index.html) | 共享 UI 控件与 540p 双画幅检视入口 |
 
 ## 检视
 
@@ -18,7 +18,7 @@
 
 - `ready` 在核心归档完成且首帧已提交后变为 `true`。`dispose()` 幂等释放渲染器、租约和归档会话。
 - `setCount(0…1000)` 设置总量，`0` 保留最近的非空场相机取景以便像素对照。`setMix(weights)` 接受按角色 ID 设置的非负权重。空权重或全零权重恢复均匀混合。
-- `setAspect('16:9'|'21:9')` 使用 `1208×680`／`1588×680`，切幅保持垂直视野。`setView('front'|'back'|'side'|'iso')` 切换视角。
+- `setAspect('16:9'|'21:9')` 使用 `960×540`／`1280×540`，切幅保持垂直视野。[视觉与姿态检查](../../scripts/程序化丧尸/验证视觉与姿态.py)核对检视台回读的基线标识与尺寸，自测桩页不替代实机。`setView('front'|'back'|'side'|'iso')` 切换视角。
 - `setClip(id)` 支持动作和别名，缺失时对应角色回退到 `idle`，单次动作保持末帧。`setRoleDetail(id, enabled)` 返回异步切档结果，可用于自动检查。
 - `snapshot()` 返回 `renderBaseline`、`aspect`、`drawW`、`drawH`、`assetSource`、`activeBatches`、`lodCounts`、`bytesFetched`、`clip` 和 `view`。`bytesFetched` 累计索引和归档读取的响应负载，Range 合包携带的对齐字节也计入，Cache Storage 命中和索引 `304` 计 0。
 

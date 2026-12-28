@@ -46,14 +46,10 @@ test('正前、偏航和射程边界按契约命中，背后、扇外和近盲�
   assert.equal(combat.getBurningZombieCount(), 4);
 });
 
-test('固定步硬直和位移减速，尾步截断，灼烧击杀原事件携带机器人蜘蛛身份', () => {
+test('无击退硬直仅温和减速，尾步截断，灼烧击杀原事件携带机器人蜘蛛身份', () => {
   const {state, combat} = fixture([[0, 4], [0, 6, 10]]);
   combat.applyFlameConeTick(cone);
-  assert.equal(combat.getZombieSpeedFactor(1), 0);
-  state.x[1] = 1;
-  combat.afterStep({tick: ++state.tick, meleeCount: 0});
-  near(state.x[1], 0);
-  combat.step(flame.flinchSec - FIXED_DT);
+  assert.equal(flame.flinchSec, 0);
   near(combat.getZombieSpeedFactor(1), flame.slowFactor);
   state.x[1] = 1;
   combat.afterStep({tick: ++state.tick, meleeCount: 0});

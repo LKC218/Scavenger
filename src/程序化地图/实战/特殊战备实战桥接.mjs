@@ -5,6 +5,7 @@ import {
   SPECIAL_UNIT_META,
   SPECIAL_UNIT_RUNTIME_CAPS,
   SPECIAL_UNIT_LIFECYCLE,
+  SPECIAL_UNIT_ACTIVE_SKILLS,
   deriveSpecialUnitCombatProfile,
   isSpecialUnitSlug,
 } from '/src/程序化地图/特殊战备契约.mjs';
@@ -168,10 +169,117 @@ export function registerSpecialUnitsBridgeModule(rt) {
         lastStopSeq: 0,
         lockedZombieId: 0,
         lockHoldSec: 0,
+        skillCooldowns: Object.create(null),
+        activeSkill: null,
+        agDwellSec: 0,
+        agApproachActive: false,
+        agLastPointKey: '',
       };
       unitTrackers.set(poolId, tr);
     }
     return tr;
+  }
+
+  function shortestAngleDelta(fromRad, toRad) {
+    let d = (toRad - fromRad) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function getSpecialSkillTelemetry(hero) {
+    const poolId = hero?.specialPoolId || hero?.id || null;
+    const tr = poolId ? unitTrackers.get(poolId) : null;
+    return SPECIAL_UNIT_ACTIVE_SKILLS.map(skill => {
+      const cd = Math.max(0, Number(tr?.skillCooldowns?.[skill.id]) || 0);
+      const active = tr?.activeSkill?.id === skill.id;
+      const ready = cd <= 0.05 && !active;
+      return {
+        ...skill,
+        cooldownRemainingSec: Number(cd.toFixed(1)),
+        active,
+        ready,
+        ammo: ready ? 1 : 0,
+        maxAmmo: 1,
+      };
+    });
+  }
+
+  function issueSpecialUnitSkill({ unitIds = [], spec = null, startPos = null, endPos = null, targetPos = null } = {}) {
+    if (!pool || !spec?.id) return { ok: false, reason: '技能参数无效' };
+    const skillDef = SPECIAL_UNIT_ACTIVE_SKILLS.find(s => s.id === spec.id) || spec;
+    const activeUnits = pool.getActiveUnits();
+    const matched = [];
+    for (let i = 0; i < activeUnits.length; i += 1) {
+      const u = activeUnits[i];
+      if (!u.alive || u.slung || !u.animState?.canCommand) continue;
+      const hero = findHeroByPoolId(u.id);
+      if (!unitIds.length || unitIds.includes(u.id) || (hero && unitIds.includes(hero.id))) {
+        matched.push({ u, hero });
+      }
+    }
+    if (!matched.length) return { ok: false, reason: '未选中待命状态的 ZHONGYA-04' };
+
+    let okCount = 0;
+    let lastReason = '';
+    for (let i = 0; i < matched.length; i += 1) {
+      const { u, hero } = matched[i];
+      const tr = getOrCreateTracker(u.id);
+      const cd = Number(tr.skillCooldowns[skillDef.id]) || 0;
+      if (cd > 0.05) {
+        lastReason = `${skillDef.shortLabel} 冷却中 (${Math.ceil(cd)}s)`;
+        continue;
+      }
+      const p0 = startPos || targetPos || { x: u.x + Math.sin(u.yaw) * 14, z: u.z + Math.cos(u.yaw) * 14 };
+      const p1 = endPos || targetPos || p0;
+      const midX = (p0.x + p1.x) * 0.5;
+      const midZ = (p0.z + p1.z) * 0.5;
+      const distM = Math.hypot(midX - u.x, midZ - u.z);
+      const maxAllowedM = (skillDef.maxRangeM || 32) + 8;
+      if (distM > maxAllowedM) {
+        lastReason = `目标超出 ${skillDef.shortLabel} 射程 (${Math.round(distM)}m > ${skillDef.maxRangeM}m)`;
+        continue;
+      }
+      const startYaw = Math.atan2(p0.x - u.x, p0.z - u.z);
+      let endYaw = Math.atan2(p1.x - u.x, p1.z - u.z);
+      if (skillDef.actionCmd === 'zy04_sweep' && Math.abs(shortestAngleDelta(startYaw, endYaw)) < 0.25) {
+        endYaw = startYaw + 0.85;
+      }
+      pool.stopUnit(u.id, { clearTarget: false });
+      if (hero) {
+        if (Array.isArray(hero.waypoints)) hero.waypoints.length = 0;
+        hero.wpIndex = 0;
+        if (Array.isArray(hero.attackGroundQueue)) hero.attackGroundQueue.length = 0;
+        hero.lastAttackGroundIntent = null;
+      }
+      tr.agApproachActive = false;
+      tr.agDwellSec = 0;
+      tr.skillCooldowns[skillDef.id] = skillDef.cooldownSec || 10;
+      tr.activeSkill = {
+        id: skillDef.id,
+        actionCmd: skillDef.actionCmd,
+        spec: skillDef,
+        elapsedSec: 0,
+        durationSec: skillDef.durationSec || 1.2,
+        startYaw,
+        endYaw,
+        startX: p0.x,
+        startZ: p0.z,
+        endX: p1.x,
+        endZ: p1.z,
+        targetX: (targetPos || p1).x,
+        targetZ: (targetPos || p1).z,
+        firedBurst: false,
+        patchesSpawned: 0,
+      };
+      tmpUnitPos.x = u.x;
+      tmpUnitPos.y = u.y + profile.heightM * 0.65;
+      tmpUnitPos.z = u.z;
+      specialAudio?.playFlameIgnite(u.id, tmpUnitPos);
+      okCount += 1;
+    }
+    if (okCount > 0) return { ok: true, count: okCount, skillName: skillDef.shortLabel || skillDef.name };
+    return { ok: false, reason: lastReason || '技能暂不可用' };
   }
 
   function syncHeroWaypointsToPool(hero, poolUnit, tracker) {
@@ -182,6 +290,10 @@ export function registerSpecialUnitsBridgeModule(rt) {
       pool.stopUnit(poolUnit.id, { clearTarget: false });
       if (Array.isArray(hero.waypoints)) hero.waypoints.length = 0;
       hero.wpIndex = 0;
+      if (Array.isArray(hero.attackGroundQueue)) hero.attackGroundQueue.length = 0;
+      hero.lastAttackGroundIntent = null;
+      tracker.agApproachActive = false;
+      tracker.agDwellSec = 0;
     }
     if (poolUnit.animState?.canCommand) {
       const wps = Array.isArray(hero.waypoints) ? hero.waypoints : null;
@@ -194,6 +306,11 @@ export function registerSpecialUnitsBridgeModule(rt) {
         }
         if (sliced.length > 0) {
           pool.setWaypoints(poolUnit.id, sliced, { facingYaw: hero.targetYaw ?? null });
+          // 玩家下达新移动航路时取消既有强制攻地锁定，避免边撤退边回身喷火
+          if (Array.isArray(hero.attackGroundQueue)) hero.attackGroundQueue.length = 0;
+          hero.lastAttackGroundIntent = null;
+          tracker.agApproachActive = false;
+          tracker.agDwellSec = 0;
         }
         // 防止通用运动器与运行池双写位置：交由运行池统一驱动四足贴地与转向
         hero.waypoints.length = 0;
@@ -202,6 +319,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
     }
     if (hero.node?.position) {
       hero.isSpecialUnit = true;
+      hero.opticsM = Number(hero.opticsM) > 0 ? hero.opticsM : 320;
+      hero.weaponRangeM = profile.flamethrower.rangeM;
       hero.halfWidthM = profile.halfWidthM;
       hero.halfLengthM = profile.halfLengthM;
       hero.heightM = profile.heightM;
@@ -264,6 +383,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
       if (spawned?.ok) {
         h.specialPoolId = poolId;
         h.isSpecialUnit = true;
+        h.opticsM = Number(h.opticsM) > 0 ? h.opticsM : 320;
+        h.weaponRangeM = profile.flamethrower.rangeM;
         h.halfWidthM = profile.halfWidthM;
         h.halfLengthM = profile.halfLengthM;
         h.heightM = profile.heightM;
@@ -290,10 +411,15 @@ export function registerSpecialUnitsBridgeModule(rt) {
     const units = pool.getActiveUnits();
     const f = profile.flamethrower;
     const rangeSq = f.rangeM * f.rangeM;
+    const visionRangeM = Math.max(f.rangeM, Number(profile.visionRangeM) || 42);
+    const visionRangeSq = visionRangeM * visionRangeM;
 
     for (let i = 0; i < units.length; i += 1) {
       const u = units[i];
       const tr = getOrCreateTracker(u.id);
+      for (const sk in tr.skillCooldowns) {
+        if (tr.skillCooldowns[sk] > 0) tr.skillCooldowns[sk] = Math.max(0, tr.skillCooldowns[sk] - dt);
+      }
       const liveHero = findHeroByPoolId(u.id);
       if (liveHero) {
         tr.heroRef = liveHero;
@@ -341,72 +467,224 @@ export function registerSpecialUnitsBridgeModule(rt) {
       }
       if (!u.alive) continue;
 
-      // 智能扇区优先 + 滞后粘性索敌（避免 360° 围攻下重型液压转向左右反复抽搐，且不与玩家显式移动指令冲突冻腿滑冰）
       const hasMoveOrder = u.waypoints.length > 0 && u.waypointIndex < u.waypoints.length;
+      const hasManualMoveOrder = hasMoveOrder && !tr.agApproachActive;
+      if (hasManualMoveOrder && tr.activeSkill) tr.activeSkill = null;
+
+      const agQueue = Array.isArray(hero?.attackGroundQueue) ? hero.attackGroundQueue : null;
+      const rawAgPt = (agQueue && agQueue.length > 0 ? agQueue[0]?.point : null) || hero?.lastAttackGroundIntent?.point || null;
+      const agPt = rawAgPt && Number.isFinite(rawAgPt.x) && Number.isFinite(rawAgPt.z) ? rawAgPt : null;
+      if (!agPt && tr.agApproachActive) {
+        tr.agApproachActive = false;
+        tr.agDwellSec = 0;
+        tr.agLastPointKey = '';
+      }
+
       let chosenIdx = -1;
-      let bestConeSq = rangeSq;
-      let bestConeIdx = -1;
-      let bestAnySq = rangeSq;
-      let bestAnyIdx = -1;
-      let lockedIdx = -1;
-      let lockedSq = rangeSq;
-      if (!hasMoveOrder && u.alive && !u.slung && u.animState?.canCommand && soa && soa.count > 0) {
-        const fwdX = Math.sin(u.yaw), fwdZ = Math.cos(u.yaw);
-        const lockedId = tr.lockedZombieId;
-        for (let zi = 0; zi < soa.count; zi += 1) {
-          if (!(soa.flags[zi] & HORDE_ENTITY_FLAGS.ALIVE)) continue;
-          const dx = soa.x[zi] - u.x;
-          const dz = soa.z[zi] - u.z;
-          const d2 = dx * dx + dz * dz;
-          if (d2 > rangeSq) continue;
-          if (lockedId && soa.id?.[zi] === lockedId) {
-            lockedIdx = zi;
-            lockedSq = d2;
+      let visionIdx = -1;
+      let isAttackGroundFiring = false;
+      const act = tr.activeSkill;
+      if (act && u.alive && !u.slung && u.animState?.canCommand) {
+        act.elapsedSec += dt;
+        const ratio = Math.min(1, act.elapsedSec / Math.max(0.1, act.durationSec));
+        if (act.actionCmd === 'zy04_sweep') {
+          const curYaw = act.startYaw + shortestAngleDelta(act.startYaw, act.endYaw) * ratio;
+          tmpTargetPos.x = u.x + Math.sin(curYaw) * 18;
+          tmpTargetPos.z = u.z + Math.cos(curYaw) * 18;
+          tmpTargetPos.y = sampleTerrainY(tmpTargetPos.x, tmpTargetPos.z);
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, true);
+        } else if (act.actionCmd === 'zy04_firewall') {
+          const px = act.startX + (act.endX - act.startX) * ratio;
+          const pz = act.startZ + (act.endZ - act.startZ) * ratio;
+          tmpTargetPos.x = px;
+          tmpTargetPos.z = pz;
+          tmpTargetPos.y = sampleTerrainY(px, pz);
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, true);
+          const patchCount = act.spec.patchCount || 5;
+          const wantSpawned = Math.min(patchCount, Math.floor(ratio * patchCount) + 1);
+          const ownerId = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : (930000 + Math.max(0, slot));
+          while (act.patchesSpawned < wantSpawned) {
+            const fRatio = patchCount > 1 ? act.patchesSpawned / (patchCount - 1) : 0.5;
+            const fx = act.startX + (act.endX - act.startX) * fRatio;
+            const fz = act.startZ + (act.endZ - act.startZ) * fRatio;
+            const fy = sampleTerrainY(fx, fz);
+            residualPool?.spawnPatch({
+              ownerUnitId: ownerId,
+              x: fx, y: fy, z: fz,
+              radiusM: act.spec.patchRadiusM || 3.5,
+              durationSec: act.spec.patchDurationSec || 8.5,
+              dps: act.spec.patchDps || 0.85,
+              slowFactor: profile.residualFire.slowFactor,
+            });
+            combatSystem?.bloodSeaLayer?.stampCharSpot?.(fx, fz, 2.8);
+            flameVfx?.emitHazePuff?.(fx, fy, fz, 2.8, 9.0, 0.42);
+            act.patchesSpawned += 1;
           }
-          const dist = Math.sqrt(d2);
-          if (dist < 1e-4 || (dx * fwdX + dz * fwdZ) >= dist * f.cosHalfAngle) {
-            if (d2 < bestConeSq) {
-              bestConeSq = d2;
-              bestConeIdx = zi;
+        } else if (act.actionCmd === 'zy04_burst') {
+          tmpTargetPos.x = act.targetX;
+          tmpTargetPos.z = act.targetZ;
+          tmpTargetPos.y = sampleTerrainY(act.targetX, act.targetZ);
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, true);
+          if (!act.firedBurst && act.elapsedSec >= 0.16) {
+            act.firedBurst = true;
+            const ownerId = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : (930000 + Math.max(0, slot));
+            const ty = sampleTerrainY(act.targetX, act.targetZ);
+            if (combat?.triggerFuelCookOff) {
+              combat.triggerFuelCookOff({
+                combatUnitId: ownerId,
+                x: act.targetX, y: ty, z: act.targetZ,
+                profile: {
+                  ...profile,
+                  cookOff: {
+                    ...profile.cookOff,
+                    damage: act.spec.damage || 5.5,
+                    splashInnerM: act.spec.splashInnerM || 3.5,
+                    splashOuterM: act.spec.splashOuterM || 7.5,
+                    edgeMultiplier: act.spec.edgeMultiplier || 0.35,
+                    residualPatchCount: 2,
+                  },
+                },
+              });
+            }
+            for (let pi = 0; pi < 2; pi += 1) {
+              const off = pi === 0 ? -1.4 : 1.4;
+              residualPool?.spawnPatch({
+                ownerUnitId: ownerId,
+                x: act.targetX + off, y: ty, z: act.targetZ + off * 0.5,
+                radiusM: 3.6, durationSec: 7.5, dps: 0.9, slowFactor: profile.residualFire.slowFactor,
+              });
+            }
+            flameVfx?.triggerCookOffFx?.(act.targetX, ty, act.targetZ, act.spec.splashOuterM || 7.5);
+            combatSystem?.bloodSeaLayer?.stampScorch?.(act.targetX, act.targetZ, 6.2);
+            combatSystem?.triggerHordeSoundEvent?.(act.targetX, act.targetZ, 300, 0.98, 'explosion');
+          }
+        }
+        if (act.elapsedSec >= act.durationSec) tr.activeSkill = null;
+      } else if (agPt && !hasManualMoveOrder && u.alive && !u.slung && u.animState?.canCommand) {
+        // 强制攻地（[K]）：超出射程自动前压至 22m 有效喷火距离，进入射程后原地转向目标点持续喷火压制并铺设残火
+        const dxAg = agPt.x - u.x;
+        const dzAg = agPt.z - u.z;
+        const distAg = Math.hypot(dxAg, dzAg);
+        const agKey = `${Math.round(agPt.x * 2)},${Math.round(agPt.z * 2)}`;
+        const maxFireDist = f.rangeM * 0.94;
+        if (distAg > maxFireDist) {
+          pool.setFiring(u.id, false);
+          const needNewApproach = !tr.agApproachActive || !hasMoveOrder || tr.agLastPointKey !== agKey;
+          if (needNewApproach) {
+            const standOffM = Math.max(4, f.rangeM * 0.78);
+            const moveDist = Math.max(0.5, distAg - standOffM);
+            const invD = 1 / Math.max(1e-4, distAg);
+            const appX = u.x + dxAg * invD * moveDist;
+            const appZ = u.z + dzAg * invD * moveDist;
+            const faceYaw = Math.atan2(dxAg, dzAg);
+            pool.setWaypoints(u.id, [{ x: appX, z: appZ }], { facingYaw: faceYaw });
+            tr.agApproachActive = true;
+            tr.agLastPointKey = agKey;
+            tr.agDwellSec = 0;
+          }
+        } else {
+          if (tr.agApproachActive) {
+            pool.stopUnit(u.id, { clearTarget: false });
+            tr.agApproachActive = false;
+          }
+          tr.agLastPointKey = agKey;
+          tmpTargetPos.x = agPt.x;
+          tmpTargetPos.z = agPt.z;
+          tmpTargetPos.y = Number.isFinite(agPt.y) ? agPt.y : sampleTerrainY(agPt.x, agPt.z);
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, true);
+          isAttackGroundFiring = true;
+          if (agQueue && agQueue.length > 1) {
+            tr.agDwellSec += dt;
+            if (tr.agDwellSec >= 2.2) {
+              agQueue.shift();
+              hero.lastAttackGroundIntent = agQueue[0] || null;
+              tr.agDwellSec = 0;
             }
           }
-          if (d2 < bestAnySq) {
-            bestAnySq = d2;
-            bestAnyIdx = zi;
+        }
+      } else {
+        // 智能扇区优先 + 滞后粘性索敌 + 42m 近战警戒视野提前预转向（仅 28m 射程内开火）
+        let bestConeSq = rangeSq;
+        let bestConeIdx = -1;
+        let bestAnySq = rangeSq;
+        let bestAnyIdx = -1;
+        let bestVisionSq = visionRangeSq;
+        let lockedIdx = -1;
+        let lockedSq = rangeSq;
+        const roeHold = hero?.roe === 'hold';
+        if (!hasMoveOrder && !roeHold && u.alive && !u.slung && u.animState?.canCommand && soa && soa.count > 0) {
+          const fwdX = Math.sin(u.yaw), fwdZ = Math.cos(u.yaw);
+          const lockedId = tr.lockedZombieId;
+          for (let zi = 0; zi < soa.count; zi += 1) {
+            if (!(soa.flags[zi] & HORDE_ENTITY_FLAGS.ALIVE)) continue;
+            const dx = soa.x[zi] - u.x;
+            const dz = soa.z[zi] - u.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 > visionRangeSq) continue;
+            if (d2 < bestVisionSq) {
+              bestVisionSq = d2;
+              visionIdx = zi;
+            }
+            if (d2 > rangeSq) continue;
+            if (lockedId && soa.id?.[zi] === lockedId) {
+              lockedIdx = zi;
+              lockedSq = d2;
+            }
+            const dist = Math.sqrt(d2);
+            if (dist < 1e-4 || (dx * fwdX + dz * fwdZ) >= dist * f.cosHalfAngle) {
+              if (d2 < bestConeSq) {
+                bestConeSq = d2;
+                bestConeIdx = zi;
+              }
+            }
+            if (d2 < bestAnySq) {
+              bestAnySq = d2;
+              bestAnyIdx = zi;
+            }
           }
-        }
-        tr.lockHoldSec = Math.max(0, tr.lockHoldSec - dt);
-        if (bestConeIdx >= 0) {
-          chosenIdx = bestConeIdx;
-        } else if (lockedIdx >= 0 && (tr.lockHoldSec > 0 || Math.sqrt(lockedSq) <= Math.sqrt(bestAnySq) + 4.0)) {
-          chosenIdx = lockedIdx;
-        } else {
-          chosenIdx = bestAnyIdx;
-        }
-        if (chosenIdx >= 0 && soa.id) {
-          const nextId = soa.id[chosenIdx] || 0;
-          if (nextId !== tr.lockedZombieId) {
-            tr.lockedZombieId = nextId;
-            tr.lockHoldSec = 0.85;
+          tr.lockHoldSec = Math.max(0, tr.lockHoldSec - dt);
+          if (bestConeIdx >= 0) {
+            chosenIdx = bestConeIdx;
+          } else if (lockedIdx >= 0 && (tr.lockHoldSec > 0 || Math.sqrt(lockedSq) <= Math.sqrt(bestAnySq) + 4.0)) {
+            chosenIdx = lockedIdx;
+          } else {
+            chosenIdx = bestAnyIdx;
+          }
+          if (chosenIdx >= 0 && soa.id) {
+            const nextId = soa.id[chosenIdx] || 0;
+            if (nextId !== tr.lockedZombieId) {
+              tr.lockedZombieId = nextId;
+              tr.lockHoldSec = 0.85;
+            }
+          } else {
+            tr.lockedZombieId = 0;
+            tr.lockHoldSec = 0;
           }
         } else {
           tr.lockedZombieId = 0;
           tr.lockHoldSec = 0;
         }
-      } else {
-        tr.lockedZombieId = 0;
-        tr.lockHoldSec = 0;
-      }
 
-      if (chosenIdx >= 0) {
-        tmpTargetPos.x = soa.x[chosenIdx];
-        tmpTargetPos.y = soa.y[chosenIdx];
-        tmpTargetPos.z = soa.z[chosenIdx];
-        pool.setEngageTarget(u.id, tmpTargetPos);
-        pool.setFiring(u.id, true);
-      } else {
-        pool.setFiring(u.id, false);
-        if (u.engageTarget) pool.setEngageTarget(u.id, null);
+        if (chosenIdx >= 0) {
+          tmpTargetPos.x = soa.x[chosenIdx];
+          tmpTargetPos.y = soa.y[chosenIdx];
+          tmpTargetPos.z = soa.z[chosenIdx];
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, true);
+        } else if (visionIdx >= 0) {
+          tmpTargetPos.x = soa.x[visionIdx];
+          tmpTargetPos.y = soa.y[visionIdx];
+          tmpTargetPos.z = soa.z[visionIdx];
+          pool.setEngageTarget(u.id, tmpTargetPos);
+          pool.setFiring(u.id, false);
+        } else {
+          pool.setFiring(u.id, false);
+          if (u.engageTarget) pool.setEngageTarget(u.id, null);
+        }
       }
 
       const firingNow = Boolean(u.alive && !u.slung && u.animState?.flameActive);
@@ -453,12 +731,12 @@ export function registerSpecialUnitsBridgeModule(rt) {
           tr.scorchAccumSec = 0;
           combatSystem?.bloodSeaLayer?.stampFlameStreak?.(u.x, u.z, u.yaw, f.rangeM * 0.92, f.coneHalfAngleRad);
         }
-        if (tr.hazeAccumSec >= 0.28) {
+        if (tr.hazeAccumSec >= 0.32) {
           tr.hazeAccumSec = 0;
           const distM = f.rangeM * (0.45 + ((slot * 0.21 + tr.fireAccumSec * 3.1) % 0.42));
           const hx = u.x + Math.sin(u.yaw) * distM;
           const hz = u.z + Math.cos(u.yaw) * distM;
-          flameVfx?.emitHazePuff?.(hx, sampleTerrainY(hx, hz), hz, 2.8, 9.0, 0.48);
+          flameVfx?.emitHazePuff?.(hx, sampleTerrainY(hx, hz), hz, 2.4, 8.5, 0.48);
         }
         if (rt.vfxEngine?.pushHeatShimmerEmitter) {
           tmpShimmerPos.x = u.x + Math.sin(u.yaw) * (f.rangeM * 0.56);
@@ -482,6 +760,16 @@ export function registerSpecialUnitsBridgeModule(rt) {
             residualPool?.spawnPatch(tmpPatchArg);
             tr.patchAccumSec -= profile.residualFire.spawnIntervalSec;
           }
+        }
+        if (isAttackGroundFiring && agPt && tr.patchAccumSec + 1e-9 >= profile.residualFire.spawnIntervalSec) {
+          const ownerId = Number.isInteger(combatUnitId) && combatUnitId > 0 ? combatUnitId : 930000 + Math.max(0, slot);
+          tmpPatchArg.ownerUnitId = ownerId;
+          tmpPatchArg.x = agPt.x;
+          tmpPatchArg.z = agPt.z;
+          tmpPatchArg.y = sampleTerrainY(agPt.x, agPt.z);
+          residualPool?.spawnPatch(tmpPatchArg);
+          combatSystem?.bloodSeaLayer?.stampCharSpot?.(agPt.x, agPt.z, 2.2);
+          tr.patchAccumSec -= profile.residualFire.spawnIntervalSec;
         }
       } else {
         if (slot >= 0) flameVfx?.stopStream(slot);
@@ -585,6 +873,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
   rt.fn.injectSpecialUnitsIntoCatalog = injectSpecialUnitsIntoCatalog;
   rt.fn.stepSpecialUnits = stepSpecialUnits;
   rt.fn.disposeSpecialUnits = disposeSpecialUnits;
+  rt.fn.issueSpecialUnitSkill = issueSpecialUnitSkill;
+  rt.fn.getSpecialSkillTelemetry = getSpecialSkillTelemetry;
 
   return {
     mount() {
@@ -658,6 +948,8 @@ export function registerSpecialUnitsBridgeModule(rt) {
             rt.v.hordeLabController?.clearSpecialBots?.();
             return { ok: true, removed: ids.length };
           },
+          issueSkill: (opts) => issueSpecialUnitSkill(opts),
+          getSkillTelemetry: (hero) => getSpecialSkillTelemetry(hero || (combatSystem?.heroUnits || []).find(u => isSpecialUnitSlug(u.slug))),
           getSnapshot: () => ({
             pool: pool?.getSnapshot?.() || null,
             residualPatches: residualPool?.activeCount || 0,

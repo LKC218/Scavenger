@@ -115,10 +115,10 @@ const BLOOD_SEA_FRAGMENT_SHADER = /* glsl */ `
     vec3 dryBlood = mix(vec3(0.028, 0.0075, 0.0068), vec3(0.056, 0.0140, 0.0120), nFine * 0.65 + bloodCore * 0.35);
     vec3 bloodCol = mix(wetBlood, dryBlood, dryFactor);
 
-    // 2) 独立长效爆炸焦痕（不与血迹互相污染，留作战线历史地标）
-    float scorchEroded = smoothstep(erodeMask * 0.32, erodeMask * 0.32 + 0.22, scorchStr * 1.32);
-    float scorchAlpha = clamp((scorchEroded * 0.62 + smoothstep(0.25, 0.78, scorchStr) * 0.38) * min(scorchStr * 1.25, 0.64), 0.0, 0.64);
-    vec3 scorchCol = mix(vec3(0.022, 0.021, 0.020), vec3(0.064, 0.059, 0.054), nFine);
+    // 2) 独立长效爆炸与火烧焦痕（撕裂锐利焦黑碳化边缘，杜绝大片浅灰脏影）
+    float scorchEroded = smoothstep(erodeMask * 0.36, erodeMask * 0.36 + 0.14, scorchStr * 1.38);
+    float scorchAlpha = clamp((scorchEroded * 0.72 + smoothstep(0.32, 0.82, scorchStr) * 0.28) * min(scorchStr * 1.30, 0.76), 0.0, 0.76);
+    vec3 scorchCol = mix(vec3(0.010, 0.009, 0.009), vec3(0.028, 0.024, 0.021), nFine);
 
     // 3) 合成：湿润新血浮于焦痕之上，老干血与焦灰自然融合
     float bloodWeight = bloodAlpha * (0.58 + 0.42 * fresh);
@@ -215,6 +215,34 @@ export class BattlefieldBloodSeaLayer {
     return [tx, tz];
   }
 
+  // 只预编译首块材质。实际贴图、细分网格和地形采样继续等落点出现后再分配。
+  prepareSurfaceMaterial() {
+    if (this.disposed || this._tiles.length) return null;
+    this._warmMaterial ??= this._createMaterial();
+    return this._warmMaterial;
+  }
+
+  _createMaterial() {
+    return new THREE.ShaderMaterial({
+      name: 'ScavengerBattlefieldBloodSeaShader',
+      uniforms: {
+        uBloodTex: { value: null },
+        uFogTex: this._sharedFogUniforms.uFogTex,
+        uFogEnabled: this._sharedFogUniforms.uFogEnabled,
+        uFogBounds: this._sharedFogUniforms.uFogBounds,
+        uFogGridSize: this._sharedFogUniforms.uFogGridSize,
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      vertexShader: BLOOD_SEA_VERTEX_SHADER,
+      fragmentShader: BLOOD_SEA_FRAGMENT_SHADER,
+    });
+  }
+
   _createTileSlot() {
     const data = new Uint8ClampedArray(BLOOD_TILE_SIZE * BLOOD_TILE_SIZE * 4);
     const texture = new THREE.DataTexture(data, BLOOD_TILE_SIZE, BLOOD_TILE_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
@@ -230,24 +258,9 @@ export class BattlefieldBloodSeaLayer {
     const geo = new THREE.PlaneGeometry(this.tileSpanM, this.tileSpanM, GRID_SEGMENTS, GRID_SEGMENTS);
     geo.rotateX(-Math.PI / 2);
 
-    const mat = new THREE.ShaderMaterial({
-      name: 'ScavengerBattlefieldBloodSeaShader',
-      uniforms: {
-        uBloodTex: { value: texture },
-        uFogTex: this._sharedFogUniforms.uFogTex,
-        uFogEnabled: this._sharedFogUniforms.uFogEnabled,
-        uFogBounds: this._sharedFogUniforms.uFogBounds,
-        uFogGridSize: this._sharedFogUniforms.uFogGridSize,
-      },
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
-      vertexShader: BLOOD_SEA_VERTEX_SHADER,
-      fragmentShader: BLOOD_SEA_FRAGMENT_SHADER,
-    });
+    const mat = this._warmMaterial || this._createMaterial();
+    this._warmMaterial = null;
+    mat.uniforms.uBloodTex.value = texture;
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = `horde_blood_tile_${this._tiles.length}`;
@@ -617,25 +630,24 @@ export class BattlefieldBloodSeaLayer {
   }
 
   /**
-   * 尸体快速烧融落印的不规则炭黑焦灰泥斑（多瓣随机碎斑 + 柔和烟熏外晕，避免孤立正圆豆点）。
+   * 尸体快速烧融落印的紧凑细碎焦斑（去外圈灰晕，避免草地孤立圆点）。
    */
   stampCharSpot(wx, wz, radiusM = 1.25) {
     if (this.disposed || !Number.isFinite(wx) || !Number.isFinite(wz)) return false;
     const seq = ++this._stampSeq;
     const pxPerM = BLOOD_TILE_SIZE / this.tileSpanM;
-    const radM = clamp(Number(radiusM) || 1.25, 0.55, 5.5);
+    const radM = clamp((Number(radiusM) || 1.25) * 0.78, 0.45, 4.2);
     const radPx = radM * pxPerM;
     const baseA = hash32(seq * 41 + 17) * Math.PI * 2;
-    const wrote = this._forAffectedTiles(wx, wz, radM * 1.65, (tile, cx, cy) => {
+    const wrote = this._forAffectedTiles(wx, wz, radM * 1.35, (tile, cx, cy) => {
       let ok = false;
-      // 柔和外圈烟熏 + 4 瓣错落细碎碳焦内核，自然融合成片
-      if (this._rasterEllipse(tile, cx, cy, radPx * 1.28, radPx * 0.96, baseA, 58, true)) ok = true;
-      for (let k = 0; k < 4; k++) {
-        const a = baseA + k * 1.55 + (hash32(seq * 59 + k * 13) - 0.5) * 0.9;
-        const dist = radPx * (0.14 + hash32(seq * 73 + k * 19) * 0.36);
-        const rx = radPx * (0.34 + hash32(seq * 89 + k * 23) * 0.38);
-        const ry = radPx * (0.20 + hash32(seq * 97 + k * 29) * 0.24);
-        if (this._rasterEllipse(tile, cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, rx, ry, a, 128, true)) ok = true;
+      // 3 瓣紧凑低对比细碎碳焦，避免草地上出现孤立灰黑波点
+      for (let k = 0; k < 3; k++) {
+        const a = baseA + k * 2.09 + (hash32(seq * 59 + k * 13) - 0.5) * 0.95;
+        const dist = radPx * (0.10 + hash32(seq * 73 + k * 19) * 0.30);
+        const rx = radPx * (0.28 + hash32(seq * 89 + k * 23) * 0.32);
+        const ry = radPx * (0.16 + hash32(seq * 97 + k * 29) * 0.20);
+        if (this._rasterEllipse(tile, cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, rx, ry, a, 96, true)) ok = true;
       }
       return ok;
     });
@@ -647,31 +659,36 @@ export class BattlefieldBloodSeaLayer {
   }
 
   /**
-   * 沿喷火扇区方向刷出非圆形条状熏黑焦带（3 段错落拉长椭圆 + 烟熏外晕），打破正圆感。
+   * 沿喷火扇区方向刷出连贯不规则焦黑碎斑带（6 段错落重叠主带 + 侧翼碎瓣，消除孤立椭圆黑斑）。
    */
   stampFlameStreak(ox, oz, yawRad, rangeM = 24.0, halfSpreadRad = 0.48) {
     if (this.disposed || !Number.isFinite(ox) || !Number.isFinite(oz) || !Number.isFinite(yawRad)) return false;
     const seq = ++this._stampSeq;
     const pxPerM = BLOOD_TILE_SIZE / this.tileSpanM;
     const rMax = clamp(Number(rangeM) || 24.0, 4.0, 38.0);
+    const baseJitter = (hash32(seq * 47 + 11) - 0.5) * halfSpreadRad * 0.65;
     let wroteAny = false;
-    for (let s = 0; s < 3; s++) {
-      const jitterA = (hash32(seq * 53 + s * 19) - 0.5) * halfSpreadRad * 0.95;
-      const a = yawRad + jitterA;
-      const frac = 0.32 + s * 0.27 + (hash32(seq * 71 + s * 23) - 0.5) * 0.08;
+    for (let s = 0; s < 6; s++) {
+      const frac = 0.18 + s * 0.145 + (hash32(seq * 71 + s * 23) - 0.5) * 0.04;
+      const swayA = baseJitter + (hash32(seq * 53 + s * 19) - 0.5) * halfSpreadRad * 0.42;
+      const a = yawRad + swayA;
       const dist = rMax * frac;
       const wx = ox + Math.sin(a) * dist;
       const wz = oz + Math.cos(a) * dist;
-      const lenM = 3.2 + frac * 4.4;
-      const widM = 1.4 + frac * 2.1;
-      // 地表画布 X=wx, Y=wz；沿方向 (sin a, cos a) 的角度为 atan2(cos a, sin a)
-      const canvasAng = Math.atan2(Math.cos(a), Math.sin(a));
+      const lenM = 2.6 + frac * 3.0;
+      const widM = 0.95 + frac * 1.45;
+      const canvasAng = Math.atan2(Math.cos(a), Math.sin(a)) + (hash32(seq * 83 + s * 13) - 0.5) * 0.45;
       const rx = lenM * 0.55 * pxPerM;
       const ry = widM * 0.55 * pxPerM;
-      const wrote = this._forAffectedTiles(wx, wz, Math.max(lenM, widM) * 0.9, (tile, cx, cy) => {
+      const wrote = this._forAffectedTiles(wx, wz, Math.max(lenM, widM) * 0.95, (tile, cx, cy) => {
         let ok = false;
-        if (this._rasterEllipse(tile, cx, cy, rx * 0.72, ry * 0.72, canvasAng, 138, true)) ok = true;
-        if (this._rasterEllipse(tile, cx, cy, rx * 1.15, ry * 1.15, canvasAng, 78, true)) ok = true;
+        if (this._rasterEllipse(tile, cx, cy, rx * 0.78, ry * 0.72, canvasAng, 122, true)) ok = true;
+        // 叠加两瓣偏转碎斑打破椭圆轮廓
+        const offA = canvasAng + 0.9 + (hash32(seq * 97 + s * 29) - 0.5) * 0.7;
+        const ox1 = Math.cos(offA) * ry * 0.55;
+        const oy1 = Math.sin(offA) * ry * 0.55;
+        if (this._rasterEllipse(tile, cx + ox1, cy + oy1, rx * 0.48, ry * 0.42, offA, 92, true)) ok = true;
+        if (this._rasterEllipse(tile, cx - ox1 * 0.8, cy - oy1 * 0.8, rx * 0.42, ry * 0.36, offA - 1.3, 82, true)) ok = true;
         return ok;
       });
       if (wrote) wroteAny = true;
@@ -965,6 +982,8 @@ export class BattlefieldBloodSeaLayer {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this._warmMaterial?.dispose();
+    this._warmMaterial = null;
     this.enabled = false;
     this._tileByKey.clear();
     for (let i = 0; i < this._tiles.length; i++) {

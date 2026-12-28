@@ -212,6 +212,7 @@ export function setZombieMaterialPreset(presetKey) {
 const SKINNING_DECLARATIONS = /* glsl */ `
   uniform highp sampler2D uZombiePose;
   uniform vec2 uZombieBoundsY;
+  uniform float uZombieTime;
   attribute vec4 skinIndex;
   attribute vec4 skinWeight;
   attribute vec3 aPoseRows;
@@ -266,6 +267,7 @@ const SKINNING_DECLARATIONS = /* glsl */ `
 const SKINNING_DECLARATIONS_BLENDED = /* glsl */ `
   uniform highp sampler2D uZombiePose;
   uniform vec2 uZombieBoundsY;
+  uniform float uZombieTime;
   attribute vec4 skinIndex;
   attribute vec4 skinWeight;
   attribute vec3 aPoseRows;
@@ -432,7 +434,7 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
   const pose = {value: asset.pose};
   const useBlend = Boolean(clipBlend);
   const decls = useBlend ? SKINNING_DECLARATIONS_BLENDED : SKINNING_DECLARATIONS;
-  material.customProgramCacheKey = () => `scv-zombie-stylized-pbr-v5/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
+  material.customProgramCacheKey = () => `scv-zombie-stylized-pbr-v6/scv-zombie-dq-time-lbs4-${useBlend ? 'v2' : 'v1'}`;
   material.onBeforeCompile = shader => {
     shader.uniforms.uZombiePose = pose;
     shader.uniforms.uZombieBoundsY = {value: boundsY};
@@ -463,6 +465,20 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
           transformed.z -= upperW * zomJolt * 0.14;
           transformed.x += upperW * pulse * 0.055;
           transformed.y -= upperW * zomJolt * 0.045;
+        } else if (aHitFlash < -0.001) {
+          float zomBurnV = clamp(-aHitFlash, 0.0, 1.0);
+          float zomMeltV = clamp(-aHitFlash - 1.0, 0.0, 1.0);
+          // 活体受热轻微高频抽搐；融化阶段自上而下焦化坍缩并向脚底微摊成炭渣
+          float twitch = sin(uZombieTime * 22.0 + aZombieShade * 31.0 + vZombieHeightFrac * 5.0) * 0.022 * zomBurnV * (1.0 - zomMeltV);
+          transformed.x += twitch * smoothstep(0.30, 0.95, vZombieHeightFrac);
+          if (zomMeltV > 0.004) {
+            float collapse = smoothstep(0.06, 0.96, zomMeltV);
+            float relY = transformed.y - uZombieBoundsY.x;
+            transformed.y = uZombieBoundsY.x + relY * mix(1.0, 0.28, collapse);
+            float spread = 1.0 + collapse * 0.24 * (1.0 - vZombieHeightFrac * 0.65);
+            transformed.x *= spread;
+            transformed.z *= spread;
+          }
         }
         vZombieHitFlash = aHitFlash;
         vZombieShade = aZombieShade;
@@ -489,17 +505,29 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
         if (vZombieHitFlash < -0.001) {
           float zomBurnAmt = clamp(-vZombieHitFlash, 0.0, 1.0);
           float zomMeltAmt = clamp(-vZombieHitFlash - 1.0, 0.0, 1.0);
-          float zomCharMix = clamp(zomBurnAmt * 0.84 + zomMeltAmt * 0.35, 0.0, 0.96);
-          zomLin = mix(zomLin, vec3(0.026, 0.022, 0.019), zomCharMix);
+          float zomCharMix = clamp(zomBurnAmt * 0.90 + zomMeltAmt * 0.40, 0.0, 0.97);
+          zomLin = mix(zomLin, vec3(0.016, 0.013, 0.012), zomCharMix);
         }
         diffuseColor.rgb = clamp(zomLin, 0.0, 0.90);
+      `)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (vZombieHitFlash < -0.001) {
+          float zomRoughChar = clamp(-vZombieHitFlash, 0.0, 1.0);
+          roughnessFactor = mix(roughnessFactor, 0.96, zomRoughChar * 0.92);
+        }
+      `)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        if (vZombieHitFlash < -0.001) {
+          float zomMetalChar = clamp(-vZombieHitFlash, 0.0, 1.0);
+          metalnessFactor = mix(metalnessFactor, 0.02, zomMetalChar * 0.92);
+        }
       `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 zomViewDir = normalize(vViewPosition);
         vec3 zomViewNorm = normalize(normal);
         float zomNdotV = clamp(abs(dot(zomViewNorm, zomViewDir)), 0.0, 1.0);
         float zomGrazing = 1.0 - zomNdotV;
-        float zomCharDamp = 1.0 - clamp(-vZombieHitFlash, 0.0, 1.0) * 0.88;
+        float zomCharDamp = 1.0 - clamp(-vZombieHitFlash, 0.0, 1.0) * 0.92;
         float zomDiffLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         float zomShadowMask = (1.0 - smoothstep(0.16, 0.52, zomDiffLum)) * mix(1.15, 0.65, clamp(vZombieHeightFrac, 0.0, 1.0));
         totalEmissiveRadiance += diffuseColor.rgb * (uShadowFloor * zomShadowMask * zomCharDamp);
@@ -516,20 +544,30 @@ export function createZombieMaterial(asset, envMap, {clipBlend = false} = {}) {
         } else if (vZombieHitFlash < -0.001) {
           float zomBurn = clamp(-vZombieHitFlash, 0.0, 1.0);
           float zomMelt = clamp(-vZombieHitFlash - 1.0, 0.0, 1.0);
+          // 双尺度粗犷噪声，确保 540p 俯视角下炭化裂带与 5 阶黑体灼烧边一眼可读
+          float zomMacro = zomNoise3(vZombieLocalPos * 2.1 + vec3(vZombieShade * 9.3, -uZombieTime * 0.45, vZombieShade * 5.7));
+          float zomFine  = zomNoise3(vZombieLocalPos * 4.8 + vec3(vZombieShade * 4.1, -uZombieTime * 1.45, vZombieShade * 7.9));
+          float zomFlick = 0.80 + 0.20 * sin(uZombieTime * 11.5 + vZombieShade * 19.0 + zomFine * 6.0);
           if (zomMelt > 0.004) {
-            float dn = zomNoise3(vZombieLocalPos * 3.8 + vec3(vZombieShade * 11.7)) * 0.76 + (1.0 - vZombieHeightFrac) * 0.24;
-            float cut = smoothstep(0.22, 0.98, zomMelt);
+            float dn = zomMacro * 0.62 + zomFine * 0.16 + (1.0 - vZombieHeightFrac) * 0.22;
+            float cut = smoothstep(0.14, 0.97, zomMelt);
             if (dn < cut) discard;
-            outgoingLight *= mix(0.42, 0.14, zomMelt);
-            float meltEdge = smoothstep(cut + 0.26, cut, dn) * smoothstep(0.08, 0.26, zomMelt) * (1.0 - smoothstep(0.88, 1.0, zomMelt));
-            float coalCrack = smoothstep(0.52, 0.82, dn) * (1.0 - zomMelt * 0.65);
-            outgoingLight += vec3(1.16, 0.36, 0.025) * (meltEdge * 1.38) + vec3(0.68, 0.16, 0.012) * (coalCrack * 0.58);
+            outgoingLight *= mix(0.22, 0.05, zomMelt);
+            // 宽幅高反差 5 阶黑体烧蚀前锋（哑光黑炭壳 + 暗红 -> 赤橙 -> 明黄 -> 炽白切割边）
+            float edgeT = clamp(1.0 - (dn - cut) / 0.42, 0.0, 1.0) * smoothstep(0.02, 0.14, zomMelt) * (1.0 - smoothstep(0.91, 1.0, zomMelt));
+            vec3 bbEdge = mix(vec3(0.65, 0.04, 0.005), vec3(1.12, 0.30, 0.015), smoothstep(0.06, 0.44, edgeT));
+            bbEdge = mix(bbEdge, vec3(1.24, 0.80, 0.12), smoothstep(0.44, 0.78, edgeT));
+            bbEdge = mix(bbEdge, vec3(1.32, 1.12, 0.68), smoothstep(0.78, 0.96, edgeT));
+            float coalCrack = smoothstep(0.42, 0.74, zomMacro * 0.62 + zomFine * 0.38) * (1.0 - zomMelt * 0.48);
+            outgoingLight += bbEdge * (edgeT * 2.15 * zomFlick) + vec3(1.12, 0.28, 0.018) * (coalCrack * 1.18 * zomFlick);
           } else {
-            float cn = zomNoise3(vZombieLocalPos * 4.4 + vec3(vZombieShade * 7.3, -uZombieTime * 1.35, vZombieShade * 5.1));
-            float flicker = 0.76 + 0.24 * sin(uZombieTime * 12.0 + vZombieShade * 19.0 + cn * 6.0);
-            float emberVein = smoothstep(0.46, 0.80, cn) * mix(1.0, 0.55, vZombieHeightFrac);
-            outgoingLight *= mix(1.0, 0.34, zomBurn);
-            outgoingLight += vec3(1.04, 0.25, 0.02) * (emberVein * zomBurn * flicker * 0.96);
+            float vein = zomMacro * 0.62 + zomFine * 0.38;
+            float emberMask = smoothstep(0.34, 0.74, vein) * mix(1.08, 0.74, vZombieHeightFrac);
+            float hotCore = smoothstep(0.60, 0.84, vein);
+            outgoingLight *= mix(1.0, 0.19, zomBurn);
+            vec3 burnCol = mix(vec3(0.86, 0.11, 0.01), vec3(1.20, 0.52, 0.03), hotCore);
+            burnCol = mix(burnCol, vec3(1.26, 0.94, 0.30), smoothstep(0.74, 0.92, vein));
+            outgoingLight += burnCol * (emberMask * zomBurn * zomFlick * 1.58);
           }
         }
         #include <opaque_fragment>

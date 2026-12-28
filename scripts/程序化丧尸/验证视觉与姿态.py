@@ -1,10 +1,10 @@
-"""SCAV-31 门禁：zombies-v1 同步入仓、8800 主服务路由与 680p 视觉姿态验证。
+"""SCAV-31 门禁：zombies-v1 同步入仓、8800 主服务路由与 540p 视觉姿态验证。
 
 用法（项目根目录）：
 - --static   无端口零 socket 自测。以 UnifiedServer.__new__ / UnifiedHandler.__new__ 加 BytesIO 直接驱动
              启动主服务.py 的真实路由、Range 与缓存逻辑，并在内存合成的归档上核对同步脚本；不启动 8800，不写仓库文件。
 - 默认       完整联调。进程内以 UnifiedServer(("127.0.0.1", 0)) 临时端口拉起主服务（不触碰 8800），完成全条目
-             Range 与磁盘切片逐字节比对、纯仓内回退与穿越反例，再用 Playwright 消费 window.zombieLab 断言 680p 双画幅、
+             Range 与磁盘切片逐字节比对、纯仓内回退与穿越反例，再用 Playwright 消费 window.zombieLab 断言 540p 双画幅、
              14 款四预设视角剪影、暗部亮度、四个主动作与四个别名的帧差，以及 death 末帧钳制。证据默认写入
              local-data/程序化丧尸/SCAV-31-视觉验收-1553a05b，可用 --out 改写。
 - --selftest 用内存合成归档与桩页走通完整联调链路，供检视台合入前验证本脚本自身。
@@ -119,7 +119,7 @@ STUB_LAB_HTML = """<!doctype html>
 <body><canvas id="c"></canvas>
 <script>
 (() => {
-  const W = { '16:9': 1208, '21:9': 1588 }, H = 680;
+  const W = { '16:9': 960, '21:9': 1280 }, H = 540;
   const cv = document.getElementById('c'), g = cv.getContext('2d');
   const lab = window.zombieLab = { ready: false, views: ['front', 'back', 'side', 'iso'] };
   const VIEW_W = { front: 1, back: 0.8, side: 0.5, iso: 0.6 };
@@ -161,7 +161,7 @@ STUB_LAB_HTML = """<!doctype html>
     requestAnimationFrame(frame);
   }
   lab.snapshot = () => ({
-    renderBaseline: 'stylized-680p-v1', aspect, drawW: cv.width, drawH: cv.height, assetSource: source,
+    renderBaseline: 'stylized-540p-v1', aspect, drawW: cv.width, drawH: cv.height, assetSource: source,
     activeBatches: new Set(instances().map(r => r.id)).size,
     lodCounts: { lod1: Math.floor(count / 2), lod2: count - Math.floor(count / 2) },
     bytesFetched: bytes, clip, view,

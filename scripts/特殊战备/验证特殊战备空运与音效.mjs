@@ -1,6 +1,7 @@
 // 纯 Node，无需浏览器、音频设备或资源解码。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import {
   SPECIAL_AIRLIFT_SLING_PROFILE as profile, SPECIAL_UNIT_SLUGS, SPECIAL_UNIT_LIFECYCLE,
 } from '../../src/程序化地图/特殊战备契约.mjs';
@@ -8,7 +9,7 @@ import {
   CABLE_STYLE, HARNESS_TYPES, resolveVehicleSlingRigGeometry as resolve, emitSlingRigVisuals, transformLocalYXZInto,
 } from '../../src/程序化地图/吊具几何与柔性绳索.mjs';
 import { RotorSlingDeliveryVfxSystem, SLING_PROFILE_SPECS } from '../../src/程序化地图/旋翼吊运渲染.mjs';
-import { computeSpecialAudioMix, createSpecialUnitAudioController } from '../../src/程序化地图/特殊战备音效.mjs';
+import { SPECIAL_FLAME_AUDIO_URLS, computeSpecialAudioMix, createSpecialUnitAudioController } from '../../src/程序化地图/特殊战备音效.mjs';
 
 const slug = SPECIAL_UNIT_SLUGS.ZHONGYA_04_FLAME;
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, a + ' ≠ ' + b);
@@ -257,25 +258,31 @@ test('无上下文、禁用、暂停和未解锁时不创建节点，销毁后�
   assert.equal(reads, 3);
 });
 
-test('点火与湍流循环、三维移动与高空低通、远距停止、暂停与静音切断', () => {
+test('实录三段 OGG 喷火采样、三维移动与高空低通、远距停止、暂停与静音切断', () => {
+  for (const url of Object.values(SPECIAL_FLAME_AUDIO_URLS)) {
+    assert.ok(existsSync(new URL('../..' + url, import.meta.url)), '缺少实录喷火音频文件: ' + url);
+  }
   const ctx = mockAudio(), masterGain = {}, prefs = {};
-  const audio = createSpecialUnitAudioController({ getAudioContext: () => ctx, getPrefs: () => prefs, masterGain });
+  const fakeBufs = { ignite: { tag: 'ignite' }, loop: { tag: 'loop' }, stop: { tag: 'stop' } };
+  const audio = createSpecialUnitAudioController({ getAudioContext: () => ctx, getPrefs: () => prefs, masterGain, preloadedBuffers: fakeBufs });
   assert.ok(audio.playFlameIgnite(1, pos));
-  assert.equal(ctx.sources.length, 2);
+  assert.equal(ctx.sources.length, 1);
+  assert.equal(ctx.sources[0].buffer, fakeBufs.ignite);
   assert.equal(ctx.nodes.find(n => n.kind === 'bus').target, masterGain);
   for (const source of ctx.sources) source.onended();
   assert.ok(ctx.nodes.every(n => n.kind === 'bus' || n.disconnected));
   assert.ok(audio.updateFlameLoop(1, pos));
-  const loop = ctx.sources.slice(2);
-  assert.equal(loop.length, 2);
-  assert.ok(loop.some(n => n.loop && n.target.type === 'bandpass'));
-  assert.ok(loop.some(n => n.kind === 'osc' && n.frequency.value < 20));
+  const loop = ctx.sources.slice(1);
+  assert.equal(loop.length, 1);
+  assert.equal(loop[0].buffer, fakeBufs.loop);
+  assert.equal(loop[0].loop, true);
+  assert.equal(ctx.sources.some(n => n.kind === 'osc'), false);
   const pan = ctx.nodes.find(n => n.kind === '3d' && !n.disconnected);
   const filter = ctx.nodes.find(n => n.type === 'lowpass' && !n.disconnected);
   assert.equal(pan.rolloffFactor, 0);
   const hz = filter.frequency.value;
   audio.updateFlameLoop(1, { ...pos, x: -300 }, 0.5);
-  assert.equal(ctx.sources.length, 4);
+  assert.equal(ctx.sources.length, 2);
   assert.equal(pan.positionX.value, -300);
   assert.ok(filter.frequency.value < hz);
   prefs.listenerPos = { x: 410, y: 0, z: 0 };
@@ -291,7 +298,7 @@ test('点火与湍流循环、三维移动与高空低通、远距停止、暂�
   }
   assert.ok(audio.updateFlameLoop(1, pos));
   assert.equal(audio.updateFlameLoop(1, pos, false), false);
-  assert.ok(ctx.sources.at(-1).disconnected);
+  assert.equal(ctx.sources.at(-1).buffer, fakeBufs.stop);
   audio.dispose();
 });
 
@@ -334,7 +341,7 @@ test('按单位和步频冷却，唤醒分阶段、殉爆打断与重复销毁�
   assert.ok(audio.playWakeupCue(2, pos, SPECIAL_UNIT_LIFECYCLE.SELF_CHECK));
   assert.ok(ctx.sources.at(-1).startTime > ctx.sources.at(-2).startTime);
   audio.updateFlameLoop(1, pos);
-  const loop = ctx.sources.slice(-2);
+  const loop = ctx.sources.slice(-1);
   assert.ok(audio.playCookOffBlast(1, pos));
   assert.ok(loop.every(n => n.disconnected && n.stopTime === 0));
   assert.ok(ctx.sources.slice(-3).every(n => n.stopTime > ctx.currentTime));

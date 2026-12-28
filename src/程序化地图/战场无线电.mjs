@@ -1,4 +1,5 @@
 // 战场二维无线电。音频时间负责淡出，单调时钟负责操作窗口，模拟倍率不改变语速。
+import { isSpecialUnitSlug } from './特殊战备契约.mjs';
 const BASE = '/public/assets/radio/v002/';
 const SELECT = 1, MOVE = 2, RESULT = 3, ALERT = 4;
 const TTL = [0, 650, 1700, 4500, 5500];
@@ -252,8 +253,8 @@ export class BattlefieldRadio {
   }
 
   live(u) {
-    return !!u && !u.destroyed && u.alive !== false && !u.evacuated && !u.deployInbound?.locked
-      && this.combat.heroUnits.includes(u);
+    return !!u && !u.isSpecialUnit && !isSpecialUnitSlug(u) && !u.destroyed && u.alive !== false
+      && !u.evacuated && !u.deployInbound?.locked && this.combat.heroUnits.includes(u);
   }
 
   select(id) {

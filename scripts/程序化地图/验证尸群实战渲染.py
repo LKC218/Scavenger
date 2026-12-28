@@ -1,4 +1,4 @@
-"""SCAV-34：9km 尸群近个体远替身分级渲染与场景薄挂载 680p 双画幅验收脚本。
+"""SCAV-34：9km 尸群近个体远替身分级渲染与场景薄挂载 540p 双画幅验收脚本。
 
 特性：
 - 默认通过 UnifiedServer(("127.0.0.1", 0)) 启动独立临时端口，严禁绑定或触碰 127.0.0.1:8800；
@@ -15,7 +15,7 @@
   * 建批/裁剪表抛错零克隆几何体与零租约泄漏；
   * 声源显式 ID 与自动 ID 永不撞号、单次物理变更导航失效精确触发 1 次。
 - 完整浏览器实测覆盖：
-  1. 16:9 (1208×680) 与 21:9 (1588×680) 双画幅 680p 基线；
+  1. 16:9 (960×540) 与 21:9 (1280×540) 双画幅 540p 基线；
   2. 500 / 1000 / 0 只预置实数、引擎模式、200–400 近个体活跃、WebGL 全探针 DrawCall 净增 <= +16 DC（远景 1–2 DC）；
   3. 115m↔1200m 连续缩放守恒、滞回带零乒乓及受控延迟下的 LOD1 租约全生命周期（在途不丢绘 -> 就绪激活 -> 降档释放）；
   4. 战争迷雾全遮挡/半遮挡边界（partialFpCount>0 & partialFpRadius<fullRevealFpRadius & leakCount===0）/全侦察/飞离隐藏与失联幽灵标；
@@ -257,6 +257,23 @@ for (const a of edgeCases) {
   if (insp.totalEntitySubmitted === edgeCases.length) sawVisibleEdge = true;
 }
 assert.ok(sawHiddenEdge && sawVisibleEdge, 'Float32 刀锋边界测试必须覆盖两侧（可见与不可见）');
+
+// 反转边界，实体 x=0.70 可见而偏移后的影心 x=0.86 进入迷雾。另用内侧点验证接触影没有被整体关闭。
+for (let k = 0; k < fogEngine.currRGBA.length; k += 4) {
+  fogEngine.currRGBA[k] = 255 - fogEngine.currRGBA[k];
+  fogEngine.currRGBA[k + 1] = fogEngine.currRGBA[k];
+}
+fogEngine.gridVersion++;
+for (const [alpha, visibleShadows] of [[0.3, edgeCases.length], [0.7, 0]]) {
+  hr.syncFrame({
+    state: stEdge, clusters: null, camera, span: 145, focusX: 0.5, focusZ: 0.5, timeSec: 5 + alpha, interpAlpha: alpha,
+    fogSnapshot: fogEngine.getSnapshot(5),
+  });
+  const frame = hr.inspectRenderedInstances((wx, wz) => fogEngine.queryPoint(wx, wz).visible);
+  assert.equal(frame.totalEntitySubmitted, edgeCases.length);
+  assert.equal(frame.contactShadowSubmitted, visibleShadows, '按接触影自身坐标检验迷雾');
+  assert.equal(frame.leakCount, 0);
+}
 
 // 5) 失联幽灵标元数据冻结 + 64 槽 LRU 100 ID 零串号
 const fogGhost = new FogOfWarEngine({ width: 32, height: 32, bounds: { minX: -100, maxX: 100, minZ: -100, maxZ: 100 } });
@@ -633,24 +650,28 @@ def start_ephemeral_server(assets_source: str = "auto"):
         thread.join(timeout=3.0)
 
 
-def _measure_single_frame_dc(page, dt_sec: float = 0.0001) -> dict:
+def _measure_single_frame_dc(page, dt_sec: float = 0.0001, *, isolate_horde=False) -> dict:
     return page.evaluate(
-        """(dt) => {
+        """([dt, isolate]) => {
+            // 预置出生点会发生碾压，清空独立的血迹瓦片，保持有群与空场两组背景一致。
+            if (isolate) window.__SCV_HORDE__.clearBloodSea();
             const p = window.__SCV_DC_PROBE__;
             if (!p) return { calls: -1, instancedCalls: -1, triangles: -1 };
             p.calls = 0;
             p.instancedCalls = 0;
             p.triangles = 0;
+            window.__SCV_HORDE__?.resetRenderDrawCounter();
             p.capturing = true;
             window.__SCV_MAP__.stepSimAndRender(dt, performance.now() * 0.001, true);
             p.capturing = false;
             return {
                 calls: p.calls,
+                hordeCalls: window.__SCV_HORDE__?.getRenderDrawCounter(),
                 instancedCalls: p.instancedCalls,
                 triangles: p.triangles,
             };
         }""",
-        dt_sec,
+        [dt_sec, isolate_horde],
     )
 
 
@@ -746,7 +767,7 @@ def run_browser_verification(
             report["webgl"] = webgl_info
             ctx_base.close()
 
-            # --- 2. 正式 /play 16:9 (1208x680) 实测（并对 zombies-detail.scvzom 注入可控延迟以验证在途不丢绘） ---
+            # --- 2. 正式 /play 16:9 (960x540) 实测（并对 zombies-detail.scvzom 注入可控延迟以验证在途不丢绘） ---
             ctx = browser.new_context(viewport={"width": 1600, "height": 900}, device_scale_factor=1)
             ctx.add_init_script(INIT_WEBGL_PROBE_JS)
             page = ctx.new_page()
@@ -783,10 +804,10 @@ def run_browser_verification(
             expected_engines = ("flow_engine",) if require_flow else ("flow_engine", "fallback_sim")
             report["metrics"]["engine_kind"] = engine_kind
             rec(
-                "16:9 680p基线与zombies-v1资产就绪(14款LOD2常驻+引擎模式校验)",
-                init_info["canvasAttr"] == [1208, 680]
+                "16:9 540p基线与zombies-v1资产就绪(14款LOD2常驻+引擎模式校验)",
+                init_info["canvasAttr"] == [960, 540]
                 and init_info["imageRendering"] == "pixelated"
-                and "sepia" in init_info["filter"]
+                and init_info["filter"] == "none"
                 and init_info["horde"]["assetStatus"] == "ready"
                 and init_info["horde"]["loadedRoleCount"] == 14
                 and init_info["horde"]["fogRevealOverride"] is False
@@ -947,6 +968,9 @@ def run_browser_verification(
             report["metrics"]["zoom_sequence"] = zoom_rows
 
             # --- 4. 500 / 1000 / 0 预置实数断言、200–400 近个体活跃、WebGL DrawCall 净增 <= +16 DC ---
+            # 正式场景近景预算已提升。仅在本段复现原 400 只压力档，随后恢复。
+            original_budget = page.evaluate("__SCV_HORDE__.getSnapshot().nearBudget")
+            page.evaluate("__SCV_HORDE__.setNearBudget(400)")
             dc_summary = {}
             for pop in (500, 1000):
                 page.evaluate(f"async () => {{ await window.__SCV_HORDE__.spawnPreset({{ preset: 'airbase_default', count: {pop}, focusCenter: {{ x: 0, z: 85 }} }}); }}")
@@ -962,13 +986,13 @@ def run_browser_verification(
                 )
                 page.wait_for_timeout(200)
                 _measure_single_frame_dc(page, 0.0001)
-                dc_near = _measure_single_frame_dc(page, 0.0001)
+                dc_near = _measure_single_frame_dc(page, 0.0001, isolate_horde=True)
                 snap_near = page.evaluate("() => window.__SCV_HORDE__.getSnapshot()")
                 insp_near = page.evaluate("() => window.__SCV_HORDE__.inspectRenderedInstances()")
 
                 # count: 0 清零基线实测
                 page.evaluate("async () => { await window.__SCV_HORDE__.spawnPreset({ preset: 'airbase_default', count: 0 }); }")
-                dc_base_near = _measure_single_frame_dc(page, 0.0001)
+                dc_base_near = _measure_single_frame_dc(page, 0.0001, isolate_horde=True)
                 snap_zero_near = page.evaluate("() => window.__SCV_HORDE__.getSnapshot()")
 
                 # 恢复预置并测远景 560m A/B
@@ -976,12 +1000,12 @@ def run_browser_verification(
                 page.evaluate("async () => { await window.__SCV_MAP__.setCameraView(0, 85, 560, 0); }")
                 page.evaluate("() => window.__SCV_MAP__.stepSimAndRender(0.033, performance.now() * 0.001 + 24.0, true)")
                 _measure_single_frame_dc(page, 0.0001)
-                dc_far = _measure_single_frame_dc(page, 0.0001)
+                dc_far = _measure_single_frame_dc(page, 0.0001, isolate_horde=True)
                 snap_far = page.evaluate("() => window.__SCV_HORDE__.getSnapshot()")
                 insp_far = page.evaluate("() => window.__SCV_HORDE__.inspectRenderedInstances()")
 
                 page.evaluate("async () => { await window.__SCV_HORDE__.spawnPreset({ preset: 'airbase_default', population: 0 }); }")
-                dc_base_far = _measure_single_frame_dc(page, 0.0001)
+                dc_base_far = _measure_single_frame_dc(page, 0.0001, isolate_horde=True)
                 snap_zero_far = page.evaluate("() => window.__SCV_HORDE__.getSnapshot()")
 
                 near_delta = dc_near["calls"] - dc_base_near["calls"]
@@ -1003,6 +1027,10 @@ def run_browser_verification(
                     "far_calls": dc_far["calls"],
                     "far_base_calls": dc_base_far["calls"],
                     "far_delta": far_delta,
+                    "far_horde_dc": dc_far["hordeCalls"],
+                    "far_horde_empty_dc": dc_base_far["hordeCalls"],
+                    "far_instances_delta": dc_far["instancedCalls"] - dc_base_far["instancedCalls"],
+                    "far_triangles_delta": dc_far["triangles"] - dc_base_far["triangles"],
                     "far_est_dc": snap_far["estimatedTotalDrawCalls"],
                     "far_near_dc": snap_far["nearActiveDrawCalls"],
                     "far_submitted": insp_far["totalEntitySubmitted"],
@@ -1013,6 +1041,7 @@ def run_browser_verification(
             page.evaluate("async () => { await window.__SCV_HORDE__.spawnPreset({ preset: 'airbase_default', count: 1000, focusCenter: { x: 0, z: 85 } }); }")
             page.locator("#btn-pip-static").click()
 
+            page.evaluate("n=>__SCV_HORDE__.setNearBudget(n)", original_budget)
             shot_16x9_near = out_dir / "01-16x9-near-1000.png"
             page.evaluate("async () => { await window.__SCV_MAP__.setCameraView(0, 85, 135, 0); }")
             page.evaluate("() => window.__SCV_MAP__.stepSimAndRender(0.01667, performance.now() * 0.001 + 26.0, true)")
@@ -1033,6 +1062,8 @@ def run_browser_verification(
                 and row["far_near_dc"] == 0
                 and 1 <= row["far_est_dc"] <= 2
                 and 1 <= row["far_delta"] <= 2
+                and row["far_horde_dc"] == row["far_est_dc"] == row["far_instances_delta"]
+                and row["far_horde_empty_dc"] == 0
                 and row["far_submitted"] > 0
                 and row["far_conservation"] is True
                 for k, row in dc_summary.items()
@@ -1171,7 +1202,7 @@ def run_browser_verification(
             rec("战争迷雾边界实际提交零泄露、底纹半径防泄露、侦察显现与失联幽灵标联动", ok_fog, fog_res)
             report["metrics"]["fog_permissions"] = fog_res
 
-            # --- 6. 21:9 (1588x680) 宽画幅验证与截图 ---
+            # --- 6. 21:9 (1280x540) 宽画幅验证与截图 ---
             page.set_viewport_size({"width": 1700, "height": 900})
             wide_info = page.evaluate(
                 """async () => {
@@ -1191,8 +1222,8 @@ def run_browser_verification(
             page.screenshot(path=str(shot_21x9))
             report["screenshots"].append(str(shot_21x9))
             rec(
-                "21:9 (1588x680) 双画幅 Hor+ 渲染与尸群守恒校验",
-                wide_info["canvasAttr"] == [1588, 680]
+                "21:9 (1280x540) 双画幅 Hor+ 渲染与尸群守恒校验",
+                wide_info["canvasAttr"] == [1280, 540]
                 and wide_info["aspectKey"] == "21:9"
                 and wide_info["horde"]["conservationOk"] is True
                 and wide_info["horde"]["visibleAuthoritativeCount"] > 0,
@@ -1434,7 +1465,7 @@ def run_browser_verification(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="SCAV-34 9km 尸群分级渲染 680p 双画幅验收脚本")
+    parser = argparse.ArgumentParser(description="SCAV-34 9km 尸群分级渲染 540p 双画幅验收脚本")
     parser.add_argument("--static", action="store_true", help="仅运行静态语法、契约与 Node 边界自测（无需浏览器）")
     parser.add_argument("--base-url", default="", help="复用已启动的服务地址（如 http://127.0.0.1:8800）；留空则自动起临时端口 0")
     parser.add_argument("--assets-source", default="auto", choices=("auto", "local", "public"), help="临时服务资产来源")

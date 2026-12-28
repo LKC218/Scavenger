@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-SCAV-5 9km 尸群动作错相混合与 3D 空间群声聚合 680p 实战验收脚本。
+SCAV-5 9km 尸群动作错相混合与 3D 空间群声聚合 540p 实战验收脚本。
 
 验收覆盖：
 1. --static：核心 ESM 语法、启动主服务白名单防穿越审计、4 套 Node 规则全量回归
    （程序化丧尸自测 + 错相与群声规则 + 攻防规则 + 流场规则）；
 2. 维度 1：/api/horde-audio-manifest 与 /horde-audio/<key> 8 条白名单样本 HTTP 200 与路径穿越 404 防护；
-3. 维度 2：680p 近景密集尸群实例错相分布（uniqueNearPoseBuckets）、跨剪辑平滑混合（aPrevPoseRows）与远替身步频微扰，0 新增 DrawCall；
+3. 维度 2：540p 近景密集尸群实例错相分布（uniqueNearPoseBuckets）、跨剪辑平滑混合（aPrevPoseRows）与远替身步频微扰，0 新增 DrawCall；
 4. 维度 3：手势解锁后 3D 空间群声聚合（<=4 持续 + <=4 瞬态）、12s+ 有声混战长测零削波爆音（0.001 < peak <= 0.98）与镜头旋转声像随动；
 5. 维度 4：战争迷雾内模糊方位脱敏（bucket=far、|pan|<=0.39、2 档人数、无坐标泄露）与画面 0 泄露；
 6. 维度 5：/settings / 暂停面板音量开关与滑块实时响应，且静音状态下开火/爆炸引怪规则彻底解耦；

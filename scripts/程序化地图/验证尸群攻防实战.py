@@ -1,16 +1,16 @@
-"""SCAV-38：9km 实战全武器攻防、残骸防死锁与 680p 双画幅验收脚本。
+"""SCAV-38：9km 实战全武器攻防、残骸防死锁与 540p 双画幅验收脚本。
 
 特性：
 - 默认通过 UnifiedServer(("127.0.0.1", 0)) 自起独立随机临时端口，严禁绑定或触碰 127.0.0.1:8800；
 - 支持 --static 运行无浏览器静态语法/挂载审计 + 全量 Node 规则单测（尸群攻防、固定翼底座、尸群流场）；
-- 完整 Playwright 680p 硬件 WebGL 实机验收覆盖 8 大核心维度并强断言 pageerror === 0 & console.error === 0：
+- 完整 Playwright 540p 硬件 WebGL 实机验收覆盖 8 大核心维度并强断言 pageerror === 0 & console.error === 0：
   1. 静态语法、挂载审计与 Node 规则全绿；
   2. 地空全武器真实清群（M1A2 ground / AH-64D heli / A-10C fixed_wing 经 onTargetImpact）& 战争迷雾防盲射；
   3. 血雾反馈 & VFX 6 DC / 0 光源硬红线（vfxVersion === "3.0"，覆盖 bloom=1 与 bloom=0）；
   4. 尸体池上限 FIFO 淘汰（maxCorpses=24）与自然超时回收（ttlSec=3.5）+ zoneDeadCounts 单调守恒；
   5. 载具围攻损毁（真实近战掉血 + SMOKE → FIRE → DESTROYED）、不挡路残骸与全链路防死锁（跟随退出、名牌清除、迷雾光源 -1、全灭 PiP 待机零报错）；
   6. 重型履带（M1A2）高速碾压击杀（killsBySource.crush > 0）且无卡死；
-  7. 1000 只 16:9 (1208×680) + 21:9 (1588×680) 双画幅实机性能 & 2 轮部署→爆毁→残骸回收零显存泄漏（geometries/textures 净增为 0）+ 关键帧截图非黑体检；
+  7. 1000 只 16:9 (960×540) + 21:9 (1280×540) 双画幅实机性能 & 2 轮部署→爆毁→残骸回收零显存泄漏（geometries/textures 净增为 0）+ 关键帧截图非黑体检；
   8. 四模式严格隔离（air-lab / 100_mixed_combat 往返 / editor / fastboot 零尸群/攻防/残骸 DC 与请求）。
 """
 from __future__ import annotations
@@ -569,8 +569,8 @@ def run_browser_verification(
             shot_air_combat = take_shot(page, "01-16x9-air-ground-combat.png")
             report["metrics"]["weapons_and_fog"] = combat_weapons_res
             rec(
-                "维度2: 16:9(1208×680)地空全武器真实清群(ground/heli/fixed_wing)与迷雾防盲射",
-                combat_weapons_res["canvasAttr"] == [1208, 680]
+                "维度2: 16:9(960×540)地空全武器真实清群(ground/heli/fixed_wing)与迷雾防盲射",
+                combat_weapons_res["canvasAttr"] == [960, 540]
                 and combat_weapons_res["engineKind"] == "flow_engine"
                 and combat_weapons_res["fogBlindKills"] == 0
                 and combat_weapons_res["fogBlindProjectiles"] == 0
@@ -1360,8 +1360,8 @@ def run_browser_verification(
             # 1000 只实战性能（16:9 & 21:9）
             perf_dual = {}
             for aspect_key, vw, exp_wh, shot_name in (
-                ("16:9", 1600, [1208, 680], "03-16x9-1000-combat.png"),
-                ("21:9", 1700, [1588, 680], "04-21x9-1000-combat.png"),
+                ("16:9", 1600, [960, 540], "03-16x9-1000-combat.png"),
+                ("21:9", 1700, [1280, 540], "04-21x9-1000-combat.png"),
             ):
                 page.set_viewport_size({"width": vw, "height": 900})
                 page.evaluate(
@@ -1439,7 +1439,7 @@ def run_browser_verification(
                 and (True if webgl_info["isSoftware"] else row["avg_fps"] >= 35.0)
                 for row in perf_dual.values()
             )
-            rec("维度7B: 1000只尸群16:9(1208×680)+21:9(1588×680)双画幅实战性能与截图非黑体检", ok_dual, perf_dual)
+            rec("维度7B: 1000只尸群16:9(960×540)+21:9(1280×540)双画幅实战性能与截图非黑体检", ok_dual, perf_dual)
 
             # --- 维度 8A：100_mixed_combat 往返隔离 ---
             mixed_iso = page.evaluate(
@@ -1658,7 +1658,7 @@ def run_browser_verification(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="SCAV-38 实战全武器攻防、残骸防死锁与 680p 双画幅验收脚本")
+    parser = argparse.ArgumentParser(description="SCAV-38 实战全武器攻防、残骸防死锁与 540p 双画幅验收脚本")
     parser.add_argument("--static", action="store_true", help="仅运行静态语法、挂载审计与 Node 规则全量回归")
     parser.add_argument("--base-url", default="", help="复用已启动的服务地址；留空则自动起随机端口 0")
     parser.add_argument("--assets-source", default="auto", choices=("auto", "local", "public"), help="临时服务资产来源")

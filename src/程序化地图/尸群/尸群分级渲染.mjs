@@ -805,17 +805,20 @@ export class HordeTieredRenderer {
             col += vec3(0.55, 0.10, 0.06) * (smoothstep(0.02, 0.72, hf) * 0.65) + vec3(1.15, 0.88, 0.72) * (smoothstep(0.58, 1.0, hf) * 0.72);
           } else if (vHitFlash < -0.001) {
             float zBurn = clamp(-vHitFlash, 0.0, 1.0), zMelt = clamp(-vHitFlash - 1.0, 0.0, 1.0);
-            float cn = fract(sin(dot(floor(vLocalUv * 12.0), vec2(127.1, 311.7)) + vYawSinCos.x * 19.0) * 43758.5453);
+            float cn = fract(sin(dot(floor(vLocalUv * 8.0), vec2(127.1, 311.7)) + vYawSinCos.x * 19.0) * 43758.5453);
             if (zMelt > 0.004) {
-              float cut = smoothstep(0.22, 0.98, zMelt);
+              float cut = smoothstep(0.16, 0.97, zMelt);
               float dn = cn * 0.76 + (1.0 - vLocalUv.y) * 0.24;
               if (dn < cut) discard;
-              col = mix(col, vec3(0.024, 0.020, 0.017), 0.92);
-              float mEdge = smoothstep(cut + 0.26, cut, dn) * smoothstep(0.08, 0.26, zMelt) * (1.0 - smoothstep(0.88, 1.0, zMelt));
-              col += vec3(1.16, 0.36, 0.025) * (mEdge * 1.35) + vec3(0.60, 0.14, 0.01) * (smoothstep(0.55, 0.85, cn) * (1.0 - zMelt * 0.65) * 0.55);
+              col = mix(col, vec3(0.015, 0.012, 0.011), 0.95);
+              float edgeT = clamp(1.0 - (dn - cut) / 0.34, 0.0, 1.0) * smoothstep(0.04, 0.20, zMelt) * (1.0 - smoothstep(0.90, 1.0, zMelt));
+              vec3 bbEdge = mix(vec3(0.88, 0.16, 0.01), vec3(1.20, 0.82, 0.18), smoothstep(0.42, 0.92, edgeT));
+              col += bbEdge * (edgeT * 1.48) + vec3(0.86, 0.16, 0.01) * (smoothstep(0.46, 0.80, cn) * (1.0 - zMelt * 0.55) * 0.78);
             } else {
-              col = mix(col, vec3(0.028, 0.024, 0.020), zBurn * 0.84);
-              col += vec3(1.02, 0.25, 0.02) * (smoothstep(0.45, 0.82, cn) * zBurn * mix(1.0, 0.55, vLocalUv.y) * 0.85);
+              col = mix(col, vec3(0.016, 0.013, 0.012), zBurn * 0.90);
+              float eMask = smoothstep(0.36, 0.76, cn) * zBurn * mix(1.06, 0.70, vLocalUv.y);
+              vec3 bCol = mix(vec3(0.84, 0.11, 0.01), vec3(1.18, 0.54, 0.04), smoothstep(0.60, 0.88, cn));
+              col += bCol * (eMask * 1.32);
             }
           }
           gl_FragColor = vec4(col, 1.0);
@@ -2657,6 +2660,9 @@ export class HordeTieredRenderer {
           const rz = isDyingCorpse ? Math.max(rx, roleSpec.heightM * indScale * 0.56) : baseFootR * 1.18;
           const ox = isDyingCorpse ? syaw * (rz * 0.35) : 0.16 * indScale;
           const oz = isDyingCorpse ? cy * (rz * 0.35) : 0.22 * indScale;
+          // 接触影会偏离可见实体。在掠扫边缘按实际提交的浮点坐标再查一次，避免影心越界。
+          const sx = Math.fround(px + ox), sz = Math.fround(pz + oz);
+          if (useFog && !sampleFogVisibleExact(sx, sz, false, fogRGBA, fw, fh, bMinX, bMinZ, fogSpanX, fogSpanZ)) continue;
           shadowMatArr[sOff] = cy * rx;
           shadowMatArr[sOff + 1] = 0;
           shadowMatArr[sOff + 2] = -syaw * rx;
@@ -2669,16 +2675,13 @@ export class HordeTieredRenderer {
           shadowMatArr[sOff + 9] = 0;
           shadowMatArr[sOff + 10] = cy * rz;
           shadowMatArr[sOff + 11] = 0;
-          shadowMatArr[sOff + 12] = px + ox;
-          shadowMatArr[sOff + 13] = py + 0.045;
-          shadowMatArr[sOff + 14] = pz + oz;
-          shadowMatArr[sOff + 15] = 1;
+          shadowMatArr[sOff + 12] = sx; shadowMatArr[sOff + 13] = py + 0.045;
+          shadowMatArr[sOff + 14] = sz; shadowMatArr[sOff + 15] = 1;
           shadowAlphaArr[actualContactShadows] = sAlpha;
           actualContactShadows++;
         }
       }
     }
-
     // 7) 提交近个体批次可见性与精准区间上传（仅上传前 cnt 槽，严格保证单角色 ≤ 1 DC）
     let nearActiveDC = 0;
     for (let r = 0; r < ROLE_COUNT; r++) {

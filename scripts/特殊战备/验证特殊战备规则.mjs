@@ -8,6 +8,7 @@ import {
 import {
   SPECIAL_UNIT_CONTRACT_VERSION, SPECIAL_UNIT_SLUGS, SPECIAL_UNIT_META, SPECIAL_UNIT_RUNTIME_CAPS,
   SPECIAL_ANIM_CLIPS as C, SPECIAL_UNIT_LIFECYCLE as L, SPECIAL_AIRLIFT_SLING_PROFILE as sling,
+  SPECIAL_UNIT_ACTIVE_SKILLS,
   isSpecialUnitSlug, resolveSpecialAnimUpdateInterval, deriveSpecialUnitCombatProfile,
   createSpecialAnimState, stepSpecialAnimState, isPointInFlameCone, stepFlameHeat, computeGaitTimeScale,
 } from '../../src/程序化地图/特殊战备契约.mjs';
@@ -72,9 +73,14 @@ test('轻型单钩吊具、同场上限和四档骨骼采样边界', () => {
   assert.equal(resolveSpecialAnimUpdateInterval(100, { ...SPECIAL_UNIT_RUNTIME_CAPS, lodFullAnimDistM: 50 }), 1 / 15);
 });
 
-test('生存、机动和双联喷火器基底，三类伤害均关闭友伤', () => {
+test('生存、视野、主动技能与双联喷火器基底（无击退定身，关闭友伤）', () => {
   assert.deepEqual(base, deriveSpecialUnitCombatProfile(slug, GLOBAL_BALANCE_SCALES));
-  assert.deepEqual([base.maxHp, base.smokeHp, base.fireHp], [12, 6.6, 3]);
+  assert.deepEqual([base.maxHp, base.smokeHp, base.fireHp], [18, 9.9, 4.5]);
+  assert.equal(base.visionRangeM, 42);
+  const detail = deriveVehicleDetailSpec({ slug, role: 'ground', iconKind: 'special_bot' });
+  assert.ok(detail.kpis.some(k => k.k === '侦察视野' && k.v === '320m'), '详情视野 KPI 应为 320m');
+  assert.deepEqual(SPECIAL_UNIT_ACTIVE_SKILLS.map(s => s.id), ['zy04_napalm_sweep', 'zy04_fire_wall', 'zy04_high_pressure_burst']);
+  frozenTree(SPECIAL_UNIT_ACTIVE_SKILLS);
   assert.deepEqual([base.collisionRadiusM, base.halfWidthM, base.halfLengthM, base.heightM], [2.05, 1.58, 1.59, 4.4]);
   assert.deepEqual(base.locomotion, {
     maxSpeedMps: 5.0, turnRateRadPerSec: 1.05, turnAccelRadPerSec2: 2.2, accelMps2: 2.6, decelMps2: 4.0,
@@ -84,12 +90,12 @@ test('生存、机动和双联喷火器基底，三类伤害均关闭友伤', ()
   assert.deepEqual(base.flamethrower, {
     weaponId: 'zy04_flamethrower', rangeM: 28, minRangeM: 1, coneHalfAngleDeg: 28,
     coneHalfAngleRad: rad, cosHalfAngle: Math.cos(rad), directDps: 1.65, tickIntervalSec: 0.1,
-    igniteDurationSec: 3.5, burnDps: 0.45, slowFactor: 0.55, flinchSec: 0.45, friendlyFire: false,
+    igniteDurationSec: 3.5, burnDps: 0.45, slowFactor: 0.78, flinchSec: 0, friendlyFire: false,
     heat: { maxHeat: 100, heatPerSec: 22, coolPerSec: 28, resumeHeat: 35, overheatLockSec: 1.6 },
   });
   assert.deepEqual(base.residualFire, {
     spawnIntervalSec: 0.35, maxPatchesPerUnit: 8, maxGlobalPatches: 48, radiusM: 3.2,
-    durationSec: 5, dps: 0.55, slowFactor: 0.65, friendlyFire: false,
+    durationSec: 5, dps: 0.55, slowFactor: 0.80, friendlyFire: false,
   });
   assert.deepEqual(base.cookOff, {
     enabled: true, weaponId: 'zy04_fuel_cookoff', damage: 6, splashInnerM: 4, splashOuterM: 9.5,
@@ -103,8 +109,9 @@ test('生存、机动和双联喷火器基底，三类伤害均关闭友伤', ()
 });
 
 test('五项倍率独立生效，兼容部分覆盖、零值和非法值回退', () => {
-  assert.deepEqual([scaled.maxHp, scaled.smokeHp, scaled.fireHp], [24, 13.2, 6]);
+  assert.deepEqual([scaled.maxHp, scaled.smokeHp, scaled.fireHp], [36, 19.8, 9]);
   const { flamethrower: f, residualFire: r, cookOff: c } = scaled;
+  near(scaled.visionRangeM, 50.4);
   near(f.rangeM, 33.6);
   near(f.directDps, 2.475);
   near(f.igniteDurationSec, 1.75);

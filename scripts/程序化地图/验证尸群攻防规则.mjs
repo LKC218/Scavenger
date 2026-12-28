@@ -812,20 +812,40 @@ test('地表血海重构回归：R/G/B 通道隔离、新血重燃、整型老�
   const {RealisticVfxEngine} = await import('../../src/程序化地图/写实爆炸特效.mjs');
 
   const scene = new THREE.Scene();
+  const unused = new BattlefieldBloodSeaLayer({scene, spanM: 256, maxTiles: 6});
+  let releases = 0;
+  unused.prepareSurfaceMaterial().addEventListener('dispose', () => releases++);
+  unused.dispose();
+  unused.dispose();
+  assert.equal(releases, 1, '未生成落点时也应释放预编译的材质');
+  assert.equal(unused.prepareSurfaceMaterial(), null);
+
   const layer = new BattlefieldBloodSeaLayer({scene, spanM: 256, maxTiles: 6});
+  const warm = layer.prepareSurfaceMaterial();
+  assert.equal(layer.prepareSurfaceMaterial(), warm);
+  assert.equal(layer.mesh.children.length, 0, '预编译阶段不生成区块网格');
+  assert.equal(warm.uniforms.uBloodTex.value, null, '预编译阶段不分配区块贴图');
 
   // 1) R/G/B 通道隔离 + 新血重燃 + 血/焦寿命解耦 + 100% 彻底归零至 0 DC
   let nowMs = 1000;
   assert.equal(layer.stampKill(40, 60, 0, 'gib', 1, 0), true);
-  assert.equal(layer.stampScorch(40, 60, 8), true);
-  layer.sync({focusX: 40, focusZ: 60, nowMs});
+  assert.equal(layer.mesh.children[0].material, warm, '首块网格应接管预编译的材质');
+  assert.ok(warm.uniforms.uBloodTex.value?.isDataTexture);
+  assert.equal(layer.prepareSurfaceMaterial(), null);
   const tile0 = layer._tileByKey.get('0,0');
   assert.ok(tile0 && tile0.hasContent, '应惰性激活 (0,0) 区块');
   const [px0, py0] = layer._worldToTilePixel(tile0, 40, 60);
   const o0 = (Math.floor(py0) * BLOOD_TILE_SIZE + Math.floor(px0)) * 4;
+  // 新鲜度在焦痕覆盖前验证。焦痕写入 G 的同时会烤干下层、降低 B。
+  const initialB = tile0.data[o0 + 2];
+  assert.equal(initialB, 255, '中心新鲜度应写满');
+  assert.equal(tile0.data[o0 + 1], 0, '单独写入血迹时不能生成焦痕');
+  assert.equal(layer.stampScorch(40, 60, 8), true);
+  const scorchedB = tile0.data[o0 + 2];
+  assert.ok(scorchedB > 0 && scorchedB < initialB, '焦痕应降低下层新鲜度并留有自然衰减空间');
+  layer.sync({focusX: 40, focusZ: 60, nowMs});
   assert.ok(tile0.data[o0] > 80, `血迹 R 通道应写入，实测 ${tile0.data[o0]}`);
   assert.ok(tile0.data[o0 + 1] > 80, `焦痕 G 通道应写入，实测 ${tile0.data[o0 + 1]}`);
-  assert.ok(tile0.data[o0 + 2] >= 120, `新鲜度 B 通道应写入，实测 ${tile0.data[o0 + 2]}`);
 
   // 推进 30 秒老化（12 × 2.5s）：B 明显氧化下降
   for (let s = 0; s < 12; s++) {
@@ -833,7 +853,7 @@ test('地表血海重构回归：R/G/B 通道隔离、新血重燃、整型老�
     layer.sync({focusX: 40, focusZ: 60, nowMs});
   }
   const bAfterDry = tile0.data[o0 + 2];
-  assert.ok(bAfterDry < 120, `30 秒后血液新鲜度 B 应显著氧化降低，实测 ${bAfterDry}`);
+  assert.ok(bAfterDry < scorchedB && bAfterDry < 120, `30 秒后血液新鲜度 B 应显著氧化降低，实测 ${bAfterDry}`);
 
   // 在陈年老血上再次泼新血：B 通道必须瞬间重燃
   layer.stampKill(40, 60, 0, 'gib', 1, 0);
