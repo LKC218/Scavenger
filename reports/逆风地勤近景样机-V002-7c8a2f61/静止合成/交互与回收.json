@@ -1,0 +1,359 @@
+{
+  "browser": "159.0.8154.113",
+  "baseline": {
+    "gpu": {
+      "bytes": 0,
+      "Buffer": 0,
+      "Program": 0,
+      "VertexArray": 0,
+      "Texture": 0,
+      "Framebuffer": 0,
+      "Renderbuffer": 0
+    },
+    "workers": 0,
+    "canvases": 4,
+    "documents": 2,
+    "nodes": 5382,
+    "jsEventListeners": 675
+  },
+  "cycles": [
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    },
+    {
+      "live": {
+        "bytes": 409942,
+        "Buffer": 19,
+        "Program": 2,
+        "VertexArray": 4,
+        "Texture": 1,
+        "Framebuffer": 0,
+        "Renderbuffer": 0
+      },
+      "after": {
+        "gpu": {
+          "bytes": 0,
+          "Buffer": 0,
+          "Program": 0,
+          "VertexArray": 0,
+          "Texture": 0,
+          "Framebuffer": 0,
+          "Renderbuffer": 0
+        },
+        "workers": 0,
+        "canvases": 4,
+        "documents": 2,
+        "nodes": 5382,
+        "jsEventListeners": 675
+      },
+      "geometries": 45,
+      "textures": 4
+    }
+  ],
+  "cancellations": 10,
+  "afterCancel": {
+    "gpu": {
+      "bytes": 0,
+      "Buffer": 0,
+      "Program": 0,
+      "VertexArray": 0,
+      "Texture": 0,
+      "Framebuffer": 0,
+      "Renderbuffer": 0
+    },
+    "workers": 0,
+    "canvases": 4,
+    "documents": 2,
+    "nodes": 5382,
+    "jsEventListeners": 675
+  },
+  "passed": [
+    "拖动",
+    "缩放",
+    "复位",
+    "五种视角",
+    "按需绘制",
+    "Esc",
+    "模态遮挡停帧",
+    "战区总览",
+    "切站",
+    "面板关闭样机",
+    "系统设置往返"
+  ],
+  "errors": [],
+  "sources": {
+    "src/主入口/地标建模/逆风地勤/头部.mjs": "8454c976e862a50894400508926ffd040737cd5a6be820a5069e0cf1dd0345e2",
+    "src/主入口/地标建模/逆风地勤/手掌与工装.mjs": "65e2183689a3bf9a58973f309ececffd3da3cd7046b2c438291322bd3e1b9786",
+    "src/主入口/地标建模/逆风地勤/掌面.mjs": "66c14a89d966299d5a463282410850f3674a873df7db0ce1fac4e35dcd5a47c5",
+    "src/主入口/地标建模/逆风地勤/放样.mjs": "fcf2268e653cc684a7299c098f644c3bd03adb31e7bfd847be5704c92c547eac",
+    "src/主入口/地标建模/逆风地勤/构建.mjs": "741e02f24f228431e9cb8e14208654681a8000836416d7fcb31225c239f24f04",
+    "src/主入口/地标建模/逆风地勤/树脂材质.mjs": "5285a6f132a597e87c4f37dabe65a8a3d024317244fb332cc9f19dc0d6f10a69",
+    "src/主入口/地标建模/逆风地勤/规格.mjs": "c72316383d7dc94cee81be9eb051c4a104d07caa4bf0590c8121630cde055cbc",
+    "src/主入口/地标建模/逆风地勤/近景样机.mjs": "553175ac7794bce66b556e2af32764fa6798caa5fbc6731f29b78e9744f93a37",
+    "src/主入口/地标建模/逆风地勤/顶点遮蔽.mjs": "10d0abb241912bdcaca3631e0c8827ea86b0e10008d074b5b63bf86b37238aa4",
+    "src/主入口/机场大厅.mjs": "c3c2f94a0fd1952509a2186dd14e576153c214af6e6af1b489444fa43356095c",
+    "src/主入口/机场大厅.css": "1ccec4210063cf9845de86f55439111d76b194a84f66a5b7f207999e7d7e7bd3",
+    "src/主入口/大厅展件引擎.mjs": "19a4cf6345c2461a2698c425f381db5c727ed184741cadf42e0c9a4f61711948",
+    "src/主入口/地标建模/双站小剧场.mjs": "074f7de3558def57297e189a4ad1c654f860333176beb3b5119fbf10f54b109e",
+    "src/主入口/地标建模/场景-空军基地.mjs": "0628f2a54bc40e4f21a12dfe26897de9003c7605a0f5d6dc60f1660c9c552ed5",
+    "src/主入口/地标建模/场景-城区湖岸.mjs": "877238ad9fe30a138262dca3f803062a3e6b27d6f28791f51ae3341f749254e8"
+  }
+}

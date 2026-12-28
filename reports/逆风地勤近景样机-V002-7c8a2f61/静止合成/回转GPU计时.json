@@ -1,0 +1,105 @@
+{
+  "browser": "159.0.8154.113",
+  "renderer": "ANGLE (AMD, AMD Radeon RX 7900 XTX (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "extension": "EXT_disjoint_timer_query_webgl2",
+  "rows": [
+    {
+      "site": "airbase_hub",
+      "canvas": [
+        960,
+        540
+      ],
+      "frames": {
+        "n": 240,
+        "p50": 7,
+        "p95": 7.2,
+        "slowPct": 0.0
+      },
+      "n": 240,
+      "p50Ms": 0.03964,
+      "p95Ms": 0.0454,
+      "minMs": 0.0242,
+      "maxMs": 1.82312,
+      "calls": 4,
+      "triangles": 22954
+    },
+    {
+      "site": "lakeside_skyline",
+      "canvas": [
+        960,
+        540
+      ],
+      "frames": {
+        "n": 240,
+        "p50": 7,
+        "p95": 7.2,
+        "slowPct": 0.0
+      },
+      "n": 240,
+      "p50Ms": 0.02968,
+      "p95Ms": 0.04076,
+      "minMs": 0.02028,
+      "maxMs": 0.46892,
+      "calls": 4,
+      "triangles": 22954
+    },
+    {
+      "site": "airbase_hub",
+      "canvas": [
+        1280,
+        540
+      ],
+      "frames": {
+        "n": 240,
+        "p50": 7,
+        "p95": 7.2,
+        "slowPct": 0.833
+      },
+      "n": 240,
+      "p50Ms": 0.03448,
+      "p95Ms": 0.04224,
+      "minMs": 0.02324,
+      "maxMs": 1.15644,
+      "calls": 4,
+      "triangles": 22954
+    },
+    {
+      "site": "lakeside_skyline",
+      "canvas": [
+        1280,
+        540
+      ],
+      "frames": {
+        "n": 240,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.417
+      },
+      "n": 240,
+      "p50Ms": 0.0282,
+      "p95Ms": 0.03944,
+      "minMs": 0.02212,
+      "maxMs": 0.86824,
+      "calls": 4,
+      "triangles": 22954
+    }
+  ],
+  "errors": [],
+  "sources": {
+    "src/主入口/地标建模/逆风地勤/头部.mjs": "8454c976e862a50894400508926ffd040737cd5a6be820a5069e0cf1dd0345e2",
+    "src/主入口/地标建模/逆风地勤/手掌与工装.mjs": "65e2183689a3bf9a58973f309ececffd3da3cd7046b2c438291322bd3e1b9786",
+    "src/主入口/地标建模/逆风地勤/掌面.mjs": "66c14a89d966299d5a463282410850f3674a873df7db0ce1fac4e35dcd5a47c5",
+    "src/主入口/地标建模/逆风地勤/放样.mjs": "fcf2268e653cc684a7299c098f644c3bd03adb31e7bfd847be5704c92c547eac",
+    "src/主入口/地标建模/逆风地勤/构建.mjs": "741e02f24f228431e9cb8e14208654681a8000836416d7fcb31225c239f24f04",
+    "src/主入口/地标建模/逆风地勤/树脂材质.mjs": "5285a6f132a597e87c4f37dabe65a8a3d024317244fb332cc9f19dc0d6f10a69",
+    "src/主入口/地标建模/逆风地勤/规格.mjs": "c72316383d7dc94cee81be9eb051c4a104d07caa4bf0590c8121630cde055cbc",
+    "src/主入口/地标建模/逆风地勤/近景样机.mjs": "553175ac7794bce66b556e2af32764fa6798caa5fbc6731f29b78e9744f93a37",
+    "src/主入口/地标建模/逆风地勤/顶点遮蔽.mjs": "10d0abb241912bdcaca3631e0c8827ea86b0e10008d074b5b63bf86b37238aa4",
+    "src/主入口/机场大厅.mjs": "c3c2f94a0fd1952509a2186dd14e576153c214af6e6af1b489444fa43356095c",
+    "src/主入口/机场大厅.css": "1ccec4210063cf9845de86f55439111d76b194a84f66a5b7f207999e7d7e7bd3",
+    "src/主入口/大厅展件引擎.mjs": "19a4cf6345c2461a2698c425f381db5c727ed184741cadf42e0c9a4f61711948",
+    "src/主入口/地标建模/双站小剧场.mjs": "074f7de3558def57297e189a4ad1c654f860333176beb3b5119fbf10f54b109e",
+    "src/主入口/地标建模/场景-空军基地.mjs": "0628f2a54bc40e4f21a12dfe26897de9003c7605a0f5d6dc60f1660c9c552ed5",
+    "src/主入口/地标建模/场景-城区湖岸.mjs": "877238ad9fe30a138262dca3f803062a3e6b27d6f28791f51ae3341f749254e8"
+  }
+}

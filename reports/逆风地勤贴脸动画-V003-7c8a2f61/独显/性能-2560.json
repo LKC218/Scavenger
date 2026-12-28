@@ -1,0 +1,542 @@
+{
+  "browser": "159.0.8154.113",
+  "width": 2560,
+  "height": 1080,
+  "dpr": 1,
+  "idleMs": 0,
+  "sliceMs": 10000,
+  "cold": {
+    "beforeClickRequests": 0,
+    "renderer": "ANGLE (AMD, AMD Radeon RX 7900 XTX (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "network": 31018,
+    "upperBytes": 77601,
+    "requests": [
+      {
+        "name": "近景样机.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 770,
+        "responseBodySize": 5918,
+        "responseHeadersSize": 301,
+        "sourceBytes": 15775
+      },
+      {
+        "name": "贴脸表演.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 844,
+        "responseBodySize": 2566,
+        "responseHeadersSize": 301,
+        "sourceBytes": 5013
+      },
+      {
+        "name": "规格.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 826,
+        "responseBodySize": 973,
+        "responseHeadersSize": 299,
+        "sourceBytes": 1514
+      },
+      {
+        "name": "树脂材质.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 844,
+        "responseBodySize": 4920,
+        "responseHeadersSize": 301,
+        "sourceBytes": 12925
+      },
+      {
+        "name": "构建.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 526,
+        "responseBodySize": 0,
+        "responseHeadersSize": 274,
+        "sourceBytes": 850
+      },
+      {
+        "name": "头部.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 5817,
+        "responseHeadersSize": 301,
+        "sourceBytes": 12424
+      },
+      {
+        "name": "手掌与工装.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 705,
+        "responseBodySize": 1869,
+        "responseHeadersSize": 300,
+        "sourceBytes": 3502
+      },
+      {
+        "name": "掌面.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 2077,
+        "responseHeadersSize": 300,
+        "sourceBytes": 4089
+      },
+      {
+        "name": "顶点遮蔽.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 696,
+        "responseBodySize": 1292,
+        "responseHeadersSize": 300,
+        "sourceBytes": 2677
+      },
+      {
+        "name": "放样.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 2446,
+        "responseHeadersSize": 301,
+        "sourceBytes": 6214
+      },
+      {
+        "name": "规格.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 719,
+        "responseBodySize": 0,
+        "responseHeadersSize": 162,
+        "sourceBytes": 1514
+      }
+    ],
+    "buildMs": 36.19999998807907,
+    "bakeMs": 126.90000000596046,
+    "bufferBytes": 799553,
+    "compileAndSetupMs": 58.5,
+    "readyMs": 247.5,
+    "calls": 4,
+    "triangles": 23782,
+    "peakCalls": 4,
+    "peakTriangles": 23782,
+    "firstDrawMs": 4.600000023841858,
+    "firstFrameMs": 265.7000000178814,
+    "mode": "smile",
+    "yaw": 0,
+    "pitch": 0,
+    "zoom": 1,
+    "performing": true,
+    "playing": true,
+    "playhead": 0.035,
+    "duration": 10,
+    "beat": "犯困",
+    "backdrop": true,
+    "cached": false,
+    "colorBytes": 2764800,
+    "gpuGeometries": 45,
+    "gpuTextures": 4,
+    "observedMs": 266.09999999403954,
+    "longTasks": []
+  },
+  "results": [
+    {
+      "site": "airbase_hub",
+      "canvas": [
+        1280,
+        540
+      ],
+      "runs": [
+        {
+          "off": {
+            "phase": 1.837000000023839,
+            "calls": 70,
+            "triangles": 209754,
+            "endCalls": 70,
+            "endTriangles": 209754,
+            "n": 1403,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.143
+          },
+          "on": {
+            "phase": 1.837000000023839,
+            "calls": 4,
+            "triangles": 23782,
+            "endCalls": 4,
+            "endTriangles": 23782,
+            "n": 1418,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "still": {
+            "phase": 1.837000000023839,
+            "calls": 71,
+            "triangles": 209756,
+            "endCalls": 71,
+            "endTriangles": 209756,
+            "n": 339,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "on": {
+            "phase": 1.837000000023839,
+            "calls": 4,
+            "triangles": 23782,
+            "endCalls": 74,
+            "endTriangles": 233536,
+            "n": 1425,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "still": {
+            "phase": 1.837000000023839,
+            "calls": 71,
+            "triangles": 209756,
+            "endCalls": 71,
+            "endTriangles": 209756,
+            "n": 345,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 1.837000000023839,
+            "calls": 70,
+            "triangles": 209754,
+            "endCalls": 70,
+            "endTriangles": 209754,
+            "n": 1431,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "still": {
+            "phase": 1.837000000023839,
+            "calls": 71,
+            "triangles": 209756,
+            "endCalls": 71,
+            "endTriangles": 209756,
+            "n": 339,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 1.837000000023839,
+            "calls": 70,
+            "triangles": 209754,
+            "endCalls": 70,
+            "endTriangles": 209754,
+            "n": 1434,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 1.837000000023839,
+            "calls": 74,
+            "triangles": 233536,
+            "endCalls": 4,
+            "endTriangles": 23782,
+            "n": 1436,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        }
+      ],
+      "steady": {
+        "buildMs": 32.80000001192093,
+        "bakeMs": 59.89999997615814,
+        "bufferBytes": 799553,
+        "compileAndSetupMs": 22.599999994039536,
+        "readyMs": 129.7999999821186,
+        "calls": 1,
+        "triangles": 2,
+        "peakCalls": 4,
+        "peakTriangles": 23782,
+        "firstDrawMs": 0.4000000059604645,
+        "firstFrameMs": 136.59999999403954,
+        "mode": "smile",
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1,
+        "performing": true,
+        "playing": false,
+        "playhead": 3.65,
+        "duration": 10,
+        "beat": "歪头笑",
+        "backdrop": false,
+        "cached": true,
+        "colorBytes": 2764800,
+        "gpuGeometries": 45,
+        "gpuTextures": 4
+      },
+      "active": {
+        "buildMs": 30,
+        "bakeMs": 49,
+        "bufferBytes": 799553,
+        "compileAndSetupMs": 21.19999998807907,
+        "readyMs": 115.59999999403954,
+        "calls": 4,
+        "triangles": 23782,
+        "peakCalls": 4,
+        "peakTriangles": 23782,
+        "firstDrawMs": 0.3999999761581421,
+        "firstFrameMs": 122.09999999403954,
+        "mode": "smile",
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1,
+        "performing": true,
+        "playing": true,
+        "playhead": 3.6635999999999913,
+        "duration": 10,
+        "beat": "歪头笑",
+        "backdrop": true,
+        "cached": false,
+        "colorBytes": 2764800,
+        "gpuGeometries": 45,
+        "gpuTextures": 4
+      },
+      "off": {
+        "n": 4268,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.047
+      },
+      "on": {
+        "n": 4279,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "still": {
+        "n": 1023,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "p95Delta": 0.0,
+      "stillDelta": 0.0,
+      "withinBudget": true
+    },
+    {
+      "site": "lakeside_skyline",
+      "canvas": [
+        1280,
+        540
+      ],
+      "runs": [
+        {
+          "off": {
+            "phase": 0,
+            "calls": 25,
+            "triangles": 203162,
+            "endCalls": 25,
+            "endTriangles": 203162,
+            "n": 1437,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 0,
+            "calls": 4,
+            "triangles": 23782,
+            "endCalls": 4,
+            "endTriangles": 23782,
+            "n": 1428,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "still": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203164,
+            "endCalls": 26,
+            "endTriangles": 203164,
+            "n": 345,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "on": {
+            "phase": 0,
+            "calls": 4,
+            "triangles": 23782,
+            "endCalls": 4,
+            "endTriangles": 23782,
+            "n": 1423,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "still": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203164,
+            "endCalls": 26,
+            "endTriangles": 203164,
+            "n": 346,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 0,
+            "calls": 25,
+            "triangles": 203162,
+            "endCalls": 25,
+            "endTriangles": 203162,
+            "n": 1437,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "still": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203164,
+            "endCalls": 26,
+            "endTriangles": 203164,
+            "n": 345,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 0,
+            "calls": 25,
+            "triangles": 203162,
+            "endCalls": 25,
+            "endTriangles": 203162,
+            "n": 1440,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 0,
+            "calls": 4,
+            "triangles": 23782,
+            "endCalls": 4,
+            "endTriangles": 23782,
+            "n": 1435,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        }
+      ],
+      "steady": {
+        "buildMs": 29.599999994039536,
+        "bakeMs": 46.099999994039536,
+        "bufferBytes": 799553,
+        "compileAndSetupMs": 25.700000017881393,
+        "readyMs": 114.30000001192093,
+        "calls": 1,
+        "triangles": 2,
+        "peakCalls": 4,
+        "peakTriangles": 23782,
+        "firstDrawMs": 0.19999998807907104,
+        "firstFrameMs": 121.09999999403954,
+        "mode": "smile",
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1,
+        "performing": true,
+        "playing": false,
+        "playhead": 3.65,
+        "duration": 10,
+        "beat": "歪头笑",
+        "backdrop": false,
+        "cached": true,
+        "colorBytes": 2764800,
+        "gpuGeometries": 57,
+        "gpuTextures": 5
+      },
+      "active": {
+        "buildMs": 28.69999998807907,
+        "bakeMs": 46.599999994039536,
+        "bufferBytes": 799553,
+        "compileAndSetupMs": 26.5,
+        "readyMs": 117.30000001192093,
+        "calls": 4,
+        "triangles": 23782,
+        "peakCalls": 4,
+        "peakTriangles": 23782,
+        "firstDrawMs": 0.30000001192092896,
+        "firstFrameMs": 122.90000000596046,
+        "mode": "smile",
+        "yaw": 0,
+        "pitch": 0,
+        "zoom": 1,
+        "performing": true,
+        "playing": true,
+        "playhead": 3.6642000000000117,
+        "duration": 10,
+        "beat": "歪头笑",
+        "backdrop": true,
+        "cached": false,
+        "colorBytes": 2764800,
+        "gpuGeometries": 57,
+        "gpuTextures": 5
+      },
+      "off": {
+        "n": 4314,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "on": {
+        "n": 4286,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "still": {
+        "n": 1036,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "p95Delta": 0.0,
+      "stillDelta": 0.0,
+      "withinBudget": true
+    }
+  ],
+  "errors": [],
+  "sources": {
+    "src/主入口/地标建模/逆风地勤/头部.mjs": "92c4337ad8464c892068f17d55015362c6875d17d041630ffab6bcae15f3c664",
+    "src/主入口/地标建模/逆风地勤/手掌与工装.mjs": "713021ea0635934b526ae03170221f4075f464e6b7242203ad359fc7c69f1c03",
+    "src/主入口/地标建模/逆风地勤/掌面.mjs": "66c14a89d966299d5a463282410850f3674a873df7db0ce1fac4e35dcd5a47c5",
+    "src/主入口/地标建模/逆风地勤/放样.mjs": "fcf2268e653cc684a7299c098f644c3bd03adb31e7bfd847be5704c92c547eac",
+    "src/主入口/地标建模/逆风地勤/构建.mjs": "52e24890b1932d2e8aced9895bac54fdd372f5aa3e87925b865ab127934a0b71",
+    "src/主入口/地标建模/逆风地勤/树脂材质.mjs": "49320d311b1cd6e5060fb8d8e962da494c302ded095979f2df2d59d708f475dd",
+    "src/主入口/地标建模/逆风地勤/规格.mjs": "ba9f024f5bc2febc232fc4220c8612ac7c15181818e09c695b3dd73aee25dd17",
+    "src/主入口/地标建模/逆风地勤/贴脸表演.mjs": "b7511aa154b064837310d0a1fb0e301a0bb145a5cb38884291d193e8c7f2f3cd",
+    "src/主入口/地标建模/逆风地勤/近景样机.mjs": "312053313c99531cbf8b9855fd9f9629d0ea201c217ff72901b2b706ce35a8d6",
+    "src/主入口/地标建模/逆风地勤/顶点遮蔽.mjs": "10d0abb241912bdcaca3631e0c8827ea86b0e10008d074b5b63bf86b37238aa4",
+    "src/主入口/主入口.mjs": "6be6b2b05336268993cf67b2d813010b4ea87063ac2376bae1e0367b384d29a7",
+    "src/主入口/机场大厅.mjs": "98a68550f4b33ccbb7ddbefa5bec350cc10a7ea3b48e8f7a70812fabd8f1988b",
+    "src/主入口/机场大厅.css": "1ccec4210063cf9845de86f55439111d76b194a84f66a5b7f207999e7d7e7bd3",
+    "src/主入口/大厅展件引擎.mjs": "889b521a4c09ccddbcdcdc6aa80065a90ed60973af1d7e3de05ef54b9e714c0b",
+    "src/主入口/地标建模/双站小剧场.mjs": "074f7de3558def57297e189a4ad1c654f860333176beb3b5119fbf10f54b109e",
+    "src/主入口/地标建模/场景-空军基地.mjs": "0628f2a54bc40e4f21a12dfe26897de9003c7605a0f5d6dc60f1660c9c552ed5",
+    "src/主入口/地标建模/场景-城区湖岸.mjs": "877238ad9fe30a138262dca3f803062a3e6b27d6f28791f51ae3341f749254e8"
+  }
+}

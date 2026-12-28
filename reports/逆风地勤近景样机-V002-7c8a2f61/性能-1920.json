@@ -1,0 +1,309 @@
+{
+  "browser": "159.0.8154.113",
+  "width": 1920,
+  "height": 1080,
+  "dpr": 1,
+  "idleMs": 31002.90000000596,
+  "sliceMs": 5000,
+  "cold": {
+    "beforeClickRequests": 0,
+    "renderer": "ANGLE (AMD, AMD Radeon RX 7900 XTX (0x0000744C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "network": 20992,
+    "upperBytes": 51979,
+    "requests": [
+      {
+        "name": "近景样机.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 770,
+        "responseBodySize": 2578,
+        "responseHeadersSize": 301,
+        "sourceBytes": 6074
+      },
+      {
+        "name": "规格.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 826,
+        "responseBodySize": 793,
+        "responseHeadersSize": 299,
+        "sourceBytes": 1242
+      },
+      {
+        "name": "树脂材质.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 844,
+        "responseBodySize": 3000,
+        "responseHeadersSize": 301,
+        "sourceBytes": 7315
+      },
+      {
+        "name": "构建.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 526,
+        "responseBodySize": 0,
+        "responseHeadersSize": 274,
+        "sourceBytes": 859
+      },
+      {
+        "name": "头部.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 4351,
+        "responseHeadersSize": 301,
+        "sourceBytes": 9247
+      },
+      {
+        "name": "手掌与工装.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 705,
+        "responseBodySize": 1616,
+        "responseHeadersSize": 300,
+        "sourceBytes": 3061
+      },
+      {
+        "name": "掌面.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 2077,
+        "responseHeadersSize": 300,
+        "sourceBytes": 4089
+      },
+      {
+        "name": "顶点遮蔽.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 696,
+        "responseBodySize": 1292,
+        "responseHeadersSize": 300,
+        "sourceBytes": 2677
+      },
+      {
+        "name": "放样.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 678,
+        "responseBodySize": 2446,
+        "responseHeadersSize": 301,
+        "sourceBytes": 6214
+      },
+      {
+        "name": "规格.mjs",
+        "status": 200,
+        "requestBodySize": 0,
+        "requestHeadersSize": 719,
+        "responseBodySize": 0,
+        "responseHeadersSize": 162,
+        "sourceBytes": 1242
+      }
+    ],
+    "buildMs": 18.400000005960464,
+    "bakeMs": 45.19999998807907,
+    "bufferBytes": 409942,
+    "compileAndSetupMs": 85.5,
+    "readyMs": 165.09999999403954,
+    "calls": 4,
+    "triangles": 22954,
+    "firstDrawMs": 4.5,
+    "firstFrameMs": 172.59999999403954,
+    "mode": "smile",
+    "yaw": 0,
+    "pitch": 0,
+    "zoom": 1,
+    "gpuGeometries": 45,
+    "gpuTextures": 3,
+    "observedMs": 172.90000000596046,
+    "longTasks": []
+  },
+  "results": [
+    {
+      "site": "airbase_hub",
+      "canvas": [
+        960,
+        540
+      ],
+      "runs": [
+        {
+          "off": {
+            "phase": 31.491099999995004,
+            "calls": 70,
+            "triangles": 209754,
+            "n": 720,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 31.491099999995004,
+            "calls": 74,
+            "triangles": 232708,
+            "n": 720,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "on": {
+            "phase": 31.491099999995004,
+            "calls": 74,
+            "triangles": 232708,
+            "n": 721,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 31.491099999995004,
+            "calls": 70,
+            "triangles": 209754,
+            "n": 721,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "off": {
+            "phase": 31.491099999995004,
+            "calls": 70,
+            "triangles": 209754,
+            "n": 718,
+            "p50": 6.9,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 31.491099999995004,
+            "calls": 74,
+            "triangles": 232708,
+            "n": 720,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        }
+      ],
+      "off": {
+        "n": 2159,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "on": {
+        "n": 2161,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "p95Delta": 0.0,
+      "withinBudget": true
+    },
+    {
+      "site": "lakeside_skyline",
+      "canvas": [
+        960,
+        540
+      ],
+      "runs": [
+        {
+          "off": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203398,
+            "n": 721,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 0,
+            "calls": 30,
+            "triangles": 226352,
+            "n": 720,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "on": {
+            "phase": 0,
+            "calls": 30,
+            "triangles": 226352,
+            "n": 718,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "off": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203398,
+            "n": 721,
+            "p50": 7,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        },
+        {
+          "off": {
+            "phase": 0,
+            "calls": 26,
+            "triangles": 203398,
+            "n": 719,
+            "p50": 6.9,
+            "p95": 7.3,
+            "slowPct": 0.0
+          },
+          "on": {
+            "phase": 0,
+            "calls": 30,
+            "triangles": 226352,
+            "n": 717,
+            "p50": 6.9,
+            "p95": 7.3,
+            "slowPct": 0.0
+          }
+        }
+      ],
+      "off": {
+        "n": 2161,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "on": {
+        "n": 2155,
+        "p50": 7,
+        "p95": 7.3,
+        "slowPct": 0.0
+      },
+      "p95Delta": 0.0,
+      "withinBudget": true
+    }
+  ],
+  "errors": [],
+  "sources": {
+    "src/主入口/地标建模/逆风地勤/头部.mjs": "8454c976e862a50894400508926ffd040737cd5a6be820a5069e0cf1dd0345e2",
+    "src/主入口/地标建模/逆风地勤/手掌与工装.mjs": "65e2183689a3bf9a58973f309ececffd3da3cd7046b2c438291322bd3e1b9786",
+    "src/主入口/地标建模/逆风地勤/掌面.mjs": "66c14a89d966299d5a463282410850f3674a873df7db0ce1fac4e35dcd5a47c5",
+    "src/主入口/地标建模/逆风地勤/放样.mjs": "fcf2268e653cc684a7299c098f644c3bd03adb31e7bfd847be5704c92c547eac",
+    "src/主入口/地标建模/逆风地勤/构建.mjs": "741e02f24f228431e9cb8e14208654681a8000836416d7fcb31225c239f24f04",
+    "src/主入口/地标建模/逆风地勤/树脂材质.mjs": "5285a6f132a597e87c4f37dabe65a8a3d024317244fb332cc9f19dc0d6f10a69",
+    "src/主入口/地标建模/逆风地勤/规格.mjs": "c72316383d7dc94cee81be9eb051c4a104d07caa4bf0590c8121630cde055cbc",
+    "src/主入口/地标建模/逆风地勤/近景样机.mjs": "b1579e0e526220c72c891bda7b7b4adb7e269d9b23f084ac5569a27f1f046beb",
+    "src/主入口/地标建模/逆风地勤/顶点遮蔽.mjs": "10d0abb241912bdcaca3631e0c8827ea86b0e10008d074b5b63bf86b37238aa4",
+    "src/主入口/机场大厅.mjs": "bbd19a9c6bd733f118c3992ea0ad0e2071eb12034a6c49ac38e275f921b98459",
+    "src/主入口/机场大厅.css": "1ccec4210063cf9845de86f55439111d76b194a84f66a5b7f207999e7d7e7bd3",
+    "src/主入口/大厅展件引擎.mjs": "0a54e19f7542877902f5bf6a2d870e883bc05a6d6398cf68509297a1339ebf74",
+    "src/主入口/地标建模/双站小剧场.mjs": "074f7de3558def57297e189a4ad1c654f860333176beb3b5119fbf10f54b109e",
+    "src/主入口/地标建模/场景-空军基地.mjs": "0628f2a54bc40e4f21a12dfe26897de9003c7605a0f5d6dc60f1660c9c552ed5",
+    "src/主入口/地标建模/场景-城区湖岸.mjs": "877238ad9fe30a138262dca3f803062a3e6b27d6f28791f51ae3341f749254e8"
+  }
+}
