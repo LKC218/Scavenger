@@ -1,0 +1,3 @@
+interface:
+  display_name: "固定翼玩法与交互设计"
+  short_description: "按任务与载荷设计固定翼交互，排查机载视角、声画反馈和切换卡顿"

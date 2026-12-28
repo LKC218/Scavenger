@@ -1,6 +1,6 @@
 {
   "schemaVersion": "tech-vault-v1",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-27",
   "categories": [
     "Shader与特效",
     "界面与微交互",
@@ -86,13 +86,13 @@
       "category": "算法与性能",
       "status": "已实装",
       "previewType": "none",
-      "summary": "按展台镜头下的可见宽度简化细杆和圆角，主体轮廓独立保留精度。湖面反射按主画布宽高各一半分配。",
-      "tags": ["几何合批", "微缩模型", "平面反射", "540p"],
+      "summary": "按投影宽度简化细杆与圆角，静态植被合入建筑，关节人偶按站实例化。投影筛选后按需验证遮挡。湖面反射宽高各减半。近景采用顶点遮蔽和压缩表情差量，播放与静止共用一张颜色图。",
+      "tags": ["几何合批", "微缩模型", "平面反射", "540p", "植被", "人偶拾取", "顶点遮蔽", "Surface Nets", "形态目标", "动画时间轴"],
       "targets": ["/"],
       "costRating": "低",
       "docPath": "docs/技术资料库/算法与性能/PERF-002-微缩展件分段与反射预算.md",
       "demoPath": null,
-      "sourcePaths": ["src/主入口/地标建模/结构构件库.mjs", "src/主入口/地标建模/制图材质与地形.mjs", "src/主入口/大厅展件引擎.mjs"],
+      "sourcePaths": ["src/主入口/地标建模/结构构件库.mjs", "src/主入口/地标建模/制图材质与地形.mjs", "src/主入口/地标建模/沙盘植被.mjs", "src/主入口/地标建模/微缩丧尸.mjs", "src/主入口/地标建模/双站小剧场.mjs", "src/主入口/大厅展件引擎.mjs", "src/主入口/地标建模/逆风地勤/构建.mjs", "src/主入口/地标建模/逆风地勤/掌面.mjs", "src/主入口/地标建模/逆风地勤/顶点遮蔽.mjs", "src/主入口/地标建模/逆风地勤/树脂材质.mjs", "src/主入口/地标建模/逆风地勤/头部.mjs", "src/主入口/地标建模/逆风地勤/贴脸表演.mjs", "src/主入口/地标建模/逆风地勤/近景样机.mjs"],
       "relatedIds": ["SHD-005"]
     },
     {
@@ -171,28 +171,43 @@
       "relatedIds": ["UX-002", "REF-004"]
     },
     {
+      "id": "REF-006",
+      "title": "战术游戏载具名牌与信息分层",
+      "category": "外部参考",
+      "status": "已实装",
+      "previewType": "none",
+      "summary": "实战采用六角编号、折线引注与顶部双箭头。投影避让车体和旋翼，按实测宽度折叠状态，中景让出重复剪影，多选仅突出主选焦点。",
+      "tags": ["载具名牌", "战术标绘", "密集编队", "遮挡", "可读性"],
+      "targets": ["/play", "/ui-spec"],
+      "costRating": "不适用",
+      "docPath": "docs/技术资料库/外部参考/REF-006-战术游戏载具名牌与信息分层.md",
+      "demoPath": null,
+      "sourcePaths": ["src/界面规范/制图终端/载具标注.mjs", "src/界面规范/制图终端/载具标注.css", "src/程序化地图/实战/载具名牌.mjs", "src/交互系统/指令与标绘层.mjs"],
+      "relatedIds": ["REF-004"]
+    },
+    {
       "id": "SHD-003",
       "title": "写实爆炸 V3.0 体积云、黑体辐射与软粒子基线",
       "category": "Shader与特效",
       "status": "已实装",
       "previewType": "none",
-      "summary": "Scavenger 现役实战爆炸 VFX 管线：8x8 体积云序列帧、黑体色温衰减、深度 Soft Particles 柔边与主 vfxRoot <= 6 DrawCall 约束。",
-      "tags": ["写实爆炸", "软粒子", "黑体辐射", "生产基线"],
+      "summary": "8×8 体积云序列帧、黑体色温衰减与深度软粒子。AC-130J 双炮共用实例池，分别表现定向扬尘和分层尘浪、烟柱，主 vfxRoot 至多 6 次绘制。",
+      "tags": ["写实爆炸", "软粒子", "黑体辐射", "生产基线", "尘浪", "烟柱", "AC-130J"],
       "targets": ["/play", "/air-lab"],
       "costRating": "中",
       "docPath": "docs/技术资料库/Shader与特效/SHD-003-写实爆炸V3体积云与软粒子基线.md",
       "demoPath": null,
-      "sourcePaths": ["src/程序化地图/写实爆炸特效.mjs"],
+      "sourcePaths": ["src/程序化地图/写实爆炸特效.mjs", "src/程序化地图/固定翼底座.mjs", "src/程序化地图/固定翼战术支援档案.mjs", "src/程序化地图/AC130J火力表现.mjs", "src/程序化地图/曳光弹表现.mjs", "src/程序化地图/实战/流式全精度升级.mjs", "src/程序化地图/尸群/地表血海画布.mjs"],
       "relatedIds": ["SHD-004"]
     },
     {
       "id": "SHD-004",
-      "title": "680p 冷硬微缩沙盘单 Pass 调色与深度增强",
+      "title": "540p 冷硬微缩沙盘单 Pass 调色与深度增强",
       "category": "Shader与特效",
       "status": "已实装",
       "previewType": "none",
       "summary": "Scavenger 唯一全屏后处理调色 Pass（a1-tactical-diorama-v2）：冷暖分离、深度 AO、屋檐微棱与随远景移轴景深 CoC 自动衰减防穿帮。",
-      "tags": ["后处理", "680p基线", "深度AO", "移轴景深", "生产基线"],
+      "tags": ["后处理", "540p基线", "深度AO", "移轴景深", "生产基线"],
       "targets": ["/play", "/armory", "/editor"],
       "costRating": "低",
       "docPath": "docs/技术资料库/Shader与特效/SHD-004-680p微缩沙盘单Pass调色与深度增强.md",
@@ -212,7 +227,7 @@
       "costRating": "低",
       "docPath": "docs/技术资料库/Shader与特效/SHD-005-载具风格化材质与平滑法线描边.md",
       "demoPath": null,
-      "sourcePaths": ["src/程序化载具/载具风格化材质.mjs", "src/主入口/武器库沙盘环境.mjs"],
+      "sourcePaths": ["src/程序化载具/载具风格化材质.mjs", "src/主入口/武器库沙盘环境.mjs", "src/程序化地图/AC130J机体.mjs"],
       "relatedIds": ["SHD-004"]
     },
     {
@@ -308,6 +323,21 @@
       "docPath": "docs/技术资料库/Shader与特效/SHD-010-正交视口黑曜石珠粒与浮球分级过渡.md",
       "demoPath": null,
       "sourcePaths": ["src/程序化地图/外围算力沙盘.mjs", "src/程序化地图/实战/后处理管线.mjs"],
+      "relatedIds": ["SHD-004"]
+    },
+    {
+      "id": "SHD-011",
+      "title": "稳定光电视轴与双极性热像",
+      "category": "Shader与特效",
+      "status": "已实装",
+      "previewType": "none",
+      "summary": "由机载挂点、地面焦点和世界竖直方向建立正立的正交视图，近垂直时保持方位。对已提交渲染的物体增强热源响应，再经迷雾、调色和白热或黑热转换。",
+      "tags": ["光电火控", "热像", "正交相机", "迷雾", "Three.js"],
+      "targets": ["/play", "/air-lab"],
+      "costRating": "中",
+      "docPath": "docs/技术资料库/Shader与特效/SHD-011-稳定光电视轴与双极性热像.md",
+      "demoPath": null,
+      "sourcePaths": ["src/程序化地图/实战/光电镜头.mjs", "src/程序化地图/实时实况镜头.mjs", "src/程序化地图/实战/炮艇火控.mjs", "src/程序化地图/实战/后处理管线.mjs", "src/程序化地图/实战/炮艇标绘.mjs", "src/程序化地图/实战/战场主入口.mjs", "src/程序化地图/实战/指令盘与雷达实况.mjs", "src/程序化地图/实战/流式全精度升级.mjs"],
       "relatedIds": ["SHD-004"]
     }
   ]
