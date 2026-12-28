@@ -1,0 +1,41 @@
+name: 门禁检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: 项目门禁
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 检查项目结构
+        run: python -X utf8 -B scripts/检查项目结构.py
+
+      - name: 检查代码规范
+        if: always()
+        run: python -X utf8 -B scripts/检查代码规范.py
+
+      - name: 验证规范检查
+        if: always()
+        run: python -X utf8 -B scripts/验证规范检查.py
