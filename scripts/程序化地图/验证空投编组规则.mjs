@@ -16,7 +16,9 @@ import {
   AIRDROP_AIRCRAFT_VARIANTS,
   AIRDROP_DELIVERY_TIERS,
   AIRDROP_DELIVERY_MODES,
+  AIRDROP_DELIVERY_MODE_LABELS,
   GROUND_VEHICLE_CLASS_ORDER,
+  GROUND_VEHICLE_CLASS_LABELS,
   AIRDROP_FREIGHT_BASE_COSTS,
   AIRDROP_FIXED_WING_CARGO_CAP_WEIGHT,
   TANDEM_HEAVY_LIFT_SPECS,
@@ -801,6 +803,37 @@ runCase('12. 9km战区四边与四角极限落点：全5档机型转弯弧线严
       const last = poly[poly.length - 1];
       assert.equal(last.completed, true);
       assert.equal(last.pastBoundary, true);
+    }
+  }
+});
+
+runCase('13. 公共入口提供每种投送方式和载具分类的显示名称', () => {
+  for (const mode of Object.values(AIRDROP_DELIVERY_MODES)) {
+    assert.ok(AIRDROP_DELIVERY_MODE_LABELS[mode]?.trim(), `缺少投送方式名称 ${mode}`);
+  }
+  for (const key of GROUND_VEHICLE_CLASS_ORDER) {
+    assert.ok(GROUND_VEHICLE_CLASS_LABELS[key]?.trim(), `缺少载具分类名称 ${key}`);
+  }
+});
+
+runCase('14. 贴近东西边界时自动向内折返，指定向外转弯时缩小半径并保留方向', () => {
+  const b = DEFAULT_BATTLEFIELD_BOUNDS;
+  // 各档机型的正常转弯半径不同。选取刚好需要缩小外侧转弯半径的落点。
+  const edgeDistanceM = { c17: 720, c130: 580, v22: 320, ch53: 260, ch47: 210 };
+  for (const tier of AIRDROP_DELIVERY_TIER_ORDER) {
+    for (const sign of [-1, 1]) {
+      const x = sign < 0 ? b.maxX - edgeDistanceM[tier] : b.minX + edgeDistanceM[tier];
+      const state = { tier, x, z: 0, yaw: 0 };
+      const auto = planTransportEgressTurn(state, b);
+      const forced = planTransportEgressTurn({ ...state, forceTurnSign: sign }, b);
+      const context = `${tier} @ x=${x}`;
+      assert.equal(auto.turnSign, -sign, context);
+      assert.equal(forced.turnSign, sign, context);
+      assert.ok(forced.turnRadiusM > 0 && forced.turnRadiusM < auto.turnRadiusM, context);
+      assert.equal(forced.turnArcInsideBounds, true, context);
+      const end = sampleTransportEgressTurn(forced, forced.totalDurationSec + 1);
+      assert.equal(end.completed, true, context);
+      assert.equal(end.pastBoundary, true, context);
     }
   }
 });
