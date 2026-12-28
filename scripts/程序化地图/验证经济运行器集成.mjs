@@ -1,5 +1,5 @@
 /**
- * 战区经济运行器（SCAV-112）集成验证套件（9 组契约断言，覆盖机库复飞/税率豁免/光环修补/死锁/退费/沙盒）。
+ * 战区经济运行器（SCAV-112）集成验证套件，覆盖机库复飞、税率豁免、补给、退费、沙盒和支援机订单。
  */
 
 import assert from 'node:assert/strict';
@@ -373,6 +373,52 @@ test('9. V004 固定翼特种支援：C-17 战略券免运与 150s 冷却、C-13
   const cancelRes = runner.refundInFlightCancel({ tier: 'v22', etaRemainingSec: 9, unitCostTotal: 280, freightCost: 98 });
   assert.equal(cancelRes.allowed, true);
   assert.equal(runner.getSnapshot().balance, balBefore + 280);
+});
+
+test('10. KC-130J、EA-6B、MC-130H 独立冷却，提前重订不扣费，到期可再次出动', () => {
+  const runner = makeRunner();
+  const services = [
+    { id: 'kc130_resupply', cost: 110, cooldown: 60 },
+    { id: 'ea6b_ew_pulse', cost: 90, cooldown: 75 },
+    { id: 'mc130_special_ops', cost: 130, cooldown: 90 },
+  ];
+  const roundCost = services.reduce((sum, service) => sum + service.cost, 0);
+  const initial = runner.getSnapshot();
+  for (const { id, cost, cooldown } of services) {
+    const order = runner.trySpendForFixedWingService(id);
+    assert.equal(order.ok, true, id);
+    assert.equal(order.charged, cost, id);
+    assert.equal(order.cooldownSec, cooldown, id);
+  }
+  const first = runner.getSnapshot();
+  assert.equal(first.balance, initial.balance - roundCost);
+  assert.equal(first.totalSpecialSupportSpent, roundCost);
+  assert.equal(runner.quoteC130Support({ payloadType: 'supply_crate' }).valid, true, 'C-130J 仍可投送');
+
+  // 三单同时生效。运行器每步最多推进一秒，按冷却从短到长核对到期边界。
+  let elapsed = 0;
+  for (const { id, cost, cooldown } of services.toSorted((a, b) => a.cooldown - b.cooldown)) {
+    for (; elapsed < cooldown - 1; elapsed += 1) runner.step(1);
+    const before = runner.getSnapshot();
+    const early = runner.trySpendForFixedWingService(id);
+    assert.equal(early.ok, false, id);
+    assert.equal(early.order.reasonCode, 'COOLDOWN', id);
+    assert.equal(early.order.cooldownRemainingSec, 1, id);
+    assert.equal(early.charged, 0, id);
+    const rejected = runner.getSnapshot();
+    assert.equal(rejected.balance, before.balance, id);
+    assert.equal(rejected.totalSpent, before.totalSpent, id);
+    assert.equal(rejected.totalSpecialSupportSpent, before.totalSpecialSupportSpent, id);
+
+    runner.step(1);
+    elapsed += 1;
+    const ready = runner.getSnapshot();
+    const retry = runner.trySpendForFixedWingService(id);
+    assert.equal(retry.ok, true, id);
+    assert.equal(retry.charged, cost, id);
+    assert.equal(runner.getSnapshot().balance, ready.balance - cost, id);
+  }
+  assert.equal(runner.getSnapshot().totalSpecialSupportSpent, 2 * roundCost);
 });
 
 const failed = results.filter(r => !r.ok);
