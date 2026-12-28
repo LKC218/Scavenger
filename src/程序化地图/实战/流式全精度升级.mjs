@@ -1,3 +1,4 @@
+import { isGunshipSlug } from '../固定翼炮艇档案.mjs';
 // 冷启动 PSO 预热、后台 2m 精高程与 5 段帷幕放行闸门（SCAV-119 拆解自 预览入口.html）
 import * as THREE from 'three';
 import {
@@ -153,6 +154,34 @@ export function registerFullPrecisionModule(rt) {
     }
   }
 
+  // Three.js 只在首次使用时读取链接日志、uniform 和属性位置。即使提前 compile，
+  // 首次绘制仍可能在这些查询上等待驱动。只处理本批新增且已经就绪的程序。
+  const pendingBindings = new Set();
+  let idleJob = 0;
+  const schedule = window.requestIdleCallback?.bind(window) ?? window.requestAnimationFrame.bind(window);
+  function warmBindings() {
+    idleJob = 0;
+    if (rt.v.isUnloading || rt.v.resourcesDisposed) { pendingBindings.clear(); return; }
+    const started = performance.now();
+    for (const program of pendingBindings) {
+      if (!renderer.info.programs?.includes(program)) pendingBindings.delete(program);
+      else if (program.isReady?.()) {
+        pendingBindings.delete(program);
+        program.getUniforms?.();
+      }
+      if (performance.now() - started >= 1.5) break;
+    }
+    if (pendingBindings.size) idleJob = schedule(warmBindings);
+  }
+  rt.fn.prepareNewBindings = first => {
+    const programs = renderer.info.programs;
+    if (!programs || !Number.isInteger(first)) return;
+    for (let i = first; i < programs.length; i++) {
+      if (programs[i].isReady && programs[i].getUniforms) pendingBindings.add(programs[i]);
+    }
+    if (pendingBindings.size && !idleJob) idleJob = schedule(warmBindings);
+  };
+
   let fullPrecisionPromise = null;
   let hordeBootPromise = null;
   let roadsAddedToScene = false;
@@ -161,7 +190,24 @@ export function registerFullPrecisionModule(rt) {
       return Promise.resolve(false);
     }
     if (!hordeBootPromise) {
-      hordeBootPromise = Promise.resolve(combatSystem.bootHordeAssets()).catch(err => {
+      hordeBootPromise = Promise.resolve(combatSystem.bootHordeAssets()).then(result => {
+        if (rt.v.isUnloading || rt.v.resourcesDisposed || !state.bootCurtainActive) return result;
+        // 活跃地表区块是懒建的，普通场景遍历无法预热。只让材质留在对应图层。
+        const material = combatSystem.bloodSeaLayer?.prepareSurfaceMaterial();
+        if (!material) return result;
+        const geometry = new THREE.PlaneGeometry(1,1);
+        const previous = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(shouldUseComposer() ? composer.renderTarget1 : null);
+          const first = renderer.info.programs?.length;
+          renderer.compile(new THREE.Mesh(geometry,material),camera,scene);
+          rt.fn.prepareNewBindings(first);
+        } finally {
+          renderer.setRenderTarget(previous);
+          geometry.dispose();
+        }
+        return result;
+      }).catch(err => {
         if (!rt.v.isUnloading && !rt.v.resourcesDisposed) console.warn('[horde] bootHordeAssets 异常:', err);
         return false;
       });
@@ -649,7 +695,9 @@ export function registerFullPrecisionModule(rt) {
       if (combatSystem.heroUnits.some(u => u.role === 'fixed_wing')) {
         setTimeout(() => {
           if (!rt.v.isUnloading && !rt.v.resourcesDisposed) {
-            airAudio.preloadA10CoreAudio({ full: Boolean(isAirLabMode) }).catch(() => {});
+            for (const u of combatSystem.heroUnits) {
+              if (u.role === 'fixed_wing') airAudio.preloadFixedWingAudio(u.slug, { full: Boolean(isAirLabMode) }).catch(() => {});
+            }
           }
         }, 120);
       }
@@ -781,6 +829,23 @@ export function registerFullPrecisionModule(rt) {
           // 避免 A-10C 首次飞入视锥或近景建筑首次投射阴影时在升级期触发集中 FXC 编译长任务
           for (const u of combatSystem.heroUnits) {
             if (u?.node) renderer.compile(u.node, camera, scene);
+          }
+          // 首发弹道、爆闪、烟尘和弹坑共用正式场景的渲染目标与灯光，不生成测试弹。
+          if (!state.editorMode && !rt.isHordeLabMode && (!isAirLabMode || isGunshipSlug(rt.airLabUnit))) {
+            const first = renderer.info.programs?.length;
+            const ground = vfxEngine.craterSystem?.groundCraterRoot;
+            if (ground) renderer.compile(ground, camera, scene);
+            // VfxOverlayPass 在独立无阴影通道绘制，阴影开关也参与程序缓存键。
+            const shadows = renderer.shadowMap.enabled;
+            try {
+              renderer.shadowMap.enabled = false;
+              if (targetRt) renderer.setRenderTarget(composer.renderTarget2);
+              renderer.compile(vfxEngine.vfxRoot, camera, scene);
+              rt.fn.prepareNewBindings(first);
+            } finally {
+              renderer.shadowMap.enabled = shadows;
+              if (targetRt) renderer.setRenderTarget(targetRt);
+            }
           }
           for (const fm of foliageColdMeshes) {
             if (!fm?.customDepthMaterial) continue;
@@ -968,6 +1033,16 @@ export function registerFullPrecisionModule(rt) {
                 }
 
                 bootCurtainCtrl.setStage('05/05', '正在准备光影效果…', 95);
+                // 编译程序不会上传纹理。逐帧预传已经就绪的两张烟尘图集，不等待网络或复制纹理。
+                if (!state.editorMode && !rt.isHordeLabMode && (!isAirLabMode || isGunshipSlug(rt.airLabUnit))) {
+                  const atlas = vfxEngine.getVolumetricSmokeAtlases();
+                  for (const tex of [atlas.normalAlphaTex, atlas.heatThickTex]) {
+                    if (!tex || remainingBudget() <= 0) continue;
+                    if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
+                    renderer.initTexture(tex);
+                    await waitRafFrames(1);
+                  }
+                }
                 await waitRafFrames(1);
                 if (rt.v.isUnloading || rt.v.resourcesDisposed) return;
                 try {

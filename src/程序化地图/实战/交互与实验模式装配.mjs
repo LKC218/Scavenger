@@ -1,3 +1,4 @@
+import { isGunshipSlug } from '../固定翼炮艇档案.mjs';
 import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 战术交互器装配、AirLab/HordeLab 实验控制器与视角控制（SCAV-119 拆解自 预览入口.html）
 import * as THREE from 'three';
@@ -11,7 +12,10 @@ import {
 } from '/src/程序化地图/固定翼底座.mjs';
 import { evaluateAirdropCargoManifest } from '/src/程序化地图/运输机空投.mjs';
 import { FixedWingAirLabController } from '/src/程序化地图/固定翼调试模式.mjs';
+import { createUavCommands } from './无人机指挥.mjs';
+import { dispatchAirStrikes, showStrikeResult, weaponWheelSlot } from './固定翼战术支援指挥.mjs';
 export function registerInteractionLabsModule(rt) {
+  rt.uav = createUavCommands(rt);
   const {
     ROE_CN_SHORT,
     airAudio,
@@ -121,6 +125,8 @@ export function registerInteractionLabsModule(rt) {
         minimapBox: document.getElementById('hud-minimap-box'),
         minimapScreenToWorld: (e, boxEl) => minimapEngine.screenEventToWorld(e, boxEl, state),
         hudBridge: {
+          queryStrikeFog: fixedWingBase.fogQuery,
+          get gunship() { return rt.gunship; },
           onPrimarySelection: id => rt.radio?.select(id),
           onMovement: (result, planes) => rt.radio?.command(result, planes),
           onUnitsStopped: ids => rt.radio?.stop(ids),
@@ -132,6 +138,7 @@ export function registerInteractionLabsModule(rt) {
           setEditorDrawerOpen,
           setDeployDrawerOpen,
           cycleDeployCategory,
+          handleSettingsPad: (...args) => rt.v.pauseSettingsOpen && rt.v.pauseSettingsCtrl?.handlePad(...args),
           cycleDeployTransportTier,
           isExternalCardDragging: () => Boolean(rt.fn.isExternalCardDragging?.()),
           isExternalFollowTarget: id => Boolean(rt.fn.isExternalFollowTarget?.(id)),
@@ -252,18 +259,57 @@ export function registerInteractionLabsModule(rt) {
           setPaused,
           setHudHidden,
           setAspectProfile,
-          toggleUnitDetailCard: () => {
-            setUnitDetailOpen(!state.unitDetailOpen);
+          toggleUnitDetailCard: (open) => setUnitDetailOpen(open ?? !state.unitDetailOpen),
+          // 试飞台的单机快捷键由专用监听器处理。仅在所选机型有对应对地武器时占用裸数字键。
+          invokeTacticalWeapon: index => {
+            if (isAirLabMode || state.deployOpen || state.editorMode || rt.fwSupport?.isTargeting?.()) return false;
+            const u = getPrimaryActiveUnit();
+            if (!u || u.fixedWingController !== fixedWingBase) return false;
+            const w = fixedWingBase.getWeaponsTelemetry(u).filter(it => it.canTargetGround && it.maxAmmo > 0)[index];
+            if (!w?.tactical) return false;
+            if (state.cmdPage !== 'attack') {
+              state.cmdPage = 'attack';
+              renderCmdPager();
+            }
+            renderCmdGrid({ force: true });
+            const card = rt.v.lastRenderedCmdCards[index];
+            if (card?.weaponId === w.id) card.act();
+            return true;
           },
           issueFixedWingStrike: ({ spec, startPos = null, endPos = null, targetPos = null, dropPoints = null, queue = false } = {}) => {
             if (!spec) return null;
+            if (spec.actionCmd === 'recon') {
+              if (!combatSystem.selectedIds.has(spec.ownerId) || combatSystem.selectedUnitId !== spec.ownerId) {
+                return rt.uav.notify(rt.uav.missing());
+              }
+              if (spec.inputMode === 'drag_line') return rt.uav.api.assignUavSweep(spec.ownerId, startPos, endPos);
+              return rt.uav.api.assignUavZone(spec.ownerId, targetPos, spec.append || queue);
+            }
             if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
               spatialAudio.unlockByGesture?.();
             }
-            airAudio?.preloadA10CoreAudio?.();
             const selIds = [...combatSystem.selectedIds];
             if (!selIds.length && combatSystem.selectedUnitId) selIds.push(combatSystem.selectedUnitId);
+            if (spec.isSpecialSkill) {
+              const res = rt.fn.issueSpecialUnitSkill?.({ unitIds: selIds, spec, startPos, endPos, targetPos });
+              if (res?.ok) {
+                pushHudToast(
+                  `ZHONGYA-04：${spec.shortLabel || spec.name}`,
+                  `${spec.categoryLabel || '主动燃烧技能'}已执行 · 冷却 ${spec.cooldownSec || 10}s`,
+                  'var(--ui-ch-ground)',
+                );
+              } else {
+                pushHudToast('主动技能未执行', res?.reason || '技能冷却中或超出射程', 'var(--ui-state-warn)');
+              }
+              syncCombatHud();
+              return res || null;
+            }
+            if (spec.tactical && spec.ownerId && (combatSystem.selectedUnitId !== spec.ownerId || !selIds.includes(spec.ownerId))) {
+              pushHudToast('已切换主选单位', '请重新选择武器', 'var(--ui-state-warn)');
+              return { ok: false, reason: '已切换主选单位' };
+            }
             const planes = getActiveHeroUnits().filter(u => selIds.includes(u.id) && u.role === 'fixed_wing');
+            for (const u of planes) airAudio?.preloadFixedWingAudio?.(u.slug);
             if (!planes.length) {
               pushHudToast('未选中固定翼', '请先选择固定翼战机再执行空中打击', 'var(--ui-state-warn)');
               return null;
@@ -277,6 +323,10 @@ export function registerInteractionLabsModule(rt) {
                 }
                 lastSprintRes = fixedWingBase.issueDirectSprint(p, pt, { audioBridge: airAudio });
               }
+              if (lastSprintRes?.ok === false) {
+                pushHudToast('直飞未执行', lastSprintRes.reason, 'var(--ui-state-warn)');
+                return lastSprintRes;
+              }
               const tPath = fixedWingBase.getOrbitTransitPath(planes[0]);
               const etaTxt = tPath ? ` · ETA ${tPath.etaSec}s` : '';
               pushHudToast(
@@ -288,61 +338,64 @@ export function registerInteractionLabsModule(rt) {
               return lastSprintRes;
             }
             const simSec = rt.v.airLabController ? rt.v.airLabController.simNowSec : rt.v.globalSimNowSec;
-            let okCount = 0;
-            let lastRes = null;
-            for (const p of planes) {
+            const result = dispatchAirStrikes(planes, p => {
               if (p.fixedWingController !== fixedWingBase) {
                 fixedWingBase.attachUnit(p, { orbitCenter: p.orbitCenter || { x: 0, z: 85 }, THREE });
               }
-              const res = fixedWingBase.issueStrikeCommand(
+              return fixedWingBase.issueStrikeCommand(
                 p,
                 { weaponId: spec.id, cmd: spec.actionCmd, startPos, endPos, targetPos, dropPoints, queue },
                 { simNowSec: simSec, terrainSupport: support, audioBridge: airAudio, vfxEngine },
               );
-              lastRes = res;
-              if (res?.ok) okCount += 1;
-            }
-            if (okCount > 0) {
-              const pPath = fixedWingBase.getPredictedFlightPath(planes[0]);
-              const etaTxt = pPath ? ` · ETA ${pPath.etaSec}s` : '';
-              const batchTxt = lastRes?.corridorBatches > 1
-                ? ` · 分${lastRes.corridorBatches}趟`
-                : (lastRes?.mergedCorridor && lastRes?.passTargetCount > 1 ? ` · 同趟连射${lastRes.passTargetCount}发` : '');
-              const qTxt = lastRes?.queued ? `已排队 (${lastRes.plannedCount || (lastRes.queueLength + 1)}/${spec.ammo})` : '真实拉弧入航';
-              pushHudToast(
-                `${planes.length > 1 ? `${okCount} 架战机` : planes[0].shortName}：${spec.shortLabel || spec.name}`,
-                `${qTxt}${batchTxt}${etaTxt} · 射程 ${spec.minRangeM}–${spec.maxRangeM}m`,
-                'var(--ui-ch-plane)',
-              );
-            } else if (lastRes?.fogBlocked) {
-              pushHudToast('制导武器迷雾禁锁', lastRes.reason || '目标位于战争迷雾外，请先派无人机或侦察部队点亮', 'var(--ui-state-warn)');
-            } else if (!lastRes?.ammoExhausted) {
-              pushHudToast('空中打击未执行', lastRes?.reason || '武器无余弹或目标无效', 'var(--ui-state-danger)');
-            }
+            });
+            const { plane, ...receipt } = result;
+            showStrikeResult(result, spec, result.ok ? fixedWingBase.getPredictedFlightPath(plane) : null, pushHudToast);
             syncCombatHud();
-            return lastRes;
+            return receipt;
           },
-          setFixedWingOrbitZone: (ids, point, orbitRadius = null) => {
+          setFixedWingOrbitZone: (ids, point, orbitRadius = null, append = false) => {
             if (!Array.isArray(ids) || !point) return { handled: false, toasted: false };
             const accepted = [];
-            let anySprint = false;
+            const rejected = new Map();
+            let observed = false;
+            let anySprint = false, queuedTransfers = 0, refused = false;
             let firstPlane = null;
             for (const id of ids) {
               const u = getActiveHeroUnits().find(it => it.id === id && it.role === 'fixed_wing');
               if (u && u.fixedWingController === fixedWingBase) {
                 if (!firstPlane) firstPlane = u;
-                u.waypoints = [];
-                u.wpIndex = 0;
-                u.job = null;
-                u.queue = [];
-                u.commandStatus = null;
-                const res = fixedWingBase.setOrbitZone(u, point, orbitRadius, { sprint: 'auto', audioBridge: airAudio });
-                if (res?.ok) accepted.push(id);
+                const recon = rt.uav.isUav(u);
+                const res = recon ? rt.uav.api.assignUavZone(id, point, append, orbitRadius)
+                  : fixedWingBase.setOrbitZone(u, point, orbitRadius, { sprint: 'auto', audioBridge: airAudio, append });
+                if (res?.ok) {
+                  accepted.push(id);
+                  if (!res.queued) {
+                    u.waypoints = [];
+                    u.wpIndex = 0;
+                    u.job = null;
+                    u.queue = [];
+                    u.commandStatus = null;
+                  }
+                } else {
+                  refused = true;
+                  rejected.set(id, res?.reason || '转场命令未执行');
+                  if (!recon) {
+                    u.orbitCenter = { ...fixedWingBase.getUnitState(u).orbitCenter };
+                    pushHudToast('无法转场', rejected.get(id), 'var(--ui-state-warn)');
+                  }
+                }
+                if (recon) { observed = true; continue; }
+                if (res?.queued) queuedTransfers = res.queueLength;
                 if (res?.sprinting) anySprint = true;
               }
             }
-            let toasted = false;
-            if (anySprint && firstPlane) {
+            let toasted = refused || observed;
+            if (queuedTransfers) {
+              pushHudToast('已追加转场', `待执行 ${queuedTransfers} 处 · 当前火力任务完成后转场`, 'var(--ui-ch-plane)');
+              toasted = true;
+            } else if (!accepted.length) {
+              return { accepted, rejected, handled: Boolean(firstPlane), toasted };
+            } else if (anySprint && firstPlane) {
               const tPath = fixedWingBase.getOrbitTransitPath(firstPlane);
               const etaTxt = tPath ? ` · ETA ${tPath.etaSec}s` : '';
               pushHudToast('固定翼高速直飞转场', `最高速度切入目标盘旋圈${etaTxt}，抵达后自动降速盘旋`, 'var(--ui-ch-plane)');
@@ -352,7 +405,7 @@ export function registerInteractionLabsModule(rt) {
               toasted = true;
             }
             return {
-              accepted,
+              accepted, rejected,
               handled: Boolean(firstPlane),
               sprinting: anySprint,
               customRadius: Number.isFinite(orbitRadius),
@@ -365,7 +418,7 @@ export function registerInteractionLabsModule(rt) {
             for (const id of ids) {
               const u = getActiveHeroUnits().find(it => it.id === id && it.role === 'fixed_wing');
               if (u && u.fixedWingController === fixedWingBase) {
-                fixedWingBase.triggerCommand(u, 'orbit', u.orbitCenter, {
+                fixedWingBase.triggerCommand(u, isGunshipSlug(u.slug) ? 'abortSide' : 'orbit', u.orbitCenter, {
                   simNowSec: simSec,
                   terrainSupport: support,
                   audioBridge: airAudio,
@@ -385,9 +438,9 @@ export function registerInteractionLabsModule(rt) {
           invokeCmdSlot: (slotIndex) => {
             const card = rt.v.lastRenderedCmdCards[slotIndex];
             if (!card || card.standbySlot || card.empty || typeof card.act !== 'function') return false;
-            card.act();
+            const result = card.act();
             renderCmdGrid({ force: true });
-            return true;
+            return result !== false;
           },
           invokeUtilSlot: (slotIndex) => {
             const util = rt.v.lastRenderedCmdUtils[slotIndex];
@@ -425,7 +478,7 @@ export function registerInteractionLabsModule(rt) {
             if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
               spatialAudio.unlockByGesture?.();
             }
-            airAudio?.preloadA10CoreAudio?.();
+            airAudio?.preloadFixedWingAudio?.(getActiveHeroUnits().find(u => u.id === combatSystem.selectedUnitId)?.slug);
           },
           getUnitFuelTelemetry: (u) => {
             if (!u || u.role !== 'fixed_wing') return null;
@@ -518,18 +571,11 @@ export function registerInteractionLabsModule(rt) {
             if (isFixedWing) {
               const fwTel = fixedWingBase.getUnitTelemetry(u);
               const groundWeapons = fixedWingBase.getWeaponsTelemetry(u).filter(w => w.canTargetGround && w.maxAmmo > 0);
-              const w0 = groundWeapons[0] || null;
-              const w0Arming = Boolean(w0 && targetingOn && activeAirSpec?.id === w0.id);
-              const w0Cd = Number(w0?.cooldownRemaining) || 0;
-              const w0Status = !w0
-                ? 'disabled'
-                : w0.ammo <= 0
-                  ? 'disabled'
-                  : w0Cd > 0.05
-                    ? 'cooling'
-                    : (w0Arming ? 'active' : 'ready');
+              const activeId = targetingOn ? activeAirSpec?.id : '';
+              const weaponSlot = index => weaponWheelSlot(groundWeapons[index], index, activeId, resolveWeaponIconKind(groundWeapons[index].kind));
               const sprintArming = Boolean(targetingOn && activeAirSpec?.id === 'fw_direct_sprint');
-              const isSprintActive = sprintArming || fwTel?.flightState === 'sprint';
+              const sprinting = fwTel?.flightState === 'sprint' && !fwTel.reconSweep;
+              const isSprintActive = sprintArming || sprinting;
               const isRtb = fwTel?.flightState === 'rtb';
               const isEvac = fwTel?.flightState === 'evacuated';
               const isLowAlt = fwTel?.altitudeMode === 'low';
@@ -540,31 +586,17 @@ export function registerInteractionLabsModule(rt) {
                 eyebrow: selUnits.length > 1 ? `固定翼 · ${selUnits.length} 架` : `${u.shortName} · 固定翼`,
                 eyebrowTone: 'plane',
                 slots: [
-                  w0 ? {
-                    id: 'fw_primary_weapon',
-                    weaponId: w0.id,
-                    label: (w0.modelLabel || w0.name || '主武器').slice(0, 8),
-                    key: w0.hotkey || '1',
-                    modeTag: w0.inputMode === 'drag_line' ? '拖线' : (w0.inputMode === 'multi_point' ? '连点' : '点选'),
-                    iconType: 'weapon',
-                    iconName: resolveWeaponIconKind(w0.kind),
-                    tone: 'plane',
-                    status: w0Status,
-                    charge: `${w0.ammo}`,
-                    cooldownSec: w0Cd,
-                    cooldownTotalSec: Math.max(w0Cd, Number(w0.cooldownSec) || 1),
-                    reason: w0.ammo <= 0 ? '弹药已耗尽（0 发）' : '',
-                  } : null,
+                  groundWeapons.length ? weaponSlot(0) : rt.uav.wheel(u, fwTel),
                   {
                     id: 'fw_sprint',
-                    label: fwTel?.flightState === 'sprint' ? '直飞中' : '高速直飞',
+                    label: sprinting ? '直飞中' : '高速直飞',
                     key: 'M',
                     modeTag: '点选',
                     iconType: 'hud',
                     iconName: 'sprint',
                     tone: 'plane',
                     status: isSprintActive ? 'active' : 'ready',
-                    charge: sprintArming ? '选点' : (fwTel?.flightState === 'sprint' ? '极速' : ''),
+                    charge: sprintArming ? '选点' : (sprinting ? '极速' : ''),
                   },
                   {
                     id: 'stop',
@@ -578,7 +610,7 @@ export function registerInteractionLabsModule(rt) {
                   },
                   {
                     id: 'fw_evacuate',
-                    label: isRtb ? '取消撤离' : (isEvac ? '重新进场' : '撤离战区'),
+                    label: fwTel?.bingoLockedRtb ? '低油返航' : isRtb ? '取消撤离' : (isEvac ? '重新进场' : '撤离战区'),
                     key: 'T',
                     modeTag: '返航',
                     iconType: 'hud',
@@ -587,7 +619,7 @@ export function registerInteractionLabsModule(rt) {
                     status: (isRtb || isEvac) ? 'active' : 'ready',
                     charge: isRtb ? '返航' : (isEvac ? '离场' : ''),
                   },
-                  {
+                  groundWeapons[2] && (groundWeapons[2].tactical || isGunshipSlug(u.slug)) ? weaponSlot(2) : {
                     id: 'follow',
                     label: '持续跟随',
                     key: 'G',
@@ -598,7 +630,7 @@ export function registerInteractionLabsModule(rt) {
                     status: followOn ? 'active' : 'ready',
                     charge: followOn ? '跟随' : '',
                   },
-                  {
+                  groundWeapons[1] && (groundWeapons[1].tactical || isGunshipSlug(u.slug)) ? weaponSlot(1) : {
                     id: 'focus',
                     label: '聚焦视野',
                     key: 'F',
@@ -608,7 +640,7 @@ export function registerInteractionLabsModule(rt) {
                     tone: 'neutral',
                     status: 'ready',
                   },
-                  {
+                  rt.uav.wheel(u, fwTel, true) ?? {
                     id: 'fw_flare',
                     label: '热诱弹',
                     key: 'C',
@@ -618,7 +650,10 @@ export function registerInteractionLabsModule(rt) {
                     tone: 'plane',
                     status: 'ready',
                   },
-                  {
+                  isGunshipSlug(u.slug) ? {
+                    id: 'fw_optics', label: '光电火控', key: 'O', modeTag: '视角',
+                    iconType: 'hud', iconName: 'focus', tone: 'plane', status: 'ready',
+                  } : {
                     id: 'fw_altitude',
                     label: isLowAlt ? `低空 ${lowAltM}m` : `高空 ${highAltM}m`,
                     key: 'V',
@@ -784,19 +819,20 @@ export function registerInteractionLabsModule(rt) {
               pushHudToast(`${u.shortName} 警戒守备：${u.groundGuard ? '开启' : '关闭'}`, '主武器射程圈已同步', 'var(--ui-ch-ground)');
               return true;
             }
-            if (slot.id === 'fw_primary_weapon' && u && u.fixedWingController === fixedWingBase) {
+            if (slot.id?.startsWith('uav_')) return rt.uav.handle(u, slot.id.slice(4));
+            if (['fw_primary_weapon', 'fw_secondary_weapon', 'fw_tertiary_weapon'].includes(slot.id) && u && u.fixedWingController === fixedWingBase) {
               const groundWeapons = fixedWingBase.getWeaponsTelemetry(u).filter(w => w.canTargetGround && w.maxAmmo > 0);
-              const w = groundWeapons.find(it => it.id === slot.weaponId) || groundWeapons[0];
-              if (!w || w.ammo <= 0) return true;
+              const w = groundWeapons.find(it => it.id === slot.weaponId);
+              if (!w || w.ammo <= 0) return false;
               if (targetingOn && activeAirSpec?.id === w.id) {
                 rt.v.interaction?.exitToPlay?.();
                 return true;
               }
               if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-              airAudio?.preloadA10CoreAudio?.();
-              rt.v.interaction?.enterAirStrikeTargeting?.(w);
-              return true;
+              airAudio?.preloadFixedWingAudio?.(u.slug);
+              return Boolean(rt.v.interaction?.enterAirStrikeTargeting?.(w));
             }
+            if (slot.id === 'fw_optics') return rt.gunship.open();
             if (slot.id === 'fw_sprint' && u && u.fixedWingController === fixedWingBase) {
               const fwTel = fixedWingBase.getUnitTelemetry(u);
               const sprintSpec = {
@@ -822,7 +858,7 @@ export function registerInteractionLabsModule(rt) {
             }
             if (slot.id === 'fw_flare' && u && u.fixedWingController === fixedWingBase) {
               if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-              airAudio?.preloadA10CoreAudio?.();
+              airAudio?.preloadFixedWingAudio?.(u.slug);
               fixedWingBase.triggerCommand(u, 'flare', null, {
                 simNowSec: rt.v.airLabController ? rt.v.airLabController.simNowSec : rt.v.globalSimNowSec,
                 terrainSupport: support,
@@ -834,10 +870,8 @@ export function registerInteractionLabsModule(rt) {
               syncCombatHud();
               return true;
             }
-            if (slot.id === 'fw_altitude' && u && u.fixedWingController === fixedWingBase) {
-              const res = fixedWingBase.toggleAltitudeMode(u);
-              pushHudToast(`${u.shortName} 切换飞行高度`, res.altitudeMode === 'low' ? `低空突防 (${res.targetAltitudeM}m)` : `高空巡航 (${res.targetAltitudeM}m)`, 'var(--ui-ch-plane)');
-              syncCombatHud();
+            if (slot.id === 'fw_altitude' && u && !isGunshipSlug(u.slug) && u.fixedWingController === fixedWingBase) {
+              rt.fn.toggleFixedWingAltitude(u);
               return true;
             }
             if (slot.id === 'fw_evacuate' && u && u.fixedWingController === fixedWingBase) {
@@ -917,6 +951,7 @@ export function registerInteractionLabsModule(rt) {
           onUnitEvacuated: (evacUnit) => handleFixedWingEvacuated(evacUnit),
           onBingoFuel: (bingoUnit, st) => handleFixedWingBingoFuel(bingoUnit, st),
           onWinchester: (winUnit, st) => handleFixedWingWinchester(winUnit, st),
+          onStrikeLockLost: (unit, event) => rt.fn.handleFixedWingLockLost(unit, event),
         });
       } else if (isHordeLabMode) {
         document.title = 'Scavenger · 9km 尸群模拟实验室 (0 载具沙盘)';

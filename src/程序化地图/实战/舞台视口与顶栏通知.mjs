@@ -1,4 +1,5 @@
 // 舞台视口缩放、顶栏遥测与 Toast 通知（SCAV-119 拆解自 预览入口.html）
+import { tacticalViewDistance } from '../../交互系统/镜头控制.mjs';
 import {
   RENDER_STYLE_BASELINE,
   getStandardAspectSpec,
@@ -96,7 +97,7 @@ export function registerStageViewportModule(rt) {
     camera.top = halfH;
     camera.bottom = -halfH;
     camera.updateProjectionMatrix();
-    const dist = Math.max(380, state.span * 1.6);
+    const dist = tacticalViewDistance(state.span);
     camera.position.set(
       state.center.x + Math.sin(state.angle) * Math.cos(TILT) * dist,
       state.center.y + Math.sin(TILT) * dist,
@@ -645,6 +646,7 @@ export function registerStageViewportModule(rt) {
 
   rt.fn.pulseTopbarEconomyShortage = pulseTopbarEconomyShortage;
   rt.fn.pushHudToast = pushHudToast;
+  rt.fn.dismissHudToast = dismissHudToast;
   rt.fn.setAspectProfile = setAspectProfile;
   rt.fn.setEditorDrawerOpen = setEditorDrawerOpen;
   rt.fn.setMinimapThemeMode = setMinimapThemeMode;

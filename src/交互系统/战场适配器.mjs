@@ -19,6 +19,7 @@ export function createBattlefieldAdapter({
   combatSystem,
   THREE,
   getSpan = null,
+  queryStrikeFog = null,
 } = {}) {
   const raycaster = THREE ? new THREE.Raycaster() : null;
   const ndcVec = THREE ? new THREE.Vector2() : null;
@@ -154,6 +155,7 @@ export function createBattlefieldAdapter({
     const projectedItems = [];
     for (const u of getUnits()) {
       if (!isUnitAllowedByChannel(u, channelFilter)) continue;
+      if (tier === 'compact' && u.labelAnchorOffset?.locked) continue;
       const pos = u.node?.position;
       if (!pos) continue;
       const scr = projectWorld(pos.x, pos.y, pos.z);
@@ -357,7 +359,7 @@ export function createBattlefieldAdapter({
     getLastCommandResult: () => combatSystem?.lastCommandResult || null,
     getFogSnapshot: (nowSec) => combatSystem?.getFogSnapshot?.(nowSec) || null,
     getVisibleHordeClusters: (out) => combatSystem?.getVisibleHordeClusters?.(out) || [],
-    queryFogAt: (wx, wz, opts) => combatSystem?.queryFogAt?.(wx, wz, opts) || null,
+    queryFogAt: queryStrikeFog ?? ((wx, wz, opts) => combatSystem?.queryFogAt?.(wx, wz, opts) ?? null),
     getUnitFocus,
     getUnitAnchor: getUnitFocus,
     getPickables,

@@ -6,11 +6,13 @@
   <title>Scavenger · 9 公里战场</title>
   <link rel="stylesheet" href="/ui/令牌.css?v=v55-deploy-poster-polish" />
   <link rel="stylesheet" href="/ui/组件.css?v=v55-deploy-poster-polish" />
+  <link rel="stylesheet" href="/src/界面规范/系统设置/全景设置.css" />
   <link rel="stylesheet" href="/ui/场内视觉.css?v=v55-deploy-poster-polish" />
   <link rel="stylesheet" href="/src/程序化地图/实战HUD.css?v=v57-scav106-deploy" />
   <link rel="stylesheet" href="/src/程序化地图/实战/制图界面.css" />
+  <link rel="stylesheet" href="/src/程序化地图/实战/炮艇火控.css" />
   <style id="scv-boot-curtain-style">
-    /* 0ms 同步内联过渡加载帷幕（方案 1 · 品牌三楔盾呼吸幕 + 方案 A 双叶战术快门对称开闸，纯 CSS/SVG 零 WebGL 抢占） */
+    /* 0ms 同步内联过渡加载帷幕（方案 1 · 秃鹫呼吸幕 + 方案 A 双叶战术快门对称开闸，纯 CSS/SVG 零 WebGL 抢占） */
     html, body { background: #0d0e13; }
     .scv-boot-curtain {
       position: fixed;
@@ -176,21 +178,17 @@
       transition: stroke-dashoffset 120ms linear, filter 160ms ease;
       filter: drop-shadow(0 0 8px rgba(240, 211, 114, 0.45));
     }
-    .scv-boot-shield {
+    .scv-boot-brand {
       display: block;
       filter: drop-shadow(0 0 18px rgba(240, 211, 114, 0.28));
       transition: filter 160ms ease;
     }
-    @keyframes scvBootTriadPulse {
+    @keyframes scvBootBrandPulse {
       0%, 100% { opacity: 0.56; }
       42% { opacity: 1; }
     }
-    .scv-boot-shield .brand-wedge {
-      animation: scvBootTriadPulse 1.65s cubic-bezier(0.22, 1.28, 0.36, 1) infinite;
-      animation-delay: calc(var(--wedge-idx, 0) * 240ms);
-    }
-    .scv-boot-shield .brand-core {
-      animation: scvBootTriadPulse 1.65s cubic-bezier(0.22, 1.28, 0.36, 1) 480ms infinite;
+    .scv-boot-brand .brand-vulture {
+      animation: scvBootBrandPulse 1.65s cubic-bezier(0.22, 1.28, 0.36, 1) infinite;
     }
     .scv-boot-title {
       margin: 26px 0 4px;
@@ -259,15 +257,14 @@
       box-shadow: 0 0 12px rgba(240, 211, 114, 0.72);
       transition: width 90ms linear, box-shadow 160ms ease;
     }
-    /* 出场拍 1：满环锁定与三楔瞬间全亮 + 中心解锁金线展开 */
+    /* 出场拍 1：满环锁定与秃鹫瞬间全亮 + 中心解锁金线展开 */
     .scv-boot-curtain.is-locking .scv-boot-ring-arc {
       filter: drop-shadow(0 0 14px rgba(240, 211, 114, 0.82));
     }
-    .scv-boot-curtain.is-locking .scv-boot-shield {
+    .scv-boot-curtain.is-locking .scv-boot-brand {
       filter: drop-shadow(0 0 24px rgba(240, 211, 114, 0.68));
     }
-    .scv-boot-curtain.is-locking .scv-boot-shield .brand-wedge,
-    .scv-boot-curtain.is-locking .scv-boot-shield .brand-core {
+    .scv-boot-curtain.is-locking .scv-boot-brand .brand-vulture {
       animation: none;
       opacity: 1;
     }
@@ -346,8 +343,7 @@
     @media (prefers-reduced-motion: reduce) {
       .scv-boot-glow,
       .scv-boot-ring-orbit,
-      .scv-boot-shield .brand-wedge,
-      .scv-boot-shield .brand-core,
+      .scv-boot-brand .brand-vulture,
       body.is-boot-hud-revealing #top-bar,
       body.is-boot-hud-revealing #hud-bottom-bar { animation: none; }
       .scv-boot-curtain { transition-duration: 120ms; }
@@ -363,7 +359,7 @@
   </script>
 </head>
 <body>
-  <!-- 0ms 零白屏战区过渡加载帷幕（方案 1 · 品牌三楔盾呼吸幕 + 方案 A 双叶战术快门对称开闸，5 段真实资产就绪后丝滑揭幕） -->
+  <!-- 0ms 零白屏战区过渡加载帷幕（方案 1 · 秃鹫呼吸幕 + 方案 A 双叶战术快门对称开闸，5 段真实资产就绪后丝滑揭幕） -->
   <section id="scv-boot-curtain" class="scv-boot-curtain" role="status" aria-live="polite" aria-label="战区资源加载中">
     <div class="scv-boot-leaf scv-boot-leaf--top" aria-hidden="true">
       <div class="scv-boot-leaf-inner">
@@ -395,13 +391,8 @@
           <circle class="scv-boot-ring-orbit" cx="74" cy="74" r="54" />
           <circle class="scv-boot-ring-arc" id="scv-boot-ring-arc" cx="74" cy="74" r="65" />
         </svg>
-        <svg class="ui-brand-svg is-variant-mark is-brand-animated scv-boot-shield" width="60" height="60" viewBox="0 0 64 64" data-brand-logo="bio-purge-triad-shield" data-brand-variant="mark" data-brand-tone="a3" aria-hidden="true">
-          <path class="brand-plate" fill="rgba(13, 14, 19, 0.56)" d="M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z" />
-          <path class="brand-shield" fill="#b6bac5" fill-rule="evenodd" d="M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z M15.0 16.9 L32 11.7 L49.0 16.9 V35.8 C49.0 41.4 41.5 46.8 32 51.6 C22.5 46.8 15.0 41.4 15.0 35.8 Z" />
-          <path class="brand-wedge brand-wedge--0" style="--wedge-idx:0" fill="#f0d372" d="M24.64 18.58 L32 15.82 L39.36 18.58 L35.50 25.94 L32 24.38 L28.50 25.94 Z" />
-          <path class="brand-wedge brand-wedge--1" style="--wedge-idx:1" fill="#f0d372" d="M46.44 30.84 L45.15 38.59 L39.08 43.58 L34.63 36.56 L37.73 34.31 L38.13 30.50 Z" />
-          <path class="brand-wedge brand-wedge--2" style="--wedge-idx:2" fill="#f0d372" d="M17.56 30.84 L25.87 30.50 L26.27 34.31 L29.37 36.56 L24.92 43.58 L18.85 38.59 Z" />
-          <path class="brand-core" fill="#ffb800" d="M32 27.1 L35.9 31 L32 34.9 L28.1 31 Z" />
+        <svg class="ui-brand-svg is-variant-mark is-brand-animated scv-boot-brand" width="60" height="60" viewBox="0 0 120 120" data-brand-logo="scavenger-vulture-v2" data-brand-variant="mark" data-brand-tone="a3" aria-hidden="true">
+          <path class="brand-vulture" fill="var(--ui-signal, #ffef00)" fill-rule="evenodd" d="M1 24 61 9 97 20 91 26 109 32 118 45 Q118 59 105 69L105 55 91 47H76L63 53 97 64 97 83 61 111 4 92 30 72 56 81 66 73 30 61 11 41 32 48Z M35 22 65 38 76 36 86 27 67 28Z M91 31 103 35 109 42 100 40Z" />
         </svg>
       </div>
       <h1 class="scv-boot-title" id="scv-boot-title">AIRBASE 9KM</h1>

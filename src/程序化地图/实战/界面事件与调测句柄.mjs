@@ -1,3 +1,4 @@
+import { isGunshipSlug } from '../固定翼炮艇档案.mjs';
 // 顶栏/系统事件监听与 __SCV_MAP__/__SCV_HORDE__/__SCV_ECONOMY__ 句柄（SCAV-119 拆解自 预览入口.html）
 import { fieldHudTab } from './暂停转盘.mjs';
 import * as THREE from 'three';
@@ -135,7 +136,6 @@ export function registerUiEventsAndDebugModule(rt) {
   const shouldUseComposer = (...args) => rt.fn.shouldUseComposer(...args);
   const showTopNotice = (...args) => rt.fn.showTopNotice(...args);
   const stepTransportAndInbound = (...args) => rt.fn.stepTransportAndInbound(...args);
-  const syncAirLabHeaderBadges = (...args) => rt.fn.syncAirLabHeaderBadges(...args);
   const syncCombatHud = (...args) => rt.fn.syncCombatHud(...args);
   const syncDeckGeometryAndWidth = (...args) => rt.fn.syncDeckGeometryAndWidth(...args);
   const syncDeployTableGridMetrics = (...args) => rt.fn.syncDeployTableGridMetrics(...args);
@@ -179,7 +179,6 @@ export function registerUiEventsAndDebugModule(rt) {
     state.rayMissesTotal += misses;
     return {checked, misses, totalChecked: state.rayChecksTotal, totalMisses: state.rayMissesTotal};
   }
-
 
   return {
     mountListenersAndCoreReady() {
@@ -308,7 +307,7 @@ export function registerUiEventsAndDebugModule(rt) {
       document.getElementById('pause-reset-cam').onclick = () => { flyCameraTo(0, 85, 135, 0); setPaused(false); };
       const applyExternalPrefsUpdate = (incomingPrefs) => {
         const next = incomingPrefs || loadUiPrefs();
-        rt.v.activePrefs = { ...activePrefs, ...next };
+        rt.v.activePrefs = { ...rt.v.activePrefs, ...next };
         if (next.aspect && next.aspect !== state.aspectKey) {
           setAspectProfile(next.aspect);
         }
@@ -444,16 +443,37 @@ export function registerUiEventsAndDebugModule(rt) {
         if (state.paused || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
         if (e.target?.closest?.('input, textarea, [contenteditable="true"]')) return;
         const u = getActiveHeroUnits().find(it => it.id === combatSystem.selectedUnitId);
-        if (!u || u.role !== 'fixed_wing' || u.fixedWingController !== fixedWingBase) return;
+        if (!u) return;
+        if (u.isSpecialUnit && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+          const spDigit = /^Digit([1-3])$/.exec(e.code);
+          if (spDigit) {
+            const idx = Number(spDigit[1]) - 1;
+            const sk = (rt.fn.getSpecialSkillTelemetry?.(u) || [])[idx];
+            if (sk) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              const curSpec = rt.v.interaction?.getActiveAirStrikeSpec?.();
+              if (rt.v.interaction?.getState?.()?.mode === 'targeting' && curSpec?.id === sk.id) {
+                rt.v.interaction?.exitToPlay?.();
+              } else if (sk.cooldownRemainingSec > 0.05) {
+                pushHudToast(`${sk.shortLabel} 冷却中`, `剩余 ${Math.ceil(sk.cooldownRemainingSec)} 秒`, 'var(--ui-state-warn)');
+              } else {
+                if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
+                rt.v.interaction?.enterAirStrikeTargeting?.(sk);
+              }
+              syncCombatHud();
+            }
+          }
+          return;
+        }
+        if (u.role !== 'fixed_wing' || u.fixedWingController !== fixedWingBase) return;
 
-        // 单机调试模式（air-lab）下支持 1~4 直达 4 门对地武器瞄准（常规多车 /play 保留 1~6 选编队零冲突）
-        const airDigit = isAirLabMode && combatSystem.heroUnits.length === 1 && !e.shiftKey
-          ? /^Digit([1-4])$/.exec(e.code)
-          : null;
+        // 试飞台数字键切换挂载或侦察指令。实战保留编队键。
+        const airDigit = isAirLabMode && combatSystem.heroUnits.length === 1 && !e.shiftKey && /^Digit([1-4])$/.exec(e.code);
         if (airDigit) {
           const idx = Number(airDigit[1]) - 1;
-          const groundWeapons = fixedWingBase.getWeaponsTelemetry(u).filter(w => w.canTargetGround && w.maxAmmo > 0).slice(0, 4);
-          const w = groundWeapons[idx];
+          if (rt.uav.handleLabDigit(u, idx, e)) return;
+          const w = fixedWingBase.getWeaponsTelemetry(u).filter(w => w.canTargetGround && w.maxAmmo > 0)[idx];
           if (w) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -462,7 +482,7 @@ export function registerUiEventsAndDebugModule(rt) {
               rt.v.interaction?.exitToPlay?.();
             } else {
               if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-              airAudio?.preloadA10CoreAudio?.();
+              airAudio?.preloadFixedWingAudio?.(u.slug);
               rt.v.interaction?.enterAirStrikeTargeting?.(w);
             }
             syncCombatHud();
@@ -478,7 +498,7 @@ export function registerUiEventsAndDebugModule(rt) {
           triggerFixedWingEvacuate(u);
         } else if (lk === 'c') {
           if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-          airAudio?.preloadA10CoreAudio?.();
+          airAudio?.preloadFixedWingAudio?.(u.slug);
           fixedWingBase.triggerCommand(u, 'flare', null, {
             simNowSec: rt.v.airLabController ? rt.v.airLabController.simNowSec : rt.v.globalSimNowSec,
             terrainSupport: support,
@@ -487,10 +507,8 @@ export function registerUiEventsAndDebugModule(rt) {
           });
           pushHudToast(`${u.shortName} 抛洒红外热诱弹`, '6 发连抛干扰防空锁定', 'var(--ui-ch-plane)');
           syncCombatHud();
-        } else if (lk === 'v') {
-          const res = fixedWingBase.toggleAltitudeMode(u);
-          pushHudToast(`${u.shortName} 切换飞行高度`, res.altitudeMode === 'low' ? `低空突防 (${res.targetAltitudeM}m)` : `高空巡航 (${res.targetAltitudeM}m)`, 'var(--ui-ch-plane)');
-          syncCombatHud();
+        } else if (lk === 'v' && !isGunshipSlug(u.slug)) {
+          rt.fn.toggleFixedWingAltitude(u);
         }
       }, true);
       document.getElementById('btn-deck-expand')?.addEventListener('click', () => {
@@ -520,7 +538,7 @@ export function registerUiEventsAndDebugModule(rt) {
       });
       document.getElementById('hud-pip-frame')?.addEventListener('click', e => {
         if (e.target.closest('#btn-pip-angle, #btn-pip-static')) return;
-        rt.v.interaction?.focusSelection?.();
+        if (!rt.gunship.open()) rt.v.interaction?.focusSelection?.();
       });
       document.getElementById('btn-pip-static')?.addEventListener('click', e => {
         e.stopPropagation();
@@ -536,7 +554,7 @@ export function registerUiEventsAndDebugModule(rt) {
       });
       document.getElementById('btn-pip-angle')?.addEventListener('click', e => {
         e.stopPropagation();
-        if (pipCamCtrl.isStaticMode()) return;
+        if (pipCamCtrl.isStaticMode() || rt.gunship.cyclePip()) return;
         const nextMode = pipCamCtrl.toggleCameraMode();
         renderInspector();
         if (state.manualLoop) {
@@ -734,6 +752,10 @@ export function registerUiEventsAndDebugModule(rt) {
     mountDebugHandlesAndDevPanel() {
       // --- 暴露给 B4 与 B5 自动化验证脚本的统一接口 ---
       window.__SCV_MAP__ = {
+        ...rt.uav.api,
+        getTacticalAirState: (id = combatSystem.selectedUnitId) => fixedWingBase.getTacticalState(id),
+        getGunshipState: () => rt.gunship.snapshot(),
+        enterGunshipView: () => rt.gunship.open(),
         isCoreReady: () => state.coreReady,
         isFullPrecisionReady: () => state.fullPrecisionReady,
         getRuntimeFrameErrors: () => ({
@@ -755,6 +777,7 @@ export function registerUiEventsAndDebugModule(rt) {
           gl.finish();
         },
         stepSimAndRender: (dtSec = 0.01667, nowSec = performance.now() * 0.001, renderFrame = true) => {
+          rt.gunship.prepare();
           terrainUniforms.uWindTime.value = nowSec;
           foliageSystem.setWindTime(nowSec);
           if (rt.v.airLabController) {
@@ -763,7 +786,7 @@ export function registerUiEventsAndDebugModule(rt) {
             if (renderFrame) rt.v.airLabController.refreshTelemetryUI();
           } else {
             rt.v.globalSimNowSec += dtSec;
-            vfxEngine.setFrameCamera(camera, state.span, state.center);
+            vfxEngine.setFrameCamera(combatSystem.sensorView?.camera ?? camera, combatSystem.sensorView?.span ?? state.span, combatSystem.sensorView?.focus ?? state.center);
             const hordeCombatActive = combatSystem.isHordeCombatActive(); // [SCAV-4 combat mount]
             for (const u of [...combatSystem.heroUnits]) {
               if (u.role === 'fixed_wing' && u.fixedWingController === fixedWingBase) {
@@ -790,13 +813,13 @@ export function registerUiEventsAndDebugModule(rt) {
           if (renderFrame) {
             spatialAudio?.step({ combatSystem, center: state.center, span: state.span, nowMs: nowSec * 1000 });
             renderPipWindow(nowSec * 1000, { force: true });
-            renderMainScene();
-            rt.v.interaction.renderOverlay();
+            if (!rt.gunship.render()) { renderMainScene(); rt.v.interaction.renderOverlay(); }
+            rt.gunship.draw();
             drawMinimap(nowSec * 1000);
-            if (!state.hudHidden) {
+            if (!state.hudHidden && !rt.gunship.viewing) {
               renderInspector();
               renderCardDeck({ metricsOnly: true });
-              syncAirLabHeaderBadges();
+              rt.fn.renderCmdGrid(); // 手动渲染也同步武器余量和试飞栏。
             }
           }
         },
@@ -882,7 +905,9 @@ export function registerUiEventsAndDebugModule(rt) {
         setCameraView,
         setLoadMode: (mode) => combatSystem.setLoadMode(mode, state.center),
         setGrassTier: (tier) => foliageSystem.setGrassTier(tier),
-        issueVehicleMove: (unitId, tx, tz) => combatSystem.issueMoveCommand(unitId, tx, tz),
+        issueVehicleMove: (unitId, tx, tz) => rt.uav.isUav(combatSystem.heroUnits.find(u => u.id === unitId))
+          ? rt.uav.api.assignUavZone(unitId, { x: tx, z: tz })
+          : combatSystem.issueMoveCommand(unitId, tx, tz),
         setDeployDrawerOpen: (flag, targetCat = null) => setDeployDrawerOpen(flag, targetCat),
         deployVehicle: (slug, worldPos = null, opts = {}) => deployVehicleFlow(slug, worldPos, opts),
         enterDeployPickMode: (slug, opts = {}) => enterDeployPickFlow(slug, opts),
@@ -1095,6 +1120,7 @@ export function registerUiEventsAndDebugModule(rt) {
           deployPerfDiag.lastInspectMotion = null;
           return true;
         },
+        getVehicleMarkState: options => combatSystem.vehicleMarks?.inspect(options) ?? [],
         getHeroVehiclesState: () => combatSystem.heroUnits.map(u => {
           let outlineCount = 0;
           let outlineCastShadowCount = 0;
@@ -1278,8 +1304,7 @@ export function registerUiEventsAndDebugModule(rt) {
             enabled: Boolean(state.fogEnabled && !state.editorMode && !isAirLabMode),
             passActive: Boolean(isFogPassActive()),
             specVersion: snap?.specVersion || null,
-            width: snap?.width || 0,
-            height: snap?.height || 0,
+            width: snap?.width || 0, height: snap?.height || 0,
             gridVersion: snap?.gridVersion || 0,
             emitterCount: snap?.emitters?.length || 0,
             ghostCount: snap?.ghostContacts?.length || 0,
@@ -1406,6 +1431,9 @@ export function registerUiEventsAndDebugModule(rt) {
         isPauseControlsOpen: () => Boolean(rt.v.pauseControlsOpen),
         setPauseSettingsOpen,
         isPauseSettingsOpen: () => Boolean(rt.v.pauseSettingsOpen),
+        getFixedWingSupportState: () => rt.fwSupport?.getState?.() || null, selectFixedWingSupportService: (serviceId) => rt.fwSupport?.selectNextService?.(serviceId) || false,
+        enterFixedWingSupportTargeting: (mode) => rt.fwSupport?.enterTargeting?.(mode) || false, commitFixedWingSupport: (worldPt, headingRad = null) => rt.fwSupport?.commitAt?.(worldPt, headingRad) || null,
+        getSpecialPayloads: () => rt.specialPayloads?.getSnapshot?.() || null,
         getHudSummaryText: () => state.topHudSummaryText,
       };
       // [SCAV-34 horde mount] 暴露只读主导尸群调测句柄
@@ -1432,10 +1460,7 @@ export function registerUiEventsAndDebugModule(rt) {
         openDefeatOverlay: (snap = null) => setDefeatOverlayOpen(true, { snap }),
         closeDefeatOverlay: () => setDefeatOverlayOpen(false),
         isDefeatOverlayOpen: () => Boolean(rt.v.defeatOverlayOpen),
-        getRotorAirspace: () => rt.transportAirdrop?.getFleetAvailability?.()?.rotorAirspace || { used: 0, cap: 8, remaining: 8, slots: [] },
-        getFixedWingSupportState: () => rt.fwSupport?.getState?.() || null,
-        getSpecialPayloads: () => rt.specialPayloads?.getSnapshot?.() || null,
-        fwSupport: rt.fwSupport,
+        getRotorAirspace: () => rt.transportAirdrop?.getFleetAvailability?.()?.rotorAirspace || { used: 0, cap: 8, remaining: 8, slots: [] }, fwSupport: rt.fwSupport, getSpecialPayloads: () => rt.specialPayloads?.getSnapshot?.() || null,
         damageAndDepleteGround: () => {
           let affected = 0;
           for (const u of combatSystem.heroUnits || []) {

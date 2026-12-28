@@ -9,6 +9,7 @@
 
 import { ZOMBIE_TARGET_BASE_STATS } from './数值基底与倍率规范.mjs';
 import { safeTerrainHeightAt } from './高度支撑.mjs';
+import { reconSweepLabel } from './无人机巡逻.mjs';
 
 const HORDE_CAPACITY = 100;
 const DEFAULT_RANGE_CENTER = Object.freeze({ x: -10, z: 36 });
@@ -50,6 +51,7 @@ export class FixedWingAirLabController {
     onUnitEvacuated = null,
     onBingoFuel = null,
     onWinchester = null,
+    onStrikeLockLost = null,
   }) {
     this.THREE = THREE;
     this.scene = scene;
@@ -69,6 +71,7 @@ export class FixedWingAirLabController {
     this.onUnitEvacuated = onUnitEvacuated;
     this.onBingoFuel = onBingoFuel;
     this.onWinchester = onWinchester;
+    this.onStrikeLockLost = onStrikeLockLost;
 
     this.timeScale = 1.0;
     this.simNowSec = 0;
@@ -441,10 +444,13 @@ export class FixedWingAirLabController {
    */
   executeAction(action, extraOpts = {}) {
     const unit = this._getPrimaryUnit();
+    if (unit?.fixedWingSpec?.reconOnly && ['toggle-auto-rtb-winchester', 'deplete-ammo'].includes(action)) {
+      return { ok: false, reason: '纯侦察构型无对地挂载' };
+    }
     if (this.spatialAudio?.enabled && !this.spatialAudio?.runtime?.unlocked) {
       this.spatialAudio.unlockByGesture?.();
     }
-    this.airAudio?.preloadA10CoreAudio?.();
+    this.airAudio?.preloadFixedWingAudio?.(unit?.slug);
 
     if (action === 'tracer-red') {
       return { ok: true, tracerColorMode: this.setTracerColorMode('red') };
@@ -486,6 +492,7 @@ export class FixedWingAirLabController {
       return { ok: true, fuelConsumptionPaused: next };
     }
     if (action === 'toggle-auto-rtb-winchester') {
+      if (unit?.fixedWingSpec?.retainReconOnWinchester) return { ok: false, reason: '该构型弹罄后继续侦察' };
       const next = !this.fixedWingBase.isAutoRtbOnWinchester();
       this.fixedWingBase.setAutoRtbOnWinchester(next);
       this._notifyChanged();
@@ -529,6 +536,9 @@ export class FixedWingAirLabController {
       this.focusCamera('range');
       return { ok: true };
     }
+    if (['reset', 'orbit', 'approach', 'crash'].includes(action) && this.interaction?.getActiveAirStrikeSpec?.()) {
+      this.interaction.exitToPlay();
+    }
     if (action === 'reset') {
       this.timeScale = 1.0;
       this.vfxEngine?.clearAll?.();
@@ -552,7 +562,7 @@ export class FixedWingAirLabController {
 
     if (action === 'toggle-altitude') {
       const res = this.fixedWingBase.toggleAltitudeMode(unit);
-      this._notifyChanged();
+      if (res.ok) this._notifyChanged();
       return res;
     }
     if (action === 'toggle-autofire') {
@@ -615,14 +625,16 @@ export class FixedWingAirLabController {
       return res;
     }
 
-    const targetPt = extraOpts.targetPos || this._pickActiveStrikePoint();
+    const targetPt = extraOpts.targetPos || extraOpts.dropPoints?.[0] || this._pickActiveStrikePoint();
     const res = this.fixedWingBase.triggerCommand(unit, action, targetPt, {
       simNowSec: this.simNowSec,
       terrainSupport: this.terrainSupport,
       audioBridge: this.airAudio,
       vfxEngine: this.vfxEngine,
+      weaponId: extraOpts.weaponId || null,
       startPos: extraOpts.startPos || null,
       endPos: extraOpts.endPos || null,
+      dropPoints: extraOpts.dropPoints || null,
       queue: Boolean(extraOpts.queue),
       fastApproach: extraOpts.fastApproach ?? null,
     });
@@ -660,7 +672,7 @@ export class FixedWingAirLabController {
     const flightState = summary?.flightState || 'orbit';
     return {
       flightState,
-      flightStateLabel: FIXED_WING_FLIGHT_STATE_LABELS[flightState] || flightState,
+      flightStateLabel: summary?.reconSweep ? reconSweepLabel(summary.reconSweep) : FIXED_WING_FLIGHT_STATE_LABELS[flightState] || flightState,
       timeScale: this.timeScale,
       fastApproachMode: Boolean(this.fixedWingBase?.fastApproachMode),
       vfxDrawCallsText: `${vfx.poolDrawCalls}/${vfx.maxPoolCount}`,
@@ -670,7 +682,7 @@ export class FixedWingAirLabController {
       fuelPaused: Boolean(this.fixedWingBase?.isFuelConsumptionPaused?.()),
       bingoState: summary?.bingoState || 'nominal',
       fuelPct: Number(summary?.fuelPct ?? 100),
-      autoRtbOnWinchester: Boolean(this.fixedWingBase?.isAutoRtbOnWinchester?.()),
+      autoRtbOnWinchester: Boolean(this.fixedWingBase?.isAutoRtbOnWinchester?.(unit)),
       winchesterState: summary?.winchesterState || 'nominal',
     };
   }
@@ -679,7 +691,8 @@ export class FixedWingAirLabController {
     const simDt = Math.min(0.1, Math.max(0, Number(realDtSec) || 0)) * this.timeScale;
     this.simNowSec += simDt;
 
-    this.vfxEngine?.setFrameCamera?.(this.camera, this.state?.span ?? 260);
+    const view = this.combatSystem?.sensorView;
+    this.vfxEngine?.setFrameCamera?.(view?.camera ?? this.camera, view?.span ?? this.state?.span ?? 260, view?.focus);
 
     const units = this.combatSystem?.heroUnits || [];
     for (const u of units) {
@@ -692,6 +705,7 @@ export class FixedWingAirLabController {
           onUnitEvacuated: (evacUnit, st) => this.onUnitEvacuated?.(evacUnit, st),
           onBingoFuel: (bingoUnit, st) => this.onBingoFuel?.(bingoUnit, st),
           onWinchester: (winUnit, st) => this.onWinchester?.(winUnit, st),
+          onStrikeLockLost: this.onStrikeLockLost,
         });
       }
     }
@@ -809,7 +823,13 @@ export class FixedWingAirLabController {
       getUnitSummary: () => {
         const unit = this._getPrimaryUnit();
         const base = unit ? this.fixedWingBase?.getUnitTelemetry(unit) : null;
-        return base ? { ...base, heroCount: this.combatSystem?.heroUnits?.length ?? 0 } : null;
+        return base ? {
+          ...base,
+          taskFamily: unit.fixedWingSpec?.taskFamily || null,
+          missionProfile: unit.fixedWingSpec?.missionProfile ? [...unit.fixedWingSpec.missionProfile] : [],
+          supportService: unit.fixedWingSpec?.supportService || null,
+          heroCount: this.combatSystem?.heroUnits?.length ?? 0,
+        } : null;
       },
       getWeaponsState: () => {
         const unit = this._getPrimaryUnit();

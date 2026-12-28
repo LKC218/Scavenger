@@ -4,6 +4,7 @@ import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
  * - 红队修补 #1：挂接于右上角小地图正下方右缘（#hud-fw-support-dock），严防与战术小地图及左耳条碰撞；
  * - [F1] C-17A 战略整排空降（3 套预设 + 12 权重单架限 1 重甲自由整排、券免运/无券 150s 冷却 + 60 起飞费、2000m 走廊扫雾）；
  * - [F2] C-130J 一机三载荷（共享 45s 冷却：野战补给箱 90 / 重型声光诱饵舱 60 上限 2 枚 / LAPES 5m 选车 +45% + 120m OBB/坡度 ±30° 自动磁吸）；
+ * - 第二批支援服务并入同一入口：KC-130J 补给、MC-130H 特战投送、EA-6B 电战压制，各自独立冷却与费用；
  * - 红队修补 #3：支持单点左键默认安全航向直投、左键按住拖线 >15px 自由定角、R 键步进转角与 PS5 手柄 ◀/▶ + 右摇杆旋转全适配。
  */
 
@@ -36,6 +37,38 @@ const LAPES_CANDIDATES = Object.freeze([
   { slug: 'US_LMTV', name: 'LMTV', iconKind: 'supply' },
 ]);
 
+const ewProfile = FIXED_WING_SUPPORT_BASE_PROFILES.ea6b;
+const ewText = `${ewProfile.pulseRadiusM}m 热区 · ${ewProfile.pulseDurationSec}s`;
+const NEXT_FIXED_WING_SERVICES = Object.freeze([
+  Object.freeze({
+    id: 'kc130_resupply',
+    mode: 'kc130_resupply',
+    slug: 'US_KC130_HarvestHawk',
+    name: 'KC-130J 前线补给',
+    short: '900物资 · 120s',
+    detail: '补给箱半径 70m，停稳友军自动补弹抢修',
+    color: '#38e5c0',
+  }),
+  Object.freeze({
+    id: 'mc130_special_ops',
+    mode: 'mc130_special_ops',
+    slug: 'US_MC130H',
+    name: 'MC-130H 特战投送',
+    short: 'HMMWV侦察车 · 低可见',
+    detail: '沿固定翼航线低空投送一辆 HMMWV 侦察车',
+    color: '#ff8c3a',
+  }),
+  Object.freeze({
+    id: 'ea6b_ew_pulse',
+    mode: 'ea6b_ew_pulse',
+    slug: 'US_EA6B_Prowler',
+    name: 'EA-6B 电战压制',
+    short: ewText,
+    detail: '脉冲写入宏观态势热区，保留 3D 精细迷雾',
+    color: '#b197fc',
+  }),
+]);
+
 export function registerFixedWingSupportModule(rt) {
   const {
     combatSystem,
@@ -66,10 +99,11 @@ export function registerFixedWingSupportModule(rt) {
   const popoverEl = document.getElementById('fw-support-popover');
 
   let openPanel = null; // null | 'c17' | 'c130'
-  let targetingMode = null; // null | 'c17' | 'c130_supply' | 'c130_decoy' | 'c130_lapes'
+  let targetingMode = null; // null | 'c17' | 'c130_supply' | 'c130_decoy' | 'c130_lapes' | 第二批服务
   let c17PresetId = C17_PRESET_PLATOONS[0].id;
   let c17Items = C17_PRESET_PLATOONS[0].items.map(it => ({ ...it }));
   let c130Payload = C130_PAYLOAD_TYPES.SUPPLY_CRATE;
+  let nextServiceId = NEXT_FIXED_WING_SERVICES[0].id;
   let lapesVehicleSlug = LAPES_CANDIDATES[0].slug;
   let headingRad = 0;
   let lastWorldPt = null;
@@ -85,6 +119,10 @@ export function registerFixedWingSupportModule(rt) {
 
   function getLapesVehicleObj() {
     return LAPES_CANDIDATES.find(v => v.slug === lapesVehicleSlug) || LAPES_CANDIDATES[0];
+  }
+
+  function getNextService() {
+    return NEXT_FIXED_WING_SERVICES.find(service => service.id === nextServiceId) || NEXT_FIXED_WING_SERVICES[0];
   }
 
   function isHiddenByMode() {
@@ -157,6 +195,35 @@ export function registerFixedWingSupportModule(rt) {
         x: pt.x,
         z: pt.z,
         radiusM: FIXED_WING_SUPPORT_BASE_PROFILES.c130.decoyPod.soundRadiusM,
+      };
+      return rt.v.activeSupportPreview;
+    }
+    if (targetingMode === 'kc130_resupply') {
+      rt.v.activeSupportPreview = {
+        mode: 'kc130_resupply',
+        x: pt.x,
+        z: pt.z,
+        radiusM: FIXED_WING_SUPPORT_BASE_PROFILES.kc130.supplyCrate.auraRadiusM,
+      };
+      return rt.v.activeSupportPreview;
+    }
+    if (targetingMode === 'mc130_special_ops') {
+      rt.v.activeSupportPreview = {
+        mode: 'mc130_special_ops',
+        x: pt.x,
+        z: pt.z,
+        headingRad,
+        radiusM: FIXED_WING_SUPPORT_BASE_PROFILES.mc130.landingRadiusM,
+      };
+      return rt.v.activeSupportPreview;
+    }
+    if (targetingMode === 'ea6b_ew_pulse') {
+      rt.v.activeSupportPreview = {
+        mode: 'ea6b_ew_pulse',
+        x: pt.x,
+        z: pt.z,
+        radiusM: FIXED_WING_SUPPORT_BASE_PROFILES.ea6b.pulseRadiusM,
+        durationSec: FIXED_WING_SUPPORT_BASE_PROFILES.ea6b.pulseDurationSec,
       };
       return rt.v.activeSupportPreview;
     }
@@ -234,6 +301,9 @@ export function registerFixedWingSupportModule(rt) {
       c130_supply: ['C-130J 野战补给箱瞄准', '左键点选落点（700 物资池 · 60m 停稳修补 · 90s）· 右键取消'],
       c130_decoy: ['C-130J 重型声光诱饵舱瞄准', '左键投向迷雾或跑道（3s 启动 · 450m 强聚怪）· 右键取消'],
       c130_lapes: ['C-130J 低空投送区域', '绿灯放行 / 红灯拦截 · 遇障自动 ±30° 磁吸（按住 Alt 解除）· R 键转角'],
+      kc130_resupply: ['KC-130J 前线补给瞄准', '左键点选补给落点（900 物资池 · 70m 停稳修补 · 120s）· 右键取消'],
+      mc130_special_ops: ['MC-130H 特战投送瞄准', '左键点选低可见投送落点（HMMWV 侦察车）· 拖线定航向 · 右键取消'],
+      ea6b_ew_pulse: ['EA-6B 电战压制瞄准', `左键点选干扰中心（${ewText}）· 右键取消`],
     };
     const [t, s] = tips[mode] || ['特种支援瞄准', '左键确认 · 右键取消'];
     pushHudToast(t, s, 'var(--ui-ch-plane)');
@@ -311,6 +381,22 @@ export function registerFixedWingSupportModule(rt) {
       : (c130Payload === C130_PAYLOAD_TYPES.LAPES ? ordLapes : ordSupply);
     const short = isInf ? 0 : Math.max(0, activeOrd.totalCost - (snap.balance || 0));
     const canLaunch = activeOrd.valid && short <= 0;
+    const serviceCardsHtml = NEXT_FIXED_WING_SERVICES.map(service => {
+      const order = runner?.quoteFixedWingService?.(service.id) || {
+        valid: true,
+        totalCost: FIXED_WING_SUPPORT_BASE_PROFILES[service.id === 'kc130_resupply' ? 'kc130' : (service.id === 'mc130_special_ops' ? 'mc130' : 'ea6b')]?.costBase || 0,
+        reason: '',
+      };
+      const serviceShort = isInf ? 0 : Math.max(0, order.totalCost - (snap.balance || 0));
+      const usable = order.valid && serviceShort <= 0;
+      const cd = Math.max(0, Number(order.cooldownRemainingSec) || 0);
+      return `
+        <button type="button" class="scv-fw-service-card${nextServiceId === service.id ? ' is-active' : ''}" data-fw-service="${service.id}" style="--service-accent:${service.color}" ${usable ? '' : 'aria-disabled="true"'}>
+          <span class="scv-fw-service-top"><b>${service.name}</b><span class="ui-mono">${order.totalCost} 点</span></span>
+          <small>${service.detail} · ${cd > 0.1 ? `冷却 ${Math.ceil(cd)}s` : service.short}</small>
+        </button>
+      `;
+    }).join('');
 
     const lapesChips = LAPES_CANDIDATES.map(v => `
       <button type="button" class="scv-fw-lapes-chip${v.slug === lapesVehicleSlug ? ' is-active' : ''}" data-lapes-slug="${v.slug}">${v.name}</button>
@@ -336,6 +422,10 @@ export function registerFixedWingSupportModule(rt) {
           <small>高于 V-22(${ordLapes.v22CompareTotal}) 防倒挂 · 120m 净空自动磁吸 + 滑行清扫</small>
           <div class="scv-fw-lapes-row">${lapesChips}</div>
         </div>
+      </div>
+      <div class="scv-fw-service-section">
+        <div class="scv-fw-service-title"><span>第二批支援机服务</span><small class="ui-mono">独立冷却 · 空对空关闭</small></div>
+        <div class="scv-fw-service-list">${serviceCardsHtml}</div>
       </div>
       <div class="scv-fw-pop-foot">
         <div class="scv-fw-pop-summary">
@@ -378,7 +468,14 @@ export function registerFixedWingSupportModule(rt) {
     if (kbd17) kbd17.textContent = isGp ? `${COMMAND_KEYS.support}+←` : 'F1';
     if (kbd130) kbd130.textContent = isGp ? `${COMMAND_KEYS.support}+→` : 'F2';
 
-    const snap = getEcoRunner()?.getSnapshot?.() || { c17Tickets: 1, c17CooldownSec: 0, c130CooldownSec: 0 };
+    const snap = getEcoRunner()?.getSnapshot?.() || {
+      c17Tickets: 1,
+      c17CooldownSec: 0,
+      c130CooldownSec: 0,
+      kc130CooldownSec: 0,
+      mc130CooldownSec: 0,
+      ea6bCooldownSec: 0,
+    };
     const tks = Math.max(0, Number(snap.c17Tickets) || 0);
     const cd17 = Math.max(0, Number(snap.c17CooldownSec) || 0);
     const cd130 = Math.max(0, Number(snap.c130CooldownSec) || 0);
@@ -403,7 +500,10 @@ export function registerFixedWingSupportModule(rt) {
     }
     if (c130SubEl) {
       const decCnt = specialPayloads?.getActiveDecoyCount?.() || 0;
-      c130SubEl.textContent = decCnt > 0 ? `诱饵 ${decCnt}/2 · 补给/低空投送` : '补给 / 诱饵 / 低空投送';
+      const nextReady = [snap.kc130CooldownSec, snap.mc130CooldownSec, snap.ea6bCooldownSec].every(v => Number(v || 0) <= 0.1);
+      c130SubEl.textContent = decCnt > 0
+        ? `诱饵 ${decCnt}/2 · 补给/低空投送 · ${nextReady ? 'KC/MC/EA就绪' : '服务冷却中'}`
+        : `补给 / 诱饵 / 低空投送 · ${nextReady ? 'KC/MC/EA就绪' : '服务冷却中'}`;
     }
     if (c130CdBarEl) {
       c130CdBarEl.style.width = cd130 > 0.1 ? `${Math.min(100, (cd130 / c130Max) * 100).toFixed(1)}%` : '0%';
@@ -421,6 +521,81 @@ export function registerFixedWingSupportModule(rt) {
     const useHeading = Number.isFinite(overrideHeadingRad) ? overrideHeadingRad : headingRad;
     const runner = getEcoRunner();
     const enforce = shouldEnforceEconomy();
+
+    const commitNextFixedWingService = async (serviceMode) => {
+      const service = NEXT_FIXED_WING_SERVICES.find(item => item.mode === serviceMode);
+      if (!service) return { ok: false, reason: '未登记的第二批固定翼服务' };
+      const fog = combatSystem?.fogOfWar || rt.v?.fogOfWar || rt.fogOfWar;
+      if (serviceMode === ewProfile.serviceId && !fog?.addEwPulse) {
+        pushHudToast('无法展开电战', '战场态势尚未就绪，请稍后重试', 'var(--ui-state-warn)');
+        return { ok: false, reason: '战场态势尚未就绪' };
+      }
+      const serviceOrder = runner?.quoteFixedWingService?.(service.id);
+      if (serviceOrder && !serviceOrder.valid) {
+        pushHudToast('无法呼叫固定翼服务', serviceOrder.reason, 'var(--ui-state-warn)');
+        return { ok: false, reason: serviceOrder.reason };
+      }
+      if (enforce && runner) {
+        const spent = runner.trySpendForFixedWingService(service.id);
+        if (!spent.ok) {
+          pulseTopbarEconomyShortage();
+          pushHudToast('增援点数不足', spent.reason || '无法支付固定翼服务订单', 'var(--ui-state-danger)');
+          return { ok: false, reason: spent.reason };
+        }
+      }
+
+      const aircraft = await combatSystem.deployVehicle(service.slug, worldPt, {
+        fixedWingService: service.id,
+        autoSelect: false,
+        loadRealGlb: !rt.fastColdStartOnly,
+        centerHint: state.center,
+        inboundMode: 'edge',
+        facingYaw: useHeading,
+        skipSafeSpotSearch: true,
+      });
+
+      if (serviceMode === 'kc130_resupply') {
+        const res = specialPayloads?.scheduleSupplyCrate?.({ targetPos: worldPt, serviceKind: 'kc130' });
+        minimapEngine?.triggerDropZonePing?.([worldPt], '#38e5c0', 2800);
+        pushHudToast('KC-130J 已接入前线补给', '补给箱伞降中 · 900 物资池 / 70m 停稳修补 / 120s', 'var(--ui-state-safe)');
+        return { ok: Boolean(res?.ok), serviceId: service.id, aircraftId: aircraft?.unitId, payloadId: res?.id };
+      }
+
+      if (serviceMode === 'mc130_special_ops') {
+        const drop = await combatSystem.deployVehicle('US_HMMWV_BASE', worldPt, {
+          autoSelect: false,
+          loadRealGlb: !rt.fastColdStartOnly,
+          centerHint: state.center,
+          inboundMode: 'airdrop',
+          facingYaw: useHeading,
+          skipSafeSpotSearch: true,
+        });
+        if (drop?.ok) {
+          transportAirdrop?.scheduleAirdrop?.({
+            unitId: drop.unitId,
+            slug: drop.slug,
+            iconKind: drop.iconKind,
+            deployCategory: drop.deployCategory,
+            preferredTier: FIXED_WING_SUPPORT_BASE_PROFILES.mc130.deliveryTier,
+            targetPos: { x: worldPt.x, y: support?.heightAt?.(worldPt.x, worldPt.z) || 0, z: worldPt.z },
+            facingYaw: useHeading,
+            customYaw: useHeading,
+            allowMerge: false,
+            nowSec: rt.v.globalSimNowSec,
+          });
+        }
+        minimapEngine?.triggerDropZonePing?.([worldPt], '#ff8c3a', 2800);
+        pushHudToast('MC-130H 已开始特战投送', '低可见航线锁定 · HMMWV 侦察车正在进入投送走廊', 'var(--ui-ch-plane)');
+        return { ok: Boolean(drop?.ok), serviceId: service.id, aircraftId: aircraft?.unitId, unitId: drop?.unitId };
+      }
+
+      fog.addEwPulse(worldPt.x, worldPt.z, ewProfile.pulseRadiusM, ewProfile.pulseStrength, {
+        ringBoost: true, durationSec: ewProfile.pulseDurationSec, nowSec: rt.v.globalSimNowSec,
+      });
+      minimapEngine?.triggerDropZonePing?.([worldPt], '#b197fc', 3200);
+      pushHudToast('EA-6B 已展开电战压制', `${ewText} · 保留精细迷雾`, 'var(--ui-ch-plane)');
+      return { ok: true, serviceId: service.id, aircraftId: aircraft?.unitId };
+    };
 
     if (mode === 'c17') {
       const ev = evaluateC17Manifest(c17Items, {
@@ -503,6 +678,15 @@ export function registerFixedWingSupportModule(rt) {
       exitTargeting(true);
       syncDockUi();
       return { ok: batchItems.length > 0, mode: 'c17', count: batchItems.length, usedTicket };
+    }
+
+    if (mode === 'kc130_resupply' || mode === 'mc130_special_ops' || mode === 'ea6b_ew_pulse') {
+      const serviceRes = await commitNextFixedWingService(mode);
+      if (serviceRes.ok) {
+        exitTargeting(true);
+        syncDockUi();
+      }
+      return { ...serviceRes, mode };
     }
 
     if (mode === 'c130_supply') {
@@ -633,6 +817,12 @@ export function registerFixedWingSupportModule(rt) {
       if (vehicleSlug && LAPES_CANDIDATES.some(v => v.slug === vehicleSlug)) lapesVehicleSlug = vehicleSlug;
       renderPopover();
     },
+    selectNextService: (serviceId) => {
+      if (!NEXT_FIXED_WING_SERVICES.some(service => service.id === serviceId)) return false;
+      nextServiceId = serviceId;
+      renderPopover();
+      return true;
+    },
     syncUi: syncDockUi,
     getState: () => ({
       openPanel,
@@ -641,6 +831,7 @@ export function registerFixedWingSupportModule(rt) {
       c17Items: c17Items.map(it => it.slug),
       c130Payload,
       lapesVehicleSlug,
+      nextServiceId,
       headingRad,
       activePreview: rt.v.activeSupportPreview,
       specialPayloads: specialPayloads?.getSnapshot?.() || null,
@@ -699,6 +890,15 @@ export function registerFixedWingSupportModule(rt) {
           lapesVehicleSlug = lapesChip.dataset.lapesSlug;
           c130Payload = C130_PAYLOAD_TYPES.LAPES;
           renderPopover();
+          return;
+        }
+        const serviceCard = ev.target?.closest?.('[data-fw-service]');
+        if (serviceCard) {
+          const service = NEXT_FIXED_WING_SERVICES.find(item => item.id === serviceCard.dataset.fwService);
+          if (service) {
+            nextServiceId = service.id;
+            enterTargeting(service.mode);
+          }
           return;
         }
         const payloadCard = ev.target?.closest?.('[data-c130-payload]');

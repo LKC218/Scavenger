@@ -1,3 +1,4 @@
+import { vehicleMarkStates } from './载具名牌.mjs';
 import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
 // 编组浮窗、手柄焦点栏、画中画模式与空战实验面板（SCAV-119 拆解自 预览入口.html）
 import { MAX_HERO_UNITS } from '/src/程序化地图/场景运行.mjs';
@@ -10,8 +11,9 @@ import {
   attachDeckHoverCardController,
   renderGamepadContextBar,
 } from '/ui/交互控件.mjs';
-import { deriveVehicleDetailSpec } from '/src/程序化地图/数值基底与倍率规范.mjs';
+import { deriveVehicleDetailSpec, VEHICLE_DETAIL_OVERRIDES } from '/src/程序化地图/数值基底与倍率规范.mjs';
 import { FIXED_WING_FLIGHT_STATE_LABELS } from '/src/程序化地图/固定翼调试模式.mjs';
+import { airLabLoadout } from './固定翼战术支援指挥.mjs';
 export function registerUnitDetailModule(rt) {
   const {
     ROE_CN_SHORT,
@@ -289,7 +291,7 @@ export function registerUnitDetailModule(rt) {
       const followOn = Boolean((iSt?.followModeActive || iSt?.followUnitId) && combatSystem.selectedUnitId === primary.id);
       const remWp = Math.max(0, (primary.waypoints?.length || 0) - (primary.wpIndex || 0));
       stateEl.textContent = isFw
-        ? (FIXED_WING_FLIGHT_STATE_LABELS[fwTel?.flightState] || '盘旋')
+        ? (rt.uav.badge(primary) || FIXED_WING_FLIGHT_STATE_LABELS[fwTel?.flightState] || '盘旋')
         : (followOn ? '跟随中' : (remWp > 0 ? `机动 · 余${remWp}` : '待命警戒'));
     }
 
@@ -346,8 +348,8 @@ export function registerUnitDetailModule(rt) {
         const ws = fixedWingBase.getWeaponsTelemetry(primary).filter(w => w.maxAmmo > 0);
         let ratioSum = 0;
         for (const w of ws) ratioSum += Math.max(0, Math.min(1, w.ammo / w.maxAmmo));
-        const ammoPct = ws.length ? Math.round((ratioSum / ws.length) * 100) : 100;
-        ammoTrack.hidden = false;
+        const ammoPct = ws.length ? Math.round((ratioSum / ws.length) * 100) : 0;
+        ammoTrack.hidden = !ws.length;
         ammoFill.style.width = `${ammoPct}%`;
       } else {
         ammoTrack.hidden = true;
@@ -389,14 +391,14 @@ export function registerUnitDetailModule(rt) {
             ? (activeAirSpec?.shortLabel || activeAirSpec?.name || '瞄准中')
             : (curMode === 'deploy'
               ? '地图落点'
-              : (state.r2CmdLayer ? 'R2 武器层' : '实战中'))));
+              : (state.r2CmdLayer ? (document.body.dataset.gamepadStyle === 'xbox' ? 'RT 指令层' : 'R2 指令层') : '实战中'))));
     }
     if (centerPill) {
       centerPill.classList.toggle('is-r2-on', Boolean(state.r2CmdLayer));
       centerPill.classList.toggle('is-aim-on', curMode === 'targeting' || curMode === 'deploy');
     }
     if (spanLbl) spanLbl.textContent = `${Math.round(state.span || 135)}m`;
-    if (padPageLbl) padPageLbl.textContent = state.cmdPage === 'move' ? '机动' : '攻击';
+    if (padPageLbl) padPageLbl.textContent = state.cmdPage === 'move' ? '机动' : rt.uav.pageLabel(primary);
     if (padTitle) padTitle.textContent = state.r2CmdLayer ? '指令就绪' : '指令菜单';
 
     if (!isGp) return;
@@ -415,7 +417,10 @@ export function registerUnitDetailModule(rt) {
         deployDrawerOpen: Boolean(state.deployOpen),
         unitDetailOpen: Boolean(state.unitDetailOpen),
         selectedCount: combatSystem.selectedIds.size,
-        airInputMode: activeAirSpec?.inputMode || '',
+        airAction: activeAirSpec?.actionCmd,
+        airSalvoCount: activeAirSpec?.salvoCount,
+        airInputMode: activeAirSpec?.actionCmd === 'recon'
+          ? (activeAirSpec.inputMode === 'drag_line' ? 'recon_sweep' : 'recon_point') : activeAirSpec?.inputMode || '',
         pendingDrops,
         channel: primary?.channel || 'ground',
       });
@@ -483,8 +488,12 @@ export function registerUnitDetailModule(rt) {
     }
     const angleBtn = document.getElementById('btn-pip-angle');
     if (angleBtn) {
+      const gunship = rt.gunship?.pipLabel;
+      angleBtn.title = gunship ? '切换跟拍、光电和弹着区' : '切换斜前与追尾跟拍';
+      const frame = document.getElementById('hud-pip-frame');
+      if (frame) frame.title = gunship ? '点击进入光电火控（O）' : '点击或按 F 定位单位';
       angleBtn.disabled = isStatic;
-      angleBtn.textContent = isStatic ? '已冻结' : (pipCamCtrl.getCameraMode() === 'rear' ? '追尾' : '斜前');
+      angleBtn.textContent = isStatic ? '已冻结' : rt.gunship?.pipLabel || (pipCamCtrl.getCameraMode() === 'rear' ? '追尾' : '斜前');
     }
   }
 
@@ -586,7 +595,15 @@ export function registerUnitDetailModule(rt) {
       ? `fuel:${spec.fuel.pct}:${spec.fuel.remainSec}:${spec.fuel.bingoState}:${spec.fuel.burnRate}`
       : `hp:${spec.hp}/${spec.maxHp}`;
     const sig = `${u.id}|${metricSig}|${spec.weapons.map(w => `${w.id}:${w.ammo}`).join(',')}`;
-    if (!force && card.dataset.detailSig === sig) return;
+    const states = vehicleMarkStates(u).map(s => s.label || s.text).join(' · ');
+    if (!force && card.dataset.detailSig === sig) {
+      const line = card.querySelector('.vehicle-states');
+      if (line && line.textContent !== states) {
+        line.textContent = states;
+        line.hidden = !states;
+      }
+      return;
+    }
     const prevFoldOpen = Boolean(card.querySelector('.ui-vd-fold')?.open);
     card.dataset.detailSig = sig;
 
@@ -599,6 +616,11 @@ export function registerUnitDetailModule(rt) {
         ? (wSpec) => rt.v.interaction?.enterAirStrikeTargeting?.(wSpec)
         : null,
     });
+    const line = document.createElement('div');
+    line.className = 'vehicle-states';
+    line.textContent = states;
+    line.hidden = !states;
+    card.querySelector('.ui-vd-head')?.after(line);
   }
 
   function renderInspector() {
@@ -711,8 +733,8 @@ export function registerUnitDetailModule(rt) {
         const tel = fixedWingBase.getUnitTelemetry(u);
         const lbl = FIXED_WING_FLIGHT_STATE_LABELS[tel?.flightState] || '标准盘旋';
         const qStr = tel?.strikeQueueLength > 0 ? `+${tel.strikeQueueLength}` : '';
-        cmdTxt = tel?.flightState === 'orbit'
-          ? `盘旋 R${Math.round(tel.orbitRadius || 135)}m`
+        cmdTxt = tel?.reconSweep ? rt.uav.badge(u) : tel?.flightState === 'orbit'
+          ? `${rt.uav.badge(u) || '盘旋'} R${Math.round(tel.orbitRadius || 135)}m`
           : `${lbl}${qStr}`;
       } else {
         cmdTxt = u.commandStatus?.status === 'rejected'
@@ -782,7 +804,20 @@ export function registerUnitDetailModule(rt) {
       if (bingoTickEl) bingoTickEl.hidden = true;
     }
     if (isFw) u.roe = 'manual';
-    if (fwManualBadge) fwManualBadge.hidden = !isFw;
+    if (fwManualBadge) {
+      fwManualBadge.hidden = !isFw;
+      const label = fwManualBadge.lastElementChild;
+      const weapons = isFw && fixedWingBase.getUnitState(u)?.weapons;
+      const pad = document.body.dataset.inputMode === 'gamepad';
+      const txt = weapons?.[0]?.tactical
+        ? (pad ? VEHICLE_DETAIL_OVERRIDES[u.slug]?.subTitle || '攻击页选武器' : weapons.map(w => w.hotkey + ' ' + w.shortLabel).join(' · '))
+        : weapons?.[0]?.inputMode?.startsWith('side_') ? '左舷侧射 · O 光电火控'
+        : u.fixedWingSpec?.missionProfile?.includes('single_sweep') ? '航线侦察 · 拖线扫掠一次'
+        : u.fixedWingSpec?.reconOnly ? '无武装侦察 · V 切换覆盖范围'
+        : u.fixedWingSpec?.retainReconOnWinchester ? '实时视野制导 · 弹罄后继续侦察'
+        : weapons?.length === 0 ? '支援任务 · 无对地挂载' : '手动精确打击 · 禁止自动开火';
+      if (isFw && label && label.textContent !== txt) label.textContent = txt;
+    }
     if (roeBox) {
       roeBox.hidden = isFw;
       if (isFw) {
@@ -826,6 +861,7 @@ export function registerUnitDetailModule(rt) {
           <span class="kpi-item"><span>倍速</span><strong data-airlab-telemetry="time-scale">1.00×</strong></span>
           <span class="kpi-item"><span>峰值</span><strong data-airlab-telemetry="audio-peak">0.00</strong></span>
         </div>
+        <div class="scv-airlab-sec" data-airlab-loadout hidden></div>
         <div class="scv-airlab-sec">
           <span class="scv-airlab-sec-lbl">靶区与复原</span>
           <div class="scv-airlab-btn-grid" data-airlab-group="range"></div>
@@ -833,10 +869,6 @@ export function registerUnitDetailModule(rt) {
         <div class="scv-airlab-sec">
           <span class="scv-airlab-sec-lbl">飞行与工况</span>
           <div class="scv-airlab-btn-grid" data-airlab-group="flight"></div>
-        </div>
-        <div class="scv-airlab-sec">
-          <span class="scv-airlab-sec-lbl">30mm 曳光混编</span>
-          <div class="scv-airlab-btn-grid is-4col" data-airlab-group="tracer"></div>
         </div>
         <div class="scv-airlab-sec">
           <span class="scv-airlab-sec-lbl">战术燃油与弹药</span>
@@ -946,7 +978,7 @@ export function registerUnitDetailModule(rt) {
         { txt: '进场', tip: '演示进场切入标准航路（已撤离时可一键呼回）', action: 'approach', active: d.flightState === 'approach' },
         { txt: '盘旋', tip: '立即切回标准盘旋等待', action: 'orbit', active: d.flightState === 'orbit' },
         { txt: d.flightState === 'rtb' ? '取消撤离' : (d.flightState === 'evacuated' ? '呼回进场' : '撤离'), tip: 'T：加速爬升直飞战场边界撤离（飞离前再次点击可召回）', action: 'rtb', active: d.flightState === 'rtb' || d.flightState === 'evacuated' },
-        { txt: '受击冒烟', tip: '触发左发受击黑烟与低耐久态', action: 'smoke', active: d.damagedSmokeActive },
+        { txt: '受击冒烟', tip: '模拟机体受击冒烟与低耐久状态', action: 'smoke', active: d.damagedSmokeActive },
         { txt: '强制坠毁', tip: '触发失控翻滚坠毁与撞地爆燃', action: 'crash', danger: true, active: d.flightState === 'crashing' || d.flightState === 'crashed' },
       ],
       tracer: [
@@ -965,9 +997,42 @@ export function registerUnitDetailModule(rt) {
       ],
     };
 
-    const sig = `${d.flightState}|${d.timeScale}|${d.fastApproachMode ? 1 : 0}|${d.damagedSmokeActive ? 1 : 0}|${d.tracerColorMode}|${d.bingoState}|${d.fuelPaused ? 1 : 0}|${d.fuelPct >= 99 ? 1 : 0}|${d.autoRtbOnWinchester ? 1 : 0}|${d.winchesterState}`;
+    const spec = u?.fixedWingSpec;
+    const input = document.body.dataset.inputMode === 'gamepad'
+      ? (document.body.dataset.gamepadStyle === 'xbox' ? 'xbox' : 'ps5') : 'kbm';
+    const reconOnly = spec?.reconOnly;
+    if (reconOnly || spec?.retainReconOnWinchester) groups.fuel = groups.fuel.filter(item =>
+      item.action !== 'toggle-auto-rtb-winchester' && (!reconOnly || item.action !== 'deplete-ammo'));
+    const sig = `${u?.slug}|${!!fwTel}|${input}|${!!reconOnly}|${!!spec?.retainReconOnWinchester}|${d.flightState}|${d.timeScale}|${d.fastApproachMode ? 1 : 0}|${d.damagedSmokeActive ? 1 : 0}|${d.tracerColorMode}|${d.bingoState}|${d.fuelPaused ? 1 : 0}|${d.fuelPct >= 99 ? 1 : 0}|${d.autoRtbOnWinchester ? 1 : 0}|${d.winchesterState}`;
     if (panel.dataset.btnSig === sig) return;
     panel.dataset.btnSig = sig;
+
+    const { mix, rows, hint, side } = airLabLoadout(fwTel ? fixedWingBase.getWeaponsTelemetry(u) : [], input);
+    const section = panel.querySelector('[data-airlab-loadout]');
+    section.replaceChildren();
+    section.hidden = !mix && !rows.length;
+    if (mix || rows.length) {
+      const title = document.createElement('span');
+      title.className = 'scv-airlab-sec-lbl';
+      const loadout = VEHICLE_DETAIL_OVERRIDES[u.slug]?.subTitle || '对地武器';
+      title.textContent = mix ? mix.categoryLabel.replace(' 机炮', '') + ' 曳光混编'
+        : side ? '左舷火控' : input === 'kbm' ? loadout : '攻击页 · ' + loadout;
+      section.append(title);
+      const body = document.createElement('div');
+      body.dataset.airlabGroup = mix ? 'tracer' : 'weapons';
+      body.className = mix ? 'scv-airlab-btn-grid is-4col' : 'scv-airlab-weapons';
+      for (const { key, name, detail } of rows) {
+        const row = document.createElement('div');
+        const label = document.createElement('strong');
+        const action = document.createElement('span');
+        label.textContent = key + '  ' + name;
+        action.textContent = detail;
+        row.append(label, action);
+        body.append(row);
+      }
+      if (rows.length) body.append(hint);
+      section.append(body);
+    }
 
     for (const [grpName, items] of Object.entries(groups)) {
       const box = panel.querySelector(`[data-airlab-group="${grpName}"]`);

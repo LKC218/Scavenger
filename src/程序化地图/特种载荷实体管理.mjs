@@ -2,6 +2,7 @@
  * Scavenger V004 固定翼特种载荷实体管理器（SCAV-126）：
  * - 独立管理非载具空投载荷的 3D 表现、生命周期与战场规则联动，严格不增加满格 `场景运行.mjs` / `运输机空投.mjs` 行数；
  * - ① C-130 野战补给箱（700 物资池 · 90s · 60m 停稳友军修补 · 绿烟彩标）
+ * - ①b KC-130J 前线补给箱（900 物资池 · 120s · 70m 停稳友军修补 · 独立服务冷却）
  * - ② C-130 重型声光诱饵舱（3s 启动 · 450m 声源聚怪 · 28s · 320 装甲耐久 · 全场上限 2 枚）
  * - ③ V-22 落地强下洗震退波纹 + C-130 LAPES 滑行走廊尸群清扫 + C-17 落地 8s 遮蔽烟幕 + 落点高危尸群检测
  */
@@ -197,13 +198,20 @@ export class SpecialPayloadManager {
   }
 
   /**
-   * 投放 C-130 野战补给箱（伞降 4.5s 落地，700 物资池、持续 90s、60m 停稳友军修补）
+   * 投放 C-130 或 KC-130J 野战补给箱。服务身份通过 serviceKind 保留，实体规则共用补给箱生命周期。
    */
-  scheduleSupplyCrate({ targetPos, dropSec = 4.5, poolCapacity = null } = {}) {
+  scheduleSupplyCrate({ targetPos, dropSec = 4.5, poolCapacity = null, serviceKind = 'c130' } = {}) {
     if (!targetPos || !Number.isFinite(Number(targetPos.x)) || !Number.isFinite(Number(targetPos.z))) {
       return { ok: false, reason: '无效补给箱坐标' };
     }
-    const cfg = FIXED_WING_SUPPORT_BASE_PROFILES.c130.supplyCrate;
+    const kind = String(serviceKind || 'c130').trim().toLowerCase() === 'kc130' ? 'kc130' : 'c130';
+    const baseCfg = kind === 'kc130'
+      ? FIXED_WING_SUPPORT_BASE_PROFILES.kc130.supplyCrate
+      : FIXED_WING_SUPPORT_BASE_PROFILES.c130.supplyCrate;
+    const cfg = {
+      ...baseCfg,
+      poolCapacity: Number(baseCfg.poolCapacity) || FIXED_WING_SUPPORT_BASE_PROFILES.c130.supplyCrate.poolCapacity,
+    };
     const x = Number(targetPos.x);
     const z = Number(targetPos.z);
     const groundY = this._groundY(x, z);
@@ -212,7 +220,8 @@ export class SpecialPayloadManager {
     const pool = Math.max(100, Math.round(Number(poolCapacity ?? cfg.poolCapacity) || cfg.poolCapacity));
     const entry = {
       id,
-      kind: 'supply_crate',
+      kind: kind === 'kc130' ? 'kc130_resupply_crate' : 'supply_crate',
+      serviceKind: kind,
       x,
       z,
       groundY,
@@ -394,7 +403,8 @@ export class SpecialPayloadManager {
           if (c.visual?.chuteMesh) c.visual.chuteMesh.visible = false;
           if (c.visual?.auraMesh) c.visual.auraMesh.visible = true;
           this.spawnShockwaveRing(c.x, c.z, c.radiusM, 0x38e5c0, 0.85);
-          this.onToast?.('C-130 野战补给箱已着陆', `物资池 ${c.poolRemaining} · 半径 ${c.radiusM}m 停稳友军自动补弹抢修（90s）`, 'var(--ui-state-safe)');
+          const carrierLabel = c.serviceKind === 'kc130' ? 'KC-130J 前线补给箱' : 'C-130J 野战补给箱';
+          this.onToast?.(`${carrierLabel}已着陆`, `物资池 ${c.poolRemaining} · 半径 ${c.radiusM}m 停稳友军自动补弹抢修（${Math.round(c.maxTtlSec)}s）`, 'var(--ui-state-safe)');
         }
       } else if (c.phase === 'active') {
         c.ttlRemainingSec -= dt;
@@ -506,6 +516,7 @@ export class SpecialPayloadManager {
       supplyCrates: this._supplyCrates.map(c => ({
         id: c.id,
         phase: c.phase,
+        serviceKind: c.serviceKind || 'c130',
         x: Math.round(c.x),
         z: Math.round(c.z),
         poolRemaining: Math.round(c.poolRemaining),

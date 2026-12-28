@@ -1,3 +1,4 @@
+import { isGunshipSlug } from '../固定翼炮艇档案.mjs';
 // 实战冷启动场景核心与资源预载（SCAV-119 拆解自 预览入口.html）
 import { playFieldIris } from '/ui/制图终端/光圈.mjs';
 import * as THREE from 'three';
@@ -49,6 +50,7 @@ import {
   VehicleSpatialAudioController,
   AirEventAudioEngine,
 } from '/src/程序化地图/载具空间音效.mjs';
+import { createStrikeFogQuery } from '/src/程序化地图/固定翼视野许可.mjs';
 import { FixedWingBaseController } from '/src/程序化地图/固定翼底座.mjs';
 import { TransportAirdropController } from '/src/程序化地图/运输机空投.mjs';
 import { SpecialPayloadManager } from '/src/程序化地图/特种载荷实体管理.mjs';
@@ -86,7 +88,7 @@ export function initSceneCore(rt) {
   const fastColdStartOnly = params.get('fastboot') === '1';
   const bypassBootCurtain = fastColdStartOnly || params.get('noboot') === '1';
 
-  // --- 方案 1 品牌三楔盾加载帷幕控制器（真实 5 段就绪闸门 + 最短保底时长 + 双叶对称开闸出场，严格时间戳差值无累计休眠） ---
+  // --- 方案 1 秃鹫加载帷幕控制器（真实 5 段就绪闸门 + 最短保底时长 + 双叶对称开闸出场，严格时间戳差值无累计休眠） ---
   const bootCurtainCtrl = (() => {
     const el = document.getElementById('scv-boot-curtain');
     const arcEl = document.getElementById('scv-boot-ring-arc');
@@ -804,11 +806,7 @@ export async function runColdStartBoot(rt) {
     THREE,
     defaultTargetPos: isAirLabMode ? { x: -10, z: 36 } : { x: 0, z: 85 },
   });
-  fixedWingBase.fogQuery = (wx, wz) => (
-    (isAirLabMode || state.editorMode || !state.fogEnabled)
-      ? { visible: true, explored: true, liveAlpha: 1, exploredAlpha: 1, penetrationTier: 255, ewPulse: 0 }
-      : combatSystem.queryFogAt(wx, wz)
-  );
+  fixedWingBase.fogQuery = createStrikeFogQuery(state, combatSystem, isAirLabMode);
   const vfxEngine = new RealisticVfxEngine({
     THREE,
     scene,
@@ -958,16 +956,13 @@ export async function runColdStartBoot(rt) {
   function ensureAllFixedWingsAttached() {
     for (const u of combatSystem.heroUnits) {
       if (u.role === 'fixed_wing' && u.fixedWingController !== fixedWingBase) {
-        const oc = u.orbitCenter || (isAirLabMode ? { x: -10, z: 36 } : { x: 0, z: 85 });
+        const oc = isAirLabMode && isGunshipSlug(u.slug) ? fixedWingBase.defaultTargetPos : u.orbitCenter || (isAirLabMode ? { x: -10, z: 36 } : { x: 0, z: 85 });
         fixedWingBase.attachUnit(u, { orbitCenter: oc, THREE });
+        // 每次挂载只登记新机型。完整升级完成时统一补齐帷幕后加入的飞机。
+        if (state.fullPrecisionReady || isAirLabMode || fastColdStartOnly) {
+          airAudio.preloadFixedWingAudio(u.slug, { full: Boolean(isAirLabMode) }).catch(() => {});
+        }
       }
-    }
-    // 延后非关键空战音频预热至全精度升级完成后；常规 /play 仅登记核心 5 路（解锁前零网络拉取），air-lab 保留完整 17 路
-    if (
-      combatSystem.heroUnits.some(u => u.role === 'fixed_wing') &&
-      (state.fullPrecisionReady || isAirLabMode || fastColdStartOnly)
-    ) {
-      airAudio.preloadA10CoreAudio({ full: Boolean(isAirLabMode) }).catch(() => {});
     }
   }
   ensureAllFixedWingsAttached();

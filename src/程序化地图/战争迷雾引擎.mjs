@@ -88,8 +88,9 @@ function distSqPointToSegment(px, pz, ax, az, bx, bz) {
  * 从任意运行时单位对象提取标准化 FogVisionEmitter（兼容场景运行 heroUnits、固定翼底座与纯规则测试对象）。
  */
 export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBAL_BALANCE_SCALES) {
-  if (!unit || unit.evacuated || unit.destroyed) return null;
-  if (unit.node && unit.node.visible === false) return null;
+  if (!unit || unit.evacuated || unit.destroyed || unit.alive === false) return null;
+  if (unit.deployInbound?.locked) return null;
+  if (unit.node && unit.node.visible === false && !unit.isSpecialUnit) return null;
 
   const pos = unit.node?.position || unit.position || unit;
   const x = Number(pos?.x);
@@ -170,7 +171,8 @@ export function extractUnitVisionEmitter(unit, prevPosMap = null, scales = GLOBA
   let corridorConeWidthM = recon.corridorConeWidthM || recon.corridorHalfWidthM;
   let corridorForwardM = recon.corridorForwardM;
   let corridorTrailFadeSec = recon.corridorTrailFadeSec || 0;
-  let ewPulseRadiusM = recon.ewPulseRadiusM;
+  // 订单模式由指定坐标的定时热区提供电战效果，飞机只保留自身的窄视野走廊。
+  const ewPulseRadiusM = unit.fixedWingService === 'ea6b_ew_pulse' ? 0 : recon.ewPulseRadiusM;
   let orbitCenterX = null;
   let orbitCenterZ = null;
   let orbitEstablished = false;
@@ -326,6 +328,7 @@ export class FogOfWarEngine {
     this.currRGBA = new Uint8Array(pixelCount * 4);
     this._exploredGrid = new Uint8Array(pixelCount);
     this._ewGrid = new Float32Array(pixelCount);
+    this._ewZones = [];
     // 有人固定翼掠扫飞离平滑回退尾迹缓冲（仅在存在 corridor 尾迹时惰性衰减，稳态零扫描）
     this._corridorWakeGrid = new Float32Array(pixelCount);
     this._hasActiveWake = false;
@@ -482,10 +485,12 @@ export class FogOfWarEngine {
    * 重置全图探索、视野、热区与失联幽灵。
    */
   reset() {
+    this.updatedAtSec = 0;
     this.prevRGBA.fill(0);
     this.currRGBA.fill(0);
     this._exploredGrid.fill(0);
     this._ewGrid.fill(0);
+    this._ewZones.length = 0;
     this._corridorWakeGrid.fill(0);
     this._hasActiveWake = false;
     this._wakeTauSec = 0.55;
@@ -539,7 +544,18 @@ export class FogOfWarEngine {
    * 外部声源/电战脉冲写入 A 通道宏观态势热区（不破除 3D 精细迷雾）。
    * ringBoost=true 时为电战机叠加柔和外缘侦听环，增强雷达宏观辨识度。
    */
-  addEwPulse(cx, cz, radiusM = 400, strength = 0.75, { ringBoost = false } = {}) {
+  addEwPulse(cx, cz, radiusM = 400, strength = 0.75, { ringBoost = false, durationSec = 0, nowSec = this.updatedAtSec } = {}) {
+    if (!Number.isFinite(cx) || !Number.isFinite(cz)) return false;
+    if (durationSec > 0) {
+      if (!Number.isFinite(durationSec) || !Number.isFinite(nowSec)) return false;
+      this._ewZones.push({ cx, cz, radiusM, strength, ringBoost, expiresAt: nowSec + durationSec });
+    } else {
+      this._paintEw(cx, cz, radiusM, strength, ringBoost, false);
+    }
+    return true;
+  }
+
+  _paintEw(cx, cz, radiusM, strength, ringBoost, timed) {
     const r = Math.max(60, Number(radiusM) || 400);
     const s = clamp(Number(strength) || 0.75, 0, 1);
     const minIx = clamp(Math.floor(((cx - r - this.bounds.minX) / this.spanX) * (this.width - 1)), 0, this.width - 1);
@@ -562,7 +578,11 @@ export class FogOfWarEngine {
           v = Math.min(1, Math.max(v, ring + v * 0.35));
         }
         const pi = row + ix;
-        if (v > this._ewGrid[pi]) {
+        if (timed) {
+          // 定时订单只叠加本帧 A，不写衰减网格，期满不拖尾，也不会清除重叠的其他声源。
+          const offset = pi * 4 + 3;
+          this.currRGBA[offset] = Math.max(this.currRGBA[offset], Math.round(v * 255));
+        } else if (v > this._ewGrid[pi]) {
           this._ewGrid[pi] = v;
           this._hasActiveEw = true;
           this._ewDirtyAlpha = true;
@@ -1170,6 +1190,16 @@ export class FogOfWarEngine {
         }
         this._ewDirtyAlpha = false;
       }
+    }
+
+    for (let i = this._ewZones.length - 1; i >= 0; --i) {
+      const zone = this._ewZones[i];
+      if (t >= zone.expiresAt) {
+        this._ewZones.splice(i, 1);
+        continue;
+      }
+      this._paintEw(zone.cx, zone.cz, zone.radiusM, zone.strength, zone.ringBoost, true);
+      this._ewDirtyAlpha = true;
     }
 
     // 5) 若首帧刷新则让 prevRGBA 与 currRGBA 同步，避免开局从全黑突跳

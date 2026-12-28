@@ -28,8 +28,8 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
   #top-bar .ui-topbar-center { height:calc(var(--ui-topbar-h,44px) - 2px);border-bottom-color:var(--ui-signal) }
   #top-bar .ui-topbar-ops { gap:clamp(5px,.64vw,13px);padding:0 }
   #hud-top-sector-lbl { font:950 clamp(14px,1.35vw,26px) var(--ui-font-display);letter-spacing:-.045em }
-  #hud-top-brand-sigil { color:var(--ui-ink);background:var(--ui-signal);width:25px;height:25px;clip-path:var(--ui-cut-end) }
-  #hud-top-brand-sigil svg { filter:brightness(.12) }
+  #hud-top-brand-sigil { color:var(--ui-ink);background:var(--ui-signal);width:25px;height:25px;border-radius:var(--ui-r-control) }
+  #hud-top-brand-sigil svg { width:21px;height:21px }
   #hud-top-supply-val { font:850 clamp(15px,1.45vw,26px) var(--ui-font-mono);color:var(--ui-signal) }
   #top-bar :is(.ui-topbar-metric,.ui-topbar-sat,.ui-topbar-sys-btn,.ui-topbar-clock,.scv-top-rate,.ui-topbar-drawer,.ui-zone-chip) {
     border-radius:0;text-shadow:none;box-shadow:none;transition-duration:75ms;
@@ -57,14 +57,9 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
   @media(max-width:900px) {
     #hud-top-brand-sigil,#hud-fps-sep,#tele-fps-val,#hud-top-supply-rate { display:none }
   }
-  /* 视野内标签只在原有样式盒中着色，引线不参与拾取。 */
-  #canvas-host .ground-mark {
-    border:0;border-left:3px solid currentColor;border-radius:0;background:#121719e8;gap:4px;
-    font-weight:800;text-shadow:none;letter-spacing:0;transition:color var(--field-quick),background var(--field-quick);
+  #unit-detail-card .vehicle-states {
+    white-space:normal;overflow-wrap:anywhere;font:700 12px/1.5 var(--ui-font-sans);margin-block:6px;
   }
-  #canvas-host .ground-mark::before { content:"";position:absolute;left:50%;bottom:100%;height:7px;border-left:1px solid currentColor;pointer-events:none }
-  #canvas-host .ground-mark:is(.is-selected,.is-hovered) { background:var(--ui-signal);color:var(--ui-ink);border-color:var(--ui-ink) }
-  #canvas-host .ground-mark svg { filter:none }
   #hud-grid :is(#hud-card-deck,#hud-inspector,#deploy-drawer,.scv-radar-frame,.scv-radar-ear-rail,.scv-fw-pill,#hud-cg-shoulder) {
     border-radius:0;border:1px solid var(--field-line);background:var(--field-panel);box-shadow:0 4px 12px #0003;
     backdrop-filter:none;
@@ -154,11 +149,6 @@ html[data-ui-glass="solid"] { --field-panel:#161b20 }
     display:grid;place-items:center;width:15px;height:15px;opacity:1;transform:none;
     font:750 10px var(--ui-font-mono);color:white;background:var(--ui-ink);border:0;
   }
-  #canvas-host .ground-mark[data-field-slot]:not(.is-compact)::after {
-    content:attr(data-field-slot);order:-1;background:var(--ui-paper);color:var(--ui-ink);
-    padding:1px 3px;font:750 10px var(--ui-font-mono);pointer-events:none;
-  }
-  #canvas-host .ground-mark.is-selected[data-field-slot]::after { background:var(--ui-ink);color:var(--ui-signal) }
   #hud-cards-grid .scv-card-hdr { border-radius:0;background:#121619f5 }
   #hud-grid #hud-inspector { border-top:3px solid var(--ui-signal) }
   #hud-inspector .scv-pip-hero { background:var(--ui-dot-grid),var(--ui-paper);color:var(--ui-ink);padding:5px;gap:7px }

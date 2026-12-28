@@ -1,3 +1,4 @@
+import { isGunshipSlug } from './固定翼炮艇档案.mjs';
 /**
  * Scavenger 场景内实时实况画中画相机（Live PiP Cam · 纯载具离屏隔离极速版）：
  * - 在 9km 主战场上直接对主场景内真实载具模型实时跟拍（零模型克隆、零额外 WebGLContext）；
@@ -263,6 +264,60 @@ export function createLivePipCameraController({
   let targetW = 0;
   let targetH = 0;
   let pixelBuf = null;
+  // 炮艇跟拍只保留一块像素缓冲和一个栅栏。只在后续战术帧开始时取回已经完成的画面，
+  // 不在主视图渲染中途用定时器轮询，也不会有旧回调覆盖光电、弹着或其他单位的小窗。
+  let packGl = null, packBuffer = null, fence = null, pending = false, asyncReadFailed = false;
+  let lastReadCostMs = 0;
+  function invalidateRead() {
+    if (fence) packGl.deleteSync(fence);
+    fence = null;
+    pending = false;
+  }
+  // 栅栏要排在本帧主场景之后。否则只等到小窗完成，下一帧取数据仍会等待排在它后面的主场景。
+  function finishFrame() {
+    if (!pending || fence) return;
+    fence = packGl.fenceSync(packGl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) {
+      asyncReadFailed = true;
+      pending = false;
+    }
+  }
+  function enqueueRead(renderer) {
+    const gl = packGl = renderer.getContext();
+    try {
+      if (!packBuffer) {
+        packBuffer = gl.createBuffer();
+        if (!packBuffer) return false;
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packBuffer);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, pixelBuf.byteLength, gl.STREAM_READ);
+      } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packBuffer);
+      // 当前仍绑定无 MSAA 的 RGBA8 小窗输出目标，主场景帧缓冲不参与。
+      gl.readPixels(0, 0, targetW, targetH, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      pending = true;
+      return true;
+    } finally {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    }
+  }
+  function collectRead(pipCanvas, unit) {
+    const gl = packGl;
+    const status = gl.clientWaitSync(fence, 0, 0);
+    if (status === gl.TIMEOUT_EXPIRED) return;
+    invalidateRead();
+    if (status === gl.WAIT_FAILED) {
+      asyncReadFailed = true;
+      return;
+    }
+    const started = performance.now();
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, packBuffer);
+    try {
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, pixelBuf);
+    } finally {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    }
+    lastReadCostMs = performance.now() - started;
+    present(pipCanvas, unit);
+  }
   let offCanvas = null;
   let offCtx = null;
   let offImageData = null;
@@ -329,6 +384,10 @@ export function createLivePipCameraController({
   postScene.add(postMesh);
 
   function disposeRenderTargets() {
+    invalidateRead();
+    lastReadCostMs = 0;
+    if (packBuffer) packGl.deleteBuffer(packBuffer);
+    packBuffer = packGl = null;
     pipHdrRt?.dispose?.();
     pipOutRt?.dispose?.();
     pipHdrRt = null;
@@ -405,6 +464,20 @@ export function createLivePipCameraController({
     return setStaticMode(!staticMode);
   }
 
+  function present(pipCanvas, unit) {
+    const ctx2d = pipCanvas.getContext('2d');
+    if (!ctx2d || !offCtx || !offImageData || !offCanvas) return;
+    offImageData.data.set(pixelBuf);
+    if (pipCanvas.width === targetW && pipCanvas.height === targetH) {
+      ctx2d.putImageData(offImageData, 0, 0);
+    } else {
+      offCtx.putImageData(offImageData, 0, 0);
+      ctx2d.clearRect(0, 0, pipCanvas.width, pipCanvas.height);
+      ctx2d.drawImage(offCanvas, 0, 0, targetW, targetH, 0, 0, pipCanvas.width, pipCanvas.height);
+    }
+    drawSensorReticleOverlay(ctx2d, pipCanvas.width, pipCanvas.height, staticMode, unit);
+  }
+
   function renderBeforeMainFrame({
     renderer,
     scene,
@@ -418,8 +491,21 @@ export function createLivePipCameraController({
     if (!renderer || !scene || !pipCanvas || !unit?.node || !unit.node.visible) return false;
     if (state?.hudHidden || state?.paused) return false;
 
-    const minIntervalMs = 1000 / Math.max(1, targetFps);
+    const normalInterval = 1000 / Math.max(1, targetFps);
     const unitChanged = unit.id !== lastUnitId;
+    const asyncRead = isGunshipSlug(unit.slug) && !force && !staticMode && !asyncReadFailed
+      && renderer.capabilities?.isWebGL2;
+    if (unitChanged || !asyncRead) {
+      invalidateRead();
+      lastReadCostMs = 0;
+    }
+    if (fence) {
+      collectRead(pipCanvas, unit);
+      if (fence) return false;
+    }
+    // 设备拥堵时让跟拍让出主画面时间。按实测传输成本调整，最慢与光电小窗同档，
+    // 下一次快速读回即恢复正常频率，主场景、全屏光电和输入均不受此节流影响。
+    const minIntervalMs = Math.max(normalInterval, Math.min(125, lastReadCostMs * 4));
 
     if (staticMode) {
       // 静态冻结 0 FPS 省电模式：仅切入静态或切换选中新单位时渲染 1 帧，其余帧彻底跳过 WebGL 与拷贝
@@ -513,7 +599,7 @@ export function createLivePipCameraController({
     const prevShadowEnabled = Boolean(renderer.shadowMap?.enabled);
     const prevBackground = scene.background;
     const prevFog = scene.fog;
-    let renderedOk = false;
+    let queued = false;
 
     try {
       // 跳过整张太阳阴影贴图重算，并原子隔离全部环境/其他载具，渲染至独立离屏 RenderTarget（零污染主屏帧缓冲）
@@ -536,8 +622,11 @@ export function createLivePipCameraController({
       renderer.setRenderTarget(pipOutRt);
       renderer.clear(true, false, false);
       renderer.render(postScene, postCam);
-      renderer.readRenderTargetPixels(pipOutRt, 0, 0, drawW, drawH, pixelBuf);
-      renderedOk = true;
+      if (asyncRead && !asyncReadFailed) {
+        queued = enqueueRead(renderer);
+        if (!queued) asyncReadFailed = true;
+      }
+      if (!queued) renderer.readRenderTargetPixels(pipOutRt, 0, 0, drawW, drawH, pixelBuf);
     } finally {
       for (let i = 0; i < hiddenNodes.length; i++) {
         hiddenNodes[i].visible = true;
@@ -556,24 +645,7 @@ export function createLivePipCameraController({
       renderer.autoClear = prevAutoClear;
     }
 
-    const ctx2d = pipCanvas.getContext('2d');
-    if (ctx2d && renderedOk && offCtx && offImageData && offCanvas) {
-      offImageData.data.set(pixelBuf);
-      offCtx.putImageData(offImageData, 0, 0);
-      ctx2d.clearRect(0, 0, pipCanvas.width, pipCanvas.height);
-      ctx2d.drawImage(
-        offCanvas,
-        0,
-        0,
-        drawW,
-        drawH,
-        0,
-        0,
-        pipCanvas.width,
-        pipCanvas.height,
-      );
-      drawSensorReticleOverlay(ctx2d, pipCanvas.width, pipCanvas.height, staticMode, unit);
-    }
+    if (!queued) present(pipCanvas, unit);
 
     lastRenderMs = nowMs;
     frameCount += 1;
@@ -594,6 +666,7 @@ export function createLivePipCameraController({
       lastUnitId,
       frameCount,
       lastDurationMs,
+      lastReadCostMs,
       lastDrawCalls,
       lastTriangles,
       lastCamDist,
@@ -623,6 +696,8 @@ export function createLivePipCameraController({
     toggleStaticMode,
     isStaticMode: () => staticMode,
     renderBeforeMainFrame,
+    invalidateRead,
+    finishFrame,
     getDebugState,
     dispose,
   };

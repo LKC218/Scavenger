@@ -1,3 +1,4 @@
+import { canonicalFixedWingSlug } from './固定翼炮艇构型.mjs';
 /**
  * 战区经济与增援运行时中枢（SCAV-112 · 纯 ES 模块，零 DOM / 零 Three.js 依赖）：
  * - 统一承接 Wave 1 纯规则层 `经济与增援规则.mjs` 与 `数值基底与倍率规范.mjs`（ba-source-ssot-v1）。
@@ -10,6 +11,7 @@
 import {
   GLOBAL_BALANCE_SCALES,
 } from './数值基底与倍率规范.mjs';
+import { DEPLOY_CATEGORY_QUOTAS, MAX_HERO_UNITS } from '../交互系统/契约与仲裁.mjs';
 import {
   ECONOMY_CAPTURE_ZONES,
   ECONOMY_BASE_CONFIG,
@@ -25,6 +27,8 @@ import {
   stepEconomyTick,
   spendForDeployment,
   spendForFixedWingSupport,
+  evaluateFixedWingServiceOrder,
+  spendForFixedWingService,
   recordZoneCapture,
   recordZombieKills,
   creditUnitRetreat,
@@ -59,6 +63,17 @@ function readUnitPosXZ(unit) {
     return { x: Number(unit.x), z: Number(unit.z) };
   }
   return null;
+}
+
+function isFixedWingUnit(unit) {
+  return unit?.role === 'fixed_wing' || unit?.role === 'uav' || unit?.channel === 'plane' || unit?.iconKind === 'uav';
+}
+
+function deploymentSlug(params) {
+  const item = params.items?.[0] ?? params.vehicle;
+  // 资格跟随实际计价项，别名或另传的 slug 不能替另一种构型抵扣。
+  return String((typeof item === 'string' ? item : item?.slug || item?.short_id) || params.slug || item?.id || '')
+    .replace(/^model:/i, '').trim();
 }
 
 function resolveFixedWingFlightState(unit) {
@@ -194,10 +209,11 @@ export class BattlefieldEconomyRunner {
     this._lastInFlightAirdrops = 0;
     this._lastActiveCombatUnits = 0;
     this._lastSupplyTruckCount = 0;
+    this._canDeployFixedWing = true;
   }
 
   _normalizeSlug(slug) {
-    return String(slug || '').trim().toUpperCase();
+    return canonicalFixedWingSlug(slug).toUpperCase();
   }
 
   _notify(reason = 'update', units = null) {
@@ -318,7 +334,7 @@ export class BattlefieldEconomyRunner {
     if (!unit) return true;
     if (unit.destroyed || unit.alive === false || unit.evacuated) return true;
     if (unit.deployInbound?.locked) return true;
-    if (unit.role === 'fixed_wing') {
+    if (isFixedWingUnit(unit)) {
       const fs = resolveFixedWingFlightState(unit);
       if (unit.rtbReady || FIXED_WING_EXEMPT_STATES.has(fs)) return true;
       if (unit.node && unit.node.visible === false) return true;
@@ -330,7 +346,7 @@ export class BattlefieldEconomyRunner {
     if (!unit) return false;
     if (unit.destroyed || unit.alive === false || unit.evacuated) return false;
     if (unit.deployInbound?.locked) return false;
-    if (unit.role === 'fixed_wing') {
+    if (isFixedWingUnit(unit)) {
       const fs = resolveFixedWingFlightState(unit);
       if (unit.rtbReady || FIXED_WING_EXEMPT_STATES.has(fs)) return false;
     }
@@ -355,20 +371,21 @@ export class BattlefieldEconomyRunner {
   }
 
   computeMinimumDeployableCost() {
-    return computeMinimumDeployableCost(this.scales);
+    return computeMinimumDeployableCost(this.scales, { canDeployFixedWing: this._canDeployFixedWing });
   }
 
   quoteDeployment(params = {}) {
-    const slug = params.slug || params.vehicle?.slug || (Array.isArray(params.items) ? params.items[0]?.slug : '') || '';
+    const slug = deploymentSlug(params);
+    const autoRearm = this.hasReadyFixedWing(slug, params.unitId);
     const isFixedWing = Boolean(
       params.isFixedWing
-      || params.role === 'fixed_wing'
-      || params.channel === 'plane'
-      || params.vehicle?.channel === 'plane'
-      || params.vehicle?.role === 'fixed_wing',
+      || isFixedWingUnit(params)
+      || isFixedWingUnit(params.items?.[0] ?? params.vehicle)
+      || autoRearm,
     );
-    const autoRearm = isFixedWing && this.hasReadyFixedWing(slug, params.unitId);
-    const fixedWingRearm = typeof params.fixedWingRearm === 'boolean' ? params.fixedWingRearm : autoRearm;
+    // 一次复飞消费一个待命名额。多件货单不能整单套用首件的复飞价。
+    const single = !Array.isArray(params.items) || params.items.length <= 1;
+    const fixedWingRearm = single && autoRearm && params.fixedWingRearm !== false;
     return computeDeploymentQuote({
       ...params,
       isFixedWing,
@@ -392,8 +409,7 @@ export class BattlefieldEconomyRunner {
     }
     const spendRes = spendForDeployment(this.state, quote);
     if (spendRes.ok && quote.fixedWingRearm) {
-      const slug = params.slug || params.vehicle?.slug || '';
-      this.consumeFixedWingRtbReady(slug, params.unitId);
+      this.consumeFixedWingRtbReady(deploymentSlug(params), params.unitId);
     }
     if (spendRes.ok) {
       this.state.defeated = false;
@@ -445,6 +461,28 @@ export class BattlefieldEconomyRunner {
       this.state.defeatReason = '';
       this._defeatEmitted = false;
       this._notify('c130_support_spend');
+    }
+    return Object.freeze({ ...res, order });
+  }
+
+  quoteFixedWingService(serviceId) {
+    const stateKey = serviceId === 'kc130_resupply'
+      ? 'kc130CooldownSec'
+      : (serviceId === 'mc130_special_ops' ? 'mc130CooldownSec' : 'ea6bCooldownSec');
+    return evaluateFixedWingServiceOrder(serviceId, {
+      cooldownRemainingSec: this.state[stateKey],
+      scales: this.scales,
+    });
+  }
+
+  trySpendForFixedWingService(serviceId) {
+    const order = this.quoteFixedWingService(serviceId);
+    const res = spendForFixedWingService(this.state, order, this.scales);
+    if (res.ok) {
+      this.state.defeated = false;
+      this.state.defeatReason = '';
+      this._defeatEmitted = false;
+      this._notify(`${serviceId}_spend`);
     }
     return Object.freeze({ ...res, order });
   }
@@ -654,8 +692,17 @@ export class BattlefieldEconomyRunner {
 
     let activeCombatCount = 0;
     let supplyTruckCount = 0;
+    let fixedWingCount = 0;
+    let returningFixedWingCount = 0;
     for (const u of unitList) {
-      if (this.isCombatActiveUnit(u)) activeCombatCount += 1;
+      const active = this.isCombatActiveUnit(u);
+      if (active) activeCombatCount += 1;
+      if (isFixedWingUnit(u)) {
+        fixedWingCount += 1;
+        if (!active && !u.destroyed && u.alive !== false && !u.evacuated && resolveFixedWingFlightState(u) === 'rtb') {
+          returningFixedWingCount += 1;
+        }
+      }
       if (u && !u.destroyed && u.alive !== false && !u.evacuated && !u.deployInbound?.locked && (u.iconKind === 'supply' || u.deployCategory === 'supply')) {
         supplyTruckCount += 1;
       }
@@ -678,12 +725,15 @@ export class BattlefieldEconomyRunner {
     }
 
     const safeAirdrops = Math.max(0, Math.floor(Number(inFlightAirdrops) || 0));
+    this._canDeployFixedWing = unitList.length < MAX_HERO_UNITS && fixedWingCount < DEPLOY_CATEGORY_QUOTAS.plane;
     const readyAir = this.getReadyFixedWingCount();
     const wasDefeated = this.state.defeated;
     const defeat = evaluateDefeatSoftLock(this.state, {
       activeCombatUnits: activeCombatCount,
       inFlightAirdrops: safeAirdrops,
       readyFixedWingCount: readyAir,
+      returningFixedWingCount,
+      minDeployableCost: this.computeMinimumDeployableCost(),
       scales: this.scales,
     });
 

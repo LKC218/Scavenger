@@ -14,6 +14,7 @@
  *      受光梯度、池 4 FBM 撕裂焦坑定向翻土与初期余烬热点，以及 `spawnDamageSmokePuff` 坠毁残骸长时斜风黑烟柱与底层跳跃明火。
  */
 
+import { TRACER_VERTEX, TRACER_FRAGMENT, pushTracer } from './曳光弹表现.mjs';
 import { StereoCraterSystem } from './立体弹坑系统.mjs';
 import { safeTerrainHeightAt } from './高度支撑.mjs';
 
@@ -2581,6 +2582,7 @@ export class RealisticVfxEngine {
    * - kind 1: 音爆白色蒸汽圆锥云（非发光 Premultiplied Alpha）
    * - kind 2: AGM-65 / Hydra 超高温固体火箭尾焰（alpha=0 Additive，HDR 5.6）
    * - kind 3: GAU-8 机鼻枪口星形喷焰（alpha=0 Additive，HDR 5.4）
+   * - kind 7 / 8: 侧射机炮、榴弹炮的屏幕空间曳光，沿用同一锥体实例
    * - kind 4: GAU-8 30mm 真实红/绿高饱和 HDR 曳光光丝（alpha=0 Additive）+ 低调 Fumer 减阻空气白痕（abs(seed)>=50）
    * - kind 5: 《Defilade》细长冷白/灰白破片烟丝射流（非发光 Premultiplied Alpha，绝不超 Bloom 阈值）
    * - kind 6: 极细 HDR 拉丝火花带（alpha=0 Additive，含 680p 最小像素宽防闪烁与能量守恒衰减）
@@ -2617,6 +2619,7 @@ export class RealisticVfxEngine {
       uniforms,
       vertexShader: /* glsl */`
         uniform float uMeterPerPixel;
+        uniform vec2 uResolution;
         attribute float aConeKind;
         attribute float aAgeNorm;
         attribute float aSeed;
@@ -2636,6 +2639,7 @@ export class RealisticVfxEngine {
           vUv = uv;
           vLocalPos = position;
           vEnergyComp = 1.0;
+          ${TRACER_VERTEX}
 
           vec3 posLocal = position;
           // kind=2（导弹/火箭马赫尾焰）、kind=5（破片烟丝）与 kind=6（拉丝火花）高空最小像素宽保底，防止 680p 亚像素消失
@@ -2702,6 +2706,7 @@ export class RealisticVfxEngine {
           float radialCore = pow(max(coreCos, 1e-4), 1.35);
           float softCone = computeSoftParticleFade(uSceneDepthTex, uHasSceneDepth, uResolution, uCamNear, uCamFar, 1.15);
 
+          ${TRACER_FRAGMENT}
           if (vKind < 0.5) {
             // kind 0: 加力马赫环尾焰（Additive）
             vec3 col = mix(vec3(0.55, 0.85, 3.2), vec3(3.4, 1.35, 0.35), vUv.y);
@@ -4650,14 +4655,14 @@ export class RealisticVfxEngine {
    * - AGM-65 (`missile_smoke`): 纤细轻柔衔接雾芯（配合密集 8×8 体积云团串联，不抢戏不穿插黑烟）；
    * - Hydra 70 (`rocket_smoke`): 连续共享顶点 Mk 66 细锐轻烟齐射流（64 段覆盖 ~230m 完整弹道）。
    */
-  emitMissileTrailRibbon(key, worldPos, kind = 'missile_smoke', simNowSec = 0) {
+  emitMissileTrailRibbon(key, worldPos, kind = 'missile_smoke', simNowSec = 0, caliberMm = 70) {
     if (this.lodTier === 'far') return;
     const isAgm = kind === 'missile_smoke';
     const r = this._allocRibbon(
       key,
       kind,
-      isAgm ? 0.24 : 0.22,
-      isAgm ? 2.8 : 3.4,
+      isAgm ? 0.24 : 0.22 * caliberMm / 70,
+      isAgm ? 2.8 : 3.4 * Math.sqrt(caliberMm / 70),
       isAgm ? 1.35 : 2.15,
     );
     r.alpha = isAgm ? 0.34 : 0.58;
@@ -4923,72 +4928,14 @@ export class RealisticVfxEngine {
   pushActiveOrdnanceInstance(proj) {
     const vx = proj.vx || 0;
     const vy = proj.vy || 0;
-    const vz = proj.vz || 1;
+    const vz = proj.vz ?? 1;
     const vLen = Math.max(0.01, Math.hypot(vx, vy, vz));
     const ux = vx / vLen;
     const uy = vy / vLen;
     const uz = vz / vLen;
 
-    // 30mm GAU-8 弹链：按 4:1 Combat Mix 区分高亮 HDR 红/绿曳光与低调 Fumer 暗金属实弹+气痕
-    if (proj.kind === 'tracer30mm') {
-      const traveled = Number.isFinite(proj.traveledDist) ? proj.traveledDist : 34;
-      const rIdx = Math.floor(Number(proj.roundIndex) || 0);
-      const mode = this.tracerColorMode;
-      const isTracerRound = mode !== 'none' && proj.isTracer !== false;
-
-      if (!isTracerRound) {
-        this.fumerEmittedCount += 1;
-        if (this._ordnanceFrameCount < MAX_ORDNANCE) {
-          const idx = this._ordnanceFrameCount;
-          this._ordnanceFrameCount += 1;
-          this._pos.set(proj.x, proj.y, proj.z);
-          this._dir.set(ux, uy, uz);
-          this._quat.setFromUnitVectors(this._forwardAxis, this._dir);
-          this._scale.set(0.18, 0.18, 1.95);
-          this._color.setHex(0x3a3630);
-          this._mat4.compose(this._pos, this._quat, this._scale);
-          this.ordnancePool.setMatrixAt(idx, this._mat4);
-          this.ordnancePool.setColorAt(idx, this._color);
-        }
-        const fumerLen = clamp(traveled * 0.52, 2.0, 16.0);
-        this._pushFrameCone(
-          4,
-          proj.x, proj.y, proj.z,
-          -ux, -uy, -uz,
-          0.22, 0.22, fumerLen,
-          0,
-          60.0 + (rIdx % 7) * 0.1,
-        );
-        return;
-      }
-
-      const traceLen = clamp(traveled * 0.85, 2.5, 30.0);
-      let isGreen = false;
-      if (mode === 'green') {
-        isGreen = true;
-      } else if (mode === 'red') {
-        isGreen = false;
-      } else if (mode === 'mixed') {
-        isGreen = ((rIdx + (proj.isCompanion ? 1 : 0)) % 2) === 1;
-      } else {
-        const own = proj.tracerColor;
-        isGreen = own === 'green'
-          ? true
-          : own === 'mixed'
-            ? (((rIdx + (proj.isCompanion ? 1 : 0)) % 2) === 1)
-            : false;
-      }
-      if (isGreen) this.tracerEmittedGreen += 1;
-      else this.tracerEmittedRed += 1;
-
-      this._pushFrameCone(
-        4,
-        proj.x, proj.y, proj.z,
-        -ux, -uy, -uz,
-        0.42, 0.42, traceLen,
-        0,
-        isGreen ? -(1.0 + (rIdx % 7) * 0.1) : (1.0 + (rIdx % 7) * 0.1),
-      );
+    if (proj.kind === 'tracer30mm' || proj.kind === 'shell105') {
+      pushTracer(this, proj, ux, uy, uz, MAX_ORDNANCE);
       return;
     }
 

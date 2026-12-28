@@ -80,6 +80,20 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
           return '已呼叫 US_A10 从最近战区边界切入盘旋';
         },
       },
+      ...[['US_AC130J', 'AC-130J', '双炮'], ['US_AC130U', 'AC-130U', '三炮']].map(([slug, model, guns]) => ({
+        id: 'veh-deploy-' + slug.slice(3).toLowerCase(),
+        label: model + ' 光电',
+        hint: '部署或切入已选' + guns + '炮艇',
+        run: async () => {
+          const active = map.getGunshipState?.();
+          if ((active?.slug === slug || (active?.slug === 'US_AC130_Base' && slug === 'US_AC130J')) && map.enterGunshipView?.()) {
+            return '已切入左舷光电，Esc 返回战术地图';
+          }
+          const { x, z } = map.getCameraState();
+          const result = await map.deployVehicle(slug, { x, z });
+          return result?.ok === false ? result.reason : '选中 ' + model + ' 后按 O 进入光电火控';
+        },
+      })),
       {
         id: 'veh-reset-roster',
         label: '重置默认编队',
@@ -117,6 +131,68 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
       },
     ], ctx));
     frag.appendChild(secScen);
+
+    const secRecon = createSection('无人机侦察与巡逻', '第三、七批', 'plane');
+    secRecon.appendChild(createScenarioGrid([
+      ...[['US_RQ170', 'RQ-170', '单次航线侦察'], ['US_RQ7', 'RQ-7', '局部侦察'], ['US_RQ4B', 'RQ-4B', '广域搜索'],
+        ['US_MQ1B', 'MQ-1B', '单区察打'], ['US_MQ1C', 'MQ-1C', '双区往返']].map(([slug, label, hint]) => ({
+        id: 'uav-' + slug, label, hint, run: async () => {
+          const { x, z } = map.getCameraState();
+          const result = await map.deployVehicle(slug, { x, z });
+          return result?.ok === false ? result.reason : label + ' 已呼叫，按 V 切换侦察高度';
+        },
+      })),
+      { id: 'uav-sweep', label: '航线侦察', hint: '选中 RQ-170，横扫视图中心再返程', run: () => {
+        const { x, z } = map.getCameraState();
+        const mid = Math.max(-3400, Math.min(3400, x));
+        const res = map.assignUavSweep(map.getUiHudState().selectedUnitId, { x: mid - 900, z }, { x: mid + 900, z });
+        return res.ok ? '航线已下达，X 返回原观察区' : res.reason;
+      } },
+      { id: 'uav-patrol', label: '追加乙区', hint: '选中 MQ-1C 后移至目标区域', run: () => {
+        const { x, z } = map.getCameraState();
+        const res = map.assignUavZone(map.getUiHudState().selectedUnitId, { x, z }, true);
+        return res.ok ? '已将视图中心加入往返巡逻' : res.reason;
+      } },
+      { id: 'uav-cancel', label: '取消往返', hint: '保留当前观察区', run: () => {
+        const res = map.cancelUavPatrol(map.getUiHudState().selectedUnitId);
+        return res.ok ? '已取消往返' : res.reason;
+      } },
+    ], ctx));
+    frag.appendChild(secRecon);
+
+    const secTactical = createSection('战术对地支援', '按实战构型出动', 'plane');
+    secTactical.appendChild(createScenarioGrid([
+      ['US_AV8B_NightAttack', 'AV-8B 夜袭', '拖线火箭'],
+      ['US_AV8B_Plus', 'AV-8B Plus', '视野精打'],
+      ['US_F16block52', 'F-16C 52', '拖线布弹'],
+      ['US_F16block70', 'F-16V 70', '多点精投'],
+      ['US_FA18C', 'F/A-18C', '重型火箭'],
+      ['US_FA18D', 'F/A-18D', '重型精投'],
+      ['US_F35A', 'F-35A', '八枚轻弹'],
+      ['US_F35B', 'F-35B', '轻重混装'],
+      ['US_B52H', 'B-52H', '内舱与翼下布弹'],
+      ['US_B2', 'B-2', '十六点重弹精投'],
+      ['US_F117', 'F-117', '双弹精投'],
+      ['US_F15EX', 'F-15EX', '轻重精投与机炮'],
+      ['US_F15C', 'F-15C', '高速机炮扫射'],
+      ['US_F16CJ', 'F-16CJ', '机炮支援 · 反辐射未开放'],
+      ['US_F22', 'F-22', '内舱轻重弹与机炮'],
+    ].map(([slug, label, hint]) => ({
+      id: 'tactical-' + slug, label, hint, run: async () => {
+        const { x, z } = map.getCameraState();
+        const res = await map.deployVehicle(slug, { x, z });
+        return res?.ok ? label + ' 已呼叫 · ' + hint : res?.reason || '未出动';
+      },
+    })), ctx));
+    const tactical = createTelemetryGrid([
+      { key: 'main', label: '主武器 · 余弹 / 已排' },
+      { key: 'secondary', label: '副武器 · 余弹 / 已排' },
+      { key: 'third', label: '第三武器 · 余弹 / 已排' },
+      { key: 'totals', label: '架次 · 发射 / 弹着 / 失锁' },
+      { key: 'last', label: '最近事件' },
+    ]);
+    secTactical.appendChild(tactical.el);
+    frag.appendChild(secTactical);
 
     // 2. 空战与实况窗控制
     const secCtrl = createSection('固定翼与实况窗控制', 'SSOT V2.2');
@@ -364,6 +440,7 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
     const tele = createTelemetryGrid([
       { key: 'heroes', label: '在场单位 / 上限' },
       { key: 'selected', label: '当前主选单位' },
+      { key: 'marks', label: '图纸引注 / 六角编号 / 主选折叠' },
       { key: 'vfx', label: 'VFX 活跃 / 爆炸' },
       { key: 'audio', label: '空间引擎声 / 音量' },
       { key: 'radio', label: '无线电 / 队列 / 增益' },
@@ -405,6 +482,18 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
           airdropVfx: `${av.activeSmoke ?? 0} 烟 · ${av.activeDome ?? 0} 穹顶`,
           inboundCards: `${inbounds.length} 张`,
         });
+        const strike = m.getTacticalAirState?.();
+        const status = w => w ? w.modelLabel + ' · ' + w.ammo + ' / ' + w.plannedCount : '—';
+        const evt = strike?.events.at(-1);
+        const names = { bomb_dropped: '已投放', rocket_fired: '火箭离架', missile_fired: '导弹离架',
+          impact: '弹着', gun_fired: '扫射' };
+        tactical.update({ main: status(strike?.weapons[0]), secondary: status(strike?.weapons[1]),
+          third: status(strike?.weapons[2]),
+          totals: strike?.counts ? [strike.counts.fired, strike.counts.impacts, strike.counts.lost].join(' / ') : '—',
+          last: evt ? evt.reason || names[evt.type] || evt.type : strike ? '待命' : '未选中战术支援机' });
+        const marks = m.getVehicleMarkState?.() ?? [];
+        const badges = marks.filter(mark => mark.compact).length;
+        const primaryMark = marks.find(mark => mark.id === hud.selectedUnitId);
         const radio = m.getRadioState?.();
         const last = radio?.recent.at(-1);
         tele.update({
@@ -412,6 +501,7 @@ export const VEHICLE_AIR_DEV_TAB = Object.freeze({
           lastCall: last ? last.name + ' · ' + last.action : '暂无',
           heroes: `${hud.heroCount ?? 0} / ${quota.maxTotal ?? 50}`,
           selected: hud.selectedUnitId || '无选中',
+          marks: `${marks.length - badges} / ${badges} / ${primaryMark?.folded ?? '—'}`,
           vfx: `${vfx.activeEffects ?? vfx.activeCount ?? 0} / DC ${vfx.drawCalls ?? '-'}`,
           audio: `${aud.activeEngineCount ?? 0} 路 · ${Math.round((hud.vehicleAudioVolume ?? 0) * 100)}%`,
         });

@@ -1,3 +1,5 @@
+import { buildGunshipRig } from './AC130J机体.mjs';
+import { isGunshipSlug } from './固定翼炮艇档案.mjs';
 /**
  * Scavenger 9km 战场载具动效控制模块（Stage 2）：
  * - 129 车通用刚体姿态动画（地面 4 点高程贴坡 + 加减速点头抬头；旋翼悬停呼吸 + 速度前倾/侧倾；固定翼/无人机角速度压坡度滚转）；
@@ -424,9 +426,11 @@ export function buildVehicleRigHierarchy(
 
   const slotsPresent = [];
   const hullNode = slotNodes.get('hull') || null;
+  const gunshipRig = isGunshipSlug(unitMeta?.slug) && hullNode ? buildGunshipRig(T, hullNode, rigBodyGroup, unitMeta.slug) : null;
   if (hullNode) {
     modelAlignGroup.add(hullNode);
     slotsPresent.push('hull');
+    if (gunshipRig) slotsPresent.push('propellers', 'side_guns', 'eo_turret');
   }
   for (const extra of extraNodes) {
     modelAlignGroup.add(extra);
@@ -718,6 +722,7 @@ export function buildVehicleRigHierarchy(
     rigBodyGroup,
     modelAlignGroup,
     hull: hullNode,
+    gunshipRig,
     turretPivot,
     barrelPivot,
     mainRotorPivot,
@@ -938,6 +943,7 @@ export function mountTransportRotorRig(
       });
     },
     dispose() {
+      rig.gunshipRig?.dispose();
       const seenGeo = new Set();
       const seenMat = new Set();
       rig.rigBodyGroup?.traverse?.(obj => {

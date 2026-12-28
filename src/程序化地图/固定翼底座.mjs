@@ -1,3 +1,22 @@
+import { US_A10_HARDPOINTS } from './固定翼对地挂载.mjs';
+import { createA10WeaponsSpec, createB1BWeaponsSpec } from './固定翼首批武器工厂.mjs';
+import { isGunshipSlug } from './固定翼炮艇档案.mjs';
+import { canonicalFixedWingSlug, GUNSHIP_AIRFRAMES } from './固定翼炮艇构型.mjs';
+export { US_A10_HARDPOINTS, createA10WeaponsSpec, createB1BWeaponsSpec };
+import { tacticalRegistryOptions } from './战术支援武器工厂.mjs';
+import { buildFixedWingPylonVisuals } from './固定翼挂架.mjs';
+export { buildFixedWingPylonVisuals };
+import { flyTacticalEntry } from './固定翼战术入航.mjs';
+import { fireGunPulses, newSortieCounts, setUnguidedFall, slowBomb, recordTacticalEvents } from './战术支援火力.mjs';
+import { DEFAULT_BATTLEFIELD_BOUNDS, insideBattlefield, bombAimPoint, groupBombPoints, validateStrikeOrder, pendingWeaponCount, checkDropLock, nextDropOffset } from './固定翼投弹规划.mjs';
+import { sideDischarge, sideImpact } from './AC130J火力表现.mjs';
+import { evaluateWeaponFogAccess } from './固定翼视野许可.mjs';
+export { evaluateWeaponFogAccess };
+import { UAV_MISSION_PROFILES, createUavWeapons } from './无人机任务配置.mjs';
+import {
+  isReconAircraft, planReconZone, cancelReconPatrol, stepReconPatrol, orderReconSweep, flyReconSweep,
+  reconTelemetry, clearReconInbound, fitReconOrbit, reconMissileEntry, validReconStrike,
+} from './无人机巡逻.mjs';
 /**
  * Scavenger 固定翼通用底座 V2（Unity Prefab 风格组件化架构 + 32 架 5 原型族 + A-10C 样板机）：
  * - 唯一数值基底收藏：https://brokenarrowstats.com/arsenal/?country=2&cat=6&lang=zh
@@ -12,10 +31,29 @@ import {
   GLOBAL_BALANCE_SCALES,
   deriveAircraftStatsFromSourceRef,
   deriveGau8BurstPulseDamage,
-  deriveWeaponStatsFromSourceRef,
+  VEHICLE_DETAIL_OVERRIDES,
   splitDamageAcrossImpacts,
 } from './数值基底与倍率规范.mjs';
+import { groupDropPointsIntoCorridors, canMergeMissileIntoPlan } from './固定翼走廊分组.mjs';
+export { groupDropPointsIntoCorridors, canMergeMissileIntoPlan };
+import { createGunshipWeapons, createSideControl, orbitHeading, orderSideFire, releaseSideFire, stepSideControl } from './AC130J侧射.mjs';
 import { safeTerrainHeightAt } from './高度支撑.mjs';
+import {
+  createF15EWeaponsSpec,
+  createMQ9WeaponsSpec,
+  createSupportOnlyWeaponsSpec,
+  createKC130ServiceWeaponsSpec,
+  createMC130ServiceWeaponsSpec,
+  createEA6BServiceWeaponsSpec,
+} from './固定翼首批武器工厂.mjs';
+export {
+  createF15EWeaponsSpec,
+  createMQ9WeaponsSpec,
+  createSupportOnlyWeaponsSpec,
+  createKC130ServiceWeaponsSpec,
+  createMC130ServiceWeaponsSpec,
+  createEA6BServiceWeaponsSpec,
+} from './固定翼首批武器工厂.mjs';
 
 const GAU8_PRESCALED_SCALES = Object.freeze({ damageScale: 1.0 });
 
@@ -25,12 +63,7 @@ const GRAVITY = 9.81;
 const BATTLEFIELD_EXIT_HALF_EXTENT = 4600;
 const BATTLEFIELD_EXIT_TARGET_EXTENT = 4820;
 
-export const DEFAULT_BATTLEFIELD_BOUNDS = Object.freeze({
-  minX: -4425,
-  maxX: 4575,
-  minZ: -4150,
-  maxZ: 4850,
-});
+export { DEFAULT_BATTLEFIELD_BOUNDS };
 
 export const BROKEN_ARROW_STATS_URL = BROKEN_ARROW_STATS_BASE_URL;
 
@@ -67,7 +100,7 @@ export function computeL1OrbitCommand({
   maxOrbitRadius = 420,
   maxTurnRateRad = 1.15,
   maxBankDeg = 52,
-  defaultOrbitRadius = 150,
+  defaultOrbitRadius = 150, leftOrbit = false,
   cruiseSpeedMps = 97.5,
 } = {}) {
   const cx = Number(orbitCenter?.x) || 0;
@@ -81,7 +114,7 @@ export function computeL1OrbitCommand({
 
   const l1Arc = clamp(v * 0.95, 45, 0.85 * r);
   const dTheta = clamp(l1Arc / Math.max(40, r, distC * 0.75), 0.22, 0.95);
-  const lookTheta = theta + dTheta;
+  const lookTheta = theta + (leftOrbit ? -dTheta : dTheta);
   const lookX = cx + Math.cos(lookTheta) * r;
   const lookZ = cz + Math.sin(lookTheta) * r;
 
@@ -810,271 +843,11 @@ export const FIXED_WING_ARCHETYPES = Object.freeze({
   }),
 });
 
-/**
- * `US_A10`（A-10C Thunderbolt II）精确硬点表（全部已转换为 rigBodyGroup 空间：+Z 机头 / +X 左翼 / +Y 上）。
- */
-export const US_A10_HARDPOINTS = Object.freeze({
-  muzzle: Object.freeze([0.069, 1.661, 7.208]),
-  exhaustsNative: Object.freeze([
-    Object.freeze([-1.42, 3.3313, 4.3]),
-    Object.freeze([1.42, 3.3313, 4.3]),
-  ]),
-  exhaustsRig: Object.freeze([
-    Object.freeze([1.42, 3.3313, -4.3]),
-    Object.freeze([-1.42, 3.3313, -4.3]),
-  ]),
-  flareOrigin: Object.freeze([0.0, 2.4813, -4.51]),
-  damageSmokeOrigin: Object.freeze([1.55, 3.05, -3.45]),
-  wingtips: Object.freeze([
-    Object.freeze([8.7959, 2.6347, -1.396]),
-    Object.freeze([-8.7959, 2.6347, -1.396]),
-  ]),
-  pylons: Object.freeze([
-    Object.freeze({ index: 0, turret: 'turret_3', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [3.677 - 0.4718, 1.743 - 0.1358, -0.385 + 0.3134] }),
-    Object.freeze({ index: 1, turret: 'turret_3', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [3.677 + 0.4610, 1.743 - 0.1358, -0.385 + 0.3134] }),
-    Object.freeze({ index: 2, turret: 'turret_3', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [3.677, 1.743 - 0.6160, -0.385 + 0.2713] }),
-    Object.freeze({ index: 3, turret: 'turret_4', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [-3.673 + 0.4718, 1.743 - 0.1358, -0.385 + 0.3134] }),
-    Object.freeze({ index: 4, turret: 'turret_4', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [-3.673 - 0.4610, 1.743 - 0.1358, -0.385 + 0.3134] }),
-    Object.freeze({ index: 5, turret: 'turret_4', ordnanceType: 'agm65', weaponId: 'agm65_maverick', pos: [-3.673, 1.743 - 0.6160, -0.385 + 0.2713] }),
-    Object.freeze({ index: 6, turret: 'turret_1', ordnanceType: 'gbu31', weaponId: 'gbu31_jdam', pos: [1.705, 1.653 - 0.32, -0.385] }),
-    Object.freeze({ index: 7, turret: 'turret_2', ordnanceType: 'gbu31', weaponId: 'gbu31_jdam', pos: [-1.704, 1.653 - 0.32, -0.385] }),
-    Object.freeze({ index: 8, turret: 'turret_9', ordnanceType: 'gbu31', weaponId: 'gbu31_jdam', pos: [0.592, 1.653 - 0.32, -0.385] }),
-    Object.freeze({ index: 9, turret: 'turret_10', ordnanceType: 'gbu31', weaponId: 'gbu31_jdam', pos: [-0.593, 1.653 - 0.32, -0.385] }),
-    Object.freeze({ index: 10, turret: 'turret_5', ordnanceType: 'rocket_pod', weaponId: 'hydra70_rocket', pos: [4.71, 1.8819 - 0.25, -0.5577] }),
-    Object.freeze({ index: 11, turret: 'turret_6', ordnanceType: 'rocket_pod', weaponId: 'hydra70_rocket', pos: [-4.71, 1.8819 - 0.25, -0.5577] }),
-    Object.freeze({ index: 12, turret: 'turret_8', ordnanceType: 'rocket_pod', weaponId: 'hydra70_rocket', pos: [-5.819, 1.9673 - 0.25, -0.5583] }),
-    Object.freeze({ index: 13, turret: 'turret_7', ordnanceType: 'ecm_pod', weaponId: 'alq131_ecm', pos: [5.822, 1.9673 - 0.25, -0.5583] }),
-  ]),
-});
-
-/**
- * A-10C 全对地武器配装（V2.2：严格经 GLOBAL_BALANCE_SCALES 由原站 sourceRef 派生 + 3D 扫射盒/爆破半径补充）。
- */
-export function createA10WeaponsSpec() {
-  return [
-    deriveWeaponStatsFromSourceRef(
-      { groundRangeM: 1000, minRangeM: 0, damage: 2.25, pen: 75, projectileSpeedMps: 1010 },
-      {
-        id: 'gau8_30mm',
-        name: 'GAU-8/A 30mm 机炮',
-        modelLabel: 'GAU-8/A',
-        categoryLabel: '30mm 机炮',
-        shortLabel: '机炮扫射',
-        hotkey: '1',
-        kind: 'autocannon',
-        actionCmd: 'strafe',
-        inputMode: 'drag_line',
-        boostAccelSec: 0,
-        gravityScale: 0,
-        ammo: 1150,
-        maxAmmo: 1150,
-        salvoCount: 102,
-        canTargetAir: false,
-        canTargetGround: true,
-        minRangeM: 160,
-        burstAxisLenM: 120,
-        defaultStrafeLenM: 120,
-        strafeLenMinM: 60,
-        strafeLenMaxM: 240,
-        strafeWidthM: 20,
-        roundsPerMeter: 0.85,
-        splashInnerM: 2.2,
-        splashOuterM: 5.5,
-        edgeMultiplier: 0.25,
-        pylonIndices: [],
-        muzzleLocal: [...US_A10_HARDPOINTS.muzzle],
-        fireAudioKey: 'SFX_AIR_PLANEGUN_30mm_GAU8_US',
-        impactAudioKey: 'SFX_Explosion_20-30mm_SupFAST_HE',
-        explosionTier: 'light',
-        tracerColor: 'red',
-        combatMixRatio: [4, 1], // 现实美军 4:1 Combat Mix：4 发 PGU-14/B API + 1 发 PGU-13/B HEI
-        tracerEveryN: 5,        // 默认每 5 脉冲 1 发高亮 HDR 曳光，其余 4 发为暗金属实弹 + 低调 Fumer 气痕
-        cooldownSec: 0.04,
-        gunAcousticPreset: {
-          presetId: 'gau8_30mm',
-          rpm: 3970,
-          caliberMm: 30,
-          barrelCount: 7,
-          shockStrength: 0.95,
-          realTextureStrength: 0.75,
-          thunderTailStrength: 0.95,
-          primaryRealKey: 'SFX_AIR_PLANEGUN_30mm_GSH30_RU',
-          secondaryRealKey: 'SFX_AIR_AAG_25mm_GAU12_US',
-          impactKey: 'SFX_Explosion_20-30mm_SupFAST_HE',
-          withMachCrack: true,
-        },
-      },
-    ),
-    deriveWeaponStatsFromSourceRef(
-      { groundRangeM: 1100, minRangeM: 150, damage: 7.5, pen: 120, projectileSpeedMps: 450, realPeakSpeedMps: 739 },
-      {
-        id: 'hydra70_rocket',
-        name: 'Hydra 70 火箭巢',
-        modelLabel: 'Hydra 70',
-        categoryLabel: '火箭弹',
-        shortLabel: '火箭齐射',
-        hotkey: '2',
-        kind: 'rocket',
-        actionCmd: 'rocket',
-        inputMode: 'drag_line',
-        boostAccelSec: 0.65,
-        gravityScale: 0,
-        ammo: 21,
-        maxAmmo: 21,
-        salvoCount: 7,
-        canTargetAir: false,
-        canTargetGround: true,
-        minRangeM: 180,
-        burstAxisLenM: 90,
-        defaultStrafeLenM: 90,
-        strafeLenMinM: 60,
-        strafeLenMaxM: 180,
-        strafeWidthM: 22,
-        splashInnerM: 3.0,
-        splashOuterM: 8.5,
-        edgeMultiplier: 0.25,
-        keepPylonWhenEmpty: true,
-        pylonIndices: [10, 11, 12],
-        muzzleLocal: [4.71, 1.63, -0.56],
-        fireAudioKey: 'SFX_GENERIC_ROCKETPOD_Small',
-        impactAudioKey: 'SFX_Expl_ROCKETPOD_62-77',
-        explosionTier: 'medium',
-        cooldownSec: 0.11,
-      },
-    ),
-    deriveWeaponStatsFromSourceRef(
-      { groundRangeM: 1250, minRangeM: 200, damage: 22.0, pen: 900, projectileSpeedMps: 320 },
-      {
-        id: 'agm65_maverick',
-        name: 'AGM-65E2 小牛导弹',
-        modelLabel: 'AGM-65E2',
-        categoryLabel: '空地导弹',
-        shortLabel: '发射导弹',
-        hotkey: '3',
-        kind: 'agm',
-        actionCmd: 'missile',
-        inputMode: 'point_target',
-        boostAccelSec: 1.0,
-        gravityScale: 0,
-        ammo: 6,
-        maxAmmo: 6,
-        salvoCount: 1,
-        canTargetAir: false,
-        canTargetGround: true,
-        minRangeM: 250,
-        burstAxisLenM: 0,
-        splashInnerM: 6.0,
-        splashOuterM: 18.0,
-        edgeMultiplier: 0.25,
-        pylonIndices: [0, 3, 1, 4, 2, 5],
-        muzzleLocal: [3.677, 1.5, -0.1],
-        fireAudioKey: 'SFX_GENERIC_ATGM_Missile_US',
-        impactAudioKey: 'SFX_Expl_MISSILE_AA-A2A-A2G_Medium',
-        explosionTier: 'medium',
-        cooldownSec: 0.40,
-      },
-    ),
-    deriveWeaponStatsFromSourceRef(
-      { groundRangeM: 1000, minRangeM: 0, damage: 56.0, pen: 300, projectileSpeedMps: 125, gravityScale: 1.0 },
-      {
-        id: 'gbu31_jdam',
-        name: 'GBU-31 JDAM 航弹',
-        modelLabel: 'GBU-31',
-        categoryLabel: '制导航弹',
-        shortLabel: '投掷航弹',
-        hotkey: '4',
-        kind: 'bomb',
-        actionCmd: 'bomb',
-        inputMode: 'multi_point',
-        boostAccelSec: 0,
-        gravityScale: 1.0,
-        ammo: 4,
-        maxAmmo: 4,
-        salvoCount: 1,
-        canTargetAir: false,
-        canTargetGround: true,
-        minRangeM: 160,
-        burstAxisLenM: 105,
-        splashInnerM: 12.0,
-        splashOuterM: 32.0,
-        edgeMultiplier: 0.25,
-        pylonIndices: [6, 7, 8, 9],
-        muzzleLocal: [1.705, 1.33, -0.385],
-        fireAudioKey: 'BA_DropBomb',
-        whistleAudioKey: 'BA_Whistle_Bomb_Big',
-        impactAudioKey: 'SFX_Explosion_Cruise_Ballistic_Big',
-        explosionTier: 'heavy',
-        cooldownSec: 0.55,
-      },
-    ),
-    {
-      id: 'alq131_ecm',
-      name: 'AN/ALQ-131 干扰吊舱',
-      shortLabel: '干扰吊舱',
-      hotkey: '',
-      kind: 'ecm_pod',
-      actionCmd: '',
-      inputMode: 'passive',
-      ammo: 0,
-      maxAmmo: 0,
-      salvoCount: 0,
-      canTargetAir: false,
-      canTargetGround: false,
-      minRangeM: 0,
-      maxRangeM: 0,
-      burstAxisLenM: 0,
-      damage: 0,
-      splashInnerM: 0,
-      splashOuterM: 0,
-      edgeMultiplier: 0,
-      pylonIndices: [13],
-      muzzleLocal: [5.822, 1.72, -0.56],
-      fireAudioKey: '',
-      impactAudioKey: '',
-      explosionTier: 'none',
-      cooldownSec: 0,
-      sourceRef: { ecmPct: 20 },
-    },
-  ];
-}
-
-/**
- * B-1B 枪骑兵战略重磅轰炸配装（8 枚 GBU-31 2000lb 重磅 JDAM，经 GLOBAL_BALANCE_SCALES 由原站 sourceRef 派生）。
- */
-export function createB1BWeaponsSpec() {
-  return [
-    deriveWeaponStatsFromSourceRef(
-      { groundRangeM: 1200, minRangeM: 0, damage: 56.0, pen: 300, projectileSpeedMps: 130, gravityScale: 1.0 },
-      {
-        id: 'b1b_gbu31_heavy',
-        name: 'GBU-31 JDAM 2000lb 重磅航弹',
-        shortLabel: '战略重轰',
-        hotkey: '1',
-        kind: 'bomb',
-        actionCmd: 'bomb',
-        inputMode: 'multi_point',
-        boostAccelSec: 0,
-        gravityScale: 1.0,
-        ammo: 8,
-        maxAmmo: 8,
-        salvoCount: 2,
-        canTargetAir: false,
-        canTargetGround: true,
-        minRangeM: 200,
-        burstAxisLenM: 160,
-        splashInnerM: 13.0,
-        splashOuterM: 34.0,
-        edgeMultiplier: 0.25,
-        pylonIndices: [],
-        muzzleLocal: [0, 2.2, 0.5],
-        fireAudioKey: 'BA_DropBomb',
-        whistleAudioKey: 'BA_Whistle_Bomb_Big',
-        impactAudioKey: 'SFX_Explosion_Cruise_Ballistic_Big',
-        explosionTier: 'heavy',
-        cooldownSec: 0.45,
-      },
-    ),
-  ];
+function makeUavEntry(config) {
+  return fitReconOrbit(makeRegistryEntry({
+    ...UAV_MISSION_PROFILES[config.slug], ...config,
+    weaponsFactory: config.weaponsFactory || (() => createUavWeapons(config.slug)),
+  }));
 }
 
 function makeRegistryEntry({
@@ -1091,9 +864,17 @@ function makeRegistryEntry({
   weaponsFactory = null,
   flightProfileOverride = null,
   attackBehaviors = null,
+  taskFamily = null,
+  missionProfile = null,
+  supportService = null,
+  supportsPatrol = false,
+  reconOnly = false,
+  retainReconOnWinchester = false,
   sourceRef = null,
   gameStats = null,
 }) {
+  // 无武装机也要显式注册空挂载，遗漏工厂时不允许继承其他机型的武器。
+  if (typeof weaponsFactory !== 'function') throw new TypeError(slug + ' 未注册固定翼挂载');
   const arch = FIXED_WING_ARCHETYPES[archetype] || FIXED_WING_ARCHETYPES.cas_gunship;
   const caps = Object.freeze({ ...arch.defaultCapabilities, ...(capabilities || {}) });
   const flightProfile = Object.freeze({
@@ -1130,7 +911,7 @@ function makeRegistryEntry({
 
   const resolvedSourceRef = Object.freeze({
     url: BROKEN_ARROW_STATS_URL,
-    cost: archetype === 'fixed_wing_uav' ? 140 : archetype === 'strategic_stealth_bomber' ? 420 : 320,
+    cost: VEHICLE_DETAIL_OVERRIDES[slug]?.cost ?? (archetype === 'fixed_wing_uav' ? 140 : 320),
     speedKmh: Math.round(flightProfile.attackSpeedMps * 3.6),
     hp: archetype === 'fixed_wing_uav' ? 10 : 22,
     opticsM: archetype === 'fixed_wing_uav' ? 4000 : 2400,
@@ -1146,7 +927,7 @@ function makeRegistryEntry({
   );
   const resolvedGameStats = Object.freeze({
     ...derivedStats,
-    firepowerVs: Object.freeze({ light: 7, medium: 7, heavy: 6 }),
+    firepowerVs: Object.freeze(reconOnly ? { light: 0, medium: 0, heavy: 0 } : { light: 7, medium: 7, heavy: 6 }),
     ...(gameStats || {}),
   });
 
@@ -1178,41 +959,18 @@ function makeRegistryEntry({
     heatShimmerProfile,
     flightProfile,
     attackBehaviors: Object.freeze(attackBehaviors || [...arch.defaultBehaviors]),
+    taskFamily,
+    missionProfile: Object.freeze([...(missionProfile || [])]),
+    supportService,
+    supportsPatrol,
+    reconOnly,
+    retainReconOnWinchester,
     orbitAutoFireCapable: false,
     manualFireOnly: true,
     sourceRef: resolvedSourceRef,
     gameStats: resolvedGameStats,
     hardpoints: defaultHardpoints,
-    createWeapons: weaponsFactory || (() => [
-      deriveWeaponStatsFromSourceRef(
-        { groundRangeM: 1000, minRangeM: 0, damage: 36, pen: 240 },
-        {
-          id: `${slug.toLowerCase()}_ground_std`,
-          name: '标准对地武器',
-          shortLabel: '对地打击',
-          hotkey: '1',
-          kind: 'bomb',
-          actionCmd: 'bomb',
-          inputMode: 'multi_point',
-          ammo: 4,
-          maxAmmo: 4,
-          salvoCount: 1,
-          canTargetAir: false,
-          canTargetGround: true,
-          minRangeM: 160,
-          burstAxisLenM: 100,
-          splashInnerM: 8,
-          splashOuterM: 22,
-          edgeMultiplier: 0.25,
-          pylonIndices: [],
-          muzzleLocal: [...defaultHardpoints.muzzle],
-          fireAudioKey: 'BA_DropBomb',
-          impactAudioKey: 'SFX_Expl_MISSILE_AA-A2A-A2G_Medium',
-          explosionTier: 'medium',
-          cooldownSec: 0.6,
-        },
-      ),
-    ]),
+    createWeapons: weaponsFactory,
   });
 }
 
@@ -1246,39 +1004,21 @@ export const FIXED_WING_REGISTRY = Object.freeze({
     hardpoints: US_A10_HARDPOINTS,
     weaponsFactory: createA10WeaponsSpec,
   }),
-  US_AV8B_NightAttack: makeRegistryEntry({
-    slug: 'US_AV8B_NightAttack',
-    name: 'AV-8B Night attack',
-    cnName: 'AV-8B 夜袭型鹞式攻击机',
-    archetype: 'cas_gunship',
-    size: [9.2459, 3.2716, 14.2877],
-    exhausts: [[-0.893, 1.597, 1], [0.891, 1.636, 1]],
-    defaultEngineAudio: 'SFX_Harrier_A6_Turbine_New',
-    attackBehaviors: ['DiveStrafe', 'BombingRun', 'VtolHover'],
-    sourceRef: { cost: 260, speedKmh: 760, hp: 20, opticsM: 2500 },
-  }),
-  US_AV8B_Plus: makeRegistryEntry({
-    slug: 'US_AV8B_Plus',
-    name: 'AV-8B Harrier II Plus',
-    cnName: 'AV-8B II+ 鹞式攻击机',
-    archetype: 'cas_gunship',
-    size: [9.2468, 3.3121, 14.555],
-    exhausts: [[-0.893, 1.63, 1.486], [0.891, 1.643, 1.5]],
-    defaultEngineAudio: 'SFX_Harrier_A6_Turbine_New',
-    attackBehaviors: ['DiveStrafe', 'StandoffMissile', 'BombingRun', 'VtolHover'],
-    sourceRef: { cost: 295, speedKmh: 780, hp: 20, opticsM: 2600 },
-  }),
+  US_AV8B_NightAttack: makeRegistryEntry(tacticalRegistryOptions('US_AV8B_NightAttack')),
+  US_AV8B_Plus: makeRegistryEntry(tacticalRegistryOptions('US_AV8B_Plus')),
   US_AC130_Base: makeRegistryEntry({
     slug: 'US_AC130_Base',
-    name: 'AC-130',
-    cnName: 'AC-130 空中炮艇',
+    name: 'AC-130J Ghostrider',
+    cnName: 'AC-130J 幽灵骑士炮艇（兼容）',
     archetype: 'cas_gunship',
     size: [40.3413, 11.4441, 29.6574],
     exhausts: [[-10.01, 3.8046, 0.72], [-4.572, 3.8696, 0.338], [10.06, 3.7146, -0.03], [4.57, 3.5446, -0.294]],
     defaultEngineAudio: 'US_AC-130',
     flightProfileOverride: { orbitRadiusM: 195, minOrbitRadiusM: 140, maxOrbitRadiusM: 340, cruiseAltitudeM: 270 },
     attackBehaviors: ['SideOrbitGunship'],
-    sourceRef: { cost: 320, speedKmh: 460, hp: 32, opticsM: 3200 },
+    taskFamily: 'side_orbit_gunship', missionProfile: ['side_fire', 'electro_optical'],
+    weaponsFactory: () => createGunshipWeapons('US_AC130_Base'),
+    sourceRef: GUNSHIP_AIRFRAMES.US_AC130_Base,
   }),
   US_AC130J: makeRegistryEntry({
     slug: 'US_AC130J',
@@ -1289,8 +1029,10 @@ export const FIXED_WING_REGISTRY = Object.freeze({
     exhausts: [[-10.01, 3.8046, -1.92], [-4.572, 3.8696, -2.302], [10.06, 3.7146, -2.67], [4.57, 3.5446, -2.934]],
     defaultEngineAudio: 'US_AC-130',
     flightProfileOverride: { orbitRadiusM: 195, minOrbitRadiusM: 140, maxOrbitRadiusM: 340, cruiseAltitudeM: 270 },
-    attackBehaviors: ['SideOrbitGunship', 'StandoffMissile'],
-    sourceRef: { cost: 360, speedKmh: 480, hp: 32, opticsM: 3500 },
+    attackBehaviors: ['SideOrbitGunship'],
+    taskFamily: 'side_orbit_gunship', missionProfile: ['side_fire', 'electro_optical'],
+    weaponsFactory: () => createGunshipWeapons('US_AC130J'),
+    sourceRef: GUNSHIP_AIRFRAMES.US_AC130J,
   }),
   US_AC130U: makeRegistryEntry({
     slug: 'US_AC130U',
@@ -1302,38 +1044,52 @@ export const FIXED_WING_REGISTRY = Object.freeze({
     defaultEngineAudio: 'US_AC-130',
     flightProfileOverride: { orbitRadiusM: 195, minOrbitRadiusM: 140, maxOrbitRadiusM: 340, cruiseAltitudeM: 270 },
     attackBehaviors: ['SideOrbitGunship'],
-    sourceRef: { cost: 340, speedKmh: 460, hp: 32, opticsM: 3400 },
+    taskFamily: 'side_orbit_gunship', missionProfile: ['side_fire', 'electro_optical'],
+    weaponsFactory: () => createGunshipWeapons('US_AC130U'),
+    sourceRef: GUNSHIP_AIRFRAMES.US_AC130U,
   }),
-  US_F15C: makeRegistryEntry({ slug: 'US_F15C', name: 'F-15C Eagle', cnName: 'F-15C 鹰式战斗机', archetype: 'supersonic_multirole', size: [13.0163, 4.6981, 19.1424], exhausts: [[-0.66, 2.2507, 7], [0.76, 2.2507, 6.94]], defaultEngineAudio: 'US_F14-15_Turbine_New' }),
-  US_F15E: makeRegistryEntry({ slug: 'US_F15E', name: 'F-15E Strike Eagle', cnName: 'F-15E 攻击鹰战斗轰炸机', archetype: 'supersonic_multirole', size: [13.2165, 5.1338, 19.436], exhausts: [[-0.65, 2.3007, 6.55], [0.77, 2.3107, 6.55]], defaultEngineAudio: 'US_F14-15_Turbine_New' }),
-  US_F15EX: makeRegistryEntry({ slug: 'US_F15EX', name: 'F-15EX Eagle II', cnName: 'F-15EX 鹰 II 战斗机', archetype: 'supersonic_multirole', size: [13.2165, 5.1687, 19.4359], exhausts: [[-0.65, 2.3007, 6.52], [0.77, 2.3107, 6.52]], defaultEngineAudio: 'US_F14-15_Turbine_New' }),
-  US_F16CJ: makeRegistryEntry({ slug: 'US_F16CJ', name: 'F-16CJ', cnName: 'F-16CJ 野鼬鼠战机', archetype: 'supersonic_multirole', size: [10.2433, 4.8686, 15.1006], exhausts: [[0, 1.904, 4.93]], defaultEngineAudio: 'US_F16_Turbine_New' }),
-  US_F16block52: makeRegistryEntry({ slug: 'US_F16block52', name: 'F-16C Fighting Falcon', cnName: 'F-16C 战隼战斗机', archetype: 'supersonic_multirole', size: [10.2433, 4.7108, 15.1006], exhausts: [[0, 1.904, 4.88]], defaultEngineAudio: 'US_F16_Turbine_New' }),
-  US_F16block70: makeRegistryEntry({ slug: 'US_F16block70', name: 'F-16V Viper', cnName: 'F-16V 蝰蛇战斗机', archetype: 'supersonic_multirole', size: [10.2433, 4.7105, 15.1006], exhausts: [[0, 1.904, 4.86]], defaultEngineAudio: 'US_F16_Turbine_New' }),
-  US_F22: makeRegistryEntry({ slug: 'US_F22', name: 'F-22 Raptor', cnName: 'F-22 猛禽隐身战斗机', archetype: 'supersonic_multirole', size: [13.2501, 4.7369, 18.8906], exhausts: [[-0.65, 2.199, 6.05], [0.699, 2.209, 6.083]], defaultEngineAudio: 'US_F35_Turbine_New' }),
-  US_F35A: makeRegistryEntry({ slug: 'US_F35A', name: 'F-35A', cnName: 'F-35A 闪电 II 战机', archetype: 'supersonic_multirole', size: [10.6285, 3.4444, 15.6926], exhausts: [[0.02, 2.0421, 5.61]], defaultEngineAudio: 'US_F35_Turbine_New' }),
-  US_F35B: makeRegistryEntry({ slug: 'US_F35B', name: 'F-35B', cnName: 'F-35B 垂直起降战机', archetype: 'supersonic_multirole', size: [10.513, 3.298, 15.5377], exhausts: [[0.02, 2.0421, 5.51]], defaultEngineAudio: 'US_F35_Turbine_New', attackBehaviors: ['BombingRun', 'StandoffMissile', 'VtolHover'] }),
-  US_FA18C: makeRegistryEntry({ slug: 'US_FA18C', name: 'F/A-18C Hornet', cnName: 'F/A-18C 大黄蜂战机', archetype: 'supersonic_multirole', size: [11.9793, 3.9198, 17.0492], exhausts: [[-0.487, 1.8664, 7.4878], [0.497, 1.8534, 7.4878]], defaultEngineAudio: 'US_F18_Turbine_New' }),
-  US_FA18D: makeRegistryEntry({ slug: 'US_FA18D', name: 'F/A-18D Hornet', cnName: 'F/A-18D 双座大黄蜂战机', archetype: 'supersonic_multirole', size: [11.9793, 3.7459, 17.048], exhausts: [[-0.54, 1.7891, 7.046], [0.57, 1.7491, 7.046]], defaultEngineAudio: 'US_F18_Turbine_New' }),
-  US_B1B: makeRegistryEntry({ slug: 'US_B1B', name: 'B-1B Lancer', cnName: 'B-1B 枪骑兵轰炸机', archetype: 'strategic_stealth_bomber', size: [42.2873, 9.2234, 44.759], exhausts: [[-3.39, 2.2111, 9.41], [-4.89, 2.2211, 9.38], [3.4, 2.2611, 9.36], [4.93, 2.2211, 9.42]], defaultEngineAudio: 'US_B1B_Turbine', capabilities: { supersonic: true, afterburner: true, contrail: true, sonicBoom: true }, weaponsFactory: createB1BWeaponsSpec }),
-  US_B2: makeRegistryEntry({ slug: 'US_B2', name: 'B-2 Spirit', cnName: 'B-2 幽灵隐身轰炸机', archetype: 'strategic_stealth_bomber', size: [52.4, 3.4615, 21.0301], exhausts: [[-4.05, 2.8891, 5.0353], [4.1, 2.9391, 4.9853]], defaultEngineAudio: 'US_B2_Turbine', capabilities: { supersonic: false, afterburner: false, contrail: true, sonicBoom: false } }),
-  US_B52H: makeRegistryEntry({ slug: 'US_B52H', name: 'B-52H Stratofortress', cnName: 'B-52H 同温层堡垒轰炸机', archetype: 'strategic_stealth_bomber', size: [56.6141, 12.9405, 50.0803], exhausts: [[-17.9297, 2.5838, 1.7381], [-9.9297, 2.7838, -3.8619], [10.0703, 2.8038, -3.7719], [18.1303, 2.5938, 1.7281]], defaultEngineAudio: 'US_B52_Strato_Turbine', capabilities: { supersonic: false, afterburner: false, contrail: true, sonicBoom: false } }),
-  US_F117: makeRegistryEntry({ slug: 'US_F117', name: 'F-117 Nighthawk', cnName: 'F-117 夜鹰隐身攻击机', archetype: 'strategic_stealth_bomber', size: [12.8985, 2.5184, 19.4317], exhausts: [[-1.372, 2.0167, 6.662], [1.402, 2.0057, 6.612]], defaultEngineAudio: 'US_F117_Turbine', capabilities: { supersonic: false, afterburner: false, contrail: false, sonicBoom: false } }),
-  US_C17_GLOBEMASTER: makeRegistryEntry({ slug: 'US_C17_GLOBEMASTER', name: 'C-17 Globemaster', cnName: 'C-17 环球霸王运输机', archetype: 'heavy_support_ew', size: [52.0175, 16.9772, 53.4619], exhausts: [[-14.12, 3.8246, -7.06], [-7.63, 4.3246, -10.622], [14.1, 3.8046, -7.07], [7.57, 4.3846, -10.635]], defaultEngineAudio: 'US_C17_Turbine', capabilities: { contrail: true } }),
-  US_C130_SuperHercules: makeRegistryEntry({ slug: 'US_C130_SuperHercules', name: 'C-130J-30 Hercules', cnName: 'C-130J-30 超级大力神运输机', archetype: 'heavy_support_ew', size: [40.7543, 11.5946, 34.2937], exhausts: [[-10.01, 3.8046, -0.32], [-4.57, 3.6046, -0.7], [10.06, 3.7146, -0.696], [4.57, 3.5446, -0.96]], defaultEngineAudio: 'US_AC-130' }),
-  US_KC130_HarvestHawk: makeRegistryEntry({ slug: 'US_KC130_HarvestHawk', name: 'KC-130J Harvest Hawk', cnName: 'KC-130J 收获鹰加油/武装机', archetype: 'heavy_support_ew', size: [40.7543, 11.5946, 29.9421], exhausts: [[-10.01, 3.8046, 0.65], [-4.57, 3.6046, 0.27], [10.06, 3.7146, -0.1], [4.57, 3.5446, -0.364]], defaultEngineAudio: 'US_AC-130' }),
-  US_MC130H: makeRegistryEntry({ slug: 'US_MC130H', name: 'MC-130H', cnName: 'MC-130H 作战利爪特种运输机', archetype: 'heavy_support_ew', size: [40.7543, 11.734, 30.7522], exhausts: [[-10.01, 3.8046, -0.03], [-4.57, 3.6046, -0.41], [10.06, 3.7146, -0.78], [4.57, 3.5446, -1.044]], defaultEngineAudio: 'US_AC-130' }),
-  US_EA6B_Prowler: makeRegistryEntry({ slug: 'US_EA6B_Prowler', name: 'EA-6B Prowler', cnName: 'EA-6B 徘徊者电子战机', archetype: 'heavy_support_ew', size: [15.9799, 5.1881, 18.332], exhausts: [[-0.893, 2.3172, 1.4891], [0.891, 2.3272, 1.4991]], defaultEngineAudio: 'SFX_Harrier_A6_Turbine_New' }),
-  US_MQ1B: makeRegistryEntry({ slug: 'US_MQ1B', name: 'MQ-1 Predator', cnName: 'MQ-1B 捕食者无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [16.8745, 2.4487, 8.6296], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone', sourceRef: { cost: 130, opticsM: 3400 } }),
-  US_MQ1C: makeRegistryEntry({ slug: 'US_MQ1C', name: 'MQ-1C Gray Eagle', cnName: 'MQ-1C 灰鹰无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [17.0229, 2.4704, 9.5525], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone', sourceRef: { cost: 150, opticsM: 3600 } }),
-  US_MQ9: makeRegistryEntry({ slug: 'US_MQ9', name: 'MQ-9 Reaper', cnName: 'MQ-9 死神无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [20.1374, 2.4843, 8.901], exhausts: [], defaultEngineAudio: 'US_Drone_MQ9', sourceRef: { cost: 185, opticsM: 3800 } }),
-  US_RQ170: makeRegistryEntry({ slug: 'US_RQ170', name: 'RQ-170 Sentinel', cnName: 'RQ-170 哨兵隐身无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [11.9901, 0.9392, 4.5038], exhausts: [], defaultEngineAudio: 'US_Drone_GlobHaw', sourceRef: { cost: 210, opticsM: 4200, stealth: 2.0 } }),
-  US_RQ4B: makeRegistryEntry({ slug: 'US_RQ4B', name: 'RQ-4 Global Hawk', cnName: 'RQ-4B 全球鹰高空侦察机', role: 'uav', archetype: 'fixed_wing_uav', size: [39.7729, 4.2245, 14.5729], exhausts: [[0, 3.123, 5.97]], defaultEngineAudio: 'US_Drone_GlobHaw', capabilities: { contrail: true }, sourceRef: { cost: 260, opticsM: 4800 } }),
-  US_RQ7: makeRegistryEntry({ slug: 'US_RQ7', name: 'RQ-7 Shadow', cnName: 'RQ-7 影子战术无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [4.1446, 0.941, 3.4003], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone', sourceRef: { cost: 90, opticsM: 2400 } }),
+  US_F15C: makeRegistryEntry(tacticalRegistryOptions('US_F15C')),
+  US_F15E: makeRegistryEntry({ slug: 'US_F15E', name: 'F-15E Strike Eagle', cnName: 'F-15E 攻击鹰战斗轰炸机', archetype: 'supersonic_multirole', size: [13.2165, 5.1338, 19.436], exhausts: [[-0.65, 2.3007, 6.55], [0.77, 2.3107, 6.55]], defaultEngineAudio: 'US_F14-15_Turbine_New', taskFamily: 'precision_strike', missionProfile: ['standoff_strike', 'multi_point_bombing'], attackBehaviors: ['StandoffMissile', 'BombingRun'], sourceRef: { speedKmh: 920, hp: 22, opticsM: 3000, ecmPct: 20 }, weaponsFactory: createF15EWeaponsSpec }),
+  US_F15EX: makeRegistryEntry(tacticalRegistryOptions('US_F15EX')),
+  US_F16CJ: makeRegistryEntry(tacticalRegistryOptions('US_F16CJ')),
+  US_F16block52: makeRegistryEntry(tacticalRegistryOptions('US_F16block52')),
+  US_F16block70: makeRegistryEntry(tacticalRegistryOptions('US_F16block70')),
+  US_F22: makeRegistryEntry(tacticalRegistryOptions('US_F22')),
+  US_F35A: makeRegistryEntry(tacticalRegistryOptions('US_F35A')),
+  US_F35B: makeRegistryEntry(tacticalRegistryOptions('US_F35B')),
+  US_FA18C: makeRegistryEntry(tacticalRegistryOptions('US_FA18C')),
+  US_FA18D: makeRegistryEntry(tacticalRegistryOptions('US_FA18D')),
+  US_B1B: makeRegistryEntry({ slug: 'US_B1B', name: 'B-1B Lancer', cnName: 'B-1B 枪骑兵轰炸机', archetype: 'strategic_stealth_bomber', size: [42.2873, 9.2234, 44.759], exhausts: [[-3.39, 2.2111, 9.41], [-4.89, 2.2211, 9.38], [3.4, 2.2611, 9.36], [4.93, 2.2211, 9.42]], defaultEngineAudio: 'US_B1B_Turbine', capabilities: { supersonic: true, afterburner: true, contrail: true, sonicBoom: true }, taskFamily: 'strategic_heavy_strike', missionProfile: ['heavy_multi_point_bombing'], attackBehaviors: ['BombingRun'], weaponsFactory: createB1BWeaponsSpec }),
+  US_B2: makeRegistryEntry(tacticalRegistryOptions('US_B2')),
+  US_B52H: makeRegistryEntry(tacticalRegistryOptions('US_B52H')),
+  US_F117: makeRegistryEntry(tacticalRegistryOptions('US_F117')),
+  US_C17_GLOBEMASTER: makeRegistryEntry({ slug: 'US_C17_GLOBEMASTER', name: 'C-17 Globemaster', cnName: 'C-17 环球霸王运输机', archetype: 'heavy_support_ew', size: [52.0175, 16.9772, 53.4619], exhausts: [[-14.12, 3.8246, -7.06], [-7.63, 4.3246, -10.622], [14.1, 3.8046, -7.07], [7.57, 4.3846, -10.635]], defaultEngineAudio: 'US_C17_Turbine', capabilities: { contrail: true }, taskFamily: 'airdrop_support', supportService: 'c17_strategic_airdrop', attackBehaviors: ['AirdropSupport'], weaponsFactory: createSupportOnlyWeaponsSpec }),
+  US_C130_SuperHercules: makeRegistryEntry({ slug: 'US_C130_SuperHercules', name: 'C-130J-30 Hercules', cnName: 'C-130J-30 超级大力神运输机', archetype: 'heavy_support_ew', size: [40.7543, 11.5946, 34.2937], exhausts: [[-10.01, 3.8046, -0.32], [-4.57, 3.6046, -0.7], [10.06, 3.7146, -0.696], [4.57, 3.5446, -0.96]], defaultEngineAudio: 'US_AC-130', taskFamily: 'airdrop_support', supportService: 'c130_multi_payload', attackBehaviors: ['AirdropSupport'], weaponsFactory: createSupportOnlyWeaponsSpec }),
+  US_KC130_HarvestHawk: makeRegistryEntry({ slug: 'US_KC130_HarvestHawk', name: 'KC-130J Harvest Hawk', cnName: 'KC-130J 收获鹰加油/补给机', archetype: 'heavy_support_ew', size: [40.7543, 11.5946, 29.9421], exhausts: [[-10.01, 3.8046, 0.65], [-4.57, 3.6046, 0.27], [10.06, 3.7146, -0.1], [4.57, 3.5446, -0.364]], defaultEngineAudio: 'US_AC-130', taskFamily: 'frontline_resupply', missionProfile: ['ground_resupply', 'field_rearm'], supportService: 'kc130_resupply', attackBehaviors: ['AirdropSupport'], weaponsFactory: createKC130ServiceWeaponsSpec }),
+  US_MC130H: makeRegistryEntry({ slug: 'US_MC130H', name: 'MC-130H', cnName: 'MC-130H 作战利爪特战运输机', archetype: 'heavy_support_ew', size: [40.7543, 11.734, 30.7522], exhausts: [[-10.01, 3.8046, -0.03], [-4.57, 3.6046, -0.41], [10.06, 3.7146, -0.78], [4.57, 3.5446, -1.044]], defaultEngineAudio: 'US_AC-130', taskFamily: 'special_ops_insertion', missionProfile: ['low_signature_insertion', 'recon_vehicle_drop'], supportService: 'mc130_special_ops', attackBehaviors: ['AirdropSupport'], weaponsFactory: createMC130ServiceWeaponsSpec }),
+  US_EA6B_Prowler: makeRegistryEntry({ slug: 'US_EA6B_Prowler', name: 'EA-6B Prowler', cnName: 'EA-6B 徘徊者电子战机', archetype: 'heavy_support_ew', size: [15.9799, 5.1881, 18.332], exhausts: [[-0.893, 2.3172, 1.4891], [0.891, 2.3272, 1.4991]], defaultEngineAudio: 'SFX_Harrier_A6_Turbine_New', taskFamily: 'electronic_warfare', missionProfile: ['ew_suppression', 'macro_situation_awareness'], supportService: 'ea6b_ew_pulse', attackBehaviors: ['ElectronicWarfare'], weaponsFactory: createEA6BServiceWeaponsSpec }),
+  US_MQ1B: makeUavEntry({ slug: 'US_MQ1B', name: 'MQ-1B Predator', cnName: 'MQ-1B 捕食者无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [16.8745, 2.4487, 8.6296], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone' }),
+  US_MQ1C: makeUavEntry({ slug: 'US_MQ1C', name: 'MQ-1C Gray Eagle', cnName: 'MQ-1C 灰鹰无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [17.0229, 2.4704, 9.5525], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone' }),
+  US_MQ9: makeUavEntry({ slug: 'US_MQ9', name: 'MQ-9 Reaper', cnName: 'MQ-9 死神无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [20.1374, 2.4843, 8.901], exhausts: [], defaultEngineAudio: 'US_Drone_MQ9', weaponsFactory: createMQ9WeaponsSpec }),
+  US_RQ170: makeUavEntry({ slug: 'US_RQ170', name: 'RQ-170 Sentinel', cnName: 'RQ-170 哨兵隐身无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [11.9901, 0.9392, 4.5038], exhausts: [], defaultEngineAudio: 'US_Drone_GlobHaw' }),
+  US_RQ4B: makeUavEntry({ slug: 'US_RQ4B', name: 'RQ-4B Global Hawk', cnName: 'RQ-4B 全球鹰高空侦察机', role: 'uav', archetype: 'fixed_wing_uav', size: [39.7729, 4.2245, 14.5729], exhausts: [[0, 3.123, 5.97]], defaultEngineAudio: 'US_Drone_GlobHaw', capabilities: { contrail: true } }),
+  US_RQ7: makeUavEntry({ slug: 'US_RQ7', name: 'RQ-7 Shadow', cnName: 'RQ-7 影子战术无人机', role: 'uav', archetype: 'fixed_wing_uav', size: [4.1446, 0.941, 3.4003], exhausts: [], defaultEngineAudio: 'Light_Propeller_Drone' }),
 });
 
 export function getFixedWingSpec(slug) {
   return FIXED_WING_REGISTRY[slug] || FIXED_WING_REGISTRY.US_A10;
+}
+
+/**
+ * 供验收与新接入使用的显式注册判定，保留旧 getFixedWingSpec 的兼容回退行为。
+ */
+export function isRegisteredFixedWingSlug(slug) { return typeof slug === 'string' && Object.hasOwn(FIXED_WING_REGISTRY, slug); }
+
+export function getFixedWingSpecStrict(slug) {
+  if (!isRegisteredFixedWingSlug(slug)) {
+    throw new Error(`未注册的固定翼型号: ${String(slug || '')}`);
+  }
+  return FIXED_WING_REGISTRY[slug];
 }
 
 /**
@@ -1346,10 +1102,8 @@ export function localRigToWorld(unit, localPos, out = { x: 0, y: 0, z: 0 }) {
   const rigGrp = unit?.rig?.rigBodyGroup;
   if (rigGrp && typeof rigGrp.localToWorld === 'function' && rigGrp.matrixWorld) {
     // 必须从外层 unit.node 起同步更新世界矩阵，避免刚移动或重置坐标后读取到上一帧旧 matrixWorld 造成偏移
-    unit?.node?.updateMatrixWorld?.(true);
-    if (!unit?.node?.updateMatrixWorld) {
-      rigGrp.updateWorldMatrix?.(true, false);
-    }
+    if (rigGrp.updateWorldMatrix) rigGrp.updateWorldMatrix(true, false);
+    else unit?.node?.updateMatrixWorld?.(true);
     const e = rigGrp.matrixWorld.elements;
     out.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12];
     out.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13];
@@ -1368,103 +1122,6 @@ export function localRigToWorld(unit, localPos, out = { x: 0, y: 0, z: 0 }) {
   out.y = (unit?.node?.position?.y || 0) + y2;
   out.z = (unit?.node?.position?.z || 0) - x2 * sy + z2 * cy;
   return out;
-}
-
-/**
- * 构建紧贴机身 rigBodyGroup 的外挂挂架实装弹体（支持随发射可见隐藏与 Live PiP 观察）。
- */
-export function buildFixedWingPylonVisuals(THREE, unit, spec) {
-  if (!THREE || !unit?.rig?.rigBodyGroup || !spec?.hardpoints?.pylons?.length) return null;
-  const existing = unit.rig.rigBodyGroup.getObjectByName?.('fixed_wing_pylons_root');
-  if (existing) {
-    existing.userData?.disposePylons?.();
-    existing.removeFromParent();
-  }
-
-  const root = new THREE.Group();
-  root.name = 'fixed_wing_pylons_root';
-  const outlineMat = new THREE.MeshBasicMaterial({ color: 0x161a1d, side: THREE.BackSide });
-  const makeOutlined = (geo, mat) => {
-    const g = new THREE.Group();
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    const o = new THREE.Mesh(geo, outlineMat);
-    o.scale.setScalar(1.09);
-    o.userData.isStylizedOutline = true;
-    o.castShadow = false;
-    o.receiveShadow = false;
-    o.renderOrder = -1;
-    g.add(m, o);
-    return g;
-  };
-
-  const matAgm = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.55, metalness: 0.15 });
-  const matSeeker = new THREE.MeshStandardMaterial({ color: 0x1a1e22, roughness: 0.25, metalness: 0.6 });
-  const matBomb = new THREE.MeshStandardMaterial({ color: 0x4b5542, roughness: 0.68, metalness: 0.2 });
-  const matYellowBand = new THREE.MeshStandardMaterial({ color: 0xe3b838, roughness: 0.45, metalness: 0.1 });
-  const matPod = new THREE.MeshStandardMaterial({ color: 0x626b70, roughness: 0.6, metalness: 0.35 });
-  const matEcm = new THREE.MeshStandardMaterial({ color: 0x525b61, roughness: 0.55, metalness: 0.3 });
-
-  const agmBodyGeo = new THREE.CylinderGeometry(0.14, 0.15, 2.35, 8); agmBodyGeo.rotateX(Math.PI / 2);
-  const agmNoseGeo = new THREE.SphereGeometry(0.14, 8, 6);
-  const agmFinGeo = new THREE.BoxGeometry(0.72, 0.04, 0.55);
-  const bombBodyGeo = new THREE.CylinderGeometry(0.21, 0.22, 2.75, 8); bombBodyGeo.rotateX(Math.PI / 2);
-  const bombNoseGeo = new THREE.ConeGeometry(0.21, 0.72, 8); bombNoseGeo.rotateX(Math.PI / 2);
-  const bombBandGeo = new THREE.CylinderGeometry(0.228, 0.228, 0.16, 8); bombBandGeo.rotateX(Math.PI / 2);
-  const bombTailGeo = new THREE.BoxGeometry(0.68, 0.04, 0.52);
-  const podGeo = new THREE.CylinderGeometry(0.23, 0.23, 1.85, 10); podGeo.rotateX(Math.PI / 2);
-  const ecmGeo = new THREE.BoxGeometry(0.42, 0.36, 2.45);
-
-  const itemsByIndex = new Map();
-  for (const p of spec.hardpoints.pylons) {
-    const holder = new THREE.Group();
-    holder.name = `pylon_${p.index}_${p.ordnanceType}`;
-    holder.position.set(p.pos[0], p.pos[1], p.pos[2]);
-    if (p.ordnanceType === 'agm65') {
-      const body = makeOutlined(agmBodyGeo, matAgm);
-      const nose = new THREE.Mesh(agmNoseGeo, matSeeker); nose.position.z = 1.18;
-      const finH = new THREE.Mesh(agmFinGeo, matAgm); finH.position.z = -0.78;
-      const finV = new THREE.Mesh(agmFinGeo, matAgm); finV.rotation.z = Math.PI / 2; finV.position.z = -0.78;
-      holder.add(body, nose, finH, finV);
-    } else if (p.ordnanceType === 'gbu31') {
-      const body = makeOutlined(bombBodyGeo, matBomb);
-      const nose = makeOutlined(bombNoseGeo, matBomb); nose.position.z = 1.72;
-      const band = new THREE.Mesh(bombBandGeo, matYellowBand); band.position.z = 0.85;
-      const finH = new THREE.Mesh(bombTailGeo, matBomb); finH.position.z = -1.15;
-      const finV = new THREE.Mesh(bombTailGeo, matBomb); finV.rotation.z = Math.PI / 2; finV.position.z = -1.15;
-      holder.add(body, nose, band, finH, finV);
-    } else if (p.ordnanceType === 'rocket_pod') {
-      const pod = makeOutlined(podGeo, matPod);
-      const cap = new THREE.Mesh(agmNoseGeo, matSeeker); cap.scale.set(1.4, 1.4, 0.3); cap.position.z = 0.93;
-      holder.add(pod, cap);
-    } else {
-      holder.add(makeOutlined(ecmGeo, matEcm));
-    }
-    root.add(holder);
-    itemsByIndex.set(p.index, holder);
-  }
-  unit.rig.rigBodyGroup.add(root);
-  let disposed = false;
-  const dispose = () => {
-    if (disposed) return;
-    disposed = true;
-    root.removeFromParent();
-    for (const g of [agmBodyGeo, agmNoseGeo, agmFinGeo, bombBodyGeo, bombNoseGeo, bombBandGeo, bombTailGeo, podGeo, ecmGeo]) g.dispose();
-    for (const m of [outlineMat, matAgm, matSeeker, matBomb, matYellowBand, matPod, matEcm]) m.dispose();
-  };
-  root.userData.disposePylons = dispose;
-  return {
-    root,
-    itemsByIndex,
-    setPylonVisible(index, visible) {
-      const node = itemsByIndex.get(index);
-      if (node) node.visible = Boolean(visible);
-    },
-    resetAllVisible() {
-      for (const node of itemsByIndex.values()) node.visible = true;
-    },
-    dispose,
-  };
 }
 
 /**
@@ -1624,8 +1281,9 @@ export class FixedWingBaseController {
     return this.autoRtbOnWinchester;
   }
 
-  isAutoRtbOnWinchester() {
-    return Boolean(this.autoRtbOnWinchester);
+  isAutoRtbOnWinchester(unitOrId = null) {
+    const spec = unitOrId?.fixedWingSpec || this.getUnitState(unitOrId)?.spec;
+    return Boolean(this.autoRtbOnWinchester && !spec?.retainReconOnWinchester);
   }
 
   /**
@@ -1633,6 +1291,7 @@ export class FixedWingBaseController {
    */
   registerRearmCooldown(slug, simNowSec, durationSec = null, meta = null) {
     if (!slug) return null;
+    slug = canonicalFixedWingSlug(slug);
     const spec = getFixedWingSpec(slug);
     const dur = Math.max(5, Number.isFinite(durationSec) ? durationSec : (spec.gameStats?.rearmCooldownSec || 35));
     const now = Number.isFinite(simNowSec) ? simNowSec : 0;
@@ -1650,6 +1309,7 @@ export class FixedWingBaseController {
 
   getRearmCooldown(slug, simNowSec = 0) {
     if (!slug) return null;
+    slug = canonicalFixedWingSlug(slug);
     const entry = this.rearmCooldowns.get(slug);
     if (!entry) return null;
     const now = Number.isFinite(simNowSec) ? simNowSec : 0;
@@ -1718,6 +1378,9 @@ export class FixedWingBaseController {
         afterburnerActive: abOn,
         modeLabel: abOn ? '加力' : '满推',
       };
+    }
+    if (st.side?.recoilSec > 0 && (fs === 'orbit' || fs === 'damaged')) {
+      return { burnRate: rates.attack, throttleLevel: 0.7, afterburnerActive: false, modeLabel: '左舷射击' };
     }
     if (fs === 'strafe' || fs === 'rocket' || fs === 'bomb' || fs === 'missile' || fs === 'egress') {
       const strikePhase = st.activeStrike?.phase;
@@ -1817,6 +1480,7 @@ export class FixedWingBaseController {
 
     const weapons = spec.createWeapons().map(w => ({
       ...w,
+      dropSpacingM: w.tactical && w.actionCmd === 'bomb' ? spec.gameStats.attackSpeedMps * w.cooldownSec : undefined,
       pylonIndices: [...w.pylonIndices],
       visiblePylonIndices: [...w.pylonIndices],
       pylonCycleCursor: 0,
@@ -1867,6 +1531,8 @@ export class FixedWingBaseController {
       unit,
       spec,
       arch: fp,
+      side: isGunshipSlug(spec.slug) ? createSideControl(oc) : null,
+      patrol: null, reconSweep: null,
       flightState: hasInbound ? 'approach' : 'orbit',
       altitudeMode: 'high', // 'low' | 'high'
       orbitAutoFire: false, // 固定翼取消自动开火模式，默认且仅支持手操精准打击
@@ -1881,7 +1547,7 @@ export class FixedWingBaseController {
       inboundTangent: hasInbound && tangentInfo ? { x: tangentInfo.tangentX, z: tangentInfo.tangentZ, phase: tangentInfo.tangentPhase } : null,
       speedMps: hasInbound ? inboundSpeedMps : (spec.gameStats?.cruiseSpeedMps || fp.cruiseSpeedMps),
       pitchDeg: fp.cruiseAoaDeg ?? 2.8,
-      rollDeg: hasInbound ? 0 : -28,
+      rollDeg: hasInbound ? 0 : isGunshipSlug(spec.slug) ? 28 : -28,
       yawRate: hasInbound ? 0 : -0.42,
       heaveY: 0,
       turbulenceSeed: (this.units.size + 1) * 1.618,
@@ -1926,6 +1592,7 @@ export class FixedWingBaseController {
       lastAudioBridge: null,
       bombDroppedInRun: false,
       bombDropIntervalTimer: 0,
+      sortieCounts: weapons[0]?.tactical ? newSortieCounts(weapons) : null,
       bombPostDropTimer: 0,
       missileFiredInRun: false,
       missileFireTimer: 0,
@@ -1966,7 +1633,7 @@ export class FixedWingBaseController {
     const startY = st.orbitAltitude + (hasInbound ? (Number(effectiveInbound.altOffsetM) || 0) : 0);
     const startYaw = hasInbound
       ? (tangentInfo?.approachYaw ?? effectiveInbound.entryYaw ?? Math.atan2(oc.x - startX, oc.z - startZ))
-      : Math.atan2(-Math.sin(st.orbitPhase), Math.cos(st.orbitPhase));
+      : orbitHeading(st);
     st._lastValidPos.x = Number.isFinite(startX) ? startX : oc.x;
     st._lastValidPos.y = Number.isFinite(startY) ? startY : st.orbitAltitude;
     st._lastValidPos.z = Number.isFinite(startZ) ? startZ : oc.z;
@@ -1995,6 +1662,7 @@ export class FixedWingBaseController {
     unit.orbitRadius = st.orbitRadius;
     unit.orbitRadiusRange = [fp.minOrbitRadiusM, fp.maxOrbitRadiusM];
     unit.orbitPhase = st.orbitPhase;
+    unit.orbitTurnDir = st.side ? -1 : 1;
     unit.evacuated = false;
     unit.usesFuelConstraint = true;
     unit.roe = 'manual';
@@ -2062,16 +1730,36 @@ export class FixedWingBaseController {
    * 5A：动态设置固定翼盘旋圆心与半径（严格钳位在每机物理 [minOrbitRadiusM, maxOrbitRadiusM] 区间）。
    * 距离目标盘旋圈较远时（> orbitRadius + 120m）自动进入最高速度直飞 `sprint`，抵达切点后平顺降速进入盘旋。
    */
-  setOrbitZone(unitOrId, center, radius = null, { sprint = 'auto', audioBridge = null } = {}) {
+  setOrbitZone(unitOrId, center, radius = null, { sprint = 'auto', audioBridge = null, append = false, advancing = false } = {}) {
     const st = this.getUnitState(unitOrId);
     if (!st) return { ok: false, reason: '未找到单位' };
     if (st.evacuated || st.flightState === 'evacuated') {
       return { ok: false, reason: '战机已撤离战区，请先重新进场' };
     }
+    if (st.crashed || st.flightState === 'crashing') return { ok: false, reason: '坠毁战机无法改派' };
     if (st.bingoLockedRtb) {
       return { ok: false, bingoLocked: true, reason: '低油红线（BINGO FUEL）强制返航整备中，无法变更航线' };
     }
     const bridge = this._resolveAudioBridge(st, audioBridge);
+    if (isReconAircraft(st)) {
+      const result = planReconZone(st, center, radius, DEFAULT_BATTLEFIELD_BOUNDS, append, advancing);
+      if (result) return result;
+    }
+    if (st.side) {
+      st.unit.orbitCenter = { ...st.orbitCenter };
+      if (append && st.flightState !== 'rtb' && Number.isFinite(center?.x) && Number.isFinite(center?.z)) {
+        if (st.side.transfers.length >= 16) return { ok: false, reason: '转场队列已满' };
+        st.side.transfers.push({ center: { x: center.x, z: center.z }, radius });
+        return { ok: true, queued: true, queueLength: st.side.transfers.length };
+      }
+      releaseSideFire(st, true);
+      if (!advancing) st.side.transfers.length = 0;
+      if (st.flightState === 'approach') {
+        st.unit.deployInbound = null;
+        st.inboundTangent = null;
+        st.inboundFreeFuel = false;
+      }
+    }
     if (center && Number.isFinite(center.x) && Number.isFinite(center.z)) {
       st.orbitCenter = { x: center.x, z: center.z };
       st.unit.orbitCenter = { x: center.x, z: center.z };
@@ -2082,7 +1770,7 @@ export class FixedWingBaseController {
       st.unit.orbitRadius = clampedR;
     }
     this._stopStrafeAudioIfNeeded(st, bridge);
-    if (['approach', 'strafe', 'bomb', 'missile', 'rocket', 'sprint', 'rtb'].includes(st.flightState)) {
+    if (['approach', 'strafe', 'bomb', 'missile', 'rocket', 'sprint', 'rtb'].includes(st.flightState) || st.flightState === 'egress') {
       if (st.flightState === 'rtb' && st.rtbReason === 'winchester') {
         st.winchesterRecalled = true;
         st.winchesterState = 'winchester';
@@ -2102,7 +1790,7 @@ export class FixedWingBaseController {
       if (wantSprint && distCenter > st.orbitRadius + 24) {
         st.flightState = 'sprint';
         st.runTimer = 0;
-        st.sprintEntryPoint = computeOrbitEntryPoint(pos, st.orbitCenter, st.orbitRadius);
+        st.sprintEntryPoint = computeOrbitEntryPoint(pos, st.orbitCenter, st.orbitRadius, Boolean(st.side));
         enteredSprint = true;
       } else {
         st.sprintEntryPoint = null;
@@ -2118,6 +1806,22 @@ export class FixedWingBaseController {
       minRadius: st.arch.minOrbitRadiusM,
       maxRadius: st.arch.maxOrbitRadiusM,
     };
+  }
+
+  issueReconSweep(unitOrId, start, end) {
+    const st = this.getUnitState(unitOrId);
+    const result = orderReconSweep(st, start, end, DEFAULT_BATTLEFIELD_BOUNDS);
+    if (result.ok) this._syncUnitAttitude(st);
+    return result;
+  }
+
+  cancelReconPatrol(unitOrId) {
+    return cancelReconPatrol(this.getUnitState(unitOrId));
+  }
+
+  getReconStatus(unitOrId) {
+    const st = this.getUnitState(unitOrId);
+    return isReconAircraft(st) ? reconTelemetry(st) : null;
   }
 
   /**
@@ -2148,6 +1852,8 @@ export class FixedWingBaseController {
     if (st.evacuated || st.flightState === 'evacuated') {
       return { ok: false, reason: '战机已撤离战区' };
     }
+    if (st.side) { releaseSideFire(st, true); st.side.transfers.length = 0; }
+    if (isReconAircraft(st)) { st.patrol = null; clearReconInbound(st); }
     if (st.flightState === 'rtb') {
       if (forceLocked) {
         st.bingoLockedRtb = true;
@@ -2236,6 +1942,7 @@ export class FixedWingBaseController {
     if (st.evacuated || st.flightState === 'evacuated') {
       return { ok: false, reason: '战机已飞离战场，无法召回' };
     }
+    if (st.crashed || st.flightState === 'crashing') return { ok: false, reason: '坠毁战机无法召回' };
     if (st.bingoLockedRtb) {
       return { ok: false, bingoLocked: true, reason: '燃油触及返航红线（BINGO FUEL），强制返航整备中无法召回' };
     }
@@ -2261,6 +1968,7 @@ export class FixedWingBaseController {
   toggleAltitudeMode(unitOrId) {
     const st = this.getUnitState(unitOrId);
     if (!st) return { ok: false };
+    if (st.side) return { ok: false, reason: '炮艇盘旋高度由飞行控制管理' };
     if (st.evacuated || st.flightState === 'evacuated') {
       return { ok: false, reason: '战机已撤离战区，请先重新进场' };
     }
@@ -2321,7 +2029,7 @@ export class FixedWingBaseController {
       winchesterState: st.winchesterState || 'nominal',
       isWinchester: st.winchesterState === 'winchester' || st.winchesterState === 'rtb_winchester',
       rtbReason: st.rtbReason || 'manual',
-      autoRtbOnWinchester: Boolean(this.autoRtbOnWinchester),
+      autoRtbOnWinchester: this.isAutoRtbOnWinchester(st.unit),
     };
   }
 
@@ -2357,11 +2065,11 @@ export class FixedWingBaseController {
       st.lastEvents.push({
         type: 'winchester',
         unitId: st.unit.id,
-        autoRtb: Boolean(this.autoRtbOnWinchester && !st.winchesterRecalled),
+        autoRtb: Boolean(this.isAutoRtbOnWinchester(st.unit) && !st.winchesterRecalled),
       });
       onWinchester?.(st.unit, st);
     }
-    if (this.autoRtbOnWinchester && !st.winchesterAutoRtbTriggered && !st.winchesterRecalled) {
+    if (this.isAutoRtbOnWinchester(st.unit) && !st.winchesterAutoRtbTriggered && !st.winchesterRecalled) {
       st.winchesterAutoRtbTriggered = true;
       const bridge = this._resolveAudioBridge(st, audioBridge);
       const rtbRes = this.issueEvacuate(st.unit, {
@@ -2386,6 +2094,7 @@ export class FixedWingBaseController {
     for (const w of st.weapons) {
       if (w.canTargetGround && w.maxAmmo > 0) {
         w.ammo = 0;
+        if (w.magazineSize) w.magazineRemaining = 0;
         if (!w.keepPylonWhenEmpty) {
           w.visiblePylonIndices = [];
           for (const idx of w.pylonIndices) {
@@ -2401,7 +2110,7 @@ export class FixedWingBaseController {
       ok: true,
       winchesterState: st.winchesterState,
       flightState: st.flightState,
-      autoRtbOnWinchester: Boolean(this.autoRtbOnWinchester),
+      autoRtbOnWinchester: this.isAutoRtbOnWinchester(st.unit),
     };
   }
 
@@ -2524,7 +2233,10 @@ export class FixedWingBaseController {
     const ty = safeTerrainHeightAt(terrainSupport, tx, tz, 2.0);
 
     // 按武器真实开火距离窗及 1.0x 航速适配入航切入点（Entry Point）
-    const entryLead = resolvedCmd === 'missile'
+    // 普通航弹从平飞高度按重力落时预留入航距离，避免套用俯冲投弹的短入口。
+    const levelBomb = resolvedCmd === 'bomb' && w?.tactical && w.inputMode === 'drag_line' && !w.retarded;
+    const entryLead = levelBomb ? Math.min(w.maxRangeM, st.spec.gameStats.attackSpeedMps *
+      Math.sqrt(2 * Math.max(0, st.orbitAltitude - ty) / (GRAVITY * w.gravityScale))) : resolvedCmd === 'missile'
       ? Math.min((w?.maxRangeM || 1250) * 0.84, 1050)
       : resolvedCmd === 'rocket'
         ? Math.min((w?.maxRangeM || 1100) * 0.85, 920)
@@ -2532,7 +2244,17 @@ export class FixedWingBaseController {
           ? Math.min((w?.maxRangeM || 1000) * 0.72, 780)
           : Math.min((w?.maxRangeM || 1000) * 0.85, 850);
 
-    const entryPoint = { x: sx - dirX * entryLead, z: sz - dirZ * entryLead };
+    const reconEntryM = reconMissileEntry(st, w);
+    const entryPoint = reconEntryM !== null
+      ? { x: tx - dirX * reconEntryM, z: tz - dirZ * reconEntryM }
+      : { x: sx - dirX * entryLead, z: sz - dirZ * entryLead };
+    // 贴边走廊给机腹和左右挂架留出余量。目标坐标、投放顺序和炸点不平移。
+    const margin = w?.tactical && normalizedDrops?.length ? st.spec.size[0] / 2 : 0;
+    if (margin) {
+      const aim = bombAimPoint({ x: sx, z: sz }, margin);
+      entryPoint.x += aim.x - sx;
+      entryPoint.z += aim.z - sz;
+    }
     const attackYaw = Math.atan2(dirX, dirZ);
 
     // 严格判断当前飞机是否已经处于攻击走廊延长线后方且航向基本对齐（机炮为固定机鼻武器，要求更严）
@@ -2551,24 +2273,26 @@ export class FixedWingBaseController {
     const minAlignDist = Math.max((w?.minRangeM || 160) + 220, isStrafeLike ? 420 : 340);
     const alreadyAlignedFar = isStrafeLike
       ? (!forceTransit && alongBack >= minAlignDist && crossTrackErr <= 44 && headingErr <= 22 * DEG2RAD && curDistToStart <= (w?.maxRangeM || 1000) + 260)
-      : (!forceTransit && dotAlign > 0.78 && curDist >= (w?.minRangeM || 160) + 180 && headingErr <= 32 * DEG2RAD);
+      : (!forceTransit && (!levelBomb || alongBack >= entryLead) && dotAlign > 0.78 && curDist >= (w?.minRangeM || 160) + 180 && headingErr <= 32 * DEG2RAD);
 
     const strafeWidthM = Number(w?.strafeWidthM) || ((Number(w?.splashOuterM) || 10) * 2);
     const roundsPerM = Number(w?.roundsPerMeter) || 0.85;
     const plannedStrafeRounds = resolvedCmd === 'strafe'
-      ? Math.min(w?.ammo || 1150, Math.max(48, Math.round(axisLen * roundsPerM)))
+      ? Math.min(w.ammo, w.strafeRoundsMax ?? w.ammo, Math.max(w.strafeRoundsMin ?? 48, Math.round(axisLen * roundsPerM)))
       : (w?.salvoCount || 1);
 
     return {
-      cmd: resolvedCmd,
+      cmd: resolvedCmd, tactical: !!w?.tactical,
       weaponId: w?.id || 'gau8_30mm',
       startPos: { x: sx, y: ty, z: sz },
       endPos: { x: ex, y: ty, z: ez },
       targetPos: { x: tx, y: ty, z: tz },
-      dropPoints: normalizedDrops,
+      dropPoints: normalizedDrops, margin,
       nextDropIdx: 0,
       missileTargets: resolvedCmd === 'missile' ? (normalizedMissiles || [{ x: tx, y: ty, z: tz }]) : null,
       nextMissileIdx: 0,
+      missileRunSpeedMps: resolvedCmd === 'missile' ? (st.spec.gameStats?.attackSpeedMps || st.arch.attackSpeedMps) * 0.92 : 0,
+      reloadSec: w?.cooldownSec || 0,
       axisLen,
       strafeWidthM,
       strafeHalfWidthM: strafeWidthM * 0.5,
@@ -2576,7 +2300,8 @@ export class FixedWingBaseController {
       attackDir: { x: dirX, z: dirZ },
       attackYaw,
       entryPoint,
-      phase: alreadyAlignedFar ? (isStrafeLike ? 'align' : 'run') : 'transit',
+      reconEntryM,
+      phase: alreadyAlignedFar && (reconEntryM === null || curDist <= w.maxRangeM) ? (isStrafeLike ? 'align' : 'run') : 'transit',
       alignStableTimer: 0,
       goAroundCount: 0,
       maxRangeM: w?.maxRangeM || 1000,
@@ -2590,15 +2315,10 @@ export class FixedWingBaseController {
   getPlannedWeaponTargetCount(unitOrId, weaponId = 'agm65_maverick') {
     const st = (unitOrId && unitOrId.unit && unitOrId.spec) ? unitOrId : this.getUnitState(unitOrId);
     if (!st) return 0;
+    if (st.side) return st.side.queue.reduce((n, q) => n + (!weaponId || q.weapon.id === weaponId ? q.remaining : 0), 0);
     const countPlan = (p) => {
       if (!p || (weaponId && p.weaponId !== weaponId)) return 0;
-      if (p.cmd === 'missile' && Array.isArray(p.missileTargets)) {
-        return Math.max(0, p.missileTargets.length - (p.nextMissileIdx || 0));
-      }
-      if (p.cmd === 'bomb' && Array.isArray(p.dropPoints)) {
-        return Math.max(0, p.dropPoints.length - (p.nextDropIdx || 0));
-      }
-      return 1;
+      return pendingWeaponCount(p, st);
     };
     let total = countPlan(st.activeStrike);
     for (const q of st.strikeQueue) {
@@ -2631,39 +2351,32 @@ export class FixedWingBaseController {
     }
     const bridge = this._resolveAudioBridge(st, audioBridge);
 
-    if (st.crashed) {
-      this.triggerCommand(st.unit, 'reset', targetPos, { simNowSec, terrainSupport, audioBridge: bridge, vfxEngine });
-    }
+    if (st.crashed || st.flightState === 'crashing') return { ok: false, reason: st.side ? '炮艇已损毁' : '飞机已损毁' };
+    if (st.spec.reconOnly) return { ok: false, reason: '纯侦察无人机不携带对地武器' };
 
+    if (!weaponId && st.weapons.filter(w => w.actionCmd === cmd && w.canTargetGround).length > 1) {
+      return { ok: false, reason: '请选择具体弹种后下达任务' };
+    }
     const w = weaponId ? this._getWeapon(st, weaponId) : this._getWeaponByCmd(st, cmd);
     if (!w || !w.canTargetGround) return { ok: false, reason: '该武器不支持对地打击' };
+    if (isReconAircraft(st) && !validReconStrike(cmd, targetPos, missileTargets, dropPoints, DEFAULT_BATTLEFIELD_BOUNDS)) {
+      return { ok: false, reason: '请点选战区内的导弹目标' };
+    }
     if (w.ammo <= 0) {
       return { ok: false, ammoExhausted: true, ammo: 0, plannedCount: 0, reason: `${w.name} 已无余弹，请先重置或返航补弹` };
     }
 
-    // 战争迷雾制导锁定规则（fog-of-war-v1）：
-    // - 锁定/制导类武器（missile / requiresLiveVision）强制要求目标位于实时己方视野 R 内（支持 UAV 照射协同）；
-    // - 坐标面杀伤类武器（strafe / rocket / bomb）允许对灰雾区或未探索区盲射。
-    const effectiveFogQuery = typeof fogQuery === 'function'
-      ? fogQuery
-      : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
-    if (effectiveFogQuery) {
-      const checkPts = Array.isArray(missileTargets) && missileTargets.length > 0
-        ? missileTargets
-        : (targetPos ? [targetPos] : []);
-      for (const pt of checkPts) {
-        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.z)) continue;
-        const access = evaluateWeaponFogAccess(w, pt, effectiveFogQuery);
-        if (!access.allowed) {
-          return {
-            ok: false,
-            fogBlocked: true,
-            fogState: access.fogState,
-            reason: access.reason,
-          };
-        }
-      }
+    if (st.side) {
+      if (cmd && w.actionCmd !== cmd) return { ok: false, reason: '武器与打击指令不匹配' };
+      return orderSideFire(st, w, targetPos || startPos || dropPoints?.[0], { queue });
     }
+
+    const reserved = queue ? this.getPlannedWeaponTargetCount(st, w.id) : 0;
+    const dropIndexOffset = queue && w.actionCmd === 'bomb' ? nextDropOffset(st) : 0;
+    const checked = validateStrikeOrder(w, { cmd, targetPos, startPos, endPos, dropPoints, missileTargets, dropIndexOffset },
+      reserved, DEFAULT_BATTLEFIELD_BOUNDS, fogQuery || this.fogQuery);
+    if (!checked.ok) return checked;
+    dropPoints = checked.dropPoints;
 
     const toWorldPt = (pt) => ({
       x: pt.x,
@@ -2711,7 +2424,9 @@ export class FixedWingBaseController {
           && candidate.cmd === 'missile'
           && candidate.weaponId === w.id
           && canFitActiveRun
-          && canMergeMissileIntoPlan(candidate, ptWorld, refPos, { maxAngleDeg: 40, maxPerPass: 6 })
+          && canMergeMissileIntoPlan(candidate, ptWorld, refPos, {
+            remainingSec: isCurrentActive && candidate.phase === 'run' ? w.cooldownRemaining : 0,
+          })
         ) {
           if (!Array.isArray(candidate.missileTargets)) {
             candidate.missileTargets = candidate.targetPos ? [{ ...candidate.targetPos }] : [];
@@ -2763,10 +2478,12 @@ export class FixedWingBaseController {
     const plans = [];
 
     if (hasMultiDrops) {
-      const capped = dropPoints.slice(0, Math.max(1, w.ammo));
-      const batches = groupDropPointsIntoCorridors(capped, 42, 460);
-      for (let bi = 0; bi < batches.length; bi += 1) {
-        plans.push(this._buildStrikePlan(st, { cmd, weaponId: w.id, dropPoints: batches[bi], terrainSupport, forceTransit: bi > 0 }));
+      let offset = dropIndexOffset;
+      for (const batch of groupBombPoints(w, dropPoints)) {
+        const plan = this._buildStrikePlan(st, { cmd, weaponId: w.id, dropPoints: batch, terrainSupport, forceTransit: offset > 0 });
+        plan.dropIndexOffset = offset;
+        offset += batch.length;
+        plans.push(plan);
       }
     } else if (hasMultiMissiles) {
       const cappedMissiles = missileTargets
@@ -2793,6 +2510,10 @@ export class FixedWingBaseController {
       plans.push(this._buildStrikePlan(st, { cmd, weaponId: w.id, startPos, endPos, targetPos, terrainSupport }));
     }
 
+    if (w.actionCmd === 'strafe' || w.actionCmd === 'rocket') {
+      plans[0].plannedStrafeRounds = Math.min(checked.available, plans[0].plannedStrafeRounds);
+    }
+    const acceptedDrops = dropPoints?.length || 0;
     if (queue && (st.activeStrike || st.strikeQueue.length > 0)) {
       for (const p of plans) {
         p.phase = 'transit';
@@ -2802,7 +2523,7 @@ export class FixedWingBaseController {
         ok: true,
         queued: true,
         queueLength: st.strikeQueue.length,
-        corridorBatches: plans.length,
+        acceptedDrops, corridorBatches: plans.length,
         plannedCount: this.getPlannedWeaponTargetCount(st, w.id),
         ammo: w.ammo,
         flightState: st.flightState,
@@ -2823,7 +2544,7 @@ export class FixedWingBaseController {
     return {
       ok: true,
       queued: false,
-      corridorBatches: plans.length,
+      acceptedDrops, corridorBatches: plans.length,
       queueLength: st.strikeQueue.length,
       plannedCount: this.getPlannedWeaponTargetCount(st, w.id),
       ammo: w.ammo,
@@ -2835,6 +2556,7 @@ export class FixedWingBaseController {
 
   _activateStrikePlan(st, plan, { useFastApproach = false, terrainSupport = null, audioBridge = null } = {}) {
     this._stopStrafeAudioIfNeeded(st, audioBridge);
+    if (isReconAircraft(st)) clearReconInbound(st);
     st.activeStrike = plan;
     st.flightState = plan.cmd;
     st.targetPos = { ...plan.targetPos };
@@ -2869,10 +2591,15 @@ export class FixedWingBaseController {
       } else {
         const d = Math.hypot(plan.targetPos.x - p.x, plan.targetPos.z - p.z);
         const dot = d > 1 ? (((plan.targetPos.x - p.x) / d) * plan.attackDir.x + ((plan.targetPos.z - p.z) / d) * plan.attackDir.z) : -1;
-        if (dot > 0.78 && d >= (w?.minRangeM || 160) + 180 && headingErr <= 32 * DEG2RAD) {
+        if (dot > 0.78 && d >= (w?.minRangeM || 160) + 180 && headingErr <= 32 * DEG2RAD && (!plan.reconEntryM || d <= w.maxRangeM)) {
           plan.phase = 'run';
         }
       }
+    }
+
+    if (plan.tactical && !useFastApproach) {
+      plan.entryPath = null;
+      plan.phase = 'transit';
     }
 
     // 4A：仅在调试页显式启用「快速近距入航」时才把飞机拉近到入航点，正式指令绝不瞬移！
@@ -2900,6 +2627,7 @@ export class FixedWingBaseController {
    * 兼容快捷指令入口：approach | orbit | strafe | rocket | bomb | missile | flare | smoke | crash | resetAmmo | reset | toggleAltitude
    */
   triggerCommand(unitOrId, cmd, targetPos = null, {
+    weaponId = null,
     simNowSec = 0,
     terrainSupport = null,
     audioBridge = null,
@@ -2917,6 +2645,41 @@ export class FixedWingBaseController {
     }
     const bridge = this._resolveAudioBridge(st, audioBridge);
 
+    // 战术支援机只有显式重置才能恢复。快捷指令也必须先通过实战状态检查。
+    if (st.side || st.weapons[0]?.tactical) {
+      if (cmd !== 'reset' && (st.crashed || st.flightState === 'crashing')) return { ok: false, reason: '飞机已损毁' };
+      if (st.bingoLockedRtb && ['approach', 'orbit', 'sprint'].includes(cmd)) {
+        return { ok: false, bingoLocked: true, reason: '低油强制返航中' };
+      }
+    }
+    if (isReconAircraft(st)) {
+      if (cmd !== 'reset' && (st.crashed || st.flightState === 'crashing')) return { ok: false, reason: '无人机已损毁' };
+      if (cmd === 'approach' && st.bingoLockedRtb) return { ok: false, bingoLocked: true, reason: '低油强制返航中' };
+      if (cmd === 'orbit') return this.setOrbitZone(st.unit, targetPos || st.orbitCenter, null, { sprint: st.reconSweep ? 'auto' : false, audioBridge: bridge });
+      if (['reset', 'approach', 'crash'].includes(cmd)) { st.patrol = null; clearReconInbound(st); }
+    }
+    if (st.side) {
+      if (st.weapons.some(w => w.actionCmd === cmd)) return this.issueStrikeCommand(st.unit, { cmd, weaponId, targetPos, queue });
+      if (['strafe','rocket','bomb','missile'].includes(cmd)) return { ok: false, reason: '炮艇只能使用当前侧射挂载' };
+      if (cmd === 'stopFire' || cmd === 'abortSide') {
+        releaseSideFire(st, true);
+        if (cmd === 'abortSide') {
+          st.side.transfers.length = 0;
+          st.unit.orbitCenter = { ...st.orbitCenter };
+          if (st.flightState === 'rtb') return this.cancelEvacuate(st.unit, { audioBridge: bridge });
+          if (st.flightState === 'sprint') {
+            const { position: p, rotation } = st.unit.node;
+            const center = { x: p.x + Math.cos(rotation.y) * st.orbitRadius, z: p.z - Math.sin(rotation.y) * st.orbitRadius };
+            return this.setOrbitZone(st.unit, center, st.orbitRadius, { sprint: false, audioBridge: bridge });
+          }
+        }
+        return { ok: true };
+      }
+      if (['reset', 'resetAmmo', 'crash', 'approach', 'orbit'].includes(cmd)) {
+        releaseSideFire(st, true);
+        st.side.transfers.length = 0;
+      }
+    }
     if (cmd === 'toggleAltitude') return this.toggleAltitudeMode(st.unit);
     if (cmd === 'toggleAutoFire') {
       return {
@@ -2930,7 +2693,9 @@ export class FixedWingBaseController {
     const tx = Number.isFinite(targetPos?.x) ? targetPos.x : st.orbitCenter.x;
     const tz = Number.isFinite(targetPos?.z) ? targetPos.z : st.orbitCenter.z;
     const ty = Number.isFinite(targetPos?.y) ? targetPos.y : safeTerrainHeightAt(terrainSupport, tx, tz, 2.0);
-    st.targetPos = { x: tx, y: ty, z: tz };
+    // 排队或拒绝打击时，当前航段的目标保持不变。由实际启动的打击计划更新目标。
+    const strike = ['strafe', 'rocket', 'bomb', 'missile'].includes(cmd);
+    if (!strike) st.targetPos = { x: tx, y: ty, z: tz };
 
     if (cmd === 'reset' || cmd === 'resetAmmo') {
       this._stopStrafeAudioIfNeeded(st, bridge);
@@ -2942,8 +2707,12 @@ export class FixedWingBaseController {
         w.visiblePylonIndices = [...w.pylonIndices];
         w.pylonCycleCursor = 0;
         w.cooldownRemaining = 0;
+        if (w.magazineSize) w.magazineRemaining = w.magazineSize;
+        w.burstActive = false;
       }
       st.pylonVisuals?.resetAllVisible?.();
+      if (st.tacticalEvents) st.tacticalEvents.length = 0;
+      if (st.sortieCounts) st.sortieCounts = newSortieCounts(st.weapons);
       st.winchesterState = 'nominal';
       st.winchesterNotified = false;
       st.winchesterAutoRtbTriggered = false;
@@ -2997,17 +2766,18 @@ export class FixedWingBaseController {
         st.orbitRadius = st.arch.orbitRadiusM;
         st.orbitAltitude = st.spec.gameStats?.highAltitudeM || st.arch.cruiseAltitudeM;
         st.orbitPhase = 0.4;
+        if (st.side) st.side = createSideControl(st.orbitCenter);
         st.unit.orbitCenter = { ...st.orbitCenter };
         st.unit.orbitRadius = st.orbitRadius;
         st.speedMps = st.spec.gameStats?.cruiseSpeedMps || st.arch.cruiseSpeedMps;
         st.pitchDeg = st.arch.cruiseAoaDeg ?? 2.8;
-        st.rollDeg = -28;
+        st.rollDeg = st.side ? 28 : -28;
         st.yawRate = -0.42;
         const sx = st.orbitCenter.x + Math.cos(st.orbitPhase) * st.orbitRadius;
         const sz = st.orbitCenter.z + Math.sin(st.orbitPhase) * st.orbitRadius;
         if (st.unit.node?.position) {
           st.unit.node.position.set(sx, st.orbitAltitude, sz);
-          st.unit.node.rotation.y = Math.atan2(-Math.sin(st.orbitPhase), Math.cos(st.orbitPhase));
+          st.unit.node.rotation.y = orbitHeading(st);
           st.unit.node.updateMatrixWorld?.(true);
         }
         this._syncUnitAttitude(st);
@@ -3022,7 +2792,7 @@ export class FixedWingBaseController {
       return this.cancelEvacuate(st.unit, { audioBridge: bridge });
     }
 
-    if (st.crashed && cmd !== 'crash') {
+    if (st.crashed && !strike && cmd !== 'crash') {
       this.triggerCommand(st.unit, 'reset', targetPos, { simNowSec, terrainSupport, audioBridge, vfxEngine });
     }
 
@@ -3140,8 +2910,8 @@ export class FixedWingBaseController {
             Math.max(st.orbitAltitude, ty + 170),
             tz + Math.sin(st.orbitPhase) * st.orbitRadius,
           );
-          st.unit.node.rotation.y = Math.atan2(-Math.sin(st.orbitPhase), Math.cos(st.orbitPhase));
-          st.rollDeg = -28;
+          st.unit.node.rotation.y = orbitHeading(st);
+          st.rollDeg = st.side ? 28 : -28;
           st.pitchDeg = st.arch.cruiseAoaDeg ?? 2.8;
           this._syncUnitAttitude(st);
         }
@@ -3149,23 +2919,12 @@ export class FixedWingBaseController {
       return { ok: true, flightState: st.flightState };
     }
 
-    if (['strafe', 'rocket', 'bomb', 'missile'].includes(cmd)) {
-      const w = this._getWeaponByCmd(st, cmd);
-      // 快捷测试若弹药归零，自动重填该武器方便连续体验
-      if (w && w.ammo <= 0) {
-        w.ammo = w.maxAmmo;
-        w.visiblePylonIndices = [...w.pylonIndices];
-        w.pylonCycleCursor = 0;
-        for (const idx of w.pylonIndices) st.pylonVisuals?.setPylonVisible(idx, true);
-        st.winchesterState = 'nominal';
-        st.winchesterNotified = false;
-        st.winchesterAutoRtbTriggered = false;
-        st.winchesterRecalled = false;
-        this._syncUnitWeaponSummary(st);
-      }
+    if (strike) {
+      const w = weaponId ? this._getWeapon(st, weaponId) : this._getWeaponByCmd(st, cmd);
+      if (weaponId && w?.actionCmd !== cmd) return { ok: false, reason: '武器与打击指令不匹配' };
       return this.issueStrikeCommand(
         st.unit,
-        { cmd, weaponId: w?.id, startPos, endPos, dropPoints, targetPos: { x: tx, y: ty, z: tz }, queue, fastApproach },
+        { cmd, weaponId, startPos, endPos, dropPoints, targetPos: targetPos ?? { x: tx, y: ty, z: tz }, queue, fastApproach },
         { simNowSec, terrainSupport, audioBridge, vfxEngine },
       );
     }
@@ -3179,12 +2938,13 @@ export class FixedWingBaseController {
   getOrbitTransitPath(unitOrId) {
     const st = (unitOrId && unitOrId.unit && unitOrId.spec) ? unitOrId : this.getUnitState(unitOrId);
     if (!st || !st.unit?.node?.position || st.crashed) return null;
+    if (st.reconSweep && st.reconSweep.phase !== 'return') return null;
     if (st.activeStrike || !['orbit', 'approach', 'damaged', 'sprint'].includes(st.flightState)) return null;
     const pos = st.unit.node.position;
     const dCenter = Math.hypot(pos.x - st.orbitCenter.x, pos.z - st.orbitCenter.z);
     const orbitR = clamp(st.orbitRadius, st.arch.minOrbitRadiusM, st.arch.maxOrbitRadiusM);
     if (st.flightState !== 'sprint' && Math.abs(dCenter - orbitR) <= 14) return null;
-    const entryPoint = computeOrbitEntryPoint(pos, st.orbitCenter, orbitR);
+    const entryPoint = computeOrbitEntryPoint(pos, st.orbitCenter, orbitR, Boolean(st.side));
     const spd = Math.max(30, st.speedMps || st.spec.gameStats?.cruiseSpeedMps || st.arch.cruiseSpeedMps);
     const dist = Math.hypot(entryPoint.x - pos.x, entryPoint.z - pos.z);
     return {
@@ -3227,13 +2987,13 @@ export class FixedWingBaseController {
         : (q.cmd === 'missile' && qTarget ? [{ ...qTarget }] : []);
       list.push({
         cmd: q.cmd,
-        weaponId: q.weaponId,
+        weaponId: q.weaponId, modelLabel: w?.modelLabel,
         weaponKind: w?.kind || q.cmd,
         inputMode: w?.inputMode || 'drag_line',
         startPos: q.startPos ? { ...q.startPos } : null,
         endPos: q.endPos ? { ...q.endPos } : null,
         targetPos: { ...qTarget },
-        dropPoints: remainingDrops,
+        dropPoints: remainingDrops, dropIndexOffset: (q.dropIndexOffset || 0) + (q.nextDropIdx || 0), requiresLiveVision: !!w?.requiresLiveVision,
         missileTargets: remainingMissiles,
         strafeWidthM: q.strafeWidthM || w?.strafeWidthM || ((w?.splashOuterM || 10) * 2),
         splashOuterM: w?.splashOuterM || 12,
@@ -3321,14 +3081,14 @@ export class FixedWingBaseController {
         lockLost: Boolean(s.lockLost),
         lockLostRemainSec: s.lockLost ? Math.max(0, Number((1.2 - (s.lockLostTimer || 0)).toFixed(1))) : 0,
         approachCurve,
-        weaponId: s.weaponId,
+        weaponId: s.weaponId, modelLabel: weapon?.modelLabel,
         weaponKind: weapon?.kind || s.cmd,
         inputMode: weapon?.inputMode || 'drag_line',
         planePos: { x: pos.x, y: pos.y, z: pos.z },
         cruiseAltY: st.orbitAltitude || pos.y || 185,
         entryPoint: { x: s.entryPoint.x, z: s.entryPoint.z },
         points: pts,
-        dropPoints: remainingDrops,
+        dropPoints: remainingDrops, dropIndexOffset: (s.dropIndexOffset || 0) + (s.nextDropIdx || 0), requiresLiveVision: !!weapon?.requiresLiveVision,
         missileTargets: remainingMissiles,
         queuedStrikes,
         startPos: s.startPos,
@@ -3728,12 +3488,20 @@ export class FixedWingBaseController {
         this._stepProjectiles(st, dt, simNowSec, { terrainSupport, vfxEngine, audioBridge: bridge, targets, onTargetImpact, resolveDirectSegmentHit });
         return st;
       }
+    } else if (st.reconSweep && st.reconSweep.phase !== 'return') {
+      st.speedMps = lerp(st.speedMps, attackSpd, expAlpha(2.6, dt));
+      st.yawRate = flyReconSweep(st, st.speedMps * dt) / dt;
+      const alt = Math.max(st.orbitAltitude, aheadGroundMaxY + st.arch.minRecoveryClearanceM, groundUnder + 110);
+      pos.y = lerp(pos.y, alt, expAlpha(2.0, dt));
+      targetRollDeg = st.yawRate * RAD2DEG + turbRollDeg;
+      targetPitchDeg = cruiseAoaBase + (alt - pos.y) * 0.14;
+      st.heaveY = turbHeaveM;
     } else if (st.flightState === 'sprint') {
       // 高速直飞转场：最高速度直线切入新盘旋圈几何切点，临近切点平滑降速自动切入标准盘旋
       st.runTimer += dt;
       const oc = st.orbitCenter;
       const r = clamp(st.orbitRadius, st.arch.minOrbitRadiusM, st.arch.maxOrbitRadiusM);
-      const entryPt = computeOrbitEntryPoint(pos, oc, r);
+      const entryPt = computeOrbitEntryPoint(pos, oc, r, Boolean(st.side));
       st.sprintEntryPoint = entryPt;
       const dx = entryPt.x - pos.x;
       const dz = entryPt.z - pos.z;
@@ -3767,8 +3535,10 @@ export class FixedWingBaseController {
         this.triggerAfterburnerAndSonicBoom(st.unit, simNowSec, { vfxEngine, audioBridge: bridge });
       }
 
-      if (distEntry <= 38 || (Math.abs(distCenter - r) <= 18 && distEntry <= 62)) {
+      // 大半径时，圈内前视点随飞机一起前移。抵达圆周后交由 L1 接管，避免永远追逐前视点。
+      if (((st.side || isReconAircraft(st)) && distCenter <= r + 16) || distEntry <= 38 || (Math.abs(distCenter - r) <= 18 && distEntry <= 62)) {
         st.flightState = st.damagedSmokeActive ? 'damaged' : 'orbit';
+        st.reconSweep = null;
         st.sprintEntryPoint = null;
         st.orbitPhase = Math.atan2(pos.z - oc.z, pos.x - oc.x);
         st.unit.orbitPhase = st.orbitPhase;
@@ -3840,7 +3610,7 @@ export class FixedWingBaseController {
         maxOrbitRadius: st.arch.maxOrbitRadiusM,
         maxTurnRateRad: st.arch.maxTurnRateRad,
         maxBankDeg: st.arch.maxBankDeg,
-        defaultOrbitRadius: st.arch.orbitRadiusM || 150,
+        defaultOrbitRadius: st.arch.orbitRadiusM || 150, leftOrbit: Boolean(st.side),
         cruiseSpeedMps: cruiseSpd,
       });
       const yawStep = clamp(l1.yawRateCmd * dt, -st.arch.maxTurnRateRad * dt, st.arch.maxTurnRateRad * dt);
@@ -3872,22 +3642,26 @@ export class FixedWingBaseController {
       // SCAV-26：transit / align 入航阶段同步刷新制导锁定状态，便于 2D 标绘层即时提示「失锁等待点亮」
       if (plan.cmd === 'missile' && plan.phase !== 'run') {
         const wPre = this._getWeapon(st, plan.weaponId);
-        const preFogQuery = typeof fogQuery === 'function'
-          ? fogQuery
-          : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
-        if (wPre && preFogQuery) {
+        if (wPre) {
           const mTargetsPre = Array.isArray(plan.missileTargets) && plan.missileTargets.length > 0
             ? plan.missileTargets
             : [plan.targetPos];
           const curPrePt = mTargetsPre[Math.min(plan.nextMissileIdx || 0, mTargetsPre.length - 1)] || plan.targetPos;
-          const preAccess = evaluateWeaponFogAccess(wPre, curPrePt, preFogQuery);
+          const preAccess = evaluateWeaponFogAccess(wPre, curPrePt, fogQuery || this.fogQuery);
           plan.lockLost = !preAccess.allowed;
           if (!plan.lockLost) plan.lockLostTimer = 0;
         }
       }
 
       // 阶段 A：transit — 真实无瞬移拉圆弧飞向走廊延长线入口点 Entry Point
-      if (plan.phase === 'transit') {
+      if (plan.phase === 'transit' && plan.tactical) {
+        st.speedMps = lerp(st.speedMps, attackSpd, expAlpha(2.6, dt));
+        st.yawRate = flyTacticalEntry(st, plan, st.speedMps * dt) / dt;
+        const alt = Math.max(st.orbitAltitude, safeMinY + 45);
+        pos.y = lerp(pos.y, alt, expAlpha(1.8, dt));
+        targetRollDeg = clamp(st.yawRate * RAD2DEG, -st.arch.maxBankDeg, st.arch.maxBankDeg);
+        targetPitchDeg = clamp((alt - pos.y) * 0.14, -10, 10);
+      } else if (plan.phase === 'transit') {
         const wT = this._getWeapon(st, plan.weaponId);
         const ex = plan.entryPoint.x - pos.x;
         const ez = plan.entryPoint.z - pos.z;
@@ -3916,7 +3690,11 @@ export class FixedWingBaseController {
           && crossErr <= 52
           && headingErr <= 30 * DEG2RAD;
 
-        if (distEntry <= 78 || inBackCorridor || st.runTimer > 18) {
+        const distanceToTarget = Math.hypot(tx - pos.x, tz - pos.z);
+        const rollIn = plan.reconEntryM
+          ? distanceToTarget >= plan.reconEntryM - 16 && distanceToTarget <= wT.maxRangeM
+          : distEntry <= 78 || inBackCorridor || st.runTimer > 18;
+        if (rollIn) {
           plan.phase = (plan.cmd === 'strafe' || plan.cmd === 'rocket') ? 'align' : 'run';
           plan.alignStableTimer = 0;
           st.runTimer = 0;
@@ -3982,9 +3760,10 @@ export class FixedWingBaseController {
         }
       } else {
         // 阶段 B：run — 对准目标并按该武器真实 [minRangeM, maxRangeM] 执行俯冲扫射/齐射/投弹/导弹
-        const curDropPt = plan.cmd === 'bomb' && Array.isArray(plan.dropPoints) && plan.dropPoints.length > 0
+        const dropTarget = plan.cmd === 'bomb' && Array.isArray(plan.dropPoints) && plan.dropPoints.length > 0
           ? plan.dropPoints[Math.min(plan.nextDropIdx || 0, plan.dropPoints.length - 1)]
           : null;
+        const curDropPt = dropTarget && plan.margin ? bombAimPoint(dropTarget, plan.margin) : dropTarget;
         const curMissilePt = plan.cmd === 'missile' && Array.isArray(plan.missileTargets) && plan.missileTargets.length > 0
           ? plan.missileTargets[Math.min(plan.nextMissileIdx || 0, plan.missileTargets.length - 1)]
           : null;
@@ -4035,7 +3814,14 @@ export class FixedWingBaseController {
             && (horizDist >= w.minRangeM || endHorizDist >= w.minRangeM - 15)
             && pos.y >= safeMinY - 2;
 
-          if (inEnvelope && w && w.ammo > 0 && st.strafeRoundsFired < targetRounds) {
+          if (w.tactical && inEnvelope && w.ammo > 0 && st.strafeRoundsFired < targetRounds) {
+            const muzzle = localRigToWorld(st.unit, w.muzzleLocal, this._tmpPos);
+            const velocity = { x: Math.sin(nextYaw) * st.speedMps * Math.cos(diveRad),
+              y: st.speedMps * Math.sin(diveRad), z: Math.cos(nextYaw) * st.speedMps * Math.cos(diveRad) };
+            fireGunPulses(st, plan, w, dt, simNowSec, muzzle, velocity, terrainSupport, bridge, vfxEngine,
+              options => this._spawnProjectile(st, options));
+            this._syncUnitWeaponSummary(st);
+          } else if (!w.tactical && inEnvelope && w.ammo > 0 && st.strafeRoundsFired < targetRounds) {
             // 现实 GAU-8/A 约 45 kN 后坐力（相当于单台 TF34 推力）：开火时轻微减速并叠加机身高频微震
             st.strafeRecoilActive = true;
             st.speedMps = lerp(st.speedMps, Math.max(cruiseSpd * 0.92, attackSpd - 7.5), expAlpha(4.2, dt));
@@ -4147,14 +3933,15 @@ export class FixedWingBaseController {
           pos.y = Math.max(safeMinY + 18, pos.y + st.speedMps * Math.sin(diveRad) * dt);
 
           const inEnvelope = aligned && horizDist <= w.maxRangeM && horizDist >= w.minRangeM;
-          if (inEnvelope && w && w.ammo > 0 && st.rocketsFiredInRun < w.salvoCount) {
+          const salvo = Math.min(w.salvoCount, plan.plannedStrafeRounds);
+          if (inEnvelope && w.ammo > 0 && st.rocketsFiredInRun < salvo) {
             st.rocketFireTimer += dt;
             this._tmpVel.x = Math.sin(nextYaw) * st.speedMps * Math.cos(diveRad);
             this._tmpVel.y = st.speedMps * Math.sin(diveRad);
             this._tmpVel.z = Math.cos(nextYaw) * st.speedMps * Math.cos(diveRad);
             const planeVel = this._tmpVel;
             let frameSalvoIdx = 0;
-            while (st.rocketFireTimer >= w.cooldownSec && w.ammo > 0 && st.rocketsFiredInRun < w.salvoCount) {
+            while (st.rocketFireTimer + 1e-9 >= w.cooldownSec && w.ammo > 0 && st.rocketsFiredInRun < salvo) {
               st.rocketFireTimer -= w.cooldownSec;
               w.ammo -= 1;
               st.rocketsFiredInRun += 1;
@@ -4164,7 +3951,7 @@ export class FixedWingBaseController {
               if (pylon?.pos) {
                 this._tmpLocalOrigin[0] = pylon.pos[0];
                 this._tmpLocalOrigin[1] = pylon.pos[1];
-                this._tmpLocalOrigin[2] = pylon.pos[2] + 0.95;
+                this._tmpLocalOrigin[2] = pylon.pos[2] + (pylon.launchOffsetZ ?? 0.95);
               } else {
                 const podSide = st.rocketsFiredInRun % 2 === 0 ? 1 : -1;
                 this._tmpLocalOrigin[0] = podSide * 4.71;
@@ -4177,20 +3964,22 @@ export class FixedWingBaseController {
                 delayOffsetMs: salvoOffsetMs,
                 gain: 0.85,
                 powerTier: 'medium',
-                dedupKey: 'hydra70_launch',
+                dedupKey: st.unit.id + '_' + w.id,
                 minIntervalMs: frameSalvoIdx === 0 ? 40 : 0,
               });
               frameSalvoIdx += 1;
-              const tAxis = (st.rocketsFiredInRun - 1) / Math.max(1, w.salvoCount - 1);
+              const tAxis = (st.rocketsFiredInRun - 1) / Math.max(1, salvo - 1);
               const hitX = lerp(plan.startPos.x, plan.endPos.x, tAxis) + Math.sin(st.rocketsFiredInRun * 1.9) * 7.5;
               const hitZ = lerp(plan.startPos.z, plan.endPos.z, tAxis) + Math.cos(st.rocketsFiredInRun * 2.7) * 7.5;
               const hitY = safeTerrainHeightAt(terrainSupport, hitX, hitZ, ty) + 0.3;
+              if (w.tactical) st.lastEvents.push({ type: 'rocket_fired', weaponId: w.id,
+                origin: { ...origin }, pylonIndex: pylon?.index ?? -1, targetPos: { x: hitX, y: hitY, z: hitZ } });
               this._spawnProjectile(st, {
                 kind: 'rocket',
                 weapon: w,
                 origin: { ...origin },
                 target: { x: hitX, y: hitY, z: hitZ },
-                launchSpeed: Math.max(85, st.speedMps),
+                launchSpeed: w.tactical ? w.projectileSpeedMps : Math.max(85, st.speedMps),
                 speed: w.projectileSpeedMps || 450,
                 boostAccelSec: w.boostAccelSec ?? 0.65,
                 guided: true,
@@ -4199,19 +3988,23 @@ export class FixedWingBaseController {
               vfxEngine?.spawnMissileLaunchSmoke?.(origin, { x: Math.sin(nextYaw), y: Math.sin(diveRad), z: Math.cos(nextYaw) }, simNowSec, planeVel);
             }
           }
-          if (st.rocketsFiredInRun >= w.salvoCount || horizDist < w.minRangeM - 10 || st.runTimer > 9.0) {
+          if (st.rocketsFiredInRun >= salvo || w.ammo <= 0 || horizDist < w.minRangeM - 10 || st.runTimer > 9.0) {
             this._enterEgress(st, simNowSec, bridge);
           }
         } else if (plan.cmd === 'bomb') {
-          st.speedMps = lerp(st.speedMps, attackSpd * 0.94, expAlpha(2.5, dt));
-          targetPitchDeg = aligned ? -12 : -5;
+          const level = w.tactical && w.inputMode === 'drag_line';
+          st.speedMps = lerp(st.speedMps, level ? attackSpd : attackSpd * 0.94, expAlpha(2.5, dt));
+          targetPitchDeg = level ? 0 : aligned ? -12 : -5;
           targetRollDeg = clamp(st.yawRate * RAD2DEG * 0.85, -38, 38);
           const diveRad = targetPitchDeg * DEG2RAD;
           pos.x += Math.sin(nextYaw) * st.speedMps * Math.cos(diveRad) * dt;
           pos.z += Math.cos(nextYaw) * st.speedMps * Math.cos(diveRad) * dt;
           pos.y = Math.max(safeMinY + 45, pos.y + st.speedMps * Math.sin(diveRad) * dt);
 
-          st.bombDropIntervalTimer = Math.max(0, (st.bombDropIntervalTimer || 0) - dt);
+          // 保留冷却跨帧时多走的这一小段，避免长线每枚都额外多飞一帧。
+          const interval = st.bombDropIntervalTimer || 0;
+          const excess = interval > 0 && w.tactical ? Math.max(0, dt - interval) : 0;
+          st.bombDropIntervalTimer = Math.max(0, interval - dt);
           if (st.bombDroppedInRun) {
             st.bombPostDropTimer = (st.bombPostDropTimer || 0) + dt;
           }
@@ -4227,21 +4020,24 @@ export class FixedWingBaseController {
           const initVy = st.speedMps * Math.sin(diveRad) - 4.0;
           const vDown = Math.max(0, -initVy);
           const tFall = (-vDown + Math.sqrt(vDown * vDown + 2 * gEff * dy)) / Math.max(1.0, gEff);
-          const releaseLead = clamp(st.speedMps * Math.cos(diveRad) * tFall * 0.92, w.minRangeM, w.maxRangeM);
+          const releaseLead = clamp(st.speedMps * Math.cos(diveRad) * tFall * (w.retarded ? 0.5 : level ? 1 : 0.92), w.minRangeM, w.maxRangeM);
 
-          const canDropNow = Boolean(activeDrop)
+          const ready = Boolean(activeDrop)
             && !st.bombDroppedInRun
-            && st.bombDropIntervalTimer <= 0
+            && st.bombDropIntervalTimer <= 1e-8 && w.cooldownRemaining <= 1e-8
             && w
             && w.ammo > 0
             && ((aligned && horizDist <= releaseLead + 32) || horizDist <= 96);
 
-          if (canDropNow) {
+          const nextMount = st.spec.hardpoints.pylons[w.visiblePylonIndices[0]];
+          const origin = ready && localRigToWorld(st.unit, nextMount?.pos || w.muzzleLocal, this._tmpVecA);
+          const canDropNow = ready && (!w.tactical || (nextMount && insideBattlefield(origin)));
+          const authorized = canDropNow && checkDropLock(st, plan, w, activeDrop, fogQuery || this.fogQuery, onStrikeLockLost);
+          if (authorized) {
             w.ammo -= 1;
             const pylon = this._consumePylon(st, w);
             this._syncUnitWeaponSummary(st);
 
-            const origin = localRigToWorld(st.unit, pylon?.pos || w.muzzleLocal, this._tmpVecA);
             const planeVel = {
               x: Math.sin(nextYaw) * st.speedMps * Math.cos(diveRad),
               y: initVy,
@@ -4257,15 +4053,19 @@ export class FixedWingBaseController {
               ballistic: true,
               simNowSec,
             });
-            audioBridge?.scheduleWorldEvent?.('BA_DropBomb', origin, { gain: 0.82, powerTier: 'small' });
-            audioBridge?.startOrdnanceWhistle?.(bombProj.id, origin, planeVel, {
+            if (level) setUnguidedFall(bombProj, GRAVITY, w.retarded);
+            bridge?.scheduleWorldEvent?.(w.fireAudioKey || 'BA_DropBomb', origin, { gain: 0.82, powerTier: 'small' });
+            bridge?.startOrdnanceWhistle?.(bombProj.id, origin, planeVel, {
               key: w.whistleAudioKey || 'BA_Whistle_Bomb_Big',
               maxDurationSec: Math.min(6.5, tFall * 1.15),
             });
-            st.lastEvents.push({ type: 'bomb_dropped', weaponId: w.id, pylonIndex: pylon?.index ?? -1, dropIndex: nextIdx });
-
+            st.lastEvents.push({ type: 'bomb_dropped', weaponId: w.id, pylonIndex: pylon?.index ?? -1,
+              dropIndex: (plan.dropIndexOffset || 0) + nextIdx, targetPos: { ...activeDrop }, origin: { ...origin } });
+            st.bombDropIntervalTimer = w.tactical ? Math.max(0, w.cooldownSec - excess) : 0.22;
+            if (w.tactical) w.cooldownRemaining = st.bombDropIntervalTimer;
+          }
+          if (canDropNow) {
             plan.nextDropIdx = nextIdx + 1;
-            st.bombDropIntervalTimer = 0.22;
             if (plan.nextDropIdx < dropList.length && w.ammo > 0) {
               const upcoming = dropList[plan.nextDropIdx];
               const upY = safeTerrainHeightAt(terrainSupport, upcoming.x, upcoming.z, ty);
@@ -4282,7 +4082,7 @@ export class FixedWingBaseController {
             this._enterEgress(st, simNowSec, bridge);
           }
         } else if (plan.cmd === 'missile') {
-          st.speedMps = lerp(st.speedMps, attackSpd * 0.92, expAlpha(2.5, dt));
+          st.speedMps = lerp(st.speedMps, plan.missileRunSpeedMps, expAlpha(2.5, dt));
           targetPitchDeg = aligned ? -9 : -4;
           targetRollDeg = clamp(st.yawRate * RAD2DEG * 0.85, -38, 38);
           const diveRad = targetPitchDeg * DEG2RAD;
@@ -4307,11 +4107,8 @@ export class FixedWingBaseController {
           const seekerAligned = nextMIdx === 0 ? aligned : (Math.abs(yawDiff) < 42 * DEG2RAD);
 
           // SCAV-26：发射窗口实时复核战争迷雾锁定状态，失锁绝不盲发扣弹，宽限 1.2s 等待 UAV 复照，超时/逼近近限则中止
-          const stepFogQuery = typeof fogQuery === 'function'
-            ? fogQuery
-            : (typeof this.fogQuery === 'function' ? this.fogQuery : null);
-          const fogCheck = (!st.missileFiredInRun && activeTarget && w && stepFogQuery)
-            ? evaluateWeaponFogAccess(w, activeTarget, stepFogQuery)
+          const fogCheck = !st.missileFiredInRun && activeTarget && w
+            ? evaluateWeaponFogAccess(w, activeTarget, fogQuery || this.fogQuery)
             : null;
           let lockLostAborted = false;
           if (fogCheck && !fogCheck.allowed) {
@@ -4335,6 +4132,7 @@ export class FixedWingBaseController {
               if (typeof onStrikeLockLost === 'function') {
                 onStrikeLockLost(st.unit, lockEvt, st);
               }
+              lockLostAborted = true;
               plan.nextMissileIdx = nextMIdx + 1;
               plan.lockLost = false;
               plan.lockLostTimer = 0;
@@ -4346,7 +4144,6 @@ export class FixedWingBaseController {
               } else {
                 st.missileFiredInRun = true;
                 st.missilePostFireTimer = 0.65;
-                lockLostAborted = true;
               }
             }
           } else {
@@ -4360,6 +4157,7 @@ export class FixedWingBaseController {
             && !lockLostAborted
             && activeTarget
             && st.missileFireTimer <= 0
+            && w.cooldownRemaining <= 0
             && seekerAligned
             && horizDist <= w.maxRangeM
             && horizDist >= w.minRangeM
@@ -4388,9 +4186,9 @@ export class FixedWingBaseController {
               simNowSec,
             });
             vfxEngine?.spawnMissileLaunchSmoke?.(origin, { x: Math.sin(nextYaw), y: Math.sin(diveRad), z: Math.cos(nextYaw) }, simNowSec, planeVel);
-            audioBridge?.scheduleWorldEvent?.(w.fireAudioKey, origin, { gain: 0.88, powerTier: 'medium' });
+            bridge?.scheduleWorldEvent?.(w.fireAudioKey, origin, { gain: 0.88, powerTier: 'medium' });
             st.lastEvents.push({
-              type: 'missile_fired',
+              type: 'missile_fired', origin: { ...origin },
               weaponId: w.id,
               pylonIndex: pylon?.index ?? -1,
               targetIndex: nextMIdx,
@@ -4399,6 +4197,7 @@ export class FixedWingBaseController {
 
             plan.nextMissileIdx = nextMIdx + 1;
             st.missileFireTimer = w.cooldownSec || 0.40;
+            if (isReconAircraft(st) || w.tactical) w.cooldownRemaining = st.missileFireTimer;
 
             if (plan.nextMissileIdx < mTargets.length && w.ammo > 0) {
               const upcoming = mTargets[plan.nextMissileIdx];
@@ -4412,7 +4211,9 @@ export class FixedWingBaseController {
           }
 
           const tooCloseAbort = !st.missileFiredInRun && horizDist < w.minRangeM - 15;
-          if (tooCloseAbort && (plan.nextMissileIdx || 0) < mTargets.length && w && w.ammo > 0) {
+          const runExpired = st.runTimer > 10.0 + Math.max(0, mTargets.length - 1) * 1.5;
+          // 改令、装填或等候复照会改变原窗口。保留所有仍未发射的点，已取消的失锁点已越过游标。
+          if ((tooCloseAbort || (w.tactical && runExpired)) && plan.nextMissileIdx < mTargets.length && w.ammo > 0) {
             const leftover = mTargets.slice(plan.nextMissileIdx || 0);
             const requeuePlan = this._buildStrikePlan(st, {
               cmd: 'missile',
@@ -4426,13 +4227,12 @@ export class FixedWingBaseController {
             st.missileFiredInRun = true;
           }
 
-          const maxMissileRunSec = 10.0 + Math.max(0, mTargets.length - 1) * 1.5;
           if (
             (st.missileFiredInRun && st.missilePostFireTimer >= 0.65)
             || (w && w.ammo <= 0)
             || (!activeTarget && st.runTimer > 0.8)
             || tooCloseAbort
-            || st.runTimer > maxMissileRunSec
+            || runExpired
           ) {
             this._enterEgress(st, simNowSec, bridge);
           }
@@ -4556,7 +4356,27 @@ export class FixedWingBaseController {
       st.bingoState = 'rtb_bingo';
     }
 
+    if (st.side) {
+      st.side.impactAge = (st.side.impactAge ?? Infinity) + dt;
+      st.side.shotAge = (st.side.shotAge ?? Infinity) + dt;
+      st.unit.rig?.gunshipRig?.step(dt, st.side, this._sampleTerrainY(terrainSupport, st.side.aim.x, st.side.aim.z, 0));
+      st.side.recoilSec = Math.max(0, (st.side.recoilSec || 0) - dt);
+      stepSideControl(st, dt, (weapon, shot) => {
+        const target = { ...shot, y: this._sampleTerrainY(terrainSupport, shot.x, shot.z, 0) };
+        const origin = st.unit.rig?.gunshipRig?.fire(weapon.id, target) ?? localRigToWorld(st.unit, weapon.muzzleLocal);
+        const p = this._spawnProjectile(st, { weapon, kind: weapon.inputMode === 'side_point' ? 'shell105' : 'tracer30mm', origin, target, simNowSec });
+        const dir = { x: p.vx / p.speed, y: p.vy / p.speed, z: p.vz / p.speed };
+        const heavy = weapon.inputMode === 'side_point';
+        st.side.shotAge = 0;
+        sideDischarge(vfxEngine, bridge, st, weapon, origin, dir, simNowSec);
+        st.muzzleGlow?.pulse?.(origin, heavy ? 1 : 0.53);
+        st.strafeRecoilActive = true;
+        st.side.recoilSec = heavy ? 0.6 : 0.25;
+        this._syncUnitWeaponSummary(st);
+      }, next => this.setOrbitZone(st.unit, next.center, next.radius, { advancing: true, audioBridge: bridge }));
+    }
     this._evaluateWinchesterState(st, { simNowSec, audioBridge: bridge, onWinchester });
+    if (st.patrol) stepReconPatrol(st, simNowSec, (center, radius) => this.setOrbitZone(st.unit, center, radius, { advancing: true, audioBridge: bridge }));
     bridge?.syncAfterburnerAudio?.(
       st.unit.id,
       pos,
@@ -4691,8 +4511,9 @@ export class FixedWingBaseController {
     const launchSpeed = opts.launchSpeed || maxSpeed;
     const p = {
       id: `${st.unit.id}_proj_${this._projSeq}`,
-      kind: opts.kind,
+      kind: opts.kind, caliberMm: w.caliberMm,
       weaponId: w.id || opts.weaponId || 'gau8_30mm',
+      blastRadiusM: w.tactical && w.kind !== 'autocannon' ? w.splashOuterM : 0,
       x: opts.origin.x,
       y: opts.origin.y,
       z: opts.origin.z,
@@ -4710,7 +4531,7 @@ export class FixedWingBaseController {
       speed: launchSpeed,
       boostAccelSec: Number.isFinite(opts.boostAccelSec) ? opts.boostAccelSec : (w.boostAccelSec || 0),
       gravityScale: Number.isFinite(opts.gravityScale) ? opts.gravityScale : (w.gravityScale ?? 1.0),
-      roundIndex: opts.roundIndex || st.projectiles.length,
+      roundIndex: st.side ? st.side.shots : (opts.roundIndex || st.projectiles.length),
       traveledDist: 0,
       ballistic: Boolean(opts.ballistic),
       guided: Boolean(opts.guided),
@@ -4719,16 +4540,16 @@ export class FixedWingBaseController {
       tracerColor: opts.tracerColor || (this.tracerColorMode !== 'red' ? this.tracerColorMode : w.tracerColor) || 'red',
       isTracer: opts.isTracer !== false,
       isCompanion: Boolean(opts.isCompanion),
-      damage: Number.isFinite(opts.damageOverride) ? opts.damageOverride : (w.damage || 60),
+      damage: Number.isFinite(opts.damageOverride) ? opts.damageOverride : (w.damage ?? 60),
       pen: Number.isFinite(opts.pen)
         ? opts.pen
         : (Number.isFinite(w.pen) ? w.pen : (Number.isFinite(w.sourceRef?.pen) ? w.sourceRef.pen : 0)),
       canBlastThroughWalls: opts.canBlastThroughWalls ?? w.canBlastThroughWalls ?? true,
-      splashInnerM: w.splashInnerM || 4,
-      splashOuterM: w.splashOuterM || 12,
+      splashInnerM: w.splashInnerM ?? 4,
+      splashOuterM: w.splashOuterM ?? 12,
       edgeMultiplier: w.edgeMultiplier ?? 0.25,
       age: 0,
-      maxLife: opts.ballistic ? 12.0 : 6.0,
+      maxLife: opts.ballistic ? 12 : w.tactical ? Math.max(6, Math.hypot(w.maxRangeM, st.orbitAltitude) / maxSpeed + (w.boostAccelSec || 0) + 1) : 6,
       trailTimer: 0,
       trailDistAcc: 0,
     };
@@ -4825,7 +4646,11 @@ export class FixedWingBaseController {
         continue;
       }
 
-      if (p.ballistic) {
+      if (p.retarded) {
+        slowBomb(p, dt, GRAVITY);
+      } else if (p.levelFall) {
+        p.vy -= GRAVITY * p.gravityScale * dt;
+      } else if (p.ballistic) {
         const gEff = GRAVITY * (p.gravityScale || 1.0);
         p.vy -= gEff * dt;
         const dx = p.targetX - p.x;
@@ -4861,7 +4686,7 @@ export class FixedWingBaseController {
       const prevY = p.y;
       const prevZ = p.z;
       p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      p.y += p.vy * dt + (p.levelFall ? 0.5 * GRAVITY * p.gravityScale * dt * dt : 0);
       p.z += p.vz * dt;
       const segDx = p.x - prevX;
       const segDy = p.y - prevY;
@@ -4902,13 +4727,13 @@ export class FixedWingBaseController {
           }
         }
       } else if (p.kind === 'rocket') {
-        // 路线 A：Hydra 70 密集齐射走 64 段连续共享顶点 Mk 66 细锐轻烟带（不再飞行途中撒零散圆烟泡）
+        // 火箭使用同一个烟带池，口径只影响画面粗细。
         if (p.age <= 1.65) {
           vfxEngine?.emitMissileTrailRibbon?.(
             p.id,
             { x: endX, y: endY, z: endZ },
             'rocket_smoke',
-            simNowSec,
+            simNowSec, p.caliberMm,
           );
         }
       } else if (p.kind === 'gbu31') {
@@ -5114,27 +4939,31 @@ export class FixedWingBaseController {
         if (p.kind === 'gbu31') {
           audioBridge?.stopOrdnanceWhistle?.(p.id, { impactPos });
         }
-        if (p.explosionTier !== 'none') {
-          vfxEngine?.spawnExplosion?.(impactPos, p.explosionTier, { x: p.vx, y: p.vy, z: p.vz }, simNowSec);
-        }
-        if (p.impactAudioKey) {
-          const isTracer = p.kind === 'tracer30mm';
-          if (isTracer) {
-            if (i % 3 === 0) {
+        if (st.side) {
+          sideImpact(vfxEngine, audioBridge, st, p, impactPos, simNowSec);
+        } else {
+          if (p.explosionTier !== 'none') {
+            vfxEngine?.spawnExplosion?.(impactPos, p.explosionTier, { x: p.vx, y: p.vy, z: p.vz }, simNowSec, p.blastRadiusM);
+          }
+          if (p.impactAudioKey) {
+            const isTracer = p.kind === 'tracer30mm';
+            if (isTracer) {
+              if (i % 3 === 0) {
+                audioBridge?.scheduleWorldEvent?.(p.impactAudioKey, impactPos, {
+                  maxDelayMs: 420,
+                  gain: 0.55,
+                  shakeTier: p.explosionTier,
+                  powerTier: 'medium',
+                });
+                audioBridge?.triggerGroundImpactCrack?.(impactPos, { gain: 0.42 });
+              }
+            } else {
               audioBridge?.scheduleWorldEvent?.(p.impactAudioKey, impactPos, {
-                maxDelayMs: 420,
-                gain: 0.55,
+                gain: p.explosionTier === 'heavy' ? 1.0 : p.explosionTier === 'medium' ? 0.85 : 0.55,
                 shakeTier: p.explosionTier,
-                powerTier: 'medium',
+                powerTier: p.explosionTier === 'heavy' ? 'heavy' : 'medium',
               });
-              audioBridge?.triggerGroundImpactCrack?.(impactPos, { gain: 0.42 });
             }
-          } else {
-            audioBridge?.scheduleWorldEvent?.(p.impactAudioKey, impactPos, {
-              gain: p.explosionTier === 'heavy' ? 1.0 : p.explosionTier === 'medium' ? 0.85 : 0.55,
-              shakeTier: p.explosionTier,
-              powerTier: p.explosionTier === 'heavy' ? 'heavy' : 'medium',
-            });
           }
         }
         if (typeof onTargetImpact === 'function' && p.damage > 0) {
@@ -5169,6 +4998,7 @@ export class FixedWingBaseController {
       }
     }
     st.projectiles = alive;
+    recordTacticalEvents(st, simNowSec);
   }
 
   getUnitTelemetry(unitOrId) {
@@ -5183,6 +5013,7 @@ export class FixedWingBaseController {
       role: st.unit.role,
       archetype: st.spec.archetype,
       attackBehaviors: [...st.spec.attackBehaviors],
+      ...reconTelemetry(st),
       position: [Number(pos.x.toFixed(2)), Number(pos.y.toFixed(2)), Number(pos.z.toFixed(2))],
       yaw: Number((st.unit.node?.rotation?.y || 0).toFixed(4)),
       anim: {
@@ -5204,7 +5035,7 @@ export class FixedWingBaseController {
       orbitAutoFire: false,
       manualFireOnly: true,
       fastApproachMode: this.fastApproachMode,
-      strikeQueueLength: st.strikeQueue.length,
+      strikeQueueLength: st.side?.queue.length ?? st.strikeQueue.length,
       predictedPath: this.getPredictedFlightPath(st.unit),
       hp: st.unit.hp ?? st.spec.gameStats.hp,
       maxHp: st.unit.maxHp ?? st.spec.gameStats.hp,
@@ -5221,7 +5052,7 @@ export class FixedWingBaseController {
       winchesterState: st.winchesterState || 'nominal',
       isWinchester: st.winchesterState === 'winchester' || st.winchesterState === 'rtb_winchester',
       rtbReason: st.rtbReason || 'manual',
-      autoRtbOnWinchester: Boolean(this.autoRtbOnWinchester),
+      autoRtbOnWinchester: this.isAutoRtbOnWinchester(st.unit),
       ejectionTriggered: Boolean(st.ejectionTriggered),
       throttleLevel: Number((st.throttleLevel ?? 0.55).toFixed(2)),
       afterburnerActive: Boolean(st.afterburnerActive),
@@ -5239,6 +5070,26 @@ export class FixedWingBaseController {
     };
   }
 
+  // 供常驻开发面板和验收脚本只读查看当前架次，事件由仿真帧产生。
+  getTacticalState(unitOrId) {
+    const st = this.getUnitState(unitOrId);
+    if (!st?.weapons[0]?.tactical) return null;
+    const pylons = st.pylonVisuals;
+    const mounts = st.spec.hardpoints.pylons.map(({ index, weaponId, pos, internal = false }) => ({
+      index, weaponId, internal, pos: [...pos], visible: pylons?.itemsByIndex.get(index)?.visible ?? null,
+    }));
+    return {
+      ...this.getUnitTelemetry(unitOrId), weapons: this.getWeaponsTelemetry(unitOrId),
+      counts: structuredClone(st.sortieCounts),
+      mounts, activeStrike: !!st.activeStrike, events: structuredClone(st.tacticalEvents || []),
+      hiddenStock: pylons?.hiddenStock || 0,
+      inFlight: st.projectiles.map(p => ({
+        id: p.id, weaponId: p.weaponId, x: p.x, y: p.y, z: p.z, vx: p.vx, vz: p.vz,
+        targetX: p.targetX, targetZ: p.targetZ, age: p.age,
+      })),
+    };
+  }
+
   getWeaponsTelemetry(unitOrId) {
     const st = this.getUnitState(unitOrId);
     if (!st) return [];
@@ -5250,156 +5101,54 @@ export class FixedWingBaseController {
       bomb: '制导航弹',
       ecm_pod: '干扰吊舱',
     };
-    return st.weapons.map(w => ({
-      id: w.id,
-      name: w.name,
-      modelLabel: w.modelLabel || w.name || w.shortLabel,
-      categoryLabel: w.categoryLabel || fallbackCategory[w.kind] || '',
-      shortLabel: w.shortLabel || w.name,
-      hotkey: w.hotkey || '',
-      kind: w.kind,
-      actionCmd: w.actionCmd || '',
-      inputMode: w.inputMode || 'drag_line',
-      ammo: w.ammo,
-      maxAmmo: w.maxAmmo,
-      salvoCount: w.salvoCount || 1,
-      minRangeM: w.minRangeM || 0,
-      maxRangeM: w.maxRangeM || 0,
-      burstAxisLenM: w.burstAxisLenM || 0,
-      defaultStrafeLenM: w.defaultStrafeLenM || w.burstAxisLenM || 0,
-      strafeLenMinM: w.strafeLenMinM || 0,
-      strafeLenMaxM: w.strafeLenMaxM || 0,
-      strafeWidthM: w.strafeWidthM || 0,
-      damage: w.damage || 0,
-      projectileSpeedMps: w.projectileSpeedMps || 0,
-      boostAccelSec: w.boostAccelSec || 0,
-      gravityScale: w.gravityScale ?? 0,
-      splashInnerM: w.splashInnerM || 0,
-      splashOuterM: w.splashOuterM || 0,
-      edgeMultiplier: w.edgeMultiplier ?? 0.25,
-      explosionTier: w.explosionTier || 'medium',
-      canTargetAir: Boolean(w.canTargetAir),
-      canTargetGround: Boolean(w.canTargetGround),
-      tracerEveryN: w.tracerEveryN || 0,
-      combatMixRatio: Array.isArray(w.combatMixRatio) ? [...w.combatMixRatio] : null,
-      pylonIndices: [...w.pylonIndices],
-      visiblePylonCount: w.visiblePylonIndices.length,
-      gunAcousticPreset: w.gunAcousticPreset ? { ...w.gunAcousticPreset } : null,
-      sourceRef: w.sourceRef ? { ...w.sourceRef } : null,
-    }));
+    return st.weapons.map(w => {
+      const plannedCount = this.getPlannedWeaponTargetCount(st, w.id);
+      return {
+        plannedCount, availableAmmo: Math.max(0, w.ammo - plannedCount), tactical: !!w.tactical,
+        requiresLiveVision: !!w.requiresLiveVision, dropSpacingM: w.dropSpacingM,
+        nextDropOffset: w.actionCmd === 'bomb' ? nextDropOffset(st) : 0,
+        strafeRoundsMin: w.strafeRoundsMin, strafeRoundsMax: w.strafeRoundsMax, roundsPerMeter: w.roundsPerMeter,
+        id: w.id,
+        name: w.name,
+        modelLabel: w.modelLabel || w.name || w.shortLabel,
+        categoryLabel: w.categoryLabel || fallbackCategory[w.kind] || '',
+        shortLabel: w.shortLabel || w.name,
+        hotkey: w.hotkey || '',
+        kind: w.kind,
+        actionCmd: w.actionCmd || '',
+        inputMode: w.inputMode || 'drag_line',
+        ammo: w.ammo,
+        maxAmmo: w.maxAmmo,
+        salvoCount: w.salvoCount || 1,
+        minRangeM: w.minRangeM || 0,
+        maxRangeM: w.maxRangeM || 0,
+        burstAxisLenM: w.burstAxisLenM || 0,
+        defaultStrafeLenM: w.defaultStrafeLenM || w.burstAxisLenM || 0,
+        strafeLenMinM: w.strafeLenMinM || 0,
+        strafeLenMaxM: w.strafeLenMaxM || 0,
+        strafeWidthM: w.strafeWidthM || 0,
+        damage: w.damage || 0,
+        projectileSpeedMps: w.projectileSpeedMps || 0,
+        boostAccelSec: w.boostAccelSec || 0,
+        gravityScale: w.gravityScale ?? 0,
+        splashInnerM: w.splashInnerM || 0,
+        splashOuterM: w.splashOuterM || 0,
+        edgeMultiplier: w.edgeMultiplier ?? 0.25,
+        explosionTier: w.explosionTier || 'medium',
+        canTargetAir: Boolean(w.canTargetAir),
+        canTargetGround: Boolean(w.canTargetGround),
+        tracerEveryN: w.tracerEveryN || 0,
+        combatMixRatio: Array.isArray(w.combatMixRatio) ? [...w.combatMixRatio] : null,
+        pylonIndices: [...w.pylonIndices],
+        visiblePylonCount: w.visiblePylonIndices.length,
+        cooldownRemaining: w.cooldownRemaining, cooldownSec: w.cooldownSec,
+        caliberMm: w.caliberMm, magazineSize: w.magazineSize, magazineRemaining: w.magazineRemaining,
+        reloadSec: w.reloadSec, burstActive: w.burstActive,
+        gunAcousticPreset: w.gunAcousticPreset ? { ...w.gunAcousticPreset } : null,
+        sourceRef: w.sourceRef ? { ...w.sourceRef } : null,
+      };
+    });
   }
-}
-
-/**
- * 3A：将《Ebbtide》航弹连点序列按飞行走廊顺滑性分组（大拐角 > maxAngleDeg 或超跨距 > maxHopM 自动拆入下一趟队列）
- * @param {Array<{x:number,y?:number,z:number}>} points
- * @param {number} [maxAngleDeg=42]
- * @param {number} [maxHopM=460]
- * @returns {Array<Array<{x:number,y:number,z:number}>>}
- */
-export function groupDropPointsIntoCorridors(points, maxAngleDeg = 42, maxHopM = 460) {
-  if (!Array.isArray(points) || points.length === 0) return [];
-  const valid = points
-    .filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.z))
-    .map(p => ({ x: p.x, y: Number.isFinite(p.y) ? p.y : 2.0, z: p.z }));
-  if (valid.length <= 1) return valid.length ? [valid] : [];
-
-  const cosThreshold = Math.cos((Math.max(10, Math.min(120, maxAngleDeg)) * Math.PI) / 180);
-  const batches = [];
-  let cur = [valid[0]];
-  let corridorDir = null;
-
-  for (let i = 1; i < valid.length; i += 1) {
-    const pt = valid[i];
-    const prev = cur[cur.length - 1];
-    const dx = pt.x - prev.x;
-    const dz = pt.z - prev.z;
-    const segLen = Math.hypot(dx, dz);
-
-    if (segLen < 1.5) {
-      cur.push(pt);
-      continue;
-    }
-
-    const ux = dx / segLen;
-    const uz = dz / segLen;
-
-    if (!corridorDir) {
-      if (segLen > maxHopM) {
-        batches.push(cur);
-        cur = [pt];
-        corridorDir = null;
-      } else {
-        corridorDir = { x: ux, z: uz };
-        cur.push(pt);
-      }
-      continue;
-    }
-
-    const dotMain = ux * corridorDir.x + uz * corridorDir.z;
-    if (dotMain < cosThreshold || segLen > maxHopM) {
-      batches.push(cur);
-      cur = [pt];
-      corridorDir = null;
-    } else {
-      cur.push(pt);
-    }
-  }
-
-  if (cur.length > 0) batches.push(cur);
-  return batches;
-}
-
-/**
- * V2.4：判断新增导弹点能否并入既有导弹趟次（前方 ±maxAngleDeg 扇区同走廊且单趟总数 <= maxPerPass 时合并连射；大偏角/反向点拆趟）。
- * @param {object} plan
- * @param {{ x: number, y?: number, z: number }} newTarget
- * @param {{ x: number, z: number } | null} refPos
- * @param {{ maxAngleDeg?: number, maxPerPass?: number }} [opts]
- * @returns {boolean}
- */
-export function canMergeMissileIntoPlan(plan, newTarget, refPos = null, { maxAngleDeg = 40, maxPerPass = 6 } = {}) {
-  if (!plan || plan.cmd !== 'missile' || !newTarget || !Number.isFinite(newTarget.x) || !Number.isFinite(newTarget.z)) {
-    return false;
-  }
-  const existing = Array.isArray(plan.missileTargets) && plan.missileTargets.length > 0
-    ? plan.missileTargets
-    : (plan.targetPos ? [plan.targetPos] : []);
-  if (existing.length >= Math.max(1, maxPerPass)) return false;
-
-  const first = existing[0] || plan.targetPos;
-  const anchor = (refPos && Number.isFinite(refPos.x) && Number.isFinite(refPos.z))
-    ? refPos
-    : (plan.entryPoint || first);
-  if (!anchor || !first) return false;
-
-  let dirX = Number(plan.attackDir?.x);
-  let dirZ = Number(plan.attackDir?.z);
-  const dLen = Math.hypot(dirX || 0, dirZ || 0);
-  if (dLen > 1e-4) {
-    dirX /= dLen;
-    dirZ /= dLen;
-  } else {
-    const fdx = first.x - anchor.x;
-    const fdz = first.z - anchor.z;
-    const fl = Math.hypot(fdx, fdz);
-    if (fl < 1e-4) return false;
-    dirX = fdx / fl;
-    dirZ = fdz / fl;
-  }
-
-  const dx = newTarget.x - anchor.x;
-  const dz = newTarget.z - anchor.z;
-  const dist = Math.hypot(dx, dz);
-  if (dist < 1.0) return false;
-
-  const forwardProj = dx * dirX + dz * dirZ;
-  const minForwardM = Math.max(80, (Number(plan.minRangeM) || 250) * 0.45);
-  if (forwardProj < minForwardM) return false;
-
-  const dot = forwardProj / dist;
-  const cosThreshold = Math.cos((clamp(maxAngleDeg, 5, 90) * Math.PI) / 180);
-  return dot >= cosThreshold;
 }
 
 /**
@@ -5409,85 +5158,23 @@ export function canMergeMissileIntoPlan(plan, newTarget, refPos = null, { maxAng
  * @param {number} orbitRadius
  * @returns {{ x: number, z: number }}
  */
-export function computeOrbitEntryPoint(planePos, orbitCenter, orbitRadius = 150) {
+export function computeOrbitEntryPoint(planePos, orbitCenter, orbitRadius = 150, leftOrbit = false) {
   const cx = Number(orbitCenter?.x) || 0;
   const cz = Number(orbitCenter?.z) || 0;
   const r = Math.max(40, Number(orbitRadius) || 150);
-  const px = Number(planePos?.x) || cx;
-  const pz = Number(planePos?.z) || cz;
+  const px = Number.isFinite(planePos?.x) ? planePos.x : cx;
+  const pz = Number.isFinite(planePos?.z) ? planePos.z : cz;
   const dx = px - cx;
   const dz = pz - cz;
   const d = Math.hypot(dx, dz);
   if (d <= r + 8) {
     // 处于圈内或贴近圆周：顺着逆时针绕飞增量方向投影至前方圆周点
     const alpha = d > 1 ? Math.atan2(dz, dx) : 0;
-    const theta = alpha + 0.45;
+    const theta = alpha + (leftOrbit ? -0.45 : 0.45);
     return { x: cx + Math.cos(theta) * r, z: cz + Math.sin(theta) * r };
   }
   const alpha = Math.atan2(dz, dx);
   const delta = Math.acos(clamp(r / d, -1, 1));
-  const theta = alpha + delta;
+  const theta = alpha + (leftOrbit ? -delta : delta);
   return { x: cx + Math.cos(theta) * r, z: cz + Math.sin(theta) * r };
-}
-
-/**
- * SCAV-26：统一只读判定固定翼武器在指定目标点的战争迷雾锁定 / 盲射许可（下令校验、发射窗口与 2D 标绘层唯一同源）。
- * - 制导锁定类武器（actionCmd === 'missile' || requiresLiveVision）：强制要求目标位于实时己方视野 R 内；
- * - 坐标面杀伤类武器（strafe / rocket / bomb）：允许对迷雾或未探索区盲射。
- * @param {{ name?: string, shortLabel?: string, actionCmd?: string, kind?: string, requiresLiveVision?: boolean } | null} weaponSpec
- * @param {{ x: number, z: number } | null} targetPos
- * @param {((wx: number, wz: number) => { visible?: boolean, explored?: boolean } | null) | null} fogQuery
- */
-export function evaluateWeaponFogAccess(weaponSpec, targetPos, fogQuery) {
-  const requiresLiveVision = Boolean(
-    weaponSpec && (weaponSpec.actionCmd === 'missile' || weaponSpec.kind === 'missile' || weaponSpec.kind === 'agm' || weaponSpec.requiresLiveVision === true)
-  );
-  const label = weaponSpec?.name || weaponSpec?.shortLabel || '制导武器';
-  if (typeof fogQuery !== 'function' || !targetPos || !Number.isFinite(targetPos.x) || !Number.isFinite(targetPos.z)) {
-    return {
-      requiresLiveVision,
-      fogState: 'visible',
-      allowed: true,
-      fogBlocked: false,
-      blindFire: false,
-      shortTag: requiresLiveVision ? '视野锁定' : '',
-      reason: '',
-    };
-  }
-  const vis = fogQuery(targetPos.x, targetPos.z);
-  const isVisible = !vis || vis.visible !== false;
-  const isExplored = !vis || vis.explored !== false;
-  const fogState = isVisible ? 'visible' : (isExplored ? 'explored' : 'unexplored');
-
-  if (requiresLiveVision && !isVisible) {
-    return {
-      requiresLiveVision: true,
-      fogState,
-      allowed: false,
-      fogBlocked: true,
-      blindFire: false,
-      shortTag: '迷雾禁锁 · 需侦察点亮',
-      reason: `${label} 为精确制导锁定武器，目标位于战争迷雾外（请先派无人机或侦察部队点亮目标区）`,
-    };
-  }
-  if (!requiresLiveVision && !isVisible) {
-    return {
-      requiresLiveVision: false,
-      fogState,
-      allowed: true,
-      fogBlocked: false,
-      blindFire: true,
-      shortTag: '坐标盲射',
-      reason: '',
-    };
-  }
-  return {
-    requiresLiveVision,
-    fogState: 'visible',
-    allowed: true,
-    fogBlocked: false,
-    blindFire: false,
-    shortTag: requiresLiveVision ? '视野锁定' : '',
-    reason: '',
-  };
 }

@@ -262,7 +262,8 @@ export function registerDeployTableModule(rt) {
       chBadge.textContent = spec.channelLabel || (rec.channel === 'plane' ? '固定翼' : (rec.channel === 'heli' ? '旋翼' : '地面'));
       const costBadge = document.createElement('span');
       costBadge.className = 'ui-deploy-inspect-cost';
-      costBadge.textContent = `${Math.round(Number(spec.cost) || 0)} pt`;
+      const quote = rec.channel === 'plane' ? rt.fn.resolveCardEconomyDisplay(rec) : null;
+      costBadge.textContent = quote?.isRearmDiscount || quote?.isFree ? quote.badgeText : `${Math.round(Number(spec.cost) || 0)} pt`;
       tags.append(rBadge, chBadge, costBadge);
 
       const closeBtn = document.createElement('button');
@@ -884,7 +885,7 @@ export function registerDeployTableModule(rt) {
       return rt.v.deployCatalogCache;
     }
     const baseList = await combatSystem.getVehicleCatalog();
-    rt.v.deployCatalogCache = Array.isArray(baseList) ? baseList : [];
+    rt.v.deployCatalogCache = Array.isArray(baseList) ? baseList.filter(rec => rec.slug !== 'US_AC130_Base') : [];
     rt.fn.injectSpecialUnitsIntoCatalog?.(rt.v.deployCatalogCache);
     fullDeployCatalogLoaded = rt.v.deployCatalogCache.length > 0;
     return rt.v.deployCatalogCache;

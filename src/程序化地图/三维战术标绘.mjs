@@ -433,7 +433,7 @@ export class TacticalLines3DEngine {
         const gy = queryGroundHeight ? queryGroundHeight(p.x, p.z) : (p.y || 0);
         linkPts.push({ x: p.x, y: gy + 0.85, z: p.z });
       }
-      if (preview.hoverPos && drops.length < Math.max(1, spec.ammo || 4)) {
+      if (preview.hoverPos && drops.length < (preview.bomb?.capacity ?? spec.ammo)) {
         const hy = queryGroundHeight ? queryGroundHeight(preview.hoverPos.x, preview.hoverPos.z) : 0;
         linkPts.push({ x: preview.hoverPos.x, y: hy + 0.85, z: preview.hoverPos.z });
       }
@@ -574,6 +574,56 @@ export class TacticalLines3DEngine {
       return;
     }
 
+    if (preview.mode === 'kc130_resupply') {
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 70, {
+        queryGroundHeight,
+        segments: 36,
+        widthPx: 2.8,
+        color: COLOR_LAPES_OK,
+      });
+      this._emitGroundCircle3D(cx, cz, 12, {
+        queryGroundHeight,
+        segments: 18,
+        widthPx: 3.0,
+        color: COLOR_LAPES_OK,
+      });
+      return;
+    }
+
+    if (preview.mode === 'mc130_special_ops') {
+      const halfL = 52;
+      const halfW = 10;
+      const a = { x: cx - cos * halfL - rx * halfW, z: cz - sin * halfL - rz * halfW };
+      const b = { x: cx + cos * halfL + rx * halfW, z: cz + sin * halfL + rz * halfW };
+      const c = { x: cx - cos * halfL + rx * halfW, z: cz - sin * halfL + rz * halfW };
+      const d = { x: cx + cos * halfL - rx * halfW, z: cz + sin * halfL - rz * halfW };
+      this._pushQuad(a.x, gy(a.x, a.z), a.z, b.x, gy(b.x, b.z), b.z, 2.8, COLOR_DECOY_AMBER);
+      this._pushQuad(c.x, gy(c.x, c.z), c.z, d.x, gy(d.x, d.z), d.z, 2.8, COLOR_DECOY_AMBER);
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 80, {
+        queryGroundHeight,
+        segments: 28,
+        widthPx: 1.8,
+        color: COLOR_DECOY_AMBER,
+      });
+      return;
+    }
+
+    if (preview.mode === 'ea6b_ew_pulse') {
+      this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 900, {
+        queryGroundHeight,
+        segments: 44,
+        widthPx: 2.4,
+        color: COLOR_ALT_SOFT,
+      });
+      this._emitGroundCircle3D(cx, cz, 20, {
+        queryGroundHeight,
+        segments: 20,
+        widthPx: 3.2,
+        color: COLOR_ALT_SOFT,
+      });
+      return;
+    }
+
     if (preview.mode === 'v22_downwash') {
       this._emitGroundCircle3D(cx, cz, Number(preview.radiusM) || 28, {
         queryGroundHeight,
@@ -641,7 +691,7 @@ export class TacticalLines3DEngine {
       const isSel = selSet.has(u.id);
       const isHov = hoveredId && u.id === hoveredId;
       const pos = u.node.position;
-      if (isSel && !primarySelectedPlanePos) {
+      if (isSel && (!primarySelectedPlanePos || u.id === airStrikePreview?.spec?.ownerId)) {
         primarySelectedPlanePos = { x: pos.x, y: pos.y, z: pos.z };
       }
 
@@ -664,8 +714,9 @@ export class TacticalLines3DEngine {
 
       // 2. 执行中的精准打击：图 4 斜向红白射线 + 空中拉弧走廊 + 航弹连点线
       const predicted = u.fixedWingController?.getPredictedFlightPath?.(u);
-      if (predicted && predicted.active && predicted.targetPos && (isSel || isHov || predicted.phase === 'run')) {
-        const tPos = predicted.targetPos;
+      const tPos = predicted?.weaponKind === 'bomb' ? predicted.dropPoints?.[0]
+        : predicted?.weaponKind === 'agm' ? predicted.missileTargets?.[0] : predicted?.targetPos;
+      if (predicted?.active && tPos && (isSel || isHov || predicted.phase === 'run')) {
         const targetGroundY = queryGroundHeight ? queryGroundHeight(tPos.x, tPos.z) : (tPos.y || 0);
         const target3D = { x: tPos.x, y: targetGroundY + 1.0, z: tPos.z };
 
@@ -680,7 +731,7 @@ export class TacticalLines3DEngine {
         });
 
         // 空中拉弧入航走廊
-        if (predicted.startPos) {
+        if (predicted.startPos && (predicted.weaponKind !== 'bomb' || predicted.phase !== 'run')) {
           const sy = queryGroundHeight ? queryGroundHeight(predicted.startPos.x, predicted.startPos.z) : 0;
           const arcPts = sampleArcCorridor3D(
             pos,
@@ -702,7 +753,7 @@ export class TacticalLines3DEngine {
         }
 
         // 拖线轴向打击走廊地面上方引导线（start -> end）
-        if (predicted.startPos && predicted.endPos) {
+        if (predicted.startPos && predicted.endPos && predicted.weaponKind !== 'bomb') {
           const dAxis = Math.hypot(
             predicted.endPos.x - predicted.startPos.x,
             predicted.endPos.z - predicted.startPos.z,

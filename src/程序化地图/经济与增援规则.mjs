@@ -120,7 +120,9 @@ export function resolveUnitDeployCost(vehicleOrSlug, scales = GLOBAL_BALANCE_SCA
   if (typeof vehicleOrSlug === 'number' && Number.isFinite(vehicleOrSlug) && vehicleOrSlug > 0) {
     return Math.max(1, Math.round(vehicleOrSlug * costScale));
   }
-  const { rec, proto, ov } = resolveVehicleRecordInfo(vehicleOrSlug);
+  const { rec, slug, proto, ov, channel } = resolveVehicleRecordInfo(vehicleOrSlug);
+  // 有型号的固定翼跨页只凭 slug 取原值。详情中的 cost 是本局报价，不能再次乘倍率。
+  if (slug && channel === 'plane') return Math.max(1, Math.round((ov?.cost ?? proto.cost) * costScale));
   const explicitCost = Number(rec?.cost);
   const baseCost = Number.isFinite(explicitCost) && explicitCost > 0
     ? explicitCost
@@ -128,11 +130,14 @@ export function resolveUnitDeployCost(vehicleOrSlug, scales = GLOBAL_BALANCE_SCA
   return Math.max(1, Math.round(baseCost * costScale));
 }
 
-/**
- * 纯规则：计算全局最低可出动战斗/部署单元总造价（V004：侦察车 95 + CH-47 经济档 0% 免运费 = 95 × costScale）。
- */
-export function computeMinimumDeployableCost(scales = GLOBAL_BALANCE_SCALES) {
-  return resolveUnitDeployCost({ iconKind: 'recon' }, scales);
+const MIN_UAV_BASE_COST = Math.min(...Object.values(VEHICLE_DETAIL_OVERRIDES)
+  .filter(profile => profile.fuelArchetype === 'fixed_wing_uav')
+  .map(profile => profile.cost));
+
+/** 比较 CH-47 免运费侦察车与当前可首购的无人机。固定翼名额已满时仅取地面价。 */
+export function computeMinimumDeployableCost(scales = GLOBAL_BALANCE_SCALES, { canDeployFixedWing = true } = {}) {
+  const ground = resolveUnitDeployCost({ iconKind: 'recon' }, scales);
+  return canDeployFixedWing ? Math.min(ground, resolveUnitDeployCost(MIN_UAV_BASE_COST, scales)) : ground;
 }
 
 /**
@@ -486,6 +491,9 @@ export function createEconomyState({
     c17Tickets: FIXED_WING_SUPPORT_BASE_PROFILES.c17.initialTickets,
     c17CooldownSec: 0,
     c130CooldownSec: 0,
+    kc130CooldownSec: 0,
+    mc130CooldownSec: 0,
+    ea6bCooldownSec: 0,
     sandboxInfinitePoints: Boolean(sandboxInfinitePoints),
     defeated: false,
     defeatReason: '',
@@ -505,6 +513,9 @@ export function stepEconomyTick(
   if (dt > 0) {
     if (state.c17CooldownSec > 0) state.c17CooldownSec = Math.max(0, roundTo(state.c17CooldownSec - dt, 3));
     if (state.c130CooldownSec > 0) state.c130CooldownSec = Math.max(0, roundTo(state.c130CooldownSec - dt, 3));
+    if (state.kc130CooldownSec > 0) state.kc130CooldownSec = Math.max(0, roundTo(state.kc130CooldownSec - dt, 3));
+    if (state.mc130CooldownSec > 0) state.mc130CooldownSec = Math.max(0, roundTo(state.mc130CooldownSec - dt, 3));
+    if (state.ea6bCooldownSec > 0) state.ea6bCooldownSec = Math.max(0, roundTo(state.ea6bCooldownSec - dt, 3));
   }
   state.activeFieldValue = Math.max(0, Number(activeFieldValue) || 0);
   const metrics = computeUpkeepTaxMetrics(state.activeFieldValue, state.stagePoolRemaining, scales);
@@ -727,6 +738,90 @@ export function spendForFixedWingSupport(state, order, scales = GLOBAL_BALANCE_S
   });
 }
 
+const NEXT_FIXED_WING_SERVICE_STATE = Object.freeze({
+  kc130_resupply: 'kc130CooldownSec',
+  mc130_special_ops: 'mc130CooldownSec',
+  ea6b_ew_pulse: 'ea6bCooldownSec',
+});
+
+function resolveNextFixedWingServiceProfile(serviceId) {
+  const id = String(serviceId || '').trim().toLowerCase();
+  if (id === 'kc130_resupply') return FIXED_WING_SUPPORT_BASE_PROFILES.kc130;
+  if (id === 'mc130_special_ops') return FIXED_WING_SUPPORT_BASE_PROFILES.mc130;
+  if (id === 'ea6b_ew_pulse') return FIXED_WING_SUPPORT_BASE_PROFILES.ea6b;
+  return null;
+}
+
+/**
+ * 纯规则：核算第二批固定翼服务订单。服务机共用 heavy_support_ew 飞行族，费用与冷却按服务契约分开。
+ */
+export function evaluateFixedWingServiceOrder(serviceId, {
+  cooldownRemainingSec = 0,
+  scales = GLOBAL_BALANCE_SCALES,
+} = {}) {
+  const id = String(serviceId || '').trim().toLowerCase();
+  const cfg = resolveNextFixedWingServiceProfile(id);
+  if (!cfg) {
+    return Object.freeze({
+      valid: false,
+      serviceId: id,
+      totalCost: 0,
+      cooldownSec: 0,
+      reasonCode: 'UNKNOWN_SERVICE',
+      reason: '未登记的固定翼支援服务',
+    });
+  }
+  const remain = Math.max(0, Number(cooldownRemainingSec) || 0);
+  const cost = Math.max(0, Math.round((Number(cfg.costBase) || 0) * resolveCostScale(scales)));
+  if (remain > 1e-3) {
+    return Object.freeze({
+      valid: false,
+      serviceId: id,
+      label: cfg.label,
+      totalCost: cost,
+      cooldownSec: cfg.cooldownSec,
+      cooldownRemainingSec: roundTo(remain, 1),
+      reasonCode: 'COOLDOWN',
+      reason: `${cfg.label} 冷却中（剩余 ${Math.ceil(remain)}s）`,
+    });
+  }
+  return Object.freeze({
+    valid: true,
+    serviceId: id,
+    label: cfg.label,
+    totalCost: cost,
+    freightCost: 0,
+    cooldownSec: cfg.cooldownSec,
+    cooldownRemainingSec: 0,
+    reasonCode: 'OK',
+    reason: '',
+    tier: 'fixed_wing_service',
+  });
+}
+
+/**
+ * 纯规则：执行第二批固定翼服务扣费与独立冷却原子事务。
+ */
+export function spendForFixedWingService(state, order, scales = GLOBAL_BALANCE_SCALES) {
+  if (!state || !order) {
+    return Object.freeze({ ok: false, reasonCode: 'INVALID_ORDER', charged: 0, balance: state?.balance || 0, reason: '无效固定翼服务订单' });
+  }
+  if (!order.valid) {
+    return Object.freeze({ ok: false, reasonCode: 'ORDER_INVALID', charged: 0, balance: state.balance, reason: order.reason || '当前不满足固定翼服务呼叫条件' });
+  }
+  const stateKey = NEXT_FIXED_WING_SERVICE_STATE[order.serviceId];
+  const spendRes = spendForDeployment(state, order);
+  if (!spendRes.ok) return spendRes;
+  if (stateKey && !spendRes.sandboxFree) state[stateKey] = Math.max(0, Number(order.cooldownSec) || 0);
+  if (!spendRes.sandboxFree) state.totalSpecialSupportSpent += spendRes.charged;
+  return Object.freeze({
+    ...spendRes,
+    serviceId: order.serviceId,
+    cooldownSec: stateKey ? state[stateKey] : 0,
+    scalesApplied: resolveCostScale(scales),
+  });
+}
+
 /**
  * 纯规则：执行在途空运紧急撤单入账（100% 退还车价，运费与战略券沉没不退）。
  */
@@ -764,7 +859,7 @@ export function creditUnitRetreat(state, params = {}) {
 }
 
 /**
- * 纯规则：实战增援枯竭死局战败判定（E3A：沙盒无限点数免疫；实战场上 0 兵+0 在途+0 就绪固定翼+可筹集资金 < 最低单元造价触发）。
+ * 实战增援枯竭判定。最后一架固定翼返场、尚未登记入库时，仍有可回收的复飞资格。
  */
 export function evaluateDefeatSoftLock(
   state,
@@ -772,6 +867,7 @@ export function evaluateDefeatSoftLock(
     activeCombatUnits = 0,
     inFlightAirdrops = 0,
     readyFixedWingCount = 0,
+    returningFixedWingCount = 0,
     minDeployableCost = null,
     scales = GLOBAL_BALANCE_SCALES,
   } = {},
@@ -797,7 +893,7 @@ export function evaluateDefeatSoftLock(
   const airdropZero = Math.max(0, Math.floor(Number(inFlightAirdrops) || 0)) === 0;
   const readyAirZero = Math.max(0, Math.floor(Number(readyFixedWingCount) || 0)) === 0;
   const noFunds = recoverableFunds < minCost;
-  const defeated = combatZero && airdropZero && readyAirZero && noFunds;
+  const defeated = combatZero && airdropZero && readyAirZero && !(returningFixedWingCount > 0) && noFunds;
 
   const reason = defeated
     ? `没有可用或在途的单位。余额加上剩余自动收入共 ${Math.floor(recoverableFunds)} 点，部署至少需要 ${minCost} 点。`
@@ -859,6 +955,9 @@ export function applySandboxAction(state, action, payload = {}, scales = GLOBAL_
   } else if (act === 'reset_support_cooldowns') {
     state.c17CooldownSec = 0;
     state.c130CooldownSec = 0;
+    state.kc130CooldownSec = 0;
+    state.mc130CooldownSec = 0;
+    state.ea6bCooldownSec = 0;
   } else if (act === 'reset') {
     const fresh = createEconomyState({
       initialTotalZombies: payload?.initialTotalZombies ?? state.initialTotalZombies,
@@ -914,6 +1013,9 @@ export function getEconomySnapshot(
     c17Tickets: Math.max(0, Math.floor(Number(s.c17Tickets) || 0)),
     c17CooldownSec: roundTo(Math.max(0, Number(s.c17CooldownSec) || 0), 1),
     c130CooldownSec: roundTo(Math.max(0, Number(s.c130CooldownSec) || 0), 1),
+    kc130CooldownSec: roundTo(Math.max(0, Number(s.kc130CooldownSec) || 0), 1),
+    mc130CooldownSec: roundTo(Math.max(0, Number(s.mc130CooldownSec) || 0), 1),
+    ea6bCooldownSec: roundTo(Math.max(0, Number(s.ea6bCooldownSec) || 0), 1),
     rotorAirspaceCap: V004_ROTOR_AIRSPACE_CAP,
     sandboxInfinitePoints: Boolean(s.sandboxInfinitePoints),
     defeated: Boolean(s.defeated),

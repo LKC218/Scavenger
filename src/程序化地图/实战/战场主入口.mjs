@@ -1,5 +1,6 @@
 // 9km 实战总线装配与帧主循环入口（SCAV-119 拆解自 预览入口.html）
 import { initSceneCore, runColdStartBoot } from './加载帷幕与冷启动.mjs';
+import { registerGunship } from './炮艇火控.mjs';
 import { initPostPipeline } from './后处理管线.mjs';
 import { initUiContextAndWidgets } from './战场上下文与DOM.mjs';
 import { registerPauseAndSettingsModule } from './暂停与系统设置.mjs';
@@ -106,6 +107,7 @@ function registerLifecycleHandlers(rt) {
       cancelAnimationFrame(rafHandle);
       rafHandle = 0;
     }
+    rt.gunship?.dispose();
     rt.airAudio?.dispose?.();
     rt.spatialAudio?.dispose?.();
     rt.fn.disposeSpecialUnits?.();
@@ -212,6 +214,7 @@ function registerMainLoopController(rt) {
           state.frames.push(dtMs);
           if (state.frames.length > 18000) state.frames.shift();
           rt.v.interaction.step(dtMs, now);
+          rt.gunship.prepare();
           transitionPipeline.syncFrame(state.center, state.span, dtMs * 0.001, {
             buildingReady: buildingSystem.isNearReady,
           });
@@ -229,7 +232,7 @@ function registerMainLoopController(rt) {
             const rawDtS = Math.min(0.1, Math.max(0, dtMs * 0.001));
             const dtS = rt.v.hordeLabController ? (rawDtS * rt.v.hordeLabController.timeScale) : rawDtS;
             rt.v.globalSimNowSec += dtS;
-            vfxEngine.setFrameCamera(camera, state.span, state.center);
+            vfxEngine.setFrameCamera(combatSystem.sensorView?.camera ?? camera, combatSystem.sensorView?.span ?? state.span, combatSystem.sensorView?.focus ?? state.center);
             const hordeCombatActive = combatSystem.isHordeCombatActive(); // [SCAV-4 combat mount]
             for (const u of [...combatSystem.heroUnits]) {
               if (u.role === 'fixed_wing' && u.fixedWingController === fixedWingBase) {
@@ -283,11 +286,11 @@ function registerMainLoopController(rt) {
         const shouldRender3DFrame = true;
         rt.v.lastDeployTableRenderMs = 0;
         if (state.coreReady) {
-          if (!isDeployPick) {
+          if (!isDeployPick && !rt.gunship.viewing) {
             renderPipWindow(now, { force: false });
           }
           if (trackDiag) tAfterPip = performance.now();
-          if (shouldRender3DFrame) {
+          if (shouldRender3DFrame && !rt.gunship.viewing) {
             const dt3D = (state.paused || state.bootCurtainActive)
               ? 0
               : Math.min(0.08, dtMs * 0.001 * (rt.v.airLabController ? rt.v.airLabController.timeScale : 1));
@@ -314,7 +317,8 @@ function registerMainLoopController(rt) {
             camera.position.set(savedCamX + microShake.x, savedCamY + microShake.y, savedCamZ + microShake.z);
             camera.updateMatrixWorld();
           }
-          renderMainScene();
+          if (!rt.gunship.render()) renderMainScene();
+          rt.pipCamCtrl.finishFrame();
           if (isDeployTable) {
             deployPerfDiag.deployTableMain3dRendered += 1;
           } else {
@@ -326,7 +330,8 @@ function registerMainLoopController(rt) {
             camera.updateMatrixWorld();
           }
           if (state.coreReady) {
-            rt.v.interaction.renderOverlay();
+            if (!rt.gunship.viewing) rt.v.interaction.renderOverlay();
+            rt.gunship.draw();
           }
         }
         if (state.coreReady) {
@@ -366,7 +371,9 @@ function registerMainLoopController(rt) {
           hudTextAcc = 0;
           updateHudText();
         }
-        if (uiTickAcc >= 140 && !state.hudHidden) {
+        // 光电全屏期间整块战术面板不可见。保留仿真和统计，退出后当帧补刷面板。
+        if ((uiTickAcc >= 140 || rt.v.gunshipHudDirty) && !state.hudHidden && !rt.gunship.viewing) {
+          rt.v.gunshipHudDirty = false;
           uiTickAcc = 0;
           renderInspector();
           renderCmdGrid();
@@ -467,6 +474,7 @@ async function bootBattlefield() {
   mDeployFlyout.mount();
   mCmdRadar.mount();
   await mInteractionLabs.mount();
+  registerGunship(rt);
   mTransportCam.mount();
   await mFullPrecision.mountPrewarm();
   mUiEvents.mountListenersAndCoreReady();

@@ -12,6 +12,9 @@ import { createCameraController, shortestAngleDiff } from './镜头控制.mjs';
 import { createSelectionAndGroupController } from './选区与编组.mjs';
 import { createCommandAndOverlayLayer } from './指令与标绘层.mjs';
 import { createBattlefieldAdapter } from './战场适配器.mjs';
+import { isBombLine, strikeCapacity, strikeDragPoints } from './固定翼指令预览.mjs';
+import { insideBattlefield } from '../程序化地图/固定翼投弹规划.mjs';
+import { evaluateWeaponFogAccess } from '../程序化地图/固定翼视野许可.mjs';
 import { createGamepadCombatController } from './手柄控制.mjs';
 import { createInputModeController } from '../界面规范/交互控件.mjs';
 import { resolveWeaponIconKind } from '../界面规范/图标与标绘.mjs';
@@ -71,6 +74,7 @@ export function createTacticalInteraction({
     combatSystem,
     THREE,
     getSpan: () => state?.span,
+    queryStrikeFog: hudBridge.queryStrikeFog,
   });
 
   let selectionCtrl = null;
@@ -137,12 +141,13 @@ export function createTacticalInteraction({
   // 接管名牌的左键点选（支持多选/Shift/双击同类）与双向悬停
   if (combatSystem) {
     combatSystem.onLabelPointerDown = (unitId, event) => {
-      const local = toLocal(event);
-      selectionCtrl.commitPointClick(local, { append: event.shiftKey, explicitUnitId: unitId });
+      if (event.target.closest('.vm-chip.more')) {
+        const ids = selectionCtrl.getSelectedIds();
+        selectionCtrl.setSelection(ids.includes(unitId) ? ids : [unitId], {primaryId:unitId});
+        hudBridge.toggleUnitDetailCard?.(true);
+      } else selectionCtrl.commitPointClick(toLocal(event), { append: event.shiftKey, explicitUnitId: unitId });
     };
-    combatSystem.onLabelHover = (unitId) => {
-      selectionCtrl.setHoveredUnit(unitId);
-    };
+    combatSystem.onLabelHover = selectionCtrl.setHoveredUnit;
   }
 
   let drag = null;
@@ -215,7 +220,7 @@ export function createTacticalInteraction({
 
   const arbiter = createModeAndEscArbiter({
     escStack,
-    hasActiveDrag: () => Boolean(drag),
+    hasActiveDrag: () => Boolean(drag && drag.kind !== 'air_strike_drag'),
     cancelActiveDrag: () => {
       cancelActiveDrag();
       toast('已取消未提交的预览操作', '已提交执行中的任务保持不变', 'select');
@@ -224,10 +229,9 @@ export function createTacticalInteraction({
       if (mode !== INTERACTION_MODES.WHEEL) {
         overlayLayer?.closeWheel?.();
       }
-      if (combatSystem?.nameplateHost) {
-        combatSystem.nameplateHost.style.pointerEvents = mode === INTERACTION_MODES.PLAY ? 'none' : 'none';
-      }
       if (mode !== INTERACTION_MODES.TARGETING) {
+        if (drag?.kind === 'air_strike_drag') cancelActiveDrag();
+        if (activeAirStrikeSpec?.inputMode?.startsWith('side_')) hudBridge.gunship?.release();
         activeAirStrikeSpec = null;
         pendingDropPoints = [];
         pendingDropQueue = false;
@@ -325,6 +329,7 @@ export function createTacticalInteraction({
     adapter,
     selectionCtrl,
     arbiter,
+    isStrikeAppend: () => Boolean(pendingDropQueue || airStrikeQueuedInSession || drag?.append || touchpadDrawState?.append),
     getWheelModel: () => hudBridge.getWheelModel?.() || buildFallbackWheelModel(),
     onWheelAction: (slot, meta = {}) => {
       if (meta.trigger === 'flick_blocked' || meta.trigger === 'click_blocked') {
@@ -340,6 +345,7 @@ export function createTacticalInteraction({
         hudBridge.syncCombatHud?.();
         return;
       }
+      if (slot.weaponId) return false;
       if (slot.id === 'attackGround') {
         enterTargetingMode();
       } else if (slot.id === 'stop') {
@@ -608,11 +614,13 @@ export function createTacticalInteraction({
       toast('请先选择需要停止的载具', '', 'warn');
       return [];
     }
+    if (activeAirStrikeSpec) arbiter.exitToPlay();
     const stopped = adapter.cancelUnits(ids);
-    hudBridge.cancelFixedWingStrike?.(ids);
+    hudBridge.cancelFixedWingStrike?.(stopped);
     hudBridge.onUnitsStopped?.(stopped);
     hudBridge.syncCombatHud?.();
-    toast(`已停止 ${stopped.length} 辆载具并清空队列`, '地面停车 · 旋翼悬停 · 固定翼继续盘旋', 'warn');
+    if (stopped.length) toast(`已停止 ${stopped.length} 个单位并清空队列`, '地面停车 · 旋翼悬停 · 固定翼继续盘旋', 'warn');
+    else toast('停止指令未执行', '低油返航中，无法变更航线', 'warn');
     return stopped;
   }
 
@@ -649,7 +657,9 @@ export function createTacticalInteraction({
     overlayLayer.setAirStrikePreview?.(null);
     const groundSelected = adapter.getUnits().some(u => selectionCtrl.getSelectedIds().includes(u.id) && u.role === 'ground');
     if (!groundSelected) {
-      toast('请先选择地面作战单位', '固定翼精准打击请从右下角攻击页签选择对应武器', 'warn');
+      const recon = adapter.getUnits().some(u => selectionCtrl.getSelectedIds().includes(u.id) && u.fixedWingSpec?.reconOnly);
+      if (recon) toast('纯侦察机无武装', '右键指派观察区，V 切换侦察高度', 'plane');
+      else toast('请先选择地面作战单位', '固定翼请在指令盘选择对应武器', 'warn');
       return false;
     }
     arbiter.enterTargeting();
@@ -657,160 +667,152 @@ export function createTacticalInteraction({
     return true;
   }
 
-  function commitPendingMultiDrop(overrideQueue = null, keepTargeting = false) {
-    if (!activeAirStrikeSpec || pendingDropPoints.length === 0) return false;
-    const specRef = activeAirStrikeSpec;
-    const pts = pendingDropPoints.map(p => ({ ...p }));
-    const useQueue = overrideQueue === null
-      ? Boolean(pendingDropQueue || airStrikeQueuedInSession)
-      : Boolean(overrideQueue || airStrikeQueuedInSession);
-    pendingDropPoints = [];
-    pendingDropQueue = false;
-    if (!keepTargeting) {
+  // 选武器后旧任务仍可能继续离架。每次预览和提交均从主选机更新余量。
+  function refreshStrikeSpec() {
+    const spec = activeAirStrikeSpec;
+    if (!spec?.ownerId) return spec;
+    const owner = selectionCtrl.getPrimaryUnitId() === spec.ownerId
+      && adapter.getUnits().find(u => u.id === spec.ownerId);
+    if (spec.actionCmd === 'recon') {
+      const st = owner?.fixedWingController?.getUnitState?.(owner);
+      if (st && !st.crashed && !st.evacuated && !st.bingoLockedRtb && st.flightState !== 'crashing'
+        && !(spec.inputMode === 'drag_line' && st.flightState === 'rtb')) return spec;
       arbiter.exitToPlay();
-    } else {
+      return null;
+    }
+    const live = owner?.fixedWingController?.getWeaponsTelemetry?.(owner).find(w => w.id === spec.id);
+    if (!live || live.ammo <= 0) {
+      arbiter.exitToPlay();
+      return null;
+    }
+    if (spec.ammo !== live.ammo || spec.plannedCount !== live.plannedCount || spec.nextDropOffset !== live.nextDropOffset) {
+      Object.assign(spec, live);
+      overlayLayer.refreshAirPreview();
+      overlayLayer.updateBanner();
+    }
+    return spec;
+  }
+
+  function afterStrike(result, keepMode, hoverPos) {
+    lastStrikeRejected = !result?.ok;
+    if (result?.ok) {
+      pendingDropPoints = [];
+      pendingDropQueue = false;
       airStrikeQueuedInSession = true;
-      overlayLayer?.setAirStrikePreview?.({
-        spec: specRef,
-        startPos: null,
-        endPos: null,
-        hoverPos: pendingHoverWorld,
-        dropPoints: [],
+    }
+    if (result?.ok && !keepMode) arbiter.exitToPlay();
+    else if (refreshStrikeSpec()) {
+      overlayLayer.setAirStrikePreview({
+        spec: activeAirStrikeSpec, hoverPos, dropPoints: pendingDropPoints.slice(),
       });
     }
-    hudBridge.issueFixedWingStrike?.({
-      spec: specRef,
-      dropPoints: pts,
-      targetPos: pts[0],
-      queue: useQueue,
-    });
     hudBridge.syncCombatHud?.();
-    toast('航弹连投轨迹已提交', `共 ${pts.length} 枚投弹坐标已下达`, 'plane');
-    return true;
+    return result;
+  }
+
+  function commitPendingMultiDrop(queue = false, keepTargeting = false) {
+    const spec = refreshStrikeSpec();
+    if (spec?.inputMode !== 'multi_point' || !pendingDropPoints.length) return false;
+    const pts = pendingDropPoints.map(p => ({ ...p }));
+    const result = hudBridge.issueFixedWingStrike?.({
+      spec, dropPoints: pts, targetPos: pts[0],
+      queue: Boolean(queue || pendingDropQueue || airStrikeQueuedInSession),
+    });
+    return Boolean(afterStrike(result, keepTargeting, pendingHoverWorld)?.ok);
   }
 
   function enterAirStrikeTargeting(weaponSpec) {
     if (!weaponSpec || !weaponSpec.actionCmd) return false;
-    const planeSelected = adapter.getUnits().some(u => selectionCtrl.getSelectedIds().includes(u.id) && u.role === 'fixed_wing');
-    if (!planeSelected) {
-      toast('请先选择固定翼战机', '', 'warn');
+    const isSpecialSkill = Boolean(weaponSpec.isSpecialSkill);
+    const unitMatched = isSpecialSkill
+      ? adapter.getUnits().some(u => selectionCtrl.getSelectedIds().includes(u.id) && (u.isSpecialUnit || String(u.slug || '').startsWith('SP_ZHONGYA_04')))
+      : adapter.getUnits().some(u => selectionCtrl.getSelectedIds().includes(u.id) && u.role === 'fixed_wing');
+    if (!unitMatched) {
+      toast(isSpecialSkill ? '请先选择 ZHONGYA-04 喷火机器人' : '请先选择固定翼战机', '', 'warn');
       return false;
     }
+    const liveWeapon = weaponSpec.tactical || (weaponSpec.inputMode === 'multi_point' && 'plannedCount' in weaponSpec);
+    if (liveWeapon && weaponSpec.ammo <= 0) {
+      toast('武器已耗尽', '请选择其他武器或返航整备', 'warn');
+      return false;
+    }
+    if (drag?.kind === 'air_strike_drag') cancelActiveDrag();
+    touchpadDrawState = null;
     activeAirStrikeSpec = { ...weaponSpec };
+    if (liveWeapon) activeAirStrikeSpec.ownerId = selectionCtrl.getPrimaryUnitId();
     pendingDropPoints = [];
     pendingDropQueue = false;
     airStrikeQueuedInSession = false;
     groundAgQueuedInSession = false;
     lastStrikeRejected = false;
     lastDragLengthNorm = 0;
-    overlayLayer.setAirStrikePreview?.({
-      spec: activeAirStrikeSpec,
-      startPos: null,
-      endPos: null,
-      hoverPos: pendingHoverWorld,
-      dropPoints: [],
-    });
+    if (weaponSpec.inputMode?.startsWith('side_')) {
+      hudBridge.gunship?.release();
+      overlayLayer.setAirStrikePreview?.({ spec: activeAirStrikeSpec });
+      arbiter.enterTargeting();
+      return true;
+    }
+    overlayLayer.setAirStrikePreview?.({ spec: activeAirStrikeSpec, startPos: null, endPos: null, hoverPos: pendingHoverWorld, dropPoints: [] });
     arbiter.enterTargeting();
+    if (activeAirStrikeSpec.actionCmd === 'recon') {
+      toast(activeAirStrikeSpec.name, activeAirStrikeSpec.inputMode === 'drag_line'
+        ? '拖线指定起点和终点 · 扫掠一次后返回原区' : '选择观察区中心 · 虚线圈为预计覆盖', 'plane');
+      return true;
+    }
+    if (weaponSpec.tactical) return true; // 操作说明由同源键鼠横幅或手柄上下文栏显示
     const hint = activeAirStrikeSpec.inputMode === 'drag_line'
-      ? `按住左键拖拽画出【${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}】进场方向与覆盖带 · Shift 排队 · 右键/Esc 取消`
+      ? (isSpecialSkill
+          ? `按住左键拖拽画出【${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}】火力带 · 右键/Esc 取消`
+          : `按住左键拖拽画出【${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}】进场方向与覆盖带 · Shift 排队 · 右键/Esc 取消`)
       : activeAirStrikeSpec.inputMode === 'multi_point'
         ? `左键连续点击设定 ${Math.max(1, activeAirStrikeSpec.ammo || 1)} 枚落弹点 · 右键/Space/Enter 立即确认 · Esc 取消`
-        : `左键点击地面指定【${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}】打击点（射程 ${activeAirStrikeSpec.minRangeM}–${activeAirStrikeSpec.maxRangeM}m）· Shift 排队`;
-    toast(`精准打击瞄准：${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}`, hint, 'plane');
+        : `左键点击地面指定【${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}】打击点（射程 ${activeAirStrikeSpec.minRangeM}–${activeAirStrikeSpec.maxRangeM}m）`;
+    toast(`${isSpecialSkill ? '特种技能瞄准' : '精准打击瞄准'}：${activeAirStrikeSpec.shortLabel || activeAirStrikeSpec.name}`, hint, isSpecialSkill ? 'ground' : 'plane');
     return true;
   }
 
   function pushMultiDropPoint(worldPt, { queue = false } = {}) {
-    if (!activeAirStrikeSpec || activeAirStrikeSpec.inputMode !== 'multi_point' || !worldPt) return false;
-    const maxDrops = Math.max(1, Number(activeAirStrikeSpec.ammo) || 1);
-    if (queue) pendingDropQueue = true;
+    const spec = refreshStrikeSpec();
+    if (spec?.inputMode !== 'multi_point' || !worldPt) return false;
+    const append = Boolean(queue || pendingDropQueue || airStrikeQueuedInSession);
+    const capacity = strikeCapacity(spec, append);
+    if (!insideBattlefield(worldPt)) {
+      lastStrikeRejected = true;
+      toast('落点在战区外', '请在战区内重新选点', 'warn');
+      return false;
+    }
+    const blocked = evaluateWeaponFogAccess(spec, worldPt, adapter.queryFogAt).fogBlocked;
+    if (blocked || pendingDropPoints.length >= capacity) {
+      lastStrikeRejected = true;
+      if (blocked) toast('制导武器迷雾禁锁', '请选择实时可见的落点', 'warn');
+      else toast('可用弹药不足', '已达余弹上限，可确认已有计划或取消编辑', 'warn');
+      return false;
+    }
+    lastStrikeRejected = false;
+    pendingDropQueue = append;
     pendingDropPoints.push({ ...worldPt });
     pendingHoverWorld = { ...worldPt };
-    overlayLayer.setAirStrikePreview?.({
-      spec: activeAirStrikeSpec,
-      startPos: null,
-      endPos: null,
-      hoverPos: pendingHoverWorld,
-      dropPoints: pendingDropPoints.map(p => ({ ...p })),
-    });
-    if (pendingDropPoints.length >= maxDrops) {
-      commitPendingMultiDrop(Boolean(queue || pendingDropQueue || airStrikeQueuedInSession), Boolean(queue));
-    }
+    overlayLayer.setAirStrikePreview({ spec, hoverPos: pendingHoverWorld, dropPoints: pendingDropPoints.slice() });
+    if (pendingDropPoints.length === capacity) return commitPendingMultiDrop(append, queue);
+    hudBridge.syncCombatHud?.();
     return true;
   }
 
-  function issueAirPointStrikeAt(specRef, worldPt, { keepMode = false } = {}) {
-    if (!specRef || !worldPt) return null;
-    const shouldQueue = Boolean(keepMode || airStrikeQueuedInSession);
-    const res = hudBridge.issueFixedWingStrike?.({
-      spec: specRef,
-      targetPos: worldPt,
-      queue: shouldQueue,
+  function issueAirPointStrikeAt(spec, worldPt, { keepMode = false } = {}) {
+    if (!worldPt || !spec || spec !== refreshStrikeSpec()) return null;
+    const result = hudBridge.issueFixedWingStrike?.({
+      spec, targetPos: worldPt, queue: Boolean(keepMode || airStrikeQueuedInSession),
     });
-    lastStrikeRejected = Boolean(res && res.ok === false);
-    if (res?.ammoExhausted) {
-      toast('导弹排队已达余弹上限', res.reason || '已排满当前挂载余弹，按右键或 Esc 退出瞄准', 'warn');
-      hudBridge.syncCombatHud?.();
-      return res;
-    }
-    if (res?.fogBlocked) {
-      // SCAV-26：制导锁定目标位于战争迷雾外时保持瞄准态，便于直接改点已点亮目标或右键/Esc取消
-      hudBridge.syncCombatHud?.();
-      return res;
-    }
-    if (keepMode) {
-      airStrikeQueuedInSession = true;
-    } else {
-      arbiter.exitToPlay();
-    }
-    hudBridge.syncCombatHud?.();
-    return res;
+    return afterStrike(result, keepMode && spec.actionCmd !== 'recon', worldPt);
   }
 
-  function issueAirDragLineStrike(specRef, startWorld, endWorld, { keepMode = false, queue = false } = {}) {
-    if (!specRef || !startWorld) return null;
-    const endPos = endWorld || startWorld;
-    const shouldQueue = Boolean(keepMode || queue || airStrikeQueuedInSession);
-    if (!keepMode) {
-      arbiter.exitToPlay();
-    } else {
-      airStrikeQueuedInSession = true;
-      overlayLayer.setAirStrikePreview?.({
-        spec: specRef,
-        startPos: null,
-        endPos: null,
-        hoverPos: endPos,
-        dropPoints: [],
-      });
-    }
-    const dxD = endPos.x - startWorld.x;
-    const dzD = endPos.z - startWorld.z;
-    const distDrag = Math.hypot(dxD, dzD);
-    let finalStart = distDrag >= 8 ? { ...startWorld } : null;
-    let finalEnd = distDrag >= 8 ? { ...endPos } : null;
-    if (finalStart && finalEnd) {
-      const minL = Number(specRef?.strafeLenMinM) || 0;
-      const maxL = Number(specRef?.strafeLenMaxM) || 0;
-      if (minL > 0 && distDrag < minL) {
-        const s = minL / distDrag;
-        finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
-      } else if (maxL > 0 && distDrag > maxL) {
-        const s = maxL / distDrag;
-        finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
-      }
-    }
-    const res = hudBridge.issueFixedWingStrike?.({
-      spec: specRef,
-      startPos: finalStart,
-      endPos: finalEnd,
-      targetPos: finalStart && finalEnd
-        ? { x: (finalStart.x + finalEnd.x) * 0.5, z: (finalStart.z + finalEnd.z) * 0.5 }
-        : startWorld,
-      queue: shouldQueue,
+  function issueAirDragLineStrike(spec, startWorld, endWorld, { keepMode = false, queue = false } = {}) {
+    if (!startWorld || !spec || spec !== refreshStrikeSpec()) return null;
+    const result = hudBridge.issueFixedWingStrike?.({
+      spec, ...strikeDragPoints(spec, startWorld, endWorld || startWorld),
+      queue: Boolean(keepMode || queue || airStrikeQueuedInSession),
     });
-    lastStrikeRejected = Boolean(res && res.ok === false);
-    hudBridge.syncCombatHud?.();
-    return res;
+    return afterStrike(result, keepMode && spec.actionCmd !== 'recon', endWorld);
   }
 
   function issueGroundAttackAt(worldPt, { keepMode = false } = {}) {
@@ -830,9 +832,9 @@ export function createTacticalInteraction({
     } else {
       arbiter.exitToPlay();
       toast(
-        '强制攻地意图已登记',
-        `目标 (${worldPt.x.toFixed(0)}, ${worldPt.z.toFixed(0)}) · 待 G04 战斗引擎结算`,
-        'danger',
+        '强制攻地已执行',
+        `目标 (${worldPt.x.toFixed(0)}, ${worldPt.z.toFixed(0)}) · 单位正在转向并压制落点（X 取消）`,
+        'safe',
       );
     }
     hudBridge.syncCombatHud?.();
@@ -870,6 +872,7 @@ export function createTacticalInteraction({
     }
     if (activeAirStrikeSpec.inputMode === 'drag_line') {
       touchpadDrawState = {
+        append: shiftHeld,
         spec: activeAirStrikeSpec,
         startWorld: { ...ground.point },
         endWorld: { ...ground.point },
@@ -893,7 +896,8 @@ export function createTacticalInteraction({
     const ground = adapter.queryGroundAt(pt.x, pt.y);
     if (!ground?.point) return false;
     let endPt = { ...ground.point };
-    const maxL = Number(touchpadDrawState.spec?.strafeLenMaxM) || 240;
+    const freeLine = isBombLine(touchpadDrawState.spec) || touchpadDrawState.spec.actionCmd === 'recon';
+    const maxL = freeLine ? 0 : Number(touchpadDrawState.spec?.strafeLenMaxM) || 240;
     const ddx = endPt.x - touchpadDrawState.startWorld.x;
     const ddz = endPt.z - touchpadDrawState.startWorld.z;
     const len = Math.hypot(ddx, ddz);
@@ -918,17 +922,11 @@ export function createTacticalInteraction({
     const st = touchpadDrawState;
     touchpadDrawState = null;
     lastDragLengthNorm = 0;
-    issueAirDragLineStrike(st.spec, st.startWorld, st.endWorld, { keepMode: shiftHeld, queue: shiftHeld });
-    return true;
+    return Boolean(issueAirDragLineStrike(st.spec, st.startWorld, st.endWorld, { keepMode: shiftHeld, queue: st.append })?.ok);
   }
 
   const gamepadCtrl = createGamepadCombatController({
-    host,
-    state,
-    adapter,
-    cameraCtrl,
-    selectionCtrl,
-    overlayLayer,
+    host, state, adapter, cameraCtrl, selectionCtrl, overlayLayer,
     arbiter,
     inputModeCtrl,
     hudBridge,
@@ -971,6 +969,11 @@ export function createTacticalInteraction({
   on(host, 'mousedown', e => {
     if (e.button === 1 && !isHudBlockingTarget(e.target, 1)) {
       e.preventDefault();
+      return;
+    }
+    if (e.button === 2 && drag?.kind === 'air_strike_drag') {
+      e.preventDefault();
+      arbiter.exitToPlay();
       return;
     }
     // 左键按住拖拽矢量期间再按右键属于和弦按键，Chromium 不派发第二个 pointerdown，需在 mousedown 即时取消本轮拖拽并留在落点态
@@ -1132,10 +1135,10 @@ export function createTacticalInteraction({
         e.preventDefault();
         const ground = adapter.queryGroundAt(local.x, local.y);
         if (!ground || ground.status === 'unsupported' || !ground.point) {
-          toast('攻地落点无效', '请选择有效地面位置', 'danger');
+          toast(activeAirStrikeSpec?.actionCmd === 'recon' ? '侦察位置无效' : '攻地落点无效', '请选择有效地面位置', 'danger');
           return;
         }
-        // 3A：固定翼《断箭》+《Ebbtide》精准打击（拖线扫射/火箭 vs 多点连投航弹 vs 点选导弹）
+        if (activeAirStrikeSpec?.inputMode?.startsWith('side_')) return hudBridge.gunship?.start(ground.point, e.shiftKey, 'pointer', e.pointerId);
         if (activeAirStrikeSpec) {
           if (activeAirStrikeSpec.inputMode === 'drag_line') {
             drag = {
@@ -1159,41 +1162,10 @@ export function createTacticalInteraction({
             return;
           }
           if (activeAirStrikeSpec.inputMode === 'multi_point') {
-            const maxDrops = Math.max(1, Number(activeAirStrikeSpec.ammo) || 1);
-            if (e.shiftKey) pendingDropQueue = true;
-            pendingDropPoints.push({ ...ground.point });
-            pendingHoverWorld = { ...ground.point };
-            overlayLayer.setAirStrikePreview?.({
-              spec: activeAirStrikeSpec,
-              startPos: null,
-              endPos: null,
-              hoverPos: pendingHoverWorld,
-              dropPoints: pendingDropPoints.map(p => ({ ...p })),
-            });
-            if (pendingDropPoints.length >= maxDrops) {
-              commitPendingMultiDrop(Boolean(e.shiftKey || pendingDropQueue || airStrikeQueuedInSession), Boolean(e.shiftKey));
-            }
+            pushMultiDropPoint(ground.point, { queue: e.shiftKey });
             return;
           }
-          const keepMode = Boolean(e.shiftKey);
-          const shouldQueue = Boolean(keepMode || airStrikeQueuedInSession);
-          const specRef = activeAirStrikeSpec;
-          const res = hudBridge.issueFixedWingStrike?.({
-            spec: specRef,
-            targetPos: ground.point,
-            queue: shouldQueue,
-          });
-          if (res?.ammoExhausted) {
-            toast('导弹排队已达余弹上限', res.reason || '已排满当前挂载余弹，按右键或 Esc 退出瞄准', 'warn');
-            hudBridge.syncCombatHud?.();
-            return;
-          }
-          if (keepMode) {
-            airStrikeQueuedInSession = true;
-          } else {
-            arbiter.exitToPlay();
-          }
-          hudBridge.syncCombatHud?.();
+          issueAirPointStrikeAt(activeAirStrikeSpec, ground.point, { keepMode: Boolean(e.shiftKey) });
           return;
         }
         const ids = selectionCtrl.getSelectedIds();
@@ -1212,9 +1184,9 @@ export function createTacticalInteraction({
         } else {
           arbiter.exitToPlay();
           toast(
-            '强制攻地意图已登记',
-            `目标 (${ground.point.x.toFixed(0)}, ${ground.point.z.toFixed(0)}) · 待 G04 战斗引擎结算`,
-            'danger',
+            '强制攻地已执行',
+            `目标 (${ground.point.x.toFixed(0)}, ${ground.point.z.toFixed(0)}) · 单位正在转向并压制落点（X 取消）`,
+            'safe',
           );
         }
         hudBridge.syncCombatHud?.();
@@ -1281,6 +1253,7 @@ export function createTacticalInteraction({
         const curMode = arbiter.getMode();
         if (curMode === INTERACTION_MODES.TARGETING) {
           const ground = adapter.queryGroundAt(local.x, local.y);
+          if (activeAirStrikeSpec?.inputMode?.startsWith('side_')) return hudBridge.gunship?.hover(ground?.point || null);
           overlayLayer.setTargetingPoint(ground?.point || null);
           if (activeAirStrikeSpec) {
             pendingHoverWorld = ground?.point ? { ...ground.point } : null;
@@ -1296,7 +1269,7 @@ export function createTacticalInteraction({
         } else if (curMode === INTERACTION_MODES.DEPLOY) {
           refreshDeployPreviewAt(local);
         } else if (curMode === INTERACTION_MODES.PLAY) {
-          selectionCtrl.sampleHoverAt(local.x, local.y);
+          if (!e.target.closest?.('.ground-mark')) selectionCtrl.sampleHoverAt(local.x, local.y);
         }
       } else if (!inside) {
         overlayLayer.setPointerLocal?.(null);
@@ -1352,22 +1325,7 @@ export function createTacticalInteraction({
       drag.last = local;
       const ground = adapter.queryGroundAt(local.x, local.y);
       if (ground?.point) {
-        let endPt = { ...ground.point };
-        const maxL = Number(drag.spec?.strafeLenMaxM) || 0;
-        if (maxL > 0) {
-          const ddx = endPt.x - drag.startWorld.x;
-          const ddz = endPt.z - drag.startWorld.z;
-          const len = Math.hypot(ddx, ddz);
-          if (len > maxL) {
-            const s = maxL / len;
-            endPt = {
-              x: drag.startWorld.x + ddx * s,
-              y: endPt.y,
-              z: drag.startWorld.z + ddz * s,
-            };
-          }
-        }
-        drag.endWorld = endPt;
+        drag.endWorld = { ...ground.point };
         overlayLayer.setAirStrikePreview?.({
           spec: drag.spec,
           startPos: drag.startWorld,
@@ -1467,42 +1425,20 @@ export function createTacticalInteraction({
       return;
     }
 
-    if (finished.kind === 'air_strike_drag' && !cancelled && commitAllowed) {
-      const keepMode = Boolean(e.shiftKey);
-      const shouldQueue = Boolean(keepMode || finished.append || airStrikeQueuedInSession);
-      const specRef = finished.spec;
-      if (!keepMode) {
-        arbiter.exitToPlay();
-      } else {
-        airStrikeQueuedInSession = true;
-        overlayLayer.setAirStrikePreview?.({ spec: specRef, startPos: null, endPos: null, hoverPos: finished.endWorld, dropPoints: [] });
-      }
-      const dxD = finished.endWorld.x - finished.startWorld.x;
-      const dzD = finished.endWorld.z - finished.startWorld.z;
-      const distDrag = Math.hypot(dxD, dzD);
-      let finalStart = distDrag >= 8 ? { ...finished.startWorld } : null;
-      let finalEnd = distDrag >= 8 ? { ...finished.endWorld } : null;
-      if (finalStart && finalEnd) {
-        const minL = Number(specRef?.strafeLenMinM) || 0;
-        const maxL = Number(specRef?.strafeLenMaxM) || 0;
-        if (minL > 0 && distDrag < minL) {
-          const s = minL / distDrag;
-          finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
-        } else if (maxL > 0 && distDrag > maxL) {
-          const s = maxL / distDrag;
-          finalEnd = { x: finalStart.x + dxD * s, y: finalEnd.y, z: finalStart.z + dzD * s };
+    if (finished.kind === 'air_strike_drag') {
+      if (commitAllowed && !state.paused && finished.spec === activeAirStrikeSpec) {
+        if (finished.spec.actionCmd === 'recon') {
+          const ground = local && adapter.queryGroundAt(local.x, local.y);
+          finished.endWorld = ground?.status !== 'unsupported' ? ground?.point : null;
+          if (!finished.endWorld) {
+            overlayLayer.setAirStrikePreview({ spec: finished.spec });
+            return toast('侦察终点无效', '请在战区内重新拖线', 'warn');
+          }
         }
-      }
-      hudBridge.issueFixedWingStrike?.({
-        spec: specRef,
-        startPos: finalStart,
-        endPos: finalEnd,
-        targetPos: finalStart && finalEnd
-          ? { x: (finalStart.x + finalEnd.x) * 0.5, z: (finalStart.z + finalEnd.z) * 0.5 }
-          : finished.startWorld,
-        queue: shouldQueue,
-      });
-      hudBridge.syncCombatHud?.();
+        issueAirDragLineStrike(finished.spec, finished.startWorld, finished.endWorld, {
+          keepMode: Boolean(e.shiftKey), queue: finished.append,
+        });
+      } else if (activeAirStrikeSpec) arbiter.exitToPlay();
       return;
     }
 
@@ -1535,6 +1471,7 @@ export function createTacticalInteraction({
   on(window, 'pointercancel', e => handlePointerFinish(e, true));
 
   on(window, 'blur', () => {
+    if (activeAirStrikeSpec?.tactical || activeAirStrikeSpec?.actionCmd === 'recon') arbiter.exitToPlay();
     cancelActiveDrag();
     pressedKeys.clear();
     syncShiftHeld(false);
@@ -1595,6 +1532,12 @@ export function createTacticalInteraction({
       }
     }
 
+    if (!e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && /^Digit[123]$/.test(e.code)
+      && [INTERACTION_MODES.PLAY, INTERACTION_MODES.TARGETING].includes(arbiter.getMode())
+      && hudBridge.invokeTacticalWeapon?.(Number(e.code.slice(-1)) - 1)) {
+      e.preventDefault();
+      return;
+    }
     const binding = resolveRosterKey(e);
     if (binding && arbiter.getMode() === INTERACTION_MODES.PLAY) {
       e.preventDefault();
@@ -1709,11 +1652,13 @@ export function createTacticalInteraction({
   });
 
   function step(dtMs, nowMs) {
-    cameraCtrl.step(dtMs, nowMs, pressedKeys);
+    if (!hudBridge.gunship?.viewing) cameraCtrl.step(dtMs, nowMs, pressedKeys);
+    if (activeAirStrikeSpec?.ownerId) refreshStrikeSpec();
     gamepadCtrl.step(dtMs, nowMs);
   }
 
   function renderOverlay() {
+    combatSystem?.vehicleMarks?.update(state.span, state.hudHidden || host?.dataset?.embed === '1', adapter);
     overlayLayer.render({
       hudHidden: state.hudHidden,
       isEmbedMode: host?.dataset?.embed === '1',
@@ -1733,17 +1678,18 @@ export function createTacticalInteraction({
       else if (roles.has('helicopter')) dominantChannel = 'heli';
       else dominantChannel = 'ground';
     }
-    const primary = selUnits[0] || null;
+    const primary = selUnits.find(u => u.id === selectionCtrl.getPrimaryUnitId()) || selUnits[0] || null;
     const mode = arbiter.getMode();
     const spec = activeAirStrikeSpec;
     const isTargeting = mode === INTERACTION_MODES.TARGETING;
-    const weaponIconKind = spec ? resolveWeaponIconKind(spec.kind) : (isTargeting ? 'ground_cannon' : null);
+    const recon = spec?.actionCmd === 'recon';
+    const weaponIconKind = recon ? null : spec ? resolveWeaponIconKind(spec.kind) : (isTargeting ? 'ground_cannon' : null);
     const curInputState = inputModeCtrl.getState();
     const curInputMode = curInputState.mode;
     const curGamepadStyle = curInputState.style;
     let rangeState = 'none';
     let cooldownSec = 0;
-    if (isTargeting && spec && primary && primary.role === 'fixed_wing') {
+    if (isTargeting && spec && !recon && primary && primary.role === 'fixed_wing') {
       const reticlePt = curInputMode === 'gamepad'
         ? gamepadCtrl.getReticleLocalPt()
         : (lastPointerLocal || gamepadCtrl.getReticleLocalPt());
@@ -1795,9 +1741,13 @@ export function createTacticalInteraction({
         ammoRemain: spec ? Math.max(0, Number(spec.ammo) || 0) : 0,
         maxAmmo: spec ? Math.max(0, Number(spec.maxAmmo) || 0) : 0,
         cooldownSec,
-        queuedCount: pendingDropPoints.length,
+        queuedCount: airPreview?.bomb?.points.length ?? pendingDropPoints.length,
         dragLengthNorm,
-        rejected: Boolean(lastStrikeRejected || rangeState === 'out_of_range' || (spec && Number(spec.ammo) <= 0)),
+        deferredRelease: Boolean(spec?.tactical),
+        rejected: recon ? false : spec?.tactical
+          ? Boolean(!strikeCapacity(spec, airPreview?.append) || airPreview?.bomb?.reason ||
+              (spec.requiresLiveVision && evaluateWeaponFogAccess(spec, airPreview?.hoverPos, adapter.queryFogAt).fogBlocked))
+          : Boolean(lastStrikeRejected || rangeState === 'out_of_range' || (spec && Number(spec.ammo) <= 0)),
       },
       fuel: {
         usesFuel,
@@ -1821,6 +1771,12 @@ export function createTacticalInteraction({
       touchpadDrawBegin,
       touchpadDrawMove,
       touchpadDrawEnd,
+      touchpadDrawCancel: () => {
+        if (!touchpadDrawState) return;
+        touchpadDrawState = null;
+        lastDragLengthNorm = 0;
+        overlayLayer.setAirStrikePreview({ spec: activeAirStrikeSpec });
+      },
       toggleDeployDrawer: () => hudBridge.setDeployDrawerOpen?.(!state.deployOpen),
       toggleDetailCard: () => hudBridge.toggleUnitDetailCard?.(),
       toggleMinimapExpand: () => hudBridge.toggleMinimapExpanded?.(),
@@ -1919,10 +1875,21 @@ export function createTacticalInteraction({
     planCommand: (ids, command, append = false) => adapter.planCommand(ids, command, append),
     dispatchCommand: (ids, command, append = false) => executeMovement(ids, command, append).res,
     cancelUnits: ids => {
+      if (activeAirStrikeSpec?.ownerId && ids.includes(activeAirStrikeSpec.ownerId)) arbiter.exitToPlay();
       const stopped = adapter.cancelUnits(ids);
+      hudBridge.cancelFixedWingStrike?.(stopped);
       hudBridge.onUnitsStopped?.(stopped);
       hudBridge.syncCombatHud?.();
       return stopped;
+    },
+    releaseUnitFollow(id) {
+      if (!id) return false;
+      const paused = gamepadCtrl.discardPausedFollow(id);
+      const current = cameraCtrl.getFollowUnitId();
+      if (current === id) return cameraCtrl.stopFollowing({ notify: true });
+      if (!paused || current) return false;
+      selectionCtrl.notifyCameraFollowStopped();
+      return true;
     },
     toggleFollow: () => selectionCtrl.toggleFollow(),
     resetFollowOffset: () => cameraCtrl.resetFollowOffset(),
@@ -1956,7 +1923,13 @@ export function createTacticalInteraction({
     const ready = new Set(res?.rows?.filter(row => row.valid && row.status === 'ready').map(row => row.unitId));
     const planes = adapter.getUnits().filter(u => ready.has(u.id) && u.role === 'fixed_wing').map(u => u.id);
     const fwRes = planes?.length && command?.point
-      ? hudBridge.setFixedWingOrbitZone?.(planes, command.point, command.orbitRadius) : null;
+      ? hudBridge.setFixedWingOrbitZone?.(planes, command.point, command.orbitRadius, append) : null;
+    if (fwRes?.rejected?.size) for (const row of res.rows) {
+      if (!row.valid || !fwRes.rejected.has(row.unitId)) continue;
+      Object.assign(row, { valid: false, status: 'rejected', reason: fwRes.rejected.get(row.unitId) });
+      res.accepted--;
+      res.rejected++;
+    }
     hudBridge.onMovement?.(res, fwRes?.accepted);
     hudBridge.syncCombatHud?.();
     return { res, fwRes };

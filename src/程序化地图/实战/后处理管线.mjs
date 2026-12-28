@@ -180,7 +180,7 @@ export function initPostPipeline(rt) {
   }
 
   function isDofActive() {
-    return Boolean(isWebGL2 && depthCopyTarget && state.dofMode !== 'off' && computeDofHeightAtten() >= 0.01);
+    return Boolean(!rt.v.sensorRendering && isWebGL2 && depthCopyTarget && state.dofMode !== 'off' && computeDofHeightAtten() >= 0.01);
   }
 
   function isFogPassActive() {
@@ -1115,7 +1115,7 @@ export function initPostPipeline(rt) {
       }
     }
     if (useComposer) {
-      bloomPass.enabled = Boolean(state.bloomEnabled);
+      bloomPass.enabled = Boolean(state.bloomEnabled && !rt.v.sensorRendering);
       const gradeOn = isDioramaGradeActive();
       dioramaGradePass.enabled = gradeOn;
       if (gradeOn) {

@@ -1330,14 +1330,6 @@ body:not([data-input-mode="gamepad"]) .scv-deck-slot {
 .scv-right-hp-track {
   position: relative;
 }
-.ground-mark.is-fuel-low .mark-sub {
-  color: var(--ui-state-warn);
-  font-weight: 700;
-}
-.ground-mark.is-fuel-bingo .mark-sub {
-  color: var(--ui-state-danger);
-  font-weight: 700;
-}
 .scv-deploy-item.is-rearming {
   opacity: 0.72;
 }
@@ -3592,6 +3584,11 @@ body:not([data-input-mode="gamepad"]) .scv-card-deck:not(.is-expanded) .scv-unit
   color: var(--ui-state-danger);
 }
 
+/* 部署通知仍在显示时，给并行出现的瞄准提示留出独立一行。 */
+body:not([data-input-mode="gamepad"]) #canvas-host:has(#hud-top-toast.is-visible) .scv-mode-banner[data-tone="danger"] {
+  top: 128px;
+}
+
 .scv-mode-banner[data-tone="warn"] {
   border-color: var(--ui-state-warn);
   color: var(--ui-state-warn);
@@ -4135,6 +4132,30 @@ body[data-input-mode="gamepad"] .scv-deck-hover-card {
   letter-spacing: 0.06em;
   color: var(--ui-text-muted);
   text-transform: uppercase;
+}
+
+.scv-airlab-debug-panel [data-airlab-loadout][hidden] {
+  display: none;
+}
+
+.scv-airlab-debug-panel .scv-airlab-weapons {
+  font-size: 11px;
+  color: var(--ui-text-secondary);
+  line-height: 1.6;
+}
+
+.scv-airlab-debug-panel .scv-airlab-weapons > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 6px;
+  color: var(--ui-text-primary);
+}
+
+.scv-airlab-debug-panel .scv-airlab-weapons strong {
+  font-family: var(--ui-font-mono);
+  white-space: pre;
+  color: var(--ui-ch-plane-inner);
 }
 
 .scv-airlab-btn-grid {
@@ -6988,6 +7009,72 @@ body[data-input-mode="gamepad"] .scv-deploy-pick-banner.is-slim-540p .ui-deploy-
   font-size: 10px;
   color: var(--ui-text-secondary);
   line-height: 1.35;
+}
+
+.scv-fw-service-section {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.scv-fw-service-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: var(--ui-text-primary);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.scv-fw-service-title small {
+  color: var(--ui-text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.scv-fw-service-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.scv-fw-service-card {
+  width: 100%;
+  padding: 6px 7px;
+  border: 1px solid color-mix(in srgb, var(--service-accent) 46%, transparent);
+  border-left: 3px solid var(--service-accent);
+  border-radius: 3px;
+  background: rgba(13, 15, 22, 0.76);
+  color: var(--ui-text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.scv-fw-service-card:hover,
+.scv-fw-service-card.is-active {
+  background: color-mix(in srgb, var(--service-accent) 13%, rgba(24, 27, 39, 0.94));
+  border-color: var(--service-accent);
+}
+
+.scv-fw-service-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+}
+
+.scv-fw-service-top b {
+  font-weight: 800;
+}
+
+.scv-fw-service-card small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-text-secondary);
+  font-size: 9px;
+  line-height: 1.3;
 }
 
 .scv-fw-lapes-row {

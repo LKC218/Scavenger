@@ -9,6 +9,11 @@ export const CAMERA_TILT_RAD = (48 * Math.PI) / 180;
 const BASELINE_SUN_DIR = RENDER_STYLE_BASELINE.lighting?.sunDir || [-0.96, 1.32, 0.58];
 export const ZOOM_PRESET_TIERS = Object.freeze([115, 460, 9000]);
 
+// 正交视野由投影窗决定。近景也要让近裁面越过 440 米飞行层，给斜视画幅边缘留出余量。
+export function tacticalViewDistance(span) {
+  return Math.max(760, span * 1.6);
+}
+
 export function shortestAngleDiff(fromAngle, toAngle) {
   let diff = (toAngle - fromAngle) % (Math.PI * 2);
   if (diff > Math.PI) diff -= Math.PI * 2;
@@ -192,7 +197,7 @@ export function createCameraController({
     camera.bottom = -halfH;
     camera.updateProjectionMatrix();
 
-    const dist = Math.max(380, state.span * 1.6);
+    const dist = tacticalViewDistance(state.span);
     const horiz = Math.cos(CAMERA_TILT_RAD) * dist;
     const vert = Math.sin(CAMERA_TILT_RAD) * dist;
     const hasShake = shakeEnabled && (Math.abs(shakeOffX) > 1e-4 || Math.abs(shakeOffY) > 1e-4 || Math.abs(shakeOffZ) > 1e-4);

@@ -317,6 +317,7 @@ export function registerPauseAndSettingsModule(rt) {
 
   function setPaused(flag) {
     state.paused = Boolean(flag);
+    if (state.paused) rt.gunship?.release();
     spatialAudio?.setPaused(state.paused);
     if (document.documentElement.dataset.fieldHud && state.paused) {
       pauseDial ??= createPauseDial();
@@ -410,9 +411,11 @@ export function registerPauseAndSettingsModule(rt) {
       syncPauseAudioUI();
 
       if (spatialAudio) {
-        const tryUnlockSpatialAudio = () => {
+        const tryUnlockSpatialAudio = event => {
           if (spatialAudio.enabled && !spatialAudio.runtime?.unlocked) {
-            spatialAudio.unlockByGesture();
+            const enterSight = rt.gunship?.selected && (event.code === 'KeyO'
+              || event.target?.closest?.('#hud-pip-frame,[data-cmd-key="O"]'));
+            spatialAudio.unlockByGesture({ asyncOutput: Boolean(enterSight) });
           }
         };
         window.addEventListener('pointerdown', tryUnlockSpatialAudio, { capture: true, passive: true });

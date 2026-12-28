@@ -1,3 +1,4 @@
+import { canonicalFixedWingSlug } from '../固定翼炮艇构型.mjs';
 // 载具部署落地、固定翼油弹返航与编队重整（SCAV-119 拆解自 预览入口.html）
 import {
   MAX_HERO_UNITS,
@@ -327,6 +328,7 @@ export function registerDeploySortieModule(rt) {
         deferGlbMs,
       });
     }
+    slug = canonicalFixedWingSlug(slug);
     const rearmCd = fixedWingBase.getRearmCooldown(slug, rt.v.globalSimNowSec);
     if (rearmCd) {
       pushHudToast(
@@ -1219,10 +1221,8 @@ export function registerDeploySortieModule(rt) {
       pushHudToast('无法撤回单位', res?.reason || '请先选择在场存活载具', 'var(--ui-state-warn)');
       return res;
     }
-    if (targetId && rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === targetId) {
-      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
-    }
     if (targetId) {
+      rt.v.interaction?.releaseUnitFollow(targetId);
       rt.fn.onUnitCancelledOrRemoved?.(targetId);
       transportAirdrop?.cancelUnitAirdrop?.(targetId);
       removeSpecialPoolByHeroId(targetId, prePoolId);
@@ -1260,14 +1260,13 @@ export function registerDeploySortieModule(rt) {
     if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
       rt.v.interaction.exitToPlay?.();
     }
-    if (rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === unit.id) {
-      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
-      pushHudToast('已解除持续跟随', '战机正在加速脱离战区', 'var(--ui-ch-plane)');
-    }
     if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-    airAudio?.preloadA10CoreAudio?.();
+    airAudio?.preloadFixedWingAudio?.(unit.slug);
     const res = fixedWingBase.issueEvacuate(unit, { simNowSec: simSec, audioBridge: airAudio });
     if (res?.ok) {
+      if (rt.v.interaction?.releaseUnitFollow(unit.id)) {
+        pushHudToast('已解除持续跟随', '战机正在加速脱离战区', 'var(--ui-ch-plane)');
+      }
       pushHudToast(
         `${unit.shortName} 奉命撤离战区`,
         `正全速爬升直飞边界（预计 ${res.etaSec}s 离场 · 按 T/X 或右键可召回）`,
@@ -1285,6 +1284,7 @@ export function registerDeploySortieModule(rt) {
     if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
       rt.v.interaction.exitToPlay?.();
     }
+    rt.v.interaction?.releaseUnitFollow(unit.id);
     rt.radio?.bingo(unit, st);
     const pct = Math.round(st?.fuelPct ?? unit.fuelTelemetry?.fuelPct ?? 18);
     rt.v.interaction?.emitHapticEvent?.({ type: 'bingo_alert', unitId: unit.id, fuelPct: pct });
@@ -1298,7 +1298,8 @@ export function registerDeploySortieModule(rt) {
 
   function handleFixedWingWinchester(unit, st) {
     if (!unit) return;
-    const autoRtb = Boolean(fixedWingBase?.isAutoRtbOnWinchester?.() && !st?.winchesterRecalled);
+    const autoRtb = Boolean(fixedWingBase?.isAutoRtbOnWinchester?.(unit) && !st?.winchesterRecalled);
+    if (autoRtb) rt.v.interaction?.releaseUnitFollow(unit.id);
     pushHudToast(
       `${unit.shortName || unit.name} 弹药耗尽`,
       autoRtb
@@ -1312,9 +1313,11 @@ export function registerDeploySortieModule(rt) {
   function handleFixedWingLockLost(unit, evt) {
     if (!unit) return;
     const wName = evt?.weaponName || '精确制导武器';
+    const bomb = evt?.type === 'bomb_lock_lost';
     pushHudToast(
-      `${unit.shortName || unit.name}：目标失锁已中止`,
-      `${wName} 目标退入战争迷雾，已中止发射（未耗弹，请派无人机或侦察单位重新点亮）`,
+      `${unit.shortName || unit.name} · ${bomb ? '航弹跳过失锁点' : '目标失锁已中止'}`,
+      bomb ? `${wName} · ${evt.reason}，其余目标照常复核`
+        : `${wName} 目标退入战争迷雾，已中止发射（未耗弹，请派无人机或侦察单位重新点亮）`,
       'var(--ui-state-warn)',
     );
     syncCombatHud();
@@ -1322,9 +1325,7 @@ export function registerDeploySortieModule(rt) {
 
   function handleFixedWingEvacuated(unit) {
     if (!unit) return;
-    if (rt.v.interaction?.cameraCtrl?.getFollowUnitId?.() === unit.id) {
-      rt.v.interaction.cameraCtrl.stopFollowing({ notify: true });
-    }
+    rt.v.interaction?.releaseUnitFollow(unit.id);
     if (rt.v.interaction?.getState?.()?.mode === 'targeting' || rt.v.interaction?.getState?.()?.wheelOpen) {
       rt.v.interaction.exitToPlay?.();
     }
@@ -1456,6 +1457,22 @@ export function registerDeploySortieModule(rt) {
   });
   rt.fn.resetDefaultRosterFlow = resetDefaultRosterFlow;
   rt.fn.triggerFixedWingEvacuate = triggerFixedWingEvacuate;
+  rt.fn.toggleFixedWingAltitude = u => {
+    const res = fixedWingBase.toggleAltitudeMode(u);
+    const low = res.altitudeMode === 'low';
+    const recon = rt.uav.isUav(u);
+    const label = recon ? (low ? '低空精察' : '高空广域') : (low ? '低空突防' : '高空巡航');
+    let hint = label + ' (' + res.targetAltitudeM + 'm)';
+    if (recon) {
+      const profile = u.fixedWingSpec.gameStats.reconProfile;
+      const radius = low ? profile.lowRadiusM : profile.highRadiusM;
+      const preview = rt.v.interaction?.getActiveAirStrikeSpec?.();
+      if (preview?.actionCmd === 'recon' && preview.ownerId === u.id) preview.radiusM = radius;
+      hint = label + ' · 覆盖 ' + radius + 'm' + (low && u.fixedWingSpec.retainReconOnWinchester ? ' · 制导需友军照射' : '');
+    }
+    pushHudToast(u.shortName + ' 切换飞行高度', hint, 'var(--ui-ch-plane)');
+    syncCombatHud();
+  };
 
   return {
     mount() {

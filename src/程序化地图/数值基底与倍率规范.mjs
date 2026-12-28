@@ -6,6 +6,11 @@
 // 严禁在业务模块各自私自硬编码换算系数或手写覆盖最终伤害/射程/航速。
 // ============================================================
 
+import { RECON_AND_SUPPORT_DETAILS } from './固定翼侦察与支援档案.mjs';
+import { GUNSHIP_DETAILS } from './固定翼炮艇构型.mjs';
+import { createA10Loadout, createB1BLoadout, fighterDetails } from './固定翼对地挂载.mjs';
+import { TACTICAL_DETAILS } from './固定翼战术支援档案.mjs';
+
 export const BROKEN_ARROW_STATS_BASE_URL = 'https://brokenarrowstats.com/arsenal/?country=2&cat=6&lang=zh';
 
 export const BROKEN_ARROW_UNIT_URL_MAP = Object.freeze({
@@ -147,6 +152,32 @@ export const FIXED_WING_SUPPORT_BASE_PROFILES = Object.freeze({
       slideSlowFactor: 0.4,
       slideDamage: 85,
     }),
+  }),
+  // 第二批支援机服务参数。三型机共用 heavy_support_ew 飞行底座，服务能力通过独立订单表达。
+  // 这些参数只描述本项目的玩法服务口径，单机身份与取舍见固定翼第二批实施设计卡。
+  kc130: Object.freeze({
+    serviceId: 'kc130_resupply', label: 'KC-130J 前线补给',
+    cooldownSec: 60, costBase: 110,
+    supplyCrate: Object.freeze({
+      poolCapacity: 900,
+      durationSec: 120,
+      auraRadiusM: 70,
+      requireStationary: true,
+    }),
+  }),
+  mc130: Object.freeze({
+    serviceId: 'mc130_special_ops', label: 'MC-130H 特战投送',
+    cooldownSec: 90, costBase: 130,
+    insertionSlug: 'US_HMMWV_BASE', deliveryTier: 'c130', landingRadiusM: 80,
+  }),
+  ea6b: Object.freeze({
+    serviceId: 'ea6b_ew_pulse',
+    label: 'EA-6B 电战压制',
+    cooldownSec: 75,
+    costBase: 90,
+    pulseRadiusM: 900,
+    pulseStrength: 0.9,
+    pulseDurationSec: 45,
   }),
 });
 
@@ -394,11 +425,11 @@ export const WEAPON_BLAST_BASE_BY_ID = Object.freeze({
   zy04_flamethrower: Object.freeze({
     damage: 1.65, splashInnerM: 0, splashOuterM: 0, edgeMultiplier: 0, canBlastThroughWalls: false,
     groundRangeM: 28, minRangeM: 1, coneHalfAngleDeg: 28, tickIntervalSec: 0.1,
-    igniteDurationSec: 3.5, burnDps: 0.45, slowFactor: 0.55, flinchSec: 0.45,
+    igniteDurationSec: 3.5, burnDps: 0.45, slowFactor: 0.78, flinchSec: 0,
     heat: Object.freeze({maxHeat: 100, heatPerSec: 22, coolPerSec: 28, resumeHeat: 35, overheatLockSec: 1.6}),
     residualFire: Object.freeze({
       spawnIntervalSec: 0.35, maxPatchesPerUnit: 8, maxGlobalPatches: 48,
-      radiusM: 3.2, durationSec: 5, dps: 0.55, slowFactor: 0.65,
+      radiusM: 3.2, durationSec: 5, dps: 0.55, slowFactor: 0.80,
     }),
   }),
   zy04_fuel_cookoff: Object.freeze({
@@ -949,17 +980,15 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
     hp: 10,
     speedKmh: 360,
     opticsM: 4000,
-    lowAltitudeM: 170,
-    highAltitudeM: 250,
+    lowAltitudeM: 140,
+    highAltitudeM: 270,
     ecmPct: 10,
     caps: Object.freeze([
       { k: '广域侦察', score: 10, tone: 'plane' },
       { k: '超长续航', score: 10, tone: 'ground' },
       { k: '精确补刀', score: 7, tone: 'select' },
     ]),
-    weapons: Object.freeze([
-      { id: 'uav_agm', kind: 'missile', name: 'AGM-114 察打导弹', ammo: 4, maxAmmo: 4, groundRangeM: 1400, minRangeM: 180, splashInnerM: 3.5, splashOuterM: 9, damage: 24, roleTag: '点选精打', inputMode: 'point_target' },
-    ]),
+    weapons: Object.freeze([]),
   }),
   special_bot: Object.freeze({
     channel: 'special',
@@ -967,10 +996,10 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
     roleLabel: '特种无人战备',
     subTitle: '重型四足喷火机器人蜘蛛 · 特殊战备',
     cost: 160,
-    hp: 12,
-    armorText: '85 / 60',
+    hp: 18,
+    armorText: '140 / 95',
     speedKmh: 20,
-    opticsM: 1200,
+    opticsM: 320,
     caps: Object.freeze([
       { k: '近距清障', score: 10, tone: 'special' },
       { k: '四足越野', score: 9, tone: 'ground' },
@@ -982,18 +1011,20 @@ export const VEHICLE_ARCHETYPE_PROFILES = Object.freeze({
   }),
 });
 
-/**
- * 核心标杆车型精校覆写表（按 slug 对齐 brokenarrowstats.com 与 SCAV-6 实装口径）。
- */
+// 按 slug 对齐 brokenarrowstats.com 与 SCAV-6 实装口径。
 export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
+  ...RECON_AND_SUPPORT_DETAILS,
+  ...TACTICAL_DETAILS,
+  ...GUNSHIP_DETAILS,
+  ...fighterDetails(VEHICLE_ARCHETYPE_PROFILES.fighter.cost),
   SP_ZHONGYA_04_FLAME: Object.freeze({
     shortName: 'ZHONGYA-04 机器人蜘蛛',
     subTitle: '重型四足喷火机器人蜘蛛 · 特殊战备',
     cost: 160,
-    hp: 12,
-    armorText: '85 / 60',
+    hp: 18,
+    armorText: '140 / 95',
     speedKmh: 20,
-    opticsM: 1200,
+    opticsM: 320,
     sourceBadge: '特殊战备',
     weapons: Object.freeze([
       { id: 'zy04_twin_flamer', kind: 'cannon', name: '双侧火焰外饰喷射器', ammo: 240, maxAmmo: 240, groundRangeM: 28, minRangeM: 1, useCloseCombatRange: true, splashInnerM: 3.2, splashOuterM: 9.5, damage: 18, roleTag: '扇形灼烧', inputMode: 'point_target' },
@@ -1044,12 +1075,7 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
       { k: '中甲压制', score: 9, tone: 'select' },
       { k: '重型爆破', score: 9, tone: 'danger' },
     ]),
-    weapons: Object.freeze([
-      { id: 'gau8_30mm', kind: 'cannon', name: 'GAU-8/A 30mm', ammo: 1150, maxAmmo: 1150, groundRangeM: 1000, minRangeM: 0, ...WEAPON_BLAST_BASE_BY_ID.gau8_30mm, roleTag: '拖线扫射', inputMode: 'drag_line', actionCmd: 'strafe' },
-      { id: 'hydra70_rocket', kind: 'rocket', name: 'Hydra 70 火箭', ammo: 42, maxAmmo: 42, groundRangeM: 1100, minRangeM: 140, ...WEAPON_BLAST_BASE_BY_ID.hydra70_rocket, roleTag: '拖线覆盖', inputMode: 'drag_line', actionCmd: 'rocket' },
-      { id: 'agm65_maverick', kind: 'missile', name: 'AGM-65 小牛', ammo: 6, maxAmmo: 6, groundRangeM: 1250, minRangeM: 200, ...WEAPON_BLAST_BASE_BY_ID.agm65_maverick, roleTag: '点选精打', inputMode: 'point_target', actionCmd: 'missile' },
-      { id: 'gbu31_jdam', kind: 'bomb', name: 'GBU-31 JDAM', ammo: 4, maxAmmo: 4, groundRangeM: 1000, minRangeM: 180, ...WEAPON_BLAST_BASE_BY_ID.gbu31_jdam, roleTag: '连点轰炸', inputMode: 'multi_point', actionCmd: 'bomb' },
-    ]),
+    weapons: Object.freeze(createA10Loadout().filter(w => w.canTargetGround)),
   }),
   US_B1B: Object.freeze({
     shortName: 'B-1B Lancer',
@@ -1069,9 +1095,7 @@ export const VEHICLE_DETAIL_OVERRIDES = Object.freeze({
       { k: '高速突防', score: 9, tone: 'plane' },
       { k: '续航', score: 9, tone: 'ground' },
     ]),
-    weapons: Object.freeze([
-      { id: 'b1b_jdam', kind: 'bomb', name: 'GBU-31 重型航弹舱', ammo: 24, maxAmmo: 24, groundRangeM: 1200, minRangeM: 240, splashInnerM: 14, splashOuterM: 34, damage: 56, roleTag: '地毯轰炸', inputMode: 'multi_point', actionCmd: 'bomb' },
-    ]),
+    weapons: Object.freeze(createB1BLoadout()),
   }),
 });
 
@@ -1084,13 +1108,14 @@ export const VEHICLE_DISPLAY_NAME_OVERRIDES = Object.freeze({
   US_LMTV_Brutus: 'Brutus 155mm',
   US_M6_Linebacker: 'M6 Linebacker',
   US_M548A3: 'M548A3',
+  US_AC130_Base: 'AC-130J Ghostrider（兼容）',
   US_AC130J: 'AC-130J Ghostrider',
   US_AC130U: 'AC-130U Spooky II',
+  US_MQ1B: 'MQ-1B Predator',
+  US_RQ4B: 'RQ-4B Global Hawk',
 });
 
-/**
- * 统一规范化全库 129 车展示名称（在不改动冻结 V0/V3 归档指纹的前提下消除历史脏名与尾空格）。
- */
+/** 统一全库展示名称并保留归档原件。 */
 export function resolveVehicleDisplayName(recOrSlug = {}, fallbackName = '') {
   const rec = typeof recOrSlug === 'string' ? { slug: recOrSlug } : (recOrSlug || {});
   const slug = String(rec?.slug || rec?.short_id || rec?.id || '').replace(/^model:/i, '').trim();
@@ -1195,10 +1220,13 @@ export function deriveVehicleCombatStats(sourceRef = {}, {slug = '', role = 'gro
   const baseHp = sourceHp > 0 ? sourceHp : (override?.hp ?? proto.hp);
   const scaledHp = baseHp * balanceScale(scales, 'hpScale');
   const maxHp = usesFuelConstraint && scaledHp <= 0 ? baseHp : scaledHp;
+  const sourceOptics = numericValue(sourceRef?.opticsM, 0);
+  const opticsM = sourceOptics > 0 ? sourceOptics : (override?.opticsM ?? proto.opticsM ?? 1400);
   return Object.freeze({
     maxHp,
     smokeHp: roundTo(maxHp * VEHICLE_DAMAGE_STATE_BASE.smokeRatio, 3),
     fireHp: roundTo(maxHp * VEHICLE_DAMAGE_STATE_BASE.fireRatio, 3),
+    opticsM,
     usesFuelConstraint,
     canTrackedCrush: role === 'ground' && proto.channel === 'ground' && !usesFuelConstraint &&
       TRACKED_CRUSH_BASE.eligibleSlugs.includes(slug),
@@ -1237,8 +1265,8 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
   const rtWeapons = Array.isArray(options.runtimeWeapons) ? options.runtimeWeapons : null;
   const stageInfo = options.stageInfo || null;
 
-  const slug = String(recOrUnit?.slug || recOrUnit?.short_id || recOrUnit?.id || 'UNKNOWN').trim();
-  const iconKind = resolveVehicleKindFromRecord(recOrUnit);
+  const slug = String(recOrUnit?.slug || recOrUnit?.short_id || recOrUnit?.modelSlug || recOrUnit?.id || 'UNKNOWN').replace(/^model:/i, '').trim();
+  const iconKind = resolveVehicleKindFromRecord({ ...recOrUnit, slug });
   const proto = VEHICLE_ARCHETYPE_PROFILES[iconKind] || VEHICLE_ARCHETYPE_PROFILES.ifv;
   const ov = VEHICLE_DETAIL_OVERRIDES[slug] || null;
   const merged = ov ? { ...proto, ...ov } : proto;
@@ -1265,7 +1293,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
 
   // 武器统一派生（优先消费实战实时武器遥测，否则经 deriveWeaponStatsFromSourceRef 派生原型/精校武器）
   let weapons;
-  if (rtWeapons && rtWeapons.length > 0) {
+  if (rtWeapons !== null) {
     weapons = rtWeapons.map((w, idx) => ({
       id: w.id || `wep_${idx}`,
       kind: w.kind || 'cannon',
@@ -1279,7 +1307,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
       damage: Number(w.damage) || 0,
       salvoCount: Number(w.salvoCount) || 1,
       inputMode: w.inputMode || 'point_target',
-      roleTag: w.roleTag || INPUT_MODE_ROLE_LABELS[w.inputMode] || '装备',
+      roleTag: w.roleTag || ((w.tactical || w.inputMode?.startsWith('side_')) && w.shortLabel) || INPUT_MODE_ROLE_LABELS[w.inputMode] || '装备',
       actionCmd: w.actionCmd || '',
       canTargetAir: Boolean(w.canTargetAir),
       clickable: Boolean(mode === 'play' && isPlane && w.actionCmd),
@@ -1287,11 +1315,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
   } else {
     const rawList = Array.isArray(merged.weapons) ? merged.weapons : [];
     weapons = rawList.map((w, idx) => {
-      const derived = deriveWeaponStatsFromSourceRef(
-        { groundRangeM: w.groundRangeM, minRangeM: w.minRangeM, damage: w.damage },
-        w,
-        scales,
-      );
+      const derived = deriveWeaponStatsFromSourceRef(w.sourceRef ?? w, w, scales);
       const closeMaxM = w.useCloseCombatRange ? Math.max(0, Math.round((Number(w.groundRangeM) || 0) * balanceScale(scales, 'closeCombatRangeScale'))) : derived.maxRangeM;
       const closeMinM = w.useCloseCombatRange ? Math.max(0, Math.round(Number(w.minRangeM) || 0)) : derived.minRangeM;
       return {
@@ -1307,7 +1331,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
         damage: derived.damage,
         salvoCount: Number(derived.salvoCount) || 1,
         inputMode: derived.inputMode || 'point_target',
-        roleTag: derived.roleTag || INPUT_MODE_ROLE_LABELS[derived.inputMode] || '常规',
+        roleTag: derived.roleTag || (derived.tactical && derived.shortLabel) || INPUT_MODE_ROLE_LABELS[derived.inputMode] || '常规',
         actionCmd: derived.actionCmd || '',
         canTargetAir: Boolean(derived.canTargetAir),
         clickable: false,
@@ -1322,7 +1346,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
   let bonusArmorPct = 0;
   let fuel = null;
   let kpis = [];
-  let caps = Array.isArray(merged.caps) ? merged.caps.map(c => ({ ...c })) : [];
+  let caps = merged.capLabels ? merged.capLabels.map((k, i) => ({ ...merged.caps?.[i], k })) : (merged.caps ?? []).map(c => ({ ...c }));
   const foldMeta = [];
 
   if (isPlane) {
@@ -1331,7 +1355,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     const hasAfterburner = Boolean(merged.afterburner || fuelArch === 'supersonic_multirole' || slug.includes('B1B'));
     const derivedAir = deriveAircraftStatsFromSourceRef(
       { cost: merged.cost, hp: merged.hp, speedKmh: merged.speedKmh, opticsM: merged.opticsM },
-      { archetype: fuelArch, afterburner: hasAfterburner, lowAltitudeM: merged.lowAltitudeM, highAltitudeM: merged.highAltitudeM },
+      { ...merged, archetype: fuelArch, afterburner: hasAfterburner },
       scales,
     );
     const gs = rt?.gameStats || derivedAir;
@@ -1345,6 +1369,7 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     const bingoState = mode === 'armory' ? 'nominal' : (rt?.bingoState || 'nominal');
     const rearmCooldownSec = Math.round(Number(rt?.rearmCooldownSec ?? gs.rearmCooldownSec ?? derivedAir.rearmCooldownSec));
     const visionM = Math.round(Number(gs.visionRangeM ?? derivedAir.visionRangeM));
+    const recon = gs.reconProfile ?? derivedAir.reconProfile;
 
     fuel = {
       pct: fuelPct,
@@ -1361,10 +1386,12 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
       { k: mode === 'armory' ? '满油续航' : '剩余续航', v: formatClockSec(mode === 'armory' ? fuelMaxSec : fuelRemainSec) },
       { k: '油耗倍率', v: mode === 'armory' ? `1.0–${derivedAir.fuelBurnRates.sprint}×` : `${fuelModeLabel} ${fuelBurnRate.toFixed(2).replace(/\.00$/, '.0')}×` },
       { k: '整备冷却', v: `${rearmCooldownSec}s` },
-      { k: '侦察视野', v: `${visionM}m` },
+      iconKind === 'uav' ? { k: '高/低空视野', v: `${recon.highRadiusM}/${recon.lowRadiusM}m` }
+        : { k: '侦察视野', v: `${visionM}m` },
     ];
 
-    if (rt?.gameStats?.firepowerVs) {
+    if (weapons.length === 0) caps = [];
+    else if (!merged.tactical && rt?.gameStats?.firepowerVs && iconKind !== 'uav') {
       const fp = rt.gameStats.firepowerVs;
       caps = [
         { k: '轻甲清扫', score: fp.light ?? 8, tone: 'ground' },
@@ -1377,13 +1404,12 @@ export function deriveVehicleDetailSpec(recOrUnit = {}, options = {}) {
     const highAlt = gs.highAltitudeM || derivedAir.highAltitudeM;
     const cruiseKmh = gs.cruiseSpeedKmh || derivedAir.cruiseSpeedKmh;
     const attackKmh = gs.attackSpeedKmh || derivedAir.attackSpeedKmh;
-    const orbitR0 = rt?.orbitRadiusRange?.[0] || derivedAir.orbitRadiusRange[0];
-    const orbitR1 = rt?.orbitRadiusRange?.[1] || derivedAir.orbitRadiusRange[1];
+    const [orbitR0, orbitR1] = rt?.orbitRadiusRange ?? gs.orbitRadiusRange ?? derivedAir.orbitRadiusRange;
     foldMeta.push(
       ['型号', fullModelName || shortName],
       ['巡航/突击', `${cruiseKmh} / ${attackKmh} km/h`],
       ['作战高度', `${lowAlt}–${highAlt}m`],
-      ['盘旋半径', `${orbitR0}–${orbitR1}m`],
+      iconKind === 'uav' && !rt ? ['任务定位', subTitle] : ['盘旋半径', `${orbitR0}–${orbitR1}m`],
       ['电子防护', `ECM ${merged.ecmPct ?? 15}%`],
     );
   } else if (isHeli) {

@@ -1,0 +1,37 @@
+/* 仅作用于机载火控。沿用制图终端的语义色和原生分辨率文字层。 */
+#canvas-host.is-gunship-view > :is(#hud-grid,#scv-tactical-overlay,#transition-haze-veil,.scv-nameplate-host,.scv-airlab-debug-panel),
+#canvas-host.is-gunship-view > [data-gunship-hide] { visibility: hidden !important; }
+#gunship-sight {
+  position: absolute; inset: 0; pointer-events: none; z-index: 118;
+  color: var(--ui-text-primary); font: 600 13px var(--ui-font-mono);
+}
+#gunship-sight[hidden], #gunship-sight:not(.is-sensor) .gs-instruments { display:none; }
+#gunship-sight.is-sensor {
+  z-index: 260; pointer-events: auto; cursor: crosshair; touch-action:none;
+  background: radial-gradient(ellipse at center, transparent 49%, rgba(0,0,0,.32) 100%);
+}
+#gunship-sight canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#gunship-sight .gs-instruments { display:flex; align-items:stretch; position:absolute; gap:2px; cursor:default; }
+#gunship-sight .gs-left { left:3%; top:4%; border-left:3px solid var(--ui-ch-plane); }
+#gunship-sight .gs-right { right:3%; top:4%; }
+#gunship-sight .gs-controls { left:50%; bottom:max(5%, 29px); width:max-content; transform:translateX(-50%); }
+#gunship-sight .gs-block, #gunship-sight .gs-key {
+  background:var(--ui-bg-hud-glass-solid); color:var(--ui-text-primary); padding:10px 15px;
+  white-space:nowrap; line-height:1.45; font:inherit; display:flex; align-items:center; gap:10px;
+  border:1px solid var(--ui-bg-hover); border-radius:0;
+}
+#gunship-sight .gs-key { cursor:pointer; position:relative; }
+#gunship-sight .gs-key:hover { border-color:var(--ui-text-secondary); }
+#gunship-sight .gs-key[aria-pressed=true] { color:var(--ui-ch-plane-inner); border-color:var(--ui-ch-plane); }
+#gunship-sight .gs-key small { font:500 11px var(--ui-font-mono); color:var(--ui-text-muted); }
+#gunship-sight .gs-key i { position:absolute; bottom:0; left:0; height:3px; background:var(--ui-ch-plane); }
+#gunship-sight .gs-key b { font-size:17px; font-variant-numeric:tabular-nums; min-width:3ch; }
+#gunship-sight .gs-key[data-act=stop] { color:var(--ui-state-warn); }
+#gunship-sight .gs-id { letter-spacing:.1em; color:var(--ui-ch-plane-inner); }
+#gunship-sight .gs-tip {
+  bottom:1.45%; left:50%; transform:translateX(-50%); white-space:nowrap;
+  text-shadow:0 1px 3px #000, 0 0 5px #000; font-size:12px; pointer-events:none;
+}
+@media (max-width:1050px) {
+  #gunship-sight .gs-key, #gunship-sight .gs-block { padding:8px; gap:6px; font-size:12px; }
+}

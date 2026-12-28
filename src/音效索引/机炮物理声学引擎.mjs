@@ -282,10 +282,17 @@ export function buildAirspaceThunderIR(ctx, { durationSec = 3.60, seed = 303900 
   const dur = clamp(Number(durationSec) || 3.60, 0.8, 6.0);
   const total = Math.round(sr * dur);
   const buf = ctx.createBuffer(2, total, sr);
+  fillAirspaceThunderIR(buf.getChannelData(0), buf.getChannelData(1), sr, seed);
+  return buf;
+}
+
+// 允许 Worker 直接填充可转移的通道数据，和主线程共享同一份战场混响算法。
+export function fillAirspaceThunderIR(L, R, sr, seed = 303900) {
+  const total = L.length;
   const rand = mulberry32(seed);
 
   for (let ch = 0; ch < 2; ch += 1) {
-    const dst = buf.getChannelData(ch);
+    const dst = ch ? R : L;
     let lp1 = 0;
     let lp2 = 0;
     // 早期离散地面/山脊反射脉冲
@@ -318,8 +325,6 @@ export function buildAirspaceThunderIR(ctx, { durationSec = 3.60, seed = 303900 
 
   // 归一化能量（控制 Convolver 增益稳定可控）
   let rmsSum = 0;
-  const L = buf.getChannelData(0);
-  const R = buf.getChannelData(1);
   for (let i = 0; i < total; i += 1) {
     rmsSum += L[i] * L[i] + R[i] * R[i];
   }
@@ -329,7 +334,6 @@ export function buildAirspaceThunderIR(ctx, { durationSec = 3.60, seed = 303900 
     L[i] = clamp(L[i] * norm, -0.95, 0.95);
     R[i] = clamp(R[i] * norm, -0.95, 0.95);
   }
-  return buf;
 }
 
 /**

@@ -1,5 +1,7 @@
+import { canonicalRoster } from './固定翼炮艇构型.mjs';
 import * as THREE from 'three';
-import { createSilhouetteSvg, GroundNameplateCollision } from '/ui/图标与标绘.mjs';
+import { createVehicleMark } from '../界面规范/制图终端/载具标注.mjs';
+import { createVehicleMarks } from './实战/载具名牌.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
 import {
   buildVehicleRigHierarchy,
@@ -53,7 +55,6 @@ import {
   formatVehicleModelDesignation,
   formatUnitDisplayNames,
   resolveVehicleArchetype,
-  isUnitAllowedByChannel,
   wrapAngleRad,
   planFleetCommand,
   dispatchFleetCommand,
@@ -97,7 +98,7 @@ export function readStoredRosterSlugs() {
     if (!raw) return [...DEFAULT_ROSTER_SLUGS];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed.filter(s => typeof s === 'string' && s.trim()).slice(0, 6);
+      return canonicalRoster(parsed.filter(s => typeof s === 'string' && s.trim()));
     }
   } catch {
     // 隐私模式或无存储时回退默认核心 3 车
@@ -155,24 +156,6 @@ function normalizeHordeSoundKind(k) {
   ) ? k : HORDE_SOUND_KINDS.EXPLOSION;
 }
 
-const FW_STATE_LABELS = Object.freeze({
-  orbit: '盘旋',
-  approach: '进场',
-  sprint: '高速直飞',
-  transit: '切入',
-  align: '对准',
-  strafe: '扫射',
-  rocket: '齐射',
-  bomb: '投弹',
-  missile: '导弹',
-  egress: '脱离',
-  rtb: '低油返航',
-  damaged: '战损',
-  crashing: '失控坠毁',
-  crashed: '撞地损毁',
-  crash: '坠毁',
-});
-
 const DEFAULT_HERO_PRESETS = Object.freeze({
   US_M1A2: {
     id: 'US_M1A2_01',
@@ -214,7 +197,7 @@ const DEFAULT_HERO_PRESETS = Object.freeze({
  * - 支持地面单位 4m A* 寻路绕行 + 多段队列 + 终点朝向转向；
  * - 支持旋翼直升机 30m 前瞻平滑抬升越障 + 原地悬停；
  * - 支持固定翼高空安全盘旋 + 目标点附近自动转入闭合盘旋；
- * - 集成 GroundNameplateCollision 贴身名牌避让与 100 混编性能隔离。
+ * - 实战名牌在高清标绘阶段依据当帧模型投影排布。
  */
 export class TacticalVehicleAndCombatSystem {
   constructor({ scene, camera, hostElement, support, physicsEngine, loader, renderer = null, vehicleEnvMap = null, renderResolution = null, hordeOptions = null, vfxEngine = null }) {
@@ -254,6 +237,7 @@ export class TacticalVehicleAndCombatSystem {
 
     // 贴身名牌 DOM 容器（挂载在画布宿主内，严密对齐 16:9 / 21:9 居中框，位于标绘层上方）
     this.nameplateHost = document.createElement('div');
+    this.nameplateHost.className = 'scv-nameplate-host';
     this.nameplateHost.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:110;overflow:hidden;';
     (this.hostElement || document.body).appendChild(this.nameplateHost);
 
@@ -281,12 +265,11 @@ export class TacticalVehicleAndCombatSystem {
     this._buildBatchCombatMeshes();
 
     // 热路径预分配数学对象与宿主尺寸缓存（清零每帧 clientWidth/Height 回流与临时 GC）
-    this._projVec = new THREE.Vector3();
     this._tmpMat4 = new THREE.Matrix4();
-    this._nameplateItems = [];
     this._isHostDomElement = Boolean(this.hostElement && typeof Element === 'function' && this.hostElement instanceof Element);
     this._hostW = Math.max(1, Number(this.hostElement?.clientWidth) || 1280);
     this._hostH = Math.max(1, Number(this.hostElement?.clientHeight) || 720);
+    this.vehicleMarks = this._isHostDomElement ? createVehicleMarks(this) : null;
     this._hostResizeObserver = null;
     this._onWindowResize = () => this.syncHostSize();
     if (this._isHostDomElement && typeof ResizeObserver === 'function') {
@@ -807,6 +790,7 @@ export class TacticalVehicleAndCombatSystem {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this.vehicleMarks?.dispose();
     this._hordeBootDeferred = false;
     this._clearGroundProjectiles();
     this._clearAllWrecks();
@@ -2259,6 +2243,7 @@ export class TacticalVehicleAndCombatSystem {
   _disposeWreckResources(wreckEntry) {
     if (!wreckEntry) return;
     const u = wreckEntry.unit;
+    u?.rig?.gunshipRig?.dispose();
     if (u?.node) {
       this.root.remove(u.node);
       u.labelEl?.remove?.();
@@ -2740,10 +2725,10 @@ export class TacticalVehicleAndCombatSystem {
     const syncArgs = this._hordeSyncArgs;
     syncArgs.state = soa;
     syncArgs.clusters = clusters;
-    syncArgs.camera = this.camera;
-    syncArgs.span = currentSpan;
-    syncArgs.focusX = this._hordeFocus.x;
-    syncArgs.focusZ = this._hordeFocus.z;
+    syncArgs.camera = this.sensorView?.camera || this.camera;
+    syncArgs.span = this.sensorView?.span || currentSpan;
+    syncArgs.focusX = this.sensorView?.focus.x ?? this._hordeFocus.x;
+    syncArgs.focusZ = this.sensorView?.focus.z ?? this._hordeFocus.z;
     syncArgs.timeSec = nowSeconds;
     syncArgs.interpAlpha = interpAlpha;
     syncArgs.fogSnapshot = fog ? fogView : null;
@@ -3748,7 +3733,6 @@ export class TacticalVehicleAndCombatSystem {
       u.fullModelName = info.fullModel;
       u.shortName = info.displayName;
       u.name = info.displayName;
-      if (u.titleSpan) u.titleSpan.textContent = info.displayName;
     }
   }
 
@@ -3889,6 +3873,7 @@ export class TacticalVehicleAndCombatSystem {
   }
 
   _disposeHeroUnitResources(u) {
+    u.rig?.gunshipRig?.dispose();
     this.root.remove(u.node);
     u.labelEl?.remove();
     u.node.traverse(obj => {
@@ -4000,19 +3985,7 @@ export class TacticalVehicleAndCombatSystem {
     node.visible = this.combatMode === 'g01_vehicles' && !isAirdropLocked;
     this.root.add(node);
 
-    const labelEl = document.createElement('div');
-    labelEl.className = `ground-mark kind-${arch.iconKind}`;
-    labelEl.dataset.unitId = unitId;
-    labelEl.style.pointerEvents = 'auto';
-    const svgEl = createSilhouetteSvg(arch.iconKind, { size: 14 });
-    const titleSpan = document.createElement('span');
-    titleSpan.className = 'mark-name';
-    titleSpan.textContent = shortName;
-    const metaSpan = document.createElement('span');
-    metaSpan.className = 'mark-sub';
-    metaSpan.textContent = '';
-    labelEl.append(svgEl, titleSpan, metaSpan);
-
+    const labelEl = createVehicleMark(unitId, arch.channel, arch.iconKind);
     labelEl.addEventListener('pointerdown', e => {
       // 仅在常规指挥态且左键点击名牌时触发选择；子模式（部署/攻地/编辑）与右键/中键透传画布
       if (e.button !== 0) return;
@@ -4028,10 +4001,15 @@ export class TacticalVehicleAndCombatSystem {
       }
     });
     labelEl.addEventListener('pointerenter', () => {
+      const mark = unit.labelAnchorOffset;
+      if (mark?.plan.compact && !mark.locked) {
+        labelEl._pin = { dx:mark.box.l - (mark.rect.l + mark.rect.r)/2, dy:mark.box.t - mark.rect.b, w:mark.plan.w };
+      }
       this.hoveredUnitId = unitId;
       this.onLabelHover?.(unitId);
     });
     labelEl.addEventListener('pointerleave', () => {
+      labelEl._pin = null;
       if (this.hoveredUnitId === unitId) {
         this.hoveredUnitId = null;
         this.onLabelHover?.(null);
@@ -4103,6 +4081,7 @@ export class TacticalVehicleAndCombatSystem {
       ringRadius: arch.ringRadius,
       pickRadius: arch.pickRadius,
       weaponRangeM: preset?.weaponRangeM ?? (arch.role === 'ground' ? 160 : 220),
+      opticsM: combatStats.opticsM,
       color: preset?.color ?? 0x6f7c61,
       maxHp: combatStats.maxHp,
       hp: combatStats.maxHp,
@@ -4128,8 +4107,6 @@ export class TacticalVehicleAndCombatSystem {
       groundGuard: true,
       node,
       labelEl,
-      titleSpan,
-      metaSpan,
       activeWep: 0,
       waypoints: [],
       wpIndex: 0,
@@ -4189,9 +4166,11 @@ export class TacticalVehicleAndCombatSystem {
         const pylonsRoot = oldRigGroup.getObjectByName?.('fixed_wing_pylons_root') || null;
         if (pylonsRoot) {
           nextRig.rigBodyGroup.add(pylonsRoot);
+          pylonsRoot.userData.bindStock?.(nextRig);
         }
         nextRig.rigBodyGroup.position.copy(oldRigGroup.position);
         nextRig.rigBodyGroup.rotation.copy(oldRigGroup.rotation);
+        unit.rig?.gunshipRig?.dispose();
         unit.node.remove(oldRigGroup);
         if (unit._ownsDisposables) {
           oldRigGroup.traverse(obj => {
@@ -4294,7 +4273,7 @@ export class TacticalVehicleAndCombatSystem {
     return this._findSafeDeploySpot(role, anchorX, anchorZ, opts);
   }
 
-  async deployVehicle(slug, worldPos = null, { autoSelect = true, loadRealGlb = true, deferRealGlbMs = 0, centerHint = null, inboundMode = null, facingYaw = null, excludePoints = null, inboundInfo = null, skipSafeSpotSearch = false } = {}) {
+  async deployVehicle(slug, worldPos = null, { autoSelect = true, loadRealGlb = true, deferRealGlbMs = 0, centerHint = null, inboundMode = null, facingYaw = null, excludePoints = null, inboundInfo = null, skipSafeSpotSearch = false, fixedWingService = null } = {}) {
     if (!slug) return { ok: false, reason: '未指定载具型号 slug' };
     if (this.combatMode !== 'g01_vehicles') {
       this.setLoadMode('g01_vehicles');
@@ -4442,7 +4421,7 @@ export class TacticalVehicleAndCombatSystem {
       loadRealGlb,
       deferRealGlbMs,
     });
-
+    if (fixedWingService && fwSpec?.supportService === fixedWingService) unit.fixedWingService = fixedWingService;
     if (airdropInbound) {
       unit.deployInbound = {
         kind: 'airdrop',
@@ -4459,7 +4438,6 @@ export class TacticalVehicleAndCombatSystem {
         inboundInfo: airdropInbound,
       };
       if (unit.labelEl) unit.labelEl.style.display = 'none';
-      if (unit._lblCache) unit._lblCache.visible = false;
     } else if (heliInbound) {
       unit.deployInbound = {
         kind: 'heli_edge',
@@ -5034,10 +5012,8 @@ export class TacticalVehicleAndCombatSystem {
     }
     for (const u of this.heroUnits) {
       u.node.visible = showHeroes;
-      if (u.labelEl) {
-        u.labelEl.style.display = showHeroes ? 'inline-flex' : 'none';
-        if (u._lblCache) u._lblCache.visible = showHeroes;
-      }
+      if (u.labelEl) u.labelEl.style.display = 'none';
+      u.labelAnchorOffset = null;
     }
     for (let i = 0; i < this.wreckUnits.length; i++) {
       const wn = this.wreckUnits[i]?.unit?.node;
@@ -5124,14 +5100,8 @@ export class TacticalVehicleAndCombatSystem {
   update(dtSeconds, nowSeconds, currentSpan = 135, focusCenter = null) {
     const dt = Math.min(0.1, Math.max(0.001, dtSeconds));
 
-    // 1. 更新 G01 / 编队主角载具移动、转向、越障与 V004 贴身名牌避让
+    // 1. 更新 G01 / 编队主角载具移动、转向与越障
     if (this.combatMode === 'g01_vehicles') {
-      const width = this._hostW;
-      const height = this._hostH;
-      const projVec = this._projVec;
-      const nameplateItems = this._nameplateItems;
-      nameplateItems.length = 0;
-
       for (const u of this.heroUnits) {
         if (u.fixedWingController) continue;
         if (u.deployInbound?.locked) continue;
@@ -5267,180 +5237,6 @@ export class TacticalVehicleAndCombatSystem {
         currentSpan,
       });
 
-      const hideUnitLabel = (u) => {
-        if (!u.labelEl) return;
-        const cache = u._lblCache || (u._lblCache = { visible: null, tx: NaN, ty: NaN, clsBits: -1, title: null, meta: null });
-        if (cache.visible !== false) {
-          u.labelEl.style.display = 'none';
-          cache.visible = false;
-        }
-      };
-
-      for (const u of this.heroUnits) {
-        if (u.evacuated || !u.node?.visible || u.deployInbound?.locked) {
-          hideUnitLabel(u);
-          u.labelAnchorOffset = null;
-          continue;
-        }
-        if (u.labelEl) {
-          const isSel = this.selectedIds.has(u.id) || u.id === this.selectedUnitId;
-          const isHov = u.id === this.hoveredUnitId;
-          // L0 (<=260m) 全量显示 DOM 名牌；L1 (260~650m) 仅显示选中或悬停单位呼号；L2/L3 (>650m) 全交 2D 图标层
-          const hideNameplate = currentSpan > 650 || (currentSpan > 260 && !isSel && !isHov);
-          if (hideNameplate) {
-            hideUnitLabel(u);
-            u.labelAnchorOffset = null;
-          } else {
-            projVec.copy(u.node.position);
-            projVec.y += u.role === 'ground' ? 1.5 : 2.8;
-            projVec.project(this.camera);
-            const sx = (projVec.x * 0.5 + 0.5) * width;
-            const sy = (-projVec.y * 0.5 + 0.5) * height;
-            const inScreen =
-              projVec.z >= -1.02 &&
-              projVec.z <= 1.02 &&
-              sx >= -28 &&
-              sx <= width + 28 &&
-              sy >= -20 &&
-              sy <= height + 20;
-            if (!inScreen) {
-              hideUnitLabel(u);
-              u.labelAnchorOffset = null;
-            } else {
-              const isActiveTask = Boolean(u.job || (u.waypoints.length - u.wpIndex > 0));
-              const anchorY = Math.max(48, Math.min(height - 30, sy + (u.role === 'ground' ? 16 : 20)));
-              const anchorX = Math.max(40, Math.min(width - 40, sx));
-              nameplateItems.push({
-                unit: u,
-                id: u.id,
-                isSelected: isSel,
-                isHovered: isHov,
-                isActiveTask,
-                anchor: { x: anchorX, y: anchorY },
-                fullSize: { width: isSel || isHov ? 114 : 74, height: 22 },
-                compactSize: { width: 24, height: 20 },
-              });
-            }
-          }
-        }
-      }
-
-      if (nameplateItems.length > 0) {
-        const resolved = GroundNameplateCollision.resolve(nameplateItems, { margin: 3 });
-        for (let i = 0; i < nameplateItems.length; i += 1) {
-          const item = nameplateItems[i];
-          const u = item.unit;
-          const res = resolved[i];
-          const el = u.labelEl;
-          if (!el || !res) continue;
-
-          const cache = u._lblCache || (u._lblCache = { visible: null, tx: NaN, ty: NaN, clsBits: -1, title: null, meta: null });
-          const tx = Math.round(res.anchor.x);
-          const ty = Math.round(res.anchor.y);
-
-          if (cache.visible !== true) {
-            el.style.display = 'inline-flex';
-            cache.visible = true;
-          }
-          if (cache.tx !== tx || cache.ty !== ty) {
-            el.style.transform = `translate3d(${tx}px,${ty}px,0) translate(-50%,0)`;
-            cache.tx = tx;
-            cache.ty = ty;
-          }
-
-          const fwFuel = u.role === 'fixed_wing' ? u.fuelTelemetry : null;
-          const fwLowFuel = Boolean(fwFuel && (fwFuel.bingoState === 'low' || fwFuel.bingoState === 'bingo' || fwFuel.bingoState === 'rtb_bingo'));
-          const fwBingo = Boolean(fwFuel && (fwFuel.bingoState === 'bingo' || fwFuel.bingoState === 'rtb_bingo'));
-          const fwWinchester = Boolean(fwFuel && (fwFuel.winchesterState === 'winchester' || fwFuel.winchesterState === 'rtb_winchester'));
-
-          const isCompact = res.mode === 'compact';
-          const isDimmed = res.mode === 'dimmed';
-          const isTop = Boolean(res.isTop);
-          const isLayerMuted = !isUnitAllowedByChannel(u, this.channelFilter);
-          const isMid = currentSpan > 320 && !item.isSelected && !item.isHovered;
-          const isFuelLowOnly = fwLowFuel && !fwBingo;
-
-          const clsBits =
-            (item.isSelected ? 1 : 0) |
-            (item.isHovered ? 2 : 0) |
-            (isCompact ? 4 : 0) |
-            (isDimmed ? 8 : 0) |
-            (isTop ? 16 : 0) |
-            (isLayerMuted ? 32 : 0) |
-            (isMid ? 64 : 0) |
-            (isFuelLowOnly ? 128 : 0) |
-            (fwBingo ? 256 : 0) |
-            (fwWinchester ? 512 : 0);
-
-          if (cache.clsBits !== clsBits) {
-            const diff = cache.clsBits < 0 ? 0x3ff : (cache.clsBits ^ clsBits);
-            if (diff & 1) el.classList.toggle('is-selected', item.isSelected);
-            if (diff & 2) el.classList.toggle('is-hovered', item.isHovered);
-            if (diff & 4) el.classList.toggle('is-compact', isCompact);
-            if (diff & 8) el.classList.toggle('is-dimmed', isDimmed);
-            if (diff & 16) el.classList.toggle('is-top', isTop);
-            if (diff & 32) el.classList.toggle('is-layer-muted', isLayerMuted);
-            if (diff & 64) el.classList.toggle('is-mid', isMid);
-            if (diff & 128) el.classList.toggle('is-fuel-low', isFuelLowOnly);
-            if (diff & 256) el.classList.toggle('is-fuel-bingo', fwBingo);
-            if (diff & 512) el.classList.toggle('is-winchester', fwWinchester);
-            cache.clsBits = clsBits;
-          }
-
-          u.labelAnchorOffset = { x: res.anchor.x, y: res.anchor.y + 10 };
-
-          if (u.titleSpan) {
-            const nextTitle = u.shortName || u.name || '';
-            if (cache.title !== nextTitle) {
-              u.titleSpan.textContent = nextTitle;
-              cache.title = nextTitle;
-            }
-          }
-          if (u.metaSpan) {
-            let nextMeta = '';
-            if (item.isSelected || item.isHovered || fwLowFuel || fwWinchester) {
-              const fwState = u.role === 'fixed_wing'
-                ? (u.fixedWingController?.getUnitState?.(u)?.flightState || u.flightAttitude?.flightState)
-                : null;
-              let stateTxt = '';
-              if (fwState) {
-                stateTxt = (fwState === 'rtb' && !fwBingo)
-                  ? (fwFuel?.rtbReason === 'winchester' ? '弹罄返航' : '返航')
-                  : (FW_STATE_LABELS[fwState] || '盘旋');
-              } else {
-                const remQ = u.queue?.length || 0;
-                const moving = u.waypoints.length - u.wpIndex > 0;
-                stateTxt = u.commandStatus?.status === 'pending'
-                  ? '准备路径'
-                  : moving
-                    ? (remQ > 0 ? `机动(${remQ + 1}段)` : '机动')
-                    : (u.role === 'fixed_wing' ? '盘旋' : '');
-              }
-              if (fwFuel) {
-                const pctInt = Math.round(fwFuel.fuelPct ?? 100);
-                const fuelStr = fwBingo ? `BINGO ${pctInt}%` : `油${pctInt}%`;
-                const winTxt = (fwWinchester && stateTxt !== '弹罄返航') ? ' · 弹罄' : '';
-                if (item.isSelected || item.isHovered) {
-                  nextMeta = `· ${stateTxt}${winTxt} · ${fuelStr}`;
-                } else if (fwLowFuel && fwWinchester) {
-                  nextMeta = `· 弹罄 · ${fuelStr}`;
-                } else if (fwWinchester) {
-                  nextMeta = stateTxt === '弹罄返航' ? '· 弹罄返航' : '· 弹罄';
-                } else {
-                  nextMeta = `· ${fuelStr}`;
-                }
-              } else {
-                const altDisplay = Math.abs(u.node.position.y) < 0.5 ? '0' : u.node.position.y.toFixed(0);
-                nextMeta = `· ${altDisplay}m${stateTxt ? ` · ${stateTxt}` : ''}`;
-              }
-            }
-            if (cache.meta !== nextMeta) {
-              u.metaSpan.textContent = nextMeta;
-              cache.meta = nextMeta;
-            }
-          }
-        }
-      }
       this._updateFixedWingGroundShadows();
     } else if (this.airGroundShadowMesh) {
       this.airGroundShadowMesh.count = 0;

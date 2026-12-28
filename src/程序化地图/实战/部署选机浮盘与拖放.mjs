@@ -340,7 +340,7 @@ export function registerDeployFlyoutAndDragModule(rt) {
     const armorVal = pickSpecKpi(spec, ['装甲']) || rec.armorText || '--';
     const fuelVal = pickSpecKpi(spec, ['续航', '余油']) || '--';
     const burnVal = pickSpecKpi(spec, ['油耗']) || '--';
-    const weps = (spec?.weapons || []).slice(0, 3);
+    const weps = (spec?.weapons || []).slice(0, spec?.channel === 'plane' ? 4 : 3);
     const caps = Array.isArray(spec?.caps) ? spec.caps.slice(0, 3) : [];
     const isPlane = rec.channel === 'plane';
     const isHeli = rec.channel === 'heli';

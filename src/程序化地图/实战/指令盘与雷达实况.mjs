@@ -1,4 +1,7 @@
+import { isGunshipSlug } from '../固定翼炮艇档案.mjs';
+import { weaponCommandTip, weaponInputLabel } from './固定翼战术支援指挥.mjs';
 import { COMMAND_KEYS } from '../../交互系统/契约与仲裁.mjs';
+import { isSpecialUnitSlug } from '/src/程序化地图/特殊战备契约.mjs';
 // 底部战术指令格、战略小地图与 PiP 实况渲染（SCAV-119 拆解自 预览入口.html）
 import {
   createHudIconSvg,
@@ -54,13 +57,13 @@ export function registerCmdRadarModule(rt) {
     const pager = document.getElementById('hud-cmd-pager');
     if (!pager) return;
     const pages = [
-      { id: 'attack', label: '攻击', tone: 'select' },
+      { id: 'attack', label: rt.uav.pageLabel(getPrimaryActiveUnit()), tone: 'select' },
       { id: 'move', label: '机动', tone: 'select' },
     ];
     if (!pages.some(p => p.id === state.cmdPage)) {
       state.cmdPage = 'attack';
     }
-    const keysSig = pages.map(p => `${p.id}:${p.tone}`).join('|');
+    const keysSig = pages.map(p => `${p.id}:${p.tone}:${p.label}`).join('|');
     if (pager.dataset.pagerKeys !== keysSig) {
       pager.dataset.pagerKeys = keysSig;
       pager.replaceChildren();
@@ -134,6 +137,7 @@ export function registerCmdRadarModule(rt) {
       if (c.standbySlot) btn.disabled = true;
       if (c.key) btn.dataset.cmdKey = c.key;
       btn.dataset.cmdSlotIndex = String(i);
+      if (c.uavAction) btn.dataset.uavAction = c.uavAction;
       if (c.weaponId) btn.setAttribute('data-airlab-weapon-id', c.weaponId);
       if (c.isWeapon && c.iconName) btn.setAttribute('data-weapon-icon-kind', c.iconName);
       if (c.debugAction) btn.setAttribute('data-airlab-action', c.debugAction);
@@ -211,9 +215,10 @@ export function registerCmdRadarModule(rt) {
       hub.className = 'ui-cmd-diamond-hub';
       hub.setAttribute('aria-hidden', 'true');
       const tag = document.createElement('span');
-      tag.textContent = r2LayerOn ? 'R2 激活' : '按住 R2';
+      const trigger = gpStyle === 'xbox' ? 'RT' : 'R2';
+      tag.textContent = r2LayerOn ? trigger + ' 激活' : '按住 ' + trigger;
       const pageB = document.createElement('b');
-      pageB.textContent = state.cmdPage === 'move' ? '机动页' : '攻击页';
+      pageB.textContent = state.cmdPage === 'move' ? '机动页' : rt.uav.pageLabel(getPrimaryActiveUnit()) + '页';
       hub.append(tag, pageB);
       wepGrid.append(hub);
     }
@@ -321,7 +326,7 @@ export function registerCmdRadarModule(rt) {
             tip: '复原战机满弹并刷新跑道标靶与弹坑',
             act: () => {
               rt.v.airLabController?.executeAction?.('reset');
-              pushHudToast('战区已重置', 'A-10C 已复原至盘旋待命位置', 'var(--ui-ch-plane)');
+              pushHudToast('战区已重置', '战机已重置并重新进场', 'var(--ui-ch-plane)');
               syncCombatHud();
             },
           },
@@ -443,12 +448,12 @@ export function registerCmdRadarModule(rt) {
       cards = groundWeapons.map((w, idx) => {
         const wepIconKind = resolveWeaponIconKind(w.kind);
         const isArming = Boolean(targetingOn && activeAirSpec?.id === w.id);
-        const modeTag = w.inputMode === 'drag_line' ? '拖线' : (w.inputMode === 'multi_point' ? '连点' : '点选');
+        const modeTag = w.tactical && w.plannedCount ? `已排 ${w.plannedCount}` : weaponInputLabel(w);
         const hotkey = w.hotkey || String(idx + 1);
         const maxAmmo = Number(w.maxAmmo) || 1;
         const isLow = w.ammo > 0 && w.ammo <= Math.max(1, Math.ceil(maxAmmo * 0.25));
         return {
-          key: hotkey,
+          key: w.inputMode?.startsWith('side_') && !isAirLabMode ? '' : hotkey,
           iconType: 'weapon',
           iconName: wepIconKind,
           isWeapon: true,
@@ -461,26 +466,28 @@ export function registerCmdRadarModule(rt) {
           activeMode: isArming,
           isLow,
           empty: w.ammo <= 0,
-          tip: `${w.name}（${w.categoryLabel || w.shortLabel}）| 射程 ${w.minRangeM}–${w.maxRangeM}m | 爆破 ${w.splashInnerM}/${w.splashOuterM}m | ${
-            w.inputMode === 'drag_line'
-              ? '按住左键拖拽画进场方向与覆盖带（Shift 排队）'
-              : (w.inputMode === 'multi_point'
-                  ? '左键连点钉选落弹位置，右键/Space/Enter 确认'
-                  : '左键点选打击点（Shift 排队）')
-          }`,
+          tip: weaponCommandTip(w),
+          plannedCount: w.plannedCount,
           act: () => {
             if (isArming) {
               rt.v.interaction?.exitToPlay?.();
               return;
             }
-            if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) {
-              spatialAudio.unlockByGesture?.();
+            if (w.ammo <= 0) {
+              pushHudToast('武器已耗尽', '请选择其他武器或返航整备', 'var(--ui-state-warn)');
+              return false;
             }
-            airAudio?.preloadA10CoreAudio?.();
-            rt.v.interaction?.enterAirStrikeTargeting?.(w);
+            if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
+            airAudio?.preloadFixedWingAudio?.(u.slug);
+            return Boolean(rt.v.interaction?.enterAirStrikeTargeting?.(w));
           },
         };
       });
+      cards.push(...rt.uav.cards(u, fwTel, targetingOn ? activeAirSpec : null));
+      if (isGunshipSlug(u.slug)) cards.push(
+        { key:'O', iconType:'hud', iconName:'focus', txt:'光电火控', subTxt:'左舷瞄准', modeTag:'视角', tone:'plane',
+          tip:'O 进入光电火控，滚轮变焦，N 切换热像，Esc 返回', act:() => rt.gunship.open() },
+      );
       const isLowAlt = fwTel?.altitudeMode === 'low';
       utils = [
         {
@@ -492,7 +499,7 @@ export function registerCmdRadarModule(rt) {
           tip: 'C：立即连续抛洒 6 发红外热诱弹并拉起规避',
           act: () => {
             if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
-            airAudio?.preloadA10CoreAudio?.();
+            airAudio?.preloadFixedWingAudio?.(u.slug);
             fixedWingBase.triggerCommand(u, 'flare', null, {
               simNowSec: rt.v.airLabController ? rt.v.airLabController.simNowSec : rt.v.globalSimNowSec,
               terrainSupport: support,
@@ -504,20 +511,29 @@ export function registerCmdRadarModule(rt) {
             syncCombatHud();
           },
         },
-        {
-          key: 'V',
-          icon: 'altitude',
-          txt: isLowAlt ? `低空 ${fwTel?.gameStats?.lowAltitudeM || 135}m` : `高空 ${fwTel?.gameStats?.highAltitudeM || 215}m`,
-          planeCmd: true,
-          activeMode: isLowAlt,
-          tip: 'V：切换固定翼低空突防 / 高空巡航飞行高度档位',
-          act: () => {
-            const res = fixedWingBase.toggleAltitudeMode(u);
-            pushHudToast(`${u.shortName} 切换飞行高度`, res.altitudeMode === 'low' ? `低空突防 (${res.targetAltitudeM}m)` : `高空巡航 (${res.targetAltitudeM}m)`, 'var(--ui-ch-plane)');
-            syncCombatHud();
-          },
-        },
       ];
+      if (isGunshipSlug(u.slug)) utils.push({
+        key: '', icon: 'stop', txt: '停火', planeCmd: true,
+        tip: '停火并清除未发射命令，保留转场航线', act: () => rt.gunship.stop(),
+      });
+      else utils.push({
+        key: 'V',
+        icon: 'altitude',
+        txt: isLowAlt ? `低空 ${fwTel?.gameStats?.lowAltitudeM || 135}m` : `高空 ${fwTel?.gameStats?.highAltitudeM || 215}m`,
+        planeCmd: true,
+        activeMode: isLowAlt,
+        tip: 'V：切换固定翼低空突防 / 高空巡航飞行高度档位',
+        act: () => {
+          rt.fn.toggleFixedWingAltitude(u);
+        },
+      });
+      if (rt.uav.isUav(u)) {
+        const mode = isLowAlt ? '低空精察' : '高空广域';
+        utils[1].txt = mode;
+        utils[1].tip = 'V 切换广域搜索与低空掩体识别';
+        utils[0] = { key: 'T', icon: 'evacuate', txt: fwTel.bingoLockedRtb ? '低油返航' : fwTel.flightState === 'rtb' ? '取消返航' : '返航',
+          planeCmd: true, tip: 'T 返航，低油强制返航时不可取消', act: () => triggerFixedWingEvacuate(u) };
+      }
     } else if (isFixedWing && state.cmdPage === 'move') {
       const fwTel = fixedWingBase.getUnitTelemetry(u);
       const sprintSpec = {
@@ -534,7 +550,8 @@ export function registerCmdRadarModule(rt) {
         maxAmmo: 1,
       };
       const sprintArming = Boolean(targetingOn && activeAirSpec?.id === 'fw_direct_sprint');
-      const isSprintActive = sprintArming || fwTel?.flightState === 'sprint';
+      const sprinting = fwTel?.flightState === 'sprint' && !fwTel.reconSweep;
+      const isSprintActive = sprintArming || sprinting;
       const isRtb = fwTel?.flightState === 'rtb';
       const isEvac = fwTel?.flightState === 'evacuated';
       cards = [
@@ -542,8 +559,8 @@ export function registerCmdRadarModule(rt) {
           key: 'M',
           iconType: 'hud',
           iconName: 'sprint',
-          txt: fwTel?.flightState === 'sprint' ? '直飞中' : '高速直飞',
-          charge: sprintArming ? '选点' : (fwTel?.flightState === 'sprint' ? '极速' : '待命'),
+          txt: sprinting ? '直飞中' : '高速直飞',
+          charge: sprintArming ? '选点' : (sprinting ? '极速' : '待命'),
           chargeTone: isSprintActive ? 'on' : 'muted',
           subTxt: '极速突防切入',
           modeTag: '点选',
@@ -590,14 +607,14 @@ export function registerCmdRadarModule(rt) {
           key: 'T',
           iconType: 'hud',
           iconName: 'evacuate',
-          txt: isRtb ? '取消撤离' : (isEvac ? '重新进场' : '撤离战区'),
+          txt: fwTel?.bingoLockedRtb ? '低油返航' : isRtb ? '取消撤离' : (isEvac ? '重新进场' : '撤离战区'),
           charge: isRtb ? '撤离中' : (isEvac ? '已离场' : '返航'),
           chargeTone: 'danger',
-          subTxt: isRtb ? '召回至空域盘旋' : '抛焰爬升离场',
+          subTxt: fwTel?.bingoLockedRtb ? '不可召回' : isRtb ? '召回至空域盘旋' : '抛焰爬升离场',
           modeTag: '返航',
           tone: 'danger',
           activeMode: isRtb || isEvac,
-          tip: isRtb
+          tip: fwTel?.bingoLockedRtb ? '低油强制返航，不可取消' : isRtb
             ? 'T：取消撤离并召回至当前空域盘旋'
             : 'T：抛洒热诱弹并全速爬升直飞战场边界撤离（常规实战离场返还配额）',
           act: () => triggerFixedWingEvacuate(u),
@@ -697,9 +714,45 @@ export function registerCmdRadarModule(rt) {
           pushHudToast('视野已复位至跑道核心战区');
         },
       };
-      cards = state.cmdPage === 'move'
-        ? [stopCard, guardCard, wheelCard, resetViewCard]
-        : [attackCard, guardCard, stopCard, wheelCard];
+      const isSpecialBot = isSpecialUnitSlug(u);
+      if (isSpecialBot && state.cmdPage !== 'move') {
+        const skills = rt.fn.getSpecialSkillTelemetry?.(u) || [];
+        const skillCards = skills.slice(0, 3).map((sk, idx) => {
+          const isArming = Boolean(targetingOn && activeAirSpec?.id === sk.id);
+          const cdSec = Math.ceil(sk.cooldownRemainingSec || 0);
+          return {
+            key: sk.hotkey || String(idx + 1),
+            iconType: 'hud',
+            iconName: sk.actionCmd === 'zy04_burst' ? 'attack' : (sk.actionCmd === 'zy04_firewall' ? 'shield' : 'sprint'),
+            txt: sk.shortLabel || sk.name,
+            charge: isArming ? '瞄准中' : (sk.active ? '释放中' : (cdSec > 0 ? `${cdSec}s` : '就绪')),
+            chargeTone: isArming || sk.active ? 'on' : (cdSec > 0 ? 'danger' : 'muted'),
+            subTxt: sk.categoryLabel || '特种燃烧技能',
+            modeTag: sk.inputMode === 'drag_line' ? '拖线' : '点选',
+            tone: 'ground',
+            activeMode: isArming || sk.active,
+            disabled: cdSec > 0 && !isArming,
+            tip: `${sk.hotkey || idx + 1}：${sk.name}（${sk.inputMode === 'drag_line' ? '左键拖拽划定火线' : '左键点选落点'}，射程 ${sk.minRangeM}–${sk.maxRangeM}m，冷却 ${sk.cooldownSec}s）`,
+            act: () => {
+              if (isArming) {
+                rt.v.interaction?.exitToPlay?.();
+                return;
+              }
+              if (cdSec > 0) {
+                pushHudToast(`${sk.shortLabel} 冷却中`, `剩余 ${cdSec} 秒`, 'var(--ui-state-warn)');
+                return;
+              }
+              if (spatialAudio?.enabled && !spatialAudio?.runtime?.unlocked) spatialAudio.unlockByGesture?.();
+              rt.v.interaction?.enterAirStrikeTargeting?.(sk);
+            },
+          };
+        });
+        cards = [...skillCards, attackCard];
+      } else {
+        cards = state.cmdPage === 'move'
+          ? [stopCard, guardCard, wheelCard, resetViewCard]
+          : [attackCard, guardCard, stopCard, wheelCard];
+      }
       utils = [
         {
           key: 'F',
@@ -731,7 +784,7 @@ export function registerCmdRadarModule(rt) {
       document.body.dataset.inputMode || 'kbm',
       document.body.dataset.gamepadStyle || 'ps5',
       u ? u.id : (isAirLabMode ? 'empty-airlab' : 'empty-play'),
-      cards.map(c => `${c.key || ''}:${c.iconName || ''}:${c.txt || ''}:${c.subTxt || ''}:${c.modeTag || ''}:${c.charge || ''}:${c.chargeTone || ''}:${c.tone || ''}:${c.activeMode ? 1 : 0}:${c.isLow ? 1 : 0}:${c.empty ? 1 : 0}:${c.standbySlot ? 1 : 0}`).join('|'),
+      cards.map(c => `${c.key || ''}:${c.iconName || ''}:${c.txt || ''}:${c.subTxt || ''}:${c.modeTag || ''}:${c.charge || ''}:${c.plannedCount || 0}:${c.chargeTone || ''}:${c.tone || ''}:${c.activeMode ? 1 : 0}:${c.isLow ? 1 : 0}:${c.empty ? 1 : 0}:${c.standbySlot ? 1 : 0}`).join('|'),
       utils.map(b => `${b.key || ''}:${b.icon || ''}:${b.txt || ''}:${b.activeMode ? 1 : 0}:${b.planeCmd ? 1 : 0}`).join('|'),
     ].join('||');
     if (!force && !animateDir && grid.dataset.cmdSig === partSig) return;
@@ -754,7 +807,7 @@ export function registerCmdRadarModule(rt) {
   }
 
   function drawMinimap(nowMs = performance.now()) {
-    if (!mmCanvas || state.hudHidden) return;
+    if (!mmCanvas || state.hudHidden || rt.gunship?.viewing) return;
     minimapEngine.renderFrame({
       canvas: mmCanvas,
       state,
@@ -831,6 +884,7 @@ export function registerCmdRadarModule(rt) {
 
   function renderPipWindow(nowMs = performance.now(), { force = false, warmupUnit = null } = {}) {
     if (!pipCanvas || state.hudHidden || state.paused) return false;
+    if (!warmupUnit && rt.gunship?.renderPip(nowMs, force)) return true;
     // SCAV-15：后台全精度升级期间暂停非强制 Live PiP 的 gl.readPixels 同步回读，保留首帧已绘画面避免阻塞 GPU 管线编译上传
     if (state.upgradeInProgress && !force) return false;
     // 方案 II：手柄模式进入精准瞄准 / 地图落点 / 部署抽屉时自动冻结实况窗 0 FPS，退出后立即恢复
@@ -840,6 +894,7 @@ export function registerCmdRadarModule(rt) {
     }
     const primary = warmupUnit ?? getPrimaryActiveUnit();
     if (!primary) {
+      pipCamCtrl.invalidateRead();
       if (!rt.v.pipStandbyRendered || force) {
         const ctx2d = pipCanvas.getContext('2d');
         if (ctx2d) {

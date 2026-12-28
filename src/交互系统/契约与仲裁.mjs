@@ -6,7 +6,7 @@
 import { VEHICLE_META } from '../界面规范/图标与标绘.mjs';
 import { resolveVehicleKindFromRecord } from '../程序化地图/数值基底与倍率规范.mjs';
 
-// 快捷键与操作指南共享同一份输入约定。普通数字键始终选择出击槽位。
+// 快捷键与操作指南共享同一份输入约定。常规数字键选择出击槽位，武器直达键由输入层优先处理。
 export const COMMAND_KEYS = Object.freeze({
   slots: 6, groups: 9, save: 'Shift', recall: 'Alt', replace: 'F9',
   wheel: Object.freeze(['L1', 'R1']), support: 'L2', cycle: 'NORTH',
@@ -48,6 +48,7 @@ const SHORT_MODEL_OVERRIDES = Object.freeze({
   US_M1A2: { shortModel: 'M1A2 SEP v3', fullModel: 'M1A2 SEP v3' },
   US_AH64D: { shortModel: 'AH-64D', fullModel: 'AH-64D Apache' },
   US_A10: { shortModel: 'A-10C', fullModel: 'A-10C Thunderbolt II' },
+  US_AC130_Base: { shortModel: 'AC-130J', fullModel: 'AC-130J Ghostrider' },
   US_AC130J: { shortModel: 'AC-130J', fullModel: 'AC-130J Ghostrider' },
   US_AC130U: { shortModel: 'AC-130U', fullModel: 'AC-130U Spooky II' },
   'US_LAV_AT-M_body': { shortModel: 'LAV-C2', fullModel: 'LAV-C2' },
@@ -63,8 +64,16 @@ const SHORT_MODEL_OVERRIDES = Object.freeze({
   US_C130_SuperHercules: { shortModel: 'C-130J-30', fullModel: 'C-130J-30 Hercules' },
   US_CH53: { shortModel: 'CH-53E', fullModel: 'CH-53E Super Stallion' },
   US_CH53K: { shortModel: 'CH-53K', fullModel: 'CH-53K King Stallion' },
+  US_F15C: { shortModel: 'F-15C', fullModel: 'F-15C Eagle' },
   US_F15E: { shortModel: 'F-15E', fullModel: 'F-15E Strike Eagle' },
+  US_F16CJ: { shortModel: 'F-16CJ', fullModel: 'F-16CJ' },
   US_F16block52: { shortModel: 'F-16C', fullModel: 'F-16C Fighting Falcon' },
+  US_F16block70: { shortModel: 'F-16V', fullModel: 'F-16V Viper' },
+  US_F22: { shortModel: 'F-22', fullModel: 'F-22 Raptor' },
+  US_FA18C: { shortModel: 'F/A-18C', fullModel: 'F/A-18C Hornet' },
+  US_FA18D: { shortModel: 'F/A-18D', fullModel: 'F/A-18D Hornet' },
+  US_F35A: { shortModel: 'F-35A', fullModel: 'F-35A Lightning II' },
+  US_F35B: { shortModel: 'F-35B', fullModel: 'F-35B Lightning II' },
   US_KC130_HarvestHawk: { shortModel: 'KC-130J', fullModel: 'KC-130J Harvest Hawk' },
   US_MH60X: { shortModel: 'MH-60X', fullModel: 'MH-60X Silent Hawk' },
   US_OH58Kiowa: { shortModel: 'OH-58D', fullModel: 'OH-58D Kiowa Warrior' },
@@ -656,6 +665,8 @@ export function dispatchFleetCommand({
       continue;
     }
 
+    // 无人机由固定翼控制器校验范围、低油与巡逻容量，仲裁层不可预写圆心或地面路径。
+    if (u.fixedWingController && u.fixedWingSpec?.archetype === 'fixed_wing_uav' && row.status === 'ready') continue;
     row.job.waypoints = row.waypoints;
     if (append && u.job) {
       u.queue = Array.isArray(u.queue) ? u.queue : [];
@@ -692,6 +703,8 @@ export function cancelFleetUnits({ units, ids }) {
   const stoppedIds = [];
   for (const u of units || []) {
     if (!idSet.has(u.id)) continue;
+    const recon = u.fixedWingSpec?.archetype === 'fixed_wing_uav' ? u.fixedWingController?.getUnitState?.(u) : null;
+    if (recon?.bingoLockedRtb) continue;
     u.job = null;
     u.queue = [];
     u.waypoints = [];
@@ -701,7 +714,8 @@ export function cancelFleetUnits({ units, ids }) {
     u.attackGroundQueue = [];
     u.lastAttackGroundIntent = null;
     if (u.role === 'fixed_wing') {
-      const pos = getUnitWorldPos(u);
+      // 终止单次扫掠时回到原观察区。普通停止仍按当前位置盘旋。
+      const pos = recon?.reconSweep ? recon.orbitCenter : getUnitWorldPos(u);
       u.orbitCenter = { x: pos.x, z: pos.z };
       u.commandStatus = { status: 'stopped', reason: '已清空航路队列 · 保持高空盘旋', commandId: null };
     } else if (u.role === 'helicopter') {

@@ -528,10 +528,11 @@ function createVehicleMixBus(context, destinationGainNode, boostDb = 6) {
  * - subPunchInput 直入干声 mixInput（不经混响与低通，确保重爆次声冲击紧实不糊）；
  * - gunDryInput 供持续机炮动态声源干声直入 mixInput，湿声接 thunderSend。
  */
-function createBattlefieldPropagationBus(context, mixInput) {
-  const reverbIrBuf = buildAirspaceThunderIR(context);
+function createBattlefieldPropagationBus(context, mixInput, deferReverb) {
   const convolver = context.createConvolver();
-  convolver.buffer = reverbIrBuf;
+  // 仅在炮艇首次进入光电并开声时让干声先通，随后把共享混响接回同一个卷积器。
+  const reverbIrBuf = deferReverb ? null : buildAirspaceThunderIR(context);
+  if (reverbIrBuf) convolver.buffer = reverbIrBuf;
 
   const thunderSend = context.createGain();
   thunderSend.gain.value = 1.0;
@@ -786,13 +787,14 @@ export class VehicleSpatialAudioController {
     return this.mapPromise;
   }
 
-  _ensureContextAndRuntime() {
+  _ensureContextAndRuntime(deferReverb) {
     if (this.listener || this.disposed) return;
     const { THREE, scene } = this;
     this.listener = new THREE.AudioListener();
     scene.add(this.listener);
     this.mix = createVehicleMixBus(this.listener.context, this.listener.getInput(), 6);
-    this.battlefieldBus = createBattlefieldPropagationBus(this.listener.context, this.mix.mixInput);
+    this.battlefieldBus = createBattlefieldPropagationBus(this.listener.context, this.mix.mixInput, deferReverb);
+    if (deferReverb) this._prepareReverb(this.listener.context);
     // 所有引擎 PositionalAudio 经由 engineDuckBus 汇入 mixInput，便于重爆超压瞬时闪避而不压制武器声
     this.listener.getInput = () => this.mix.engineDuckBus;
     this.waveBuf = new Float32Array(1024);
@@ -813,15 +815,79 @@ export class VehicleSpatialAudioController {
     this.runtime.setVolume(this.effectiveMasterGain);
   }
 
+  // 首次按 O 也可能是首个真实手势。支持异步切换时将默认设备连接到同一个上下文。
+  async _connectDefaultOutput() {
+    let context;
+    try {
+      context = new AudioContext({ sinkId: { type:'none' } });
+      await Promise.all([context.setSinkId(''), context.resume()]);
+      if (!this.disposed) {
+        this.THREE.AudioContext.setContext(context);
+        return;
+      }
+    } catch { /* 不支持无设备上下文或设备拒绝时，仍用 Three 默认输出。 */ }
+    await context?.close().catch(() => {});
+  }
+
+  _prepareReverb(context) {
+    const sampleRate = context.sampleRate, frames = Math.round(sampleRate * 3.6);
+    let worker, timer, idle, stopped = false;
+    const stopWorker = () => {
+      clearTimeout(timer);
+      worker?.terminate();
+      worker = null;
+    };
+    this.cancelReverb = () => {
+      stopped = true;
+      stopWorker();
+      if (idle != null) globalThis.cancelIdleCallback?.(idle);
+      this.cancelReverb = null;
+    };
+    // Worker 不可用时留到浏览器空闲再按原算法生成。每个控制器最多挂起一次回调。
+    const schedule = data => {
+      if (stopped || idle != null) return;
+      stopWorker();
+      const apply = () => {
+        if (stopped || this.disposed) return;
+        this.cancelReverb = null;
+        stopped = true;
+        try {
+          let ir;
+          if (data) {
+            ir = context.createBuffer(2, frames, sampleRate);
+            ir.copyToChannel(data[0], 0);
+            ir.copyToChannel(data[1], 1);
+          } else ir = buildAirspaceThunderIR(context);
+          this.battlefieldBus.convolver.buffer = ir;
+          this.battlefieldBus.reverbIrBuf = ir;
+        } catch (err) { this.lastError = err.message || String(err); }
+      };
+      if (globalThis.requestIdleCallback) idle = requestIdleCallback(apply, { timeout:100 });
+      else timer = setTimeout(apply, 17);
+    };
+    try {
+      worker = new Worker(new URL('./战场混响预计算Worker.mjs', import.meta.url), { type:'module' });
+      worker.onmessage = ({data}) => schedule(data);
+      worker.onerror = event => { event.preventDefault(); schedule(); };
+      worker.postMessage({ frames, sampleRate });
+      timer = setTimeout(schedule, 180);
+    } catch { schedule(); }
+  }
+
   /**
    * 仅在用户真实手势且开启引擎音时解锁 AudioContext，绝不提前触发。
    */
-  async unlockByGesture() {
+  async unlockByGesture({ asyncOutput = false } = {}) {
     if (this.disposed || !this.enabled) return false;
     if (!this.unlockPromise) {
       this.unlockPromise = (async () => {
         try {
-          this._ensureContextAndRuntime();
+          if (asyncOutput && !this.listener && globalThis.AudioContext?.prototype.setSinkId
+              && this.THREE.AudioContext?.setContext) {
+            await this._connectDefaultOutput();
+            if (this.disposed) return false;
+          }
+          this._ensureContextAndRuntime(asyncOutput);
           this.radioChannel?.connect(this.listener.context);
           const [,] = await Promise.all([
             this.runtime.unlock(),
@@ -1371,6 +1437,7 @@ export class VehicleSpatialAudioController {
       duckTriggerCount: this.duckTriggerCount,
       lastDuckDepth: this.lastDuckDepth,
       busInitialized: Boolean(bus),
+      reverbReady: Boolean(bus?.convolver?.buffer),
       convolverCount: bus ? bus.convolverCount : 0,
       panLanesPerBucket: bus ? bus.panLanesPerBucket : 0,
       subPunchRoute: bus ? bus.subPunchRoute : null,
@@ -1384,6 +1451,7 @@ export class VehicleSpatialAudioController {
 
   dispose() {
     this.disposed = true;
+    this.cancelReverb?.();
     this._stopAllEngines();
     this.radioChannel?.dispose();
     this.runtime?.dispose?.();
@@ -1440,7 +1508,20 @@ export class VehicleSpatialAudioController {
 /**
  * 固定翼（A-10C 及通用底座）正式库事件音效资产表（来自设计卡 2.2.1 & 2.2.2，revision 8）。
  */
+import { TACTICAL_MISSION_PROFILES } from './固定翼战术支援档案.mjs';
+import { GUNSHIP_GUNS, isGunshipSlug } from './固定翼炮艇档案.mjs';
+
+const GUNSHIP_AUDIO_KEYS = new Set(Object.values(GUNSHIP_GUNS).flat().flatMap(w => [w.fireAudioKey, w.impactAudioKey]));
+
 export const AIR_EVENT_AUDIO_CATALOG = Object.freeze({
+  SFX_AIR_PLANEGUN_20mm_M61_US: '/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg',
+  SFX_Explosion_Cruise_Ballistic_Small: '/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg',
+  'SFX_VEH_AUTOCANNON_30mm_Bushmaster2_US': '/media/96efdea23497fe493cdf5448e89f3c4ba06cfc3045cb6ada8e048efafbd2d4be.ogg',
+  'SFX_AIR_AUTOCANNON_40mm_Bofors_US': '/media/9918d516420dc5bb819cc51dbbeaea344eb78cdabfcbe489b1804859c5256809.ogg',
+  'SFX_Expl_ROUND_ROCKET_40-60': '/media/661a20fd8f3a4b01d34601e14bb92f7743c55f88ea7738ff4bed962f0a028c0f.ogg',
+  'SFX_GENERIC_105mm_GenericUS': '/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg',
+  'SFX_Explosion_30mm_RadioFuse': '/media/1308772ded1dfca55e25b2cb85ca7a179bb04a5bc257dfa1c3a4c72a1d1df80d.ogg',
+  'SFX_Expl_ROUND_SHELL_OBUS_80-105': '/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg',
   US_A10_Turbine_New: '/media/51edfad346ad840e1715c3f34bd7bb84e7365044389f78ebf930ee119fdb79c0.ogg',
   SFX_AIR_PLANEGUN_30mm_GAU8_US: '/media/7a56d552df58ec4b6269fd42c31c4260aa68f4f6e58c1f003e06c10029a410fc.ogg',
   SFX_AIR_PLANEGUN_30mm_GSH30_RU: '/media/93d08dc607473a4c0e25096c03d48a2c93b6b945b5238f700424892468a96428.ogg',
@@ -1660,6 +1741,7 @@ export class AirEventAudioEngine {
     this.buffers = new Map();
     this.rawBuffers = new Map();
     this.pendingPreloadKeys = new Set();
+    this.missingAudioKeys = new Set();
     this.loadingPromises = new Map();
     this.gau8Slices = null;
     this.gsh30Slice = null;
@@ -1951,6 +2033,15 @@ export class AirEventAudioEngine {
     return this.buffers.size;
   }
 
+  preloadFixedWingAudio(slug, options) {
+    const weapons = isGunshipSlug(slug) ? GUNSHIP_GUNS[slug] : TACTICAL_MISSION_PROFILES[slug]?.weapons;
+    if (weapons) {
+      const keys = weapons.flatMap(w => [w.fireAudioKey, w.impactAudioKey, w.whistleAudioKey]);
+      return this.preloadKeys([...keys.filter(Boolean), 'BA_Chaff_Trap']);
+    }
+    return this.preloadA10CoreAudio(options);
+  }
+
   async preloadA10CoreAudio({ full = true } = {}) {
     if (!full) {
       return this.preloadKeys([
@@ -1984,6 +2075,7 @@ export class AirEventAudioEngine {
 
   async _loadKey(key) {
     if (this.buffers.has(key)) return this.buffers.get(key);
+    if (this.missingAudioKeys.has(key)) return null;
     const url = AIR_EVENT_AUDIO_CATALOG[key];
     if (!url) return null;
     const ctx = this._getAudioContext();
@@ -1996,6 +2088,12 @@ export class AirEventAudioEngine {
     const p = (async () => {
       try {
         const res = await fetch(url);
+        // 部分炮声只在正式资料库中提供。独立包明确返回 404 后，本局不再逐发重试。
+        if (res.status === 404 && GUNSHIP_AUDIO_KEYS.has(key)) {
+          this.pendingPreloadKeys.delete(key);
+          this.missingAudioKeys.add(key);
+          return null;
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const arr = await res.arrayBuffer();
         const activeCtx = this._getAudioContext();
@@ -2352,6 +2450,7 @@ export class AirEventAudioEngine {
       pitchJitter = 0.05,
       concurrencyWindowMs = 350,
       subPunch = false,
+      monitor = null,
       duckDepth = null,
     } = {},
   ) {
@@ -2365,7 +2464,8 @@ export class AirEventAudioEngine {
     }
     this.lastEventTimeByKey.set(effectiveDedupKey, nowMs);
 
-    const dist = this._distanceToListener(worldPos);
+    // 光电回传只改变当前炮艇的监听距离与声像，战术视角仍走世界传播。
+    const dist = monitor?.distance ?? this._distanceToListener(worldPos);
     const effectivePowerTier = powerTier || this._inferPowerTier(key, shakeTier);
     const att = computeAcousticAttenuation(dist, effectivePowerTier);
     const bucket = this._selectBucketName(att.effectiveBucketDistM);
@@ -2378,7 +2478,7 @@ export class AirEventAudioEngine {
       });
     const finalDelayMs = Math.max(0, Math.min(3200, baseDelayMs + (Number.isFinite(delayOffsetMs) ? Math.round(delayOffsetMs) : 0)));
 
-    const panVal = computeCameraPan(worldPos, this.virtualListenerPos, this.cameraRight, dist, 0.72);
+    const panVal = monitor?.pan ?? computeCameraPan(worldPos, this.virtualListenerPos, this.cameraRight, dist, 0.72);
     const panLane = selectStaticPanLane(panVal);
 
     const baseRate = Number.isFinite(playbackRate) && playbackRate > 0.25 ? Math.min(2.5, playbackRate) : 1.0;
@@ -2427,7 +2527,7 @@ export class AirEventAudioEngine {
       return true;
     }
 
-    this._ensureStaticBuffers(ctx);
+    if (wantSubPunch) this._ensureStaticBuffers(ctx);
     const bus = this._getBattlefieldBus();
     const bucketObj = bus?.[bucket];
     const bucketInput = bucketObj?.panInputs?.[panLane] || bucketObj?.input || dest;
@@ -4027,6 +4127,7 @@ export class AirEventAudioEngine {
       this.spatial.afterburnerAudioActive = false;
     }
     this.buffers.clear();
+    this.missingAudioKeys.clear();
     this.rawBuffers.clear();
     this.pendingPreloadKeys.clear();
     this.realGunSlices.clear();

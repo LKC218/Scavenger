@@ -2,6 +2,7 @@
  * Scavenger 操作交互系统 —— 原生高清 2D 战术标绘层、右键预览渲染、射程/攻地投影与 V2.2 8 槽战术轮盘。
  */
 
+import { drawVehicleMark } from '../界面规范/制图终端/载具标注.mjs';
 import {
   VEHICLE_META,
   readSemanticPalette,
@@ -24,6 +25,7 @@ import { INTERACTION_MODES } from './契约与仲裁.mjs';
 import { CAMERA_TILT_RAD } from './镜头控制.mjs';
 import { drawGroundDeployHoloPreview, drawInboundLzVisionGroups } from './空运吊运标绘.mjs';
 import { evaluateRangeState } from '../程序化地图/三维战术标绘.mjs';
+import { checkSweepLine, reconSweepLabel } from '../程序化地图/无人机巡逻.mjs';
 import { deriveSpecialUnitCombatProfile, isSpecialUnitSlug } from '../程序化地图/特殊战备契约.mjs';
 import { estimateGroundAirliftArrival } from '../程序化地图/空运三档与特种支援规则.mjs';
 import {
@@ -67,55 +69,10 @@ export function isFixedWingOrbiting(unit, pos = null) {
   return Math.abs(dist - orbitR) <= Math.max(14, orbitR * 0.25);
 }
 
-/**
- * 纯规则：计算固定翼拖线预览的实时预估耗弹与余弹不足告警文案。
- */
-export function formatDragLineAmmoPreview(sp, dragLen) {
-  const rawLen = Math.max(0, Number(dragLen) || 0);
-  const minLen = Number(sp?.strafeLenMinM) || 0;
-  const maxLen = Number(sp?.strafeLenMaxM) || 0;
-  const effLen = (minLen > 0 && maxLen >= minLen) ? Math.max(minLen, Math.min(maxLen, rawLen)) : rawLen;
-  const ammoCap = Math.max(0, Number(sp?.ammo) || 0);
-
-  if (sp?.kind === 'autocannon' || sp?.actionCmd === 'strafe') {
-    const roundsPerM = Number(sp?.roundsPerMeter) || 0.85;
-    const est = Math.max(1, Math.round(effLen * roundsPerM));
-    if (est > ammoCap) {
-      return {
-        text: `${Math.round(effLen)}m · 余弹仅 ${ammoCap}`,
-        insufficient: true,
-        estimatedRounds: est,
-      };
-    }
-    return {
-      text: `${Math.round(effLen)}m · ~${est}发`,
-      insufficient: false,
-      estimatedRounds: est,
-    };
-  }
-
-  if (sp?.kind === 'rocket' || sp?.actionCmd === 'rocket') {
-    const salvo = Math.max(1, Number(sp?.salvoCount) || 7);
-    if (salvo > ammoCap) {
-      return {
-        text: `${Math.round(effLen)}m · 余弹仅 ${ammoCap}`,
-        insufficient: true,
-        estimatedRounds: salvo,
-      };
-    }
-    return {
-      text: `${Math.round(effLen)}m · ${salvo}发齐射`,
-      insufficient: false,
-      estimatedRounds: salvo,
-    };
-  }
-
-  return {
-    text: `${Math.round(rawLen)}m`,
-    insufficient: false,
-    estimatedRounds: 0,
-  };
-}
+import {
+  collectFixedWingStrikeNodes, formatDragLineAmmoPreview, resolveStrikePreview, strikeCapacity, tacticalAimHint,
+} from './固定翼指令预览.mjs';
+export { formatDragLineAmmoPreview };
 
 /**
  * 纯规则：将落点部署预览元数据统一归一为三域标准通道（ground / heli / plane）。
@@ -453,6 +410,29 @@ function drawMinimalArrowHead(ctx, tipPt, dirX, dirY, color, size = 6.5, lineWid
   ctx.restore();
 }
 
+// 虚线是计划，实线是机体已飞过的部分。实时光电覆盖仍由迷雾快照单独绘制。
+function drawReconSweep(ctx, start, end, groundHeightFn, projectFn, pal, sweep = null) {
+  const point = p => projectFn(p.x, groundHeightFn(p.x, p.z) + 0.3, p.z);
+  const a = point(start), b = point(end);
+  const check = sweep || checkSweepLine(start, end, DEFAULT_BATTLEFIELD_BOUNDS);
+  const color = check.reason ? pal.danger : pal.plane;
+  ctx.save();
+  drawTacticalPolyline(ctx, [a, b], pal.strokeHalo, 3.5);
+  drawTacticalPolyline(ctx, [a, b], color, 1.6, [7, 5]);
+  if (sweep?.progress > 0) {
+    const done = point({
+      x: start.x + (end.x - start.x) * sweep.progress,
+      z: start.z + (end.z - start.z) * sweep.progress,
+    });
+    drawTacticalPolyline(ctx, [a, done], color, 2.6);
+  }
+  drawMinimalArrowHead(ctx, b, b.x - a.x, b.y - a.y, color, 10, 2);
+  const label = check.reason || (sweep ? reconSweepLabel(sweep) : '单次侦察') + ' · ' + Math.round(check.lengthM) + 'm';
+  if (a.visible && Math.hypot(b.x - a.x, b.y - a.y) > 115) drawStrikeBadge(ctx, a, '起点', color, color);
+  if (b.visible) drawStrikeBadge(ctx, b, label, color, color);
+  ctx.restore();
+}
+
 function drawMinimalDeployTag(ctx, pt, text, accentColor, isValid = true, offsetY = 18) {
   if (!pt || pt.visible === false || !text) return;
   ctx.save();
@@ -503,90 +483,6 @@ function drawReticleIndexCircle(ctx, scrPt, numIndex, accentColor = '#e85a52') {
   ctx.fillStyle = '#ffffff';
   ctx.fillText(String(numIndex), scrPt.x, scrPt.y - 13.7);
   ctx.restore();
-}
-
-/**
- * 汇总固定翼当前执飞及排队中的全量打击标记点，保证地面标绘与 Shift 预览共享同一口径。
- */
-function collectFixedWingStrikeNodes(pPath) {
-  if (!pPath || !pPath.active || pPath.kind === 'orbit_transit') return [];
-  const nodes = [];
-  const pushBatch = (batch, isActivePass) => {
-    if (!batch) return;
-    const wId = batch.weaponId || '';
-    const wKind = batch.weaponKind || batch.cmd || 'bomb';
-    const inMode = batch.inputMode || 'drag_line';
-    const innerR = batch.splashInnerM || 6;
-    const outerR = batch.splashOuterM || 18;
-    const baseEta = Number(batch.etaSec) || 0;
-
-    if (inMode === 'multi_point' && Array.isArray(batch.dropPoints) && batch.dropPoints.length > 0) {
-      batch.dropPoints.forEach((dp, idx) => {
-        nodes.push({
-          weaponId: wId,
-          weaponKind: 'bomb',
-          isBox: false,
-          pt: dp,
-          innerR,
-          outerR,
-          etaSec: Number((baseEta + idx * 0.25).toFixed(1)),
-          showEta: idx === 0,
-          isActivePass,
-        });
-      });
-    } else if (Array.isArray(batch.missileTargets) && batch.missileTargets.length > 0) {
-      batch.missileTargets.forEach((mt, idx) => {
-        nodes.push({
-          weaponId: wId,
-          weaponKind: wKind === 'agm' ? 'agm' : 'missile',
-          isBox: false,
-          pt: mt,
-          innerR,
-          outerR,
-          etaSec: Number((baseEta + idx * 0.4).toFixed(1)),
-          showEta: true,
-          isActivePass,
-        });
-      });
-    } else if (inMode === 'drag_line' && batch.startPos && batch.endPos) {
-      nodes.push({
-        weaponId: wId,
-        weaponKind: wKind,
-        isBox: true,
-        startPos: batch.startPos,
-        endPos: batch.endPos,
-        halfW: Math.max(5, (batch.strafeWidthM || (outerR * 2)) * 0.5),
-        pt: batch.targetPos || batch.startPos,
-        innerR,
-        outerR,
-        etaSec: baseEta,
-        showEta: true,
-        isActivePass,
-      });
-    } else if (batch.targetPos) {
-      nodes.push({
-        weaponId: wId,
-        weaponKind: wKind,
-        isBox: false,
-        pt: batch.targetPos,
-        innerR,
-        outerR,
-        etaSec: baseEta,
-        showEta: true,
-        isActivePass,
-      });
-    }
-  };
-
-  if (pPath.kind === 'strike') {
-    pushBatch(pPath, true);
-  }
-  if (Array.isArray(pPath.queuedStrikes)) {
-    for (const q of pPath.queuedStrikes) {
-      pushBatch(q, false);
-    }
-  }
-  return nodes;
 }
 
 function drawAirStrikeStrip(ctx, startPt, endPt, halfWidthM, groundHeightFn, projectFn, {
@@ -814,12 +710,16 @@ function drawWeaponReticle(ctx, ptGround, kind, innerR, outerR, groundHeightFn, 
     ctx.restore();
   } else {
     // 《Ebbtide》航弹图 3/4/5 极细珊瑚红靶环 + 中心微十字（零粗黑描边不遮路面与尸群）
-    drawWorldCircle(ctx, center, Math.max(8, outerR), projectFn, accentColor, 1.25, kind === 'bomb' ? [] : [5, 4], 'rgba(232, 90, 82, 0.065)');
+    drawWorldCircle(ctx, center, Math.max(8, outerR), projectFn, accentColor, 1.25, kind === 'bomb' && !isFogBlocked ? [] : [5, 4], 'rgba(232, 90, 82, 0.065)');
     drawWorldCircle(ctx, center, Math.max(3, innerR), projectFn, 'rgba(255, 226, 224, 0.72)', 1.0, [], null);
     ctx.save();
     ctx.strokeStyle = accentColor;
     ctx.lineWidth = 1.1;
     ctx.beginPath();
+    if (isFogBlocked) {
+      ctx.moveTo(scr.x - 8, scr.y - 8);
+      ctx.lineTo(scr.x + 8, scr.y + 8);
+    }
     ctx.moveTo(scr.x - 5, scr.y);
     ctx.lineTo(scr.x + 5, scr.y);
     ctx.moveTo(scr.x, scr.y - 5);
@@ -889,7 +789,7 @@ function drawBombPipRow(ctx, scrPt, usedCount, maxCount) {
   ctx.restore();
 }
 
-function drawHdAltitudeDropLine(ctx, planePos, groundY, projectFn) {
+function drawHdAltitudeDropLine(ctx, planePos, groundY, projectFn, mark) {
   if (!planePos || !Number.isFinite(planePos.x) || !Number.isFinite(planePos.z)) return;
   const topScr = projectFn(planePos.x, Number.isFinite(planePos.y) ? planePos.y : 185, planePos.z);
   const footScr = projectFn(planePos.x, (Number.isFinite(groundY) ? groundY : 0) + 0.16, planePos.z);
@@ -899,7 +799,7 @@ function drawHdAltitudeDropLine(ctx, planePos, groundY, projectFn) {
   ctx.lineWidth = 1.05;
   ctx.setLineDash([2, 4]);
   ctx.beginPath();
-  ctx.moveTo(topScr.x, topScr.y);
+  ctx.moveTo(topScr.x, mark ? Math.min(footScr.y, mark.rect.b + 7) : topScr.y);
   ctx.lineTo(footScr.x, footScr.y);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -1107,6 +1007,7 @@ export function createCommandAndOverlayLayer({
   adapter,
   selectionCtrl,
   arbiter,
+  isStrikeAppend = () => false,
   getWheelModel = null,
   onWheelAction = null,
 } = {}) {
@@ -1244,7 +1145,8 @@ export function createCommandAndOverlayLayer({
   let targetingWorldPt = null;
   let deployPreview = null; // { slug, name, iconKind, role, channel, point, yaw, preferredTier, valid, reason }
   let deployPreferredTier = null;
-  let airStrikePreview = null; // { spec, startPos, endPos, hoverPos }
+  let strikeDraft = null;
+  let airStrikePreview = null;
   let pointerLocalPt = null;
   let shiftHeld = false;
   let gamepadOverlay = {
@@ -1412,8 +1314,8 @@ export function createCommandAndOverlayLayer({
       const check = canCommitWheelSlot(slot);
       closeWheel();
       if (check.ok) {
-        onWheelAction?.(slot, { trigger: 'flick', index: idx, check });
-        return { handled: true, outcome: 'executed', slot, index: idx };
+        const result = onWheelAction?.(slot, { trigger: 'flick', index: idx, check });
+        return { handled: true, outcome: result === false ? 'blocked' : 'executed', slot, index: idx };
       }
       onWheelAction?.(slot, { trigger: 'flick_blocked', index: idx, check });
       return { handled: true, outcome: 'blocked', slot, index: idx, check };
@@ -1469,8 +1371,8 @@ export function createCommandAndOverlayLayer({
       const slot = model?.slots?.[idx] || null;
       const check = canCommitWheelSlot(slot);
       if (check.ok) {
-        onWheelAction?.(slot, { trigger: 'flick', index: idx, check });
-        return { handled: true, outcome: 'executed', slot, index: idx };
+        const result = onWheelAction?.(slot, { trigger: 'flick', index: idx, check });
+        return { handled: true, outcome: result === false ? 'blocked' : 'executed', slot, index: idx };
       }
       if (check.status !== 'empty') {
         onWheelAction?.(slot, { trigger: 'flick_blocked', index: idx, check });
@@ -1583,8 +1485,14 @@ export function createCommandAndOverlayLayer({
     }
   }
 
+  function refreshAirPreview() {
+    const append = Boolean(shiftHeld || strikeDraft?.append || isStrikeAppend());
+    airStrikePreview = resolveStrikePreview(strikeDraft, append, adapter?.queryFogAt);
+  }
+
   function setAirStrikePreview(preview) {
-    airStrikePreview = preview && preview.spec ? { ...preview } : null;
+    strikeDraft = preview?.spec ? preview : null;
+    refreshAirPreview();
     updateBanner();
   }
 
@@ -1596,6 +1504,7 @@ export function createCommandAndOverlayLayer({
     const next = Boolean(flag);
     if (shiftHeld !== next) {
       shiftHeld = next;
+      if (strikeDraft) refreshAirPreview();
       updateBanner();
     }
   }
@@ -1613,15 +1522,28 @@ export function createCommandAndOverlayLayer({
     }
     if (mode === INTERACTION_MODES.TARGETING) {
       if (airStrikePreview?.spec) {
-        const sp = airStrikePreview.spec;
-        const name = sp.shortLabel || sp.name;
+        const sp = airStrikePreview.spec, name = sp.shortLabel || sp.name;
         const requiresVision = sp.actionCmd === 'missile' || sp.kind === 'missile' || sp.kind === 'agm' || sp.requiresLiveVision === true;
-        if (sp.inputMode === 'drag_line') {
+        if (sp.tactical) {
+          const hint = tacticalAimHint(airStrikePreview, document.body.dataset.inputMode === 'gamepad');
+          if (bannerEl.textContent !== hint) bannerEl.textContent = hint;
+        } else if (sp.actionCmd === 'recon') {
+          const pad = document.body.dataset.inputMode === 'gamepad';
+          bannerEl.textContent = sp.inputMode === 'drag_line'
+            ? name + (pad ? ' · 右扳机拖线 · 松开提交 · 取消键退出' : ' · 左键拖线 · 一次扫掠后返回原区 · 右键/Esc 取消')
+            : pad ? name + ' · 确认键或深压扳机选点 · 取消键退出'
+              : name + ' · 左键选点 · 虚线为预计覆盖 · 右键/Esc 取消';
+        } else if (sp.inputMode?.startsWith('side_')) {
+          const pad = document.body.dataset.inputMode === 'gamepad';
+          const tap = sp.salvoCount > 1 ? '点射' : '单发';
+          const fire = tap + (sp.inputMode === 'side_hold' ? ' / 按住连射' : ' · 独立装填');
+          bannerEl.textContent = name + (pad ? ' · 右扳机' + fire + ' · 左扳机追加 · 取消键退出'
+            : ' · 左键' + fire + ' · Shift 排队 · O 光电 · 右键/Esc 退出');
+        } else if (sp.inputMode === 'drag_line') {
           bannerEl.textContent = `${name}（支持迷雾盲射）· 按住左键拖出航向 · Shift 排队 · 右键/Esc 取消`;
         } else if (sp.inputMode === 'multi_point') {
-          const placed = airStrikePreview.dropPoints?.length || 0;
-          const cap = Math.max(1, Number(sp.ammo) || 1);
-          bannerEl.textContent = `${name}（支持迷雾盲射）· 左键连点 (${placed}/${cap}) · 右键/Space/Enter 提交 · Esc 取消`;
+          const placed = airStrikePreview.dropPoints?.length || 0, cap = strikeCapacity(sp, airStrikePreview.append);
+          bannerEl.textContent = `${name}（${requiresVision ? '需实时视野' : '支持迷雾盲射'}）· 左键连点 (${placed}/${cap}) · 右键/Space/Enter 提交 · Esc 取消`;
         } else if (requiresVision) {
           bannerEl.textContent = `${name}（需实时视野锁定 / UAV协同）· 左键点选已点亮目标 · Shift 排队 · 右键/Esc 取消`;
         } else {
@@ -1755,6 +1677,13 @@ export function createCommandAndOverlayLayer({
     let hdProjected3DLineCount = 0;
     let orbitTransitLineCount = 0;
     let queuedStrikeMarkerCount = 0;
+    const selectedStrikeMarkers = [];
+    if (strikeDraft?.spec?.actionCmd === 'bomb') {
+      // 视野和在途任务的余弹可能在光标静止时变化。
+      const prevCap = airStrikePreview?.bomb?.capacity;
+      refreshAirPreview();
+      if (prevCap !== airStrikePreview.bomb.capacity) updateBanner();
+    }
     let approachCurveCount = 0;
     const tierItems = [];
 
@@ -1776,7 +1705,8 @@ export function createCommandAndOverlayLayer({
       baseStyle.selectInner = pal.selectInner;
 
       const bodyScreen = projectFn(pos.x, pos.y, pos.z);
-      if (tier !== 'none' && bodyScreen.visible) {
+      const mark = u.labelAnchorOffset;
+      if (tier !== 'none' && bodyScreen.visible && !(tier === 'compact' && mark?.locked)) {
         tierItems.push({
           id: u.id,
           channel: u.channel || (u.role === 'helicopter' ? 'heli' : u.role === 'fixed_wing' ? 'plane' : 'ground'),
@@ -1795,7 +1725,8 @@ export function createCommandAndOverlayLayer({
       if (!bodyScreen.visible && !isSel && u.role !== 'fixed_wing') continue;
 
       if (u.role === 'ground') {
-        if (showBodyRings || isSel || isHov) {
+        // 近景由编号和顶部双箭头定位，双环不再穿过车体或编号。
+        if (!mark && (showBodyRings || isSel || isHov)) {
           const groundScreen = projectFn(pos.x, pos.y + 0.12, pos.z);
           drawGroundRing(ctx, groundScreen, u.ringRadius ?? VEHICLE_META[u.iconKind]?.ringRadius ?? 4.8, u.role, baseStyle, isSel, isHov);
         }
@@ -1814,7 +1745,7 @@ export function createCommandAndOverlayLayer({
           ctx.lineWidth = isSel || isHov ? 1.5 : 1.05;
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
-          ctx.moveTo(bodyScreen.x, bodyScreen.y);
+          ctx.moveTo(bodyScreen.x, mark ? Math.min(foot.y, mark.rect.b + 7) : bodyScreen.y);
           ctx.lineTo(foot.x, foot.y);
           ctx.stroke();
           ctx.setLineDash([]);
@@ -1826,10 +1757,10 @@ export function createCommandAndOverlayLayer({
           ctx.stroke();
           ctx.restore();
         }
-        if (showBodyRings && tier !== 'chip') {
+        if (showBodyRings && tier !== 'chip' && !mark?.footOverlaps) {
           drawGroundRing(ctx, foot, u.ringRadius ?? 5.2, u.role, baseStyle, isSel, isHov);
         }
-        if (isSel || isHov) {
+        if ((isSel || isHov) && !mark) {
           const rPx = Math.max(14, (u.pickRadius || 6.8) * (bodyScreen.ppm || 1));
           const boundPts = [
             { x: bodyScreen.x - rPx, y: bodyScreen.y - rPx * 0.7 },
@@ -1852,7 +1783,7 @@ export function createCommandAndOverlayLayer({
           {
             planePos: pos,
             segments: 56,
-            drawArrows: true,
+            drawArrows: true, turnDir: u.orbitTurnDir || 1,
             drawCenterCross: true,
             drawFootLine: !u.fixedWingController,
             radiusLabel: (isSel || isHov) ? `R${Math.round(orbitR)}m` : '',
@@ -1863,8 +1794,10 @@ export function createCommandAndOverlayLayer({
 
         if (isSel || isHov) {
           if (u.fixedWingController) {
-            drawHdAltitudeDropLine(ctx, pos, groundHeightFn(pos.x, pos.z), projectFn);
+            drawHdAltitudeDropLine(ctx, pos, groundHeightFn(pos.x, pos.z), projectFn, mark);
           }
+        }
+        if ((isSel || isHov) && !mark) {
           const rPx = Math.max(14, (u.pickRadius || 7.6) * (bodyScreen.ppm || 1));
           const boundPts = [
             { x: bodyScreen.x - rPx, y: bodyScreen.y - rPx * 0.7 },
@@ -1876,7 +1809,7 @@ export function createCommandAndOverlayLayer({
           const drawn = drawAirTurnArc(ctx, pos, oc, orbitR, projectFn, baseStyle, {
             arcDeg: 35,
             yaw: u.node?.rotation?.y ?? 0,
-            turnDir: 1,
+            turnDir: u.orbitTurnDir || 1,
             highlighted: isSel || isHov,
             onlyOnOrbit: true,
           });
@@ -1884,17 +1817,9 @@ export function createCommandAndOverlayLayer({
         }
       }
 
-      // 贴身名牌归属短实线（L0 全量、L1 仅选中/悬停；L2/L3 全交 2D 图标层）
-      if (u.labelAnchorOffset && currentSpan <= 650 && (tier === 'none' || isSel || isHov)) {
-        ctx.save();
-        ctx.strokeStyle = isSel ? pal.select : isHov ? '#ffffff' : baseStyle.main;
-        ctx.globalAlpha = isSel || isHov ? 0.90 : 0.45;
-        ctx.lineWidth = isSel || isHov ? 1.5 : 1.0;
-        ctx.beginPath();
-        ctx.moveTo(bodyScreen.x, bodyScreen.y);
-        ctx.lineTo(u.labelAnchorOffset.x, u.labelAnchorOffset.y);
-        ctx.stroke();
-        ctx.restore();
+      if (mark) {
+        const ink = isSel ? pal.select : pal[u.channel + 'Inner'] || baseStyle.main;
+        drawVehicleMark(ctx, mark, ink, pal.strokeHalo);
       }
     }
 
@@ -1956,6 +1881,23 @@ export function createCommandAndOverlayLayer({
       }
 
       // 2A + V2.4：原生高清 DPR 投影固定翼移动路径线与全队列地面可视化（战机 → 1 → 2 → 3 → 4...）
+      if (isSel && u.fixedWingSpec?.missionProfile?.includes('single_sweep')) {
+        const sweep = u.fixedWingController?.getReconStatus?.(u)?.reconSweep;
+        if (sweep) drawReconSweep(ctx, sweep.start, sweep.end, groundHeightFn, projectFn, pal, sweep);
+      }
+      if (isSel && u.fixedWingSpec?.supportsPatrol) {
+        const patrol = u.fixedWingController?.getReconStatus?.(u)?.reconPatrol;
+        if (patrol?.active) {
+          const path = [patrol.current, patrol.next].map(p => ({ ...p, y: groundHeightFn(p.x, p.z) + 0.3 }));
+          drawSingleSegment(u, path, null, null, style, true, projectFn, true);
+          for (const [i, p] of path.entries()) {
+            const scr = projectFn(p.x, p.y, p.z);
+            const label = patrol.legIndex === i ? '甲区' : '乙区';
+            const mode = i ? '下一站' : patrol.established ? '驻留' : '当前任务';
+            if (scr.visible) drawStrikeBadge(ctx, scr, label + ' · ' + mode, pal.plane, pal.plane, undefined, 18);
+          }
+        }
+      }
       if (u.role === 'fixed_wing' && u.fixedWingController?.getPredictedFlightPath) {
         const pPath = u.fixedWingController.getPredictedFlightPath(u);
         if (pPath && pPath.active) {
@@ -2050,8 +1992,10 @@ export function createCommandAndOverlayLayer({
                 }
               }
 
+              // 同一趟按弹种标一次，密集走廊保留每个编号，避免相邻标签盖住彼此。
+              const bombBadges = [];
               strikeNodes.forEach((sn, idx) => {
-                const numIndex = idx + 1;
+                const numIndex = sn.pointIndex ?? idx + 1;
                 if (sn.isBox && sn.startPos && sn.endPos) {
                   drawEbbtideKillBox(
                     ctx,
@@ -2073,7 +2017,11 @@ export function createCommandAndOverlayLayer({
                   drawStrikeBadge(ctx, boxScr, `${sn.etaSec}s`, 'rgba(232, 90, 82, 0.85)', '#eef4fa', 'rgba(13, 14, 19, 0.92)', 14);
                 } else if (sn.pt) {
                   const showNum = strikeNodes.length > 1 || sn.weaponKind === 'bomb' ? numIndex : 0;
-                  const isNodeLockLost = Boolean(pPath.lockLost && sn.isActivePass && idx === 0 && (sn.weaponKind === 'missile' || sn.weaponKind === 'agm'));
+                  const isNodeLockLost = sn.requiresLiveVision
+                    ? evaluateWeaponFogAccess(sn, sn.pt, adapter.queryFogAt).fogBlocked
+                    : Boolean(pPath.lockLost && sn.isActivePass && idx === 0 && (sn.weaponKind === 'missile' || sn.weaponKind === 'agm'));
+                  if (isSel) selectedStrikeMarkers.push({ unitId: u.id, weaponId: sn.weaponId, modelLabel: sn.modelLabel, number: numIndex,
+                    active: sn.isActivePass, lost: isNodeLockLost });
                   drawWeaponReticle(
                     ctx,
                     sn.pt,
@@ -2087,27 +2035,35 @@ export function createCommandAndOverlayLayer({
                     showNum,
                     isNodeLockLost ? 'lock_lost' : 'normal',
                   );
+                  const munition = isSel && sn.weaponKind === 'bomb' ? sn.modelLabel : '';
                   if (isNodeLockLost) {
                     const tScr = projectFn(sn.pt.x, groundHeightFn(sn.pt.x, sn.pt.z) + 0.35, sn.pt.z);
                     drawStrikeBadge(
                       ctx,
                       tScr,
-                      `⚠ 失锁等待点亮`,
+                      sn.weaponKind === 'bomb' ? (munition ? munition + ' · ' : '') + '失锁 · 投前复核' : '失锁 · 等待点亮',
                       '#f6b83d',
                       '#fde68a',
                       'rgba(13, 14, 19, 0.94)',
                       16,
                     );
-                  } else if (sn.showEta) {
+                  } else if (sn.showEta || (munition && strikeNodes.length <= 4)) {
                     const tScr = projectFn(sn.pt.x, groundHeightFn(sn.pt.x, sn.pt.z) + 0.35, sn.pt.z);
+                    let offset = 16;
+                    if (munition && tScr) {
+                      const crowded = y => bombBadges.some(b => Math.abs(b.x - tScr.x) < 118 && Math.abs(b.y - y) < 23);
+                      if (crowded(tScr.y + offset)) offset = 40;
+                      if (crowded(tScr.y + offset) && !sn.isActivePass) return;
+                      bombBadges.push({ x: tScr.x, y: tScr.y + offset });
+                    }
                     drawStrikeBadge(
                       ctx,
                       tScr,
-                      `${sn.etaSec}s`,
+                      [munition, sn.showEta ? `${sn.isActivePass || munition ? '' : '后续趟 · '}${sn.etaSec}s` : ''].filter(Boolean).join(' · '),
                       'rgba(232, 90, 82, 0.85)',
                       '#eef4fa',
                       'rgba(13, 14, 19, 0.92)',
-                      16,
+                      offset,
                     );
                   }
                 }
@@ -2208,7 +2164,7 @@ export function createCommandAndOverlayLayer({
               style,
               true,
               {
-                drawArrows: true,
+                drawArrows: true, turnDir: u.orbitTurnDir || 1,
                 drawCenterCross: true,
                 drawFootLine: false,
                 radiusLabel: `R${Math.round(orbitR)}m`,
@@ -2250,7 +2206,7 @@ export function createCommandAndOverlayLayer({
                 style,
                 true,
                 {
-                  drawArrows: true,
+                  drawArrows: true, turnDir: u.orbitTurnDir || 1,
                   drawCenterCross: true,
                   drawFootLine: false,
                   radiusLabel: `R${Math.round(orbitR)}m`,
@@ -2273,7 +2229,17 @@ export function createCommandAndOverlayLayer({
     }
 
     // 4. Phase 4 强制攻地落点爆炸圈投影 & 4A 固定翼全武器三态射程环 +《Ebbtide》连点航弹标绘
-    if (mode === INTERACTION_MODES.TARGETING && airStrikePreview?.spec) {
+    if (mode === INTERACTION_MODES.TARGETING && airStrikePreview?.spec?.actionCmd === 'recon') {
+      const { spec: sp, startPos, endPos } = airStrikePreview;
+      const pt = endPos || airStrikePreview.hoverPos || targetingWorldPt;
+      if (pt) {
+        const center = { x: pt.x, y: groundHeightFn(pt.x, pt.z), z: pt.z };
+        drawWorldCircle(ctx, center, sp.radiusM, projectFn, pal.plane, 1.3, [4, 6]);
+        const scr = projectFn(center.x, center.y, center.z);
+        if (sp.inputMode === 'drag_line' && startPos) drawReconSweep(ctx, startPos, pt, groundHeightFn, projectFn, pal);
+        else if (scr.visible) drawStrikeBadge(ctx, scr, `${sp.name} · 预计 ${sp.radiusM}m`, pal.plane, pal.plane);
+      }
+    } else if (mode === INTERACTION_MODES.TARGETING && airStrikePreview?.spec && !airStrikePreview.spec.inputMode?.startsWith('side_')) {
       const sp = airStrikePreview.spec;
       const startP = airStrikePreview.startPos;
       const endP = airStrikePreview.endPos;
@@ -2286,6 +2252,8 @@ export function createCommandAndOverlayLayer({
 
       // 以选中固定翼实时地面投影点为圆心，判定三态距离（射程内 / 超距 / 过近）
       const selectedPlanes = units.filter(it => selectedSet.has(it.id) && it.role === 'fixed_wing');
+      const ownerIndex = sp.ownerId ? selectedPlanes.findIndex(it => it.id === sp.ownerId) : -1;
+      if (ownerIndex > 0) selectedPlanes.unshift(...selectedPlanes.splice(ownerIndex, 1));
       const evalRefPt = startP || hovP || drops[drops.length - 1] || null;
       let primaryFoot = null;
       let primaryPlanePos = null;
@@ -2307,8 +2275,8 @@ export function createCommandAndOverlayLayer({
 
       const fogSnapPreview = adapter?.getFogSnapshot?.();
       const fogActivePreview = Boolean(fogSnapPreview && fogSnapPreview.enabled);
-      const previewFogEval = (fogActivePreview && evalRefPt && typeof adapter?.queryFogAt === 'function')
-        ? evaluateWeaponFogAccess(sp, evalRefPt, (wx, wz) => adapter.queryFogAt(wx, wz))
+      const previewFogEval = evalRefPt
+        ? evaluateWeaponFogAccess(sp, evalRefPt, adapter?.queryFogAt)
         : null;
       const isPreviewFogBlocked = Boolean(previewFogEval && previewFogEval.fogBlocked);
       const isPreviewBlindFire = Boolean(previewFogEval && previewFogEval.blindFire);
@@ -2381,15 +2349,38 @@ export function createCommandAndOverlayLayer({
         ? primaryPlane.fixedWingController.getPlannedWeaponTargetCount(primaryPlane, sp.id)
         : existingNodes.filter(n => n.weaponId === sp.id).length;
       const ammoCap = Math.max(0, Number(sp.ammo) || 0);
-      const isShiftChainActive = Boolean(shiftHeld || existingNodes.length > 0);
-      const previewLinkTarget = startP || hovP;
+      const isShiftChainActive = airStrikePreview.append;
+      const previewLinkTarget = drops[0] || startP || hovP;
       if (isShiftChainActive && tailAnchor && previewLinkTarget) {
         const sTail = projectFn(tailAnchor.x, groundHeightFn(tailAnchor.x, tailAnchor.z) + 0.24, tailAnchor.z);
         const sPreview = projectFn(previewLinkTarget.x, groundHeightFn(previewLinkTarget.x, previewLinkTarget.z) + 0.24, previewLinkTarget.z);
         drawTacticalPolyline(ctx, [sTail, sPreview], 'rgba(232, 90, 82, 0.85)', 1.25, [5, 4]);
       }
 
-      if (sp.inputMode === 'drag_line' && startP && endP) {
+      if (airStrikePreview.bomb) {
+        const { bomb } = airStrikePreview, multi = sp.inputMode === 'multi_point';
+        const anchor = multi ? hovP || drops.at(-1) : endP || hovP;
+        const link = drops.map(pt => projectFn(pt.x, groundHeightFn(pt.x, pt.z) + 0.24, pt.z));
+        const atLast = drops.length && hovP && Math.hypot(hovP.x - drops.at(-1).x, hovP.z - drops.at(-1).z) < 1.5;
+        const canAdd = multi && hovP && drops.length < bomb.capacity && !atLast;
+        if (canAdd) link.push(projectFn(hovP.x, groundHeightFn(hovP.x, hovP.z) + 0.24, hovP.z));
+        if (link.length >= 2) drawTacticalPolyline(ctx, link, pal.danger, 1.15, [4, 4]);
+        drops.forEach((pt, idx) => {
+          const blocked = bomb.access[idx].fogBlocked;
+          drawWeaponReticle(ctx, pt, 'bomb', innerR, outerR, groundHeightFn, projectFn, blocked ? pal.select : pal.danger,
+            !blocked, bomb.offset + idx + 1, blocked ? 'fog_blocked' : 'normal');
+        });
+        if (canAdd) drawWeaponReticle(ctx, hovP, 'bomb', innerR, outerR, groundHeightFn, projectFn, accentByState,
+          false, bomb.offset + drops.length + 1, isPreviewFogBlocked ? 'fog_blocked' : 'normal');
+        if (anchor) {
+          const scr = projectFn(anchor.x, groundHeightFn(anchor.x, anchor.z) + 0.3, anchor.z);
+          if (multi && bomb.capacity <= 8) drawBombPipRow(ctx, scr, drops.length, bomb.capacity);
+          const blocked = canAdd && isPreviewFogBlocked;
+          const badge = bomb.reason || (blocked ? '迷雾禁锁 · 需侦察点亮'
+            : !bomb.capacity ? '无可分配弹药' : bomb.text);
+          drawStrikeBadge(ctx, scr, badge, blocked || bomb.reason ? pal.select : pal.danger, '#eef4fa', undefined, 18);
+        }
+      } else if (sp.inputMode === 'drag_line' && startP && endP) {
         const dragLen = Math.hypot(endP.x - startP.x, endP.z - startP.z);
         if (dragLen >= 4) {
           const killBoxHalfW = Math.max(4, (Number(sp.strafeWidthM) || 20) * 0.5);
@@ -2397,7 +2388,7 @@ export function createCommandAndOverlayLayer({
           const midX = (startP.x + endP.x) * 0.5;
           const midZ = (startP.z + endP.z) * 0.5;
           const midScreen = projectFn(midX, groundHeightFn(midX, midZ) + 0.3, midZ);
-          const dragPreviewInfo = formatDragLineAmmoPreview(sp, dragLen);
+          const dragPreviewInfo = airStrikePreview.fire || formatDragLineAmmoPreview(sp, dragLen);
           const dragBadgeAccent = dragPreviewInfo.insufficient ? '#f0b84c' : accentByState;
           const dragBadgeTxtColor = dragPreviewInfo.insufficient ? '#fde68a' : '#ffffff';
           const dragText = isPreviewBlindFire ? `${dragPreviewInfo.text} · 坐标盲射` : dragPreviewInfo.text;
@@ -2407,35 +2398,9 @@ export function createCommandAndOverlayLayer({
           drawWeaponReticle(ctx, startP, sp.kind || 'autocannon', innerR, outerR, groundHeightFn, projectFn, accentByState, false, isShiftChainActive ? existingNodes.length + 1 : 0);
           if (primaryFoot) {
             const sScr = projectFn(startP.x, groundHeightFn(startP.x, startP.z) + 0.25, startP.z);
-            const distText = isPreviewBlindFire ? `${Math.round(primaryRange.distM)}m · 坐标盲射` : `${Math.round(primaryRange.distM)}m`;
+            const cost = airStrikePreview.fire?.text || `${Math.round(primaryRange.distM)}m`;
+            const distText = isPreviewBlindFire ? `${cost} · 坐标盲射` : cost;
             drawStrikeBadge(ctx, sScr, distText, accentByState, '#eef4fa', 'rgba(13, 14, 19, 0.92)', 16);
-          }
-        }
-      } else if (sp.inputMode === 'multi_point') {
-        // 《Ebbtide》航弹连点：极细红双圈 + 淡珊瑚串联细虚线 + 右上方点阵计数 ●●○○
-        const baseSeq = existingNodes.length;
-        if (drops.length > 0) {
-          const linkPts = drops.map(pt => projectFn(pt.x, groundHeightFn(pt.x, pt.z) + 0.24, pt.z));
-          if (hovP && drops.length < Math.max(1, Number(sp.ammo) || 4)) {
-            linkPts.push(projectFn(hovP.x, groundHeightFn(hovP.x, hovP.z) + 0.24, hovP.z));
-          }
-          if (linkPts.length >= 2) {
-            drawTacticalPolyline(ctx, linkPts, 'rgba(232, 90, 82, 0.78)', 1.15, [4, 4]);
-          }
-          drops.forEach((pt, idx) => {
-            drawWeaponReticle(ctx, pt, 'bomb', innerR, outerR, groundHeightFn, projectFn, '#e85a52', true, baseSeq + idx + 1);
-          });
-        }
-        if (hovP) {
-          const hg = { x: hovP.x, y: hovP.y ?? groundHeightFn(hovP.x, hovP.z), z: hovP.z };
-          const hScr = projectFn(hg.x, hg.y, hg.z);
-          if (drops.length < Math.max(1, Number(sp.ammo) || 4)) {
-            drawWeaponReticle(ctx, hg, 'bomb', innerR, outerR, groundHeightFn, projectFn, accentByState, false, baseSeq + drops.length + 1);
-          }
-          drawBombPipRow(ctx, hScr, drops.length, Math.max(1, Number(sp.ammo) || 4));
-          if (primaryFoot) {
-            const bombBadge = isPreviewBlindFire ? `${Math.round(primaryRange.distM)}m · 坐标盲射` : `${Math.round(primaryRange.distM)}m`;
-            drawStrikeBadge(ctx, hScr, bombBadge, accentByState, '#eef4fa', 'rgba(13, 14, 19, 0.92)', 16);
           }
         }
       } else if (hovP) {
@@ -2465,7 +2430,9 @@ export function createCommandAndOverlayLayer({
         if (isPreviewFogBlocked) {
           drawStrikeBadge(ctx, hScr, '✕ 迷雾禁锁 · 需侦察点亮', '#f6b83d', '#fde68a', 'rgba(13, 14, 19, 0.95)', 16);
         } else if (primaryFoot) {
-          const pointBadge = (fogActivePreview && previewFogEval?.requiresLiveVision)
+          const pointBadge = airStrikePreview.fire?.text
+            ? airStrikePreview.fire.text + (isPreviewBlindFire ? ' · 坐标盲射' : '')
+            : (fogActivePreview && previewFogEval?.requiresLiveVision)
             ? `● ${previewSpotterTag} · ${Math.round(primaryRange.distM)}m`
             : (isPreviewBlindFire ? `${Math.round(primaryRange.distM)}m · 坐标盲射` : `${Math.round(primaryRange.distM)}m`);
           const pointStroke = (fogActivePreview && previewFogEval?.requiresLiveVision && previewSpotterTag.includes('UAV'))
@@ -2695,6 +2662,12 @@ export function createCommandAndOverlayLayer({
         if (isSel || isWarn) {
           const badgePt = projectFn(cx, cy, cz - Math.min(em.liveRadiusM * 0.72, 220));
           if (badgePt.visible) {
+            // 低分辨率下机标常落在光电说明中央。向上避开选框，贴近顶栏时放在其下方。
+            const plane = em.role === 'uav' ? adapter.projectUnit?.(em.unitId) : null;
+            if (plane?.visible && Math.abs(plane.x - badgePt.x) < 106) {
+              const top = plane.y - 49;
+              badgePt.y = top >= 54 ? Math.min(badgePt.y, top) : Math.max(badgePt.y, plane.y + 26);
+            }
             const altLbl = em.altitudeMode === 'low' ? '低空穿透' : '高空广域';
             const txt = isWarn
               ? `低油返航 · 视野收拢 (${Math.round(em.liveRadiusM)}m)`
@@ -3139,7 +3112,9 @@ export function createCommandAndOverlayLayer({
       airTurnArcCount,
       hdProjected3DLineCount,
       orbitTransitLineCount,
-      queuedStrikeMarkerCount,
+      queuedStrikeMarkerCount, selectedStrikeMarkers,
+      bombPreview: airStrikePreview?.bomb || null,
+      firePreview: airStrikePreview?.fire || null,
       approachCurveCount,
       gamepadReticleVisible,
       sonarActive: Boolean(gamepadOverlay.visible && gamepadOverlay.sonarActive),
@@ -3192,6 +3167,7 @@ export function createCommandAndOverlayLayer({
     getDeployPreview: () => deployPreview,
     setTransportOverlayProvider: fn => { transportOverlayProvider = typeof fn === 'function' ? fn : null; },
     setAirStrikePreview,
+    refreshAirPreview,
     getAirStrikePreview: () => airStrikePreview,
     setPointerLocal,
     setShiftHeld,

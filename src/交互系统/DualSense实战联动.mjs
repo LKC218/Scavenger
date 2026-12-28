@@ -69,9 +69,8 @@ export function resolveCombatTriggerDecision(telemetry, triggerIntensity = 0.85)
     const hasAmmoCap = Number(t.maxAmmo) > 0;
     const hardLocked = Boolean(
       t.rejected
-      || t.rangeState === 'out_of_range'
       || (hasAmmoCap && Number(t.ammoRemain) <= 0)
-      || Number(t.cooldownSec) > 0.05
+      || (!t.deferredRelease && (t.rangeState === 'out_of_range' || Number(t.cooldownSec) > 0.05))
     );
     if (hardLocked) {
       r2 = { preset: 'hard_lock', intensity: k, progress: 0 };
@@ -89,7 +88,7 @@ export function resolveCombatTriggerDecision(telemetry, triggerIntensity = 0.85)
   }
 
   let l2 = { preset: 'off', intensity: 0 };
-  if (k > 0.01 && selCount > 0 && (mode === 'play' || mode === 'targeting')) {
+  if (k > 0.01 && selCount > 0 && (mode === 'play' || mode === 'targeting') && !(t.kind === 'recon' && t.releaseMode === 'drag_line')) {
     l2 = { preset: 'light_queue', intensity: k * 0.85 };
   }
 
@@ -116,6 +115,8 @@ export function resolveCombatLightbarAndLeds(telemetry, palette = null, nowMs = 
   let lightbar = '#1d2638';
   if (isBingo) {
     lightbar = blinkPhase ? pal.danger : pal.warn;
+  } else if (targeting.active && targeting.kind === 'recon') {
+    lightbar = pal.plane;
   } else if (targeting.active) {
     lightbar = targeting.rangeState === 'out_of_range' ? pal.warn : pal.danger;
   } else if (telemetry?.dominantChannel === 'ground') {
@@ -285,7 +286,7 @@ export function attachDualSenseCombatLink(interactionApi, options = {}) {
       const dist = Math.hypot(t1.x - t0.x, t1.y - t0.y);
       if (tp.drawingThisStroke) {
         tp.drawingThisStroke = false;
-        controlApi.touchpadDrawEnd?.();
+        controlApi.touchpadDrawCancel?.();
       }
       if (tp.pinching && tp.prevPinchDist > 18 && dist > 18) {
         const rawRatio = tp.prevPinchDist / dist;

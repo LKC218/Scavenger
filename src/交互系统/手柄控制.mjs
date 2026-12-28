@@ -256,6 +256,7 @@ export function createGamepadCombatController({
   // 瞄准/部署期间自动暂停并恢复持续跟随
   let pausedFollowUnitId = null;
   let prevArbiterMode = arbiter?.getMode?.() || INTERACTION_MODES.PLAY;
+  let prevTargetSpec = null;
   let deployOriginWasDrawer = false;
 
   const r2ReloadLock = createR2ReloadLock();
@@ -391,6 +392,7 @@ export function createGamepadCombatController({
       overlayLayer?.clearPreview?.();
     }
     if (r2DragLine) {
+      r2ReloadLock.armOnTargetingEnter(readButtonValue(pickPrimaryGamepad(), GAMEPAD_BUTTON.R2));
       r2DragLine = null;
       const spec = getActiveAirStrikeSpec();
       if (spec) {
@@ -407,7 +409,11 @@ export function createGamepadCombatController({
   }
 
   function handleModeTransition(curMode) {
-    if (curMode === prevArbiterMode) return;
+    // 同一瞄准态中切换挂载也要等扳机回弹，防止松手时误投新武器。
+    const spec = curMode === INTERACTION_MODES.TARGETING ? getActiveAirStrikeSpec() : null;
+    if (curMode === prevArbiterMode && spec === prevTargetSpec) return;
+    prevTargetSpec = spec;
+    r2DragLine = null;
     const enteringPrecision = (curMode === INTERACTION_MODES.TARGETING || curMode === INTERACTION_MODES.DEPLOY);
     const leavingPrecision = (prevArbiterMode === INTERACTION_MODES.TARGETING || prevArbiterMode === INTERACTION_MODES.DEPLOY) && !enteringPrecision;
 
@@ -430,7 +436,6 @@ export function createGamepadCombatController({
 
     if (leavingPrecision) {
       r2ReloadLock.reset();
-      r2DragLine = null;
       aimReticleOffsetPx = { x: 0, y: 0 };
       if (pausedFollowUnitId) {
         const restoreId = pausedFollowUnitId;
@@ -474,7 +479,7 @@ export function createGamepadCombatController({
   function computeTargetingRangeHighlight(reticleWorld, r2Val) {
     if (arbiter?.getMode?.() !== INTERACTION_MODES.TARGETING || !reticleWorld) return null;
     const spec = getActiveAirStrikeSpec();
-    if (!spec || spec.inputMode !== 'point_target') return null;
+    if (!spec || spec.inputMode !== 'point_target' || spec.actionCmd === 'recon') return null;
     if (r2Val < R2_HALF_PULL_MIN) return null;
     const selIds = selectionCtrl.getSelectedIds();
     const plane = adapter.getUnits().find(u => selIds.includes(u.id) && u.role === 'fixed_wing');
@@ -551,7 +556,9 @@ export function createGamepadCombatController({
 
     const pad = pickPrimaryGamepad();
     if (!pad || !pad.connected) {
+      hudBridge.gunship?.gamepad(null);
       if (lastConnected) {
+        if (isGamepadMode()) syncShiftHeld?.(false);
         lastConnected = false;
         clearTransientGamepadStates();
         overlayFocusNav.setActive(false);
@@ -578,6 +585,7 @@ export function createGamepadCombatController({
     }
 
     if (!isGamepadMode()) {
+      r2DragLine = null;
       overlayFocusNav.setActive(false);
       clearR2CommandLayer();
       overlayLayer?.setGamepadOverlay?.({ visible: false });
@@ -594,14 +602,26 @@ export function createGamepadCombatController({
     // 若有覆盖层展开（暂停菜单/部署抽屉/详情卡/编辑抽屉/下拉框/单机浮卡），接管共享二维焦点导航
     const overlayContainer = getActiveOverlayContainer();
     if (overlayContainer) {
+      if (r2DragLine) clearTransientGamepadStates();
       clearR2CommandLayer();
       overlayLayer?.setGamepadOverlay?.({ visible: false });
-      stepOverlayFocus(pad, dtSec, nowMs, confirmIndex, cancelIndex, overlayContainer);
+      const edge = i => readButtonPressed(pad, i) && !prevBtns[i];
+      if (!hudBridge.handleSettingsPad?.(pad, edge, confirmIndex, cancelIndex)) {
+        stepOverlayFocus(pad, dtSec, nowMs, confirmIndex, cancelIndex, overlayContainer);
+      } else if (edge(GAMEPAD_BUTTON.OPTIONS)) {
+        hudBridge.setPaused?.(false);
+      }
       for (let i = 0; i < 18; i += 1) prevBtns[i] = readButtonPressed(pad, i);
       return;
     }
     overlayFocusNav.setActive(false);
 
+    if (hudBridge.gunship?.gamepad(pad, dtSec, confirmIndex, cancelIndex)) {
+      clearR2CommandLayer();
+      overlayLayer?.setGamepadOverlay?.({ visible: false });
+      for (let i = 0; i < 18; i++) prevBtns[i] = readButtonPressed(pad, i);
+      return;
+    }
     // 读取常用摇杆与扳机
     const ls = applyStickDeadzone(pad.axes?.[0] || 0, pad.axes?.[1] || 0, GAMEPAD_DEADZONE);
     const rs = applyStickDeadzone(pad.axes?.[2] || 0, pad.axes?.[3] || 0, GAMEPAD_DEADZONE);
@@ -709,22 +729,12 @@ export function createGamepadCombatController({
       if (curMode === INTERACTION_MODES.TARGETING) {
         if (spec) {
           if (r2DragLine && reticleWorld) {
-            let endPt = { ...reticleWorld };
-            const maxL = Number(spec.strafeLenMaxM) || 0;
-            if (maxL > 0) {
-              const ddx = endPt.x - r2DragLine.startWorld.x;
-              const ddz = endPt.z - r2DragLine.startWorld.z;
-              const len = Math.hypot(ddx, ddz);
-              if (len > maxL) {
-                const s = maxL / len;
-                endPt = { x: r2DragLine.startWorld.x + ddx * s, y: endPt.y, z: r2DragLine.startWorld.z + ddz * s };
-              }
-            }
-            r2DragLine.endWorld = endPt;
+            r2DragLine.endWorld = { ...reticleWorld };
             overlayLayer?.setAirStrikePreview?.({
               spec,
               startPos: r2DragLine.startWorld,
               endPos: r2DragLine.endWorld,
+              append: r2DragLine.append,
               hoverPos: r2DragLine.endWorld,
               dropPoints: [],
             });
@@ -762,6 +772,8 @@ export function createGamepadCombatController({
           deployAtWorld?.(reticleWorld, { keepMode: l2Held });
           notifyHaptic('command_commit');
         }
+      } else if (spec?.inputMode?.startsWith('side_')) {
+        hudBridge.gunship?.padFire(reticleWorld, !r2Locked && r2Val > 0.55, l2Held, confirmEdge);
       } else if (spec) {
         if (spec.inputMode === 'drag_line') {
           if (!r2Locked && !r2DragLine && (r2Val >= 0.45 || confirmEdge) && reticleWorld) {
@@ -775,32 +787,35 @@ export function createGamepadCombatController({
               spec,
               startPos: r2DragLine.startWorld,
               endPos: r2DragLine.endWorld,
+              append: r2DragLine.append,
               hoverPos: r2DragLine.endWorld,
               dropPoints: [],
             });
           } else if (r2DragLine && r2Val < 0.20 && !isHeld(confirmIndex)) {
             const finished = r2DragLine;
             r2DragLine = null;
-            const res = issueAirDragLineStrike?.(finished.spec, finished.startWorld, finished.endWorld, {
+            const res = reticleWorld && issueAirDragLineStrike?.(finished.spec, finished.startWorld, finished.endWorld, {
               keepMode: l2Held,
               queue: Boolean(l2Held || finished.append),
             });
-            notifyHaptic(res?.ok === false ? 'command_reject' : 'command_commit');
+            notifyHaptic(res?.ok ? 'command_commit' : 'command_reject');
           }
         } else if (spec.inputMode === 'multi_point') {
           if ((r2EdgePressed || confirmEdge) && reticleWorld) {
-            pushMultiDropPoint?.(reticleWorld, { queue: l2Held });
-            notifyHaptic('command_commit');
+            const accepted = pushMultiDropPoint?.(reticleWorld, { queue: l2Held });
+            const addedDraft = accepted && getPendingDropPoints().length > 0;
+            notifyHaptic(addedDraft ? 'tick' : accepted ? 'command_commit' : 'command_reject');
           } else if (isJustPressed(GAMEPAD_BUTTON.NORTH) && getPendingDropPoints().length > 0) {
-            commitPendingMultiDrop?.(l2Held, l2Held);
-            notifyHaptic('command_commit');
+            btnLongConsumed[GAMEPAD_BUTTON.NORTH] = true;
+            const accepted = commitPendingMultiDrop?.(l2Held, l2Held);
+            notifyHaptic(accepted ? 'command_commit' : 'command_reject');
           }
         } else {
           // point_target (AGM-65E2 / 高速直飞): R2 深压或确认键发射
           const deepPullEdge = !r2Locked && r2Val >= R2_FULL_PULL_THRESHOLD && !r2PrevPressed;
           if ((deepPullEdge || confirmEdge) && reticleWorld) {
             const res = issueAirPointStrikeAt?.(spec, reticleWorld, { keepMode: l2Held });
-            notifyHaptic(res?.ok === false ? 'command_reject' : 'command_commit');
+            notifyHaptic(res?.ok ? 'command_commit' : 'command_reject');
           }
         }
       } else if ((r2EdgePressed || confirmEdge) && reticleWorld) {
@@ -1120,6 +1135,12 @@ export function createGamepadCombatController({
     setWebHidActive,
     isWebHidActive: () => webHidActive,
     isR2LayerHeld: () => r2LayerHeld,
+    // 返航或撤离时撤销这个单位的跟随预约，普通取消瞄准仍恢复跟随。
+    discardPausedFollow(id) {
+      if (!id || id !== pausedFollowUnitId) return false;
+      pausedFollowUnitId = null;
+      return true;
+    },
     getActiveGroupSlot: () => activeGroupSlot,
     setActiveGroupSlot: (slot) => { activeGroupSlot = Math.max(0, Math.min(6, Number(slot) || 0)); },
     getReticleLocalPt,

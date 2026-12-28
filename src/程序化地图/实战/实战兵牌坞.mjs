@@ -566,7 +566,7 @@ export function registerBattleDeckModule(rt) {
       const isSel = combatSystem.selectedIds.has(u.id);
       const isFollow = followActive && combatSystem.selectedUnitId === u.id;
       const remWp = Math.max(0, (u.waypoints?.length || 0) - (u.wpIndex || 0));
-      const fwSt = u.role === 'fixed_wing' ? (FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
+      const fwSt = u.role === 'fixed_wing' ? (rt.uav.badge(u) || FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
       const ibInfo = resolveUnitInboundBadge(u);
       const justArrived = !ibInfo && (recentlyArrivedUntilMs.get(u.id) || 0) > nowInboundCheckMs;
       const trLocked = Boolean(rt.fn.isUnitTransportLocked?.(u.id));
@@ -1038,7 +1038,7 @@ export function registerBattleDeckModule(rt) {
       if (stTag) {
         const isFollow = followActive && combatSystem.selectedUnitId === u.id;
         const remWp = Math.max(0, (u.waypoints?.length || 0) - (u.wpIndex || 0));
-        const fwSt = u.role === 'fixed_wing' ? (FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
+        const fwSt = u.role === 'fixed_wing' ? (rt.uav.badge(u) || FIXED_WING_FLIGHT_STATE_LABELS[u.flightAttitude?.flightState] || '盘旋') : null;
         const txt = ibInfo
           ? (trLocked ? '跟随' : (u.deployInbound?.kind === 'airdrop' ? '空投' : '进场'))
           : (isFollow ? '跟随' : (fwSt || (remWp > 0 ? '机动' : '待命')));
