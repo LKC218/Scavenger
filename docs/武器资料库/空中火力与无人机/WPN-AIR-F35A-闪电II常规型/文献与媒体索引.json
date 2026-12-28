@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F35A-闪电II常规型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开资料、视频与实拍",
+      "description": "实拍逐张列出来源，查证年份与授权时参看图库来源清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "F-35 三型对照表 · 2021 年版",
+          "url": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG21-00000_001F35FastFacts2_2021.pdf#page=2",
+          "sourceUrl": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG21-00000_001F35FastFacts2_2021.pdf#page=2",
+          "summary": "同一版图表按 A、B、C 三列列出机高、空重和推力等级。生产批次或后续数据卡有改动时需注明资料年份。",
+          "publisher": "洛克希德·马丁",
+          "org": "洛克希德·马丁",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "同一版图表按 A、B、C 三列列出机高、空重和推力等级。生产批次或后续数据卡有改动时需注明资料年份。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "F-35A 机型资料卡",
+          "url": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/F-35A%20Product%20Card.pdf#page=2",
+          "sourceUrl": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/F-35A%20Product%20Card.pdf#page=2",
+          "summary": "对照 F135-PW-100、机内燃油和载重，区分全机武器载荷与内埋数量。",
+          "publisher": "洛克希德·马丁",
+          "org": "洛克希德·马丁",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "对照 F135-PW-100、机内燃油和载重，区分全机武器载荷与内埋数量。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "爱德华兹基地的 GAU-22/A 地面试验",
+          "url": "https://www.af.mil/News/Article-Display/Article/610801/ground-testing-for-f-35-gun-conducted-at-edwards-afb/",
+          "sourceUrl": "https://www.af.mil/News/Article-Display/Article/610801/ground-testing-for-f-35-gun-conducted-at-edwards-afb/",
+          "summary": "核对四管 25 毫米机炮的名称和试验阶段。游戏脉冲具有独立的记账单位。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "核对四管 25 毫米机炮的名称和试验阶段。游戏脉冲具有独立的记账单位。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "希尔基地接装 F-35A 十周年回顾",
+          "url": "https://www.388fw.acc.af.mil/News/Article-Display/Article/4290961/looking-back-at-10-years-of-the-f-35a-lightning-ii-at-hill-afb/",
+          "sourceUrl": "https://www.388fw.acc.af.mil/News/Article-Display/Article/4290961/looking-back-at-10-years-of-the-f-35a-lightning-ii-at-hill-afb/",
+          "summary": "列出 2015 年接收飞机和 2016 年形成初始作战能力两项里程碑。",
+          "publisher": "美国空军第 388 战斗机联队",
+          "org": "美国空军第 388 战斗机联队",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "列出 2015 年接收飞机和 2016 年形成初始作战能力两项里程碑。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "F-35A 常规起降型资料卡",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/478441/f-35a-lightning-ii-conventional-takeoff-and-landing-variant/sf2589626/f-35a-lightning-ii/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/478441/f-35a-lightning-ii-conventional-takeoff-and-landing-variant/sf2589626/f-35a-lightning-ii/",
+          "summary": "说明机载传感器、数据融合与通信链路。游戏的战争迷雾许可另行判定。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "说明机载传感器、数据融合与通信链路。游戏的战争迷雾许可另行判定。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "F-35 任务系统设计与验证",
+          "url": "https://www.f35.com/content/dam/lockheed-martin/eo/documents/webt/F-35_Mission_Systems_Design_Development_and_Verification.pdf#page=13",
+          "sourceUrl": "https://www.f35.com/content/dam/lockheed-martin/eo/documents/webt/F-35_Mission_Systems_Design_Development_and_Verification.pdf#page=13",
+          "summary": "从第三代头盔显示系统图识别显示组件。试验论文与不同机队的装机记录分别核对。",
+          "publisher": "洛克希德·马丁",
+          "org": "洛克希德·马丁",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "从第三代头盔显示系统图识别显示组件。试验论文与不同机队的装机记录分别核对。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "芒廷霍姆基地的 F-35A 飞行前准备",
+          "url": "https://www.dvidshub.net/video/476369/f-35a-ground-b-roll",
+          "sourceUrl": "https://www.dvidshub.net/video/476369/f-35a-ground-b-roll",
+          "summary": "据发布说明可对照地面准备与起飞阶段，适合作为姿态与声画切换的后续参考。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "据发布说明可对照地面准备与起飞阶段，适合作为姿态与声画切换的后续参考。"
+        },
+        {
+          "id": "PIC-01",
+          "title": "美国空军 F-35A 在多佛基地航展上展示机背",
+          "url": "https://www.dvidshub.net/image/8416364/f-35a-demo-team-dover-afb",
+          "sourceUrl": "https://www.dvidshub.net/image/8416364/f-35a-demo-team-dover-afb",
+          "summary": "可观察机翼前缘的折角、两道白色尾迹和单个喷口。",
+          "publisher": "Senior Airman Zachary Rufus, F-35A Demo Team",
+          "org": "Senior Airman Zachary Rufus, F-35A Demo Team",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察机翼前缘的折角、两道白色尾迹和单个喷口。"
+        },
+        {
+          "id": "PIC-02",
+          "title": "F-35A 从佛罗里达州墨尔本航展现场爬升",
+          "url": "https://www.dvidshub.net/image/5225307/f-35-demo-team-premiers-new-demo-during-melbourne-air-and-space-show",
+          "sourceUrl": "https://www.dvidshub.net/image/5225307/f-35-demo-team-premiers-new-demo-during-melbourne-air-and-space-show",
+          "summary": "可观察发动机喷口亮焰、倾斜姿态下的翼尖。",
+          "publisher": "Senior Airman Alexander Cook, F-35A Demo Team",
+          "org": "Senior Airman Alexander Cook, F-35A Demo Team",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察发动机喷口亮焰、倾斜姿态下的翼尖。"
+        },
+        {
+          "id": "PIC-03",
+          "title": "希尔基地的 F-35A 飞行员在滑行时挥手",
+          "url": "https://www.dvidshub.net/image/8317029/f-35a-demo-team-rehearsal",
+          "sourceUrl": "https://www.dvidshub.net/image/8317029/f-35a-demo-team-rehearsal",
+          "summary": "可观察单座舱盖曲线、头盔与座椅轮廓。",
+          "publisher": "Senior Airman Zachary Rufus, F-35A Demo Team",
+          "org": "Senior Airman Zachary Rufus, F-35A Demo Team",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察单座舱盖曲线、头盔与座椅轮廓。"
+        },
+        {
+          "id": "PIC-04",
+          "title": "第 58 战斗机中队在埃格林基地展示内外装载",
+          "url": "https://www.dvidshub.net/image/2733102/f-35-weapons-load",
+          "sourceUrl": "https://www.dvidshub.net/image/2733102/f-35-weapons-load",
+          "summary": "可观察机腹舱门、翼下挂架。",
+          "publisher": "Senior Airman Stormy Archer, 33rd Fighter Wing",
+          "org": "Senior Airman Stormy Archer, 33rd Fighter Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察机腹舱门、翼下挂架。"
+        },
+        {
+          "id": "PIC-05",
+          "title": "F-35A 在萨利纳斯航展上开舱通场",
+          "url": "https://www.dvidshub.net/image/6939862/f-35a-demo-team-2021-california-international-air-show",
+          "sourceUrl": "https://www.dvidshub.net/image/6939862/f-35a-demo-team-2021-california-international-air-show",
+          "summary": "可观察机身下方展开的舱门、单个喷口与两侧尾迹。",
+          "publisher": "Capt. Kippun Sumner, F-35A Demo Team",
+          "org": "Capt. Kippun Sumner, F-35A Demo Team",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察机身下方展开的舱门、单个喷口与两侧尾迹。"
+        },
+        {
+          "id": "PIC-06",
+          "title": "佛蒙特州空军国民警卫队在德国进行飞行前检查",
+          "url": "https://www.dvidshub.net/image/7860839/f-35a-lightning-maintainers-and-pilots-during-air-defender-23",
+          "sourceUrl": "https://www.dvidshub.net/image/7860839/f-35a-lightning-maintainers-and-pilots-during-air-defender-23",
+          "summary": "可观察进气口相对座舱的高度、前起落架与座舱的尺度。",
+          "publisher": "Tech. Sgt. Anthony Plyler, 52nd Fighter Wing",
+          "org": "Tech. Sgt. Anthony Plyler, 52nd Fighter Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察进气口相对座舱的高度、前起落架与座舱的尺度。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "仅用于游戏选项、价格与弹药资料。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/f-35a-294/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-35a-294/",
+          "summary": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。"
+        }
+      ]
+    }
+  ]
+}

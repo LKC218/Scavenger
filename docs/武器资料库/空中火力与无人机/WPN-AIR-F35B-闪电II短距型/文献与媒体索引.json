@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F35B-闪电II短距型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开资料、视频与实拍",
+      "description": "实拍逐张列出来源，查证年份与授权时参看图库来源清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "F-35 三型对照表 · 2021 年版",
+          "url": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG21-00000_001F35FastFacts2_2021.pdf#page=2",
+          "sourceUrl": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG21-00000_001F35FastFacts2_2021.pdf#page=2",
+          "summary": "同一版图表按 A、B、C 三列列出机高、空重和推力等级。生产批次或后续数据卡有改动时需注明资料年份。",
+          "publisher": "洛克希德·马丁",
+          "org": "洛克希德·马丁",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "同一版图表按 A、B、C 三列列出机高、空重和推力等级。生产批次或后续数据卡有改动时需注明资料年份。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "F-35B 机型资料卡 · FG19-00608",
+          "url": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG19-00608_002%20Product%20Card%20F-35B%20media.pdf#page=2",
+          "sourceUrl": "https://www.f35.com/content/dam/lockheed-martin/aero/f35/documents/FG19-00608_002%20Product%20Card%20F-35B%20media.pdf#page=2",
+          "summary": "列出该版内油、航程、短距起飞与垂直着陆指标。与 2021 年三型对照表分列。",
+          "publisher": "洛克希德·马丁",
+          "org": "洛克希德·马丁",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "列出该版内油、航程、短距起飞与垂直着陆指标。与 2021 年三型对照表分列。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "F-35B 升力系统",
+          "url": "https://www.rolls-royce.com/products-and-services/defence/aerospace/combat-jets/rolls-royce-liftsystem",
+          "sourceUrl": "https://www.rolls-royce.com/products-and-services/defence/aerospace/combat-jets/rolls-royce-liftsystem",
+          "summary": "说明风扇、传动轴、转向喷管与横滚控制装置的分工。",
+          "publisher": "罗尔斯·罗伊斯",
+          "org": "罗尔斯·罗伊斯",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "说明风扇、传动轴、转向喷管与横滚控制装置的分工。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "BF-2 首次非对称挂载试飞",
+          "url": "https://www.navair.navy.mil/node/17256",
+          "sourceUrl": "https://www.navair.navy.mil/node/17256",
+          "summary": "记载机腹中线炮舱与右侧内、外挂载。文件列举的试验载荷和游戏选项不同。",
+          "publisher": "美国海军航空系统司令部",
+          "org": "美国海军航空系统司令部",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "记载机腹中线炮舱与右侧内、外挂载。文件列举的试验载荷和游戏选项不同。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "VMFA-121 与 F-35B 初始作战能力",
+          "url": "https://www.marines.mil/News/News-Display/Article/611657/us-marines-corps-declares-the-f-35b-operational/",
+          "sourceUrl": "https://www.marines.mil/News/News-Display/Article/611657/us-marines-corps-declares-the-f-35b-operational/",
+          "summary": "记录 2015 年 7 月的初始能力声明和首支中队规模。",
+          "publisher": "美国海军陆战队",
+          "org": "美国海军陆战队",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "记录 2015 年 7 月的初始能力声明和首支中队规模。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "黄蜂号首次海试",
+          "url": "https://www.navair.navy.mil/node/18041",
+          "sourceUrl": "https://www.navair.navy.mil/node/18041",
+          "summary": "核对首轮舰上试验时间与舰名。图库的埃塞克斯号照片记录另一次部署。",
+          "publisher": "美国海军航空系统司令部",
+          "org": "美国海军航空系统司令部",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "核对首轮舰上试验时间与舰名。图库的埃塞克斯号照片记录另一次部署。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "2023 年 F-35B 航展演示",
+          "url": "https://www.dvidshub.net/video/897999/americas-airshow-2023-f-35b-lightning-ii-demo-b-roll",
+          "sourceUrl": "https://www.dvidshub.net/video/897999/americas-airshow-2023-f-35b-lightning-ii-demo-b-roll",
+          "summary": "供核对短距起飞时的装置姿态，不作为游戏飞行操作的示例。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "供核对短距起飞时的装置姿态，不作为游戏飞行操作的示例。"
+        },
+        {
+          "id": "PIC-01",
+          "title": "试验机 BF-1 在大西洋试验场投放 GBU-12",
+          "url": "https://www.dvidshub.net/image/990772/f-35b-lightning-ii-test-flight",
+          "sourceUrl": "https://www.dvidshub.net/image/990772/f-35b-lightning-ii-test-flight",
+          "summary": "可观察弹药已与机体分离、机腹舱门与尾翼彩绘。",
+          "publisher": "Cmdr. Victor Chen, U.S. Navy",
+          "org": "Cmdr. Victor Chen, U.S. Navy",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察弹药已与机体分离、机腹舱门与尾翼彩绘。"
+        },
+        {
+          "id": "PIC-02",
+          "title": "F-35B 在埃格林基地进行短距起飞与垂直降落演示",
+          "url": "https://www.dvidshub.net/image/1041643/marines-perform-first-f-35b-vertical-take-off-landing-eglin",
+          "sourceUrl": "https://www.dvidshub.net/image/1041643/marines-perform-first-f-35b-vertical-take-off-landing-eglin",
+          "summary": "可观察座舱后竖起的升力风扇舱盖、放下的起落架。",
+          "publisher": "Samuel King Jr., 96th Test Wing",
+          "org": "Samuel King Jr., 96th Test Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察座舱后竖起的升力风扇舱盖、放下的起落架。"
+        },
+        {
+          "id": "PIC-03",
+          "title": "VMFA-121 的 F-35B 在岩国基地滑行",
+          "url": "https://www.dvidshub.net/image/3140246/f-35b-lighting-ii-training-flights",
+          "sourceUrl": "https://www.dvidshub.net/image/3140246/f-35b-lighting-ii-training-flights",
+          "summary": "可观察关闭舱盖后的机背线条、机身两侧的进气口。",
+          "publisher": "Cpl. Aaron Henson, Marine Corps Air Station Iwakuni",
+          "org": "Cpl. Aaron Henson, Marine Corps Air Station Iwakuni",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察关闭舱盖后的机背线条、机身两侧的进气口。"
+        },
+        {
+          "id": "PIC-04",
+          "title": "美国海军陆战队训练现场的 F-35B 翼下外挂",
+          "url": "https://www.dvidshub.net/image/8061036/fully-armed-f-35b",
+          "sourceUrl": "https://www.dvidshub.net/image/8061036/fully-armed-f-35b",
+          "summary": "可观察翼下不同位置的挂架、地面停放时的红色警示带。",
+          "publisher": "Lance Cpl. Emily Hazelbaker, Marine Aviation Weapons and Tactics Squadron-1",
+          "org": "Lance Cpl. Emily Hazelbaker, Marine Aviation Weapons and Tactics Squadron-1",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察翼下不同位置的挂架、地面停放时的红色警示带。"
+        },
+        {
+          "id": "PIC-05",
+          "title": "VMFA-225 的 F-35B 在尤马试验场驶向保障区",
+          "url": "https://www.dvidshub.net/image/7240669/f-35b-lightning-iis-beast-mode-engaged",
+          "sourceUrl": "https://www.dvidshub.net/image/7240669/f-35b-lightning-iis-beast-mode-engaged",
+          "summary": "可观察机鼻下方的光电窗口、主轮后方的热扰动。",
+          "publisher": "Sgt. Samuel Ruiz, 3rd Marine Aircraft Wing",
+          "org": "Sgt. Samuel Ruiz, 3rd Marine Aircraft Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察机鼻下方的光电窗口、主轮后方的热扰动。"
+        },
+        {
+          "id": "PIC-06",
+          "title": "VMFA-211 的 F-35B 在埃塞克斯号上方准备着舰",
+          "url": "https://www.dvidshub.net/image/4946204/f-35b-lightning-ii-flight-operations",
+          "sourceUrl": "https://www.dvidshub.net/image/4946204/f-35b-lightning-ii-flight-operations",
+          "summary": "可观察从前方可见的升力风扇舱盖、主起落架与甲板位置。",
+          "publisher": "Lance Cpl. A. J. Van Fredenberg, 13th Marine Expeditionary Unit",
+          "org": "Lance Cpl. A. J. Van Fredenberg, 13th Marine Expeditionary Unit",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察从前方可见的升力风扇舱盖、主起落架与甲板位置。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "仅用于游戏选项、价格与弹药资料。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/f-35b-295/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-35b-295/",
+          "summary": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。"
+        }
+      ]
+    }
+  ]
+}

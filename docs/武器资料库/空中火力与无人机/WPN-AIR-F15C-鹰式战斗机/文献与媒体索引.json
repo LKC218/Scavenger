@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F15C-鹰式战斗机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期、VIRIN 及日期差异备注见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军官方资料页 · F-15 Eagle",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/",
+          "summary": "型号定位、交付时间、动力与公开尺寸。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号定位、交付时间、动力与公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 从嘉手纳基地起飞的 F-15C",
+          "url": "https://www.dvidshub.net/image/5253032/kadena-f-15c-eagles-takeoff",
+          "sourceUrl": "https://www.dvidshub.net/image/5253032/kadena-f-15c-eagles-takeoff",
+          "summary": "单座舱盖与翼下副油箱轮廓；拍摄日期栏与 VIRIN 为 4 月 8 日，正文写 4 月 3 日，正文只取月份。",
+          "publisher": "Airman 1st Class Matthew Seefeldt",
+          "org": "Airman 1st Class Matthew Seefeldt",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "单座舱盖与翼下副油箱轮廓；日期栏与正文存在差异，仅取月份。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 太平洋上空，从加油机望向接近的 F-15C",
+          "url": "https://www.dvidshub.net/image/7529341/aerial-refueling-keeps-eagles-flight",
+          "sourceUrl": "https://www.dvidshub.net/image/7529341/aerial-refueling-keeps-eagles-flight",
+          "summary": "两侧进气道的间距，翼下与机身的相对位置。",
+          "publisher": "Airman 1st Class Tylir Meyer",
+          "org": "Airman 1st Class Tylir Meyer",
+          "year": "2022",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "两侧进气道的间距，翼下与机身的相对位置。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 涂装厂外，舱盖抬起的俄勒冈州空中国民警卫队 F-15C",
+          "url": "https://www.dvidshub.net/image/5787278/f-15-nose",
+          "sourceUrl": "https://www.dvidshub.net/image/5787278/f-15-nose",
+          "summary": "雷达罩色差，近侧进气口与前起落架。",
+          "publisher": "Senior Master Sgt. Vincent De Groot",
+          "org": "Senior Master Sgt. Vincent De Groot",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "雷达罩色差，近侧进气口与前起落架。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 双垂尾上的俄勒冈州鹰头图案和驻地字样",
+          "url": "https://www.dvidshub.net/image/5787281/f-15-oang-tail",
+          "sourceUrl": "https://www.dvidshub.net/image/5787281/f-15-oang-tail",
+          "summary": "两片垂尾的不同标记，前方平尾的遮挡。",
+          "publisher": "Senior Master Sgt. Vincent De Groot",
+          "org": "Senior Master Sgt. Vincent De Groot",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "两片垂尾的不同标记，前方平尾的遮挡。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 嘉手纳基地，飞行员在机翼下检查机体",
+          "url": "https://www.dvidshub.net/image/7016303/67th-fs-67th-amu-prepares-f-15s-southern-beach",
+          "sourceUrl": "https://www.dvidshub.net/image/7016303/67th-fs-67th-amu-prepares-f-15s-southern-beach",
+          "summary": "挂件和机身间的距离，人物提供的尺度参照。",
+          "publisher": "Airman 1st Class Sebastian Romawac",
+          "org": "Airman 1st Class Sebastian Romawac",
+          "year": "2022",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "挂件和机身间的距离，人物提供的尺度参照。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · F-15C Eagle",
+          "url": "https://brokenarrowstats.com/unit/f-15c-eagle-283/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-15c-eagle-283/",
+          "summary": "核对 steam-27085931 游戏选项编号（824/831/834）、报价（270/59）及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对 steam-27085931 游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

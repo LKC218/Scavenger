@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F117-夜鹰攻击机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期及原始编号见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军国家博物馆 · F-117A Nighthawk",
+          "url": "https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/198056/lockheed-f-117a-nighthawk/",
+          "sourceUrl": "https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/198056/lockheed-f-117a-nighthawk/",
+          "summary": "型号、外形及公开尺寸。",
+          "publisher": "美国空军国家博物馆",
+          "org": "美国空军国家博物馆",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号、外形及公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 拆分后的夜鹰由 C-5M 运往博物馆",
+          "url": "https://www.dvidshub.net/image/10000474/legendary-fighter-takes-final-flight-air-force-reserve-delivers-f-117a-smithsonian",
+          "sourceUrl": "https://www.dvidshub.net/image/10000474/legendary-fighter-takes-final-flight-air-force-reserve-delivers-f-117a-smithsonian",
+          "summary": "机身中央折面，运输状态下部件缺失。",
+          "publisher": "SSgt Alexis Morris",
+          "org": "SSgt Alexis Morris",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机身中央折面，运输状态下部件缺失。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 夜鹰在阿拉斯加进近着陆",
+          "url": "https://www.dvidshub.net/image/7810233/f-117-nighthawks-land-jber-northern-edge-23-1",
+          "sourceUrl": "https://www.dvidshub.net/image/7810233/f-117-nighthawks-land-jber-northern-edge-23-1",
+          "summary": "起落架伸出状态，座舱与进气口。",
+          "publisher": "Patrick Sullivan",
+          "org": "Patrick Sullivan",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "起落架伸出状态，座舱与进气口。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 仰视夜鹰的机腹与折角",
+          "url": "https://www.dvidshub.net/image/7810380/f-117-nighthawks-land-jber-during-northern-edge",
+          "sourceUrl": "https://www.dvidshub.net/image/7810380/f-117-nighthawks-land-jber-during-northern-edge",
+          "summary": "折线轮廓，机腹外表面。",
+          "publisher": "SSgt Julia Lebens",
+          "org": "SSgt Julia Lebens",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "折线轮廓，机腹外表面。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 停机坪上从两个方向看到的夜鹰",
+          "url": "https://www.dvidshub.net/image/10060287/two-us-air-force-lockheed-f-117a-nighthawk-stealth-fighters",
+          "sourceUrl": "https://www.dvidshub.net/image/10060287/two-us-air-force-lockheed-f-117a-nighthawk-stealth-fighters",
+          "summary": "正面高度，双尾翼外倾。",
+          "publisher": "Erin K Krayer",
+          "org": "Erin K Krayer",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "正面高度，双尾翼外倾。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 机库门口准备飞行的夜鹰",
+          "url": "https://www.dvidshub.net/image/9208236/f-117-nighthawk-undergoes-pre-flight-preparation-holloman-air-force-base-nm",
+          "sourceUrl": "https://www.dvidshub.net/image/9208236/f-117-nighthawk-undergoes-pre-flight-preparation-holloman-air-force-base-nm",
+          "summary": "机鼻棱线，起落架位置。",
+          "publisher": "Christopher Jones",
+          "org": "Christopher Jones",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机鼻棱线，起落架位置。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · F-117",
+          "url": "https://brokenarrowstats.com/unit/f-117-nighthawk-298/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-117-nighthawk-298/",
+          "summary": "核对游戏选项编号、报价及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

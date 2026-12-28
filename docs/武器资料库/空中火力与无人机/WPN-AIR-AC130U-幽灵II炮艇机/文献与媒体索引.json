@@ -1,0 +1,211 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-AC130U-幽灵II炮艇机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "机型与沿革",
+      "description": "公开资料按年份和型号分别核对。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 · AC-130U 资料表",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104486/ac-130u/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104486/ac-130u/",
+          "summary": "部署年份、机组人数、外形、动力及最后一架退役日期。英制与公制并列时保留原表单位。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "2021",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "部署年份、机组人数、外形、动力及最后一架退役日期。英制与公制并列时保留原表单位。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "赫尔伯特机场 · Hurlburt’s Spooky Mission!",
+          "url": "https://www.hurlburt.af.mil/News/Features/Display/Article/206489/hurlburts-spooky-mission/",
+          "sourceUrl": "https://www.hurlburt.af.mil/News/Features/Display/Article/206489/hurlburts-spooky-mission/",
+          "summary": "三种口径均安装在机身左侧。",
+          "publisher": "Hurlburt Field",
+          "org": "Hurlburt Field",
+          "year": "2012",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "三种口径均安装在机身左侧。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国空军 · Spooky gunship armed with new cannons",
+          "url": "https://www.af.mil/News/Article/128168/spooky-gunship-armed-with-new-cannons/",
+          "sourceUrl": "https://www.af.mil/News/Article/128168/spooky-gunship-armed-with-new-cannons/",
+          "summary": "有单机改装 30 毫米炮的记录。图鉴取另有实拍和资料表印证的三炮构型。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "2007",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "有单机改装 30 毫米炮的记录。图鉴取另有实拍和资料表印证的三炮构型。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "美国空军 · Final AC-130U Spooky returns from combat deployment",
+          "url": "https://www.af.mil/News/Article-Display/Article/1907500/final-ac-130u-spooky-returns-from-combat-deployment/",
+          "sourceUrl": "https://www.af.mil/News/Article-Display/Article/1907500/final-ac-130u-spooky-returns-from-combat-deployment/",
+          "summary": "最后一次战斗部署归来与 J 型接替，和最后一架退役分开。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "最后一次战斗部署归来与 J 型接替，和最后一架退役分开。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "美空军特种作战司令部 · First AC-130U Spooky retires",
+          "url": "https://www.afsoc.af.mil/News/Article-Display/Article/620328/first-ac-130u-spooky-retires/",
+          "sourceUrl": "https://www.afsoc.af.mil/News/Article-Display/Article/620328/first-ac-130u-spooky-retires/",
+          "summary": "确认 Bad Omen 为首架退役的 U 型。",
+          "publisher": "AFSOC",
+          "org": "AFSOC",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "确认 Bad Omen 为首架退役的 U 型。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "美国空军 · AC-130J Ghostrider",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/467756/ac-130j-ghostrider/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/467756/ac-130j-ghostrider/",
+          "summary": "对比继任机的发动机、两个光电与红外设备和 30、105 毫米炮。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "对比继任机的发动机、两个光电与红外设备和 30、105 毫米炮。"
+        }
+      ]
+    },
+    {
+      "groupId": "photo",
+      "title": "实拍与识别图",
+      "description": "许可、作者和下载件逐图登记。使用美国国防部影像不表示该机构支持本项目。The appearance of U.S. Department of Defense (DoD) visual information does not imply or constitute DoD endorsement.",
+      "items": [
+        {
+          "id": "SRC-07",
+          "title": "训练飞行中从正前方略偏左舷望向炮艇机",
+          "url": "https://www.dvidshub.net/image/370322/afsoc-ac-130u",
+          "sourceUrl": "https://www.dvidshub.net/image/370322/afsoc-ac-130u",
+          "summary": "翼下四副桨盘、画面右侧露出的左舷炮管。",
+          "publisher": "Master Sgt. Jeremy Lock",
+          "org": "Master Sgt. Jeremy Lock",
+          "year": "2011",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼下四副桨盘、画面右侧露出的左舷炮管。"
+        },
+        {
+          "id": "SRC-08",
+          "title": "2018 年 9 月，A0253 号机在退役当天停驻赫尔伯特机场",
+          "url": "https://www.dvidshub.net/image/4742526/hurlburt-field-retires-ac-130-gunship",
+          "sourceUrl": "https://www.dvidshub.net/image/4742526/hurlburt-field-retires-ac-130-gunship",
+          "summary": "四叶桨轮廓、机鼻前方的地勤标牌。",
+          "publisher": "Airman 1st Class Dennis Spain",
+          "org": "Airman 1st Class Dennis Spain",
+          "year": "2018",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "四叶桨轮廓、机鼻前方的地勤标牌。"
+        },
+        {
+          "id": "SRC-09",
+          "title": "训练中的左舷 25 毫米机炮开火",
+          "url": "https://www.dvidshub.net/image/370373/afsoc-ac-130u",
+          "sourceUrl": "https://www.dvidshub.net/image/370373/afsoc-ac-130u",
+          "summary": "翼尖航灯、向画面右侧散开的亮点。",
+          "publisher": "Master Sgt. Jeremy Lock",
+          "org": "Master Sgt. Jeremy Lock",
+          "year": "2011",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼尖航灯、向画面右侧散开的亮点。"
+        },
+        {
+          "id": "SRC-10",
+          "title": "炮舱内的机组分别为 40 毫米和 105 毫米炮装填",
+          "url": "https://www.dvidshub.net/image/4615018/ac-130u-spooky-gunship-conducts-live-fire-training",
+          "sourceUrl": "https://www.dvidshub.net/image/4615018/ac-130u-spooky-gunship-conducts-live-fire-training",
+          "summary": "分开的工作位置、舱顶线缆与护栏。",
+          "publisher": "Staff Sgt. Ryan Conroy",
+          "org": "Staff Sgt. Ryan Conroy",
+          "year": "2018",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "分开的工作位置、舱顶线缆与护栏。"
+        },
+        {
+          "id": "SRC-11",
+          "title": "从左舷外侧看 105 毫米炮飞行前检查",
+          "url": "https://www.dvidshub.net/image/4614973/ac-130u-spooky-gunship-conducts-live-fire-training",
+          "sourceUrl": "https://www.dvidshub.net/image/4614973/ac-130u-spooky-gunship-conducts-live-fire-training",
+          "summary": "翼下阴影中的炮座、后机身低可视度标志。",
+          "publisher": "Staff Sgt. Ryan Conroy",
+          "org": "Staff Sgt. Ryan Conroy",
+          "year": "2018",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼下阴影中的炮座、后机身低可视度标志。"
+        },
+        {
+          "id": "SRC-12",
+          "title": "2011 年夜间训练，副驾驶面向照亮的仪表",
+          "url": "https://www.dvidshub.net/image/370395/afsoc-ac-130u",
+          "sourceUrl": "https://www.dvidshub.net/image/370395/afsoc-ac-130u",
+          "summary": "驾驶舱照明、机组通信设备。",
+          "publisher": "Master Sgt. Jeremy Lock",
+          "org": "Master Sgt. Jeremy Lock",
+          "year": "2011",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "驾驶舱照明、机组通信设备。"
+        },
+        {
+          "id": "SRC-13",
+          "title": "2015 年 Bad Omen 号穿过水门，准备踏上退役航程",
+          "url": "https://www.dvidshub.net/image/2208895/first-ac-130u-spooky-retires",
+          "sourceUrl": "https://www.dvidshub.net/image/2208895/first-ac-130u-spooky-retires",
+          "summary": "四台发动机、机尾与水平尾翼。",
+          "publisher": "Airman Kai White",
+          "org": "Airman Kai White",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "四台发动机、机尾与水平尾翼。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "此组只用于游戏数值，不用于判定实机性能。",
+      "items": [
+        {
+          "id": "SRC-14",
+          "title": "Broken Arrow Stats · AC-130",
+          "url": "https://brokenarrowstats.com/unit/ac-130-301/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/ac-130-301/",
+          "summary": "核对 Ghostrider 与 Spooky II 两种机身、固定武器及基础价格。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "2026",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对 Ghostrider 与 Spooky II 两种机身、固定武器及基础价格。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-AV8BPLUS-鹞II增强型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与影像",
+      "description": "据来源单位、年份和构型分别核对。图库另列每张实拍的原始说明与署名。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "波音航空史年表，第 71 页及 1992 至 1993 年条目",
+          "url": "https://www.boeing.com/content/dam/boeing/v2/company/history/pdf/Boeing-Chronology.pdf#page=71",
+          "sourceUrl": "https://www.boeing.com/content/dam/boeing/v2/company/history/pdf/Boeing-Chronology.pdf#page=71",
+          "summary": "记录夜间攻击构型与 Plus 的首飞日期，以及美国海军陆战队接收作战型 Plus 的时间。首飞、生产与交付分开统计。",
+          "publisher": "Boeing",
+          "org": "Boeing",
+          "year": "2024",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "记录夜间攻击构型与 Plus 的首飞日期，以及美国海军陆战队接收作战型 Plus 的时间。首飞、生产与交付分开统计。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "NAVAIR 昼间型再制造项目记录",
+          "url": "https://www.navair.navy.mil/node/3891",
+          "sourceUrl": "https://www.navair.navy.mil/node/3891",
+          "summary": "记录 1994 年开始的再制造计划和 APG-65 来源。74 架是该项目涉及的旧机数量。",
+          "publisher": "NAVAIR",
+          "org": "NAVAIR",
+          "year": "2001",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "记录 1994 年开始的再制造计划和 APG-65 来源。74 架是该项目涉及的旧机数量。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "皮马航空航天博物馆的 AV-8B II+ 馆藏说明",
+          "url": "https://pimaair.org/designation/av-8b/",
+          "sourceUrl": "https://pimaair.org/designation/av-8b/",
+          "summary": "一架 1986 年服役的昼间攻击机在 2001 年接受改造。页面的长宽高用于馆藏参照，不代表所有批次精测结果。",
+          "publisher": "Pima Air & Space Museum",
+          "org": "Pima Air & Space Museum",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "一架 1986 年服役的昼间攻击机在 2001 年接受改造。页面的长宽高用于馆藏参照，不代表所有批次精测结果。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "美国海军陆战队航空规划，AV-8B 装备页",
+          "url": "https://www.aviation.marines.mil/Portals/11/Documents/2017%20Marine%20Aviation%20Plan.pdf?ver=2017-03-23-102943-260#page=234",
+          "sourceUrl": "https://www.aviation.marines.mil/Portals/11/Documents/2017%20Marine%20Aviation%20Plan.pdf?ver=2017-03-23-102943-260#page=234",
+          "summary": "提供 F402-RR-408、重量、七个挂点及公开航电设备清单。所列包括机队内多种设备，单机装配因批次和任务而异。",
+          "publisher": "USMC",
+          "org": "USMC",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "提供 F402-RR-408、重量、七个挂点及公开航电设备清单。所列包括机队内多种设备，单机装配因批次和任务而异。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "美国海军接收改进型 LITENING II 吊舱",
+          "url": "https://www.navair.navy.mil/node/3881",
+          "sourceUrl": "https://www.navair.navy.mil/node/3881",
+          "summary": "介绍吊舱的光电设备与夜间观测用途。吊舱为外部设备，与机鼻雷达分开记录。",
+          "publisher": "NAVAIR",
+          "org": "NAVAIR",
+          "year": "2001",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "介绍吊舱的光电设备与夜间观测用途。吊舱为外部设备，与机鼻雷达分开记录。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "美国海军 AV-8B 标准特性表，第 2 至 5 页",
+          "url": "https://www.history.navy.mil/content/dam/nhhc/research/histories/naval-aviation/naval-aircraft/current-aircraft-inventory/pdf/av-8b.pdf#page=2",
+          "sourceUrl": "https://www.history.navy.mil/content/dam/nhhc/research/histories/naval-aviation/naval-aircraft/current-aircraft-inventory/pdf/av-8b.pdf#page=2",
+          "summary": "三视图、起落架、四个可转向喷口、挂点和炮舱。表中采用早期 F402-RR-406 发动机，不能直接代表后续改型。",
+          "publisher": "NHHC / NAVAIR",
+          "org": "NHHC / NAVAIR",
+          "year": "历史资料",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "三视图、起落架、四个可转向喷口、挂点和炮舱。表中采用早期 F402-RR-406 发动机，不能直接代表后续改型。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "美国海军陆战队《突击支援》AV-8B 机型表",
+          "url": "https://www.marines.mil/Portals/1/Publications/MCWP%203-24%20Assault%20Support.pdf#page=35",
+          "sourceUrl": "https://www.marines.mil/Portals/1/Publications/MCWP%203-24%20Assault%20Support.pdf#page=35",
+          "summary": "区分昼间、夜间与雷达型的感知设备。表内还列出 GAU-12 与多种火箭、导弹，不能据其确认游戏的具体弹数。",
+          "publisher": "USMC",
+          "org": "USMC",
+          "year": "历史资料",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "区分昼间、夜间与雷达型的感知设备。表内还列出 GAU-12 与多种火箭、导弹，不能据其确认游戏的具体弹数。"
+        },
+        {
+          "id": "SRC-08",
+          "title": "夜间场站的鹞 II Plus",
+          "url": "https://www.dvidshub.net/image/5827563/mawts-1-marines-conduct-av-8b-harrier-landing-and-refueling",
+          "sourceUrl": "https://www.dvidshub.net/image/5827563/mawts-1-marines-conduct-av-8b-harrier-landing-and-refueling",
+          "summary": "原说明确认型号、拍摄地点和加油后的地面状态。可核对灯光与挂载轮廓。",
+          "publisher": "Cpl. Adaezia Chavez, Marine Aviation Weapons and Tactics Squadron-1",
+          "org": "Cpl. Adaezia Chavez, Marine Aviation Weapons and Tactics Squadron-1",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "原说明确认型号、拍摄地点和加油后的地面状态。可核对灯光与挂载轮廓。"
+        },
+        {
+          "id": "SRC-09",
+          "title": "鹞 II Plus 加油和场站活动",
+          "url": "https://www.dvidshub.net/video/714812/av-8b-harrier-ii-plus-refuel",
+          "sourceUrl": "https://www.dvidshub.net/video/714812/av-8b-harrier-ii-plus-refuel",
+          "summary": "与图 04 同场的夜间保障影像。仅作声画和尺度参照。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "2019",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "与图 04 同场的夜间保障影像。仅作声画和尺度参照。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "与实机考据分列。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/av-8b-harrier-ii-plus-288/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/av-8b-harrier-ii-plus-288/",
+          "summary": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "游戏版本资料",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。"
+        }
+      ]
+    }
+  ]
+}

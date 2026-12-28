@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F16CJ-野鼬鼠战斗机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期、VIRIN 及日期差异备注见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军官方资料页 · F-16 Fighting Falcon",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104505/f-16-fighting-falcon/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104505/f-16-fighting-falcon/",
+          "summary": "F-16 家族型号定位、动力配置、公开尺寸与防空压制背景。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "F-16 家族型号定位、动力配置、公开尺寸与防空压制背景。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 日本横田基地起飞的 F-16CJ",
+          "url": "https://www.dvidshub.net/image/2096404/f-16-takeoff",
+          "sourceUrl": "https://www.dvidshub.net/image/2096404/f-16-takeoff",
+          "summary": "单片垂尾与后喷口，机鼻下方进气道。",
+          "publisher": "Yasuo Osakabe",
+          "org": "Yasuo Osakabe",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "单片垂尾与后喷口，机鼻下方进气道。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 在英国米尔登霍尔停放的一排 F-16CJ",
+          "url": "https://www.dvidshub.net/image/7995179/52nd-fw-f-16s-arrive-rafm-support-cobra-warrior-23-2",
+          "sourceUrl": "https://www.dvidshub.net/image/7995179/52nd-fw-f-16s-arrive-rafm-support-cobra-warrior-23-2",
+          "summary": "尾码 SP，各机编号及挂件轮廓。",
+          "publisher": "Karen Abeyasekere",
+          "org": "Karen Abeyasekere",
+          "year": "2023",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "尾码 SP，各机编号及挂件轮廓。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 巴黎航展上的 F-16CJ 单座舱盖",
+          "url": "https://www.dvidshub.net/image/3511565/paris-air-show-2017",
+          "sourceUrl": "https://www.dvidshub.net/image/3511565/paris-air-show-2017",
+          "summary": "弧形舱盖，座椅和前方显示器的相对位置。",
+          "publisher": "Tech. Sgt. Ryan Crane",
+          "org": "Tech. Sgt. Ryan Crane",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "弧形舱盖，座椅和前方显示器的相对位置。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 地勤人员检查一架 F-16CJ 的 AIM-120",
+          "url": "https://www.dvidshub.net/image/9208898/senior-airman-huguet-checks-aim-120-amraam-f-16cj-fighting-falcon",
+          "sourceUrl": "https://www.dvidshub.net/image/9208898/senior-airman-huguet-checks-aim-120-amraam-f-16cj-fighting-falcon",
+          "summary": "弹体和翼下挂架，挂件由摄影说明确认；日期栏为 12 月 27 日，正文和 VIRIN 为 12 月 28 日，正文只取月份。",
+          "publisher": "Scott Sturkol",
+          "org": "Scott Sturkol",
+          "year": "1998",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "弹体和翼下挂架；日期栏与 VIRIN 存在一日差异，仅取月份。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 苏格兰附近上空，F-16CJ 接近加油机",
+          "url": "https://www.dvidshub.net/image/8016251/nato-aircraft-unite-cobra-warrior-23-2",
+          "sourceUrl": "https://www.dvidshub.net/image/8016251/nato-aircraft-unite-cobra-warrior-23-2",
+          "summary": "翼尖和翼下挂件，座舱与翼根线条。",
+          "publisher": "Tech. Sgt. Maeson Elleman",
+          "org": "Tech. Sgt. Maeson Elleman",
+          "year": "2023",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼尖和翼下挂件，座舱与翼根线条。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · F-16CJ",
+          "url": "https://brokenarrowstats.com/unit/f-16cj-286/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-16cj-286/",
+          "summary": "核对 steam-27085931 游戏选项编号（877/882）、报价（330/73）及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对 steam-27085931 游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

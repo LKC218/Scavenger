@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-UAV-MQ1B-捕食者无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与沿革",
+      "description": "仅引用公开资料。各图的摄影署名与许可见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 MQ-1B Predator 资料表",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104469/mq-1b-predator/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104469/mq-1b-predator/",
+          "summary": "核对动力和机体尺寸、多光谱设备、远程机组及两枚导弹的挂载上限。机队数量是历史快照。",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Air Force",
+          "year": "2015",
+          "takeaway": "核对动力和机体尺寸、多光谱设备、远程机组及两枚导弹的挂载上限。机队数量是历史快照。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国空军空战司令部记录 MQ-1 退役典礼",
+          "url": "https://www.acc.af.mil/News/Article-Display/Article/1464691/sun-setting-the-mq-1-predator-the-final-salute/",
+          "sourceUrl": "https://www.acc.af.mil/News/Article-Display/Article/1464691/sun-setting-the-mq-1-predator-the-final-salute/",
+          "summary": "核实 2018 年 3 月 9 日克里奇基地的典礼。时间仅指美国空军的 MQ-1。",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Air Force",
+          "year": "2018",
+          "takeaway": "核实 2018 年 3 月 9 日克里奇基地的典礼。时间仅指美国空军的 MQ-1。"
+        }
+      ]
+    }
+  ]
+}

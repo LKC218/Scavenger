@@ -1,0 +1,276 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-F16V70-战隼70批次",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "F-16V 战隼 Block 70",
+  "englishTitle": "F-16 Block 70 Fighting Falcon",
+  "category": "空中火力与无人机",
+  "role": "新造多用途战斗机",
+  "manufacturer": "Lockheed Martin",
+  "primaryOperators": [
+    "巴林皇家空军",
+    "斯洛伐克空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "多用途战斗机",
+      "note": "新造批次"
+    },
+    {
+      "label": "首飞",
+      "value": "2023 年",
+      "note": "Block 70"
+    },
+    {
+      "label": "机长",
+      "value": "约 15 米",
+      "note": "厂商资料"
+    },
+    {
+      "label": "雷达",
+      "value": "APG-83",
+      "note": "有源相控阵"
+    },
+    {
+      "label": "乘员",
+      "value": "单座或双座",
+      "note": "按构型区分"
+    },
+    {
+      "label": "设计寿命",
+      "value": "12,000 小时",
+      "note": "厂商资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "厂商尺寸为 70/72 产品表口径。本仓包围盒与 Block 52 近似，翼尖外挂和落地姿态未经单独剔除。",
+  "variants": [
+    {
+      "code": "F-16 Block 70",
+      "name": "F-16V Viper",
+      "engines": "F110-GE-129（巴林申请）",
+      "lengthOverallM": 15.027,
+      "wingspanM": 9.449,
+      "heightM": 5.09,
+      "emptyKg": 9207,
+      "mtowKg": 21772,
+      "thrustClassLbf": 29000,
+      "designLifeH": 12000,
+      "designLoadG": 9,
+      "servicePeriod": "2023 年新造 Block 70 首飞",
+      "highlights": "厂商 2025 年产品卡列长 15.027 米、翼展 9.449 米、高 5.09 米，口径覆盖 Block 70 和 72。图 01、02 为巴林机，图 03 至 06 为斯洛伐克机。图 02 与 04 的双座舱盖只用于该构型的对照，不能由游戏阵营或共享的机身包围盒推断具体订购方。[3][4][7]"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机鼻",
+        "equipment": "APG-83 有源相控阵雷达",
+        "note": "图 05 显示外部雷达罩。内部天线以厂商资料为据。"
+      },
+      {
+        "name": "座舱",
+        "equipment": "中置显示屏",
+        "note": "厂商列 6 × 8 英寸显示屏，游戏未增加独立操控页。"
+      },
+      {
+        "name": "机内",
+        "equipment": "M61 系列机炮",
+        "note": "巴林公开采购意向列此系统，游戏采用 20 毫米机炮。"
+      },
+      {
+        "name": "游戏构型",
+        "equipment": "目标指示吊舱和 GBU-54",
+        "note": "八枚是本次构型的额度，不是依据国外实拍统计的挂载数量。"
+      }
+    ],
+    "hardpointsNote": "厂商把雷达、任务计算机、吊舱数据和显示系统作为不同模块列示。美国空军在 2008 年已经公开 F-16 使用 GBU-54 的记录，早于 Block 70。图库未确认八枚同挂。运营方、采购项目和游戏构型分开登记。[3][6]"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "巴林申请列有 M61 系列 20 毫米机炮",
+      "GBU-54 与 F-16 家族有公开记录，游戏数量另计"
+    ],
+    "avionicsAndFbw": [
+      "APG-83 有源相控阵雷达",
+      "中置显示屏、数字飞控和自动防撞地系统"
+    ],
+    "countermeasures": [
+      "厂商列数字告警与电子对抗设备，另有 Viper Shield 飞行试验记录。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "F-16 Block 70",
+        "notes": "图 02 的巴林机带有垂尾旗帜、深浅灰白色块和编号。图 04 中斯洛伐克机的灰色舱身受棚内漫射光影响，不能混成同一套涂装。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "飞行声与游戏内 Block 52 共用循环。图 03 至 06 供地面尺度、反光和遮挡参考，不能用静态照片推导发动机频谱或座舱音效。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "飞行循环与武器事件分轨。映射见本仓音频清单，不作为实机声压或频谱测量。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_F16block70",
+        "displayName": "F-16V Viper",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_F16block70.json",
+        "armoryRoute": "/armory?unit=US_F16block70",
+        "measuredBoundsM": {
+          "width": 10.2433,
+          "height": 4.7105,
+          "length": 15.1006
+        },
+        "notes": "厂商尺寸为 70/72 产品表口径。本仓包围盒与 Block 52 近似，翼尖外挂和落地姿态未经单独剔除。",
+        "realWorldRefM": {
+          "width": 9.449,
+          "height": 5.09,
+          "length": 15.027
+        },
+        "scaleAccuracyNote": "厂商尺寸为 70/72 产品表口径。本仓包围盒与 Block 52 近似，翼尖外挂和落地姿态未经单独剔除。",
+        "originalTris": 30007,
+        "lod0Tris": 14521,
+        "lod1Tris": 2384,
+        "lod2Tris": 1334,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 1
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F16_Turbine_New",
+        "assetId": "audio:loop:v2:US_F16_Turbine_New_9beef523",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环，来自载具音频清单。",
+        "runtimePath": "/media/b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92.ogg",
+        "previewUrl": "/media/b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92.ogg"
+      },
+      {
+        "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "assetId": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "format": "OGG",
+        "bindingNote": "M61 · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+        "previewUrl": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "GBU-54 · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Medium",
+        "assetId": "BA_Whistle_Bomb_Medium",
+        "format": "OGG",
+        "bindingNote": "GBU-54 · 空中哨音，游戏事件音源。",
+        "runtimePath": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+        "previewUrl": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "M61 · 弹着，游戏事件音源。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "GBU-54 · 弹着，游戏事件音源。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_F16block70",
+      "labRoute": "/play?mode=air-lab&unit=US_F16block70",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "GBU-54 LJDAM 制导航弹 × 8",
+        "副武器": "M61 20mm 机炮 · 51 脉冲",
+        "玩法": "多点精投",
+        "主武器视野": "需实时视野",
+        "目标指示吊舱": "随构型携带"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        848,
+        843,
+        841,
+        852,
+        1928
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "F-16V 70批次的外观对照",
+        "evidence": "巴林和斯洛伐克的运营方标志、座舱及外挂未必符合游戏构型。",
+        "plannedFix": "核对游戏机体的座舱分隔、翼尖附件和雷达罩，保留各国照片作为有明确身份的对照。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立F-16V 70批次九维档案，区分公开资料和游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域影像，保留摄影署名与原始文件摘要。",
+        "核对 US_F16block70 的模型元数据、飞行和武器音源，登记多点精投的交互边界。"
+      ]
+    }
+  ]
+}

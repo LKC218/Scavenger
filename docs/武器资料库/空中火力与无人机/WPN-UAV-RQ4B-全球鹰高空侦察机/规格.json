@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-UAV-RQ4B-全球鹰高空侦察机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "RQ-4B 全球鹰高空侦察机",
+  "englishTitle": "RQ-4B Global Hawk",
+  "category": "空中火力与无人机",
+  "role": "高空长航时广域侦察",
+  "manufacturer": "Northrop Grumman",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "广域侦察",
+      "note": "高空长航时"
+    },
+    {
+      "label": "研制",
+      "value": "诺斯罗普·格鲁曼",
+      "note": "美国"
+    },
+    {
+      "label": "翼展",
+      "value": "39.8 米",
+      "note": "空军资料表"
+    },
+    {
+      "label": "机长",
+      "value": "14.5 米",
+      "note": "空军资料表"
+    },
+    {
+      "label": "动力",
+      "value": "一台涡扇",
+      "note": "机背安装"
+    },
+    {
+      "label": "续航",
+      "value": "超过 34 小时",
+      "note": "资料表口径"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "美国空军系列资料表用于尺寸参考，游戏单位未注明批次。",
+  "variants": [
+    {
+      "code": "RQ-4B",
+      "name": "Global Hawk",
+      "engines": "1 × F137-RR-100 涡扇",
+      "lengthOverallM": 14.5,
+      "wingspanM": 39.8,
+      "heightM": 4.7,
+      "mtowKg": 14628,
+      "payloadKg": 1360,
+      "ceilingFt": 60000,
+      "speedKt": 310,
+      "servicePeriod": "2000 年代以来",
+      "highlights": "长直翼、机背短舱、V 形尾翼"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机体任务舱",
+        "equipment": "按批次装配的侦察设备",
+        "note": "不把不同批次的光电、雷达与通信能力叠加。"
+      }
+    ],
+    "hardpointsNote": "所列为公开构型。照片中的挂载不决定本机游戏数值。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "未配武器"
+    ],
+    "avionicsAndFbw": [
+      "按批次装配的侦察设备"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "灰色机身",
+        "variants": "RQ-4B",
+        "notes": "灰色机身，侧光下机鼻与背部发动机形成两道凸起。夜间影像只作轮廓与灯位参考。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "全球鹰独立飞行循环，仅核对正式声音清单，不作实机录音认定。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_RQ4B",
+        "displayName": "RQ-4 Global Hawk",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_RQ4B.json",
+        "armoryRoute": "/armory?unit=US_RQ4B",
+        "measuredBoundsM": {
+          "width": 39.7729,
+          "height": 4.2245,
+          "length": 14.5729
+        },
+        "notes": "美国空军系列资料表用于尺寸参考，游戏单位未注明批次。",
+        "realWorldRefM": {
+          "width": 39.8,
+          "height": 4.7,
+          "length": 14.5
+        },
+        "scaleAccuracyNote": "美国空军系列资料表用于尺寸参考，游戏单位未注明批次。",
+        "originalTris": 7940,
+        "lod0Tris": 7940,
+        "lod1Tris": 2399,
+        "lod2Tris": 1326,
+        "drawCallsLod0": 1,
+        "parts": "hull",
+        "exhaustHardpoints": 1
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_Drone_GlobHaw",
+        "assetId": "audio:loop:v2:US_Drone_GlobHaw_e7292063",
+        "format": "OGG",
+        "bindingNote": "全球鹰独立飞行循环，仅核对正式声音清单，不作实机录音认定。",
+        "runtimePath": "/media/e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475.ogg",
+        "previewUrl": "/media/e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/无人机任务配置.mjs",
+      "unitId": "US_RQ4B",
+      "labRoute": "/play?mode=air-lab&unit=US_RQ4B",
+      "configPath": "src/程序化地图/固定翼侦察与支援档案.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "public/assets/audio/runtime-audio-manifest.json",
+      "patrolPath": "src/程序化地图/无人机巡逻.mjs",
+      "currentValues": {
+        "区域": "单区",
+        "火力": "无武装",
+        "定位": "高空广域侦察"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "外形尺寸",
+        "title": "模型机高和实机基准面",
+        "evidence": "美国空军系列资料表用于尺寸参考，游戏单位未注明批次。",
+        "plannedFix": "核对起落架姿态及参考平面，再判断是否存在机高度量差。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立RQ-4B 全球鹰资料，区分公开构型和游戏任务",
+      "changes": [
+        "登记 6 张 DVIDS 影像及来源",
+        "核对 US_RQ4B 模型、声音与单区观察任务"
+      ]
+    }
+  ]
+}

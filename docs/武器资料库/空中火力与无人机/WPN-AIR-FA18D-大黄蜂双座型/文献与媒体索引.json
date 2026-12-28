@@ -1,0 +1,178 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-FA18D-大黄蜂双座型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开资料、视频与实拍",
+      "description": "实拍逐张列出来源，查证年份与授权时参看图库来源清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "F/A-18 A 至 D 型与超级大黄蜂对照",
+          "url": "https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2383479/fa-18a-d-hornet-and-fa-18ef-super-hornet-strike-fighter/",
+          "sourceUrl": "https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2383479/fa-18a-d-hornet-and-fa-18ef-super-hornet-strike-fighter/",
+          "summary": "取开列 A 至 D 型的表格，核对座位数、动力、通用机炮与外形。页面前半段的 F414 和加大机翼属于 E/F 型。",
+          "publisher": "美国海军",
+          "org": "美国海军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "取开列 A 至 D 型的表格，核对座位数、动力、通用机炮与外形。页面前半段的 F414 和加大机翼属于 E/F 型。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "2019 年海军陆战队航空计划 · 大黄蜂",
+          "url": "https://www.aviation.marines.mil/portals/11/2019%20avplan.pdf#page=43",
+          "sourceUrl": "https://www.aviation.marines.mil/portals/11/2019%20avplan.pdf#page=43",
+          "summary": "查空重范围、巡航速度、有效载荷与航电选项。任务载荷表是示例，同一型号可换装。",
+          "publisher": "美国海军陆战队",
+          "org": "美国海军陆战队",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "查空重范围、巡航速度、有效载荷与航电选项。任务载荷表是示例，同一型号可换装。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "2017 年海军陆战队航空计划 · 大黄蜂",
+          "url": "https://www.aviation.marines.mil/Portals/11/2017%20MARINE%20AVIATIOIN%20PLAN.pdf#page=233",
+          "sourceUrl": "https://www.aviation.marines.mil/Portals/11/2017%20MARINE%20AVIATIOIN%20PLAN.pdf#page=233",
+          "summary": "记录目标指示吊舱、电子对抗和通信项目。资料说明升级方向，不能对拍摄到的每一架飞机作完成改装的推断。",
+          "publisher": "美国海军陆战队",
+          "org": "美国海军陆战队",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "记录目标指示吊舱、电子对抗和通信项目。资料说明升级方向，不能对拍摄到的每一架飞机作完成改装的推断。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "VMFA(AW)-242 武器系统官访谈",
+          "url": "https://www.3rdmaw.marines.mil/Media-Room/Stories/News-Article-Display/Article/548170/marine-corps-aviation-association-names-purdon-as-top-marine-aviator/",
+          "sourceUrl": "https://www.3rdmaw.marines.mil/Media-Room/Stories/News-Article-Display/Article/548170/marine-corps-aviation-association-names-purdon-as-top-marine-aviator/",
+          "summary": "双座大黄蜂武器系统官的任务经历。可帮助区分后舱作战岗位与训练带飞。",
+          "publisher": "美国海军陆战队第三航空联队",
+          "org": "美国海军陆战队第三航空联队",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "双座大黄蜂武器系统官的任务经历。可帮助区分后舱作战岗位与训练带飞。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "挪威的 F/A-18D 飞行训练",
+          "url": "https://www.dvidshub.net/video/913883/us-marine-corps-f-18d-hornet-takes-flight-norway-preparation-exercise-nordic-response-24-b-roll",
+          "sourceUrl": "https://www.dvidshub.net/video/913883/us-marine-corps-f-18d-hornet-takes-flight-norway-preparation-exercise-nordic-response-24-b-roll",
+          "summary": "2024 年北欧演习前的地面与飞行记录，供对照冷色光线下的轮廓与机体运动。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "2024 年北欧演习前的地面与飞行记录，供对照冷色光线下的轮廓与机体运动。"
+        },
+        {
+          "id": "PIC-01",
+          "title": "全气候战斗攻击中队 533 的 F/A-18D 在加州演训中离地",
+          "url": "https://www.dvidshub.net/image/5610223/vmfaaw-533-flight-ops-itx-5-19",
+          "sourceUrl": "https://www.dvidshub.net/image/5610223/vmfaaw-533-flight-ops-itx-5-19",
+          "summary": "可观察两座共用的长舱盖、机腹和翼下的挂载轮廓。",
+          "publisher": "Cpl. Cody Rowe, 2nd Marine Aircraft Wing",
+          "org": "Cpl. Cody Rowe, 2nd Marine Aircraft Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察两座共用的长舱盖、机腹和翼下的挂载轮廓。"
+        },
+        {
+          "id": "PIC-02",
+          "title": "F/A-18D 在日本岩国基地滑行",
+          "url": "https://www.dvidshub.net/image/7198466/vmfaaw-533-takeoff-mcas-iwakuni",
+          "sourceUrl": "https://www.dvidshub.net/image/7198466/vmfaaw-533-takeoff-mcas-iwakuni",
+          "summary": "可观察机背前方的双座舱、双垂尾与外伸的小翼面。",
+          "publisher": "Cpl. Lennon Dregoiw, AFN Iwakuni",
+          "org": "Cpl. Lennon Dregoiw, AFN Iwakuni",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察机背前方的双座舱、双垂尾与外伸的小翼面。"
+        },
+        {
+          "id": "PIC-03",
+          "title": "VMFA(AW)-224 在挪威上空进行空中加油",
+          "url": "https://www.dvidshub.net/image/4846621/trident-juncture-18",
+          "sourceUrl": "https://www.dvidshub.net/image/4846621/trident-juncture-18",
+          "summary": "可观察前后座位置、机头侧面的受油探管。",
+          "publisher": "Gunnery Sgt. Christopher Giannetti, 2nd Marine Aircraft Wing",
+          "org": "Gunnery Sgt. Christopher Giannetti, 2nd Marine Aircraft Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察前后座位置、机头侧面的受油探管。"
+        },
+        {
+          "id": "PIC-04",
+          "title": "安德森基地的地勤在飞行任务后检查 F/A-18D",
+          "url": "https://www.dvidshub.net/image/2865431/valiant-shield-16-maintainers-keep-operations-flowing",
+          "sourceUrl": "https://www.dvidshub.net/image/2865431/valiant-shield-16-maintainers-keep-operations-flowing",
+          "summary": "可观察主轮与起落架舱、人员与舱口的尺度关系。",
+          "publisher": "Sgt. Jessica Quezada, U.S. Navy",
+          "org": "Sgt. Jessica Quezada, U.S. Navy",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察主轮与起落架舱、人员与舱口的尺度关系。"
+        },
+        {
+          "id": "PIC-05",
+          "title": "两架 VMFA(AW)-224 双座机靠近 KC-135",
+          "url": "https://www.dvidshub.net/image/6663463/kc-135-stratotanker-refuels-f-18-hornets",
+          "sourceUrl": "https://www.dvidshub.net/image/6663463/kc-135-stratotanker-refuels-f-18-hornets",
+          "summary": "可观察同一视角下的机背轮廓、前景是加油机机翼。",
+          "publisher": "Tech. Sgt. Robert Harnden, United States Air Forces Central",
+          "org": "Tech. Sgt. Robert Harnden, United States Air Forces Central",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察同一视角下的机背轮廓、前景是加油机机翼。"
+        },
+        {
+          "id": "PIC-06",
+          "title": "VMFA(AW)-533 的 F/A-18D 飞离岩国基地",
+          "url": "https://www.dvidshub.net/image/7373607/vmfaaw-533-conduct-incentive-flights",
+          "sourceUrl": "https://www.dvidshub.net/image/7373607/vmfaaw-533-conduct-incentive-flights",
+          "summary": "可观察翼尖与翼下装具分层、机腹长形外挂。",
+          "publisher": "Cpl. Bryant Rodriguez Tlachi, 1st Marine Aircraft Wing",
+          "org": "Cpl. Bryant Rodriguez Tlachi, 1st Marine Aircraft Wing",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "可观察翼尖与翼下装具分层、机腹长形外挂。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "仅用于游戏选项、价格与弹药资料。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/f-a-18d-hornet-292/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-a-18d-hornet-292/",
+          "summary": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "使用所选构型的价格与弹量。网页初始默认项与本游戏选项有别。"
+        }
+      ]
+    }
+  ]
+}

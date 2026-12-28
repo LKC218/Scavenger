@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-UAV-MQ1B-捕食者无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "MQ-1B 捕食者无人机",
+  "englishTitle": "MQ-1B Predator",
+  "category": "空中火力与无人机",
+  "role": "持续观察与有限对地打击",
+  "manufacturer": "General Atomics Aeronautical Systems",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "侦察与打击",
+      "note": "中空长航时"
+    },
+    {
+      "label": "研制",
+      "value": "通用原子航空系统",
+      "note": "美国"
+    },
+    {
+      "label": "翼展",
+      "value": "16.8 米",
+      "note": "美国空军资料表"
+    },
+    {
+      "label": "机长",
+      "value": "8.22 米",
+      "note": "美国空军资料表"
+    },
+    {
+      "label": "动力",
+      "value": "四缸发动机",
+      "note": "后推螺旋桨"
+    },
+    {
+      "label": "远程机组",
+      "value": "通常两人",
+      "note": "飞行员与传感器操作员"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "资产名为 MQ-1，按单位编号对应 B 型。挂载和轮架状态可能影响外包围盒。",
+  "variants": [
+    {
+      "code": "MQ-1B",
+      "name": "Predator",
+      "engines": "1 × Rotax 914F 四缸",
+      "lengthOverallM": 8.22,
+      "wingspanM": 16.8,
+      "heightM": 2.1,
+      "powerHp": 115,
+      "mtowKg": 1020,
+      "payloadKg": 204,
+      "ceilingFt": 25000,
+      "cruiseKt": 70,
+      "servicePeriod": "2000 年代至 2018 年（美国空军）",
+      "highlights": "倒 V 形尾翼、后推桨、腹部光电球"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机腹",
+        "equipment": "多光谱观测设备",
+        "note": "持续观察地面。"
+      },
+      {
+        "name": "翼下",
+        "equipment": "最多两枚 AGM-114",
+        "note": "资料表只确认系列，游戏弹种另见任务配置。"
+      }
+    ],
+    "hardpointsNote": "所列为公开构型。照片中的挂载不决定本机游戏数值。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "未核实独立自卫武器，翼下对地挂载见任务设备。"
+    ],
+    "avionicsAndFbw": [
+      "多光谱观测设备"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "灰色机身",
+        "variants": "MQ-1B",
+        "notes": "浅灰机身与深色轮胎、金属部件有明显明暗差。图 05 的尾翼字母和色带属于拍摄单位。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_MQ1B",
+        "displayName": "MQ-1 Predator",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_MQ1B.json",
+        "armoryRoute": "/armory?unit=US_MQ1B",
+        "measuredBoundsM": {
+          "width": 16.8745,
+          "height": 2.4487,
+          "length": 8.6296
+        },
+        "notes": "资产名为 MQ-1，按单位编号对应 B 型。挂载和轮架状态可能影响外包围盒。",
+        "realWorldRefM": {
+          "width": 16.8,
+          "height": 2.1,
+          "length": 8.22
+        },
+        "scaleAccuracyNote": "资产名为 MQ-1，按单位编号对应 B 型。挂载和轮架状态可能影响外包围盒。",
+        "originalTris": 35811,
+        "lod0Tris": 9902,
+        "lod1Tris": 2704,
+        "lod2Tris": 1336,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 0
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "Light_Propeller_Drone",
+        "assetId": "audio:loop:v2:Light_Propeller_Drone_6d648c5b",
+        "format": "OGG",
+        "bindingNote": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。",
+        "runtimePath": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg",
+        "previewUrl": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/无人机任务配置.mjs",
+      "unitId": "US_MQ1B",
+      "labRoute": "/play?mode=air-lab&unit=US_MQ1B",
+      "configPath": "src/程序化地图/固定翼侦察与支援档案.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "public/assets/audio/runtime-audio-manifest.json",
+      "patrolPath": "src/程序化地图/无人机巡逻.mjs",
+      "currentValues": {
+        "区域": "单区",
+        "火力": "手动单发",
+        "弹尽": "保留侦察"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "外形尺寸",
+        "title": "原模型与实机长度差",
+        "evidence": "资产名为 MQ-1，按单位编号对应 B 型。挂载和轮架状态可能影响外包围盒。",
+        "plannedFix": "核实前端探杆、机轮与天线是否计入公开尺寸。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立MQ-1B 捕食者资料，区分公开构型和游戏任务",
+      "changes": [
+        "登记 5 张 DVIDS 影像及来源",
+        "核对 US_MQ1B 模型、声音与单区观察任务"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,294 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-AC130U-幽灵II炮艇机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "title": "AC-130U 幽灵 II 炮艇机",
+  "englishTitle": "AC-130U Spooky II",
+  "category": "空中火力与无人机",
+  "role": "近距空中支援、空中遮断、武装侦察",
+  "manufacturer": "Lockheed / Boeing",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "平台",
+      "value": "C-130",
+      "note": "高单翼涡桨"
+    },
+    {
+      "label": "机组",
+      "value": "13 人",
+      "note": "美国空军资料表"
+    },
+    {
+      "label": "机翼",
+      "value": "40.4 米",
+      "note": "翼展"
+    },
+    {
+      "label": "动力",
+      "value": "4 台",
+      "note": "每台 4300 轴马力"
+    },
+    {
+      "label": "火炮",
+      "value": "3 门",
+      "note": "左舷"
+    },
+    {
+      "label": "退役",
+      "value": "2020 年",
+      "note": "最后一架"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    },
+    {
+      "key": "crew",
+      "label": "机组",
+      "unit": "人"
+    }
+  ],
+  "variantDataNote": "美空军表列公制外形尺寸。速度、高度和重量保留英制原值，与游戏派生值分别记录。",
+  "variants": [
+    {
+      "code": "AC-130U",
+      "name": "Spooky II",
+      "engines": "4 × Allison T56-A-15",
+      "enginePowerShpEach": 4300,
+      "lengthOverallM": 29.8,
+      "wingspanM": 40.4,
+      "heightM": 11.7,
+      "crew": 13,
+      "speedAtSeaLevelMph": 300,
+      "ceilingFt": 25000,
+      "rangeNm": 1300,
+      "mtowLb": 155000,
+      "servicePeriod": "1995–2020",
+      "highlights": "四副四叶桨，左舷三炮。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "左舷前部",
+        "equipment": "25 mm 转管炮",
+        "note": "游戏配 GAU-12，点射或按住连续射击。"
+      },
+      {
+        "name": "左舷后段前位",
+        "equipment": "40 mm 博福斯炮",
+        "note": "游戏中单击一发，可按住连射。弹匣与余弹分别显示。"
+      },
+      {
+        "name": "左舷后段后位",
+        "equipment": "105 mm 榴弹炮",
+        "note": "游戏配 M102，单发后独立装填。"
+      }
+    ],
+    "hardpointsNote": "以三炮构型为准，2007 年试装的 30 mm 不并入。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "25 mm",
+      "40 mm",
+      "105 mm"
+    ],
+    "avionicsAndFbw": [
+      "多光谱电视",
+      "红外观测",
+      "雷达"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "低可视度灰",
+        "variants": "AC-130U",
+        "notes": "夜景只核对轮廓和灯位，未核实固定标准色号。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "与 J 型共用涡桨循环，外形分开核对。"
+      },
+      {
+        "label": "侧射",
+        "text": "三门炮均有独立击发键。40 mm 弹着借用同级火箭爆声，不改变武器类型。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_AC130U",
+        "displayName": "AC-130U Spooky II",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_AC130U.json",
+        "armoryRoute": "/armory?unit=US_AC130U",
+        "measuredBoundsM": {
+          "width": 40.3349,
+          "height": 11.7156,
+          "length": 29.9954
+        },
+        "notes": "原网格合并为 hull，炮位、桨叶和后坐由游戏动件负责。",
+        "realWorldRefM": {
+          "width": 40.4,
+          "height": 11.7,
+          "length": 29.8
+        },
+        "scaleAccuracyNote": "公开尺寸与归档外包围盒分开记录。",
+        "qualityStatus": "partial",
+        "originalTris": 90801,
+        "lod0Tris": 33850,
+        "lod1Tris": 4163,
+        "lod2Tris": 1345,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 4
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_AC-130",
+        "assetId": "audio:loop:v2:US_AC-130_fa646521",
+        "format": "OGG",
+        "bindingNote": "炮艇家族共用的涡桨循环（独立包已有）",
+        "runtimePath": "/media/2d8db19fe9909bd060db0189e1f735616aa33cf4ca9b2d2857cf5758dcc1f85d.ogg",
+        "previewUrl": "/media/2d8db19fe9909bd060db0189e1f735616aa33cf4ca9b2d2857cf5758dcc1f85d.ogg"
+      },
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "assetId": "SFX_AIR_AAG_25mm_GAU12_US",
+        "format": "OGG",
+        "bindingNote": "25 mm 击发（独立包已有）",
+        "runtimePath": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+        "previewUrl": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "25 mm 机炮弹着（独立包已有）",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      },
+      {
+        "key": "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "assetId": "SFX_AIR_AUTOCANNON_40mm_Bofors_US",
+        "format": "OGG",
+        "bindingNote": "40 mm 击发（依赖正式库 V8）",
+        "runtimePath": "/media/9918d516420dc5bb819cc51dbbeaea344eb78cdabfcbe489b1804859c5256809.ogg",
+        "previewUrl": "/media/9918d516420dc5bb819cc51dbbeaea344eb78cdabfcbe489b1804859c5256809.ogg"
+      },
+      {
+        "key": "SFX_Expl_ROUND_ROCKET_40-60",
+        "assetId": "SFX_Expl_ROUND_ROCKET_40-60",
+        "format": "OGG",
+        "bindingNote": "40 mm 弹着，借用火箭爆声（依赖正式库 V8）",
+        "runtimePath": "/media/661a20fd8f3a4b01d34601e14bb92f7743c55f88ea7738ff4bed962f0a028c0f.ogg",
+        "previewUrl": "/media/661a20fd8f3a4b01d34601e14bb92f7743c55f88ea7738ff4bed962f0a028c0f.ogg"
+      },
+      {
+        "key": "SFX_GENERIC_105mm_GenericUS",
+        "assetId": "SFX_GENERIC_105mm_GenericUS",
+        "format": "OGG",
+        "bindingNote": "105 mm 击发（依赖正式库 V8）",
+        "runtimePath": "/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg",
+        "previewUrl": "/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg"
+      },
+      {
+        "key": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "assetId": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "format": "OGG",
+        "bindingNote": "105 mm 弹着（依赖正式库 V8）",
+        "runtimePath": "/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg",
+        "previewUrl": "/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/AC130J侧射.mjs",
+      "unitId": "US_AC130U",
+      "labRoute": "/play?mode=air-lab&unit=US_AC130U",
+      "configPath": "src/程序化地图/固定翼炮艇档案.mjs",
+      "rendererPath": "src/程序化地图/AC130J机体.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "sourceBuild": "steam-27085931",
+      "sourceUrl": "https://brokenarrowstats.com/unit/ac-130-301/",
+      "airframePath": "src/程序化地图/固定翼炮艇构型.mjs",
+      "optionIds": [
+        2072
+      ],
+      "currentValues": {
+        "固定挂载": "25 / 40 / 105 mm",
+        "备弹": "300 / 256 / 100 发",
+        "光电内切炮": "1 / 2 / 3",
+        "光电火控": "O",
+        "热像切换": "N",
+        "首购 / 复飞": "160 / 35 点",
+        "40 mm 弹匣": "8 发，打空后单独装填"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "归档模型",
+        "title": "分离网格与三级细节",
+        "evidence": "合并机身标为 partial，三炮在运行中分离。",
+        "plannedFix": "更换资产时按三个炮口、四叶桨和换模前后状态逐项核对。"
+      },
+      {
+        "priority": "P2",
+        "id": "AUDIO-01",
+        "status": "待授权",
+        "location": "独立运行包",
+        "title": "补齐 40 和 105 mm 四条声源",
+        "evidence": "四个事件依赖本机正式资料库。",
+        "plannedFix": "待工程师单独确认资源范围，再复验独立包播放和外放。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-27",
+      "summary": "建立 AC-130U 九维档案。",
+      "changes": [
+        "收录七张 DVIDS 实拍。",
+        "区分三炮构型、四叶桨、炮位与游戏音源。"
+      ]
+    }
+  ]
+}

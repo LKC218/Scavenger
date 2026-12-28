@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-UAV-RQ4B-全球鹰高空侦察机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与沿革",
+      "description": "仅引用公开资料。各图的摄影署名与许可见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 RQ-4 Global Hawk 资料表",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104516/rq-4-global-hawk/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104516/rq-4-global-hawk/",
+          "summary": "对照动力、尺寸、续航与远程机组分工。资料表跨多个批次，部分日期为当年计划。",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Air Force",
+          "year": "2014",
+          "takeaway": "对照动力、尺寸、续航与远程机组分工。资料表跨多个批次，部分日期为当年计划。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国空军 RQ-4B 调查报告第 11 页的机型介绍",
+          "url": "https://www.afjag.af.mil/Portals/77/AIB-Reports/2021/6AUG21%20ACC%20RQ-4%20GFAFB%20AIB%20Report.pdf#page=11",
+          "sourceUrl": "https://www.afjag.af.mil/Portals/77/AIB-Reports/2021/6AUG21%20ACC%20RQ-4%20GFAFB%20AIB%20Report.pdf#page=11",
+          "summary": "核对 RQ-4B 与 Block 40 的命名关系。仅引用机型介绍。",
+          "publisher": "U.S. Air Force",
+          "type": "PDF",
+          "access": "公开在线查阅",
+          "org": "U.S. Air Force",
+          "year": "2021",
+          "takeaway": "核对 RQ-4B 与 Block 40 的命名关系。仅引用机型介绍。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国空军在关岛拍摄的 RQ-4B",
+          "url": "https://www.dvidshub.net/image/8662164/unmanned-unmatched",
+          "sourceUrl": "https://www.dvidshub.net/image/8662164/unmanned-unmatched",
+          "summary": "照片说明明确标注 B 型及其地面动目标指示能力。图 06 可核对起飞姿态。",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Air Force",
+          "year": "2024",
+          "takeaway": "照片说明明确标注 B 型及其地面动目标指示能力。图 06 可核对起飞姿态。"
+        }
+      ]
+    }
+  ]
+}

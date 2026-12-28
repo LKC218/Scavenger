@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F16C52-战隼52批次",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与影像",
+      "description": "据来源单位、年份和构型分别核对。图库另列每张实拍的原始说明与署名。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军国民警卫队第 138 联队 F-16 资料卡",
+          "url": "https://www.138fw.ang.af.mil/Portals/34/documents/F-16%20Fact%20Sheet%20Small.pdf#page=2",
+          "sourceUrl": "https://www.138fw.ang.af.mil/Portals/34/documents/F-16%20Fact%20Sheet%20Small.pdf#page=2",
+          "summary": "美国空军通用尺寸、单座与双座、动力选项、装备及批次节点。机体尺寸按该页英制原值换算，数据未限定某国采购构型。",
+          "publisher": "138th Fighter Wing",
+          "org": "138th Fighter Wing",
+          "year": "公开资料",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "美国空军通用尺寸、单座与双座、动力选项、装备及批次节点。机体尺寸按该页英制原值换算，数据未限定某国采购构型。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "第 169 联队 Block 52 在波兰起飞",
+          "url": "https://www.dvidshub.net/image/2000571/flying-operations-support-operation-atlantic-resolve",
+          "sourceUrl": "https://www.dvidshub.net/image/2000571/flying-operations-support-operation-atlantic-resolve",
+          "summary": "图注标明机型批次、基地和拍摄日期。可核对翼尖导轨与机腹外形。",
+          "publisher": "Senior Master Sgt. Edward Snyder, 169th Fighter Wing",
+          "org": "Senior Master Sgt. Edward Snyder, 169th Fighter Wing",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "图注标明机型批次、基地和拍摄日期。可核对翼尖导轨与机腹外形。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "希腊 Block 52 Advanced 交接与发动机构型",
+          "url": "https://news.lockheedmartin.com/2009-03-19-Lockheed-Martin-Hellenic-Air-Force-Celebrate-Inauguration-of-Newest-Advanced-F-16-Fighter",
+          "sourceUrl": "https://news.lockheedmartin.com/2009-03-19-Lockheed-Martin-Hellenic-Air-Force-Celebrate-Inauguration-of-Newest-Advanced-F-16-Fighter",
+          "summary": "区分早期批次、52+ 与 Advanced，并列出后者的单座、双座和发动机选择。此处订单不计作美国装备数量。",
+          "publisher": "Lockheed Martin",
+          "org": "Lockheed Martin",
+          "year": "2009",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "区分早期批次、52+ 与 Advanced，并列出后者的单座、双座和发动机选择。此处订单不计作美国装备数量。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "普惠 F100 发动机产品资料",
+          "url": "https://www.rtx.com/en/prattwhitney/products/military-engines/f100",
+          "sourceUrl": "https://www.rtx.com/en/prattwhitney/products/military-engines/f100",
+          "summary": "F100-PW-229 额定推力与发动机谱系。推力来自发动机产品页，与整机规格中的概括值分列。",
+          "publisher": "Pratt & Whitney",
+          "org": "Pratt & Whitney",
+          "year": "产品页",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "F100-PW-229 额定推力与发动机谱系。推力来自发动机产品页，与整机规格中的概括值分列。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "第 169 联队行李吊舱",
+          "url": "https://www.dvidshub.net/image/1961141/operation-atlantic-resolve",
+          "sourceUrl": "https://www.dvidshub.net/image/1961141/operation-atlantic-resolve",
+          "summary": "原始报道确认地勤正在关闭储物吊舱。翼下筒形物还可能是油箱或其他设备。",
+          "publisher": "Tech. Sgt. Jorge Intriago, South Carolina National Guard",
+          "org": "Tech. Sgt. Jorge Intriago, South Carolina National Guard",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "原始报道确认地勤正在关闭储物吊舱。翼下筒形物还可能是油箱或其他设备。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "波兰瓦斯克基地多国 F-16 训练",
+          "url": "https://www.dvidshub.net/video/410196/flying-operations-support-operation-atlantic-resolve-and-exercise-eagle-talon",
+          "sourceUrl": "https://www.dvidshub.net/video/410196/flying-operations-support-operation-atlantic-resolve-and-exercise-eagle-talon",
+          "summary": "核对滑行与起飞时的声音、视角和背景。出镜飞机来自不同单位。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "核对滑行与起飞时的声音、视角和背景。出镜飞机来自不同单位。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "与实机考据分列。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/f-16c-fighting-falcon-285/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-16c-fighting-falcon-285/",
+          "summary": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "游戏版本资料",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。"
+        }
+      ]
+    }
+  ]
+}

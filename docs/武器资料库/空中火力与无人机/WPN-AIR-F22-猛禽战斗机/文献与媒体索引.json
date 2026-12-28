@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F22-猛禽战斗机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期及原始 VIRIN 见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军官方资料页 · F-22 Raptor",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/",
+          "summary": "型号定位、初始作战能力时间、F119 动力与公开尺寸。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号定位、初始作战能力时间、F119 动力与公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 夏威夷飞行展示中，猛禽机翼上方出现白色凝结云",
+          "url": "https://www.dvidshub.net/image/9299442/experience-power-f-22-raptor-kaneohe-bay-air-show",
+          "sourceUrl": "https://www.dvidshub.net/image/9299442/experience-power-f-22-raptor-kaneohe-bay-air-show",
+          "summary": "机翼上方凝结云与两具矩形尾喷口；Date Taken 栏与 VIRIN 存在一日差异，正文只取月份。",
+          "publisher": "Staff Sgt. Lauren Diaz",
+          "org": "Staff Sgt. Lauren Diaz",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机翼上方凝结云与两具矩形尾喷口；Date Taken 与 VIRIN 差一日。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 阿拉斯加上空，一架从加油机旁下降的 F-22",
+          "url": "https://www.dvidshub.net/image/1920691/f-22-raptor-air-refueling",
+          "sourceUrl": "https://www.dvidshub.net/image/1920691/f-22-raptor-air-refueling",
+          "summary": "机翼和尾翼的轮廓，外倾的垂尾。",
+          "publisher": "Staff Sgt. Sheila DeVera",
+          "org": "Staff Sgt. Sheila DeVera",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机翼和尾翼的轮廓，外倾的垂尾。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 智利航展排练时，F-22 打开主武器舱",
+          "url": "https://www.dvidshub.net/image/7125728/fidae-2022",
+          "sourceUrl": "https://www.dvidshub.net/image/7125728/fidae-2022",
+          "summary": "两侧舱门和中间隔断，机腹外轮廓。",
+          "publisher": "Staff Sgt. Donald Hudson",
+          "org": "Staff Sgt. Donald Hudson",
+          "year": "2022",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "两侧舱门和中间隔断，机腹外轮廓。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 冬季的阿拉斯加，停在地面的 F-22",
+          "url": "https://www.dvidshub.net/image/6979830/525h-fighter-squadron-shows-off-f-22-raptor-refuel-capabilities",
+          "sourceUrl": "https://www.dvidshub.net/image/6979830/525h-fighter-squadron-shows-off-f-22-raptor-refuel-capabilities",
+          "summary": "主起落架舱与轮挡，翼下副油箱的位置。",
+          "publisher": "Airman Andrew Britten",
+          "org": "Airman Andrew Britten",
+          "year": "2021",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "主起落架舱与轮挡，翼下副油箱的位置。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 纽约州航展中，从斜下方观察 F-22 开舱飞过",
+          "url": "https://www.dvidshub.net/image/6783640/geneseo-airshow",
+          "sourceUrl": "https://www.dvidshub.net/image/6783640/geneseo-airshow",
+          "summary": "舱门边缘和相邻机身，前后视角的透视差异。",
+          "publisher": "Staff Sgt. Donald Hudson",
+          "org": "Staff Sgt. Donald Hudson",
+          "year": "2021",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "舱门边缘和相邻机身，前后视角的透视差异。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · F-22 Raptor",
+          "url": "https://brokenarrowstats.com/unit/f-22-raptor-297/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-22-raptor-297/",
+          "summary": "核对 steam-27085931 游戏选项编号（1065/1068）、报价（345/76）及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对 steam-27085931 游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

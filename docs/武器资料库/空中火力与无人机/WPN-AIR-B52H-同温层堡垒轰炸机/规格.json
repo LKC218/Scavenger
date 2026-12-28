@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-B52H-同温层堡垒轰炸机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "title": "B-52H 同温层堡垒轰炸机",
+  "englishTitle": "B-52H Stratofortress",
+  "category": "空中火力与无人机",
+  "role": "远程重型轰炸机",
+  "manufacturer": "波音",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "远程重型轰炸机",
+      "note": "公开资料"
+    },
+    {
+      "label": "乘员",
+      "value": "5 人",
+      "note": "公开资料"
+    },
+    {
+      "label": "动力",
+      "value": "八台 TF33 涡扇发动机",
+      "note": "公开资料"
+    },
+    {
+      "label": "翼展",
+      "value": "约 56.4 米",
+      "note": "公开资料"
+    },
+    {
+      "label": "机长",
+      "value": "约 48.5 米",
+      "note": "公开资料"
+    },
+    {
+      "label": "时间",
+      "value": "1962 年交付最后一架 H 型",
+      "note": "公开资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "外形尺寸采用公开规格的近似公制值。游戏包围盒按当前网格计，机高受起落架姿态和附属件影响。",
+  "variants": [
+    {
+      "code": "B-52H",
+      "name": "B-52H Stratofortress",
+      "engines": "八台 TF33 涡扇发动机",
+      "lengthOverallM": 48.5,
+      "wingspanM": 56.4,
+      "heightM": 12.4,
+      "servicePeriod": "1962 年交付最后一架 H 型",
+      "highlights": "修长的机身、后掠长翼、四对发动机和一片高垂尾。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机腹弹舱与翼下挂架",
+        "equipment": "45 枚 Mk.82、18 枚 Mk.84",
+        "note": "Scavenger 固定构型。45 个内舱库存位共用机腹出口，18 个翼下挂点分成左右各九个。"
+      }
+    ],
+    "hardpointsNote": "翼下原装巡航弹需要移除，保留翼梁和发动机吊舱。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "游戏对地挂载 · 45 枚 Mk.82",
+      "游戏对地挂载 · 18 枚 Mk.84"
+    ],
+    "avionicsAndFbw": [
+      "长翼下的四组吊舱分别容纳两台发动机，不能把发动机吊舱计入武器站。"
+    ],
+    "countermeasures": [
+      "对地任务沿用现有视野规则，未接入雷达散射面积判定。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "公开影像对照",
+        "variants": "B-52H",
+        "notes": "地面照片显示灰色机身、尾部编号和停机时的进气口防护罩。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "已有机体循环",
+        "text": "US_B52_Strato_Turbine 按架次播放。喷口数量仅用于表现，实机频谱尚未测量。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_B52H",
+        "displayName": "B-52H",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_B52H.json",
+        "armoryRoute": "/armory?unit=US_B52H",
+        "measuredBoundsM": {
+          "width": 56.6141,
+          "height": 12.9405,
+          "length": 50.0803
+        },
+        "notes": "翼下原装巡航弹需要移除，保留翼梁和发动机吊舱。",
+        "realWorldRefM": {
+          "width": 56.4,
+          "length": 48.5,
+          "height": 12.4
+        },
+        "scaleAccuracyNote": "外形尺寸采用公开规格的近似公制值。游戏包围盒按当前网格计，机高受起落架姿态和附属件影响。",
+        "originalTris": 82864,
+        "lod0Tris": 21767,
+        "lod1Tris": 7954,
+        "lod2Tris": 1329,
+        "drawCallsLod0": 3,
+        "parts": "hull",
+        "exhaustHardpoints": 4
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_B52_Strato_Turbine",
+        "assetId": "audio:loop:v2:US_B52_Strato_Turbine_852b4f6d",
+        "format": "OGG",
+        "bindingNote": "机体循环",
+        "runtimePath": "/media/320a1cdb458df4c12ea8b44aae552aa451758038e8d0b358ce52a9b3dd98a438.ogg",
+        "previewUrl": "/media/320a1cdb458df4c12ea8b44aae552aa451758038e8d0b358ce52a9b3dd98a438.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Medium",
+        "assetId": "BA_Whistle_Bomb_Medium",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+        "previewUrl": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Big",
+        "assetId": "BA_Whistle_Bomb_Big",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg",
+        "previewUrl": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Big",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Big",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac",
+        "previewUrl": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "sourceBuild": "steam-27085931",
+      "unitId": "US_B52H",
+      "labRoute": "/play?mode=air-lab&unit=US_B52H",
+      "currentValues": {
+        "固定挂载": "45 枚 Mk.82、18 枚 Mk.84",
+        "玩法": "1 键给内舱划长线，2 键另划重弹区。",
+        "视野": "两种无制导航弹均允许按坐标盲投",
+        "首购 / 复飞": "350 / 77 点"
+      },
+      "optionIds": [
+        1086,
+        1089,
+        1925
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "后续独立动件核对",
+        "evidence": "翼下原装巡航弹需要移除，保留翼梁和发动机吊舱。",
+        "plannedFix": "模型更换时重新核对挂点、机体轮廓、动件和独立声源。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-27",
+      "summary": "建立 B-52H 九维档案。",
+      "changes": [
+        "收录五张 DVIDS 照片并标注出处。",
+        "对照三档机体、实战构型和仓内音频。"
+      ]
+    }
+  ]
+}

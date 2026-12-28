@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F15EX-鹰II战斗机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期及原始编号见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "波音 · F-15EX Eagle II",
+          "url": "https://www.boeing.com/defense/fighters-and-bombers/f-15ex-eagle",
+          "sourceUrl": "https://www.boeing.com/defense/fighters-and-bombers/f-15ex-eagle",
+          "summary": "型号、外形及公开尺寸。",
+          "publisher": "波音",
+          "org": "波音",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号、外形及公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国空军接收首架 F-15EX",
+          "url": "https://www.acc.af.mil/News/Article-Display/Article/2535172/air-force-receives-first-f-15ex/",
+          "sourceUrl": "https://www.acc.af.mil/News/Article-Display/Article/2535172/air-force-receives-first-f-15ex/",
+          "summary": "核对接收时间。",
+          "publisher": "美国空战司令部",
+          "org": "美国空战司令部",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对接收时间。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 两架飞机在海岸外编队飞行",
+          "url": "https://www.dvidshub.net/image/6618075/f-15ex-takes-flight",
+          "sourceUrl": "https://www.dvidshub.net/image/6618075/f-15ex-takes-flight",
+          "summary": "机背轮廓，双垂尾间距。",
+          "publisher": "Capt. Savanah Bray",
+          "org": "Capt. Savanah Bray",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机背轮廓，双垂尾间距。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · F-15EX 试验中从翼下释放的导弹",
+          "url": "https://www.dvidshub.net/image/7578570/f-15ex-proves-out-full-air-air-capability",
+          "sourceUrl": "https://www.dvidshub.net/image/7578570/f-15ex-proves-out-full-air-air-capability",
+          "summary": "翼下挂点，离架后的间隙。",
+          "publisher": "USAF · Eglin AFB / Courtesy photo",
+          "org": "USAF · Eglin AFB / Courtesy photo",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼下挂点，离架后的间隙。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 迎面飞来的 F-15EX",
+          "url": "https://www.dvidshub.net/image/9340808/f-15ex-eagle-ii-flies-over-gulf-america",
+          "sourceUrl": "https://www.dvidshub.net/image/9340808/f-15ex-eagle-ii-flies-over-gulf-america",
+          "summary": "进气道，翼下武器的相对位置。",
+          "publisher": "TSgt Jacob Stephens",
+          "org": "TSgt Jacob Stephens",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "进气道，翼下武器的相对位置。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 内利斯基地滑行中的 F-15EX",
+          "url": "https://www.dvidshub.net/image/6902220/f-15ex-integrated-test-and-evaluation-nellis-afb",
+          "sourceUrl": "https://www.dvidshub.net/image/6902220/f-15ex-integrated-test-and-evaluation-nellis-afb",
+          "summary": "双座舱盖，垂尾标识。",
+          "publisher": "William Lewis",
+          "org": "William Lewis",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "双座舱盖，垂尾标识。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "DVIDS · 波特兰起飞的鹰式飞机",
+          "url": "https://www.dvidshub.net/image/9094179/f-15ex-eagle-ii-takes-off",
+          "sourceUrl": "https://www.dvidshub.net/image/9094179/f-15ex-eagle-ii-takes-off",
+          "summary": "起落架姿态，照片正文只称 F-15，不能单凭此图认定改型。",
+          "publisher": "SSgt Nichole Sanchez",
+          "org": "SSgt Nichole Sanchez",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "起落架姿态，照片正文只称 F-15，不能单凭此图认定改型。"
+        },
+        {
+          "id": "SRC-08",
+          "title": "Broken Arrow Stats · F-15EX",
+          "url": "https://brokenarrowstats.com/unit/f-15ex-eagle-ii-289/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-15ex-eagle-ii-289/",
+          "summary": "核对游戏选项编号、报价及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

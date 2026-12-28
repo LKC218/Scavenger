@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-UAV-MQ1C-灰鹰无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "MQ-1C 灰鹰无人机",
+  "englishTitle": "MQ-1C Gray Eagle",
+  "category": "空中火力与无人机",
+  "role": "长航时侦察、通信中继与对地打击",
+  "manufacturer": "General Atomics Aeronautical Systems",
+  "primaryOperators": [
+    "美国陆军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "持续侦察与打击",
+      "note": "美国陆军"
+    },
+    {
+      "label": "研制",
+      "value": "通用原子航空系统",
+      "note": "美国"
+    },
+    {
+      "label": "翼展",
+      "value": "约 17.07 米",
+      "note": "56 英尺"
+    },
+    {
+      "label": "机长",
+      "value": "约 8.53 米",
+      "note": "28 英尺"
+    },
+    {
+      "label": "动力",
+      "value": "重油发动机",
+      "note": "后推螺旋桨"
+    },
+    {
+      "label": "续航",
+      "value": "24 小时",
+      "note": "2014 年资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "采用 2014 年陆军基础型的英尺换算值。模型长度有差异，不能据此认定为增程型。",
+  "variants": [
+    {
+      "code": "MQ-1C（2014 年口径）",
+      "name": "Gray Eagle",
+      "engines": "单台重油发动机",
+      "lengthOverallM": 8.53,
+      "wingspanM": 17.07,
+      "heightM": "未列",
+      "grossTakeoffLb": 3600,
+      "maxSpeedKt": 150,
+      "enduranceH": 24,
+      "ceilingFt": 25000,
+      "servicePeriod": "2010 年代以来",
+      "highlights": "机腹观测设备、推式桨、长直翼"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机腹",
+        "equipment": "光电与红外设备",
+        "note": "多种公开任务载荷按构型选用。"
+      },
+      {
+        "name": "翼下",
+        "equipment": "最多四枚地狱火导弹",
+        "note": "游戏按手动单发处理，不自动开火。"
+      }
+    ],
+    "hardpointsNote": "所列为公开构型。照片中的挂载不决定本机游戏数值。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "未核实独立自卫武器，翼下对地挂载见任务设备。"
+    ],
+    "avionicsAndFbw": [
+      "光电与红外设备"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "灰色机身",
+        "variants": "MQ-1C（2014 年口径）",
+        "notes": "浅灰机身与深色螺旋桨形成反差。图 01、04 的桨尖色带和图 03 的光电窗口反光受视角影响。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_MQ1C",
+        "displayName": "MQ-1C Gray Eagle",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_MQ1C.json",
+        "armoryRoute": "/armory?unit=US_MQ1C",
+        "measuredBoundsM": {
+          "width": 17.0229,
+          "height": 2.4704,
+          "length": 9.5525
+        },
+        "notes": "采用 2014 年陆军基础型的英尺换算值。模型长度有差异，不能据此认定为增程型。",
+        "realWorldRefM": {
+          "width": 17.07,
+          "height": "未列",
+          "length": 8.53
+        },
+        "scaleAccuracyNote": "采用 2014 年陆军基础型的英尺换算值。模型长度有差异，不能据此认定为增程型。",
+        "originalTris": 11043,
+        "lod0Tris": 9512,
+        "lod1Tris": 2443,
+        "lod2Tris": 1347,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 0
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "Light_Propeller_Drone",
+        "assetId": "audio:loop:v2:Light_Propeller_Drone_6d648c5b",
+        "format": "OGG",
+        "bindingNote": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。",
+        "runtimePath": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg",
+        "previewUrl": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/无人机任务配置.mjs",
+      "unitId": "US_MQ1C",
+      "labRoute": "/play?mode=air-lab&unit=US_MQ1C",
+      "configPath": "src/程序化地图/固定翼侦察与支援档案.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "public/assets/audio/runtime-audio-manifest.json",
+      "patrolPath": "src/程序化地图/无人机巡逻.mjs",
+      "currentValues": {
+        "区域": "单区或双区轮巡",
+        "火力": "手动单发",
+        "弹尽": "保留侦察与巡逻"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "外形尺寸",
+        "title": "机长差异与具体构型",
+        "evidence": "采用 2014 年陆军基础型的英尺换算值。模型长度有差异，不能据此认定为增程型。",
+        "plannedFix": "核查模型前后伸出部件以及资产对应批次，保留实测值。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立MQ-1C 灰鹰资料，区分公开构型和游戏任务",
+      "changes": [
+        "登记 7 张 DVIDS 影像及来源",
+        "核对 US_MQ1C 模型、声音与单区或双区轮巡观察任务"
+      ]
+    }
+  ]
+}

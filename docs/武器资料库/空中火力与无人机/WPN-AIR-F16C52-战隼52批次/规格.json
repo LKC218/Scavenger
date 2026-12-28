@@ -1,0 +1,270 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-F16C52-战隼52批次",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "F-16C 战隼 Block 52",
+  "englishTitle": "F-16C Fighting Falcon Block 52",
+  "category": "空中火力与无人机",
+  "role": "单座多用途战斗机",
+  "manufacturer": "General Dynamics / Lockheed Martin",
+  "primaryOperators": [
+    "美国空军及空军国民警卫队"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "多用途战斗机",
+      "note": "对空与对地"
+    },
+    {
+      "label": "乘员",
+      "value": "1 人",
+      "note": "F-16C"
+    },
+    {
+      "label": "批次",
+      "value": "Block 52",
+      "note": "1990 年代"
+    },
+    {
+      "label": "动力",
+      "value": "F100-PW-229",
+      "note": "一台涡扇发动机"
+    },
+    {
+      "label": "翼展",
+      "value": "约 10 米",
+      "note": "家族公开数据"
+    },
+    {
+      "label": "机炮",
+      "value": "20 毫米",
+      "note": "M61 系列"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "官方资料卡英制与米制数值有舍入差异。模型含翼尖附件，不能直接由总宽反推机翼缩放比。",
+  "variants": [
+    {
+      "code": "F-16C Block 52",
+      "name": "F-16C Fighting Falcon",
+      "engines": "F100-PW-229",
+      "lengthOverallM": 15.06,
+      "wingspanM": 9.96,
+      "heightM": 4.88,
+      "familyUnfueledLb": 19700,
+      "familyMtowLb": 37500,
+      "thrustLbf": 29160,
+      "familyInternalFuelLb": 7000,
+      "familyMaxMach": 2,
+      "familyCeilingFtAbove": 50000,
+      "servicePeriod": "1994 年达到初始作战能力（Block 50/52）",
+      "highlights": "资料卡给出机长 49 英尺 5 英寸、翼展 32 英尺 8 英寸、机高 16 英尺。卡片自带的米制近似值与这些英制数有出入，本条以英制换算并四舍五入至厘米。机腹单进气口、后掠翼、气泡式座舱和单垂尾均可在图 01 至 03 对照。[1][2]"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机内",
+        "equipment": "M61 系列 20 毫米机炮",
+        "note": "家族资料记作 M61A1，游戏以脉冲计量。"
+      },
+      {
+        "name": "机腹与机翼",
+        "equipment": "外部油箱、任务挂架与吊舱",
+        "note": "图 06 是行李吊舱，不能按外形推定装有弹药。"
+      },
+      {
+        "name": "游戏构型",
+        "equipment": "Mk.82 SnakeEye 减速航弹",
+        "note": "十二枚是游戏选定构型，未依据本组照片确认实机同挂数量。"
+      }
+    ],
+    "hardpointsNote": "公开图像中同时有外置油箱、各类挂架和行李吊舱。第 169 联队地勤关闭储物舱盖的图像尤其适合排除误判。外形识别不代替具体站位载重文件，图 01 的演训构型不能用作游戏投弹数量依据。[2][5]"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "机内 M61A1 20 毫米多管机炮",
+      "不同任务可配空地弹药和外挂油箱"
+    ],
+    "avionicsAndFbw": [
+      "电传操纵",
+      "平视显示器与座舱侧杆"
+    ],
+    "countermeasures": [
+      "公开资料列出外置电子对抗吊舱，未锁定训练照片里的单机设备。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "F-16C Block 52",
+        "notes": "对照图 02、03 可定位垂尾上的 SOUTH CAROLINA、169 FW 与机号。两种深浅灰色随光线变化，照片里的深色字带是单位标志。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "夜间起飞的单股亮焰可参考图 05。机炮、投放和空中哨音按游戏事件分轨，勿将起飞录像的环境混响当作机身固有声音。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "飞行循环与武器事件分轨。映射见本仓音频清单，不作为实机声压或频谱测量。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_F16block52",
+        "displayName": "F-16C Fighting Falcon",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_F16block52.json",
+        "armoryRoute": "/armory?unit=US_F16block52",
+        "measuredBoundsM": {
+          "width": 10.2433,
+          "height": 4.7108,
+          "length": 15.1006
+        },
+        "notes": "官方资料卡英制与米制数值有舍入差异。模型含翼尖附件，不能直接由总宽反推机翼缩放比。",
+        "realWorldRefM": {
+          "width": 9.96,
+          "height": 4.88,
+          "length": 15.06
+        },
+        "scaleAccuracyNote": "官方资料卡英制与米制数值有舍入差异。模型含翼尖附件，不能直接由总宽反推机翼缩放比。",
+        "originalTris": 46205,
+        "lod0Tris": 14529,
+        "lod1Tris": 2915,
+        "lod2Tris": 1310,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 1
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F16_Turbine_New",
+        "assetId": "audio:loop:v2:US_F16_Turbine_New_9beef523",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环，来自载具音频清单。",
+        "runtimePath": "/media/b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92.ogg",
+        "previewUrl": "/media/b670ff54483d2d7cbc7906e62b528604f90b1132e1a8b6c816b29311d4deda92.ogg"
+      },
+      {
+        "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "assetId": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "format": "OGG",
+        "bindingNote": "M61 · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+        "previewUrl": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "Mk.82 SE · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Medium",
+        "assetId": "BA_Whistle_Bomb_Medium",
+        "format": "OGG",
+        "bindingNote": "Mk.82 SE · 空中哨音，游戏事件音源。",
+        "runtimePath": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+        "previewUrl": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "M61 · 弹着，游戏事件音源。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "Mk.82 SE · 弹着，游戏事件音源。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_F16block52",
+      "labRoute": "/play?mode=air-lab&unit=US_F16block52",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "Mk.82 SnakeEye 减速航弹 × 12",
+        "副武器": "M61 20mm 机炮 · 51 脉冲",
+        "玩法": "拖线布弹",
+        "主武器视野": "允许坐标攻击",
+        "目标指示吊舱": "未选装"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        870,
+        865,
+        856,
+        872
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "F-16C 52批次的外观对照",
+        "evidence": "战隼两型的游戏模型外包络接近，翼下原始静态挂载和当前任务的弹种、数量可能不同。",
+        "plannedFix": "对照挂架模块的运行时可见部件与离架事件，避免把油箱或吊舱误当剩余航弹。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立F-16C 52批次九维档案，区分公开资料和游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域影像，保留摄影署名与原始文件摘要。",
+        "核对 US_F16block52 的模型元数据、飞行和武器音源，登记拖线布弹的交互边界。"
+      ]
+    }
+  ]
+}

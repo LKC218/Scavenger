@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-B52H-同温层堡垒轰炸机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期及原始编号见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军全球打击司令部 · B-52H Stratofortress",
+          "url": "https://www.afgsc.af.mil/About/Fact-Sheets/Article/630716/b-52-stratofortress/",
+          "sourceUrl": "https://www.afgsc.af.mil/About/Fact-Sheets/Article/630716/b-52-stratofortress/",
+          "summary": "型号、外形及公开尺寸。",
+          "publisher": "美国空军全球打击司令部",
+          "org": "美国空军全球打击司令部",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号、外形及公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 米诺特基地停机坪上的 B-52H",
+          "url": "https://www.dvidshub.net/image/6780662/minot-air-force-base-b-52h-stratofortress",
+          "sourceUrl": "https://www.dvidshub.net/image/6780662/minot-air-force-base-b-52h-stratofortress",
+          "summary": "进气口两两成组，机腹下的轮组。",
+          "publisher": "SrA Allison Martin",
+          "org": "SrA Allison Martin",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "进气口两两成组，机腹下的轮组。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 云层上方的 B-52H 飞行尾迹",
+          "url": "https://www.dvidshub.net/image/9591603/b-52h-stratofortress-flight",
+          "sourceUrl": "https://www.dvidshub.net/image/9591603/b-52h-stratofortress-flight",
+          "summary": "白色尾迹，高空轮廓。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "白色尾迹，高空轮廓。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 从地勤人员身后看 B-52H 机鼻",
+          "url": "https://www.dvidshub.net/image/6432384/b-52h-stratofortress-take-off-minot-air-force-base",
+          "sourceUrl": "https://www.dvidshub.net/image/6432384/b-52h-stratofortress-take-off-minot-air-force-base",
+          "summary": "机鼻与座舱高度差，地面人员比例。",
+          "publisher": "SrA Jesse Jenny",
+          "org": "SrA Jesse Jenny",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机鼻与座舱高度差，地面人员比例。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 从机尾方向辨认长翼与四组发动机",
+          "url": "https://www.dvidshub.net/image/5090222/b-52h-stratofortress",
+          "sourceUrl": "https://www.dvidshub.net/image/5090222/b-52h-stratofortress",
+          "summary": "单片垂尾，两侧各两组发动机。",
+          "publisher": "TSgt Heather Ley",
+          "org": "TSgt Heather Ley",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "单片垂尾，两侧各两组发动机。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 停机线上的深灰涂装与高垂尾",
+          "url": "https://www.dvidshub.net/image/6527185/btf-airmen-tour-b-52",
+          "sourceUrl": "https://www.dvidshub.net/image/6527185/btf-airmen-tour-b-52",
+          "summary": "机身侧面标识，翼下净空。",
+          "publisher": "Capt. Denise Guiao-Corpuz",
+          "org": "Capt. Denise Guiao-Corpuz",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机身侧面标识，翼下净空。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · B-52H",
+          "url": "https://brokenarrowstats.com/unit/b-52h-stratofortress-300/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/b-52h-stratofortress-300/",
+          "summary": "核对游戏选项编号、报价及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

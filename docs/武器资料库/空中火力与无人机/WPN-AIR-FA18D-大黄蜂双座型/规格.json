@@ -1,0 +1,286 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-FA18D-大黄蜂双座型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "F/A-18D 大黄蜂双座型",
+  "englishTitle": "F/A-18D Hornet",
+  "category": "空中火力与无人机",
+  "role": "双座多用途战斗机",
+  "manufacturer": "McDonnell Douglas / Northrop",
+  "primaryOperators": [
+    "美国海军陆战队",
+    "美国海军（历史用户）"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "任务",
+      "value": "多用途飞行与侦察",
+      "note": "F/A-18D"
+    },
+    {
+      "label": "乘员",
+      "value": "2 人",
+      "note": "实机资料"
+    },
+    {
+      "label": "座舱",
+      "value": "前后串列",
+      "note": "实机资料"
+    },
+    {
+      "label": "发动机",
+      "value": "双发 F404",
+      "note": "实机资料"
+    },
+    {
+      "label": "机长",
+      "value": "约 17 米",
+      "note": "实机资料"
+    },
+    {
+      "label": "家族机炮",
+      "value": "20 毫米",
+      "note": "实机资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "美国海军表格所列英制数与括号里的公制近似值有出入，尤其是翼展。此处将 56 英尺、40 英尺 5 英寸和 15 英尺 4 英寸按 1 英尺 0.3048 米换算。模型为飞行姿态，外廓可能包括翼尖附件。",
+  "variants": [
+    {
+      "code": "F/A-18D",
+      "name": "F/A-18D Hornet",
+      "engines": "2 × F404-GE-402",
+      "lengthOverallM": 17.07,
+      "wingspanM": 12.32,
+      "heightM": 4.67,
+      "emptyWeightLbRange": [
+        24000,
+        25000
+      ],
+      "maxTakeOffWeightLb": 51900,
+      "thrustLbfPerEngine": 17700,
+      "cruiseMachRange": [
+        0.78,
+        0.85
+      ],
+      "maxMach": 1.8,
+      "usefulPayloadLb": 11000,
+      "ceilingFtAbove": 50000,
+      "ferryRangeNm": 1546,
+      "servicePeriod": "1987 年 C/D 型投入使用",
+      "highlights": "图 01 与 02 中可见串列双座、机背过渡和两侧垂尾。前后两个座位共用一条延长的外轮廓。图 04 是轮舱附近的任务后保障画面，图 06 才适合检查机腹外形。没有折翼后的工程尺寸。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "座舱",
+        "equipment": "前后串列双座",
+        "note": "后舱可由武器系统官使用。"
+      },
+      {
+        "name": "机内",
+        "equipment": "M61 系列机炮",
+        "note": "对应游戏副武器。"
+      },
+      {
+        "name": "游戏翼下",
+        "equipment": "内侧、外侧各两枚 GBU-55",
+        "note": "投放后对应挂点清空。"
+      },
+      {
+        "name": "游戏中线",
+        "equipment": "指示吊舱",
+        "note": "由系统管理，单独保留。"
+      }
+    ],
+    "hardpointsNote": "图 03 记录挪威上空加油，机鼻前方细长件是探管。图 06 下方另有长形外挂，未根据轮廓推定弹号。任务构型另选中线吊舱，失去实时视野时无权仅靠吊舱继续锁定。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "机内 M61 系列 20 毫米机炮",
+      "海军列有空空导弹、通用航弹和火箭等可选装备。"
+    ],
+    "avionicsAndFbw": [
+      "海军陆战队 A 至 D 型装备表列有 APG-65 或 APG-73 雷达。",
+      "LITENING 指示吊舱属于任务设备，随载荷而变。"
+    ],
+    "countermeasures": [
+      "海军陆战队航空计划单列电子战改进项目。单架照片无法确认其设备批次和防护性能。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "F/A-18D",
+        "notes": "图 01、02、06 都来自 533 中队，拍摄地点、日期与机号分别记录。图 03 是 224 中队在挪威的画面，阴影令机鼻灰度偏深。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "图 01 的离地与图 02 的滑行处于不同动力状态。实战飞行循环独立于离架、下落哨音与弹着，重弹哨音按每枚在飞对象触发。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "声音映射反映游戏事件，未据此反推实机频谱。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_FA18D",
+        "displayName": "F/A-18D Hornet ",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_FA18D.json",
+        "armoryRoute": "/armory?unit=US_FA18D",
+        "measuredBoundsM": {
+          "width": 11.9793,
+          "height": 3.7459,
+          "length": 17.048
+        },
+        "notes": "默认装配的双联航弹与导弹需要让位给四枚重弹。中线指示吊舱应与可消耗弹体分开。",
+        "realWorldRefM": {
+          "width": 12.32,
+          "height": 4.67,
+          "length": 17.07
+        },
+        "scaleAccuracyNote": "美国海军表格所列英制数与括号里的公制近似值有出入，尤其是翼展。此处将 56 英尺、40 英尺 5 英寸和 15 英尺 4 英寸按 1 英尺 0.3048 米换算。模型为飞行姿态，外廓可能包括翼尖附件。",
+        "originalTris": 62321,
+        "lod0Tris": 17892,
+        "lod1Tris": 4070,
+        "lod2Tris": 1316,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 2
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F18_Turbine_New",
+        "assetId": "audio:loop:v2:US_F18_Turbine_New_c6147006",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环。按机体播放，和武器事件分开计量。",
+        "runtimePath": "/media/62392e3809ade94032cd40568d196a28536d7c334a7baf9a93686df0a44484b6.ogg",
+        "previewUrl": "/media/62392e3809ade94032cd40568d196a28536d7c334a7baf9a93686df0a44484b6.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "GBU-55 · 发射或投放。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Big",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Big",
+        "format": "FLAC",
+        "bindingNote": "GBU-55 · 弹着。",
+        "runtimePath": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac",
+        "previewUrl": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Big",
+        "assetId": "BA_Whistle_Bomb_Big",
+        "format": "OGG",
+        "bindingNote": "GBU-55 · 下落哨音。",
+        "runtimePath": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg",
+        "previewUrl": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg"
+      },
+      {
+        "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "assetId": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "format": "OGG",
+        "bindingNote": "M61 · 发射或投放。",
+        "runtimePath": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+        "previewUrl": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "M61 · 弹着。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_FA18D",
+      "labRoute": "/play?mode=air-lab&unit=US_FA18D",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "GBU-55 1000 lb × 4",
+        "副武器": "M61 20 mm 机炮 · 58 脉冲",
+        "玩法": "重型多点精投",
+        "主武器视野": "需要实时视野",
+        "副武器视野": "允许坐标攻击",
+        "目标指示吊舱": "已选装",
+        "首购 / 复飞": "365 / 80 点（默认倍率）"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        1922,
+        1016,
+        1789,
+        1791
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "F/A-18D 换模及载荷复核",
+        "evidence": "默认装配的双联航弹与导弹需要让位给四枚重弹。中线指示吊舱应与可消耗弹体分开。",
+        "plannedFix": "逐枚投放，复核挂架余量与编号。再模拟其中一点失锁，检查该枚留机且吊舱保留。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立 F/A-18D 九维档案，分列实机资料与游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域照片、摄影署名、高清文件与摘要。",
+        "核对 US_FA18D 的机体外廓、重型多点精投、槽位编号与游戏音源。"
+      ]
+    }
+  ]
+}

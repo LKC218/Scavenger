@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-F15EX-鹰II战斗机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "title": "F-15EX 鹰 II 战斗机",
+  "englishTitle": "F-15EX Eagle II",
+  "category": "空中火力与无人机",
+  "role": "双座多用途战斗机",
+  "manufacturer": "波音",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "双座多用途战斗机",
+      "note": "公开资料"
+    },
+    {
+      "label": "乘员",
+      "value": "双座布局",
+      "note": "公开资料"
+    },
+    {
+      "label": "动力",
+      "value": "双发动机",
+      "note": "公开资料"
+    },
+    {
+      "label": "翼展",
+      "value": "约 13 米",
+      "note": "公开资料"
+    },
+    {
+      "label": "机长",
+      "value": "约 19.4 米",
+      "note": "公开资料"
+    },
+    {
+      "label": "时间",
+      "value": "2021 年美国空军接收首架",
+      "note": "公开资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "外形尺寸采用公开规格的近似公制值。游戏包围盒按当前网格计，机高受起落架姿态和附属件影响。",
+  "variants": [
+    {
+      "code": "F-15EX",
+      "name": "F-15EX Eagle II",
+      "engines": "双发动机",
+      "lengthOverallM": 19.4,
+      "wingspanM": 13,
+      "heightM": 5.6,
+      "servicePeriod": "2021 年美国空军接收首架",
+      "highlights": "矩形进气道分列机身两侧，机身上方是串列座舱，尾部有两片垂尾。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机腹和翼下多组武器站",
+        "equipment": "9 枚 GBU-54、2 枚 GBU-56、M61 机炮 94 脉冲",
+        "note": "Scavenger 固定构型。九个轻弹位与两个重弹位分别扣除，指示吊舱常驻，机炮不占弹架。"
+      }
+    ],
+    "hardpointsNote": "原始机体副油箱和机身旧挂弹需替换。外侧空空挂载只作构型与费用记录。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "游戏对地挂载 · 9 枚 GBU-54",
+      "游戏对地挂载 · 2 枚 GBU-56",
+      "游戏对地挂载 · M61 机炮 94 脉冲"
+    ],
+    "avionicsAndFbw": [
+      "图 02 属于翼下分离试验，挂架位置可供外观核验，弹药组合只取游戏构型。"
+    ],
+    "countermeasures": [
+      "对地任务沿用现有视野规则，未接入雷达散射面积判定。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "公开影像对照",
+        "variants": "F-15EX",
+        "notes": "灰色外表面与尾部彩色标志分开记录，图 05 的图注只称 F-15，不用于具体改型认证。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "已有机体循环",
+        "text": "US_F14-15_Turbine_New 按架次播放。喷口数量仅用于表现，实机频谱尚未测量。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_F15EX",
+        "displayName": "F-15EX",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_F15EX.json",
+        "armoryRoute": "/armory?unit=US_F15EX",
+        "measuredBoundsM": {
+          "width": 13.2165,
+          "height": 5.1687,
+          "length": 19.4359
+        },
+        "notes": "原始机体副油箱和机身旧挂弹需替换。外侧空空挂载只作构型与费用记录。",
+        "realWorldRefM": {
+          "width": 13,
+          "length": 19.4,
+          "height": 5.6
+        },
+        "scaleAccuracyNote": "外形尺寸采用公开规格的近似公制值。游戏包围盒按当前网格计，机高受起落架姿态和附属件影响。",
+        "originalTris": 54014,
+        "lod0Tris": 17823,
+        "lod1Tris": 3723,
+        "lod2Tris": 1344,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 2
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F14-15_Turbine_New",
+        "assetId": "audio:loop:v2:US_F14-15_Turbine_New_8ec60943",
+        "format": "OGG",
+        "bindingNote": "机体循环",
+        "runtimePath": "/media/acddbc54b0cf4cc7f1ce15bd5257b0de2dff07ee25c49d897266d49057088192.ogg",
+        "previewUrl": "/media/acddbc54b0cf4cc7f1ce15bd5257b0de2dff07ee25c49d897266d49057088192.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Medium",
+        "assetId": "BA_Whistle_Bomb_Medium",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg",
+        "previewUrl": "/media/551567dd04a2e01ebd00cf0038db8e6910c2ab96f6a78f8d6517ffb2ca760898.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Big",
+        "assetId": "BA_Whistle_Bomb_Big",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg",
+        "previewUrl": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Big",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Big",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac",
+        "previewUrl": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac"
+      },
+      {
+        "key": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "assetId": "SFX_AIR_PLANEGUN_20mm_M61_US",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg",
+        "previewUrl": "/media/0cd7be50d3029a279faccb464860ebbf571c0a2ed596a96aaca2e6d80d1a2216.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "投放、下落、机炮或弹着事件，按对应武器调用。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "sourceBuild": "steam-27085931",
+      "unitId": "US_F15EX",
+      "labRoute": "/play?mode=air-lab&unit=US_F15EX",
+      "currentValues": {
+        "固定挂载": "9 枚 GBU-54、2 枚 GBU-56、M61 机炮 94 脉冲",
+        "玩法": "按 1、2 分配两种航弹，按 3 选择机炮补射。",
+        "视野": "两种航弹要求实时视野，机炮允许按地面坐标扫射",
+        "首购 / 复飞": "425 / 94 点"
+      },
+      "optionIds": [
+        971,
+        965,
+        959,
+        1901
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "后续独立动件核对",
+        "evidence": "原始机体副油箱和机身旧挂弹需替换。外侧空空挂载只作构型与费用记录。",
+        "plannedFix": "模型更换时重新核对挂点、机体轮廓、动件和独立声源。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-27",
+      "summary": "建立 F-15EX 九维档案。",
+      "changes": [
+        "收录五张 DVIDS 照片并标注出处。",
+        "对照三档机体、实战构型和仓内音频。"
+      ]
+    }
+  ]
+}

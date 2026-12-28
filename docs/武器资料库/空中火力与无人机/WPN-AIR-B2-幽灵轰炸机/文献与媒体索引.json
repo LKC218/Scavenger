@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-B2-幽灵轰炸机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "型号、实拍与游戏构型",
+      "description": "图像署名、日期及原始编号见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 · B-2 Spirit",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104482/b-2-spirit/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104482/b-2-spirit/",
+          "summary": "型号、外形及公开尺寸。",
+          "publisher": "美国空军",
+          "org": "美国空军",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "型号、外形及公开尺寸。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "DVIDS · 从加油机上俯看 B-2 机背",
+          "url": "https://www.dvidshub.net/image/6896640/high-sky-b-2-bomber-above",
+          "sourceUrl": "https://www.dvidshub.net/image/6896640/high-sky-b-2-bomber-above",
+          "summary": "机背加油区，左右进气口。",
+          "publisher": "1st Lt. Sam Eckholm",
+          "org": "1st Lt. Sam Eckholm",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "机背加油区，左右进气口。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "DVIDS · 莫哈韦沙漠上空的 B-2 飞翼轮廓",
+          "url": "https://www.dvidshub.net/image/9136771/b-2-spirit-soars-over-southern-california-during-test-flight",
+          "sourceUrl": "https://www.dvidshub.net/image/9136771/b-2-spirit-soars-over-southern-california-during-test-flight",
+          "summary": "折线后缘，翼根到翼尖的变化。",
+          "publisher": "Christian Turner",
+          "org": "Christian Turner",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "折线后缘，翼根到翼尖的变化。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "DVIDS · 怀特曼基地停机线上的 B-2",
+          "url": "https://www.dvidshub.net/image/8748342/maintaining-b-2-spirit",
+          "sourceUrl": "https://www.dvidshub.net/image/8748342/maintaining-b-2-spirit",
+          "summary": "翼展与地勤人员比例，机身中央隆起。",
+          "publisher": "SrA Bryce Moore",
+          "org": "SrA Bryce Moore",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "翼展与地勤人员比例，机身中央隆起。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "DVIDS · 北太平洋上空平飞的 B-2",
+          "url": "https://www.dvidshub.net/image/8477810/spirit-sky-us-conducts-photoex",
+          "sourceUrl": "https://www.dvidshub.net/image/8477810/spirit-sky-us-conducts-photoex",
+          "summary": "正面薄翼，无垂尾轮廓。",
+          "publisher": "SSgt Jose Angeles",
+          "org": "SSgt Jose Angeles",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "正面薄翼，无垂尾轮廓。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "DVIDS · 正面近看 B-2 的前轮和进气口",
+          "url": "https://www.dvidshub.net/image/5869491/b-2-spirit-stealth-bomber-whiteman-afb-taxis-down-flight-line",
+          "sourceUrl": "https://www.dvidshub.net/image/5869491/b-2-spirit-stealth-bomber-whiteman-afb-taxis-down-flight-line",
+          "summary": "前起落架，座舱两侧进气口。",
+          "publisher": "TSgt Thomas Barley",
+          "org": "TSgt Thomas Barley",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "前起落架，座舱两侧进气口。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "Broken Arrow Stats · B-2",
+          "url": "https://brokenarrowstats.com/unit/b-2-spirit-299/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/b-2-spirit-299/",
+          "summary": "核对游戏选项编号、报价及武器字段。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "见来源",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对游戏选项编号、报价及武器字段。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-F16V70-战隼70批次",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与影像",
+      "description": "据来源单位、年份和构型分别核对。图库另列每张实拍的原始说明与署名。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "F-16V 验证机首飞",
+          "url": "https://news.lockheedmartin.com/2015-10-20-F-16V-Takes-Flight",
+          "sourceUrl": "https://news.lockheedmartin.com/2015-10-20-F-16V-Takes-Flight",
+          "summary": "记录 APG-83 首次随 F-16 飞行。这个日期与新造 Block 70 首飞相隔七年多。",
+          "publisher": "Lockheed Martin",
+          "org": "Lockheed Martin",
+          "year": "2015",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "记录 APG-83 首次随 F-16 飞行。这个日期与新造 Block 70 首飞相隔七年多。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "巴林首架新造 Block 70 在格林维尔首飞",
+          "url": "https://investors.lockheedmartin.com/news-releases/news-release-details/lockheed-martin-announces-successful-first-flight-f-16-block-70/",
+          "sourceUrl": "https://investors.lockheedmartin.com/news-releases/news-release-details/lockheed-martin-announces-successful-first-flight-f-16-block-70/",
+          "summary": "核对 2023 年 1 月 24 日首飞、地点和巴林首批 16 架的订单背景。",
+          "publisher": "Lockheed Martin",
+          "org": "Lockheed Martin",
+          "year": "2023",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "核对 2023 年 1 月 24 日首飞、地点和巴林首批 16 架的订单背景。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "洛克希德·马丁 Block 70/72 产品卡",
+          "url": "https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/documents/F-16/25-00470_F-16%20Block70_72_Product%20Card_Jan%202025.pdf#page=2",
+          "sourceUrl": "https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/documents/F-16/25-00470_F-16%20Block70_72_Product%20Card_Jan%202025.pdf#page=2",
+          "summary": "第 2 页给出 APG-83、中置显示屏、机身寿命和整机参数。使用厂商所列米制数值，70 和 72 共享产品表。",
+          "publisher": "Lockheed Martin",
+          "org": "Lockheed Martin",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "第 2 页给出 APG-83、中置显示屏、机身寿命和整机参数。使用厂商所列米制数值，70 和 72 共享产品表。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "斯洛伐克 Block 70 抵达莫里斯基地",
+          "url": "https://www.dvidshub.net/news/475397/morris-angb-receives-initial-delivery-slovak-f-16-block-70-aircraft",
+          "sourceUrl": "https://www.dvidshub.net/news/475397/morris-angb-receives-initial-delivery-slovak-f-16-block-70-aircraft",
+          "summary": "说明美国本土基地培训盟国机组的背景。图 03 至 06 中飞机归斯洛伐克所有。",
+          "publisher": "162nd Wing",
+          "org": "162nd Wing",
+          "year": "2024",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "说明美国本土基地培训盟国机组的背景。图 03 至 06 中飞机归斯洛伐克所有。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "巴林 F-16V 采购意向公报 16-60",
+          "url": "https://media.defense.gov/2024/Dec/11/2003606540/-1/-1/0/BAHRAIN_16-60.PDF",
+          "sourceUrl": "https://media.defense.gov/2024/Dec/11/2003606540/-1/-1/0/BAHRAIN_16-60.PDF",
+          "summary": "列出 F110-GE-129 和 M61 等申请项目。此为采购意向，列项与数量不能用作最终交付证明。",
+          "publisher": "DSCA",
+          "org": "DSCA",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "列出 F110-GE-129 和 M61 等申请项目。此为采购意向，列项与数量不能用作最终交付证明。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "美空军的 F-16 与 GBU-54 历史记录",
+          "url": "https://www.afcent.af.mil/News/Article/221537/air-force-employs-first-combat-use-of-laser-joint-direct-attack-munition-in-iraq/",
+          "sourceUrl": "https://www.afcent.af.mil/News/Article/221537/air-force-employs-first-combat-use-of-laser-joint-direct-attack-munition-in-iraq/",
+          "summary": "说明 GBU-54 名称和 F-16 家族的历史关联，早于 Block 70，不能证明八枚同挂。",
+          "publisher": "U.S. Air Forces Central",
+          "org": "U.S. Air Forces Central",
+          "year": "2008",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "说明 GBU-54 名称和 F-16 家族的历史关联，早于 Block 70，不能证明八枚同挂。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "巴林 Block 70 抵达爱德华兹空军基地",
+          "url": "https://www.dvidshub.net/image/7728228/first-f-16-block-70-arrives-edwards-afb-test-campaign",
+          "sourceUrl": "https://www.dvidshub.net/image/7728228/first-f-16-block-70-arrives-edwards-afb-test-campaign",
+          "summary": "试验联队确认飞机归属和地点。可辨认双座舱盖和尾翼国旗。",
+          "publisher": "Chase Kohler, 412th Test Wing",
+          "org": "Chase Kohler, 412th Test Wing",
+          "year": "2023",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "试验联队确认飞机归属和地点。可辨认双座舱盖和尾翼国旗。"
+        },
+        {
+          "id": "SRC-08",
+          "title": "Block 70 搭载 Viper Shield 的试飞记录",
+          "url": "https://www.dvidshub.net/video/951193/viper-shield-electronic-warfare-suite-marks-first-flight",
+          "sourceUrl": "https://www.dvidshub.net/video/951193/viper-shield-electronic-warfare-suite-marks-first-flight",
+          "summary": "第 416 飞行试验中队影像。此为专项试飞，不能外推整支机队的设备。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "第 416 飞行试验中队影像。此为专项试飞，不能外推整支机队的设备。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "与实机考据分列。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/f-16v-viper-284/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/f-16v-viper-284/",
+          "summary": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "游戏版本资料",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。"
+        }
+      ]
+    }
+  ]
+}

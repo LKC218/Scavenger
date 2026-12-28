@@ -1,0 +1,277 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-F35B-闪电II短距型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "F-35B 闪电 II 短距起飞型",
+  "englishTitle": "F-35B Lightning II",
+  "category": "空中火力与无人机",
+  "role": "短距起飞与垂直降落多用途战斗机",
+  "manufacturer": "Lockheed Martin",
+  "primaryOperators": [
+    "美国海军陆战队等"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "多用途战斗机",
+      "note": "F-35B"
+    },
+    {
+      "label": "起降能力",
+      "value": "短距起飞、垂直降落",
+      "note": "实机资料"
+    },
+    {
+      "label": "乘员",
+      "value": "1 人",
+      "note": "实机资料"
+    },
+    {
+      "label": "动力",
+      "value": "一台 F135 与升力系统",
+      "note": "实机资料"
+    },
+    {
+      "label": "翼展",
+      "value": "约 10.7 米",
+      "note": "实机资料"
+    },
+    {
+      "label": "服役节点",
+      "value": "2015 年美国海军陆战队",
+      "note": "实机资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "机体尺寸、空重及最大重量等级采用洛克希德·马丁 2021 年三型对照表。机高包含地面状态，运行机体的包围盒反映静态模型，起落架姿态会改变高度。",
+  "variants": [
+    {
+      "code": "F-35B",
+      "name": "F-35B Lightning II",
+      "engines": "F135-PW-600",
+      "lengthOverallM": 15.6,
+      "wingspanM": 10.7,
+      "heightM": 4.36,
+      "emptyWeightLb": 32300,
+      "maxWeightClassLb": 60000,
+      "internalFuelLb": 13500,
+      "weaponsPayloadLb": 15000,
+      "maxMach": 1.6,
+      "thrustLbf": 40000,
+      "verticalThrustLbf": 40500,
+      "rangeNmAbove": 900,
+      "servicePeriod": "2015 年美国海军陆战队宣布形成初始作战能力",
+      "highlights": "升力风扇舱盖位于座舱后方，图 02 和图 06 可辨认它升起时的形态。图 03 是关闭时的侧影，图 01 是武器舱打开时的机腹轮廓。三种状态分别记录，不能用机背装置代替机腹舱门。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "座舱后方",
+        "equipment": "升力风扇与传动装置",
+        "note": "开口用于进气。"
+      },
+      {
+        "name": "机腹中线",
+        "equipment": "试验用 25 毫米炮舱",
+        "note": "BF-2 试飞记录，本游戏构型未安装。"
+      },
+      {
+        "name": "游戏左舱",
+        "equipment": "三枚 GBU-53",
+        "note": "主武器，独立余量。"
+      },
+      {
+        "name": "游戏右舱",
+        "equipment": "一枚 GBU-55",
+        "note": "副武器，无自动换弹。"
+      }
+    ],
+    "hardpointsNote": "图 01 实际释放的是 GBU-12。美国海军另有 BF-2 试飞机的非对称装载记录，左右两侧可有不同装具。两者都没有将本游戏的三轻一重选项确认为实机标准配置。[4]"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "中线机炮吊舱见试验资料，游戏无机炮",
+      "机内弹舱和翼下可用不同载荷"
+    ],
+    "avionicsAndFbw": [
+      "机载传感器与网络化任务设备",
+      "升力风扇、可转向喷管及横滚控制组件"
+    ],
+    "countermeasures": [
+      "低可探测外形和内置武器有助于保持外部轮廓。照片不能测量雷达散射特性，游戏不以此授予额外视野。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "F-35B",
+        "notes": "图 01 试验机 BF-1 的彩绘垂尾仅用于辨认试验机。图 03 为 VMFA-121 的低对比灰色机体，图 06 的逆光主要用于观察轮廓。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "单发巡航与垂直降落时的升力系统处于不同工作状态。游戏只实现常规飞行声，轻重弹分别映射哨音与弹着。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "声音映射反映游戏事件，未据此反推实机频谱。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_F35B",
+        "displayName": "F-35B",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_F35B.json",
+        "armoryRoute": "/armory?unit=US_F35B",
+        "measuredBoundsM": {
+          "width": 10.513,
+          "height": 3.298,
+          "length": 15.5377
+        },
+        "notes": "左右两舱各有一种弹药。同一任务内两种武器都发出投弹指令，仅按指令种类无法区分库存。",
+        "realWorldRefM": {
+          "width": 10.7,
+          "height": 4.36,
+          "length": 15.6
+        },
+        "scaleAccuracyNote": "机体尺寸、空重及最大重量等级采用洛克希德·马丁 2021 年三型对照表。机高包含地面状态，运行机体的包围盒反映静态模型，起落架姿态会改变高度。",
+        "originalTris": 22154,
+        "lod0Tris": 13821,
+        "lod1Tris": 1218,
+        "lod2Tris": 1218,
+        "drawCallsLod0": 3,
+        "parts": "hull",
+        "exhaustHardpoints": 1
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F35_Turbine_New",
+        "assetId": "audio:loop:v2:US_F35_Turbine_New_babb328e",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环。按机体播放，和武器事件分开计量。",
+        "runtimePath": "/media/6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7.ogg",
+        "previewUrl": "/media/6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "GBU-53 和 GBU-55 · 发射或投放。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "GBU-53 · 弹着。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Small",
+        "assetId": "BA_Whistle_Bomb_Small",
+        "format": "OGG",
+        "bindingNote": "GBU-53 · 下落哨音。",
+        "runtimePath": "/media/02a9c9fbebde4ce3028a1fa9141ac0ac2fb7b1ef0f8863a418ded0fa389d7828.ogg",
+        "previewUrl": "/media/02a9c9fbebde4ce3028a1fa9141ac0ac2fb7b1ef0f8863a418ded0fa389d7828.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Big",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Big",
+        "format": "FLAC",
+        "bindingNote": "GBU-55 · 弹着。",
+        "runtimePath": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac",
+        "previewUrl": "/media/98299d7dda142c195ba6178d72a6fda3f72165b8f8c7a4268ef4f0f5a4deb5ae.flac"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Big",
+        "assetId": "BA_Whistle_Bomb_Big",
+        "format": "OGG",
+        "bindingNote": "GBU-55 · 下落哨音。",
+        "runtimePath": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg",
+        "previewUrl": "/media/8bb90f4a088a465feadb732dbc830c777d1a6a5d98d608808a855f2339da8227.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_F35B",
+      "labRoute": "/play?mode=air-lab&unit=US_F35B",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "GBU-53 StormBreaker × 3",
+        "副武器": "GBU-55 1000 lb × 1",
+        "玩法": "双弹种独立指派",
+        "主武器视野": "需要实时视野",
+        "副武器视野": "需要实时视野",
+        "目标指示吊舱": "未选装外置吊舱",
+        "首购 / 复飞": "305 / 67 点（默认倍率）"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        1041,
+        1044
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "F-35B 换模及载荷复核",
+        "evidence": "左右两舱各有一种弹药。同一任务内两种武器都发出投弹指令，仅按指令种类无法区分库存。",
+        "plannedFix": "追加多个轻弹目标和一个重弹目标，核对连续编号、左右出口、失锁保弹和复飞恢复。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立 F-35B 九维档案，分列实机资料与游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域照片、摄影署名、高清文件与摘要。",
+        "核对 US_F35B 的机体外廓、双弹种独立指派、槽位编号与游戏音源。"
+      ]
+    }
+  ]
+}

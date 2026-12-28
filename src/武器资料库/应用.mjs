@@ -402,6 +402,15 @@ function renderOverviewTab(bundle) {
 function renderLoadoutTab(bundle) {
   const { spec, gallery } = bundle;
   const lo = spec.loadoutSpec;
+  if (lo.stations?.length) {
+    return `<div class="wv-panel"><article class="wv-card ui-pod">
+      <div class="wv-card-head"><h2>任务设备与安装位置</h2></div>
+      <p class="wv-photo-caption">${escHtml(lo.hardpointsNote)}</p>
+      <div class="wv-grid-2">${lo.stations.map(station => `
+        <div class="wv-subbox"><h3>${escHtml(station.name)} · ${escHtml(station.equipment)}</h3>
+        <p class="wv-photo-caption">${escHtml(station.note)}</p></div>`).join('')}</div>
+    </article></div>`;
+  }
   const gun = lo.gun || {};
   const weaponPhotos = (gallery.items || []).filter((item) => item.bucket === '武器与挂载');
   return `
@@ -701,8 +710,8 @@ function renderScavengerTab(bundle) {
               <div class="wv-card-sub">${escHtml(a.format)}</div>
               <div class="wv-card-sub">${escHtml(a.bindingNote)}</div>
             </div>
-            ${liveAudioUrl
-              ? `<audio controls preload="none" src="${escHtml(liveAudioUrl)}"></audio>`
+            ${a.previewUrl || liveAudioUrl
+              ? `<audio controls preload="none" src="${escHtml(a.previewUrl || liveAudioUrl)}"></audio>`
               : `<span class="wv-pill wv-pill--mono">${escHtml(a.runtimePath)}</span>`}
           </div>`).join('')}
         <div class="wv-kv-grid">

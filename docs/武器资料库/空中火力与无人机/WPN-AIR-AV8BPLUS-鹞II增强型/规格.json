@@ -1,0 +1,273 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-AV8BPLUS-鹞II增强型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "AV-8B 鹞 II 增强型",
+  "englishTitle": "AV-8B Harrier II Plus",
+  "category": "空中火力与无人机",
+  "role": "短距起降与近距支援",
+  "manufacturer": "McDonnell Douglas / British Aerospace",
+  "primaryOperators": [
+    "美国海军陆战队（历史）",
+    "西班牙海军",
+    "意大利海军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "定位",
+      "value": "近距支援",
+      "note": "舰上与陆地"
+    },
+    {
+      "label": "首次飞行",
+      "value": "1992 年",
+      "note": "9 月 22 日"
+    },
+    {
+      "label": "首批交付美军",
+      "value": "1993 年",
+      "note": "8 月"
+    },
+    {
+      "label": "乘员",
+      "value": "1 人",
+      "note": "单座"
+    },
+    {
+      "label": "机鼻雷达",
+      "value": "APG-65",
+      "note": "多模式雷达"
+    },
+    {
+      "label": "挂点",
+      "value": "7 处",
+      "note": "陆战队资料"
+    },
+    {
+      "label": "机炮",
+      "value": "25 毫米",
+      "note": "机腹外挂"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "馆藏机页面未定义机鼻量取方式。优先保留本仓雷达罩外形，14.12 米只作馆藏数据对照。",
+  "variants": [
+    {
+      "code": "AV-8B Plus",
+      "name": "AV-8B Harrier II Plus",
+      "engines": "F402-RR-408（机队表）",
+      "lengthOverallM": 14.12,
+      "wingspanM": 9.25,
+      "heightM": 3.56,
+      "fleetEmptyLb": 14912,
+      "fleetMaxGrossLb": 32000,
+      "fleetThrustLbf": 23400,
+      "fleetMaxKcas": 585,
+      "fleetCombatRadiusNm": 300,
+      "servicePeriod": "1992 年首飞，1993 年开始交付",
+      "highlights": "皮马馆藏页列长 46 英尺 4 英寸、翼展 30 英尺 4 英寸、高 11 英尺 8 英寸。该组数与早期家族数据接近，缺少雷达罩测量基准。正侧面轮廓以图 01、03 跨光照对照，核对雷达罩、机侧进气口、主轮和翼下轮，避免按馆藏表裁短模型。[3][6]"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机鼻",
+        "equipment": "APG-65 雷达",
+        "note": "再制造项目使用经过整修的雷达部件。"
+      },
+      {
+        "name": "外部挂点",
+        "equipment": "LITENING 系列吊舱",
+        "note": "光电观测与目标指示属于吊舱功能。"
+      },
+      {
+        "name": "机腹",
+        "equipment": "GAU-12 机炮和弹药舱",
+        "note": "可选的外挂炮舱，游戏构型保留。"
+      },
+      {
+        "name": "翼下",
+        "equipment": "小牛系列导弹",
+        "note": "公开机队资料列 AGM-65E。四枚 AGM-65H 为游戏构型。"
+      }
+    ],
+    "hardpointsNote": "机队资料列七处挂点，机腹另有可拆的机炮和弹药舱。照片中的油箱、空挂架与具体弹种分别看待。夜间加油影像仅作场站活动参考，游戏未提供独立机载吊舱或油管操作。[4][6][8]"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "GAU-12 25 毫米机炮",
+      "公开机队表列 AGM-65E 等对地武器"
+    ],
+    "avionicsAndFbw": [
+      "APG-65 多模式雷达",
+      "可悬挂 AN/AAQ-28 LITENING 吊舱"
+    ],
+    "countermeasures": [
+      "机队表列 ALR-67 告警设备、ALE-47 等，装配随构型变化。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "AV-8B Plus",
+        "notes": "图 01 的灰色机身和黑色机鼻与图 03 的逆光剪影可互证轮廓。图 04 的红绿亮斑来自场站和飞机照明，不用作漆色。图 02 可辨座舱下方姓名字样。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "用图 04 同场影像观察场站环境与发动机声的相对变化。图 06 记录投放后烟尘，不能用它判定导弹爆炸声、具体弹种或装药量。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "飞行循环与武器事件分轨。映射见本仓音频清单，不作为实机声压或频谱测量。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_AV8B_Plus",
+        "displayName": "AV-8B Harrier II Plus",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_AV8B_Plus.json",
+        "armoryRoute": "/armory?unit=US_AV8B_Plus",
+        "measuredBoundsM": {
+          "width": 9.2468,
+          "height": 3.3121,
+          "length": 14.555
+        },
+        "notes": "馆藏机页面未定义机鼻量取方式。优先保留本仓雷达罩外形，14.12 米只作馆藏数据对照。",
+        "realWorldRefM": {
+          "width": 9.25,
+          "height": 3.56,
+          "length": 14.12
+        },
+        "scaleAccuracyNote": "馆藏机页面未定义机鼻量取方式。优先保留本仓雷达罩外形，14.12 米只作馆藏数据对照。",
+        "originalTris": 37493,
+        "lod0Tris": 13968,
+        "lod1Tris": 2986,
+        "lod2Tris": 1331,
+        "drawCallsLod0": 4,
+        "parts": "hull",
+        "exhaustHardpoints": 2
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "SFX_Harrier_A6_Turbine_New",
+        "assetId": "audio:loop:v2:SFX_Harrier_A6_Turbine_New_24115bf0",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环，来自载具音频清单。",
+        "runtimePath": "/media/49d0f2af2c5eb127e5de3e10ed24c2515d693747601b90172b9091d1b47dee1a.ogg",
+        "previewUrl": "/media/49d0f2af2c5eb127e5de3e10ed24c2515d693747601b90172b9091d1b47dee1a.ogg"
+      },
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "assetId": "SFX_AIR_AAG_25mm_GAU12_US",
+        "format": "OGG",
+        "bindingNote": "GAU-12 · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+        "previewUrl": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg"
+      },
+      {
+        "key": "SFX_GENERIC_ATGM_Missile_US",
+        "assetId": "SFX_GENERIC_ATGM_Missile_US",
+        "format": "OGG",
+        "bindingNote": "AGM-65H · 发射或投放，游戏事件音源。",
+        "runtimePath": "/media/c2383ec74fd346d9e9b387c958d37d904d95af5834788e44089ae3b89915ec32.ogg",
+        "previewUrl": "/media/c2383ec74fd346d9e9b387c958d37d904d95af5834788e44089ae3b89915ec32.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "GAU-12 · 弹着，游戏事件音源。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      },
+      {
+        "key": "SFX_Expl_MISSILE_AA-A2A-A2G_Medium",
+        "assetId": "SFX_Expl_MISSILE_AA-A2A-A2G_Medium",
+        "format": "OGG",
+        "bindingNote": "AGM-65H · 弹着，游戏事件音源。",
+        "runtimePath": "/media/22932097bba27205a7709db904d0b50e7e7febd847c2b9ac2e1029e5610cdff2.ogg",
+        "previewUrl": "/media/22932097bba27205a7709db904d0b50e7e7febd847c2b9ac2e1029e5610cdff2.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_AV8B_Plus",
+      "labRoute": "/play?mode=air-lab&unit=US_AV8B_Plus",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "AGM-65H 小牛导弹 × 4",
+        "副武器": "GAU-12 25mm 机炮 · 25 脉冲",
+        "玩法": "点选精打",
+        "主武器视野": "需实时视野",
+        "目标指示吊舱": "随构型携带"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        953,
+        943,
+        939,
+        932
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "AV-8B Plus的外观对照",
+        "evidence": "馆藏尺寸与模型的包围盒长度不同，挂载轮廓和鼻端基准尚未分离。",
+        "plannedFix": "在正侧视图中逐项核对雷达罩与外挂，另取有标注的增强型尺寸图后再评估。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立AV-8B Plus九维档案，区分公开资料和游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域影像，保留摄影署名与原始文件摘要。",
+        "核对 US_AV8B_Plus 的模型元数据、飞行和武器音源，登记点选精打的交互边界。"
+      ]
+    }
+  ]
+}

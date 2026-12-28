@@ -1,0 +1,197 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-UAV-RQ170-哨兵无人侦察机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "title": "RQ-170 哨兵无人侦察机",
+  "englishTitle": "RQ-170 Sentinel",
+  "category": "空中火力与无人机",
+  "role": "低可探测侦察与监视",
+  "manufacturer": "Lockheed Martin",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "角色",
+      "value": "侦察监视",
+      "note": "无人机系统"
+    },
+    {
+      "label": "研制",
+      "value": "洛克希德·马丁",
+      "note": "先进研制部门"
+    },
+    {
+      "label": "运用",
+      "value": "美国空军",
+      "note": "第 432 联队等"
+    },
+    {
+      "label": "外观",
+      "value": "飞翼",
+      "note": "参见识别图"
+    },
+    {
+      "label": "任务",
+      "value": "航线侦察",
+      "note": "游戏指令"
+    },
+    {
+      "label": "挂载",
+      "value": "无武装",
+      "note": "游戏构型"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "role",
+      "label": "任务",
+      "unit": ""
+    },
+    {
+      "key": "operator",
+      "label": "运用单位",
+      "unit": ""
+    },
+    {
+      "key": "airframe",
+      "label": "外形",
+      "unit": ""
+    }
+  ],
+  "variantDataNote": "仅列美国空军确认的任务和运用单位。外形参考公开照片和识别手册，尺寸、动力和续航均不取图中估算值。",
+  "variants": [
+    {
+      "code": "RQ-170",
+      "name": "Sentinel",
+      "role": "侦察、监视",
+      "operator": "美国空军第 432 联队、第 30 侦察中队",
+      "airframe": "无尾飞翼",
+      "servicePeriod": "服役年份待核",
+      "highlights": "美空军确认低可探测定位，未给出定型尺寸、动力和续航。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机载任务系统",
+        "equipment": "侦察与监视",
+        "note": "公开资料未列具体传感器型号。游戏按实时位置提供视野。"
+      }
+    ],
+    "hardpointsNote": "游戏无武装，不引入隐身或电子压制判定。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "游戏无武装"
+    ],
+    "avionicsAndFbw": [
+      "侦察监视设备，具体构成待核"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "灰色外观",
+        "variants": "RQ-170",
+        "notes": "关岛照片仅支持相对明暗关系，不推断涂层成分。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "沿用全球鹰循环。公开资料未核实原机的发动机声学参数。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_RQ170",
+        "displayName": "RQ-170 Sentinel",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_RQ170.json",
+        "armoryRoute": "/armory?unit=US_RQ170",
+        "measuredBoundsM": {
+          "width": 11.9901,
+          "height": 0.9392,
+          "length": 4.5038
+        },
+        "notes": "单机身网格，无对地武器。",
+        "realWorldRefM": {
+          "width": "—",
+          "height": "—",
+          "length": "—"
+        },
+        "scaleAccuracyNote": "官方资料未列定型尺寸，不从识别图或模型推算。",
+        "qualityStatus": "passed",
+        "originalTris": 3758,
+        "lod0Tris": 3758,
+        "lod1Tris": 2377,
+        "lod2Tris": 1346,
+        "drawCallsLod0": 1,
+        "parts": "hull",
+        "exhaustHardpoints": 0
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_Drone_GlobHaw",
+        "assetId": "audio:loop:v2:US_Drone_GlobHaw_e7292063",
+        "format": "OGG",
+        "bindingNote": "与全球鹰共用循环采样，非实机声纹（独立包已有）",
+        "runtimePath": "/media/e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475.ogg",
+        "previewUrl": "/media/e2db7d428a107f916c1eb2666dc14b2fdc27076d44e3fb17b98db7e678a8f475.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/无人机巡逻.mjs",
+      "unitId": "US_RQ170",
+      "labRoute": "/play?mode=air-lab&unit=US_RQ170",
+      "configPath": "src/程序化地图/固定翼侦察与支援档案.mjs",
+      "rendererPath": "src/程序化地图/实战/无人机指挥.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "sourceBuild": "steam-27085931",
+      "sourceUrl": "https://brokenarrowstats.com/unit/rq-170-sentinel-395/",
+      "currentValues": {
+        "任务": "单次航线侦察，飞完回原区",
+        "火力": "无武装",
+        "高空 / 低空视野": "1176 / 756 米（默认倍率）",
+        "中止 / 改派": "X 回原区，右键另行指派",
+        "首购 / 复飞": "180 / 40 点",
+        "低可探测": "仅档案记录，未启用判定"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "归档模型",
+        "title": "实机尺度和声纹",
+        "evidence": "元数据只有游戏包围盒，公开资料未核定实机尺寸。",
+        "plannedFix": "待有可复核的定型资料再校准，保留现有游戏尺度和替声。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-27",
+      "summary": "建立 RQ-170 九维档案。",
+      "changes": [
+        "区分关岛实拍、识别图、基地与机型对照。",
+        "记录单次航线侦察和移动视野，附原创示意图。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-UAV-RQ7-影子战术无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与沿革",
+      "description": "仅引用公开资料。各图的摄影署名与许可见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国陆军 TC 3-01.80，附录 F 图 F-15",
+          "url": "https://rdl.train.army.mil/catalog-ws/view/100.ATSC/9132D7F5-95A6-4723-A29E-B1D4B6F8E3CE-1456490341914/tc3_01x80.pdf#page=144",
+          "sourceUrl": "https://rdl.train.army.mil/catalog-ws/view/100.ATSC/9132D7F5-95A6-4723-A29E-B1D4B6F8E3CE-1456490341914/tc3_01x80.pdf#page=144",
+          "summary": "对照 RQ-7B 的机长、翼展、尾撑与推式螺旋桨。识别图只对应图示构型。",
+          "publisher": "U.S. Army",
+          "type": "PDF",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2017",
+          "takeaway": "对照 RQ-7B 的机长、翼展、尾撑与推式螺旋桨。识别图只对应图示构型。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国陆军 ODIN 装备库的 RQ-7 Shadow 条目",
+          "url": "https://odin.t2com.army.mil/WEG/Asset/af916751d5431b1a01f69e123a942f80",
+          "sourceUrl": "https://odin.t2com.army.mil/WEG/Asset/af916751d5431b1a01f69e123a942f80",
+          "summary": "区分 A 型早期交付和 B 型开始生产的时间。核对稳定式光电设备与视频回传。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "在线资料",
+          "takeaway": "区分 A 型早期交付和 B 型开始生产的时间。核对稳定式光电设备与视频回传。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国陆军在 Maple Resolve 14 演习中的影子分队",
+          "url": "https://www.army.mil/article/126776/buzzards_provide_eyes_in_the_sky_at_maple_resolve_14",
+          "sourceUrl": "https://www.army.mil/article/126776/buzzards_provide_eyes_in_the_sky_at_maple_resolve_14",
+          "summary": "说明地面分队怎样配合无人机。观察发射架与拦阻回收设备的不同作用。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2014",
+          "takeaway": "说明地面分队怎样配合无人机。观察发射架与拦阻回收设备的不同作用。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "美国陆军第 13 航空团第 2 营告别影子系统",
+          "url": "https://www.army.mil/article/275946/shadow_uas_retires_after_decades_of_service",
+          "sourceUrl": "https://www.army.mil/article/275946/shadow_uas_retires_after_decades_of_service",
+          "summary": "记录该单位的最后一次飞行和老兵回忆。该日期限于报道中的单位。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2024",
+          "takeaway": "记录该单位的最后一次飞行和老兵回忆。该日期限于报道中的单位。"
+        }
+      ]
+    }
+  ]
+}

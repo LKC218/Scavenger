@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-UAV-RQ7-影子战术无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "RQ-7 影子战术无人机",
+  "englishTitle": "RQ-7 Shadow",
+  "category": "空中火力与无人机",
+  "role": "近线侦察与地面图像回传",
+  "manufacturer": "AAI Corporation",
+  "primaryOperators": [
+    "美国陆军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "近线侦察",
+      "note": "战术无人机"
+    },
+    {
+      "label": "研制",
+      "value": "AAI",
+      "note": "美国"
+    },
+    {
+      "label": "翼展",
+      "value": "4.27 米",
+      "note": "图示 B 型"
+    },
+    {
+      "label": "机长",
+      "value": "3.40 米",
+      "note": "图示 B 型"
+    },
+    {
+      "label": "动力",
+      "value": "后推螺旋桨",
+      "note": "一副"
+    },
+    {
+      "label": "观测",
+      "value": "光电与红外",
+      "note": "机腹球形设备"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "单位编号未区分子型。尺寸仅与 TC 3-01.80 图示 B 型对读。",
+  "variants": [
+    {
+      "code": "RQ-7B（识别图构型）",
+      "name": "Shadow",
+      "engines": "单台发动机，推式螺旋桨",
+      "lengthOverallM": 3.4,
+      "wingspanM": 4.27,
+      "heightM": "未列",
+      "servicePeriod": "2000 年代至 2020 年代",
+      "highlights": "无武装，机腹观测设备与双尾撑"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机腹",
+        "equipment": "光电与红外观测设备",
+        "note": "游戏按本机在场位置更新可见范围。"
+      }
+    ],
+    "hardpointsNote": "所列为公开构型。照片中的挂载不决定本机游戏数值。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "未配武器"
+    ],
+    "avionicsAndFbw": [
+      "光电与红外观测设备"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "灰色机身",
+        "variants": "RQ-7B（识别图构型）",
+        "notes": "浅色机身、较暗的桨盘和金属发射架。图 06 中的红色地面标记不能转作常驻机身标徽。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "飞行",
+        "text": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_RQ7",
+        "displayName": "RQ-7 Shadow",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_RQ7.json",
+        "armoryRoute": "/armory?unit=US_RQ7",
+        "measuredBoundsM": {
+          "width": 4.1446,
+          "height": 0.941,
+          "length": 3.4003
+        },
+        "notes": "单位编号未区分子型。尺寸仅与 TC 3-01.80 图示 B 型对读。",
+        "realWorldRefM": {
+          "width": 4.27,
+          "height": "未列",
+          "length": 3.4
+        },
+        "scaleAccuracyNote": "单位编号未区分子型。尺寸仅与 TC 3-01.80 图示 B 型对读。",
+        "originalTris": 7901,
+        "lod0Tris": 7901,
+        "lod1Tris": 720,
+        "lod2Tris": 720,
+        "drawCallsLod0": 1,
+        "parts": "hull",
+        "exhaustHardpoints": 0
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "Light_Propeller_Drone",
+        "assetId": "audio:loop:v2:Light_Propeller_Drone_6d648c5b",
+        "format": "OGG",
+        "bindingNote": "轻型螺旋桨无人机共用飞行循环，仅核对正式声音清单，不作实机录音认定。",
+        "runtimePath": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg",
+        "previewUrl": "/media/562ff6598ce21b5a51c363ec19aed9d309072bbce9f05c0248fd14a182c932cc.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/无人机任务配置.mjs",
+      "unitId": "US_RQ7",
+      "labRoute": "/play?mode=air-lab&unit=US_RQ7",
+      "configPath": "src/程序化地图/固定翼侦察与支援档案.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "public/assets/audio/runtime-audio-manifest.json",
+      "patrolPath": "src/程序化地图/无人机巡逻.mjs",
+      "currentValues": {
+        "区域": "单区",
+        "火力": "无武装",
+        "定位": "近线侦察"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "外形尺寸",
+        "title": "机体子型与真实翼展",
+        "evidence": "单位编号未区分子型。尺寸仅与 TC 3-01.80 图示 B 型对读。",
+        "plannedFix": "取得带子型的来源后再评估翼展与尾部几何差异。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立RQ-7 影子资料，区分公开构型和游戏任务",
+      "changes": [
+        "登记 7 张 DVIDS 影像及来源",
+        "核对 US_RQ7 模型、声音与单区观察任务"
+      ]
+    }
+  ]
+}

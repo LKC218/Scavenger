@@ -1,0 +1,320 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-AC130J-幽灵骑士炮艇机",
+  "entryVersion": "1.2.0",
+  "updatedAt": "2026-12-27",
+  "title": "AC-130J 幽灵骑士炮艇机",
+  "englishTitle": "AC-130J Ghostrider",
+  "category": "空中火力与无人机",
+  "role": "近距空中支援、空中遮断和武装侦察",
+  "manufacturer": "Lockheed Martin",
+  "primaryOperators": [
+    "美国空军"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "平台",
+      "value": "C-130J",
+      "note": "高单翼"
+    },
+    {
+      "label": "动力",
+      "value": "4 台涡桨",
+      "note": "每副六叶"
+    },
+    {
+      "label": "乘员",
+      "value": "8 人",
+      "note": "美国空军资料表口径"
+    },
+    {
+      "label": "机炮",
+      "value": "30 mm",
+      "note": "左舷前部"
+    },
+    {
+      "label": "重炮",
+      "value": "105 mm",
+      "note": "左舷后部"
+    },
+    {
+      "label": "观测",
+      "value": "两套",
+      "note": "光电与红外"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    },
+    {
+      "key": "crew",
+      "label": "机组",
+      "unit": "人"
+    }
+  ],
+  "variantDataNote": "采用美空军机型资料表列示的公制值。公开资料的英制和公制尺寸折算有差异，游戏保留资产实测包围盒。",
+  "variants": [
+    {
+      "code": "AC-130J",
+      "name": "Ghostrider",
+      "engines": "4 × AE 2100D3",
+      "lengthOverallM": 29.3,
+      "wingspanM": 39.7,
+      "heightM": 11.9,
+      "crew": 8,
+      "servicePeriod": "2017 年形成初始作战能力",
+      "highlights": "高单翼、四副六叶桨，左舷双炮和两套光电与红外设备",
+      "enginePowerShpEach": 4700,
+      "mtowLb": 164000,
+      "rangeMi": 3000
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "左舷前部",
+        "equipment": "30 mm 机炮",
+        "note": "游戏中可提交有限点射或持续压制。"
+      },
+      {
+        "name": "左舷后部",
+        "equipment": "105 mm 榴弹炮",
+        "note": "游戏中单发射击，独立装填。"
+      },
+      {
+        "name": "机载观测",
+        "equipment": "光电与红外设备",
+        "note": "游戏中共享一条视轴，支持光学、白热与黑热。"
+      }
+    ],
+    "hardpointsNote": "这里只列出本轮实装设备。照片仅供辨认外观，游戏表现不代表真实武器性能。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "30 mm",
+      "105 mm"
+    ],
+    "avionicsAndFbw": [
+      "双光电与红外传感器",
+      "数字化驾驶舱"
+    ],
+    "countermeasures": []
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "低可视度灰",
+        "variants": "AC-130J",
+        "notes": "保留原归档的机体涂装。色票为游戏新增部件近似颜色。",
+        "swatches": [
+          {
+            "code": "桨叶",
+            "label": "深灰",
+            "hex": "#22292e"
+          },
+          {
+            "code": "炮架",
+            "label": "灰蓝",
+            "hex": "#525c62"
+          }
+        ]
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "机炮",
+        "text": "短促连续击发，稀疏弹着回传。"
+      },
+      {
+        "label": "榴弹炮",
+        "text": "单次厚重冲击及独立的弹着尾音，使用游戏音源。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_AC130J",
+        "displayName": "AC-130J Ghostrider",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_AC130J.json",
+        "armoryRoute": "/armory?unit=US_AC130J",
+        "measuredBoundsM": {
+          "width": 40.3349,
+          "height": 11.7156,
+          "length": 29.9954
+        },
+        "notes": "原模型只提供合并机身，外侧炮管和桨叶需要独立活动。",
+        "realWorldRefM": {
+          "width": 39.7,
+          "height": 11.9,
+          "length": 29.3
+        },
+        "scaleAccuracyNote": "归档尺寸与公开尺寸分别记录，动件不改变游戏碰撞体。",
+        "originalTris": 83561,
+        "lod0Tris": 33083,
+        "lod1Tris": 4178,
+        "lod2Tris": 1347,
+        "drawCallsLod0": 4,
+        "parts": "原模型 hull，运行时增加桨叶、炮管与光电球",
+        "exhaustHardpoints": 4,
+        "qualityStatus": "partial"
+      },
+      {
+        "unitId": "US_AC130_Base",
+        "displayName": "Base（旧模型，双炮兼容）",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_AC130_Base.json",
+        "armoryRoute": "/armory?unit=US_AC130_Base",
+        "measuredBoundsM": {
+          "width": 40.3413,
+          "height": 11.4441,
+          "length": 29.6574
+        },
+        "notes": "仅用于兼容旧标识，形状保留独立包围盒。",
+        "realWorldRefM": {
+          "width": "—",
+          "height": "—",
+          "length": "—"
+        },
+        "scaleAccuracyNote": "旧模型沿用 J 型任务。",
+        "qualityStatus": "passed",
+        "originalTris": 179879,
+        "lod0Tris": 14255,
+        "lod1Tris": 4138,
+        "lod2Tris": 1341,
+        "drawCallsLod0": 3,
+        "parts": "hull",
+        "exhaustHardpoints": 4
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_AC-130",
+        "assetId": "audio:loop:v2:US_AC-130_fa646521",
+        "format": "OGG",
+        "bindingNote": "炮艇家族共用的涡桨循环（独立包已有）",
+        "runtimePath": "/media/2d8db19fe9909bd060db0189e1f735616aa33cf4ca9b2d2857cf5758dcc1f85d.ogg",
+        "previewUrl": "/media/2d8db19fe9909bd060db0189e1f735616aa33cf4ca9b2d2857cf5758dcc1f85d.ogg"
+      },
+      {
+        "key": "SFX_VEH_AUTOCANNON_30mm_Bushmaster2_US",
+        "assetId": "SFX_VEH_AUTOCANNON_30mm_Bushmaster2_US",
+        "format": "OGG",
+        "bindingNote": "30 mm 机炮击发，借用车载单发（依赖正式库 V8）",
+        "runtimePath": "/media/96efdea23497fe493cdf5448e89f3c4ba06cfc3045cb6ada8e048efafbd2d4be.ogg",
+        "previewUrl": "/media/96efdea23497fe493cdf5448e89f3c4ba06cfc3045cb6ada8e048efafbd2d4be.ogg"
+      },
+      {
+        "key": "SFX_Explosion_30mm_RadioFuse",
+        "assetId": "SFX_Explosion_30mm_RadioFuse",
+        "format": "OGG",
+        "bindingNote": "30 mm 弹着，借用独立爆声（依赖正式库 V8）",
+        "runtimePath": "/media/1308772ded1dfca55e25b2cb85ca7a179bb04a5bc257dfa1c3a4c72a1d1df80d.ogg",
+        "previewUrl": "/media/1308772ded1dfca55e25b2cb85ca7a179bb04a5bc257dfa1c3a4c72a1d1df80d.ogg"
+      },
+      {
+        "key": "SFX_GENERIC_105mm_GenericUS",
+        "assetId": "SFX_GENERIC_105mm_GenericUS",
+        "format": "OGG",
+        "bindingNote": "105 mm 击发（依赖正式库 V8）",
+        "runtimePath": "/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg",
+        "previewUrl": "/media/b886d6010304bec0a680b7e5aab13cfc0f10bc573fa18a3a24a1a9b0633ce331.ogg"
+      },
+      {
+        "key": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "assetId": "SFX_Expl_ROUND_SHELL_OBUS_80-105",
+        "format": "OGG",
+        "bindingNote": "105 mm 弹着（依赖正式库 V8）",
+        "runtimePath": "/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg",
+        "previewUrl": "/media/4e7883d2253b4d08c43a4994e57ee128f69e99e62b21f9be65421e9dda1e4038.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/AC130J侧射.mjs",
+      "unitId": "US_AC130J",
+      "labRoute": "/play?mode=air-lab&unit=US_AC130J",
+      "configPath": "src/程序化地图/固定翼炮艇档案.mjs",
+      "rendererPath": "src/程序化地图/AC130J机体.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "sourceBuild": "steam-27085931",
+      "sourceUrl": "https://brokenarrowstats.com/unit/ac-130-301/",
+      "airframePath": "src/程序化地图/固定翼炮艇构型.mjs",
+      "optionIds": [
+        2071
+      ],
+      "currentValues": {
+        "固定挂载": "30 / 105 mm",
+        "备弹": "1000 / 100 发",
+        "光电内切炮": "1 / 2",
+        "光电火控": "O",
+        "热像切换": "N",
+        "首购 / 复飞": "150 / 33 点",
+        "兼容身份": "US_AC130_Base 与 J 型共用整备资格"
+      }
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "AUDIO-01",
+        "status": "待听审",
+        "location": "光电回传",
+        "title": "不同设备的重炮低频",
+        "evidence": "已核对游戏总线录音。",
+        "plannedFix": "在耳机和外放设备上复核音量与尾音。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.2.0",
+      "date": "2026-12-27",
+      "summary": "区分默认双炮与 U 型三炮。",
+      "changes": [
+        "补记 Base 兼容模型、机身选项 2071 和统一费用。",
+        "复核实机数据、五张原图和五条声源。"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-26",
+      "summary": "更换机炮与弹着采样，核对分口径曳光和光电切换",
+      "changes": [
+        "保留逐发原声衰减，弹着使用独立 30 mm 爆声",
+        "侧射双炮按投影显示亮芯、光晕和收束尾迹"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "核对左舷双炮、六叶桨、光电设备与声音来源",
+      "changes": [
+        "保留原归档，对照本机合并网格",
+        "登记五张美国空军照片和四条音效"
+      ]
+    }
+  ]
+}

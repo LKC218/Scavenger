@@ -1,0 +1,133 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-UAV-RQ170-哨兵无人侦察机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "机型与沿革",
+      "description": "公开资料按年份和型号分别核对。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 · RQ-170 Sentinel",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/2796993/rq-170-sentinel/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/2796993/rq-170-sentinel/",
+          "summary": "确认研制单位、低可探测属性、侦察监视任务与两个运用单位。未给出定型尺寸与动力参数。",
+          "publisher": "U.S. Air Force",
+          "org": "U.S. Air Force",
+          "year": "在线资料",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "确认研制单位、低可探测属性、侦察监视任务与两个运用单位。未给出定型尺寸与动力参数。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "关岛实拍的作者与许可",
+          "url": "https://commons.wikimedia.org/wiki/File:USAF_RQ-170_photograph.webp",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:USAF_RQ-170_photograph.webp",
+          "summary": "照片经信息公开程序取得，作者为美空军。Commons 标注为美国联邦职务作品。",
+          "publisher": "Wikimedia Commons / U.S. Air Force",
+          "org": "Wikimedia Commons / U.S. Air Force",
+          "year": "2018",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "照片经信息公开程序取得，作者为美空军。Commons 标注为美国联邦职务作品。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国陆军 · TC 3-01.80 Visual Aircraft Recognition",
+          "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN3274_TC%203-01x80%20FINAL%20WEB.pdf",
+          "sourceUrl": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN3274_TC%203-01x80%20FINAL%20WEB.pdf",
+          "summary": "识别手册仅作轮廓参照。图 02 为公开图版，手册 PDF 仅列在线链接。",
+          "publisher": "Headquarters, Department of the Army",
+          "org": "Headquarters, Department of the Army",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "识别手册",
+          "takeaway": "识别手册仅作轮廓参照。图 02 为公开图版，手册 PDF 仅列在线链接。"
+        }
+      ]
+    },
+    {
+      "groupId": "photo",
+      "title": "实拍与识别图",
+      "description": "许可、作者和下载件逐图登记。使用美国国防部影像不表示该机构支持本项目。The appearance of U.S. Department of Defense (DoD) visual information does not imply or constitute DoD endorsement.",
+      "items": [
+        {
+          "id": "SRC-04",
+          "title": "关岛安德森空军基地的 RQ-170 正面照",
+          "url": "https://www.twz.com/21339/reporters-had-a-surprise-close-encounter-with-an-rq-170-sentinel-at-vandenberg-afb",
+          "sourceUrl": "https://www.twz.com/21339/reporters-had-a-surprise-close-encounter-with-an-rq-170-sentinel-at-vandenberg-afb",
+          "summary": "中央隆起和深色开口、两侧机翼向外变薄。",
+          "publisher": "U.S. Air Force · 由 Joseph Trevithick 经 FOIA 获取",
+          "org": "U.S. Air Force · 由 Joseph Trevithick 经 FOIA 获取",
+          "year": "2018 年报道",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "中央隆起和深色开口、两侧机翼向外变薄。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "陆军识别手册中的飞翼示意，图中尺寸不作定型依据",
+          "url": "https://commons.wikimedia.org/wiki/File:RQ-170_from_US_Army_recognition_manual.jpg",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:RQ-170_from_US_Army_recognition_manual.jpg",
+          "summary": "俯视后掠轮廓、示意图与关岛实拍分开阅读。",
+          "publisher": "Headquarters, Department of the Army",
+          "org": "Headquarters, Department of the Army",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "俯视后掠轮廓、示意图与关岛实拍分开阅读。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "内华达州克里奇空军基地重铺后的跑道，画面中没有飞机",
+          "url": "https://www.dvidshub.net/image/9437797/creech-afb-completes-fastest-non-emergency-runway-paving-project-air-force-history",
+          "sourceUrl": "https://www.dvidshub.net/image/9437797/creech-afb-completes-fastest-non-emergency-runway-paving-project-air-force-history",
+          "summary": "跑道中线、第 432 联队驻地环境。",
+          "publisher": "Senior Airman Renee Blundon",
+          "org": "Senior Airman Renee Blundon",
+          "year": "2025",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "跑道中线、第 432 联队驻地环境。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "同一基地的 MQ-9，可辨认机尾螺旋桨和外倾尾翼",
+          "url": "https://www.dvidshub.net/image/6437909/desert-sunset-over-creech-afb",
+          "sourceUrl": "https://www.dvidshub.net/image/6437909/desert-sunset-over-creech-afb",
+          "summary": "用于比较外形、画面中的飞机为 MQ-9。",
+          "publisher": "Staff Sgt. Lauren Silverthorne-Frost",
+          "org": "Staff Sgt. Lauren Silverthorne-Frost",
+          "year": "2020",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "用于比较外形、画面中的飞机为 MQ-9。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "此组只用于游戏数值，不用于判定实机性能。",
+      "items": [
+        {
+          "id": "SRC-08",
+          "title": "Broken Arrow Stats · RQ-170 Sentinel",
+          "url": "https://brokenarrowstats.com/unit/rq-170-sentinel-395/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/rq-170-sentinel-395/",
+          "summary": "核对侦察机原站报价与光学字段，实战视野按本仓迷雾规则派生。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "2026",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对侦察机原站报价与光学字段，实战视野按本仓迷雾规则派生。"
+        }
+      ]
+    }
+  ]
+}

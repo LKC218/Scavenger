@@ -1,0 +1,270 @@
+{
+  "schemaVersion": "weapon-vault-spec-v1",
+  "weaponId": "WPN-AIR-F35A-闪电II常规型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "title": "F-35A 闪电 II 常规起降型",
+  "englishTitle": "F-35A Lightning II",
+  "category": "空中火力与无人机",
+  "role": "常规起降多用途战斗机",
+  "manufacturer": "Lockheed Martin",
+  "primaryOperators": [
+    "美国空军等"
+  ],
+  "headlineMetrics": [
+    {
+      "label": "用途",
+      "value": "多用途战斗机",
+      "note": "F-35A"
+    },
+    {
+      "label": "乘员",
+      "value": "1 人",
+      "note": "实机资料"
+    },
+    {
+      "label": "起降",
+      "value": "常规跑道",
+      "note": "实机资料"
+    },
+    {
+      "label": "动力",
+      "value": "一台 F135",
+      "note": "实机资料"
+    },
+    {
+      "label": "翼展",
+      "value": "约 10.7 米",
+      "note": "实机资料"
+    },
+    {
+      "label": "机炮",
+      "value": "内置 25 毫米",
+      "note": "实机资料"
+    }
+  ],
+  "variantColumns": [
+    {
+      "key": "code",
+      "label": "型号",
+      "unit": ""
+    },
+    {
+      "key": "engines",
+      "label": "动力",
+      "unit": ""
+    },
+    {
+      "key": "lengthOverallM",
+      "label": "机长",
+      "unit": "m"
+    },
+    {
+      "key": "wingspanM",
+      "label": "翼展",
+      "unit": "m"
+    },
+    {
+      "key": "heightM",
+      "label": "机高",
+      "unit": "m"
+    }
+  ],
+  "variantDataNote": "机体尺寸、空重及最大重量等级采用洛克希德·马丁 2021 年三型对照表。机高包含地面状态，运行机体的包围盒反映静态模型，起落架姿态会改变高度。",
+  "variants": [
+    {
+      "code": "F-35A",
+      "name": "F-35A Lightning II",
+      "engines": "F135-PW-100",
+      "lengthOverallM": 15.7,
+      "wingspanM": 10.7,
+      "heightM": 4.38,
+      "emptyWeightLb": 29300,
+      "maxWeightClassLb": 70000,
+      "internalFuelLb": 18250,
+      "weaponsPayloadLb": 18000,
+      "maxMach": 1.6,
+      "thrustLbf": 40000,
+      "rangeNmAbove": 1200,
+      "servicePeriod": "2016 年美国空军宣布形成初始作战能力",
+      "highlights": "对照图 01 机背与图 05 斜后方，双垂尾之间只有一处发动机喷口。图 04、05 展示地面装载与空中开舱的不同姿态，适合核对释放点。图 06 是展开起落架后的前向参照。"
+    }
+  ],
+  "loadoutSpec": {
+    "stations": [
+      {
+        "name": "机内",
+        "equipment": "GAU-22/A 四管机炮",
+        "note": "实机 25 毫米，游戏按脉冲结算。"
+      },
+      {
+        "name": "机腹及翼下",
+        "equipment": "内埋与外挂",
+        "note": "图 04 展示两种装载位置。"
+      },
+      {
+        "name": "游戏左右舱",
+        "equipment": "每侧四枚 GBU-53",
+        "note": "同侧各弹共用该侧出口。"
+      }
+    ],
+    "hardpointsNote": "图 04 的埃格林基地飞机同时使用内部与外部装载，图 05 只证明舱门在飞行展示中打开。八枚小直径弹来自游戏两组选项，实拍没有确认这个组合的认证或使用情况。"
+  },
+  "armamentAndSurvivability": {
+    "defensiveWeapons": [
+      "机内 GAU-22/A 四管 25 毫米机炮"
+    ],
+    "avionicsAndFbw": [
+      "战术数据链、机载传感器与信息融合",
+      "头盔显示与任务信息呈现"
+    ],
+    "countermeasures": [
+      "低可探测外形和内置武器有助于保持外部轮廓。照片不能测量雷达散射特性，游戏不以此授予额外视野。"
+    ]
+  },
+  "paintAndAcoustics": {
+    "paintSchemes": [
+      {
+        "name": "实拍涂装对照",
+        "variants": "F-35A",
+        "notes": "图 01 的深灰机背、图 03 的浅色警示三角与图 06 进气口周围的明暗差可供对照。表演队与空军国民警卫队涂装来自不同单位。",
+        "swatches": []
+      }
+    ],
+    "acousticNotes": [
+      {
+        "label": "声画参照",
+        "text": "图 02 只有一个发动机亮点。游戏机炮借用已有 GAU-12 声音，射击节奏与弹量按 GAU-22 的游戏配置给出，未采到其专用录音。"
+      },
+      {
+        "label": "游戏音源",
+        "text": "声音映射反映游戏事件，未据此反推实机频谱。"
+      }
+    ]
+  },
+  "scavengerMapping": {
+    "models": [
+      {
+        "unitId": "US_F35A",
+        "displayName": "F-35A",
+        "metaPath": "public/assets/vehicles-v3/v2/meta/US_F35A.json",
+        "armoryRoute": "/armory?unit=US_F35A",
+        "measuredBoundsM": {
+          "width": 10.6285,
+          "height": 3.4444,
+          "length": 15.6926
+        },
+        "notes": "机体版的翼下外观无法反映舱内余量。照片中的舱门运动不属于已验证的模型动画。",
+        "realWorldRefM": {
+          "width": 10.7,
+          "height": 4.38,
+          "length": 15.7
+        },
+        "scaleAccuracyNote": "机体尺寸、空重及最大重量等级采用洛克希德·马丁 2021 年三型对照表。机高包含地面状态，运行机体的包围盒反映静态模型，起落架姿态会改变高度。",
+        "originalTris": 22757,
+        "lod0Tris": 13826,
+        "lod1Tris": 1515,
+        "lod2Tris": 1349,
+        "drawCallsLod0": 3,
+        "parts": "hull",
+        "exhaustHardpoints": 1
+      }
+    ],
+    "audioAssets": [
+      {
+        "key": "US_F35_Turbine_New",
+        "assetId": "audio:loop:v2:US_F35_Turbine_New_babb328e",
+        "format": "OGG",
+        "bindingNote": "游戏飞行循环。按机体播放，和武器事件分开计量。",
+        "runtimePath": "/media/6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7.ogg",
+        "previewUrl": "/media/6755366ea0b66694df0373fb01cbc21b433ac80069291e33627a2a7f055de3f7.ogg"
+      },
+      {
+        "key": "BA_DropBomb",
+        "assetId": "BA_DropBomb",
+        "format": "OGG",
+        "bindingNote": "GBU-53 · 发射或投放。",
+        "runtimePath": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg",
+        "previewUrl": "/media/7edd062e56362a807bee12c9dadaf0547170429361404413523dc67ad6c62b6a.ogg"
+      },
+      {
+        "key": "SFX_Explosion_Cruise_Ballistic_Small",
+        "assetId": "SFX_Explosion_Cruise_Ballistic_Small",
+        "format": "OGG",
+        "bindingNote": "GBU-53 · 弹着。",
+        "runtimePath": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg",
+        "previewUrl": "/media/c0ce0bd5f30fb69e761aa3b13a57496c99f077eed18c7594dc1fb055f390c111.ogg"
+      },
+      {
+        "key": "BA_Whistle_Bomb_Small",
+        "assetId": "BA_Whistle_Bomb_Small",
+        "format": "OGG",
+        "bindingNote": "GBU-53 · 下落哨音。",
+        "runtimePath": "/media/02a9c9fbebde4ce3028a1fa9141ac0ac2fb7b1ef0f8863a418ded0fa389d7828.ogg",
+        "previewUrl": "/media/02a9c9fbebde4ce3028a1fa9141ac0ac2fb7b1ef0f8863a418ded0fa389d7828.ogg"
+      },
+      {
+        "key": "SFX_AIR_AAG_25mm_GAU12_US",
+        "assetId": "SFX_AIR_AAG_25mm_GAU12_US",
+        "format": "OGG",
+        "bindingNote": "GAU-22 · 发射或投放。借用已有 GAU-12 机炮声，非 GAU-22 专属录音。",
+        "runtimePath": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg",
+        "previewUrl": "/media/b30b3c0a7f08ca8ea444aed092a6e38db2ec9b0f4b23297a02926a3c041b2105.ogg"
+      },
+      {
+        "key": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "assetId": "SFX_Explosion_20-30mm_SupFAST_HE",
+        "format": "OGG",
+        "bindingNote": "GAU-22 · 弹着。",
+        "runtimePath": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg",
+        "previewUrl": "/media/0863ed9dc9cf18bcd8fccf8716fd016b0e4738862c85d08051a8bf9ef121bf84.ogg"
+      }
+    ],
+    "gameplayConfig": {
+      "module": "src/程序化地图/战术支援武器工厂.mjs",
+      "unitId": "US_F35A",
+      "labRoute": "/play?mode=air-lab&unit=US_F35A",
+      "configPath": "src/程序化地图/固定翼战术支援档案.mjs",
+      "rendererPath": "src/程序化地图/固定翼挂架.mjs",
+      "balancePath": "src/程序化地图/数值基底与倍率规范.mjs",
+      "audioPath": "src/程序化地图/载具空间音效.mjs",
+      "engineManifest": "public/assets/audio/runtime-audio-manifest.json",
+      "currentValues": {
+        "主武器": "GBU-53 StormBreaker × 8",
+        "副武器": "GAU-22 25 mm 机炮 · 18 脉冲",
+        "玩法": "内置小直径弹多点精投",
+        "主武器视野": "需要实时视野",
+        "副武器视野": "允许坐标攻击",
+        "目标指示吊舱": "未选装外置吊舱",
+        "首购 / 复飞": "280 / 62 点（默认倍率）"
+      },
+      "sourceBuild": "steam-27085931",
+      "optionIds": [
+        1031,
+        1036
+      ]
+    },
+    "phase2Backlog": [
+      {
+        "priority": "P2",
+        "id": "MODEL-01",
+        "status": "待核对",
+        "location": "模型与实拍",
+        "title": "F-35A 换模及载荷复核",
+        "evidence": "机体版的翼下外观无法反映舱内余量。照片中的舱门运动不属于已验证的模型动画。",
+        "plannedFix": "分左右出口检查离架事件，复核机炮声音替代标注，以及换模后已投弹药不回填。"
+      }
+    ]
+  },
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-26",
+      "summary": "建立 F-35A 九维档案，分列实机资料与游戏构型。",
+      "changes": [
+        "收录六张 DVIDS 公有领域照片、摄影署名、高清文件与摘要。",
+        "核对 US_F35A 的机体外廓、内置小直径弹多点精投、槽位编号与游戏音源。"
+      ]
+    }
+  ]
+}

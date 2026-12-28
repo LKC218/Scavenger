@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-UAV-MQ1C-灰鹰无人机",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与沿革",
+      "description": "仅引用公开资料。各图的摄影署名与许可见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国陆军 MQ-1C Gray Eagle 系统资料",
+          "url": "https://www.army.mil/article/137593/mq_1c_gray_eagle_unmanned_aircraft_system_uas",
+          "sourceUrl": "https://www.army.mil/article/137593/mq_1c_gray_eagle_unmanned_aircraft_system_uas",
+          "summary": "核对基础型尺寸、重油发动机及侦察、通信中继和武器载荷。不要套用到后来的增程型。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2014",
+          "takeaway": "核对基础型尺寸、重油发动机及侦察、通信中继和武器载荷。不要套用到后来的增程型。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国陆军在塔吉试用 MQ-1C 的报道",
+          "url": "https://www.army.mil/article/48677/army_unit_flies_new_unmanned_aircraft_in_iraq",
+          "sourceUrl": "https://www.army.mil/article/48677/army_unit_flies_new_unmanned_aircraft_in_iraq",
+          "summary": "早期部队如何与航空旅协作。试用时间早于后续普遍列装。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2010",
+          "takeaway": "早期部队如何与航空旅协作。试用时间早于后续普遍列装。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国陆军在阿拉斯加拍摄的灰鹰",
+          "url": "https://www.dvidshub.net/image/2535867/gray-eagle",
+          "sourceUrl": "https://www.dvidshub.net/image/2535867/gray-eagle",
+          "summary": "核实飞行照片的时间地点。图 06 用于观察长翼及起落架布局。",
+          "publisher": "U.S. Army",
+          "type": "网页",
+          "access": "公开在线查阅",
+          "org": "U.S. Army",
+          "year": "2016",
+          "takeaway": "核实飞行照片的时间地点。图 06 用于观察长翼及起落架布局。"
+        }
+      ]
+    }
+  ]
+}

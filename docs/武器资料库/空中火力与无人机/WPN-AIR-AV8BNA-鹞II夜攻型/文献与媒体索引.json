@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-AV8BNA-鹞II夜攻型",
+  "entryVersion": "1.0.0",
+  "updatedAt": "2026-12-26",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料与影像",
+      "description": "据来源单位、年份和构型分别核对。图库另列每张实拍的原始说明与署名。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "波音航空史年表，第 71 页及 1992 至 1993 年条目",
+          "url": "https://www.boeing.com/content/dam/boeing/v2/company/history/pdf/Boeing-Chronology.pdf#page=71",
+          "sourceUrl": "https://www.boeing.com/content/dam/boeing/v2/company/history/pdf/Boeing-Chronology.pdf#page=71",
+          "summary": "记录夜间攻击构型与 Plus 的首飞日期，以及美国海军陆战队接收作战型 Plus 的时间。首飞、生产与交付分开统计。",
+          "publisher": "Boeing",
+          "org": "Boeing",
+          "year": "2024",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "记录夜间攻击构型与 Plus 的首飞日期，以及美国海军陆战队接收作战型 Plus 的时间。首飞、生产与交付分开统计。"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国海军陆战队《突击支援》AV-8B 机型表",
+          "url": "https://www.marines.mil/Portals/1/Publications/MCWP%203-24%20Assault%20Support.pdf#page=35",
+          "sourceUrl": "https://www.marines.mil/Portals/1/Publications/MCWP%203-24%20Assault%20Support.pdf#page=35",
+          "summary": "区分昼间、夜间与雷达型的感知设备。表内还列出 GAU-12 与多种火箭、导弹，不能据其确认游戏的具体弹数。",
+          "publisher": "USMC",
+          "org": "USMC",
+          "year": "历史资料",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "区分昼间、夜间与雷达型的感知设备。表内还列出 GAU-12 与多种火箭、导弹，不能据其确认游戏的具体弹数。"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国海军 AV-8B 标准特性表，第 2 至 5 页",
+          "url": "https://www.history.navy.mil/content/dam/nhhc/research/histories/naval-aviation/naval-aircraft/current-aircraft-inventory/pdf/av-8b.pdf#page=2",
+          "sourceUrl": "https://www.history.navy.mil/content/dam/nhhc/research/histories/naval-aviation/naval-aircraft/current-aircraft-inventory/pdf/av-8b.pdf#page=2",
+          "summary": "三视图、起落架、四个可转向喷口、挂点和炮舱。表中采用早期 F402-RR-406 发动机，不能直接代表后续改型。",
+          "publisher": "NHHC / NAVAIR",
+          "org": "NHHC / NAVAIR",
+          "year": "历史资料",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "三视图、起落架、四个可转向喷口、挂点和炮舱。表中采用早期 F402-RR-406 发动机，不能直接代表后续改型。"
+        },
+        {
+          "id": "SRC-04",
+          "title": "邓斯福德机场历史学会的第二代鹞式回顾",
+          "url": "https://dunsfoldairfield.org/harrier-part-3-of-3/",
+          "sourceUrl": "https://dunsfoldairfield.org/harrier-part-3-of-3/",
+          "summary": "辅助辨认机鼻上方的红外设备外罩和 Plus 的加长机鼻。其夜间攻击型服役年份和新造数量属于二手史料。",
+          "publisher": "Dunsfold Airfield History Society",
+          "org": "Dunsfold Airfield History Society",
+          "year": "2018",
+          "access": "公开在线查阅",
+          "type": "网页",
+          "takeaway": "辅助辨认机鼻上方的红外设备外罩和 Plus 的加长机鼻。其夜间攻击型服役年份和新造数量属于二手史料。"
+        },
+        {
+          "id": "SRC-05",
+          "title": "美国海军陆战队航空规划，AV-8B 装备页",
+          "url": "https://www.aviation.marines.mil/Portals/11/Documents/2017%20Marine%20Aviation%20Plan.pdf?ver=2017-03-23-102943-260#page=234",
+          "sourceUrl": "https://www.aviation.marines.mil/Portals/11/Documents/2017%20Marine%20Aviation%20Plan.pdf?ver=2017-03-23-102943-260#page=234",
+          "summary": "提供 F402-RR-408、重量、七个挂点及公开航电设备清单。所列包括机队内多种设备，单机装配因批次和任务而异。",
+          "publisher": "USMC",
+          "org": "USMC",
+          "year": "2017",
+          "access": "公开在线查阅",
+          "type": "公开 PDF",
+          "takeaway": "提供 F402-RR-408、重量、七个挂点及公开航电设备清单。所列包括机队内多种设备，单机装配因批次和任务而异。"
+        },
+        {
+          "id": "SRC-06",
+          "title": "米拉马尔航展的 23 号鹞式侧面",
+          "url": "https://www.dvidshub.net/image/2876232/harrier-demonstrates-capabilities-during-2016-mcas-miramar-air-show",
+          "sourceUrl": "https://www.dvidshub.net/image/2876232/harrier-demonstrates-capabilities-during-2016-mcas-miramar-air-show",
+          "summary": "公开图注只确认到 AV-8B。可结合本组图 01 比较短机鼻顶部和鼻尖。",
+          "publisher": "Pfc. Liah Smuin, Marine Corps Air Station Miramar",
+          "org": "Pfc. Liah Smuin, Marine Corps Air Station Miramar",
+          "year": "2016",
+          "access": "公开在线查阅",
+          "type": "照片",
+          "takeaway": "公开图注只确认到 AV-8B。可结合本组图 01 比较短机鼻顶部和鼻尖。"
+        },
+        {
+          "id": "SRC-07",
+          "title": "米拉马尔航展鹞式飞行展示",
+          "url": "https://www.dvidshub.net/video/484700/2016-mcas-miramar-air-show-av-8b-harrier-demo-30-sec",
+          "sourceUrl": "https://www.dvidshub.net/video/484700/2016-mcas-miramar-air-show-av-8b-harrier-demo-30-sec",
+          "summary": "同场航展记录，适合对照悬停与前飞的姿态变化。视频未明确细分改型。",
+          "publisher": "DVIDS",
+          "org": "DVIDS",
+          "year": "2016",
+          "access": "公开在线查阅",
+          "type": "视频",
+          "takeaway": "同场航展记录，适合对照悬停与前飞的姿态变化。视频未明确细分改型。"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "与实机考据分列。",
+      "items": [
+        {
+          "id": "GAME-01",
+          "title": "Broken Arrow Stats · steam-27085931",
+          "url": "https://brokenarrowstats.com/unit/av-8b-night-attack-160/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/av-8b-night-attack-160/",
+          "summary": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "游戏版本资料",
+          "access": "公开在线查阅",
+          "type": "游戏构型",
+          "takeaway": "仅供核对游戏装备选项、价格和弹药份数，站点构型不作为实机载荷证明。"
+        }
+      ]
+    }
+  ]
+}

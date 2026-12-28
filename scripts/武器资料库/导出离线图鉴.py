@@ -433,6 +433,15 @@ OFFLINE_JS = r"""
     if (state.activeTab === 'sling') {
       if (spec.loadoutSpec) {
         const lo = spec.loadoutSpec;
+        if (lo.stations?.length) {
+          return `<div class="wv-panel"><article class="wv-card ui-pod">
+            <div class="wv-card-head"><h2>任务设备与安装位置</h2></div>
+            <p class="wv-photo-caption">${escHtml(lo.hardpointsNote)}</p>
+            <div class="wv-grid-2">${lo.stations.map(station => `
+              <div class="wv-subbox"><h3>${escHtml(station.name)} · ${escHtml(station.equipment)}</h3>
+              <p class="wv-photo-caption">${escHtml(station.note)}</p></div>`).join('')}</div>
+          </article></div>`;
+        }
         const gun = lo.gun || {};
         const weaponPhotos = (gallery.items || []).filter((it) => it.bucket === '武器与挂载');
         return `
@@ -693,8 +702,26 @@ OFFLINE_JS = r"""
 """
 
 
+def _offline_tokens() -> str:
+    """保留界面令牌与随附许可，避免 file:// 离线打开时去磁盘根目录查找字体。"""
+    folder = ROOT / "public/assets/ui/field-terminal"
+    css = TOKEN_CSS_PATH.read_text(encoding="utf-8")
+    licenses = []
+    for font, license_name in (("anybody", "anybody"), ("martian-mono", "martian-mono"), ("field-sc", "noto-sans-sc")):
+        url = f"/public/assets/ui/field-terminal/{font}.woff2"
+        if url not in css:
+            continue
+        encoded = base64.b64encode((folder / f"{font}.woff2").read_bytes()).decode("ascii")
+        css = css.replace(url, "data:font/woff2;base64," + encoded)
+        license_text = (folder / f"{license_name}-LICENSE.txt").read_text(encoding="utf-8")
+        licenses.append(f"/* {font}.woff2\n{license_text}\n*/")
+    if re.search(r"url\(\s*['\"]?/", css):
+        raise ValueError("离线图鉴存在未内嵌的界面令牌资源")
+    return "\n".join([css, *licenses])
+
+
 def render_html(payload: dict, vault_ver: str) -> str:
-    token_css = TOKEN_CSS_PATH.read_text(encoding="utf-8")
+    token_css = _offline_tokens()
     app_css = APP_CSS_PATH.read_text(encoding="utf-8")
     data_json = _json_for_script_tag(payload)
     title = html.escape(f"Scavenger 武器研究档案离线单文件图鉴 v{vault_ver}")

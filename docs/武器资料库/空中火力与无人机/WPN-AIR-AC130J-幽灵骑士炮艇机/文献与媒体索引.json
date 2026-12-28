@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "weapon-vault-refs-v1",
+  "weaponId": "WPN-AIR-AC130J-幽灵骑士炮艇机",
+  "entryVersion": "1.2.0",
+  "updatedAt": "2026-12-27",
+  "groups": [
+    {
+      "groupId": "official",
+      "title": "公开机型资料",
+      "description": "原文均在线查阅。影像出处见图库清单。",
+      "items": [
+        {
+          "id": "SRC-01",
+          "title": "美国空军 AC-130J 机型资料表",
+          "url": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/467756/ac-130j-ghostrider/",
+          "sourceUrl": "https://www.af.mil/About-Us/Fact-Sheets/Display/Article/467756/ac-130j-ghostrider/",
+          "summary": "动力、传感器、机组及型号沿革",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开网页",
+          "org": "U.S. Air Force",
+          "year": "在线资料",
+          "takeaway": "动力、传感器、机组及型号沿革"
+        },
+        {
+          "id": "SRC-02",
+          "title": "美国空中机动司令部 C-130 系列资料表",
+          "url": "https://www.amc.af.mil/About-Us/Fact-Sheets/Display/Article/2848932/c-130-hercules/",
+          "sourceUrl": "https://www.amc.af.mil/About-Us/Fact-Sheets/Display/Article/2848932/c-130-hercules/",
+          "summary": "J 型六叶复合桨",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开网页",
+          "org": "U.S. Air Force",
+          "year": "在线资料",
+          "takeaway": "J 型六叶复合桨"
+        },
+        {
+          "id": "SRC-03",
+          "title": "美国空军第 4 特种作战中队接收首架 J 型",
+          "url": "https://www.af.mil/News/Article-Display/Article/1783946/4th-special-operations-squadron-receives-first-ac-130j-ghostrider/",
+          "sourceUrl": "https://www.af.mil/News/Article-Display/Article/1783946/4th-special-operations-squadron-receives-first-ac-130j-ghostrider/",
+          "summary": "换装背景",
+          "publisher": "U.S. Air Force",
+          "type": "网页",
+          "access": "公开网页",
+          "org": "U.S. Air Force",
+          "year": "在线资料",
+          "takeaway": "换装背景"
+        }
+      ]
+    },
+    {
+      "groupId": "game",
+      "title": "游戏构型",
+      "description": "此组只用于游戏数值，不用于判定实机性能。",
+      "items": [
+        {
+          "id": "SRC-04",
+          "title": "Broken Arrow Stats · AC-130",
+          "url": "https://brokenarrowstats.com/unit/ac-130-301/",
+          "sourceUrl": "https://brokenarrowstats.com/unit/ac-130-301/",
+          "summary": "核对 Ghostrider 与 Spooky II 两种机身、固定武器及基础价格。",
+          "publisher": "Broken Arrow Stats",
+          "org": "Broken Arrow Stats",
+          "year": "2026",
+          "access": "公开在线查阅",
+          "type": "公开网页",
+          "takeaway": "核对 Ghostrider 与 Spooky II 两种机身、固定武器及基础价格。"
+        }
+      ]
+    }
+  ]
+}
