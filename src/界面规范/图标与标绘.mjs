@@ -1,35 +1,24 @@
-/** Scavenger 全局唯一矢量图标源（品牌标识生化肃清三楔盾 + 12 类武器库兵种剪影 + 4 大通用武器剪影 + 4 枚情景警示 + 26 枚 HUD 图标）、语义调色读取器、线框幽灵标绘与车底防叠字引擎。 */
+/** Scavenger 全局唯一矢量图标源（品牌标识秃鹫 + 12 类武器库兵种剪影 + 4 大通用武器剪影 + 4 枚情景警示 + 26 枚 HUD 图标）、语义调色读取器、线框幽灵标绘与车底防叠字引擎。 */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let hazardMaskUid = 0;
 
-/** 品牌标识唯一元数据注册表（Option B · 生化肃清三楔盾，Code SSOT V2.2）。 */
+/** 品牌标识唯一元数据注册表（方案 E · 秃鹫 V.02）。 */
 export const BRAND_IDENTITY = Object.freeze({
-  id: 'bio-purge-triad-shield',
+  id: 'scavenger-vulture-v2',
   name: 'SCAVENGER',
   cnName: '生化清道夫',
   tagline: 'BIO-PURGE // 3-ZONE OPS',
   cnTagline: '生化肃清 · 三域合围指挥体系',
-  viewBox: '0 0 64 64',
-  faviconViewBox: '0 0 24 24',
+  viewBox: '0 0 120 120',
+  faviconViewBox: '-8 -8 136 136',
   variants: Object.freeze(['mark', 'sigil', 'favicon', 'stencil', 'lockup']),
   tones: Object.freeze(['a3', 'mono', 'tridomain', 'toxic']),
 });
 
-/** 品牌标识分层纯几何路径源（零 transform 依赖，同时兼容 DOM SVG evenodd 与 Canvas Path2D 离屏绘制）。 */
+// 工程师选定的 E V.02 原始复合路径。眼与喙为透明负形，所有载体沿用同一轮廓。
 export const BRAND_LOGO_LAYERS = Object.freeze({
-  shieldOuter: 'M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z',
-  shieldRing: 'M10.5 13.6 L32 7.0 L53.5 13.6 V36.6 C53.5 44.0 44.5 51.2 32 57.0 C19.5 51.2 10.5 44.0 10.5 36.6 Z M15.0 16.9 L32 11.7 L49.0 16.9 V35.8 C49.0 41.4 41.5 46.8 32 51.6 C22.5 46.8 15.0 41.4 15.0 35.8 Z',
-  shieldStencil: 'M10.5 25.5 V13.6 L28.5 8.1 V12.8 L15.0 16.9 V25.5 Z M53.5 25.5 V13.6 L35.5 8.1 V12.8 L49.0 16.9 V25.5 Z M10.5 30.5 V36.6 C10.5 43.8 18.6 50.2 28.5 55.3 V50.0 C21.2 46.0 15.0 41.1 15.0 35.8 V30.5 Z M53.5 30.5 V36.6 C53.5 43.8 45.4 50.2 35.5 55.3 V50.0 C42.8 46.0 49.0 41.1 49.0 35.8 V30.5 Z',
-  wedges: Object.freeze([
-    'M24.64 18.58 L32 15.82 L39.36 18.58 L35.50 25.94 L32 24.38 L28.50 25.94 Z',
-    'M46.44 30.84 L45.15 38.59 L39.08 43.58 L34.63 36.56 L37.73 34.31 L38.13 30.50 Z',
-    'M17.56 30.84 L25.87 30.50 L26.27 34.31 L29.37 36.56 L24.92 43.58 L18.85 38.59 Z',
-  ]),
-  core: 'M32 27.1 L35.9 31 L32 34.9 L28.1 31 Z',
-  faviconShield: 'M4.5 5.2 L12 3 L19.5 5.2 V13.2 C19.5 16.2 16.2 18.8 12 20.8 C7.8 18.8 4.5 16.2 4.5 13.2 Z',
-  faviconWedges: 'M9.1 7.6 L12 6.5 L14.9 7.6 L13.4 10.6 L12 10.0 L10.6 10.6 Z M17.5 12.1 L17.0 15.1 L14.6 17.0 L13.0 14.3 L14.2 13.4 L14.3 12.0 Z M6.5 12.1 L9.7 12.0 L9.8 13.4 L11.0 14.3 L9.4 17.0 L7.0 15.1 Z',
-  faviconCore: 'M12 10.6 L13.5 12.1 L12 13.6 L10.5 12.1 Z',
+  vulture: 'M1 24 61 9 97 20 91 26 109 32 118 45 Q118 59 105 69L105 55 91 47H76L63 53 97 64 97 83 61 111 4 92 30 72 56 81 66 73 30 61 11 41 32 48Z M35 22 65 38 76 36 86 27 67 28Z M91 31 103 35 109 42 100 40Z',
 });
 
 const PATH_MBT = 'M2.2 14.4 L4.2 11.8 L8.0 11.8 L9.4 8.6 L14.8 8.6 L16.0 10.1 L18.2 10.1 L18.2 9.6 L20.0 9.6 L20.0 10.1 L23.0 10.1 L23.0 11.4 L15.8 11.4 L15.4 12.1 L19.8 12.1 L21.6 14.3 L19.8 17.5 L3.8 17.5 Z M5.6 14.4h2.1v1.7H5.6Z M9.2 14.4h2.1v1.7H9.2Z M12.8 14.4h2.1v1.7H12.8Z M16.4 14.4h2.1v1.7H16.4Z';
@@ -381,49 +370,18 @@ export function createHudIconSvg(name, { size = 16, className = '' } = {}) {
   return svg;
 }
 
-const BRAND_PATH_CACHE = new Map();
+let vulturePath;
+let brandGradientId = 0;
+const BRAND_INK = '#171819';
 
-function getCachedBrandPath2D(key, d) {
-  if (typeof Path2D !== 'function') return null;
-  let path = BRAND_PATH_CACHE.get(key);
-  if (!path) {
-    path = new Path2D(d);
-    BRAND_PATH_CACHE.set(key, path);
-  }
-  return path;
+// 三域展示仅改变着色，SVG 与 Canvas 按同一组色标绘制。
+function brandStops(pal) {
+  return [[0, pal.plane], [0.4, pal.plane], [0.4, pal.heli], [0.6, pal.heli], [0.6, pal.ground], [1, pal.ground]];
 }
 
-function resolveBrandToneColors(tone, pal) {
-  if (tone === 'tridomain') {
-    return {
-      shield: pal.textSecondary,
-      wedges: [pal.ground, pal.heli, pal.plane],
-      core: pal.select,
-      plateFill: 'rgba(13, 14, 19, 0.56)',
-    };
-  }
-  if (tone === 'toxic') {
-    return {
-      shield: pal.textSecondary,
-      wedges: [pal.select, pal.select, pal.select],
-      core: pal.toxic,
-      plateFill: 'rgba(13, 14, 19, 0.56)',
-    };
-  }
-  if (tone === 'mono') {
-    return {
-      shield: 'currentColor',
-      wedges: ['currentColor', 'currentColor', 'currentColor'],
-      core: 'currentColor',
-      plateFill: 'none',
-    };
-  }
-  return {
-    shield: pal.textSecondary,
-    wedges: [pal.select, pal.select, pal.select],
-    core: pal.warn,
-    plateFill: 'rgba(13, 14, 19, 0.56)',
-  };
+function brandFill(tone, pal, mono) {
+  if (tone === 'mono') return mono;
+  return tone === 'toxic' ? pal.toxic : pal.select;
 }
 
 /** 生成品牌标识 SVG 节点（支持 mark / sigil / favicon / stencil 四级光学尺码与 a3 / mono / tridomain / toxic 色调）。 */
@@ -451,72 +409,41 @@ export function createBrandLogoSvg({
   if (className) classes.push(className);
   svg.setAttribute('class', classes.join(' '));
 
-  const pal = readSemanticPalette();
-  const colors = resolveBrandToneColors(safeTone, pal);
-  const appendPath = (d, attrs = {}) => {
-    const p = document.createElementNS(SVG_NS, 'path');
-    p.setAttribute('d', d);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v !== null && v !== undefined) p.setAttribute(k, String(v));
-    }
-    svg.append(p);
-    return p;
-  };
-
-  if (safeVariant === 'favicon') {
+  const favicon = safeVariant === 'favicon';
+  if (favicon) {
     const bg = document.createElementNS(SVG_NS, 'rect');
-    bg.setAttribute('width', '24');
-    bg.setAttribute('height', '24');
-    bg.setAttribute('rx', '4');
-    bg.setAttribute('fill', pal.bgCanvas || '#0d0e13');
+    bg.setAttribute('x', '-8');
+    bg.setAttribute('y', '-8');
+    bg.setAttribute('width', '136');
+    bg.setAttribute('height', '136');
+    bg.setAttribute('rx', '20');
+    bg.setAttribute('fill', BRAND_INK);
     svg.append(bg);
-    appendPath(BRAND_LOGO_LAYERS.faviconShield, {
-      fill: pal.select,
-      'fill-opacity': '0.16',
-      stroke: safeTone === 'mono' ? 'currentColor' : pal.select,
-      'stroke-width': '1.6',
-      'stroke-linejoin': 'round',
-    });
-    appendPath(BRAND_LOGO_LAYERS.faviconWedges, {
-      fill: safeTone === 'mono' ? 'currentColor' : pal.select,
-      class: 'brand-wedge',
-    });
-    appendPath(BRAND_LOGO_LAYERS.faviconCore, {
-      fill: safeTone === 'toxic' ? pal.toxic : (safeTone === 'mono' ? 'currentColor' : pal.warn),
-      class: 'brand-core',
-    });
-    return svg;
   }
 
-  if (safeVariant === 'mark' && colors.plateFill !== 'none') {
-    appendPath(BRAND_LOGO_LAYERS.shieldOuter, {
-      fill: colors.plateFill,
-      class: 'brand-plate',
-    });
+  const pal = safeTone === 'mono' || favicon ? TOKEN_FALLBACK : readSemanticPalette();
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('class', 'brand-vulture');
+  path.setAttribute('fill-rule', 'evenodd');
+  path.setAttribute('d', BRAND_LOGO_LAYERS.vulture);
+  if (safeTone === 'tridomain' && !favicon) {
+    const gradient = document.createElementNS(SVG_NS, 'linearGradient');
+    gradient.id = 'vulture-tone-' + (++brandGradientId);
+    gradient.setAttribute('gradientUnits', 'userSpaceOnUse');
+    gradient.setAttribute('x2', '0');
+    gradient.setAttribute('y2', '120');
+    for (const [offset, color] of brandStops(pal)) {
+      const stop = document.createElementNS(SVG_NS, 'stop');
+      stop.setAttribute('offset', String(offset));
+      stop.setAttribute('stop-color', color);
+      gradient.append(stop);
+    }
+    svg.append(gradient);
+    path.setAttribute('fill', 'url(#' + gradient.id + ')');
+  } else {
+    path.setAttribute('fill', brandFill(safeTone, pal, favicon ? pal.textPrimary : 'currentColor'));
   }
-
-  appendPath(
-    safeVariant === 'stencil' ? BRAND_LOGO_LAYERS.shieldStencil : BRAND_LOGO_LAYERS.shieldRing,
-    {
-      fill: colors.shield,
-      'fill-rule': 'evenodd',
-      class: 'brand-shield',
-    },
-  );
-
-  BRAND_LOGO_LAYERS.wedges.forEach((d, idx) => {
-    appendPath(d, {
-      fill: colors.wedges[idx] || colors.wedges[0],
-      class: `brand-wedge brand-wedge--${idx}`,
-      style: animated ? `--wedge-idx:${idx}` : null,
-    });
-  });
-
-  appendPath(BRAND_LOGO_LAYERS.core, {
-    fill: colors.core,
-    class: 'brand-core',
-  });
-
+  svg.append(path);
   return svg;
 }
 
@@ -563,15 +490,10 @@ export function createBrandLockup({
 
 /** 输出与 src/界面规范/favicon.svg 完全同源的独立 SVG 文本。 */
 export function buildBrandFaviconSvgString({ tone = 'a3' } = {}) {
-  const coreColor = tone === 'toxic' ? '#a8f22c' : '#ffb800';
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
-    + '<rect width="24" height="24" rx="4" fill="#0d0e13"/>'
-    + `<path fill="#ffef00" fill-opacity="0.16" stroke="#ffef00" stroke-width="1.6" stroke-linejoin="round" d="${BRAND_LOGO_LAYERS.faviconShield}"/>`
-    + `<path fill="#ffef00" d="${BRAND_LOGO_LAYERS.faviconWedges}"/>`
-    + `<path fill="${coreColor}" d="${BRAND_LOGO_LAYERS.faviconCore}"/>`
-    + '</svg>'
-  );
+  const fill = brandFill(tone, TOKEN_FALLBACK, TOKEN_FALLBACK.textPrimary);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + BRAND_IDENTITY.faviconViewBox + '">'
+    + '<rect x="-8" y="-8" width="136" height="136" rx="20" fill="' + BRAND_INK + '"/>'
+    + '<path fill="' + fill + '" fill-rule="evenodd" d="' + BRAND_LOGO_LAYERS.vulture + '"/></svg>';
 }
 
 /** 基于 Path2D 离屏缓存在 2D 雷达 / 3D 沙盘停机坪 CanvasTexture 上绘制品牌标识或军工漏印贴花。 */
@@ -583,44 +505,24 @@ export function drawBrandLogoCanvas(ctx, x, y, size, {
   rotation = 0,
 } = {}) {
   if (!ctx || !Number.isFinite(size) || size <= 0) return false;
+  if (typeof Path2D !== 'function') return false;
+  vulturePath ??= new Path2D(BRAND_LOGO_LAYERS.vulture);
   const pal = readSemanticPalette();
-  const safeVariant = ['mark', 'sigil', 'stencil'].includes(variant) ? variant : 'stencil';
-  const colors = resolveBrandToneColors(tone, pal);
-  const monoFill = color || pal.select;
-  const isMono = safeVariant === 'stencil' || safeVariant === 'sigil' || tone === 'mono';
-
-  const shieldKey = safeVariant === 'stencil' ? 'shieldStencil' : 'shieldRing';
-  const shieldPath = getCachedBrandPath2D(shieldKey, BRAND_LOGO_LAYERS[shieldKey]);
-  const platePath = safeVariant === 'mark' && !isMono
-    ? getCachedBrandPath2D('shieldOuter', BRAND_LOGO_LAYERS.shieldOuter)
-    : null;
-  const wedgePaths = BRAND_LOGO_LAYERS.wedges.map((d, i) => getCachedBrandPath2D(`wedge-${i}`, d));
-  const corePath = getCachedBrandPath2D('core', BRAND_LOGO_LAYERS.core);
-  if (!shieldPath || !corePath) return false;
-
-  const scale = size / 64;
+  const paint = variant === 'mark' ? tone : 'mono';
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, Number(alpha) || 0));
   ctx.translate(x, y);
   if (rotation) ctx.rotate(rotation);
-  ctx.scale(scale, scale);
-  ctx.translate(-32, -32);
-
-  if (platePath && colors.plateFill !== 'none') {
-    ctx.fillStyle = colors.plateFill;
-    ctx.fill(platePath);
+  ctx.scale(size / 120, size / 120);
+  ctx.translate(-60, -60);
+  if (paint === 'tridomain') {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 120);
+    for (const [offset, value] of brandStops(pal)) gradient.addColorStop(offset, value);
+    ctx.fillStyle = gradient;
+  } else {
+    ctx.fillStyle = brandFill(paint, pal, color || pal.select);
   }
-  ctx.fillStyle = isMono ? monoFill : colors.shield;
-  ctx.fill(shieldPath, 'evenodd');
-
-  wedgePaths.forEach((wp, idx) => {
-    if (!wp) return;
-    ctx.fillStyle = isMono ? monoFill : (colors.wedges[idx] || colors.wedges[0]);
-    ctx.fill(wp);
-  });
-
-  ctx.fillStyle = isMono ? monoFill : colors.core;
-  ctx.fill(corePath);
+  ctx.fill(vulturePath, 'evenodd');
   ctx.restore();
   return true;
 }
@@ -1616,7 +1518,7 @@ export function drawGroundOrbitZone(
   {
     planePos = null,
     segments = 56,
-    drawArrows = true,
+    drawArrows = true, turnDir = 1,
     drawCenterCross = true,
     drawFootLine = true,
     radiusLabel = '',
@@ -1708,7 +1610,7 @@ export function drawGroundOrbitZone(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // 2) 4 象限贴地切线方向小箭头（屏幕像素自适应，匹配 orbitPhase 递增方向）
+  // 2) 4 象限贴地切线方向小箭头（屏幕像素自适应，匹配 orbitPhase 变化方向）
   if (drawArrows && minSpan >= 18) {
     const headLen = highlighted ? 6.4 : 4.6;
     const tailBack = headLen * 0.55;
@@ -1717,8 +1619,8 @@ export function drawGroundOrbitZone(
       const cx = centerWorld.x + Math.cos(a) * r;
       const cz = centerWorld.z + Math.sin(a) * r;
       const cy = (Number.isFinite(qFn(cx, cz)) ? qFn(cx, cz) : 0) + 0.15;
-      const tx = -Math.sin(a);
-      const tz = Math.cos(a);
+      const tx = -Math.sin(a) * Math.sign(turnDir || 1);
+      const tz = Math.cos(a) * Math.sign(turnDir || 1);
       const p0 = projectFn(cx, cy, cz);
       const pAhead = projectFn(cx + tx * 4, cy, cz + tz * 4);
       if (!p0 || !pAhead || !Number.isFinite(p0.x) || !Number.isFinite(p0.y) || !Number.isFinite(pAhead.x) || !Number.isFinite(pAhead.y)) {

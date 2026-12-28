@@ -132,9 +132,9 @@
       <div class="spec-section-head">
         <div>
           <span class="ui-eyebrow">Section 03 / Brand Identity · Arsenal Silhouettes · Universal Weapons · ISO Hazards · HUD Actions</span>
-          <h2 id="title-icons">03 品牌标识（生化肃清三楔盾）与程序化矢量资产族</h2>
+          <h2 id="title-icons">03 品牌标识（秃鹫 V.02）与程序化矢量资产族</h2>
         </div>
-        <p class="spec-section-desc">全站唯一程序化矢量体系：正式品牌标识 <code>bio-purge-triad-shield</code>（4 级光学尺码 + 4 种语义色调 + <code>Path2D</code> 贴花绘制 + <code>/favicon.svg</code> 单源）＋ 12 大武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚 ISO 情景警示 ＋ 28 枚统一圆角线宽功能图标（另含 8.6 节 PS5/Xbox 双套手柄键标），全部源自 <code>图标与标绘.mjs</code>。</p>
+        <p class="spec-section-desc">全站唯一程序化矢量体系：正式品牌标识 <code>scavenger-vulture-v2</code>（4 级光学尺码 + 4 种语义色调 + <code>Path2D</code> 贴花绘制 + <code>/favicon.svg</code> 单源）＋ 12 大武器库兵种剪影 ＋ 4 大通用武器剪影 ＋ 4 枚 ISO 情景警示 ＋ 28 枚统一圆角线宽功能图标（另含 8.6 节 PS5/Xbox 双套手柄键标），全部源自 <code>图标与标绘.mjs</code>。</p>
       </div>
       <div class="icon-toolbar">
         <div class="sandbox-ctrl-group">
@@ -151,13 +151,13 @@
       <div class="brand-spec-panel" id="brand-identity-panel">
         <div class="brand-spec-bar">
           <div class="brand-spec-title">
-            <span class="ui-eyebrow">BRAND IDENTITY // BIO-PURGE TRIAD SHIELD (OPTION B)</span>
-            <strong>生化肃清三楔盾 · 4 级光学尺码与 Canvas 贴花检视台</strong>
+            <span class="ui-eyebrow">BRAND IDENTITY // SCAVENGER VULTURE (E V.02)</span>
+            <strong>秃鹫 V.02 · 4 级光学尺码与 Canvas 贴花检视台</strong>
           </div>
           <div class="brand-spec-ctrls">
             <div class="ui-seg" id="brand-tone-seg" role="group" aria-label="品牌标识语义色调切换">
               <button type="button" data-tone="a3" class="active">制图信号黄</button>
-              <button type="button" data-tone="tridomain">三域彩蛋（陆/旋/固）</button>
+              <button type="button" data-tone="tridomain">三域色带（空/旋/陆）</button>
               <button type="button" data-tone="toxic">生化洗消</button>
               <button type="button" data-tone="mono">纯单色</button>
             </div>
@@ -165,6 +165,8 @@
           </div>
         </div>
         <div class="brand-spec-grid" id="brand-identity-mount"></div>
+        <strong>作战大厅主字标 · B1 V008</strong>
+        <div class="brand-spec-stage" data-bg-swatch="paper" id="lobby-wordmark-sample"></div>
       </div>
       <div class="silhouette-grid" id="silhouette-mount"></div>
       <div class="weapon-icon-grid" id="weapon-icon-mount"></div>
@@ -401,6 +403,17 @@
         <span>叠加 UI 标绘像素：<b id="sb-m-ui">--</b></span>
         <span>固定翼地面环：<b id="sb-m-plane-ring">--</b></span>
       </div>
+      <div class="sandbox-controls" id="vehicle-mark-controls">
+        <strong>实战载具标注</strong>
+        <div class="ui-seg" aria-label="载具标注状态">
+          <button type="button" data-vm="idle">F 常态编号</button>
+          <button type="button" data-vm="selected" class="active" aria-pressed="true">G 引注与顶部双箭头</button>
+          <button type="button" data-vm="busy">多状态折叠</button>
+        </div>
+        <span>点选标记切换状态，点击 +N 查看全部读数。</span>
+      </div>
+      <div id="vehicle-mark-demo" aria-label="地面、旋翼与固定翼标注示例"></div>
+      <p class="spec-section-desc" id="vehicle-mark-summary" aria-live="polite"></p>
     </section>
 
     <!-- 06 密集编队防叠字交互试验台 -->
@@ -408,7 +421,7 @@
       <div class="spec-section-head">
         <div>
           <span class="ui-eyebrow">Section 06 / Ground-Anchored Anti-Overlap</span>
-          <h2 id="title-cluster">06 密集编队车底锚定防叠字试验台</h2>
+          <h2 id="title-cluster">06 旧版车底锚定防叠字试验台 · 对照</h2>
         </div>
         <p class="spec-section-desc">车底地面落点严格固定不跳槽；碰撞时按「悬停 &gt; 选中 &gt; 移动/交战 &gt; 待命」优先级，将重叠的低优先级名牌原地收缩为紧凑兵种剪影点或低透退让，悬停即时展开并支持 Tab 循环。</p>
       </div>
@@ -855,10 +868,17 @@
                     <button type="button" class="active" data-ctx-state="play">作战指挥</button>
                     <button type="button" data-ctx-state="r2">R2 武器层</button>
                     <button type="button" data-ctx-state="targeting">拖线扫射</button>
+                    <button type="button" data-ctx-state="bombLine">拖线布弹</button>
+                    <button type="button" data-ctx-state="bombPlan">多点投弹</button>
+                    <button type="button" data-ctx-state="recon">观察区</button>
+                    <button type="button" data-ctx-state="sideHold">侧射连发</button>
+                    <button type="button" data-ctx-state="sidePoint">侧射单发</button>
+                    <button type="button" data-ctx-state="reconSweep">航线侦察</button>
                     <button type="button" data-ctx-state="deploy">部署抽屉</button>
                   </div>
                 </div>
               </div>
+              <p>选中战术支援型 AV-8B 或 F-16 后，1 / 2 选择主副武器。常规指挥时空格打开轮盘，多点选定后空格提交，Esc 取消瞄准。</p>
               <div style="display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.1fr);gap:14px;align-items:center">
                 <div style="display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:4px 2px">
                   <div class="ui-banner-card is-gp-live-focal" data-channel="plane" style="height:98px;padding:6px 8px;display:flex;flex-direction:column;justify-content:space-between;position:relative">

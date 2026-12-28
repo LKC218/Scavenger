@@ -560,7 +560,7 @@ export function wrapCardForDeployFlipEntrance(cardEl, { delayMs = 0, durMs = 460
   front.className = 'ui-portrait-face-front';
   front.append(cardEl);
 
-  // 三楔盾徽标走 CSS Data-URI 伪元素，零 SVG DOM 开销
+  // 卡背伪元素复用全站秃鹫图标
   const back = document.createElement('div');
   back.className = 'ui-portrait-face-back';
   back.setAttribute('aria-hidden', 'true');
@@ -579,7 +579,7 @@ function playDeployFlipRippleSfx() {
 }
 
 /**
- * 方案 B 发牌桌 180° 双面三楔盾金属卡背对角波浪入场翻转引擎（同源供 /play 与 /ui-spec 8.7 复用）。
+ * 方案 B 发牌桌 180° 双面秃鹫金属卡背对角波浪入场翻转引擎（同源供 /play 与 /ui-spec 8.7 复用）。
  * 支持两种模式：① 建树阶段预包装（prewrappedCount > 0，零二次 DOM 搬移与强回流）；② 已挂载网格原地触发。
  * 翻转结束后按每帧 8 张分帧静默拆包还原裸 .ui-portrait-card DOM，释放全部 3D 合成层与背面节点，动画途中零输入锁死。
  */

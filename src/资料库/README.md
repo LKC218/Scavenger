@@ -37,7 +37,7 @@
 | `app.mjs` | 选择、搜索、播放、详情和页面状态 |
 | `search.mjs` | 宽松型号搜索和关联集合读取 |
 | `viewer.mjs` | 按需加载、相机、控制器及资源释放 |
-| `favicon.svg` | 页面图标，随本地静态白名单提供 |
+| `favicon.svg` | 独立服务白名单内的秃鹫图标，与[全站图标](../界面规范/favicon.svg)同源导出 |
 
 网页经本机服务读取正式索引；Agent经Python核心读取同一版本，前端不解析历史批次页面。三维依赖本机已校验的Three.js 0.187.0，包含GLTFLoader、OrbitControls及其BufferGeometryUtils、SkeletonUtils依赖，不访问CDN。服务固定白名单路由、代码和索引不缓存；媒体使用可读实际文件名，以内容摘要作为URL并支持Range。
 

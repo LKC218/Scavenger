@@ -1,5 +1,6 @@
 import { installFieldTerminal } from './制图终端/入口.mjs';
 import { mountFieldManual } from './制图终端/手册.mjs';
+import { createLobbyWordmark } from '/src/界面规范/大厅字标.mjs';
 installFieldTerminal();
 mountFieldManual();
 /** 全局战术 UI/UX 活体规范台交互逻辑（100% 同源读取 令牌.css 与 图标与标绘.mjs）。 */
@@ -274,8 +275,9 @@ function tickTelemetry(now) {
   document.getElementById('tel-clock').textContent = `${mm}:${ss}.${ds}`;
 }
 
-/* ====== 03 品牌标识（生化肃清三楔盾）、12 兵种剪影、4 武器剪影、4 情景警示与 26 HUD 图标展区 ====== */
+/* ====== 03 品牌标识（秃鹫 V.02）、12 兵种剪影、4 武器剪影、4 情景警示与 26 HUD 图标展区 ====== */
 function renderBrandIdentityShowcase() {
+  document.getElementById('lobby-wordmark-sample').replaceChildren(createLobbyWordmark());
   const mount = document.getElementById('brand-identity-mount');
   const toneSeg = document.getElementById('brand-tone-seg');
   const animBtn = document.getElementById('brand-anim-toggle');
@@ -347,7 +349,7 @@ function renderBrandIdentityShowcase() {
     const markCard = makeCard(
       '主标与横版 Lockup（48px+）',
       `variant="mark" · tone="${activeTone}"`,
-      '大厅主视觉、加载屏与战区简报页头；支持三域彩蛋（陆/旋/固）与加载向心锁定动效。',
+      '秃鹫的钩喙与颈部构成 S。主标可切换三域色带和呼吸动效。',
     );
     markCard.stage.append(
       createBrandLogoSvg({ variant: 'mark', size: 58, tone: activeTone, animated: activeAnimated }),
@@ -362,9 +364,9 @@ function renderBrandIdentityShowcase() {
     mount.append(markCard.card);
 
     const sigilCard = makeCard(
-      '顶栏单色徽章（28~48px）',
+      '顶栏单色徽章（16~48px）',
       'variant="sigil" · evenodd',
-      '信号黄实底与墨黑描边双态，纯 currentColor 负空间实心渲染，供顶栏与 HUD 徽标直接复用。',
+      '顶栏与 HUD 使用 currentColor 着色，眼和喙部保留透明开孔。',
     );
     const goldChip = document.createElement('span');
     goldChip.className = 'brand-sigil-chip is-gold';
@@ -380,21 +382,21 @@ function renderBrandIdentityShowcase() {
     const favCard = makeCard(
       '浏览器标签光学精简版（16~24px）',
       'variant="favicon" · /favicon.svg',
-      `内置 #0d0e13 暗底与粗化护盾三楔，前后端同源读取 src/界面规范/favicon.svg（${buildBrandFaviconSvgString().length} B）。`,
+      `墨黑底信号黄秃鹫，浏览器标签和部署卡背复用 src/界面规范/favicon.svg（${buildBrandFaviconSvgString().length} B）。`,
     );
     const tab16 = document.createElement('span');
     tab16.className = 'brand-fav-pill';
-    tab16.append(createBrandLogoSvg({ variant: 'favicon', size: 16, tone: activeTone }), document.createTextNode('Scavenger · 16px'));
+    tab16.append(createBrandLogoSvg({ variant: 'favicon', size: 16 }), document.createTextNode('Scavenger · 16px'));
     const tab24 = document.createElement('span');
     tab24.className = 'brand-fav-pill';
-    tab24.append(createBrandLogoSvg({ variant: 'favicon', size: 24, tone: activeTone }), document.createTextNode('24px'));
+    tab24.append(createBrandLogoSvg({ variant: 'favicon', size: 24 }), document.createTextNode('24px'));
     favCard.stage.append(tab16, tab24);
     mount.append(favCard.card);
 
     const stencilCard = makeCard(
       '军工漏印与 Path2D 停机坪贴花',
       'variant="stencil" + drawBrandLogoCanvas',
-      '保留 4 处结构桥接缺口，基于离屏 Path2D 缓存零开销绘入 2D 雷达与 3D 停机坪 CanvasTexture。',
+      '单色贴花与主标共用秃鹫轮廓，Canvas 复用缓存的 Path2D 和 evenodd 填充。',
     );
     const stencilSvg = createBrandLogoSvg({ variant: 'stencil', size: 52, animated: activeAnimated });
     stencilSvg.style.color = 'var(--ui-text-primary)';
@@ -2460,12 +2462,12 @@ function initV22CombatHudSection() {
 
     drawGroundOrbitZone(ctx, center, radius, queryGround, projectOrbit, style, orbitHighlighted, {
       planePos,
-      radiusLabel: 'R 85m · 贴地主范围圈',
+      radiusLabel: 'R 85m · 左舷内倾', turnDir: -1,
       palette: pal,
     });
     drawAirTurnArc(ctx, planePos, center, radius, projectOrbit, style, {
       arcDeg: 35,
-      turnDir: 1,
+      turnDir: -1,
       highlighted: orbitHighlighted,
       onlyOnOrbit: true,
     });
@@ -2492,7 +2494,7 @@ function initV22CombatHudSection() {
   renderOrbitCanvas();
   if (!REDUCED_MOTION) {
     window.setInterval(() => {
-      orbitPhase = (orbitPhase + 0.03) % (Math.PI * 2);
+      orbitPhase = (orbitPhase - 0.03) % (Math.PI * 2);
       renderOrbitCanvas();
     }, 90);
   }
@@ -2853,6 +2855,12 @@ function initV22CombatHudSection() {
         play: { mode: 'play', selectedCount: 1, channel: 'plane' },
         r2: { mode: 'play', selectedCount: 1, r2LayerHeld: true, channel: 'plane' },
         targeting: { mode: 'targeting', selectedCount: 1, airInputMode: 'drag_line', channel: 'plane' },
+        bombLine: { mode: 'targeting', selectedCount: 1, airInputMode: 'drag_line', airAction: 'bomb', channel: 'plane' },
+        bombPlan: { mode: 'targeting', selectedCount: 1, airInputMode: 'multi_point', airAction: 'bomb', pendingDrops: 3, channel: 'plane' },
+        recon: { mode: 'targeting', selectedCount: 1, airInputMode: 'recon_point', channel: 'plane' },
+        sideHold: { mode: 'targeting', airInputMode: 'side_hold', airSalvoCount: 1, channel: 'plane' },
+        sidePoint: { mode: 'targeting', airInputMode: 'side_point', channel: 'plane' },
+        reconSweep: { mode: 'targeting', selectedCount: 1, airInputMode: 'recon_sweep', channel: 'plane' },
         deploy: { mode: 'play', deployDrawerOpen: true },
       };
       const baseCtx = ctxMap[demoCtxState] || ctxMap.play;
@@ -3482,7 +3490,7 @@ function initV22CombatHudSection() {
       viewportOnly: true,
     });
     if (deployDemoStatus && res) {
-      deployDemoStatus.textContent = `已播 180° 三楔盾卡背对角波浪翻面入场（${res.animatedCount} 卡 · ${res.totalMs}ms）`;
+      deployDemoStatus.textContent = `已播 180° 秃鹫卡背对角波浪翻面入场（${res.animatedCount} 卡 · ${res.totalMs}ms）`;
     }
   });
   document.getElementById('v22-deploy-heavy-deal-btn')?.addEventListener('click', () => {
@@ -3818,9 +3826,9 @@ window.uiSpec = Object.freeze({
     && document.querySelector('.ui-cmd-viewport')
     && document.querySelectorAll('#v22-cmd-pager .ui-cmd-pager-tab').length === 2
     && document.querySelector('.ui-cmd-pager-indicator')
-    && document.querySelector('#brand-sigil svg[data-brand-logo="bio-purge-triad-shield"]')
+    && document.querySelector('#brand-sigil svg[data-brand-logo="scavenger-vulture-v2"]')
     && document.querySelector('#brand-identity-mount .ui-brand-lockup')
-    && document.querySelectorAll('#brand-identity-mount svg[data-brand-logo="bio-purge-triad-shield"]').length >= 6
+    && document.querySelectorAll('#brand-identity-mount svg[data-brand-logo="scavenger-vulture-v2"]').length >= 6
     && document.getElementById('brand-stencil-canvas')
     && document.querySelectorAll('#weapon-icon-mount .weapon-icon-card').length === 4
     && document.querySelectorAll('#weapon-icon-mount svg[data-weapon-icon]').length === 8

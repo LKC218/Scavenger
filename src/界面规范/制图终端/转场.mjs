@@ -61,16 +61,9 @@ export function playFieldGate(target, route, enabled = true) {
 
 export function revealFieldTitle(title, launch) {
   if (!title || p.reduce) return;
-  const text = title.textContent;
-  title.setAttribute('aria-label', text);
-  title.replaceChildren(...Array.from(text, (letter, i) => {
-    const glyph = document.createElement('span');
-    glyph.textContent = letter;
-    glyph.setAttribute('aria-hidden','true');
-    glyph.style.display = 'inline-block';
-    animate(glyph, [{ transform:'translateY(110px) skewX(-9deg) scaleY(.72)' },
-      { transform:'none' }], 565, 72 + i*39, settle);
-    return glyph;
-  }));
+  // 以画幅为单位平移，避免覆盖 SVG 分组原有的旋转与定位。
+  title.querySelectorAll('[data-title-step]').forEach(part => {
+    animate(part, [{ translate:'0 100%' }, { translate:'0 0' }], 565, 72 + part.dataset.titleStep*39, settle);
+  });
   if (launch) animate(launch, [{ opacity:0, translate:'-58px 0' }, { opacity:1, translate:'0 0' }], 540, 264, snap);
 }

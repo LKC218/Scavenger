@@ -278,11 +278,11 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             ) and silhouette_info["totalHudCount"] >= 28
             record("12类兵种与4大武器剪影及4枚情景和28枚HUD图标均正常渲染", ok_sil, silhouette_info)
 
-            # 4.1 品牌标识（生化肃清三楔盾）4 档光学尺码、色调切换、顶栏 Sigil 与 Path2D 停机坪实绘校验
+            # 4.1 品牌标识（秃鹫 V.02）4 档光学尺码、色调切换、顶栏 Sigil 与 Path2D 停机坪实绘校验
             brand_before = page.evaluate(
                 """() => {
                     const idMeta = window.uiSpec.getBrandIdentity();
-                    const topSvg = document.querySelector('#brand-sigil svg[data-brand-logo="bio-purge-triad-shield"]');
+                    const topSvg = document.querySelector('#brand-sigil svg[data-brand-logo="scavenger-vulture-v2"]');
                     const variants = ['mark', 'sigil', 'favicon', 'stencil'];
                     const variantOk = {};
                     for (const v of variants) {
@@ -292,20 +292,23 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
                     }
                     const lockup = document.querySelector('#brand-identity-mount .ui-brand-lockup');
                     const canvas = document.getElementById('brand-stencil-canvas');
-                    let nonEmptyCanvas = false;
-                    if (canvas) {
-                        const ctx = canvas.getContext('2d');
-                        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-                        for (let i = 3; i < data.length; i += 64) {
-                            if (data[i] > 0) { nonEmptyCanvas = true; break; }
-                        }
-                    }
+                    // 取样颈部实色与眼孔，避免只画了底纹也通过。
+                    const ctx = canvas.getContext('2d');
+                    const pixel = (x, y) => ctx.getImageData(
+                        (114 + x * 52 / 120) * canvas.width / 196,
+                        (10 + y * 52 / 120) * canvas.height / 76, 1, 1
+                    ).data;
+                    const yellow = ([r, g, b]) => r > 220 && g > 205 && b < 40;
+                    const nonEmptyCanvas = yellow(pixel(50, 52)) && !yellow(pixel(67, 33));
+                    const glyph = topSvg?.querySelector('.brand-vulture')?.getAttribute('d');
+                    const sameGlyph = Boolean(glyph) && [...document.querySelectorAll('#brand-identity-mount [data-brand-logo]')]
+                        .every(el => el.querySelector('path[fill-rule="evenodd"]')?.getAttribute('d') === glyph);
                     return {
                         id: idMeta?.id,
                         topSigilOk: Boolean(topSvg && topSvg.dataset.brandVariant === 'sigil'),
                         variantOk,
                         lockupOk: Boolean(lockup),
-                        nonEmptyCanvas,
+                        nonEmptyCanvas, sameGlyph,
                     };
                 }"""
             )
@@ -314,22 +317,23 @@ def run_browser(channel: str, out_dir: Path, expected_sha: str, base_url: str) -
             brand_tridomain = page.evaluate(
                 """() => {
                     const mark = document.querySelector('#brand-identity-mount svg[data-brand-variant="mark"]');
-                    const wedges = [...(mark?.querySelectorAll('.brand-wedge') || [])].map(p => p.getAttribute('fill'));
-                    return { tone: mark?.dataset?.brandTone, wedges };
+                    const bands = [...mark.querySelectorAll('linearGradient stop')].map(p => p.getAttribute('stop-color'));
+                    return { tone: mark?.dataset?.brandTone, bands };
                 }"""
             )
             page.locator('#brand-tone-seg button[data-tone="a3"]').click()
             page.wait_for_timeout(40)
             ok_brand = (
-                brand_before["id"] == "bio-purge-triad-shield"
+                brand_before["id"] == "scavenger-vulture-v2"
                 and brand_before["topSigilOk"]
                 and all(brand_before["variantOk"].values())
                 and brand_before["lockupOk"]
                 and brand_before["nonEmptyCanvas"]
+                and brand_before["sameGlyph"]
                 and brand_tridomain["tone"] == "tridomain"
-                and len(set(brand_tridomain["wedges"])) == 3
+                and len(set(brand_tridomain["bands"])) == 3
             )
-            record("品牌标识生化肃清三楔盾4档光学尺码与三域切换及Path2D实绘", ok_brand, {"before": brand_before, "tridomain": brand_tridomain})
+            record("品牌标识秃鹫 V.02 四档光学尺码与三域切换及Path2D实绘", ok_brand, {"before": brand_before, "tridomain": brand_tridomain})
 
             # 4.2 Section 08.2 全页统一方案 B 翻页命令栏交互与切页动效校验（攻击 -> 机动 -> 攻击）
             paged_snap = """() => {

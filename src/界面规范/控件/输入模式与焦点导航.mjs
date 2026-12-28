@@ -525,14 +525,15 @@ export function resolveGamepadContextHints(ctx = {}) {
 
   if (mode === 'targeting') {
     if (airInputMode === 'drag_line') {
+      const bombing = ctx.airAction === 'bomb';
       return {
-        modeTag: '拖线扫射',
+        modeTag: bombing ? '拖线布弹' : ctx.airAction === 'rocket' ? '火箭覆盖' : '拖线扫射',
         tone: 'plane',
         style,
         psConfirmSwap,
         items: [
           { keys: ['ls'], label: '定起点' },
-          { keys: ['r2'], label: '按住拉线 · 松手发射' },
+          { keys: ['r2'], label: bombing ? '短按单投 · 拖线布弹' : '按住拉线 · 松手提交' },
           { keys: ['l2'], label: '排队连打' },
           { keys: ['cancel'], label: '退出瞄准' },
         ],
@@ -546,8 +547,42 @@ export function resolveGamepadContextHints(ctx = {}) {
         psConfirmSwap,
         items: [
           { keys: ['confirm', 'r2'], label: '标定弹着点' },
-          { keys: ['face_north'], label: '立即齐投' },
+          { keys: ['face_north'], label: '提交计划' },
+          { keys: ['l2'], label: '追加' },
           { keys: ['cancel'], label: '退出瞄准' },
+        ],
+      };
+    }
+    if (airInputMode === 'side_hold' || airInputMode === 'side_point') {
+      const continuous = airInputMode === 'side_hold';
+      const fire = ctx.airSalvoCount > 1 ? '轻按点射' : '轻按单发';
+      return {
+        modeTag: '侧射火控', tone: 'plane', style, psConfirmSwap,
+        items: [
+          { keys: ['ls'], label: '移动准星' },
+          { keys: ['r2'], label: continuous ? fire + ' · 按住连射' : '单发 · 独立装填' },
+          { keys: ['l2'], label: '追加指令' },
+          { keys: ['cancel'], label: '退出瞄准' },
+        ],
+      };
+    }
+    if (airInputMode === 'recon_sweep') {
+      return {
+        modeTag: '航线侦察', tone: 'plane', style, psConfirmSwap,
+        items: [
+          { keys: ['ls'], label: '定起点' },
+          { keys: ['r2'], label: '拖线 · 松开提交' },
+          { keys: ['cancel'], label: '取消航线编辑' },
+        ],
+      };
+    }
+    if (airInputMode === 'recon_point') {
+      return {
+        modeTag: '观察区', tone: 'plane', style, psConfirmSwap,
+        items: [
+          { keys: ['ls'], label: '移动准星' },
+          { keys: ['confirm', 'r2'], label: '确认观察区' },
+          { keys: ['cancel'], label: '取消选点' },
         ],
       };
     }
@@ -559,7 +594,7 @@ export function resolveGamepadContextHints(ctx = {}) {
         psConfirmSwap,
         items: [
           { keys: ['ls'], label: '移动准星' },
-          { keys: ['r2'], label: '半压看射程 · 深压发射' },
+          { keys: ['r2'], label: '半压看射程 · 深压下令' },
           { keys: ['l2'], label: '排队' },
           { keys: ['cancel'], label: '退出瞄准' },
         ],

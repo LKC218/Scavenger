@@ -16,7 +16,7 @@
 | [空运音效试听数据.mjs](空运音效试听数据.mjs) | 空运试听台静态目录、6 类实录底料（含前置静音切除标记与公共包边界）、8 款机型声学档位、6 条全流程脚本及运动插值函数 |
 | [空运音效试听合成.mjs](空运音效试听合成.mjs) | 零正弦纯机械 V3 缓冲生成器（货物落地阻尼 `touchdown`、金属锁舌/尾舱/倾转执行器/低频下洗）与对照用 V1 基线缓冲构建 |
 | [空运音效试听台.mjs](空运音效试听台.mjs) | 空运试听台 WebAudio 编排、真实 `.ogg` `trimAudioBuffer` 前置静音切除与切片回放、实时示波频谱、全流程任务引擎及 `window.__ROTOR_AUDIO_LAB__` 调试句柄 |
-| [机炮物理声学引擎.mjs](机炮物理声学引擎.mjs) | 参数化共享机炮物理混合声学引擎 V2（导出 `DEFAULT_GAU8_ACOUSTIC_PRESET`、参数化 `buildShockPulseLoopBuffer({ rpm, caliberMm, barrelCount })`、共享 `buildAirspaceThunderIR`、`createContinuousGunAcousticVoice` 无内建 Convolver 持续动态声源，同时向后兼容试听台 `computeGau8DistanceProfile` / `createGau8AcousticResources` / `triggerGau8AcousticBurst`） |
+| [机炮物理声学引擎.mjs](机炮物理声学引擎.mjs) | 参数化共享机炮物理混合声学引擎 V2（导出 `DEFAULT_GAU8_ACOUSTIC_PRESET`、参数化 `buildShockPulseLoopBuffer({ rpm, caliberMm, barrelCount })`、共享 `buildAirspaceThunderIR` 与 [Worker](../程序化地图/战场混响预计算Worker.mjs) 使用的 `fillAirspaceThunderIR`、`createContinuousGunAcousticVoice` 无内建 Convolver 持续动态声源，同时向后兼容试听台 `computeGau8DistanceProfile` / `createGau8AcousticResources` / `triggerGau8AcousticBurst`） |
 | [界面.css](界面.css) | 深绿档案界面、窄屏布局、键盘焦点和减少动效支持 |
 | [页面.mjs](页面.mjs) | 读取三份JSON，将选择和动作交给查询及播放接口 |
 | [音效查询.mjs](音效查询.mjs) | 纯数据查询、精确配置匹配、弹药优先和显式回退条件 |
@@ -84,7 +84,7 @@ python scripts/断箭/预览音效索引.py --batch BA-26273833-004 --port 8766
 
 所有声音为既有有限事件渲染，循环关闭，动作每次触发一次片段。没有实现RPM实时混音、程序动画、连续射击调度、完整游戏玩法或压缩音频派生。本次不修改正式音效库的听审、循环和缺项状态。
 
-验证入口是 [核验音效索引.py](../../scripts/断箭/核验音效索引.py) 与 [验证音效索引.mjs](../../scripts/断箭/验证音效索引.mjs)。后者运行真实Three.js音频类，Web Audio为替身；页面脚本使用最小DOM和场景替身，不能证明真实浏览器布局、WebGL、媒体解码、声卡或听感已通过。HTTP检查只验证资源服务与边界，不代替浏览器验收。
+验证入口是 [核验音效索引.py](../../scripts/断箭/核验音效索引.py) 与 [验证音效索引.mjs](../../scripts/断箭/验证音效索引.mjs)。后者可用 `--stdout` 仅输出本轮结果并保留原批次凭证。它运行真实 Three.js 音频类，Web Audio 使用替身。页面脚本使用最小 DOM、筛选默认值与场景替身，不能证明真实浏览器布局、WebGL、媒体解码、声卡或听感已通过。HTTP检查只验证资源服务与边界，不代替浏览器验收。
 
 ## 依赖边界
 
