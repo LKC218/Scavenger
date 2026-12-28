@@ -7,13 +7,15 @@ import { p as fieldPrefs, watchFieldMotion } from '/ui/制图终端/适配.mjs';
 import { playFieldGate, revealFieldTitle } from '/ui/制图终端/转场.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { canonicalFixedWingSlug, canonicalRoster } from '/src/程序化地图/固定翼炮艇构型.mjs';
 import { applyStylized540pCanvas, RENDER_STYLE_BASELINE } from '/src/程序化地图/渲染基线.mjs';
 import { deriveVehicleDetailSpec, resolveVehicleDisplayName, resolveVehicleKindFromRecord } from '/src/程序化地图/数值基底与倍率规范.mjs';
 import { buildVehicleRigHierarchy, setVehicleTiltAngle, stepVehicleRotorRig } from '/src/程序化地图/载具动效控制.mjs';
+import { buildTacticalDisplayPylons } from '/src/程序化地图/固定翼挂架.mjs';
 import { ProceduralVehicleLoader } from '/src/程序化载具/载具流式加载器.mjs';
 import { createArmoryLiveryController } from '/src/程序化载具/载具涂装覆写.mjs';
 import { createArmorySandboxStage } from './武器库沙盘环境.mjs';
-import { frameArchive, mountArchive, mountSettingsSheet, archiveDevTab } from './机库档案.mjs';
+import { frameArchive, mountArchive, archiveDevTab } from './机库档案.mjs';
 import { createAirHome, airHomeDevTab } from './机场大厅.mjs';
 import {
   buildGamepadGlyphMarkup,
@@ -58,7 +60,7 @@ const ROUTES = new Set(['/', '/armory', '/settings']);
 const KIND_LABELS = Object.freeze({ mbt: '主战坦克', ifv: '装甲战车', arty: '自行火炮', aa: '防空系统', atgm: '反坦克载具', supply: '后勤补给', recon: '侦察突击车', attack_heli: '武装直升机', trans_heli: '运输直升机', fighter: '制空战斗机', cas: '对地攻击机', uav: '无人机', special_bot: '特种无人战备' });
 const KIND_SHORT_LABELS = Object.freeze({ mbt: '主战', ifv: '步战', arty: '火炮', aa: '防空', atgm: '反坦', supply: '后勤', recon: '侦察', attack_heli: '武装', trans_heli: '运输', fighter: '战斗', cas: '攻击', uav: '无人', special_bot: '战备' });
 const KIND_SORT_ORDER = Object.freeze(['mbt', 'ifv', 'recon', 'atgm', 'arty', 'aa', 'supply', 'attack_heli', 'trans_heli', 'cas', 'fighter', 'uav', 'special_bot']);
-const SLOT_LABELS = Object.freeze({ hull: '车体', turret: '炮塔', barrel: '炮管', main_rotor: '主旋翼', tail_rotor: '尾桨', tilt_nacelle_left: '左倾转短舱', tilt_nacelle_right: '右倾转短舱', rotor_left: '左倾转旋翼', rotor_right: '右倾转旋翼', gun: '机炮', radar: '雷达', special_quadruped: '四足步态关节', special_flamethrower: '双联火焰外饰' });
+const SLOT_LABELS = Object.freeze({ propellers: '四副六叶桨', side_guns: '左舷双炮', eo_turret: '光电转塔', hull: '车体', turret: '炮塔', barrel: '炮管', main_rotor: '主旋翼', tail_rotor: '尾桨', tilt_nacelle_left: '左倾转短舱', tilt_nacelle_right: '右倾转短舱', rotor_left: '左倾转旋翼', rotor_right: '右倾转旋翼', gun: '机炮', radar: '雷达', special_quadruped: '四足步态关节', special_flamethrower: '双联火焰外饰' });
 
 const appShell = document.getElementById('app-shell');
 const toastCtrl = createToastManager(document.getElementById('app-toast-stack'));
@@ -150,16 +152,15 @@ function syncPrefBadges() {
 function loadRoster() {
   try {
     const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_ROSTER_SLUGS];
-    const arr = JSON.parse(raw);
-    if (Array.isArray(arr) && arr.length) return arr.slice(0, 6);
+    const arr = raw && JSON.parse(raw);
+    if (Array.isArray(arr) && arr.length) return canonicalRoster(arr);
   } catch {}
   return [...DEFAULT_ROSTER_SLUGS];
 }
 
 let rosterSaved = true;
 function saveRoster(slugs) {
-  const next = slugs.slice(0, 6);
+  const next = canonicalRoster(slugs);
   try {
     localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(next));
     rosterSaved = true;
@@ -319,6 +320,8 @@ const armoryStage = (() => {
   }
   function disposePreviewRoot() {
     if (!previewRoot) return;
+    activeRig?.gunshipRig?.dispose();
+    activeRig?.pylonVisuals?.dispose();
     activeRig?.specialCtrl?.dispose?.();
     previewRoot.traverse(o => {
       if (o.isMesh && o.userData?.ownsGeoMat) {
@@ -460,9 +463,9 @@ const armoryStage = (() => {
     }
     syncToolbarState();
   }
-
   function updateDemoAnimation(dt) {
     if (!activeRig) return;
+    activeRig.gunshipRig?.demo(dt, demoEnabled);
     if (activeRig.specialCtrl) {
       activeRig.specialCtrl.update(dt, demoEnabled);
       return;
@@ -657,6 +660,7 @@ const armoryStage = (() => {
         demoRotorState.proprotorAngle = 0;
         demoRotorState.tiltAngleRad = 0;
         rig = buildVehicleRigHierarchy(parsed, meta, { THREE, isScvveh: true });
+        rig.pylonVisuals = buildTacticalDisplayPylons(THREE, rig, slug);
         if (rig.rotorBlurDisc) rig.rotorBlurDisc.visible = demoEnabled;
         if (rig.tailBlurDisc) rig.tailBlurDisc.visible = demoEnabled;
         if (rig.rotorLeftBlurDisc) rig.rotorLeftBlurDisc.visible = demoEnabled;
@@ -749,7 +753,6 @@ const armoryStage = (() => {
     gyroTargetPitch = Math.max(-0.055, Math.min(0.055, gyroTargetPitch + p * 0.024));
     return true;
   }
-
   function hasMovableParts() {
     return currentSlotsPresent.some(s => s !== 'hull');
   }
@@ -801,7 +804,8 @@ const armoryStage = (() => {
       envReady: Boolean(sandboxStage?.hasBothEnvs?.()), demoEnabled, tiltDeg: currentTiltDeg, autoRotate: autoRotateEnabled, camView,
       canvasSize: [...canvasSize], wrapSize: [...wrapSize],
       dimensions: currentDimensions ? { ...currentDimensions } : null,
-      slotsPresent: [...currentSlotsPresent],
+      slotsPresent: [...currentSlotsPresent], gunship: activeRig?.gunshipRig?.snapshot(),
+      tacticalPylons: activeRig?.pylonVisuals?.snapshot() ?? null,
       rangeRequests: loader?.stats?.rangeRequests ?? 0,
     }),
   });
@@ -906,7 +910,7 @@ function syncArmoryListRosterBadges() {
     const slug = card.dataset.slug;
     const btn = card.querySelector('.armory-grid-roster-btn');
     if (!btn) continue;
-    const inRoster = rosterSet.has(slug);
+    const inRoster = rosterSet.has(canonicalFixedWingSlug(slug));
     const title = card.dataset.name || slug;
     btn.classList.toggle('is-in-roster', inRoster);
     btn.setAttribute('aria-pressed', inRoster ? 'true' : 'false');
@@ -928,7 +932,8 @@ function refreshArmoryRosterUi({ addedSlug = '' } = {}) {
   });
 }
 
-function addSlugToRoster(slug) {
+function addSlugToRoster(key) {
+  const slug = canonicalFixedWingSlug(key);
   if (!slug) return false;
   const rec = catalogVehicles.find(v => v.slug === slug);
   if (rec?.armoryOnly) {
@@ -967,7 +972,8 @@ function removeSlugFromRoster(slug) {
 
 function toggleSlugInRoster(slug) {
   if (!slug) return false;
-  return rosterSlugs.includes(slug) ? removeSlugFromRoster(slug) : addSlugToRoster(slug);
+  const key = canonicalFixedWingSlug(slug);
+  return rosterSlugs.includes(key) ? removeSlugFromRoster(key) : addSlugToRoster(key);
 }
 
 function renderRosterViews({ addedSlug = '' } = {}) {
@@ -1168,7 +1174,7 @@ function renderArmoryList() {
   const frag = document.createDocumentFragment();
   for (const rec of rows) {
     const meta = getVehicleMeta(rec);
-    const inRoster = rosterSet.has(rec.slug);
+    const inRoster = rosterSet.has(canonicalFixedWingSlug(rec.slug));
     const displayName = rec.name || rec.slug;
 
     const card = document.createElement('div');
@@ -1293,13 +1299,14 @@ function renderDossier(rec, stageInfo = null, { animate = false } = {}) {
   const kind = meta.kind;
   const ch = meta.channel;
   const kindLabel = meta.kindLabel;
-  const inRoster = rosterSlugs.includes(rec.slug);
+  const inRoster = rosterSlugs.includes(canonicalFixedWingSlug(rec.slug));
   const pal = readSemanticPalette();
   const chColor = ch === 'special' ? pal.special : (ch === 'ground' ? pal.ground : ch === 'heli' ? pal.heli : pal.plane);
   const shouldAnimate = Boolean(animate && currentView === '/armory' && lastDossierAnimatedSlug !== rec.slug);
   if (shouldAnimate) lastDossierAnimatedSlug = rec.slug;
   const rawSlots = (stageInfo?.slotsPresent || []).filter(s => s !== 'hull');
-  const slotText = rawSlots.length ? rawSlots.map(s => SLOT_LABELS[s] || s).join(' · ') : '无可动部件';
+  const labels = rec.slug === 'US_AC130U' ? { ...SLOT_LABELS, side_guns: '左舷三炮', propellers: '四副四叶桨' } : SLOT_LABELS;
+  const slotText = rawSlots.length ? rawSlots.map(s => labels[s] || s).join(' · ') : '无可动部件';
   const spec = deriveVehicleDetailSpec(
     {
       ...rec,
@@ -1372,7 +1379,7 @@ const playMode = () => activeLobbyMode === 'sandbox' ? 'sandbox' : 'clearance';
 const fieldTerminal = installFieldTerminal({
   getPlayLabel: () => LOBBY_MODES[playMode()].ctaLabel,
   getContext: () => ({ siteIndex: airHome.getState().siteIndex, playMode: playMode(), rosterSlugs: [...rosterSlugs] }),
-  blocked: () => devModalOpen || lobbyDeploying || !!document.querySelector('.ui-select.is-open, dialog[open]:not(#terminal)'),
+  blocked: () => devModalOpen || lobbyDeploying || settingsPanel?.hasLayer?.() || !!document.querySelector('.ui-select.is-open, dialog[open]:not(#terminal)'),
   navigate(route) {
     if (ROUTES.has(route)) setView(route);
     else if (route === '/play') navigateDeployWithShutter(LOBBY_MODES[playMode()].href, playMode());
@@ -1547,7 +1554,8 @@ function pollMainShellGamepad(now) {
       const cancelIdx = swapped ? 0 : 1;
 
       const justPressed = idx => readBtn(idx) && !shellGpPrevBtns[idx];
-      if (fieldTerminal.handlePad(justPressed, confirmIdx, cancelIdx, axes)) {
+      if (fieldTerminal.handlePad(justPressed, confirmIdx, cancelIdx, axes)
+          || (currentView === '/settings' && settingsPanel?.handlePad(pad, justPressed, confirmIdx, cancelIdx))) {
         for (let i = 0; i < 18; i += 1) shellGpPrevBtns[i] = readBtn(i);
         requestAnimationFrame(pollMainShellGamepad);
         return;
@@ -1691,16 +1699,8 @@ settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'
   backLabel: '返回大厅',
   backTitle: '返回作战大厅',
   backGoto: '/',
-  headerNavHtml: `
-    <nav class="armory-float-nav" aria-label="主界面功能切换">
-      <button type="button" class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="单击打开转盘 (T) · 长按或拖动快速导航 (N)"><span aria-hidden="true"></span>导航<kbd>T</kbd></button>
-      <span class="app-nav-gp-hint" id="settings-gp-l1" aria-hidden="true"></span>
-      <button type="button" class="armory-float-tab" data-goto="/armory">武器库 · 129 型</button>
-      <a class="armory-float-tab" href="/codex">百科全书</a>
-      <button type="button" class="armory-float-tab is-active" aria-current="page">系统设置</button>
-      <span class="app-nav-gp-hint" id="settings-gp-r1" aria-hidden="true"></span>
-    </nav>
-  `,
+  headerNavHtml: '<button type="button" class="ui-field-trigger" aria-haspopup="dialog" aria-keyshortcuts="T N" title="打开导航转盘 (T) · 长按快速导航 (N)"><span aria-hidden="true"></span>导航<kbd>T</kbd></button>',
+  blocked: () => fieldTerminal.isOpen() || devModalOpen,
   escStack,
   sizeCtrl,
   motionCtrl,
@@ -1713,7 +1713,7 @@ settingsPanel = mountSystemSettingsPanel(document.getElementById('view-settings'
     syncPrefBadges();
   },
 });
-mountSettingsSheet(document.getElementById('view-settings'));
+
 syncTopbarGpHints();
 
 window.addEventListener('scv-ui-prefs-change', e => {
@@ -2007,6 +2007,7 @@ window.__SCV_APP__ = Object.freeze({
   getLobbyMode: () => activeLobbyMode,
   setLobbyMode,
   getAirHomeState: airHome.getState,
+  seekAirCrew: airHome.seekCrew,
   isDevModalOpen: () => devModalOpen,
   setDevModalOpen,
   getArmoryState: () => ({

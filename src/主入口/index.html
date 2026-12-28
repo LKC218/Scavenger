@@ -7,6 +7,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/ui/令牌.css?v=v25-poster-atlas" />
   <link rel="stylesheet" href="/ui/组件.css?v=v25-poster-atlas" />
+  <link rel="stylesheet" href="/src/界面规范/系统设置/全景设置.css" />
   <link rel="stylesheet" href="/ui/制图终端/表盘.css">
   <link rel="stylesheet" href="/ui/制图终端/门幕.css">
   <link rel="stylesheet" href="/ui/场内视觉.css"  />
@@ -70,7 +71,7 @@
             <g fill="currentColor" font-size="9" opacity=".55"><text x="329" y="65">000</text><text x="204" y="91">330</text><text x="447" y="91">030</text><text x="534" y="174">060</text></g>
           </svg>
         </div>
-        <canvas id="air-scene" aria-label="程序化建筑地貌景观。拖动旋转，滚轮缩放，C 剖切，R 复位"></canvas>
+        <canvas id="air-scene" aria-label="微缩建筑沙盘。拖动旋转，滚轮缩放，点击丧尸，P 暂停，R 复位"></canvas>
         <div class="air-shutter" aria-hidden="true"></div>
         <div class="air-mist" aria-hidden="true"></div>
 
@@ -89,7 +90,7 @@
           </div>
         </header>
         <section class="air-hero" aria-label="出击">
-          <h1 class="lobby-brand-name">SCAVENGER</h1>
+          <h1 class="lobby-brand-name" aria-label="SCAVENGER"></h1>
           <div class="air-byline"><i></i>作战大厅<small id="lobby-brand-sub">TACTICAL AIRBASE COMMAND</small></div>
           <a id="btn-deploy-main" data-gp-default-focus="true" href="/play">
             <i data-icon="log"></i><span id="btn-deploy-main-label">开始作战</span>
@@ -470,7 +471,7 @@
       </div>
     </main>
 
-    <!-- 视图 3：系统设置 (/settings) · 全站共享双刃模块 (.ui-settings-shell) 动态挂载宿主 -->
+    <!-- 视图 3：系统设置 (/settings) · 全站共享全景设置模块 (.ui-settings-shell) 动态挂载宿主 -->
     <main class="app-main settings-main ui-settings-shell" id="view-settings" data-view="/settings" hidden></main>
 
     <!-- 全局出击战术快门转场遮罩（/ 主菜单与 /armory 武器库部署 9km 同源复用） -->

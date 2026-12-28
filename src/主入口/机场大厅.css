@@ -48,8 +48,8 @@
 .air-head { top:4%; left:3.6%; right:3.6%; height:2.45em }
 .air-head nav,.air-actions,.air-mark,.air-byline { display:flex; align-items:center }
 .air-mark { gap:.7em; font-size:1.06em; font-weight:900 }
-#lobby-brand-sigil { display:grid; place-items:center; background:var(--ui-ink); clip-path:polygon(50% 0,97% 18%,90% 70%,50% 100%,10% 70%,3% 18%); padding:.08em }
-#lobby-brand-sigil svg { width:2em; height:2em; color:var(--ui-signal) }
+#lobby-brand-sigil { display:grid; place-items:center; background:var(--ui-ink); border-radius:var(--ui-r-control); padding:.18em }
+#lobby-brand-sigil svg { width:1.8em; height:1.8em; color:var(--ui-signal) }
 .air-mark small { display:block; font:850 .62em/1.2 var(--ui-font-display); letter-spacing:.09em; margin-top:.3em }
 .air-head nav { position:absolute; left:50%; translate:-50%; gap:.36em }
 .air-head nav :is(a,button) { padding:.65em .85em; min-height:0; box-shadow:none; border-radius:0; clip-path:none }
@@ -70,9 +70,11 @@
 .air-actions button { background:#ffffffc9; width:2.48em; height:2.48em }
 .air-hero { position:absolute; z-index:3; left:var(--edge); top:31%; transition:transform .28s var(--ui-ease-shutter),opacity .28s }
 .air-hero h1 {
-  overflow:hidden; margin:0 0 0 -.03em; padding:.06em .04em 0 0;
-  letter-spacing:-.008em; font:900 min(7.65vw,12.25vh)/.98 var(--ui-font-display); font-stretch:76%;
+  /* 沿用原题行高，装备从字顶向上展开，下面的副标题与出击键不移位。 */
+  position:relative; width:4.875em; height:1.04em; margin:0 0 0 -.014em;
+  font-size:min(7.65vw,12.25vh); pointer-events:none;
 }
+.lobby-brand-name svg { position:absolute; left:0; bottom:.215em; width:100%; height:auto; overflow:hidden }
 .air-byline { gap:.8em; margin-top:.48em; font-size:1.53em; letter-spacing:.09em; font-weight:900 }
 .air-byline i { width:1.5em; height:.55em; background:var(--ui-registration),var(--ui-signal) }
 .air-byline small { font:790 .44em/1.4 var(--ui-font-display); letter-spacing:.1em; padding-left:1.55em; border-left:1px solid #17181944 }
@@ -141,6 +143,10 @@
 .air-home.is-clean :is(.air-head,.air-foot,.air-hero,.air-section),.air-home.is-map :is(.air-hero,.air-section) { display:none }
 .air-home.is-map .air-sky,.air-home.is-clean #air-index { display:none }
 .air-home.is-clean .air-mist { background:linear-gradient(transparent 80%,var(--ui-paper)) }
+.air-home.is-crew.is-clean :is(.air-sky,.air-mist,#air-paper) { display:none }
+@media(max-width:1050px) {
+  .air-home.is-crew .air-byline small { display:none }
+}
 .air-home.is-map .air-mist { background:none }
 .air-home.is-still *,.air-home.is-still .air-section::after { animation-play-state:paused }
 .air-home.is-still *,.air-home.is-still *::before,.air-home.is-still *::after { transition:none }
@@ -165,6 +171,12 @@
   .air-head nav { top:3.35em; width:100%; justify-content:space-between }
   .air-hero { top:19% }
   .air-hero h1 { font-size:11vw }
+  /* 双行导航从 4vh 起占 72px，在 19vh 的标题区上方再留 6px。 */
+  .lobby-brand-name svg {
+    --clearance:calc(15vh - 78px);
+    bottom:clamp(0px,var(--clearance),.215em);
+    width:auto; max-width:100%; max-height:calc(100% + var(--clearance));
+  }
   .air-byline { font-size:1.2em }
   #btn-deploy-main { margin-top:2vh }
   .air-section { display:none }
@@ -172,6 +184,10 @@
   #air-sites { width:100% }
 }
 @media(max-width:700px) and (orientation:portrait) {
+  .lobby-brand-name::before {
+    content:""; position:absolute; inset:-.65em -.65em -.18em;
+    background:radial-gradient(ellipse 66% 65%,var(--ui-paper) 42%,transparent);
+  }
   .air-sky { top:29%; height:53% }
   .air-sky svg { top:16%; right:-19%; width:125% }
   .air-sun { top:30%; left:52%; width:22vw }

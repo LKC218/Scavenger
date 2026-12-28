@@ -71,9 +71,12 @@ export function mountArchive({ select, meta, getFilter, applyFilter, kindOrder =
     for (let i = 1; i < words.length; i++) {
       span = Math.min(span, Math.max(width(words.slice(0, i).join(' ')), width(words.slice(i).join(' '))));
     }
-    title.style.setProperty('--archive-span', Math.max(3.5, span).toFixed(2));
+    const available = title.clientWidth - parseFloat(style.paddingRight) - parseFloat(style.paddingLeft);
+    if (available > 0) title.style.setProperty('--archive-fit', Math.floor((available - 2) / Math.max(3.5, span)) + 'px');
   }
   document.fonts.addEventListener('loadingdone', fitTitle);
+  new ResizeObserver(fitTitle).observe(title);
+  new MutationObserver(fitTitle).observe(title, { childList:true });
 
   let rows = [], allRows = [], currentSlug = '', current = -1, lastWheel = -Infinity;
   let quickOpen = false, quickIdx = 0, quickHits = [], quickCloseAnim = null;
@@ -625,39 +628,6 @@ export function mountArchive({ select, meta, getFilter, applyFilter, kindOrder =
   };
 }
 
-export function mountSettingsSheet(root) {
-  const nav = root.querySelector('.set-cat-nav');
-  const preview = root.querySelector('.set-preview-col');
-  const tabs = [...nav.querySelectorAll('[data-cat]')];
-  const number = document.createElement('span');
-  number.className = 'sheet-number';
-  number.setAttribute('aria-hidden', 'true');
-  preview.prepend(number);
-  const update = () => {
-    const index = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
-    const code = String(index + 1).padStart(2, '0');
-    if (number.textContent === code) return;
-    number.textContent = code;
-    const pane = root.querySelector('.set-cat-pane:not([hidden])');
-    if (!pane || p.reduce || root.hidden) return;
-    animate(number, [{ translate: '0 22%', opacity: 0 }, { translate: '0 0', opacity: 1 }], 520, 0, settle);
-    pane.querySelectorAll('.set-row').forEach((row, i) => {
-      animate(row, [{ translate: '-16px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], 330, Math.min(i, 6) * 32, settle);
-    });
-  };
-  nav.addEventListener('keydown', e => {
-    const index = tabs.indexOf(e.target);
-    if (index < 0) return;
-    const to = { ArrowUp: index - 1, ArrowLeft: index - 1, ArrowDown: index + 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    const tab = tabs[(to + tabs.length) % tabs.length];
-    tab.focus(); tab.click();
-  });
-  new MutationObserver(update).observe(nav, { subtree: true, attributeFilter: ['aria-selected'] });
-  update();
-}
-
 export function archiveDevTab(app) {
   return {
     id: 'archive-sheet', title: '档案与设置', routes: ['armory', 'settings'], lifecycle: 'persistent', order: 13,
@@ -672,7 +642,7 @@ export function archiveDevTab(app) {
         '抽屉  ' + (state.catalogCollapsed ? '收起' : '展开'),
         '当前展件  ' + state.selectedSlug, '编队  ' + state.rosterSlugs.length + ' / 6',
         '设置分类  ' + app.getSettingsCategory(), '',
-        'H 打开目录，/ 打开纸面快检，Esc 逐层关闭', '缩略图支持左右键、步进钮与滚轮', '设置分类支持方向键与 Home / End',
+        'H 打开目录，/ 打开纸面快检，Esc 逐层关闭', '缩略图支持左右键、步进钮与滚轮', '全景设置支持 Q / E、方向键、Home / End 和空格对比',
       ].join('\n');
       return { el };
     },

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createLobbyWordmark } from '/src/界面规范/大厅字标.mjs';
 import { applyStylized540pCanvas } from '../程序化地图/渲染基线.mjs';
 import { Spring, runner, settle, glide } from '/ui/制图终端/kinetics.mjs';
 import { installFieldTactile } from '/ui/制图终端/触感.mjs';
@@ -142,11 +143,64 @@ export function createAirHome(root) {
   let aspect = 1;
   let mapError = false;
   let contextLost = false;
+  let crew = null;
+  let building = null;
+
+  function leaveCrew() {
+    building?.abort();
+    building = null;
+    if (!crew) return;
+    diorama.setForeground(null);
+    crew.dispose();
+    crew = null;
+    root.classList.remove('is-crew');
+    grip = null;
+  }
+
+  async function toggleCrew(ctx) {
+    if (crew || building) {
+      leaveCrew();
+      window.__SCV_DEV_PANEL__?.close();
+      return '已退出近景检视';
+    }
+    if (!active || !dioramaReady || map || contextLost) return '请先回到大厅展台';
+    const request = new AbortController();
+    building = request;
+    // 加载中按 Esc 或切换面板分页，取消这一次请求，避免异步完成后抢走新页面。
+    ctx.onCleanup(() => { if (building === request) leaveCrew(); });
+    const started = performance.now();
+    try {
+      const { createCrewPreview } = await import('./地标建模/逆风地勤/近景样机.mjs');
+      if (request.signal.aborted) return '已取消';
+      const preview = await createCrewPreview(diorama.renderer, request.signal, started, still());
+      if (request.signal.aborted) {
+        preview.dispose();
+        return '已取消';
+      }
+      building = null;
+      crew = preview;
+      crew.motion(still());
+      grip = null;
+      diorama.point(null);
+      diorama.setForeground(crew);
+      root.classList.add('is-crew');
+      window.__SCV_DEV_PANEL__?.close();
+      return '空格暂停或继续，[ ] 逐个表情，1–5 转台，X 净景，Esc 退出';
+    } catch (error) {
+      if (!request.signal.aborted) throw error;
+      return '已取消';
+    } finally {
+      if (building === request) building = null;
+    }
+  }
 
   const still = () => paused || p.reduce;
   const visible = () => active && !document.hidden && !blocked;
   const syncRuler = mountRuler($('#air-ruler'), sites, i => { if (diorama) select(i); }, () => still() || !visible());
   syncRuler(selected);
+  const wordmark = createLobbyWordmark();
+  wordmark.setAttribute('aria-hidden', 'true');
+  $('.lobby-brand-name').append(wordmark);
   fillIcons(root);
   const resetButtons = installFieldTactile(
     root.querySelectorAll('#btn-deploy-main,.air-foot>button'),
@@ -227,12 +281,17 @@ export function createAirHome(root) {
 
 
   function reset() {
+    if (crew) {
+      crew.reset();
+      diorama.requestFrame();
+      return;
+    }
     rot = 0;
     lift = 0;
     scale = 1;
     mapYaw.target = 0;
     diorama?.rotate(0, 0);
-    diorama?.dolly(1, 0, 0);
+    diorama?.dolly(1);
     if (map) requestOverview();
   }
 
@@ -274,6 +333,7 @@ export function createAirHome(root) {
   }
 
   function select(index, initial = false) {
+    leaveCrew();
     const prev = selected;
     const dir = initial ? 1 : Math.sign(index - prev) || 1;
     selected = index;
@@ -289,7 +349,7 @@ export function createAirHome(root) {
     if (map) toggleMap();
     if (diorama) {
       updateDioramaViewport();
-      diorama.setState({ reduced: still() });
+      diorama.setState({ reduced: p.reduce, paused });
       diorama.show(index, dir, initial || still());
       if (!initial && index !== prev) playShutter(dir);
     }
@@ -305,6 +365,7 @@ export function createAirHome(root) {
           showStatus();
         }
         if (info.lost) {
+          leaveCrew();
           contextLost = true;
           showStatus();
         }
@@ -343,7 +404,7 @@ export function createAirHome(root) {
       timer = setInterval(clock, 1000);
       mapLast = 0;
       if (diorama) {
-        diorama.setState({ reduced: still() });
+        diorama.setState({ reduced: p.reduce, paused });
         updateDioramaViewport();
         diorama.activate(!map);
         if (map) requestOverview();
@@ -372,6 +433,7 @@ export function createAirHome(root) {
 
   function toggleMap() {
     if (!diorama) return;
+    leaveCrew();
     map = !map;
     overview.target = Number(map);
     if (!map) {
@@ -409,11 +471,23 @@ export function createAirHome(root) {
   root.addEventListener('pointerdown', e => { if (!e.target.closest('#air-menu,#air-tools')) setMenu(false); });
   canvas.onpointerdown = e => {
     if (!e.isPrimary || e.button) return;
+    diorama?.point(null);
     canvas.setPointerCapture(e.pointerId);
     grip = { id: e.pointerId, x: e.clientX, y: e.clientY, a: map ? mapYaw.target : rot, t: lift };
   };
   canvas.onpointermove = e => {
+    if (crew) {
+      if (grip?.id === e.pointerId) {
+        crew.turn((e.clientX-grip.x)*.009, (e.clientY-grip.y)*.006);
+        grip.x = e.clientX;
+        grip.y = e.clientY;
+        diorama.requestFrame();
+      }
+      return;
+    }
+    if (!grip && !map && e.isPrimary) diorama?.point(e);
     if (grip?.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - grip.x, e.clientY - grip.y) > 5) grip.dragged = true;
     const dx = (e.clientX - grip.x) * 0.005;
     if (map) {
       mapYaw.target = grip.a + dx * 1.5;
@@ -424,12 +498,24 @@ export function createAirHome(root) {
       diorama?.rotate(rot, lift, true);
     }
   };
-  canvas.onlostpointercapture = () => { grip = null; };
+  canvas.onpointerleave = () => diorama?.point(null);
+  canvas.onpointerup = e => {
+    if (crew) return;
+    if (grip?.id === e.pointerId && !map && !grip.dragged) diorama?.point(e, true);
+  };
+  canvas.onlostpointercapture = () => {
+    if (grip && !map && !crew) diorama?.rotate(rot, lift);
+    grip = null;
+  };
   canvas.onwheel = e => {
     if (e.ctrlKey || map) return;
     e.preventDefault();
-    scale = clamp(scale * Math.exp(-0.001 * e.deltaY), 0.78, 1.65);
-    diorama?.dolly(scale, 0, 0);
+    if (crew) {
+      crew.dolly(e.deltaY);
+      diorama.requestFrame();
+      return;
+    }
+    if (diorama) scale = diorama.dolly(scale * Math.exp(-0.001 * e.deltaY), e);
   };
   window.addEventListener('keydown', e => {
     if (
@@ -443,9 +529,18 @@ export function createAirHome(root) {
       e.target.closest?.('input,textarea,[contenteditable=true]')
     ) return;
     const key = e.key.toLowerCase();
-    if (e.repeat && ['p', 'x'].includes(key)) return;
+    if (e.repeat && ['p', 'x', ' '].includes(key)) return;
+    if (crew && crew.key(key)) {
+      diorama.requestFrame();
+      e.preventDefault();
+      return;
+    }
     if (key === 'escape') {
       if (!menu.hidden) { setMenu(false); tools.focus(); }
+      else if (crew || building) {
+        leaveCrew();
+        if (clean) setClean(false);
+      }
       else if (clean) setClean(false);
       else if (map) toggleMap();
       else return;
@@ -474,6 +569,7 @@ export function createAirHome(root) {
       active = on;
       if (on && !diorama) boot();
       if (!on) {
+        leaveCrew();
         setMenu(false);
         if (clean) setClean(false);
         if (map) toggleMap();
@@ -481,6 +577,17 @@ export function createAirHome(root) {
       sync();
     },
     pulse,
+    toggleCrew,
+    seekCrew(seconds) {
+      if (!crew || !Number.isFinite(seconds)) return false;
+      crew.seek(seconds);
+      diorama.requestFrame();
+      return true;
+    },
+    replay: i => {
+      leaveCrew();
+      return !map && diorama?.replay(i);
+    },
     getState: () => {
       const m = diorama?.getMetrics?.() || { rendering: false, calls: 0, triangles: 0 };
       const preset = LANDMARK_PRESETS[selected];
@@ -499,8 +606,12 @@ export function createAirHome(root) {
         clean,
         yaw: map ? mapYaw.target : rot,
         zoom: scale,
+        crew: crew?.stats() ?? null,
+        crewLoading: Boolean(building),
         overviewSettled: map && !overview.moving && !mapYaw.moving,
         calls: m.calls,
+        theater: map ? null : m.theater,
+        cues: map ? [] : m.cues,
       };
     },
   };
@@ -513,11 +624,13 @@ export function airHomeDevTab(airHome) {
     routes: ['lobby'],
     lifecycle: 'persistent',
     order: 12,
-    render() {
-      const el = document.createElement('pre');
+    render(ctx) {
+      const el = document.createElement('div');
+      const info = document.createElement('pre');
+      el.append(info);
       const state = airHome.getState();
-      el.textContent = [
-        '机场大厅  /  V014 原创程序化地标展件',
+      info.textContent = [
+        '机场大厅  /  原创程序化地标展件',
         '',
         '展示地貌  ' + (state.slug || '加载中'),
         '绘制状态  ' + (state.rendering ? '连续绘制' : state.active ? '按需绘制' : '已暂停'),
@@ -526,10 +639,39 @@ export function airHomeDevTab(airHome) {
         '高程点  ' + (state.samples || 0),
         '全图建筑  ' + (state.buildings || 0),
         '绘制调用  ' + (state.calls || 0),
+        '微缩人偶  ' + (state.theater?.actors.length || 0),
+        '当前片段  ' + (state.theater?.reaction || state.theater?.scene || '—'),
         '',
         '左右键切换机场与湖岸，R 复位',
         'P 暂停，X 隐藏界面',
+        '点按人偶、停留观察或快速拖动',
+        ...(state.crew ? [
+          '',
+          '逆风地勤 V003  /  ' + state.crew.peakTriangles + ' 面 · 峰值 ' + state.crew.peakCalls + ' 次绘制',
+          (state.crew.performing ? state.crew.beat + (state.crew.playing ? ' · 播放中' : ' · 已暂停') : '静态检视') + '　空格播放或暂停　[ ] 换表情',
+          '当前' + (state.crew.cached ? '合成' : '实时绘制') + '  ' + state.crew.calls + ' 次',
+          '几何与颜色缓冲  ' + ((state.crew.bufferBytes + state.crew.colorBytes) / 1048576).toFixed(2) + ' MiB',
+          '1 歪头笑　2 正面　3 侧面　4 背面　5 手掌',
+        ] : []),
       ].join('\n');
+      if (state.cues?.length) {
+        import('/src/调试面板/标准积木.mjs').then(({ createScenarioGrid }) => {
+          el.append(createScenarioGrid([{
+            id: 'air-crew-v003',
+            label: state.crew ? '退出逆风地勤' : '逆风地勤 · 贴脸动画',
+            hint: '空格播放或暂停，[ ] 换表情，R 重播。拖动旋转，1–5 静态，X 净景，Esc 退出',
+            run: () => airHome.toggleCrew(ctx),
+          }], ctx));
+          el.append(createScenarioGrid(state.cues.map((label, i) => ({
+            id: 'air-story-' + i,
+            label: '回放 · ' + label,
+            run: () => {
+              if (state.siteIndex !== airHome.getState().siteIndex) return '请重新打开当前站面板';
+              return airHome.replay(i) ? '已定位，请关闭面板查看' : '请返回展台，继续动效并关闭减少动态';
+            },
+          })), ctx));
+        });
+      }
       return { el };
     },
   };

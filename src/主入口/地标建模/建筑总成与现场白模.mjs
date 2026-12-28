@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { PALETTE } from './制图材质与地形.mjs';
 import { ProceduralVehicleLoader } from '../../程序化载具/载具流式加载器.mjs';
 import {
   GeometryBatcher,
@@ -142,27 +143,32 @@ export function createRadarAssembly(solidMat, signalMat) {
   const solid = new GeometryBatcher();
   const sig = new GeometryBatcher();
 
-  addLathePart(solid, [[0.44, 0], [0.42, 0.22], [0.28, 0.35], [0.26, 0.72], [0.02, 0.75]], 24, null, 0x707c88);
-  const arcShape = new T.Shape();
-  for (let i = 0; i <= 20; i++) {
-    const a = -0.62 + (i / 20) * 1.24;
-    const px = Math.sin(a) * 1.38;
-    const py = -Math.cos(a) * 0.55 + 0.55;
-    if (i === 0) arcShape.moveTo(px, py);
-    else arcShape.lineTo(px, py);
+  // 回转座、双支臂、反射板和顶部横梁共用局部 Y 轴。最大水平半径约 1.02。
+  addLathePart(solid, [[0.48, 0], [0.46, 0.16], [0.32, 0.24], [0.32, 0.34], [0.05, 0.34]],
+    24, null, PALETTE.steelMid, { creaseAngle: 0.48 });
+  solid.cyl(0.31, 0.31, 0.085, 24, 0, 0.34, 0, PALETTE.steelDark);
+  solid.box(0.9, 0.12, 0.32, 0, 0.485, 0, PALETTE.concreteDark);
+  const profile = new T.Shape();
+  // 板面朝 +Z，前后两道抛物线围合反射板。
+  const arc = x => 0.31 * x * x - 0.14;
+  profile.moveTo(-0.96, -arc(-0.96));
+  profile.quadraticCurveTo(0, 0.14 + 0.31 * 0.96 ** 2, 0.96, -arc(0.96));
+  profile.lineTo(0.96, 0.12 - arc(0.96));
+  profile.quadraticCurveTo(0, 0.26 + 0.31 * 0.96 ** 2, -0.96, 0.12 - arc(-0.96));
+  profile.closePath();
+  addExtruded(solid, profile, 0.71, m4(0, 0.71, 0, -Math.PI / 2), PALETTE.plasterBright,
+    { centerZ: false, bevelSize: 0.017, bevelThickness: 0.018, curveSegments: 16 });
+  for (const side of [-1, 1]) {
+    solid.box(0.13, 0.16, 0.18, side * 0.35, 0.62, -0.064, PALETTE.steelDark);
+    solid.box(0.067, 0.12, 0.07, side * 0.54, 1.49, arc(0.54) - 0.044, PALETTE.steelMid);
+    for (const x of [side * 0.34, side * 0.81]) {
+      solid.box(0.047, 0.66, 0.062, x, 1.065, arc(x) - 0.15, PALETTE.steelLight, -Math.atan(0.62 * x));
+    }
+    solid.pipe(new T.Vector3(side * 0.53, 0.82, arc(0.53)), new T.Vector3(0, 1.05, 0.73), 0.033, PALETTE.steelMid);
   }
-  for (let i = 20; i >= 0; i--) {
-    const a = -0.62 + (i / 20) * 1.24;
-    arcShape.lineTo(Math.sin(a) * 1.24, -Math.cos(a) * 0.52 + 0.42);
-  }
-  arcShape.closePath();
-  addExtruded(solid, arcShape, 0.72, m4(0, 0.62, -0.1, -Math.PI * 0.5, 0, 0), 0xeaf0f5, { centerZ: false, bevelSize: 0.02 });
-
-  solid.pipe(new T.Vector3(0, 0.88, 0.02), new T.Vector3(0, 0.96, 0.78), 0.055, 0x677380, 12);
-  sig.cyl(0.11, 0.13, 0.22, 16, 0, 0.86, 0.82, 0xffef00, 0, Math.PI * 0.5, 0);
-  addExtruded(solid, makeRoundRectPath(1.92, 0.16, 0.06, 0, 0, true), 0.16, m4(0, 1.54, -0.02), 0x5c6874, { bevelSize: 0.015 });
-  solid.pipe(new T.Vector3(-0.48, 1.34, -0.02), new T.Vector3(-0.48, 1.50, -0.02), 0.045, 0x6d7985, 10);
-  solid.pipe(new T.Vector3(0.48, 1.34, -0.02), new T.Vector3(0.48, 1.50, -0.02), 0.045, 0x6d7985, 10);
+  sig.pipe(new T.Vector3(0, 1.05, 0.68), new T.Vector3(0, 1.05, 0.88), 0.108, PALETTE.signalYellow, 12);
+  addExtruded(solid, makeRoundRectPath(1.99, 0.13, 0.045, 0, 0, true), 0.16, m4(0, 1.61, -0.06),
+    PALETTE.steelDark, { bevelSize: 0.012, bevelThickness: 0.012 });
 
   const meshA = new T.Mesh(solid.build(), solidMat);
   const meshB = new T.Mesh(sig.build(), signalMat);
@@ -232,10 +238,13 @@ export function createTowerCraneTop(solidMat, signalMat, opts = {}) {
   const tBatch = new GeometryBatcher();
   const tSig = new GeometryBatcher();
   tBatch.box(0.62, 0.20, 0.68, 0, jibY - 0.05, 0, 0x5a6572);
-  tBatch.pipe(new T.Vector3(-0.11, jibY - 0.14, 0), new T.Vector3(-0.11, jibY - 2.85, 0), 0.032, 0x4f5a66, 8);
-  tBatch.pipe(new T.Vector3(0.11, jibY - 0.14, 0), new T.Vector3(0.11, jibY - 2.85, 0), 0.032, 0x4f5a66, 8);
+  for (const dx of [-0.11, 0.11]) {
+    tBatch.pipe(new T.Vector3(dx, jibY - 0.14, 0), new T.Vector3(dx, jibY - 2.96, 0), 0.032, 0x4f5a66, 8);
+  }
   tSig.cyl(0.22, 0.22, 0.38, 14, 0, jibY - 3.22, 0, 0xffef00);
   tBatch.cyl(0.08, 0.08, 0.32, 10, 0, jibY - 3.52, 0, 0x49535e);
+  const hookY = jibY - 3.84;
+  tBatch.cyl(0.036, 0.032, 0.36, 8, 0, hookY, 0, 0x354557);
   const tMesh = new T.Mesh(tBatch.build(), solidMat);
   const tsMesh = new T.Mesh(tSig.build(), signalMat);
   tMesh.castShadow = true;
@@ -243,7 +252,7 @@ export function createTowerCraneTop(solidMat, signalMat, opts = {}) {
   trolley.position.x = jibLen * 0.56;
   root.add(trolley);
 
-  return { group: root, trolley, jibLen };
+  return { group: root, trolley, jibLen, hookY };
 }
 
 /* ====== 现场真实飞机无贴图白模流式加载与合批装配器 ====== */

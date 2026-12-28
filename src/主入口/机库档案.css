@@ -68,7 +68,7 @@
 .archive-spec-code { font-size:clamp(9.5px,.72vw,11px); font-weight:700; letter-spacing:.06em; color:rgba(23,24,25,.56); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 
 #armory-stage-title {
-  flex:none;order:-1; font-size:clamp(22px,min(8.2vh,29.75vw / var(--archive-span,7)),104px); font-weight:1000;
+  flex:none;order:-1; font-size:clamp(22px,min(8.2vh,var(--archive-fit,4.25vw)),104px); font-weight:1000;
   letter-spacing:-.054em; line-height:1.01; color:var(--ui-ink); text-shadow:none;
   margin:clamp(1vh,2.2vh,3.4vh) 0 .8vh; padding-right:clamp(74px,6.2vw,112px); overflow:visible;
 }
@@ -308,19 +308,6 @@
 #armory-dock-row .armory-roster-slots { gap:.38vw }
 #armory-dock-row .armory-deploy-btn { padding-inline:.8vw }
 #armory-canvas-wrap:not(.is-catalog-collapsed) #armory-dock-row { visibility:hidden }
-#view-settings .set-nav-head h2 { font-size:clamp(22px,2.48vw,46px);letter-spacing:-.055em }
-#view-settings .set-nav-head h2::before { content:"";display:inline-block;width:.67em;height:.67em;background:var(--ui-registration),var(--ui-signal);margin-right:.3em }
-#view-settings .set-content-head h3 { font-size:clamp(25px,3.05vw,60px); letter-spacing:-.05em }
-#view-settings .set-nav-col { border-right:1px solid #17181933 }
-#view-settings .set-cat-btn { min-height:clamp(46px,7.9vh,90px);font-size:clamp(13px,1.3vw,24px) }
-#view-settings .set-cat-btn.is-active { background:var(--ui-signal);clip-path:var(--ui-cut-end);box-shadow:none }
-#view-settings .set-cat-btn.is-active .set-cat-idx { color:var(--ui-ink) }
-#view-settings .set-cat-btn[aria-selected=true] .set-cat-label { translate:4px 0 }
-#view-settings .set-cat-btn:hover:not(.is-active) { background:#1718190f }
-#view-settings .set-preview-col { background:radial-gradient(ellipse at top,#3b4856,transparent 68%),var(--ui-dot-grid),#10151a;isolation:isolate;overflow:auto }
-#view-settings .sheet-number { position:absolute;bottom:0;right:2vw;font:1000 15vw/.95 var(--ui-font-sans);letter-spacing:-.085em;color:#ffffff12;pointer-events:none;z-index:-1 }
-#view-settings .set-preview-stage { background:radial-gradient(circle at center,transparent 35%,#fff3 35.3%,transparent 35.7%),#0c101784; border:1px solid #fff3 }
-#view-settings .set-preview-body h4 { font-size:clamp(19px,1.75vw,36px);letter-spacing:-.03em }
 @media(max-width:1100px) {
   #view-armory .armory-float-left { gap:4px; padding:3px 8px }
   #armory-dock-row .armory-squad-meta { min-width:auto }
@@ -345,16 +332,7 @@
   #armory-hero-cost { right:18px;top:14px }
   .archive-strip-zone, #archive-strip { margin-left:0 }
   #armory-drawer-right:has(#archive-more[aria-expanded=true]) #armory-stage-title { padding-right:84px }
-  #view-settings .armory-float-tab,#view-settings .set-sync-badge,#view-armory .armory-float-tab { display:none }
-  #view-settings .ui-settings-topbar { padding:6px 12px;gap:6px }
-  #view-settings .settings-workspace { padding:56px 0 0;gap:0;grid-template-columns:minmax(0,1fr);min-height:100dvh;grid-template-rows:auto 1fr }
-  #view-settings .set-nav-head { margin:0 0 6px;padding-bottom:8px }
-  #view-settings .set-nav-col { padding:12px;border:0 }
-  #view-settings .set-cat-ink { display:none }
-  #view-settings .set-cat-nav { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px }
-  #view-settings .set-cat-btn { padding-inline:6px;gap:4px;min-height:38px }
-  #view-settings .set-content-col { border:0; padding-bottom:36px;min-width:0 }
-  #view-settings .set-row-ctrl { flex-wrap:wrap;min-width:0 }
+  #view-armory .armory-float-tab { display:none }
   #armory-dock-row .armory-dock { flex-wrap:wrap;justify-content:center }
   #view-armory .armory-float-right { margin-right:12px }
   #armory-drawer-right { order:1 }

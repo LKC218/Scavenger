@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { plantLakeside } from './沙盘植被.mjs';
+import { lakeStories } from './双站小剧场.mjs';
 import {
   GeometryBatcher,
   m4,
@@ -22,12 +24,13 @@ import {
 } from './制图材质与地形.mjs';
 
 /**
- * 02 · 东南湖岸天际（lakeside_skyline，V014，Airbase 坐标 [3150, 2950]）：
+ * 02 · 东南湖岸天际（lakeside_skyline，V017，Airbase 坐标 [3150, 2950]）：
  * 单塔、弧形庭院、穹顶和两组桥塔共享分级滨水台地。
  */
 // 湖面为 Y=0，弧岸顶部与三座建筑共用同一基准面。
 const QUAY_Y = 1.32;
 const BRIDGE_Z = 8.45;
+const DECK_Y = 1.55;
 const BUOYS = [
   [-16.2, 1.6],
   [-13.1, -2.8],
@@ -268,6 +271,9 @@ function addRibbedDomeLandmark(solid, glass, x, y0, z) {
     [2.88, 4.77],
     [2.65, 4.77],
   ]);
+  // 窗下深色收边和穹顶檐口分开，远景也能读出鼓座的层次。
+  addLathePart(solid, [[3.74, 3.18], [3.78, 3.22], [3.77, 3.27], [3.74, 3.28]], 48, base, PALETTE.concreteDark);
+  addLathePart(solid, [[2.9, 4.68], [3.05, 4.72], [3.05, 4.78], [2.88, 4.81]], 48, base, PALETTE.concreteDark);
   const domeY = drumY + drumH + 0.25;
   const domeR = 2.91;
   const yScale = 0.93;
@@ -289,9 +295,9 @@ function addRibbedDomeLandmark(solid, glass, x, y0, z) {
     addSphericalMeridianRib(solid, domeCenter, domeR, yScale, phi, 0.085, 0.065, 16, PALETTE.concreteDark);
   }
 
-  // 顶部连续车削采光灯笼亭与针状尖顶
-
+  // 采光亭下方的金属压圈包住肋条收头。
   const lanternY = domeY + domeR * yScale * 0.98;
+  solid.cyl(0.575, 0.69, 0.115, 32, x, lanternY - 0.08, z, PALETTE.concreteDark);
   solid.cyl(0.47, 0.56, 0.23, 24, x, lanternY, z, PALETTE.concrete);
   glass.cyl(0.34, 0.34, 0.58, 24, x, lanternY + 0.22, z, PALETTE.glassDeep);
   for (let k = 0; k < 8; k++) {
@@ -314,7 +320,7 @@ function addRibbedDomeLandmark(solid, glass, x, y0, z) {
 }
 
 function addCableStayedCauseway(solid, sig, zAxis) {
-  const deckY = 1.55;
+  const deckY = DECK_Y;
   const bridgeStartX = -31.0;
   const bridgeEndX = 40.0;
   const len = bridgeEndX - bridgeStartX;
@@ -336,49 +342,62 @@ function addCableStayedCauseway(solid, sig, zAxis) {
     creaseAngle: 0.5,
   });
   solid.box(len - 0.1, 0.06, w - 0.34, midX, deckY + 0.055, zAxis, 0x788490);
+  // 分隔带托住单排索锚，两侧路面净空留给巡桥人偶。
+  const towers = [-9.6, 6.25];
+  const reaches = [2.18, 3.91, 5.64, 7.37];
+  const outer = reaches[reaches.length - 1];
+  const medianMin = towers[0] - outer - 0.36, medianMax = towers[1] + outer + 0.36;
+  solid.box(medianMax - medianMin, 0.105, 0.21, (medianMin + medianMax) / 2,
+    deckY + 0.1375, zAxis, PALETTE.concreteMid);
   for (let cx = bridgeStartX + 1.5; cx < bridgeEndX - 1.0; cx += 3.0) {
-    sig.box(1.45, 0.04, 0.082, cx, deckY + 0.095, zAxis, PALETTE.signalYellow);
-  }
-  addRailing(
-    solid,
-    new T.Vector3(bridgeStartX, deckY + 0.07, zAxis - w * 0.5),
-    new T.Vector3(bridgeEndX, deckY + 0.07, zAxis - w * 0.5),
-    { height: 0.285, postGap: 2.2, radius: 0.024 },
-  );
-  addRailing(
-    solid,
-    new T.Vector3(bridgeStartX, deckY + 0.07, zAxis + w * 0.5),
-    new T.Vector3(bridgeEndX, deckY + 0.07, zAxis + w * 0.5),
-    { height: 0.285, postGap: 2.2, radius: 0.024 },
-  );
-
-  // 两组双柱桥塔，各索从远端高锚点向近端低锚点展开。
-  for (const px of [-9.6, 6.25]) {
-    const foot = lakesideHeight(px, zAxis) - 0.26;
-    const half = w / 2 + 0.17;
-    addExtruded(
-      solid,
-      makeRoundRectPath(1.45, 2 * half + 1.08, 0.7, 0, 0, true),
-      0.36 - foot,
-      m4(px, foot, zAxis, -Math.PI / 2),
-      PALETTE.concreteMid,
-      { centerZ: false, curveSegments: 9 },
-    );
-    solid.box(0.8, 0.78, half * 2, px, 0.7, zAxis, PALETTE.concreteMid);
-    for (const sign of [-1, 1]) {
-      const pz = zAxis + half * sign;
-      const top = 6.72;
-      solid.cyl(0.105, 0.278, top - 0.32, 12, px, 0.32, pz, PALETTE.plasterBright);
-      sig.cyl(0.113, 0.114, 0.18, 12, px, top, pz, PALETTE.signalYellow);
-      for (let k = 0; k < 5; k++) {
-        for (const direction of [-1, 1]) {
-          const anchor = new T.Vector3(px, top - 1.51 + k * 0.29, pz);
-          const end = new T.Vector3(px + direction * (1.92 + k * 1.42), deckY + 0.13, pz);
-          solid.pipe(anchor, end, 0.029, PALETTE.steelLight, 6);
-          solid.cyl(0.072, 0.102, 0.15, 12, end.x, deckY + 0.02, pz, PALETTE.steelMid);
-        }
-      }
+    if (cx + 0.73 < medianMin || cx - 0.73 > medianMax) {
+      sig.box(1.45, 0.025, 0.082, cx, deckY + 0.0975, zAxis, PALETTE.signalYellow);
     }
+  }
+  for (const side of [-1, 1]) {
+    const curb = zAxis + side * 1.265;
+    solid.box(len, 0.11, 0.13, midX, deckY + 0.095, curb, PALETTE.concreteMid);
+    solid.box(len - 0.16, 0.014, 0.047, midX, deckY + 0.092, zAxis + side * 1.085, PALETTE.concrete);
+    addRailing(solid, new T.Vector3(bridgeStartX, deckY + 0.15, curb),
+      new T.Vector3(bridgeEndX, deckY + 0.15, curb), { height: 0.245, postGap: 2.36, radius: 0.024 });
+  }
+
+  // 双腿在路面上方汇成一道塔头，前后两排索合为中央扇索，斜视时仍能辨认各根拉索。
+  const fork = new T.Shape();
+  fork.moveTo(-1.91, 0);
+  fork.lineTo(-0.23, 3.91);
+  fork.lineTo(0.23, 3.91);
+  fork.lineTo(1.91, 0);
+  fork.lineTo(1.5, 0);
+  fork.lineTo(0.21, 3.17);
+  fork.quadraticCurveTo(0, 3.58, -0.21, 3.17);
+  fork.lineTo(-1.5, 0);
+  fork.closePath();
+  for (const px of towers) {
+    const foot = lakesideHeight(px, zAxis) - 0.26;
+    addExtruded(solid, makeRoundRectPath(1.45, 4.6, 0.66, 0, 0, true),
+      0.36 - foot, m4(px, foot, zAxis, -Math.PI / 2), PALETTE.concreteMid,
+      { centerZ: false, curveSegments: 8 });
+    solid.box(0.92, deckY - 0.88, 4.08, px, (deckY - 0.16) / 2, zAxis, PALETTE.concreteMid);
+    for (const side of [-1, 1]) {
+      solid.box(0.78, 0.66, 0.57, px, deckY - 0.21, zAxis + side * 1.73, PALETTE.concrete);
+    }
+    addExtruded(solid, fork, 0.44, m4(px, deckY + 0.12, zAxis, 0, Math.PI / 2),
+      PALETTE.plasterBright, { bevelSize: 0.025, bevelThickness: 0.022, curveSegments: 6 });
+    const head = deckY + 4.03;
+    solid.box(0.43, 1.34, 0.43, px, head + 0.67, zAxis, PALETTE.concrete);
+    sig.box(0.46, 0.18, 0.46, px, head + 1.43, zAxis, PALETTE.signalYellow);
+    solid.box(0.455, 0.055, 0.455, px, head + 1.5475, zAxis, PALETTE.steelMid);
+    reaches.forEach((run, k) => {
+      const y = head + 0.16 + k * 0.34;
+      for (const dir of [-1, 1]) {
+        const anchor = new T.Vector3(px + dir * 0.215, y, zAxis);
+        const end = new T.Vector3(px + dir * run, deckY + 0.295, zAxis);
+        solid.pipe(anchor, end, 0.042, PALETTE.steelMid);
+        solid.box(0.31, 0.17, 0.23, end.x, deckY + 0.275, zAxis, PALETTE.steelDark);
+        solid.pipe(end, end.clone().lerp(anchor, 0.055), 0.071, PALETTE.concreteDark, 8);
+      }
+    });
   }
   for (const px of [-18.25, 14.1]) {
     const floor = lakesideHeight(px, zAxis) - 0.68;
@@ -453,6 +472,7 @@ export function buildLakesideScene({ sharedUniforms }) {
     floors: 2,
   });
   addRibbedDomeLandmark(solid, glass, 16.55, QUAY_Y, -0.34);
+  plantLakeside(solid, lakesideHeight, QUAY_Y);
 
   for (const [bx, bz] of BUOYS) {
     solid.cyl(0.42, 0.52, 0.34, 20, bx, -0.08, bz, PALETTE.steelDark);
@@ -497,8 +517,9 @@ export function buildLakesideScene({ sharedUniforms }) {
 
   return {
     group,
+    stories: lakeStories(group, craneTop, buoyGroup, BUOYS[1], BRIDGE_Z, DECK_Y + 0.085, [solidMesh, glassMesh]),
     water,
-    hideInReflection: [terrain, beaconMesh, buoyGroup],
+    hideInReflection: [terrain, beaconMesh],
     fadeRadius: 47,
     fadeCenter: [-1.0, 0.2],
     sunPos: new T.Vector3(-26, 33, 24),

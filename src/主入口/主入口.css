@@ -1913,53 +1913,6 @@ body[data-input-mode="gamepad"] .app-nav-gp-hint {
 @media(max-width:1024px){.armory-float-nav .ui-field-trigger{padding-inline:6px}}
 
 
-/* 保留设置预览，纸面只承载可阅读的设置项。 */
-#view-settings .settings-workspace {
-  position:relative; isolation:isolate; padding-top:58px;
-  background:linear-gradient(90deg,transparent 66%,#11191e17);
-}
-#view-settings .set-content-col, #view-settings .set-nav-col {
-  --ui-text-primary:var(--ui-ink); --ui-text-secondary:#34383b; --ui-text-muted:#555c5f;
-  --ui-line-base:#17181935; --ui-line-subtle:#17181920;
-  background:var(--ui-dot-grid),linear-gradient(110deg,#f7f7f5fa,#f5f5f3ed);
-  color:var(--ui-ink); padding-top:clamp(18px,3.4vh,46px); padding-inline:clamp(14px,1.6vw,38px);
-  backdrop-filter:none; max-width:none;
-}
-#view-settings .set-nav-col { margin-right:calc(-1 * clamp(20px,2.4vw,44px)); padding-right:clamp(24px,3vw,62px) }
-#view-settings .set-content-col { border-right:3px solid var(--ui-signal) }
-#view-settings .set-cat-btn { background:transparent; color:var(--ui-ink) }
-#view-settings .set-nav-head, #view-settings .set-content-head { border-color:var(--ui-ink) }
-#view-settings .set-cat-btn:not(.is-active):hover, #view-settings .set-row:hover { background:#fff }
-#view-settings .set-nav-head .ui-eyebrow, #view-settings .set-pane-eyebrow,
-#view-settings .set-row-title, #view-settings .set-slider-val,
-#view-settings .set-exp-fold summary { color:var(--ui-ink) }
-#view-settings .set-row { background:#ffffff50; border-color:#17181938; backdrop-filter:none }
-#view-settings .set-row.is-focused { background:#fff; box-shadow:inset 4px 0 var(--ui-signal) }
-#view-settings .ds-diag-card {
-  background:var(--ui-ink); color:var(--ui-paper); backdrop-filter:none;
-}
-#view-settings .ds-diag-kv { background:#ffffff0f }
-#view-settings .ds-diag-card, #view-settings .set-row-ctrl {
-  --ui-text-primary:var(--ui-paper);--ui-text-secondary:#d1d3d5;--ui-text-muted:#c5c7ca;
-  --ui-line-base:#ffffff47;--ui-line-subtle:#ffffff29;
-}
-#view-settings .ui-toggle:not([aria-checked="true"]) { background:#65696a }
-#view-settings :is(.ui-select-trigger,.ui-size-seg) { background:var(--ui-ink) }
-#view-settings .ui-size-seg.is-flip-enhanced > .ui-flip-ink { background:var(--ui-signal); border:0; box-shadow:none }
-#view-settings .ui-size-seg.is-flip-enhanced > .ui-size-seg-btn.active { color:var(--ui-ink) }
-#view-settings .set-preview-col { padding-top:clamp(18px,3.4vh,46px) }
-#view-settings .ui-range { background-color:#17181936 }
-#view-settings .set-row .ui-btn:not(.ui-btn--primary) { background:var(--ui-ink); color:var(--ui-paper) }
-#view-settings .set-preview-stage { background:var(--ui-ink) }
-@media(max-width:1200px){
-  #view-settings .set-content-col,#view-settings .set-nav-col{padding-inline:14px}
-  #view-settings .set-nav-col{margin-right:0}
-  #view-settings .settings-workspace{column-gap:0}
-}
-@media(max-height:650px){
-  #view-settings .settings-workspace{padding-top:50px}
-  #view-settings .set-content-col,#view-settings .set-nav-col{padding-top:12px}
-}
 /* 日光模式下档案抬头采用纸面刻度，保留机库夜景与建筑照明切换。 */
 .armory-canvas-wrap[data-lighting="sandbox"] .armory-dossier-hero {
   background:var(--ui-dot-grid),var(--ui-paper); color:var(--ui-ink); padding:12px; clip-path:var(--ui-cut-end);

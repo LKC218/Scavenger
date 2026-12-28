@@ -26,8 +26,18 @@ export function composition(index, width, height, clean = false) {
   const { shiftX: baseShiftX, shiftY: baseShiftY } = SCENES[index] ?? SCENES[0];
 
   let shiftX = portrait ? 0 : clean ? 0.015 : wide ? baseShiftX * 0.88 : baseShiftX;
-  let shiftY = portrait ? 0.08 : baseShiftY;
-  const fov = portrait ? 38 : wide ? 31 : 33;
+  const shiftY = portrait ? 0.08 : baseShiftY;
+  let fov = portrait ? 38 : wide ? 31 : 33;
+
+  // 左塔靠近标题。普通横屏在标题和球罩间留出纸白，较窄的窗口按水平视野取景。
+  // 隐藏界面后仍用原居中机位，超宽屏沿用水平扩展。
+  if (index === 0 && !clean && !portrait && !wide) {
+    const margin = 1 - T.MathUtils.smoothstep(aspect, 1.74, 2);
+    shiftX += 0.052 * margin;
+    const halfFov = T.MathUtils.degToRad(16.5 + 0.85 * margin);
+    const fit = Math.max(1, (16 / 9) / aspect);
+    fov = Math.min(44, 2 * T.MathUtils.radToDeg(Math.atan(Math.tan(halfFov) * fit)));
+  }
 
   return {
     index,
@@ -42,7 +52,7 @@ export function composition(index, width, height, clean = false) {
 }
 
 /**
- * 作战大厅程序化地标展件引擎（V014）：
+ * 作战大厅程序化地标展件引擎（V017）：
  * - 严格遵守 stylized-540p-v1 渲染基线（540p 垂直分辨率、pixelRatio = 1、ACESFilmic 1.05）；
  * - 仅在激活态运行 RAF，遮挡/切页/开转盘期间严格停帧（0 DrawCall 增量）；
  * - 支持机场与湖岸展件切换、拖拽旋转、缩放、P 暂停与 R 复位。
@@ -110,11 +120,20 @@ export function createDiorama(canvas, onEvent = () => {}) {
   let comp = composition(0, 960, 540, false);
   let rafId = 0;
   let lastTime = 0;
-  let animTime = 0;
+  let paused = false;
+  let dragging = false;
+  let focusPoint;
+  const target = new T.Vector3();
+
+  function canvasPoint(e) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    return [(e.clientX - left) / width, (e.clientY - top) / height, width, height];
+  }
   let firstFrameSent = false;
   let disposed = false;
   let lastCalls = 0;
   let lastTriangles = 0;
+  let foreground = null;
   let canvasCssW = 960;
   let canvasCssH = 540;
 
@@ -129,6 +148,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
         },
       });
       built.group.visible = false;
+      built.time = 0;
       stageRoot.add(built.group);
       builtScenes[idx] = built;
     }
@@ -174,14 +194,18 @@ export function createDiorama(canvas, onEvent = () => {}) {
     const enter = reduced ? enterSpring.snap() : enterSpring.step(dt);
 
     const cfg = entry.camera;
-    const target = cfg.target;
+    target.copy(cfg.target);
+    if (focusPoint) {
+      target.lerp(focusPoint, T.MathUtils.smoothstep(zoom, 1, 1.94));
+      if (zoom <= 1 && zoomSpring.target <= 1) focusPoint = null;
+    }
     const baseAz = cfg.azimuth;
     const baseEl = cfg.elevation;
     const baseDist = cfg.distance;
 
     const az = baseAz + yaw + enter * 0.14;
     const el = clamp(baseEl + lift * 0.72, 0.11, 1.08);
-    const dist = baseDist / clamp(zoom, 0.72, 1.75);
+    const dist = baseDist / clamp(zoom, 0.72, focusPoint ? 2.85 : 1.75);
 
     const cosEl = Math.cos(el);
     camera.position.set(
@@ -195,36 +219,58 @@ export function createDiorama(canvas, onEvent = () => {}) {
 
   function renderOnce(now) {
     if (disposed) return;
+    // 净景检视复用大厅画布。静止时不重绘沙盘、反射或样机。
+    if (foreground && comp.clean) {
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x000000, 0);
+      foreground.prepare(comp, now);
+      renderer.clear();
+      const stats = foreground.render(comp);
+      lastCalls = stats.calls;
+      lastTriangles = stats.triangles;
+      return;
+    }
     const entry = ensureScene(currentIndex);
     const dt = lastTime ? Math.min(0.05, Math.max(0, (now - lastTime) / 1000)) : 0.016;
     lastTime = now;
 
-    if (!reduced) {
-      animTime += dt;
-    }
+    if (!reduced && !paused) entry.time += dt;
 
     updateCameraTransform(entry, dt);
-    if (entry.update) entry.update(animTime, dt, reduced);
+    entry.update(entry.time, dt, reduced);
+    entry.stories.update(entry.time, dt, camera, {
+      still: reduced || paused, reduced, dragging, yaw: yawSpring.value, zoom: zoomSpring.value,
+    });
 
     renderer.info.reset();
     let totalCalls = 0;
     let totalTris = 0;
 
-    // 仅在湖岸场景绘制半分辨率镜面反射。
-    if (entry.water) {
-      entry.water.uniforms.uTime.value = animTime;
-      entry.water.renderReflection(renderer, scene, camera, entry.hideInReflection || []);
-      totalCalls += renderer.info.render.calls;
-      totalTris += renderer.info.render.triangles;
-      renderer.info.reset();
-    }
-
     renderer.setRenderTarget(null);
     renderer.setClearColor(0x000000, 0);
-    renderer.clear();
-    renderer.render(scene, camera);
-    totalCalls += renderer.info.render.calls;
-    totalTris += renderer.info.render.triangles;
+    // 暂停时复用角色，播放时复用减淡层后方的沙盘。模拟、拾取和输入保持原有频率。
+    foreground?.prepare(comp, now);
+    if (foreground?.reuseBackdrop(now)) {
+      renderer.clear();
+    } else {
+      if (entry.water) {
+        entry.water.uniforms.uTime.value = entry.time;
+        entry.water.renderReflection(renderer, scene, camera, entry.hideInReflection || []);
+        totalCalls += renderer.info.render.calls;
+        totalTris += renderer.info.render.triangles;
+        renderer.info.reset();
+      }
+      renderer.clear();
+      renderer.render(scene, camera);
+      totalCalls += renderer.info.render.calls;
+      totalTris += renderer.info.render.triangles;
+      if (foreground?.playing) foreground.captureBackdrop(now);
+    }
+    if (foreground) {
+      const stats = foreground.render(comp);
+      totalCalls += stats.calls;
+      totalTris += stats.triangles;
+    }
 
     lastCalls = totalCalls;
     lastTriangles = totalTris;
@@ -239,7 +285,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
     rafId = 0;
     if (!active || disposed) return;
     renderOnce(now);
-    rafId = requestAnimationFrame(loop);
+    if (!foreground || !comp.clean || foreground.playing) rafId = requestAnimationFrame(loop);
   }
 
   function startLoop() {
@@ -257,6 +303,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
 
   const onContextLost = event => {
     event.preventDefault();
+    active = false;
     stopLoop();
     onEvent({ lost: true });
   };
@@ -264,6 +311,12 @@ export function createDiorama(canvas, onEvent = () => {}) {
 
   return {
     renderer,
+    setForeground(next) {
+      foreground = next;
+      lastTime = 0;
+      startLoop();
+    },
+    requestFrame: startLoop,
 
     resize(w, h, _pr, nextComp) {
       canvasCssW = Math.max(1, w);
@@ -272,6 +325,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
       const entry = ensureScene(currentIndex);
       applyCameraProjection(entry);
       if (active) renderOnce(performance.now());
+      if (active && (!foreground || !comp.clean || foreground.playing)) startLoop();
     },
 
     show(index, dir = 1, snap = false) {
@@ -281,6 +335,9 @@ export function createDiorama(canvas, onEvent = () => {}) {
       }
       currentIndex = nextIdx;
       const entry = ensureScene(currentIndex);
+      entry.stories.reset(entry.time);
+      focusPoint = null;
+      dragging = false;
       entry.group.visible = true;
       sharedUniforms.uFadeRadius.value = entry.fadeRadius ?? 44;
       sharedUniforms.uFadeCenter.value.set(entry.fadeCenter?.[0] ?? 0, entry.fadeCenter?.[1] ?? 0);
@@ -305,22 +362,46 @@ export function createDiorama(canvas, onEvent = () => {}) {
       }
     },
 
-    rotate(yaw, lift, _dragging = false) {
+    rotate(yaw, lift, moving = false) {
+      dragging = moving;
       yawSpring.target = yaw;
       liftSpring.target = lift;
       if (active && !rafId) startLoop();
       else if (active && reduced) renderOnce(performance.now());
     },
 
-    dolly(scale) {
-      zoomSpring.target = clamp(scale, 0.72, 1.75);
+    dolly(scale, e) {
+      if (e && scale > 1 && zoomSpring.target <= 1) {
+        // 固定滚轮起始位置，不追着翻滚或坠落的人偶晃动镜头。
+        focusPoint = builtScenes[currentIndex]?.stories.focusAt(camera, canvasPoint(e));
+      }
+      zoomSpring.target = clamp(scale, 0.78, focusPoint ? 2.8 : 1.65);
       if (active && !rafId) startLoop();
       else if (active && reduced) renderOnce(performance.now());
+      return zoomSpring.target;
     },
 
     setState(opts = {}) {
       if (typeof opts.reduced === 'boolean') reduced = opts.reduced;
+      if (paused !== opts.paused || reduced) {
+        paused = Boolean(opts.paused);
+        builtScenes[currentIndex]?.stories.pause(paused && !reduced);
+      }
+      foreground?.motion(reduced || paused);
       if (active) renderOnce(performance.now());
+    },
+
+    point(e, tap = false) {
+      if (!active || reduced || paused) return;
+      builtScenes[currentIndex]?.stories.point(camera, e ? canvasPoint(e) : null, tap);
+    },
+
+    replay(i) {
+      const entry = builtScenes[currentIndex];
+      if (!entry?.stories.cues[i] || reduced || paused) return false;
+      entry.time = entry.stories.cues[i][1];
+      entry.stories.reset(entry.time);
+      return true;
     },
 
     activate(on) {
@@ -329,6 +410,8 @@ export function createDiorama(canvas, onEvent = () => {}) {
         ensureScene(currentIndex);
         startLoop();
       } else {
+        dragging = false;
+        foreground?.suspend();
         stopLoop();
       }
     },
@@ -338,11 +421,15 @@ export function createDiorama(canvas, onEvent = () => {}) {
         rendering: Boolean(active && rafId),
         calls: active ? lastCalls : 0,
         triangles: lastTriangles,
+        theater: builtScenes[currentIndex]?.stories.stats(camera),
+        cues: builtScenes[currentIndex]?.stories.cues.map(([name]) => name),
       };
     },
 
     dispose() {
       disposed = true;
+      foreground?.dispose();
+      foreground = null;
       stopLoop();
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       for (const entry of builtScenes) {
@@ -350,6 +437,7 @@ export function createDiorama(canvas, onEvent = () => {}) {
         entry.group.userData.disposed = true;
         entry.water?.dispose?.();
         entry.group.traverse(obj => {
+          if (obj.isInstancedMesh) obj.dispose();
           obj.geometry?.dispose?.();
           if (obj.material) {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
